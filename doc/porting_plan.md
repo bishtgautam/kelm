@@ -499,7 +499,7 @@ patches, providing 15 × 240 = 3600 patch-timestep validation points.
 | # | Subtask | Description |
 |--:|---------|-------------|
 | 1 | **UrbanData struct** ✅ | Define `UrbanData`, `UrbanSurfaceRadData`, `UrbanViewFactors` in `include/private/UrbanData.h`. Wire into `_p_ELMxx` with allocation in constructor. Extended `ELMxxCreate` C API with `numUrbanLandunits` parameter. |
-| 2 | **C API setters** | ~20 setter functions: `ELMxxSetUrbanCanyonHWR`, `ELMxxSetUrbanWtRoadPerv`, `ELMxxSetUrbanEmissivity{Roof,ImpRoad,PerRoad,Wall}`, `ELMxxSetUrbanViewFactor{SR,WR,SW,RW,WW}`, `ELMxxSetUrbanTemp{Roof,SunWall,ShadeWall,ImpRoad,PerRoad}`, `ELMxxSetUrbanSabs{Roof,SunWall,ShadeWall,ImpRoad,PerRoad}{Dir,Dif}`, `ELMxxSetUrbanForcLwDown`, `ELMxxSetUrbanForcSolad`, `ELMxxSetUrbanForcSolai`, `ELMxxSetUrbanFracSno{Roof,ImpRoad,PerRoad}`. |
+| 2 | **C API setters** ✅ | 32 setter functions in `ELMxx.h`/`ELMxx.cpp`/`elmxx_mod.F90`: canyon geometry (2), view factors (5), emissivities (4, Wall sets both sunlit+shaded), temperatures (5), forcing (3), SW absorption (10), snow fractions (3). |
 | 3 | **C API getters** | ~12 getter functions: `ELMxxGetUrban{NetLw,UpLw,Sabg}{Roof,SunWall,ShadeWall,ImpRoad,PerRoad}`, `ELMxxGetUrbanFsa`, `ELMxxGetUrbanFsaU`. |
 | 4 | **LW kernel** | `KOKKOS_INLINE_FUNCTION` in `include/private/UrbanRadiationImpl.h`: the iterative multi-reflection LW algorithm with stack-local POD structs. Translate from ELMpy `_net_longwave()` / Fortran `net_longwave()`. Helper functions for road/wall emission, reflection, distribution (URBANxx-style decomposition). |
 | 5 | **SW computation** | Dot-product per surface per landunit in the same kernel: `sabg = Σ_band (sabs_dir*solad + sabs_dif*solai)`. |
