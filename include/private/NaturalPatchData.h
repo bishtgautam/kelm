@@ -1,0 +1,168 @@
+#ifndef ELMXX_NATURAL_PATCH_DATA_H
+#define ELMXX_NATURAL_PATCH_DATA_H
+
+#include "private/Constants.h"
+#include "private/DataTypes.h"
+#include "private/KokkosViewMacros.h"
+
+namespace ELMXX {
+
+/// Patch-level Kokkos::View storage for natural-vegetation patches.
+///
+/// All arrays are indexed 0:numPatches (dense, no filter indirection).
+/// 1-D arrays have shape (P,); 2-D arrays have shape (P, numBands) or
+/// (P, numSnowLayers).  Views are allocated and zero-initialized in the
+/// constructor.
+///
+/// Phase 1 fields cover SurfaceRadiation inputs and outputs.
+/// Additional fields will be added as later physics modules are ported.
+///
+/// Fortran cross-reference (ELM SurfaceRadiationMod.F90):
+///   ELMxx field        → Fortran access              → Declared in
+///   patch_column         veg_pp%column                  VegetationType.F90
+///   forc_solad           top_af%solad                   TopounitDataType.F90
+///   forc_solai           top_af%solai                   TopounitDataType.F90
+///   albd                 surfalb_vars%albd_patch         SurfaceAlbedoType.F90
+///   albi                 surfalb_vars%albi_patch         SurfaceAlbedoType.F90
+///   fabd                 surfalb_vars%fabd_patch         SurfaceAlbedoType.F90
+///   fabi                 surfalb_vars%fabi_patch         SurfaceAlbedoType.F90
+///   ftdd                 surfalb_vars%ftdd_patch         SurfaceAlbedoType.F90
+///   ftid                 surfalb_vars%ftid_patch         SurfaceAlbedoType.F90
+///   ftii                 surfalb_vars%ftii_patch         SurfaceAlbedoType.F90
+///   elai                 canopystate_vars%elai_patch     CanopyStateType.F90
+///   fsun                 canopystate_vars%fsun_patch     CanopyStateType.F90
+///   fsa                  solarabs_vars%fsa_patch         SolarAbsorbedType.F90
+///   fsr                  solarabs_vars%fsr_patch         SolarAbsorbedType.F90
+///   sabv                 solarabs_vars%sabv_patch        SolarAbsorbedType.F90
+///   sabg                 solarabs_vars%sabg_patch        SolarAbsorbedType.F90
+///   sabg_soil            solarabs_vars%sabg_soil_patch   SolarAbsorbedType.F90
+///   sabg_snow            solarabs_vars%sabg_snow_patch   SolarAbsorbedType.F90
+///   sabg_pen             solarabs_vars%sabg_pen_patch    SolarAbsorbedType.F90
+///   fsa_r                solarabs_vars%fsa_r_patch       SolarAbsorbedType.F90
+///   sabg_lyr             solarabs_vars%sabg_lyr_patch    SolarAbsorbedType.F90
+///   parveg               local variable (→ parveg_ln)   SurfaceRadiationMod.F90
+///   fsr_vis_d            surfrad_vars%fsr_vis_d_patch    SurfaceRadiationMod.F90
+///   fsr_nir_d            solarabs_vars%fsr_nir_d_patch   SolarAbsorbedType.F90
+///   fsds_vis_d           surfrad_vars%fsds_vis_d_patch   SurfaceRadiationMod.F90
+///   fsds_nir_d           solarabs_vars%fsds_nir_d_patch  SolarAbsorbedType.F90
+///   (similarly for _vis_i, _nir_i variants)
+struct NaturalPatchData {
+
+  // ── Subgrid topology ─────────────────────────────────────────────────
+
+  DECLARE_DEVICE_VIEW(1DI4, patch_column)   // veg_pp%column — patch → column (0-based)
+
+  // ── SurfaceRadiation inputs ──────────────────────────────────────────
+
+  // Atmospheric forcing (2 bands: VIS, NIR)  [topounit_atmospheric_flux]
+  DECLARE_DEVICE_VIEW(2DReal, forc_solad)   // top_af%solad — direct beam [W/m²]
+  DECLARE_DEVICE_VIEW(2DReal, forc_solai)   // top_af%solai — diffuse [W/m²]
+
+  // Surface / canopy albedo (2 bands: VIS, NIR)  [surfalb_type]
+  DECLARE_DEVICE_VIEW(2DReal, albd)         // surfalb_vars%albd_patch — direct
+  DECLARE_DEVICE_VIEW(2DReal, albi)         // surfalb_vars%albi_patch — diffuse
+  DECLARE_DEVICE_VIEW(2DReal, fabd)         // surfalb_vars%fabd_patch — canopy absorbed, direct
+  DECLARE_DEVICE_VIEW(2DReal, fabi)         // surfalb_vars%fabi_patch — canopy absorbed, diffuse
+
+  // Below-canopy transmission (2 bands: VIS, NIR)  [surfalb_type]
+  DECLARE_DEVICE_VIEW(2DReal, ftdd)         // surfalb_vars%ftdd_patch — direct/direct
+  DECLARE_DEVICE_VIEW(2DReal, ftid)         // surfalb_vars%ftid_patch — diffuse/direct
+  DECLARE_DEVICE_VIEW(2DReal, ftii)         // surfalb_vars%ftii_patch — diffuse/diffuse
+
+  // Canopy state  [canopystate_type]
+  DECLARE_DEVICE_VIEW(1DReal, elai)         // canopystate_vars%elai_patch — effective LAI
+
+  // ── SurfaceRadiation outputs ─────────────────────────────────────────
+
+  // Absorbed / reflected totals  [solarabs_type]
+  DECLARE_DEVICE_VIEW(1DReal, fsa)          // solarabs_vars%fsa_patch — total absorbed [W/m²]
+  DECLARE_DEVICE_VIEW(1DReal, fsr)          // solarabs_vars%fsr_patch — reflected [W/m²]
+
+  // Vegetation / ground partitioning  [solarabs_type]
+  DECLARE_DEVICE_VIEW(1DReal, sabv)         // solarabs_vars%sabv_patch — absorbed by veg [W/m²]
+  DECLARE_DEVICE_VIEW(1DReal, sabg)         // solarabs_vars%sabg_patch — absorbed by ground [W/m²]
+  DECLARE_DEVICE_VIEW(1DReal, sabg_soil)    // solarabs_vars%sabg_soil_patch — absorbed by soil [W/m²]
+  DECLARE_DEVICE_VIEW(1DReal, sabg_snow)    // solarabs_vars%sabg_snow_patch — absorbed by snow [W/m²]
+  DECLARE_DEVICE_VIEW(1DReal, sabg_pen)     // solarabs_vars%sabg_pen_patch — penetrating [W/m²]
+  DECLARE_DEVICE_VIEW(1DReal, fsa_r)        // solarabs_vars%fsa_r_patch — rural absorbed [W/m²]
+
+  // Sunlit fraction  [canopystate_type]
+  DECLARE_DEVICE_VIEW(1DReal, fsun)         // canopystate_vars%fsun_patch — [0–1]
+
+  // Per-layer ground absorption (P, NLEVSNO+1)  [solarabs_type]
+  DECLARE_DEVICE_VIEW(2DReal, sabg_lyr)     // solarabs_vars%sabg_lyr_patch [W/m²]
+
+  // PAR (local in Fortran; parveg_ln saved to surfrad_type)
+  DECLARE_DEVICE_VIEW(1DReal, parveg)       // local → surfrad_vars%parveg_ln_patch [W/m²]
+
+  // Reflected / incident diagnostics  [surfrad_type / solarabs_type]
+  DECLARE_DEVICE_VIEW(1DReal, fsr_vis_d)    // surfrad_vars%fsr_vis_d_patch [W/m²]
+  DECLARE_DEVICE_VIEW(1DReal, fsr_vis_i)    // surfrad_vars%fsr_vis_i_patch [W/m²]
+  DECLARE_DEVICE_VIEW(1DReal, fsr_nir_d)    // solarabs_vars%fsr_nir_d_patch [W/m²]
+  DECLARE_DEVICE_VIEW(1DReal, fsr_nir_i)    // solarabs_vars%fsr_nir_i_patch [W/m²]
+  DECLARE_DEVICE_VIEW(1DReal, fsds_vis_d)   // surfrad_vars%fsds_vis_d_patch [W/m²]
+  DECLARE_DEVICE_VIEW(1DReal, fsds_vis_i)   // surfrad_vars%fsds_vis_i_patch [W/m²]
+  DECLARE_DEVICE_VIEW(1DReal, fsds_nir_d)   // solarabs_vars%fsds_nir_d_patch [W/m²]
+  DECLARE_DEVICE_VIEW(1DReal, fsds_nir_i)   // solarabs_vars%fsds_nir_i_patch [W/m²]
+
+  // ── Constructor ──────────────────────────────────────────────────────
+
+  NaturalPatchData() = default;
+
+  explicit NaturalPatchData(int numPatches) {
+    const int nBands    = NUMRAD;            // VIS, NIR
+    const int nSnowLyr  = NLEVSNO + 1;      // top layer + snow layers
+
+    // Subgrid topology (no-init: must be set via setter before compute)
+    ALLOCATE_VIEW_NO_INIT(patch_column, Array1DI4, numPatches)
+
+    // Atmospheric forcing
+    ALLOCATE_DEVICE_VIEW(forc_solad, Array2DReal, numPatches, nBands)
+    ALLOCATE_DEVICE_VIEW(forc_solai, Array2DReal, numPatches, nBands)
+
+    // Surface / canopy albedo
+    ALLOCATE_DEVICE_VIEW(albd, Array2DReal, numPatches, nBands)
+    ALLOCATE_DEVICE_VIEW(albi, Array2DReal, numPatches, nBands)
+    ALLOCATE_DEVICE_VIEW(fabd, Array2DReal, numPatches, nBands)
+    ALLOCATE_DEVICE_VIEW(fabi, Array2DReal, numPatches, nBands)
+
+    // Below-canopy transmission
+    ALLOCATE_DEVICE_VIEW(ftdd, Array2DReal, numPatches, nBands)
+    ALLOCATE_DEVICE_VIEW(ftid, Array2DReal, numPatches, nBands)
+    ALLOCATE_DEVICE_VIEW(ftii, Array2DReal, numPatches, nBands)
+
+    // Canopy state
+    ALLOCATE_DEVICE_VIEW(elai, Array1DReal, numPatches)
+
+    // Outputs — absorbed / reflected
+    ALLOCATE_DEVICE_VIEW(fsa,       Array1DReal, numPatches)
+    ALLOCATE_DEVICE_VIEW(fsr,       Array1DReal, numPatches)
+    ALLOCATE_DEVICE_VIEW(sabv,      Array1DReal, numPatches)
+    ALLOCATE_DEVICE_VIEW(sabg,      Array1DReal, numPatches)
+    ALLOCATE_DEVICE_VIEW(sabg_soil, Array1DReal, numPatches)
+    ALLOCATE_DEVICE_VIEW(sabg_snow, Array1DReal, numPatches)
+    ALLOCATE_DEVICE_VIEW(sabg_pen,  Array1DReal, numPatches)
+    ALLOCATE_DEVICE_VIEW(fsa_r,     Array1DReal, numPatches)
+    ALLOCATE_DEVICE_VIEW(fsun,      Array1DReal, numPatches)
+
+    // Layer absorption
+    ALLOCATE_DEVICE_VIEW(sabg_lyr, Array2DReal, numPatches, nSnowLyr)
+
+    // PAR
+    ALLOCATE_DEVICE_VIEW(parveg, Array1DReal, numPatches)
+
+    // Diagnostics
+    ALLOCATE_DEVICE_VIEW(fsr_vis_d,  Array1DReal, numPatches)
+    ALLOCATE_DEVICE_VIEW(fsr_vis_i,  Array1DReal, numPatches)
+    ALLOCATE_DEVICE_VIEW(fsr_nir_d,  Array1DReal, numPatches)
+    ALLOCATE_DEVICE_VIEW(fsr_nir_i,  Array1DReal, numPatches)
+    ALLOCATE_DEVICE_VIEW(fsds_vis_d, Array1DReal, numPatches)
+    ALLOCATE_DEVICE_VIEW(fsds_vis_i, Array1DReal, numPatches)
+    ALLOCATE_DEVICE_VIEW(fsds_nir_d, Array1DReal, numPatches)
+    ALLOCATE_DEVICE_VIEW(fsds_nir_i, Array1DReal, numPatches)
+  }
+};
+
+} // namespace ELMXX
+
+#endif // ELMXX_NATURAL_PATCH_DATA_H
