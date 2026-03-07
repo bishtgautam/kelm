@@ -69,10 +69,10 @@ surface type's kernel runs independently.
 
 ### Single top-level state struct
 
-All surface types are contained in a single `ELMState` struct:
+All surface types are contained in a single `_p_ELMxx` struct:
 
 ```cpp
-struct _p_ELMState {
+struct _p_ELMxx {
     int numNaturalColumns, numNaturalPatches;
     int numUrbanLandunits;
     int numLakeColumns;
@@ -128,7 +128,7 @@ elmxx/
       DataTypes.h              # Real, Array1D/2D/3D, layout macros
       KokkosViewMacros.h       # DECLARE_DEVICE_VIEW, ALLOCATE_VIEW, etc.
       Constants.h              # physical constants
-      ELMStateImpl.h           # top-level state struct
+      ELMImpl.h                # top-level implementation struct
       NaturalColumnData.h      # natural soil/crop column views
       UrbanData.h              # urban surface views (absorbs URBANxx)
       LakeData.h               # lake column views
@@ -160,7 +160,9 @@ elmxx/
 
 ## Phased Porting Plan
 
-### Phase 0: Scaffolding & Build System
+### Phase 0: Scaffolding & Build System ✅
+
+**Status: COMPLETE** (commits `99db958`–`1122452`)
 
 - Top-level `CMakeLists.txt` modeled on URBANxx: C++17, Kokkos as subdirectory,
   backend options (`ENABLE_CUDA/HIP/OPENMP/SERIAL`), layout options
@@ -168,31 +170,32 @@ elmxx/
 - `DataTypes.h` and `KokkosViewMacros.h` adapted from URBANxx (namespace
   `ELMXX`)
 - `Constants.h` translated from `elmpy/core/constants.py`
+- `ELMxx.h`: Public C API with opaque handle `ELMxxType` (renamed from
+  `ELMxxState` to reflect that the handle represents the whole ELM model —
+  state, parameters, scratch memory, and configuration — matching URBANxx's
+  `UrbanType` pattern)
+- `ELMImpl.h`: Skeleton `_p_ELMxx` struct (data sub-structs added in Phase 1+)
 - `elmxx_mod.F90`: Fortran `iso_c_binding` interface module wrapping the C API.
-  Declares `ELMxxState` as an opaque `type(c_ptr)` handle and provides Fortran
-  subroutine wrappers for every `extern "C"` function in `ELMxx.h` (create,
-  destroy, setters, getters, compute). Built as a separate static library
-  (`libelmxx_fortran.a`) so ELM Fortran can `use elmxx_mod` without linking
-  against C++ headers. Follows URBANxx's `urban_mod.F90` pattern.
-- `driver/driver_f.F90`: Standalone Fortran driver that exercises the full
-  create → set → compute → get → destroy lifecycle through `elmxx_mod`. This
-  validates the iso_c_binding interface independently of E3SM/ELM. The driver:
-  1. Calls `ELMxxCreate` to allocate the opaque state handle
-  2. Populates inputs via setter subroutines (hard-coded or file-read values)
-  3. Calls `ELMxxComputeSurfaceRadiation` (and later, additional physics)
-  4. Retrieves outputs via getter subroutines and prints/validates them
-  5. Calls `ELMxxDestroy` to clean up
-- CMake builds both drivers: `driver` (C++ executable linked against
-  `libelmxx`) and `driver_f` (Fortran executable linked against
-  `libelmxx_fortran` + `libelmxx` + Kokkos)
-- Verify: `cmake .. && make` compiles empty C++ library, Fortran interface
-  module, both drivers, and test skeleton
+  Declares `ELMxxType` as an opaque `type(c_ptr)` handle. Built as a separate
+  static library (`libelmxx_fortran.a`). Follows URBANxx's `urban_mod.F90`
+  pattern.
+- `driver/driver.cpp`: C++ driver exercising create → destroy lifecycle
+- `driver/driver_f.F90`: Fortran driver exercising the same lifecycle through
+  `use elmxx_mod`, with `ELMxxCallA` error-checking macro
+- GoogleTest: `test_create_destroy.cpp` with `CreateAndDestroy`,
+  `CreateWithInvalidArguments`, `DestroyWithInvalidArguments` — all passing
+- `config/build_standalone.sh`: Local dev build script (auto-detects GCC on
+  macOS for OpenMP support)
+- Verified: `cmake .. && make -j8 && ctest` passes on macOS with GCC-14 +
+  OpenMP + Serial backends
 
 ### Phase 1: SurfaceRadiation (Natural Columns) — Pilot
 
 Translate `surface_radiation()` from
 [elmpy/biogeophys/surface_radiation.py](../../elmpy/elmpy/biogeophys/surface_radiation.py)
-(289 lines).
+(394 lines). Only the **non-urban** computation is ported in this phase; the
+urban patch block (~15 lines, just `fsun=0` + albedo diagnostics) belongs in
+Phase 2.
 
 **Why this module:**
 - Called early in the driver (step 3 of 12) with well-defined inputs from
@@ -205,12 +208,77 @@ Translate `surface_radiation()` from
 - Outputs (`fsa`, `fsr`, `sabv`, `sabg`, `sabg_lyr`) feed into many downstream
   modules, validating the data flow architecture
 
+**Subtasks:**
+
+| # | Subtask | Description |
+|--:|---------|-------------|
+| 1 | **Data structs** | `NaturalColumnData` (column-level views) and `NaturalPatchData` (patch-level views) in `include/private/`. Wire into `_p_ELMxx` with allocation in constructor. |
+| 2 | **SetView helpers** | Template `SetView1D`/`SetView2D` for copying raw `double*` → `Kokkos::View` (URBANxx pattern), in `include/private/SetViewHelpers.h`. |
+| 3 | **C API setters** | ~15 setter functions in `ELMxx.h` / `ELMxx.cpp`: `ELMxxSetSnl`, `ELMxxSetSnowDepth`, `ELMxxSetFracSno`, `ELMxxSetAlbgrd`, `ELMxxSetAlbgri`, `ELMxxSetAlbsod`, `ELMxxSetAlbsoi`, `ELMxxSetAlbsndHst`, `ELMxxSetAlbsniHst`, `ELMxxSetFlxAbsdv`, `ELMxxSetFlxAbsdn`, `ELMxxSetFlxAbsiv`, `ELMxxSetFlxAbsin`, `ELMxxSetForcSolad`, `ELMxxSetForcSolai`, `ELMxxSetAlbd`, `ELMxxSetAlbi`, `ELMxxSetFabd`, `ELMxxSetFabi`, `ELMxxSetFtdd`, `ELMxxSetFtid`, `ELMxxSetFtii`, `ELMxxSetElai`, `ELMxxSetFsun`, `ELMxxSetPatchColumn`. |
+| 4 | **C API getters** | ~12 getter functions: `ELMxxGetFsa`, `ELMxxGetFsr`, `ELMxxGetSabv`, `ELMxxGetSabg`, `ELMxxGetSabgSoil`, `ELMxxGetSabgSnow`, `ELMxxGetSabgPen`, `ELMxxGetFsaR`, `ELMxxGetFsun`, `ELMxxGetSabgLyr`, `ELMxxGetSubSurfAbsSW`, `ELMxxGetParveg`, `ELMxxGetFsrVisD`, etc. |
+| 5 | **SurfaceRadiation kernel** | `KOKKOS_INLINE_FUNCTION` in `include/private/SurfaceRadiationImpl.h` translating the ~250-line non-urban computation: band loop (VIS/NIR), canopy absorption, ground absorption (soil/snow/composite), SNICAR layer distribution, error redistribution, shallow-snow override, diagnostics. |
+| 6 | **SurfaceRadiation.cpp + C API compute** | `Kokkos::parallel_for` over natural patches calling the kernel. `ELMxxComputeSurfaceRadiation()` extern C wrapper. |
+| 7 | **Fortran interface update** | Add setter/getter/compute wrappers to `elmxx_mod.F90` and `ELMxxKokkos.F90`. |
+| 8 | **Reference data** | Python script to dump SurfaceRadiation inputs/outputs from `1x1_brazil` ELMpy run as binary files for the test harness. |
+| 9 | **GoogleTest** | `test_surface_radiation.cpp`: load reference data → set → compute → get → compare at `rtol=1e-12`. |
+| 10 | **Driver updates** | C++ and Fortran drivers exercise full set→compute→get lifecycle. |
+| 11 | **Build, test, commit** | Verify everything compiles, all tests pass, commit. |
+
+**Input fields** (from ELMpy function signature):
+
+| Field | Level | Shape | Description |
+|-------|-------|-------|-------------|
+| `patch_column` | patch | `(P,)` int | patch → column mapping |
+| `snl` | column | `(C,)` int | negative snow layer count |
+| `snow_depth` | column | `(C,)` | snow depth [m] |
+| `frac_sno` | column | `(C,)` | snow cover fraction |
+| `albgrd` | column | `(C,2)` | ground albedo (direct) |
+| `albgri` | column | `(C,2)` | ground albedo (diffuse) |
+| `albsod` | column | `(C,2)` | soil albedo (direct) |
+| `albsoi` | column | `(C,2)` | soil albedo (diffuse) |
+| `albsnd_hst` | column | `(C,2)` | snow albedo (direct) |
+| `albsni_hst` | column | `(C,2)` | snow albedo (diffuse) |
+| `flx_absdv` | column | `(C,6)` | SNICAR direct VIS absorption |
+| `flx_absdn` | column | `(C,6)` | SNICAR direct NIR absorption |
+| `flx_absiv` | column | `(C,6)` | SNICAR diffuse VIS absorption |
+| `flx_absin` | column | `(C,6)` | SNICAR diffuse NIR absorption |
+| `forc_solad` | patch | `(P,2)` | direct beam radiation [W/m²] |
+| `forc_solai` | patch | `(P,2)` | diffuse radiation [W/m²] |
+| `albd` | patch | `(P,2)` | surface albedo (direct) |
+| `albi` | patch | `(P,2)` | surface albedo (diffuse) |
+| `fabd` | patch | `(P,2)` | canopy absorbed fraction (direct) |
+| `fabi` | patch | `(P,2)` | canopy absorbed fraction (diffuse) |
+| `ftdd` | patch | `(P,2)` | down direct flux below canopy / direct |
+| `ftid` | patch | `(P,2)` | down diffuse flux below canopy / direct |
+| `ftii` | patch | `(P,2)` | down diffuse flux below canopy / diffuse |
+| `elai` | patch | `(P,)` | effective LAI |
+| `fsun` | patch | `(P,)` | sunlit fraction (input for non-urban) |
+
+**Output fields:**
+
+| Field | Level | Shape | Description |
+|-------|-------|-------|-------------|
+| `fsa` | patch | `(P,)` | total absorbed solar [W/m²] |
+| `fsr` | patch | `(P,)` | reflected solar [W/m²] |
+| `sabv` | patch | `(P,)` | absorbed by vegetation [W/m²] |
+| `sabg` | patch | `(P,)` | absorbed by ground [W/m²] |
+| `sabg_soil` | patch | `(P,)` | absorbed by soil [W/m²] |
+| `sabg_snow` | patch | `(P,)` | absorbed by snow [W/m²] |
+| `sabg_pen` | patch | `(P,)` | penetrating top layer [W/m²] |
+| `fsa_r` | patch | `(P,)` | rural absorbed solar [W/m²] |
+| `fsun` | patch | `(P,)` | sunlit fraction (output) |
+| `sabg_lyr` | patch | `(P,6)` | per-layer absorption [W/m²] |
+| `sub_surf_abs_SW` | column | `(C,)` | sub-surface SW fraction |
+| `parveg` | patch | `(P,)` | PAR absorbed by vegetation [W/m²] |
+| `fsr_vis_d`, etc. | patch | `(P,)` | reflected/incident diagnostics (8 fields) |
+
 **Deliverables:**
-- `NaturalColumnData` struct with radiation-relevant views
-- `ELMState` with `NaturalColumnData natural` member
-- C API: `ELMxxCreate`, `ELMxxDestroy`, setters for inputs,
-  `ELMxxComputeSurfaceRadiation`, getters for outputs
+- `NaturalColumnData` and `NaturalPatchData` structs with radiation views
+- `_p_ELMxx` with column/patch data members populated in constructor
+- C API: setters for all inputs, `ELMxxComputeSurfaceRadiation`, getters for
+  all outputs
 - `elmxx_mod.F90`: Fortran wrappers for all Phase 1 C API functions
+- `SurfaceRadiationImpl.h`: per-patch inline kernel
 - `SurfaceRadiation.cpp`: `Kokkos::parallel_for` over natural patches
 - `driver/driver.cpp`: C++ driver loading reference data, calling compute,
   comparing output
@@ -238,7 +306,7 @@ Translate `urban_radiation()` from
 **Deliverables:**
 - `UrbanData` struct (radiation-relevant subset: landunit geometry, view
   factors, emissivity, surface temperatures, forcing, outputs)
-- `ELMState` extended with `UrbanData urban`
+- `_p_ELMxx` extended with `UrbanData urban`
 - `UrbanRadiation.cpp`: shortwave (trivial dot-product per patch) + longwave
   (iterative convergence per landunit, up to 50 iterations with early exit)
 - C API extensions for urban setters/getters
@@ -280,7 +348,7 @@ different `BoundaryConditions`.
 The `elmxx_mod.F90` interface and Fortran driver already exist from Phase 0.
 This phase focuses on wiring ELMxx into the ELM Fortran source tree:
 
-- `ELMxxInstanceMod.F90`: shared `ELMState` handle in ELM (analogous to
+- `ELMxxInstanceMod.F90`: shared `ELMxxType` handle in ELM (analogous to
   URBANxx's `UrbanxxInstanceMod.F90`)
 - Per-physics wrapper modules (e.g., `ELMxxSurfaceRadiationMod.F90`): extract
   ELM data into contiguous buffers → call setter via `c_loc()` → compute →
