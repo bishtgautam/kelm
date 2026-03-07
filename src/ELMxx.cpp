@@ -4,6 +4,9 @@
 #include "ELMxx.h"
 #include "private/DataTypes.h"
 #include "private/ELMImpl.h"
+#include "private/GetViewHelpers.h"
+#include "private/SetViewHelpers.h"
+#include "private/Validation.h"
 
 // The public opaque handle points to the internal implementation struct.
 struct _p_ELMxx : public ELMXX::_p_ELMxx {
