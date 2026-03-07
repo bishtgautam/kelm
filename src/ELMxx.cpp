@@ -344,6 +344,232 @@ void ELMxxGetSubSurfAbsSW(ELMxxType elm, double *values, int length,
 }
 
 /* ===================================================================
+ *  Setters — Urban landunit inputs
+ * =================================================================== */
+
+// --- Canyon geometry ---
+
+void ELMxxSetUrbanCanyonHWR(ELMxxType elm, const double *values, int length,
+                            ELMxxErrorCode *status) {
+  if (!ELMXX::ValidateInputsWithData(elm, values, status)) return;
+  ELMXX::SetView1D(elm->urban.canyonHWR, values, length, status);
+}
+
+void ELMxxSetUrbanWtRoadPerv(ELMxxType elm, const double *values, int length,
+                             ELMxxErrorCode *status) {
+  if (!ELMXX::ValidateInputsWithData(elm, values, status)) return;
+  ELMXX::SetView1D(elm->urban.wtRoadPerv, values, length, status);
+}
+
+// --- View factors ---
+
+void ELMxxSetUrbanViewFactorSR(ELMxxType elm, const double *values, int length,
+                               ELMxxErrorCode *status) {
+  if (!ELMXX::ValidateInputsWithData(elm, values, status)) return;
+  ELMXX::SetView1D(elm->urban.viewFactors.skyFromRoad, values, length, status);
+}
+
+void ELMxxSetUrbanViewFactorSW(ELMxxType elm, const double *values, int length,
+                               ELMxxErrorCode *status) {
+  if (!ELMXX::ValidateInputsWithData(elm, values, status)) return;
+  ELMXX::SetView1D(elm->urban.viewFactors.skyFromWall, values, length, status);
+}
+
+void ELMxxSetUrbanViewFactorWR(ELMxxType elm, const double *values, int length,
+                               ELMxxErrorCode *status) {
+  if (!ELMXX::ValidateInputsWithData(elm, values, status)) return;
+  ELMXX::SetView1D(elm->urban.viewFactors.wallFromRoad, values, length,
+                   status);
+}
+
+void ELMxxSetUrbanViewFactorRW(ELMxxType elm, const double *values, int length,
+                               ELMxxErrorCode *status) {
+  if (!ELMXX::ValidateInputsWithData(elm, values, status)) return;
+  ELMXX::SetView1D(elm->urban.viewFactors.roadFromWall, values, length,
+                   status);
+}
+
+void ELMxxSetUrbanViewFactorWW(ELMxxType elm, const double *values, int length,
+                               ELMxxErrorCode *status) {
+  if (!ELMXX::ValidateInputsWithData(elm, values, status)) return;
+  ELMXX::SetView1D(elm->urban.viewFactors.otherWallFromWall, values, length,
+                   status);
+}
+
+// --- Emissivities ---
+
+void ELMxxSetUrbanEmissivityRoof(ELMxxType elm, const double *values,
+                                 int length, ELMxxErrorCode *status) {
+  if (!ELMXX::ValidateInputsWithData(elm, values, status)) return;
+  ELMXX::SetView1D(elm->urban.roof.emissivity, values, length, status);
+}
+
+void ELMxxSetUrbanEmissivityWall(ELMxxType elm, const double *values,
+                                 int length, ELMxxErrorCode *status) {
+  if (!ELMXX::ValidateInputsWithData(elm, values, status)) return;
+  ELMXX::SetView1D(elm->urban.sunlitWall.emissivity, values, length, status);
+  if (*status != ELMXX_SUCCESS) return;
+  ELMXX::SetView1D(elm->urban.shadedWall.emissivity, values, length, status);
+}
+
+void ELMxxSetUrbanEmissivityImpRoad(ELMxxType elm, const double *values,
+                                    int length, ELMxxErrorCode *status) {
+  if (!ELMXX::ValidateInputsWithData(elm, values, status)) return;
+  ELMXX::SetView1D(elm->urban.imperviousRoad.emissivity, values, length,
+                   status);
+}
+
+void ELMxxSetUrbanEmissivityPerRoad(ELMxxType elm, const double *values,
+                                    int length, ELMxxErrorCode *status) {
+  if (!ELMXX::ValidateInputsWithData(elm, values, status)) return;
+  ELMXX::SetView1D(elm->urban.perviousRoad.emissivity, values, length, status);
+}
+
+// --- Surface temperatures ---
+
+void ELMxxSetUrbanTempRoof(ELMxxType elm, const double *values, int length,
+                           ELMxxErrorCode *status) {
+  if (!ELMXX::ValidateInputsWithData(elm, values, status)) return;
+  ELMXX::SetView1D(elm->urban.roof.temperature, values, length, status);
+}
+
+void ELMxxSetUrbanTempSunWall(ELMxxType elm, const double *values, int length,
+                              ELMxxErrorCode *status) {
+  if (!ELMXX::ValidateInputsWithData(elm, values, status)) return;
+  ELMXX::SetView1D(elm->urban.sunlitWall.temperature, values, length, status);
+}
+
+void ELMxxSetUrbanTempShadeWall(ELMxxType elm, const double *values,
+                                int length, ELMxxErrorCode *status) {
+  if (!ELMXX::ValidateInputsWithData(elm, values, status)) return;
+  ELMXX::SetView1D(elm->urban.shadedWall.temperature, values, length, status);
+}
+
+void ELMxxSetUrbanTempImpRoad(ELMxxType elm, const double *values, int length,
+                              ELMxxErrorCode *status) {
+  if (!ELMXX::ValidateInputsWithData(elm, values, status)) return;
+  ELMXX::SetView1D(elm->urban.imperviousRoad.temperature, values, length,
+                   status);
+}
+
+void ELMxxSetUrbanTempPerRoad(ELMxxType elm, const double *values, int length,
+                              ELMxxErrorCode *status) {
+  if (!ELMXX::ValidateInputsWithData(elm, values, status)) return;
+  ELMXX::SetView1D(elm->urban.perviousRoad.temperature, values, length,
+                   status);
+}
+
+// --- Atmospheric forcing ---
+
+void ELMxxSetUrbanForcLwDown(ELMxxType elm, const double *values, int length,
+                             ELMxxErrorCode *status) {
+  if (!ELMXX::ValidateInputsWithData(elm, values, status)) return;
+  ELMXX::SetView1D(elm->urban.forcLwDown, values, length, status);
+}
+
+void ELMxxSetUrbanForcSolad(ELMxxType elm, const double *values,
+                            const int size[2], ELMxxErrorCode *status) {
+  if (!ELMXX::ValidateInputsWithSize(elm, values, size, status)) return;
+  ELMXX::SetView2D(elm->urban.forcSolad, values, size, status);
+}
+
+void ELMxxSetUrbanForcSolai(ELMxxType elm, const double *values,
+                            const int size[2], ELMxxErrorCode *status) {
+  if (!ELMXX::ValidateInputsWithSize(elm, values, size, status)) return;
+  ELMXX::SetView2D(elm->urban.forcSolai, values, size, status);
+}
+
+// --- SW absorption: roof ---
+
+void ELMxxSetUrbanSabsDirRoof(ELMxxType elm, const double *values,
+                              const int size[2], ELMxxErrorCode *status) {
+  if (!ELMXX::ValidateInputsWithSize(elm, values, size, status)) return;
+  ELMXX::SetView2D(elm->urban.roof.sabsDir, values, size, status);
+}
+
+void ELMxxSetUrbanSabsDifRoof(ELMxxType elm, const double *values,
+                              const int size[2], ELMxxErrorCode *status) {
+  if (!ELMXX::ValidateInputsWithSize(elm, values, size, status)) return;
+  ELMXX::SetView2D(elm->urban.roof.sabsDif, values, size, status);
+}
+
+// --- SW absorption: sunlit wall ---
+
+void ELMxxSetUrbanSabsDirSunWall(ELMxxType elm, const double *values,
+                                 const int size[2], ELMxxErrorCode *status) {
+  if (!ELMXX::ValidateInputsWithSize(elm, values, size, status)) return;
+  ELMXX::SetView2D(elm->urban.sunlitWall.sabsDir, values, size, status);
+}
+
+void ELMxxSetUrbanSabsDifSunWall(ELMxxType elm, const double *values,
+                                 const int size[2], ELMxxErrorCode *status) {
+  if (!ELMXX::ValidateInputsWithSize(elm, values, size, status)) return;
+  ELMXX::SetView2D(elm->urban.sunlitWall.sabsDif, values, size, status);
+}
+
+// --- SW absorption: shaded wall ---
+
+void ELMxxSetUrbanSabsDirShadeWall(ELMxxType elm, const double *values,
+                                   const int size[2], ELMxxErrorCode *status) {
+  if (!ELMXX::ValidateInputsWithSize(elm, values, size, status)) return;
+  ELMXX::SetView2D(elm->urban.shadedWall.sabsDir, values, size, status);
+}
+
+void ELMxxSetUrbanSabsDifShadeWall(ELMxxType elm, const double *values,
+                                   const int size[2], ELMxxErrorCode *status) {
+  if (!ELMXX::ValidateInputsWithSize(elm, values, size, status)) return;
+  ELMXX::SetView2D(elm->urban.shadedWall.sabsDif, values, size, status);
+}
+
+// --- SW absorption: impervious road ---
+
+void ELMxxSetUrbanSabsDirImpRoad(ELMxxType elm, const double *values,
+                                 const int size[2], ELMxxErrorCode *status) {
+  if (!ELMXX::ValidateInputsWithSize(elm, values, size, status)) return;
+  ELMXX::SetView2D(elm->urban.imperviousRoad.sabsDir, values, size, status);
+}
+
+void ELMxxSetUrbanSabsDifImpRoad(ELMxxType elm, const double *values,
+                                 const int size[2], ELMxxErrorCode *status) {
+  if (!ELMXX::ValidateInputsWithSize(elm, values, size, status)) return;
+  ELMXX::SetView2D(elm->urban.imperviousRoad.sabsDif, values, size, status);
+}
+
+// --- SW absorption: pervious road ---
+
+void ELMxxSetUrbanSabsDirPerRoad(ELMxxType elm, const double *values,
+                                 const int size[2], ELMxxErrorCode *status) {
+  if (!ELMXX::ValidateInputsWithSize(elm, values, size, status)) return;
+  ELMXX::SetView2D(elm->urban.perviousRoad.sabsDir, values, size, status);
+}
+
+void ELMxxSetUrbanSabsDifPerRoad(ELMxxType elm, const double *values,
+                                 const int size[2], ELMxxErrorCode *status) {
+  if (!ELMXX::ValidateInputsWithSize(elm, values, size, status)) return;
+  ELMXX::SetView2D(elm->urban.perviousRoad.sabsDif, values, size, status);
+}
+
+// --- Snow fractions ---
+
+void ELMxxSetUrbanFracSnoRoof(ELMxxType elm, const double *values, int length,
+                              ELMxxErrorCode *status) {
+  if (!ELMXX::ValidateInputsWithData(elm, values, status)) return;
+  ELMXX::SetView1D(elm->urban.fracSnoRoof, values, length, status);
+}
+
+void ELMxxSetUrbanFracSnoImpRoad(ELMxxType elm, const double *values,
+                                 int length, ELMxxErrorCode *status) {
+  if (!ELMXX::ValidateInputsWithData(elm, values, status)) return;
+  ELMXX::SetView1D(elm->urban.fracSnoImproad, values, length, status);
+}
+
+void ELMxxSetUrbanFracSnoPerRoad(ELMxxType elm, const double *values,
+                                 int length, ELMxxErrorCode *status) {
+  if (!ELMXX::ValidateInputsWithData(elm, values, status)) return;
+  ELMXX::SetView1D(elm->urban.fracSnoPerroad, values, length, status);
+}
+
+/* ===================================================================
  *  Physics — SurfaceRadiation
  * =================================================================== */
 

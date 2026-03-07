@@ -279,6 +279,201 @@ ELMXX_EXTERN void ELMxxGetSubSurfAbsSW(ELMxxType elm, double *values,
                                        int length, ELMxxErrorCode *status);
 
 /* ===================================================================
+ *  Setters — Urban landunit inputs
+ *
+ *  All urban setters use numUrbanLandunits as the leading dimension.
+ *  1-D setters: ELMxxSetUrban<Field>(elm, values, length, &status)
+ *     values = double* array of length numUrbanLandunits
+ *  2-D setters: ELMxxSetUrban<Field>(elm, values, size, &status)
+ *     values = double* array of size[0]*size[1] in configured layout
+ *     size   = int[2] = {numUrbanLandunits, NUMRAD}
+ * =================================================================== */
+
+// --- Canyon geometry ---
+
+/// Set canyon height-to-width ratio (L,).
+ELMXX_EXTERN void ELMxxSetUrbanCanyonHWR(ELMxxType elm, const double *values,
+                                         int length, ELMxxErrorCode *status);
+
+/// Set fraction of road that is pervious [0–1] (L,).
+ELMXX_EXTERN void ELMxxSetUrbanWtRoadPerv(ELMxxType elm, const double *values,
+                                          int length, ELMxxErrorCode *status);
+
+// --- View factors ---
+
+/// Set view factor: sky from road (L,).
+ELMXX_EXTERN void ELMxxSetUrbanViewFactorSR(ELMxxType elm,
+                                            const double *values, int length,
+                                            ELMxxErrorCode *status);
+
+/// Set view factor: sky from wall (L,).
+ELMXX_EXTERN void ELMxxSetUrbanViewFactorSW(ELMxxType elm,
+                                            const double *values, int length,
+                                            ELMxxErrorCode *status);
+
+/// Set view factor: wall from road (L,).
+ELMXX_EXTERN void ELMxxSetUrbanViewFactorWR(ELMxxType elm,
+                                            const double *values, int length,
+                                            ELMxxErrorCode *status);
+
+/// Set view factor: road from wall (L,).
+ELMXX_EXTERN void ELMxxSetUrbanViewFactorRW(ELMxxType elm,
+                                            const double *values, int length,
+                                            ELMxxErrorCode *status);
+
+/// Set view factor: other wall from wall (L,).
+ELMXX_EXTERN void ELMxxSetUrbanViewFactorWW(ELMxxType elm,
+                                            const double *values, int length,
+                                            ELMxxErrorCode *status);
+
+// --- Emissivities ---
+
+/// Set roof emissivity (L,).
+ELMXX_EXTERN void ELMxxSetUrbanEmissivityRoof(ELMxxType elm,
+                                              const double *values, int length,
+                                              ELMxxErrorCode *status);
+
+/// Set wall emissivity (sets both sunlit and shaded walls) (L,).
+ELMXX_EXTERN void ELMxxSetUrbanEmissivityWall(ELMxxType elm,
+                                              const double *values, int length,
+                                              ELMxxErrorCode *status);
+
+/// Set impervious road emissivity (L,).
+ELMXX_EXTERN void ELMxxSetUrbanEmissivityImpRoad(ELMxxType elm,
+                                                 const double *values,
+                                                 int length,
+                                                 ELMxxErrorCode *status);
+
+/// Set pervious road emissivity (L,).
+ELMXX_EXTERN void ELMxxSetUrbanEmissivityPerRoad(ELMxxType elm,
+                                                 const double *values,
+                                                 int length,
+                                                 ELMxxErrorCode *status);
+
+// --- Surface temperatures ---
+
+/// Set roof surface temperature [K] (L,).
+ELMXX_EXTERN void ELMxxSetUrbanTempRoof(ELMxxType elm, const double *values,
+                                        int length, ELMxxErrorCode *status);
+
+/// Set sunlit wall surface temperature [K] (L,).
+ELMXX_EXTERN void ELMxxSetUrbanTempSunWall(ELMxxType elm, const double *values,
+                                           int length, ELMxxErrorCode *status);
+
+/// Set shaded wall surface temperature [K] (L,).
+ELMXX_EXTERN void ELMxxSetUrbanTempShadeWall(ELMxxType elm,
+                                             const double *values, int length,
+                                             ELMxxErrorCode *status);
+
+/// Set impervious road surface temperature [K] (L,).
+ELMXX_EXTERN void ELMxxSetUrbanTempImpRoad(ELMxxType elm, const double *values,
+                                           int length, ELMxxErrorCode *status);
+
+/// Set pervious road surface temperature [K] (L,).
+ELMXX_EXTERN void ELMxxSetUrbanTempPerRoad(ELMxxType elm, const double *values,
+                                           int length, ELMxxErrorCode *status);
+
+// --- Atmospheric forcing ---
+
+/// Set downwelling longwave [W/m²] (L,).
+ELMXX_EXTERN void ELMxxSetUrbanForcLwDown(ELMxxType elm, const double *values,
+                                          int length, ELMxxErrorCode *status);
+
+/// Set direct beam solar [W/m²] (L, NUMRAD).
+ELMXX_EXTERN void ELMxxSetUrbanForcSolad(ELMxxType elm, const double *values,
+                                         const int size[2],
+                                         ELMxxErrorCode *status);
+
+/// Set diffuse solar [W/m²] (L, NUMRAD).
+ELMXX_EXTERN void ELMxxSetUrbanForcSolai(ELMxxType elm, const double *values,
+                                         const int size[2],
+                                         ELMxxErrorCode *status);
+
+// --- SW absorption: roof ---
+
+/// Set roof direct SW absorption (L, NUMRAD).
+ELMXX_EXTERN void ELMxxSetUrbanSabsDirRoof(ELMxxType elm, const double *values,
+                                           const int size[2],
+                                           ELMxxErrorCode *status);
+
+/// Set roof diffuse SW absorption (L, NUMRAD).
+ELMXX_EXTERN void ELMxxSetUrbanSabsDifRoof(ELMxxType elm, const double *values,
+                                           const int size[2],
+                                           ELMxxErrorCode *status);
+
+// --- SW absorption: sunlit wall ---
+
+/// Set sunlit wall direct SW absorption (L, NUMRAD).
+ELMXX_EXTERN void ELMxxSetUrbanSabsDirSunWall(ELMxxType elm,
+                                              const double *values,
+                                              const int size[2],
+                                              ELMxxErrorCode *status);
+
+/// Set sunlit wall diffuse SW absorption (L, NUMRAD).
+ELMXX_EXTERN void ELMxxSetUrbanSabsDifSunWall(ELMxxType elm,
+                                              const double *values,
+                                              const int size[2],
+                                              ELMxxErrorCode *status);
+
+// --- SW absorption: shaded wall ---
+
+/// Set shaded wall direct SW absorption (L, NUMRAD).
+ELMXX_EXTERN void ELMxxSetUrbanSabsDirShadeWall(ELMxxType elm,
+                                                const double *values,
+                                                const int size[2],
+                                                ELMxxErrorCode *status);
+
+/// Set shaded wall diffuse SW absorption (L, NUMRAD).
+ELMXX_EXTERN void ELMxxSetUrbanSabsDifShadeWall(ELMxxType elm,
+                                                const double *values,
+                                                const int size[2],
+                                                ELMxxErrorCode *status);
+
+// --- SW absorption: impervious road ---
+
+/// Set impervious road direct SW absorption (L, NUMRAD).
+ELMXX_EXTERN void ELMxxSetUrbanSabsDirImpRoad(ELMxxType elm,
+                                              const double *values,
+                                              const int size[2],
+                                              ELMxxErrorCode *status);
+
+/// Set impervious road diffuse SW absorption (L, NUMRAD).
+ELMXX_EXTERN void ELMxxSetUrbanSabsDifImpRoad(ELMxxType elm,
+                                              const double *values,
+                                              const int size[2],
+                                              ELMxxErrorCode *status);
+
+// --- SW absorption: pervious road ---
+
+/// Set pervious road direct SW absorption (L, NUMRAD).
+ELMXX_EXTERN void ELMxxSetUrbanSabsDirPerRoad(ELMxxType elm,
+                                              const double *values,
+                                              const int size[2],
+                                              ELMxxErrorCode *status);
+
+/// Set pervious road diffuse SW absorption (L, NUMRAD).
+ELMXX_EXTERN void ELMxxSetUrbanSabsDifPerRoad(ELMxxType elm,
+                                              const double *values,
+                                              const int size[2],
+                                              ELMxxErrorCode *status);
+
+// --- Snow fractions ---
+
+/// Set roof snow fraction [0–1] (L,).
+ELMXX_EXTERN void ELMxxSetUrbanFracSnoRoof(ELMxxType elm, const double *values,
+                                           int length, ELMxxErrorCode *status);
+
+/// Set impervious road snow fraction [0–1] (L,).
+ELMXX_EXTERN void ELMxxSetUrbanFracSnoImpRoad(ELMxxType elm,
+                                              const double *values, int length,
+                                              ELMxxErrorCode *status);
+
+/// Set pervious road snow fraction [0–1] (L,).
+ELMXX_EXTERN void ELMxxSetUrbanFracSnoPerRoad(ELMxxType elm,
+                                              const double *values, int length,
+                                              ELMxxErrorCode *status);
+
+/* ===================================================================
  *  Physics (added incrementally per phase)
  * =================================================================== */
 
