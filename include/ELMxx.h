@@ -69,6 +69,214 @@ ELMXX_EXTERN int ELMxxKokkosIsLayoutRight(void);
 ELMXX_EXTERN int ELMxxKokkosIsLayoutLeft(void);
 
 /* ===================================================================
+ *  Setters — Column-level inputs (natural vegetation)
+ *
+ *  1-D setters: ELMxxSet<Field>(elm, values, length, &status)
+ *     values = double* or int* array of length numNaturalColumns
+ *  2-D setters: ELMxxSet<Field>(elm, values, size, &status)
+ *     values = double* array of size[0]*size[1] in configured layout
+ *     size   = int[2] = {numNaturalColumns, numBands_or_numLayers}
+ * =================================================================== */
+
+/// Set negative snow layer count (C,) int.
+ELMXX_EXTERN void ELMxxSetSnl(ELMxxType elm, const int *values, int length,
+                              ELMxxErrorCode *status);
+
+/// Set snow depth [m] (C,).
+ELMXX_EXTERN void ELMxxSetSnowDepth(ELMxxType elm, const double *values,
+                                    int length, ELMxxErrorCode *status);
+
+/// Set snow cover fraction [0–1] (C,).
+ELMXX_EXTERN void ELMxxSetFracSno(ELMxxType elm, const double *values,
+                                  int length, ELMxxErrorCode *status);
+
+/// Set ground albedo, direct (C,2).
+ELMXX_EXTERN void ELMxxSetAlbgrd(ELMxxType elm, const double *values,
+                                 const int size[2], ELMxxErrorCode *status);
+
+/// Set ground albedo, diffuse (C,2).
+ELMXX_EXTERN void ELMxxSetAlbgri(ELMxxType elm, const double *values,
+                                 const int size[2], ELMxxErrorCode *status);
+
+/// Set soil albedo, direct (C,2).
+ELMXX_EXTERN void ELMxxSetAlbsod(ELMxxType elm, const double *values,
+                                 const int size[2], ELMxxErrorCode *status);
+
+/// Set soil albedo, diffuse (C,2).
+ELMXX_EXTERN void ELMxxSetAlbsoi(ELMxxType elm, const double *values,
+                                 const int size[2], ELMxxErrorCode *status);
+
+/// Set snow albedo (direct) for history (C,2).
+ELMXX_EXTERN void ELMxxSetAlbsndHst(ELMxxType elm, const double *values,
+                                    const int size[2], ELMxxErrorCode *status);
+
+/// Set snow albedo (diffuse) for history (C,2).
+ELMXX_EXTERN void ELMxxSetAlbsniHst(ELMxxType elm, const double *values,
+                                    const int size[2], ELMxxErrorCode *status);
+
+/// Set SNICAR direct VIS absorption (C, NLEVSNO+1).
+ELMXX_EXTERN void ELMxxSetFlxAbsdv(ELMxxType elm, const double *values,
+                                   const int size[2], ELMxxErrorCode *status);
+
+/// Set SNICAR direct NIR absorption (C, NLEVSNO+1).
+ELMXX_EXTERN void ELMxxSetFlxAbsdn(ELMxxType elm, const double *values,
+                                   const int size[2], ELMxxErrorCode *status);
+
+/// Set SNICAR diffuse VIS absorption (C, NLEVSNO+1).
+ELMXX_EXTERN void ELMxxSetFlxAbsiv(ELMxxType elm, const double *values,
+                                   const int size[2], ELMxxErrorCode *status);
+
+/// Set SNICAR diffuse NIR absorption (C, NLEVSNO+1).
+ELMXX_EXTERN void ELMxxSetFlxAbsin(ELMxxType elm, const double *values,
+                                   const int size[2], ELMxxErrorCode *status);
+
+/* ===================================================================
+ *  Setters — Patch-level inputs (natural vegetation)
+ * =================================================================== */
+
+/// Set patch→column mapping (P,) int (0-based).
+ELMXX_EXTERN void ELMxxSetPatchColumn(ELMxxType elm, const int *values,
+                                      int length, ELMxxErrorCode *status);
+
+/// Set direct beam radiation [W/m²] (P,2).
+ELMXX_EXTERN void ELMxxSetForcSolad(ELMxxType elm, const double *values,
+                                    const int size[2], ELMxxErrorCode *status);
+
+/// Set diffuse radiation [W/m²] (P,2).
+ELMXX_EXTERN void ELMxxSetForcSolai(ELMxxType elm, const double *values,
+                                    const int size[2], ELMxxErrorCode *status);
+
+/// Set surface albedo, direct (P,2).
+ELMXX_EXTERN void ELMxxSetAlbd(ELMxxType elm, const double *values,
+                               const int size[2], ELMxxErrorCode *status);
+
+/// Set surface albedo, diffuse (P,2).
+ELMXX_EXTERN void ELMxxSetAlbi(ELMxxType elm, const double *values,
+                               const int size[2], ELMxxErrorCode *status);
+
+/// Set canopy absorbed fraction, direct (P,2).
+ELMXX_EXTERN void ELMxxSetFabd(ELMxxType elm, const double *values,
+                               const int size[2], ELMxxErrorCode *status);
+
+/// Set canopy absorbed fraction, diffuse (P,2).
+ELMXX_EXTERN void ELMxxSetFabi(ELMxxType elm, const double *values,
+                               const int size[2], ELMxxErrorCode *status);
+
+/// Set below-canopy direct/direct transmission (P,2).
+ELMXX_EXTERN void ELMxxSetFtdd(ELMxxType elm, const double *values,
+                               const int size[2], ELMxxErrorCode *status);
+
+/// Set below-canopy diffuse/direct transmission (P,2).
+ELMXX_EXTERN void ELMxxSetFtid(ELMxxType elm, const double *values,
+                               const int size[2], ELMxxErrorCode *status);
+
+/// Set below-canopy diffuse/diffuse transmission (P,2).
+ELMXX_EXTERN void ELMxxSetFtii(ELMxxType elm, const double *values,
+                               const int size[2], ELMxxErrorCode *status);
+
+/// Set effective leaf area index (P,).
+ELMXX_EXTERN void ELMxxSetElai(ELMxxType elm, const double *values,
+                               int length, ELMxxErrorCode *status);
+
+/// Set sunlit canopy fraction [0–1] (P,).
+ELMXX_EXTERN void ELMxxSetFsun(ELMxxType elm, const double *values,
+                                int length, ELMxxErrorCode *status);
+
+/* ===================================================================
+ *  Getters — Patch-level outputs (natural vegetation)
+ *
+ *  1-D getters: ELMxxGet<Field>(elm, values, length, &status)
+ *     values = double* buffer of length numNaturalPatches
+ *  2-D getters: ELMxxGet<Field>(elm, values, size, &status)
+ *     values = double* buffer of size[0]*size[1]
+ *     size   = int[2] = {numNaturalPatches, numLayers}
+ * =================================================================== */
+
+/// Get total absorbed solar [W/m²] (P,).
+ELMXX_EXTERN void ELMxxGetFsa(ELMxxType elm, double *values, int length,
+                              ELMxxErrorCode *status);
+
+/// Get reflected solar [W/m²] (P,).
+ELMXX_EXTERN void ELMxxGetFsr(ELMxxType elm, double *values, int length,
+                              ELMxxErrorCode *status);
+
+/// Get absorbed by vegetation [W/m²] (P,).
+ELMXX_EXTERN void ELMxxGetSabv(ELMxxType elm, double *values, int length,
+                               ELMxxErrorCode *status);
+
+/// Get absorbed by ground [W/m²] (P,).
+ELMXX_EXTERN void ELMxxGetSabg(ELMxxType elm, double *values, int length,
+                               ELMxxErrorCode *status);
+
+/// Get absorbed by soil [W/m²] (P,).
+ELMXX_EXTERN void ELMxxGetSabgSoil(ELMxxType elm, double *values, int length,
+                                   ELMxxErrorCode *status);
+
+/// Get absorbed by snow [W/m²] (P,).
+ELMXX_EXTERN void ELMxxGetSabgSnow(ELMxxType elm, double *values, int length,
+                                   ELMxxErrorCode *status);
+
+/// Get penetrating top soisno layer [W/m²] (P,).
+ELMXX_EXTERN void ELMxxGetSabgPen(ELMxxType elm, double *values, int length,
+                                  ELMxxErrorCode *status);
+
+/// Get rural absorbed solar [W/m²] (P,).
+ELMXX_EXTERN void ELMxxGetFsaR(ELMxxType elm, double *values, int length,
+                               ELMxxErrorCode *status);
+
+/// Get sunlit canopy fraction [0–1] (P,).
+ELMXX_EXTERN void ELMxxGetFsun(ELMxxType elm, double *values, int length,
+                               ELMxxErrorCode *status);
+
+/// Get per-layer absorption [W/m²] (P, NLEVSNO+1).
+ELMXX_EXTERN void ELMxxGetSabgLyr(ELMxxType elm, double *values,
+                                  const int size[2], ELMxxErrorCode *status);
+
+/// Get PAR absorbed by vegetation [W/m²] (P,).
+ELMXX_EXTERN void ELMxxGetParveg(ELMxxType elm, double *values, int length,
+                                 ELMxxErrorCode *status);
+
+/// Get reflected direct VIS [W/m²] (P,).
+ELMXX_EXTERN void ELMxxGetFsrVisD(ELMxxType elm, double *values, int length,
+                                  ELMxxErrorCode *status);
+
+/// Get reflected diffuse VIS [W/m²] (P,).
+ELMXX_EXTERN void ELMxxGetFsrVisI(ELMxxType elm, double *values, int length,
+                                  ELMxxErrorCode *status);
+
+/// Get reflected direct NIR [W/m²] (P,).
+ELMXX_EXTERN void ELMxxGetFsrNirD(ELMxxType elm, double *values, int length,
+                                  ELMxxErrorCode *status);
+
+/// Get reflected diffuse NIR [W/m²] (P,).
+ELMXX_EXTERN void ELMxxGetFsrNirI(ELMxxType elm, double *values, int length,
+                                  ELMxxErrorCode *status);
+
+/// Get incident direct VIS [W/m²] (P,).
+ELMXX_EXTERN void ELMxxGetFsdsVisD(ELMxxType elm, double *values, int length,
+                                   ELMxxErrorCode *status);
+
+/// Get incident diffuse VIS [W/m²] (P,).
+ELMXX_EXTERN void ELMxxGetFsdsVisI(ELMxxType elm, double *values, int length,
+                                   ELMxxErrorCode *status);
+
+/// Get incident direct NIR [W/m²] (P,).
+ELMXX_EXTERN void ELMxxGetFsdsNirD(ELMxxType elm, double *values, int length,
+                                   ELMxxErrorCode *status);
+
+/// Get incident diffuse NIR [W/m²] (P,).
+ELMXX_EXTERN void ELMxxGetFsdsNirI(ELMxxType elm, double *values, int length,
+                                   ELMxxErrorCode *status);
+
+/* ===================================================================
+ *  Getters — Column-level outputs (natural vegetation)
+ * =================================================================== */
+
+/// Get sub-surface absorbed SW fraction (C,).
+ELMXX_EXTERN void ELMxxGetSubSurfAbsSW(ELMxxType elm, double *values,
+                                       int length, ELMxxErrorCode *status);
+
+/* ===================================================================
  *  Physics (added incrementally per phase)
  * =================================================================== */
 
