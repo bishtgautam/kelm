@@ -3,18 +3,18 @@
 
 #include "ELMxx.h"
 #include "private/DataTypes.h"
-#include "private/ELMStateImpl.h"
+#include "private/ELMImpl.h"
 
 // The public opaque handle points to the internal implementation struct.
-struct _p_ELMState : public ELMXX::_p_ELMState {
-  using ELMXX::_p_ELMState::_p_ELMState;
+struct _p_ELMxx : public ELMXX::_p_ELMxx {
+  using ELMXX::_p_ELMxx::_p_ELMxx;
 };
 
 extern "C" {
 
 void ELMxxCreate(int numNaturalColumns, int numNaturalPatches,
-                 ELMxxState *state, ELMxxErrorCode *status) {
-  if (state == nullptr || status == nullptr) {
+                 ELMxxType *elm, ELMxxErrorCode *status) {
+  if (elm == nullptr || status == nullptr) {
     if (status)
       *status = ELMXX_ERR_INVALID_ARGUMENT;
     return;
@@ -24,22 +24,22 @@ void ELMxxCreate(int numNaturalColumns, int numNaturalPatches,
     return;
   }
   try {
-    *state = new _p_ELMState(numNaturalColumns, numNaturalPatches);
+    *elm = new _p_ELMxx(numNaturalColumns, numNaturalPatches);
     *status = ELMXX_SUCCESS;
   } catch (...) {
     *status = ELMXX_ERR_INTERNAL;
   }
 }
 
-void ELMxxDestroy(ELMxxState *state, ELMxxErrorCode *status) {
-  if (state == nullptr || *state == nullptr || status == nullptr) {
+void ELMxxDestroy(ELMxxType *elm, ELMxxErrorCode *status) {
+  if (elm == nullptr || *elm == nullptr || status == nullptr) {
     if (status)
       *status = ELMXX_ERR_INVALID_ARGUMENT;
     return;
   }
   try {
-    delete *state;
-    *state = nullptr;
+    delete *elm;
+    *elm = nullptr;
     *status = ELMXX_SUCCESS;
   } catch (...) {
     *status = ELMXX_ERR_INTERNAL;

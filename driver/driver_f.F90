@@ -7,7 +7,7 @@ program elmxx_driver_f
   implicit none
 
   integer :: ierr, mpi_rank, mpi_size
-  type(ELMxxStateType) :: state
+  type(ELMxxType) :: elm
   integer(c_int) :: numNaturalColumns, numNaturalPatches, status
 
   ! Initialize MPI
@@ -24,23 +24,23 @@ program elmxx_driver_f
     call ELMxxKokkosPrintConfiguration()
   end if
 
-  ! Create ELMxx state object
+  ! Create ELMxx model object
   numNaturalColumns = 10
   numNaturalPatches = 10
-  ELMxxCallA(ELMxxCreate(numNaturalColumns, numNaturalPatches, state, status))
+  ELMxxCallA(ELMxxCreate(numNaturalColumns, numNaturalPatches, elm, status))
 
   if (mpi_rank == 0) then
-    write(*,*) 'Created ELMxx state with ', numNaturalColumns, &
+    write(*,*) 'Created ELMxx model with ', numNaturalColumns, &
                ' natural columns, ', numNaturalPatches, ' natural patches'
   end if
 
   ! Phase 1+: set data, compute physics, etc.
 
-  ! Destroy ELMxx state
-  ELMxxCallA(ELMxxDestroy(state, status))
+  ! Destroy ELMxx model
+  ELMxxCallA(ELMxxDestroy(elm, status))
 
   if (mpi_rank == 0) then
-    write(*,*) 'Destroyed ELMxx state'
+    write(*,*) 'Destroyed ELMxx model'
   end if
 
   ! Finalize Kokkos and MPI

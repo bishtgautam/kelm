@@ -14,69 +14,69 @@ protected:
   }
 };
 
-// Test: Create and destroy ELMxx state
+// Test: Create and destroy ELMxx model
 TEST_F(ELMxxBasicTest, CreateAndDestroy) {
-  ELMxxState state = nullptr;
+  ELMxxType elm = nullptr;
   ELMxxErrorCode ierr;
   const int numNaturalColumns = 10;
   const int numNaturalPatches = 10;
 
-  // Create state
-  ELMxxCreate(numNaturalColumns, numNaturalPatches, &state, &ierr);
+  // Create model
+  ELMxxCreate(numNaturalColumns, numNaturalPatches, &elm, &ierr);
 
   ASSERT_EQ(ierr, ELMXX_SUCCESS) << "ELMxxCreate should succeed";
-  ASSERT_NE(state, nullptr) << "State should not be null after creation";
+  ASSERT_NE(elm, nullptr) << "Model should not be null after creation";
 
-  // Destroy state
-  ELMxxDestroy(&state, &ierr);
+  // Destroy model
+  ELMxxDestroy(&elm, &ierr);
 
   ASSERT_EQ(ierr, ELMXX_SUCCESS) << "ELMxxDestroy should succeed";
-  ASSERT_EQ(state, nullptr) << "State should be null after destruction";
+  ASSERT_EQ(elm, nullptr) << "Model should be null after destruction";
 }
 
 // Test: Create with invalid arguments
 TEST_F(ELMxxBasicTest, CreateWithInvalidArguments) {
-  ELMxxState state = nullptr;
+  ELMxxType elm = nullptr;
   ELMxxErrorCode ierr;
 
   // Zero columns
-  ELMxxCreate(0, 10, &state, &ierr);
+  ELMxxCreate(0, 10, &elm, &ierr);
   EXPECT_EQ(ierr, ELMXX_ERR_INVALID_ARGUMENT) << "Should fail with zero columns";
 
   // Zero patches
-  ELMxxCreate(10, 0, &state, &ierr);
+  ELMxxCreate(10, 0, &elm, &ierr);
   EXPECT_EQ(ierr, ELMXX_ERR_INVALID_ARGUMENT) << "Should fail with zero patches";
 
   // Negative columns
-  ELMxxCreate(-5, 10, &state, &ierr);
+  ELMxxCreate(-5, 10, &elm, &ierr);
   EXPECT_EQ(ierr, ELMXX_ERR_INVALID_ARGUMENT)
       << "Should fail with negative columns";
 
   // Negative patches
-  ELMxxCreate(10, -5, &state, &ierr);
+  ELMxxCreate(10, -5, &elm, &ierr);
   EXPECT_EQ(ierr, ELMXX_ERR_INVALID_ARGUMENT)
       << "Should fail with negative patches";
 
   // Null status pointer — should not crash
-  ELMxxCreate(10, 10, &state, nullptr);
-  EXPECT_EQ(state, nullptr)
-      << "State should remain null when status is nullptr";
+  ELMxxCreate(10, 10, &elm, nullptr);
+  EXPECT_EQ(elm, nullptr)
+      << "Model should remain null when status is nullptr";
 }
 
 // Test: Destroy with invalid arguments
 TEST_F(ELMxxBasicTest, DestroyWithInvalidArguments) {
   ELMxxErrorCode ierr;
 
-  // Null state pointer
+  // Null model pointer
   ELMxxDestroy(nullptr, &ierr);
   EXPECT_EQ(ierr, ELMXX_ERR_INVALID_ARGUMENT)
-      << "Should fail with null state pointer";
+      << "Should fail with null model pointer";
 
-  // Already-null state
-  ELMxxState state = nullptr;
-  ELMxxDestroy(&state, &ierr);
+  // Already-null model
+  ELMxxType elm = nullptr;
+  ELMxxDestroy(&elm, &ierr);
   EXPECT_EQ(ierr, ELMXX_ERR_INVALID_ARGUMENT)
-      << "Should fail with already null state";
+      << "Should fail with already null model";
 }
 
 // Main function to initialize Kokkos and run tests

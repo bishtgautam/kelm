@@ -4,7 +4,9 @@
 /// @file ELMxx.h
 /// Public C API for the ELMxx library.
 ///
-/// All functions use an opaque handle (ELMxxState) and return an error code.
+/// All functions use an opaque handle (ELMxxType) and return an error code.
+/// The handle represents the entire ELM model — state, parameters, scratch
+/// memory, and configuration — not just the state data.
 /// This header is safe to include from both C and C++ translation units and
 /// from Fortran via iso_c_binding (see elmxx_mod.F90).
 
@@ -16,8 +18,8 @@
 #define ELMXX_EXTERN
 #endif
 
-/// Opaque handle to the ELMxx state object.
-typedef struct _p_ELMState *ELMxxState;
+/// Opaque handle to the ELMxx model object.
+typedef struct _p_ELMxx *ELMxxType;
 
 /// Error codes returned by all ELMxx functions.
 typedef enum {
@@ -32,20 +34,20 @@ typedef enum {
  *  Lifecycle
  * =================================================================== */
 
-/// Create an ELMxx state object.
+/// Create an ELMxx model object.
 ///
 /// @param[in]  numNaturalColumns  Number of natural soil/crop columns (>0)
 /// @param[in]  numNaturalPatches  Number of natural patches (>0)
-/// @param[out] state              Opaque handle (allocated on success)
+/// @param[out] elm                Opaque handle (allocated on success)
 /// @param[out] status             Error code
 ELMXX_EXTERN void ELMxxCreate(int numNaturalColumns, int numNaturalPatches,
-                              ELMxxState *state, ELMxxErrorCode *status);
+                              ELMxxType *elm, ELMxxErrorCode *status);
 
-/// Destroy an ELMxx state object and release all memory.
+/// Destroy an ELMxx model object and release all memory.
 ///
-/// @param[in,out] state   Opaque handle (set to NULL on success)
+/// @param[in,out] elm     Opaque handle (set to NULL on success)
 /// @param[out]    status  Error code
-ELMXX_EXTERN void ELMxxDestroy(ELMxxState *state, ELMxxErrorCode *status);
+ELMXX_EXTERN void ELMxxDestroy(ELMxxType *elm, ELMxxErrorCode *status);
 
 /* ===================================================================
  *  Kokkos utilities
@@ -71,12 +73,12 @@ ELMXX_EXTERN int ELMxxKokkosIsLayoutLeft(void);
  * =================================================================== */
 
 /* Phase 1: SurfaceRadiation
- *   ELMXX_EXTERN void ELMxxComputeSurfaceRadiation(ELMxxState state,
+ *   ELMXX_EXTERN void ELMxxComputeSurfaceRadiation(ELMxxType elm,
  *                                                   ELMxxErrorCode *status);
  */
 
 /* Phase 2: UrbanRadiation
- *   ELMXX_EXTERN void ELMxxComputeUrbanRadiation(ELMxxState state,
+ *   ELMXX_EXTERN void ELMxxComputeUrbanRadiation(ELMxxType elm,
  *                                                 ELMxxErrorCode *status);
  */
 

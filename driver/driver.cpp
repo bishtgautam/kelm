@@ -21,28 +21,28 @@ int main(int argc, char **argv) {
     ELMxxKokkosPrintConfiguration();
   }
 
-  // Create ELMxx state
-  ELMxxState state = nullptr;
+  // Create ELMxx model
+  ELMxxType elm = nullptr;
   ELMxxErrorCode ierr;
   const int numNaturalColumns = 10;
   const int numNaturalPatches = 10;
 
-  ELMxxCall(ELMxxCreate(numNaturalColumns, numNaturalPatches, &state, &ierr),
+  ELMxxCall(ELMxxCreate(numNaturalColumns, numNaturalPatches, &elm, &ierr),
             &ierr);
 
   if (mpi_rank == 0) {
-    std::cout << "Created ELMxx state with " << numNaturalColumns
+    std::cout << "Created ELMxx model with " << numNaturalColumns
               << " natural columns, " << numNaturalPatches
               << " natural patches" << std::endl;
   }
 
   // Phase 1+: set data, compute physics, etc.
 
-  // Destroy ELMxx state
-  ELMxxCall(ELMxxDestroy(&state, &ierr), &ierr);
+  // Destroy ELMxx model
+  ELMxxCall(ELMxxDestroy(&elm, &ierr), &ierr);
 
   if (mpi_rank == 0) {
-    std::cout << "Destroyed ELMxx state" << std::endl;
+    std::cout << "Destroyed ELMxx model" << std::endl;
   }
 
   // Finalize Kokkos and MPI
