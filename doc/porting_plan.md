@@ -143,7 +143,8 @@ elmxx/
     ...                        # one source per physics module
   driver/
     CMakeLists.txt
-    driver.cpp                 # standalone test harness
+    driver.cpp                 # standalone C++ test harness
+    driver_f.F90               # standalone Fortran driver (calls C API via iso_c_binding)
   tests/
     CMakeLists.txt
     unit/
@@ -167,7 +168,25 @@ elmxx/
 - `DataTypes.h` and `KokkosViewMacros.h` adapted from URBANxx (namespace
   `ELMXX`)
 - `Constants.h` translated from `elmpy/core/constants.py`
-- Verify: `cmake .. && make` compiles an empty library + test skeleton
+- `elmxx_mod.F90`: Fortran `iso_c_binding` interface module wrapping the C API.
+  Declares `ELMxxState` as an opaque `type(c_ptr)` handle and provides Fortran
+  subroutine wrappers for every `extern "C"` function in `ELMxx.h` (create,
+  destroy, setters, getters, compute). Built as a separate static library
+  (`libelmxx_fortran.a`) so ELM Fortran can `use elmxx_mod` without linking
+  against C++ headers. Follows URBANxx's `urban_mod.F90` pattern.
+- `driver/driver_f.F90`: Standalone Fortran driver that exercises the full
+  create → set → compute → get → destroy lifecycle through `elmxx_mod`. This
+  validates the iso_c_binding interface independently of E3SM/ELM. The driver:
+  1. Calls `ELMxxCreate` to allocate the opaque state handle
+  2. Populates inputs via setter subroutines (hard-coded or file-read values)
+  3. Calls `ELMxxComputeSurfaceRadiation` (and later, additional physics)
+  4. Retrieves outputs via getter subroutines and prints/validates them
+  5. Calls `ELMxxDestroy` to clean up
+- CMake builds both drivers: `driver` (C++ executable linked against
+  `libelmxx`) and `driver_f` (Fortran executable linked against
+  `libelmxx_fortran` + `libelmxx` + Kokkos)
+- Verify: `cmake .. && make` compiles empty C++ library, Fortran interface
+  module, both drivers, and test skeleton
 
 ### Phase 1: SurfaceRadiation (Natural Columns) — Pilot
 
@@ -189,9 +208,16 @@ Translate `surface_radiation()` from
 **Deliverables:**
 - `NaturalColumnData` struct with radiation-relevant views
 - `ELMState` with `NaturalColumnData natural` member
-- C API: `ELMxxCreate`, `ELMxxDestroy`, setters for inputs, `ELMxxComputeSurfaceRadiation`, getters for outputs
+- C API: `ELMxxCreate`, `ELMxxDestroy`, setters for inputs,
+  `ELMxxComputeSurfaceRadiation`, getters for outputs
+- `elmxx_mod.F90`: Fortran wrappers for all Phase 1 C API functions
 - `SurfaceRadiation.cpp`: `Kokkos::parallel_for` over natural patches
-- Standalone driver loading reference data, calling compute, comparing output
+- `driver/driver.cpp`: C++ driver loading reference data, calling compute,
+  comparing output
+- `driver/driver_f.F90`: Fortran driver exercising the same lifecycle through
+  `use elmxx_mod` — validates that the iso_c_binding interface round-trips
+  data correctly (set inputs from Fortran → compute in Kokkos → get outputs
+  back in Fortran)
 - GoogleTest: lifecycle + input→output validation against ELMpy reference
 
 ### Phase 2: UrbanRadiation
@@ -249,14 +275,18 @@ heat diffusion pattern pays off — the same `Solve1DHeatDiffusion` template
 serves natural soil, pervious road, impervious road, and roof surfaces with
 different `BoundaryConditions`.
 
-### Phase 4: Fortran Coupling
+### Phase 4: Fortran Coupling into E3SM/ELM
 
-- `elmxx_mod.F90`: `iso_c_binding` wrappers for all C API functions
-- `ELMxxInstanceMod.F90`: shared `ELMState` handle in ELM
+The `elmxx_mod.F90` interface and Fortran driver already exist from Phase 0.
+This phase focuses on wiring ELMxx into the ELM Fortran source tree:
+
+- `ELMxxInstanceMod.F90`: shared `ELMState` handle in ELM (analogous to
+  URBANxx's `UrbanxxInstanceMod.F90`)
 - Per-physics wrapper modules (e.g., `ELMxxSurfaceRadiationMod.F90`): extract
-  ELM data → setter → compute → getter → comparison check at `tol = 1e-10`
-- `build_for_e3sm.sh` installs `libelmxx.a` + `libelmxx_fortran.a` + headers
-  into `for_e3sm/`
+  ELM data into contiguous buffers → call setter via `c_loc()` → compute →
+  getter → comparison check at `tol = 1e-10`
+- `build_for_e3sm.sh` installs `libelmxx.a` + `libelmxx_fortran.a` + headers +
+  `.mod` files into `for_e3sm/`
 - Machine cmake macros reference installed path
 
 ### Phase 5: Full Driver & Production
