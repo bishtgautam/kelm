@@ -300,7 +300,8 @@ Phase 2.
 
 Translate `urban_radiation()` from
 [elmpy/biogeophys/urban_radiation.py](../../elmpy/elmpy/biogeophys/urban_radiation.py)
-(555 lines).
+(555 lines). The Fortran authoritative source is `UrbanRadiationMod.F90`
+(900 lines: physics + diagnostic hooks).
 
 **Why this module second:**
 - Called immediately after SurfaceRadiation (step 4), sharing forcing inputs
@@ -311,14 +312,216 @@ Translate `urban_radiation()` from
 - Temperature gather uses fixed column offsets — validates the urban subgrid
   layout
 
-**Deliverables:**
-- `UrbanData` struct (radiation-relevant subset: landunit geometry, view
-  factors, emissivity, surface temperatures, forcing, outputs)
-- `_p_ELMxx` extended with `UrbanData urban`
-- `UrbanRadiation.cpp`: shortwave (trivial dot-product per patch) + longwave
-  (iterative convergence per landunit, up to 50 iterations with early exit)
-- C API extensions for urban setters/getters
-- GoogleTest with `all_urban.1x1_brazil` test case (3 urban landunits)
+#### Comparison: ELMpy vs URBANxx Approaches
+
+Both ELMpy and URBANxx implement the same physics from `UrbanRadiationMod.F90`,
+but with very different architectural choices:
+
+| Aspect | ELMpy | URBANxx |
+|--------|-------|---------|
+| **Language** | Python/JAX | C++17/Kokkos |
+| **Code size** | 555 lines (1 file) | ~1300 lines (LW=455, SW=595, getters=247) |
+| **Memory layout** | Flat full-grid arrays indexed by filter (`filter_urbanl`) | Per-surface-type structs; each surface has own Views (roof, sunlitWall, etc.) |
+| **Column types** | Fixed offset from `lun_coli`: roof+0, sunwall+1, shadewall+2, imperv+3, perv+4 | Separate struct fields: `urban.roof`, `urban.sunlitWall`, etc. — no column index |
+| **Parallelism** | `xp.fori_loop(0, 50, body, state)` for LW iteration; JAX vectorizes over landunits | `Kokkos::parallel_for("...", numLandunits, KOKKOS_LAMBDA)` — one thread per landunit |
+| **LW iteration state** | 36-element tuple passed through `fori_loop` | Stack-local POD structs (`SurfaceLongwaveFluxes`, `ReflectedRadFromRoad`, etc.) per thread |
+| **SW absorption factors** | Pre-computed by upstream `UrbanAlbedo` (not in this module) — UrbanRadiation just does `sabg = sabs_dir * solad + sabs_dif * solai` | URBANxx has its own `ComputeNetShortwave` with full iterative multi-reflection (merged UrbanAlbedo + UrbanRadiation SW into one module) |
+| **Convergence** | LW: 50 iters, threshold 0.001 W/m² | LW: 50 iters, 0.001 W/m²; SW: 50 iters, 1e-5 |
+| **Emissivity correction** | Snow-blended inline: `em_s = em * (1-frac_sno) + snoem * frac_sno` | Same formula, applied in kernel |
+| **View factors** | Passed as flat 1D arrays indexed by landunit filter | `ViewFactor` struct with 5 named `Array1DR8` fields |
+| **C API** | N/A (Python function) | Opaque handle + per-surface setter/getter/compute |
+| **Output** | `UrbanRadiationOutput` dataclass (10 fields, patch-level) | Per-surface Views: `NetLongRad(l)`, `UpwardLongRad(l)`, `AbsorbedShortRad(l,b,t)` |
+| **Error handling** | Silent (no convergence check) | `Kokkos::atomic_fetch_add` counter + host-side warning |
+
+**Key insight — scope difference:** ELMpy's `urban_radiation()` translates
+only `UrbanRadiationMod.F90`: shortwave is a trivial dot-product because the
+iterative SW multi-reflection happens earlier in `UrbanAlbedoMod.F90` (separate
+module, ~1246 lines). URBANxx merges both into a single urban physics library,
+with `ComputeNetShortwave()` implementing the full iterative SW canyon
+algorithm.
+
+For ELMxx Phase 2, we follow **ELMpy's scope**: translate only
+`UrbanRadiationMod.F90`. The iterative SW absorption factors (`sabs_*_dir`,
+`sabs_*_dif`) are treated as **inputs** pre-computed by the upstream
+`UrbanAlbedo` module (to be ported later if needed). This keeps Phase 2
+focused and matches the ELM driver's call order.
+
+#### ELMxx Design Decisions for Phase 2
+
+**1. Data structures — follow URBANxx's per-surface pattern**
+
+URBANxx's per-surface struct pattern is the right model for ELMxx. Each urban
+surface gets its own radiation views, avoiding the Fortran column-type dispatch
+and ELMpy's filter-indexed flat arrays. The `UrbanData` struct will contain:
+
+```cpp
+struct UrbanViewFactors {
+    Array1DR8 skyFromRoad;       // vf_sr(l)
+    Array1DR8 skyFromWall;       // vf_sw(l)
+    Array1DR8 wallFromRoad;      // vf_wr(l)
+    Array1DR8 roadFromWall;      // vf_rw(l)
+    Array1DR8 otherWallFromWall; // vf_ww(l)
+};
+
+struct UrbanSurfaceRadData {
+    // Inputs
+    Array1DR8 emissivity;        // 1D(numLandunits)
+    Array1DR8 temperature;       // effective surface temp, T_grnd equivalent
+    Array2DR8 sabsDir;           // SW absorption factors, (numLandunits, numBands)
+    Array2DR8 sabsDif;           // SW absorption factors, (numLandunits, numBands)
+    // Outputs
+    Array1DR8 netLongwave;       // lwnet per surface
+    Array1DR8 upwardLongwave;    // lwup per surface
+    Array1DR8 sabg;              // absorbed shortwave (scalar, post dot-product)
+};
+
+struct UrbanData {
+    int numLandunits;
+
+    // Canyon geometry
+    Array1DR8 canyonHWR;         // height-to-width ratio
+    Array1DR8 wtRoadPerv;        // fraction of road that is pervious
+
+    // View factors
+    UrbanViewFactors viewFactors;
+
+    // Atmospheric forcing (per landunit)
+    Array1DR8 forcLwDown;        // downwelling LW [W/m²]
+    Array2DR8 forcSolad;         // direct beam [W/m², (l,band)]
+    Array2DR8 forcSolai;         // diffuse [W/m², (l,band)]
+
+    // Per-surface radiation data (5 surfaces)
+    UrbanSurfaceRadData roof;
+    UrbanSurfaceRadData sunlitWall;
+    UrbanSurfaceRadData shadedWall;
+    UrbanSurfaceRadData imperviousRoad;
+    UrbanSurfaceRadData perviousRoad;
+
+    // Snow fraction (needed for emissivity blending)
+    Array1DR8 fracSnoRoof;
+    Array1DR8 fracSnoImproad;
+    Array1DR8 fracSnoPerroad;
+};
+```
+
+This is a radiation-only subset of URBANxx's full `_p_UrbanType`. Later phases
+(UrbanFluxes, SoilTemperature) will extend `UrbanSurfaceRadData` into richer
+surface structs with thermal properties, or the structs will be expanded.
+
+**2. Kernel architecture — follow URBANxx's per-landunit parallelism**
+
+Like URBANxx, the LW kernel runs `parallel_for` over `numLandunits`. Within
+each lambda, stack-local POD structs hold the iterative state (no heap
+allocation in kernel). The LW iteration loop (up to 50 iterations) runs
+serially within the lambda — same as URBANxx.
+
+Unlike ELMpy's 36-element tuple through `fori_loop`, ELMxx will use
+URBANxx-style named structs for readability:
+
+```cpp
+// Stack-local iteration state (per thread)
+struct LWSurfaceFluxes { Real absorbed, reflected, emitted; };
+struct LWReflectedFromRoad { Real toSky, toSunWall, toShadeWall; };
+struct LWReflectedFromWall { Real toSky, toRoad, toOtherWall; };
+```
+
+**3. SW computation — ELMpy's dot-product pattern (not URBANxx's iterative)**
+
+ELMxx Phase 2 does **not** include the iterative SW multi-reflection from
+URBANxx's `ComputeNetShortwave`. The absorption factors (`sabs_*_dir`,
+`sabs_*_dif`) are pre-computed inputs from upstream UrbanAlbedo. The SW
+computation is a simple dot-product per surface per landunit:
+
+```
+sabg(l) = sabs_dir(l,VIS)*solad(l,VIS) + sabs_dif(l,VIS)*solai(l,VIS)
+         + sabs_dir(l,NIR)*solad(l,NIR) + sabs_dif(l,NIR)*solai(l,NIR)
+```
+
+This matches both the Fortran (`UrbanRadiationMod.F90` L272-280) and ELMpy.
+
+**4. Output mapping — landunit→patch via column-type dispatch**
+
+The Fortran and ELMpy both compute physics at the landunit level, then
+scatter results to the 5 patches via `ctype(c)` dispatch. In ELMxx, with
+per-surface-type memory, there is no dispatch needed: each surface's
+`UrbanSurfaceRadData` already holds its own output views. The C API getters
+return per-surface outputs directly (e.g., `ELMxxGetUrbanNetLwRoof`,
+`ELMxxGetUrbanSabgImproad`).
+
+If the ELM Fortran caller needs patch-level arrays, the Fortran wrapper
+(`ELMxxUrbanRadiationMod.F90`, Phase 4) will scatter from per-surface getters
+to the flat `begp:endp` output arrays.
+
+**5. Conservation checks — include in debug builds**
+
+Both Fortran and ELMpy validate:
+- LW energy conservation: `|lwnet_canyon - (lwup_canyon - lwdown)| < 0.10 W/m²`
+- View factor consistency: `vf_sr + 2*vf_wr = 1`, `vf_sw + vf_rw + vf_ww = 1`
+
+ELMxx will include these as `assert`-guarded checks (active in Debug builds).
+Non-convergence will be tracked via `Kokkos::atomic_fetch_add` (URBANxx
+pattern) with a host-side warning, not `endrun`.
+
+**6. Diagnostic binary fields for validation**
+
+The ELMDIAG1 binary contains `urbanrad:in` and `urbanrad:out` records with
+all inputs/outputs needed for standalone validation:
+
+*Inputs from `urbanrad:in`:*
+
+| Field | Shape | Description |
+|-------|-------|-------------|
+| `filter_urbanl` | `(num_urbanl,)` int | Urban landunit indices |
+| `canyon_hwr` | `(num_urbanl,)` | Height-to-width ratio |
+| `wtroad_perv` | `(num_urbanl,)` | Pervious road fraction |
+| `em_roof`, `em_improad`, `em_perroad`, `em_wall` | `(num_urbanl,)` | Emissivities |
+| `vf_sr`, `vf_wr`, `vf_sw`, `vf_rw`, `vf_ww` | `(num_urbanl,)` | View factors |
+| `sabs_{roof,sunwall,shadewall,improad,perroad}_{dir,dif}` | `(num_urbanl,2)` | SW absorption factors |
+| `t_grnd` (per column) | — | Surface temperatures (gathered by column type) |
+| `frac_sno` (per column) | — | Snow fractions |
+| `forc_lwrad`, `forc_solad`, `forc_solai` | — | Atmospheric forcing |
+
+*Outputs from `urbanrad:out`:*
+
+| Field | Shape | Description |
+|-------|-------|-------------|
+| `sabg` | `(num_urbanp,)` | Absorbed shortwave per patch |
+| `sabv` | `(num_urbanp,)` | Absorbed by vegetation (always 0) |
+| `fsa`, `fsa_u` | `(num_urbanp,)` | Total absorbed solar |
+| `eflx_lwrad_out` | `(num_urbanp,)` | Upward longwave per patch |
+| `eflx_lwrad_net`, `eflx_lwrad_net_u` | `(num_urbanp,)` | Net longwave per patch |
+
+The 2×1 Brazil case has 3 urban landunits = 15 urban columns = 15 urban
+patches, providing 15 × 240 = 3600 patch-timestep validation points.
+
+#### Subtasks
+
+| # | Subtask | Description |
+|--:|---------|-------------|
+| 1 | **UrbanData struct** | Define `UrbanData`, `UrbanSurfaceRadData`, `UrbanViewFactors` in `include/private/UrbanData.h`. Wire into `_p_ELMxx` with allocation in constructor. |
+| 2 | **C API setters** | ~20 setter functions: `ELMxxSetUrbanCanyonHWR`, `ELMxxSetUrbanWtRoadPerv`, `ELMxxSetUrbanEmissivity{Roof,ImpRoad,PerRoad,Wall}`, `ELMxxSetUrbanViewFactor{SR,WR,SW,RW,WW}`, `ELMxxSetUrbanTemp{Roof,SunWall,ShadeWall,ImpRoad,PerRoad}`, `ELMxxSetUrbanSabs{Roof,SunWall,ShadeWall,ImpRoad,PerRoad}{Dir,Dif}`, `ELMxxSetUrbanForcLwDown`, `ELMxxSetUrbanForcSolad`, `ELMxxSetUrbanForcSolai`, `ELMxxSetUrbanFracSno{Roof,ImpRoad,PerRoad}`. |
+| 3 | **C API getters** | ~12 getter functions: `ELMxxGetUrban{NetLw,UpLw,Sabg}{Roof,SunWall,ShadeWall,ImpRoad,PerRoad}`, `ELMxxGetUrbanFsa`, `ELMxxGetUrbanFsaU`. |
+| 4 | **LW kernel** | `KOKKOS_INLINE_FUNCTION` in `include/private/UrbanRadiationImpl.h`: the iterative multi-reflection LW algorithm with stack-local POD structs. Translate from ELMpy `_net_longwave()` / Fortran `net_longwave()`. Helper functions for road/wall emission, reflection, distribution (URBANxx-style decomposition). |
+| 5 | **SW computation** | Dot-product per surface per landunit in the same kernel: `sabg = Σ_band (sabs_dir*solad + sabs_dif*solai)`. |
+| 6 | **UrbanRadiation.cpp + C API compute** | `Kokkos::parallel_for` over `numLandunits` calling the LW+SW kernels. `ELMxxComputeUrbanRadiation()` extern C wrapper. |
+| 7 | **Fortran interface update** | Add urban setter/getter/compute wrappers to `elmxx_mod.F90`. |
+| 8 | **GoogleTest — analytical** | `test_urban_radiation.cpp`: 2-3 analytical scenarios (single landunit, known geometry/emissivity, hand-calculated LW/SW). Test convergence behavior and energy conservation. |
+| 9 | **Data-driven validation** | Extend `driver/driver.cpp` to read `urbanrad:in`/`urbanrad:out` from the ELMDIAG1 binary, extract urban-landunit subset, run set→compute→compare for all 240 timesteps at rtol=1e-12. |
+| 10 | **Build, test, commit** | All targets compile, CTest 100% pass. |
+
+#### Deliverables
+
+- `include/private/UrbanData.h`: Per-surface-type data structs for urban
+  radiation
+- `include/private/UrbanRadiationImpl.h`: LW multi-reflection kernel +
+  SW dot-product kernel (KOKKOS_INLINE_FUNCTION)
+- `src/UrbanRadiation.cpp`: `Kokkos::parallel_for` over landunits
+- `src/ELMxx.cpp`: Extended with ~32 urban setter/getter/compute functions
+- `include/ELMxx.h`: Extended C API for urban radiation
+- `include/elmxx_mod.F90`: Extended Fortran interface
+- `tests/unit/test_urban_radiation.cpp`: Analytical + data-driven tests
+- `driver/driver.cpp`: Extended to validate urban radiation against Fortran
+  binary
 
 ### Phase 3: Remaining Physics (Incremental)
 
