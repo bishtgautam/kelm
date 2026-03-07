@@ -280,10 +280,11 @@ ELMXX_EXTERN void ELMxxGetSubSurfAbsSW(ELMxxType elm, double *values,
  *  Physics (added incrementally per phase)
  * =================================================================== */
 
-/* Phase 1: SurfaceRadiation
- *   ELMXX_EXTERN void ELMxxComputeSurfaceRadiation(ELMxxType elm,
- *                                                   ELMxxErrorCode *status);
- */
+/// Run the SurfaceRadiation kernel over all natural-vegetation patches.
+/// Inputs must be set via the setter API before calling this function.
+/// Results are retrieved via the getter API after this function returns.
+ELMXX_EXTERN void ELMxxComputeSurfaceRadiation(ELMxxType elm,
+                                               ELMxxErrorCode *status);
 
 /* Phase 2: UrbanRadiation
  *   ELMXX_EXTERN void ELMxxComputeUrbanRadiation(ELMxxType elm,

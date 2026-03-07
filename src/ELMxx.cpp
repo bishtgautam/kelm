@@ -8,6 +8,11 @@
 #include "private/SetViewHelpers.h"
 #include "private/Validation.h"
 
+// Forward declaration — implemented in SurfaceRadiation.cpp
+namespace ELMXX {
+void ComputeSurfaceRadiation(_p_ELMxx &elm);
+}
+
 // The public opaque handle points to the internal implementation struct.
 struct _p_ELMxx : public ELMXX::_p_ELMxx {
   using ELMXX::_p_ELMxx::_p_ELMxx;
@@ -333,6 +338,24 @@ void ELMxxGetSubSurfAbsSW(ELMxxType elm, double *values, int length,
                           ELMxxErrorCode *status) {
   if (!ELMXX::ValidateInputsWithData(elm, values, status)) return;
   ELMXX::GetView1D(elm->naturalCol.sub_surf_abs_SW, values, length, status);
+}
+
+/* ===================================================================
+ *  Physics — SurfaceRadiation
+ * =================================================================== */
+
+void ELMxxComputeSurfaceRadiation(ELMxxType elm, ELMxxErrorCode *status) {
+  if (elm == nullptr || status == nullptr) {
+    if (status)
+      *status = ELMXX_ERR_INVALID_ARGUMENT;
+    return;
+  }
+  try {
+    ELMXX::ComputeSurfaceRadiation(*elm);
+    *status = ELMXX_SUCCESS;
+  } catch (...) {
+    *status = ELMXX_ERR_INTERNAL;
+  }
 }
 
 } // extern "C"

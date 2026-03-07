@@ -29,3 +29,16 @@ target_link_libraries(test_elmxx_basic
 
 # Register the test with CTest
 add_test(NAME ELMxxBasicTests COMMAND test_elmxx_basic)
+
+# Test executable for SurfaceRadiation kernel
+add_executable(test_surface_radiation
+    test_surface_radiation.cpp
+)
+
+target_link_libraries(test_surface_radiation
+    elmxx
+    kokkoscore
+    gtest
+)
+
+add_test(NAME SurfaceRadiationTests COMMAND test_surface_radiation)
