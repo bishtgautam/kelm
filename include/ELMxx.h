@@ -38,9 +38,11 @@ typedef enum {
 ///
 /// @param[in]  numNaturalColumns  Number of natural soil/crop columns (>0)
 /// @param[in]  numNaturalPatches  Number of natural patches (>0)
+/// @param[in]  numUrbanLandunits  Number of urban landunits (>=0)
 /// @param[out] elm                Opaque handle (allocated on success)
 /// @param[out] status             Error code
 ELMXX_EXTERN void ELMxxCreate(int numNaturalColumns, int numNaturalPatches,
+                              int numUrbanLandunits,
                               ELMxxType *elm, ELMxxErrorCode *status);
 
 /// Destroy an ELMxx model object and release all memory.

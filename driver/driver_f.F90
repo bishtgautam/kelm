@@ -32,7 +32,7 @@ program elmxx_driver_f
   ! -----------------------------------------------------------
   numNaturalColumns = 1
   numNaturalPatches = 1
-  ELMxxCallA(ELMxxCreate(numNaturalColumns, numNaturalPatches, elm, status))
+  ELMxxCallA(ELMxxCreate(numNaturalColumns, numNaturalPatches, 0, elm, status))
 
   if (mpi_rank == 0) then
     write(*,*) 'Created ELMxx model (1 column, 1 patch)'

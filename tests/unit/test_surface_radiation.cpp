@@ -40,7 +40,7 @@ protected:
 
   void SetUp() override {
     // One column, one patch
-    ELMxxCreate(1, 1, &elm_, &ierr_);
+    ELMxxCreate(1, 1, 0, &elm_, &ierr_);
     ASSERT_EQ(ierr_, ELMXX_SUCCESS);
   }
 

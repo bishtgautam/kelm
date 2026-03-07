@@ -192,7 +192,7 @@ int main(int argc, char **argv) {
   // ── Create ELMxx model (natural-only) ──────────────────────────────
   ELMxxType elm = nullptr;
   ELMxxErrorCode ierr;
-  ELMxxCall(ELMxxCreate(numNaturalColumns, numNaturalPatches, &elm, &ierr),
+  ELMxxCall(ELMxxCreate(numNaturalColumns, numNaturalPatches, 0, &elm, &ierr),
             &ierr);
 
   // Set patch→column mapping (constant across timesteps)

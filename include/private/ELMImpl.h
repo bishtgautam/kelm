@@ -6,6 +6,7 @@
 #include "private/KokkosViewMacros.h"
 #include "private/NaturalColumnData.h"
 #include "private/NaturalPatchData.h"
+#include "private/UrbanData.h"
 
 namespace ELMXX {
 
@@ -20,21 +21,23 @@ struct _p_ELMxx {
   // --- Counts ---
   int numNaturalColumns;
   int numNaturalPatches;
-  // int numUrbanLandunits;  // Phase 2
+  int numUrbanLandunits;
   // int numLakeColumns;     // Phase 4+
 
   // --- Per-surface-type data ---
   NaturalColumnData naturalCol;   // column-level views for natural vegetation
   NaturalPatchData  naturalPatch; // patch-level views for natural vegetation
-  // UrbanData          urban;    // Phase 2
+  UrbanData         urban;        // urban landunit views (5 surface types)
   // LakeData           lake;     // Phase 4+
 
   /// Constructor: stores dimensions and allocates per-surface-type views.
-  _p_ELMxx(int numNatCols, int numNatPatches)
+  _p_ELMxx(int numNatCols, int numNatPatches, int numUrbLandunits = 0)
       : numNaturalColumns(numNatCols),
         numNaturalPatches(numNatPatches),
+        numUrbanLandunits(numUrbLandunits),
         naturalCol(numNatCols),
-        naturalPatch(numNatPatches) {}
+        naturalPatch(numNatPatches),
+        urban(numUrbLandunits) {}
 };
 
 } // namespace ELMXX

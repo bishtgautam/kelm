@@ -21,18 +21,21 @@ struct _p_ELMxx : public ELMXX::_p_ELMxx {
 extern "C" {
 
 void ELMxxCreate(int numNaturalColumns, int numNaturalPatches,
+                 int numUrbanLandunits,
                  ELMxxType *elm, ELMxxErrorCode *status) {
   if (elm == nullptr || status == nullptr) {
     if (status)
       *status = ELMXX_ERR_INVALID_ARGUMENT;
     return;
   }
-  if (numNaturalColumns <= 0 || numNaturalPatches <= 0) {
+  if (numNaturalColumns <= 0 || numNaturalPatches <= 0 ||
+      numUrbanLandunits < 0) {
     *status = ELMXX_ERR_INVALID_ARGUMENT;
     return;
   }
   try {
-    *elm = new _p_ELMxx(numNaturalColumns, numNaturalPatches);
+    *elm = new _p_ELMxx(numNaturalColumns, numNaturalPatches,
+                        numUrbanLandunits);
     *status = ELMXX_SUCCESS;
   } catch (...) {
     *status = ELMXX_ERR_INTERNAL;

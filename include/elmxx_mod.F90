@@ -23,11 +23,12 @@ module elmxx_mod
     ! --- Lifecycle ---
 
     subroutine ELMxxCreate_C(numNaturalColumns, numNaturalPatches, &
-                              state, status) &
+                              numUrbanLandunits, state, status) &
         bind(C, name="ELMxxCreate")
       import :: c_ptr, c_int
       integer(c_int), value :: numNaturalColumns
       integer(c_int), value :: numNaturalPatches
+      integer(c_int), value :: numUrbanLandunits
       type(c_ptr)           :: state
       integer(c_int)        :: status
     end subroutine ELMxxCreate_C
@@ -340,13 +341,16 @@ module elmxx_mod
 contains
 
   !> Create an ELMxx model object.
-  subroutine ELMxxCreate(numNaturalColumns, numNaturalPatches, elm, status)
+  subroutine ELMxxCreate(numNaturalColumns, numNaturalPatches, &
+                         numUrbanLandunits, elm, status)
     integer(c_int), intent(in)  :: numNaturalColumns
     integer(c_int), intent(in)  :: numNaturalPatches
+    integer(c_int), intent(in)  :: numUrbanLandunits
     type(ELMxxType), intent(out) :: elm
     integer(c_int), intent(out) :: status
 
-    call ELMxxCreate_C(numNaturalColumns, numNaturalPatches, elm%ptr, status)
+    call ELMxxCreate_C(numNaturalColumns, numNaturalPatches, &
+                       numUrbanLandunits, elm%ptr, status)
   end subroutine ELMxxCreate
 
   !> Destroy an ELMxx model object.
