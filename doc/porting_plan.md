@@ -225,6 +225,7 @@ Phase 2.
 | 9 | **GoogleTest** ✅ | `test_surface_radiation.cpp`: 3 analytical test scenarios — `ClearTropical_NoSnow`, `Snowy_OneLayer`, `Canopy_NoSnow` — all passing. |
 | 10 | **Driver updates** ✅ | C++ and Fortran drivers exercise full set→compute→get lifecycle with bare-ground scenario, print results and compare to expected values. |
 | 11 | **Build, test, commit** ✅ | All targets compile, CTest 100% pass (2 test suites, 5 total test cases). |
+| 12 | **Data-driven validation** ✅ | C++ driver reads ELMDIAG1 binary (`elm_diagnostics.bin`), discovers natural-column/non-urban-patch topology via `filter_nourbanp` and `colmeta:itype`, extracts natural-only subset with column-major remapping, and runs set→compute→compare for all 240 timesteps of 2×1 Brazil at rtol=1e-12. Header-only `DiagnosticReader.h` mirrors ELMpy's `DiagnosticReader`. Handles Fortran `spval` (1e36) sentinel in `parveg_ln`; skips `fsun` output comparison (recomputed by sun/shade sub-routine not yet ported). |
 
 **Input fields** (from ELMpy function signature):
 
@@ -282,8 +283,13 @@ Phase 2.
 - `elmxx_mod.F90`: Fortran wrappers for all Phase 1 C API functions
 - `SurfaceRadiationImpl.h`: per-patch inline kernel
 - `SurfaceRadiation.cpp`: `Kokkos::parallel_for` over natural patches
-- `driver/driver.cpp`: C++ driver loading reference data, calling compute,
-  comparing output
+- `driver/driver.cpp`: Data-driven C++ driver that reads an ELMDIAG1 binary
+  diagnostic file, discovers natural-column and non-urban-patch topology,
+  extracts natural-only subset with column-major remapping, and validates
+  SurfaceRadiation outputs against Fortran reference data (all 240 timesteps
+  of 2×1 Brazil at rtol=1e-12)
+- `driver/DiagnosticReader.h`: Header-only C++ reader for ELMDIAG1 binary
+  files, mirroring ELMpy's `DiagnosticReader`
 - `driver/driver_f.F90`: Fortran driver exercising the same lifecycle through
   `use elmxx_mod` — validates that the iso_c_binding interface round-trips
   data correctly (set inputs from Fortran → compute in Kokkos → get outputs
