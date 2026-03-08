@@ -107,18 +107,21 @@ Extract: forc_solad[4,6,14,21,23,31, :]  (0-based)
 ```
 elmxx/
 ├── include/private/
-│   └── DiagnosticReader.h      # Header-only binary reader
+│   └── DiagnosticReader.h            # Header-only binary reader
 ├── tests/
 │   └── validation/
-│       ├── CMakeLists.txt       # Validation test targets
-│       ├── ValidationFixture.h  # Shared GTest fixture (reader + topology + index mapping)
+│       ├── CMakeLists.txt             # Validation test targets
+│       ├── ValidationFixture.h        # Shared GTest fixture (natural veg)
+│       ├── UrbanValidationFixture.h   # Shared GTest fixture (urban topology)
 │       ├── test_surfrad_val.cpp
 │       ├── test_canhydro_val.cpp
 │       ├── test_sunshade_val.cpp
 │       ├── test_cantemp_val.cpp
 │       ├── test_bgflux_val.cpp
-│       └── test_canflx_val.cpp
-└── tests/unit/                  # (existing hand-crafted tests unchanged)
+│       ├── test_canflx_val.cpp
+│       ├── test_urbanrad_val.cpp
+│       └── test_urbanflux_val.cpp
+└── tests/unit/                        # (existing hand-crafted tests unchanged)
 ```
 
 ## Component 1: DiagnosticReader (C++ Header-Only)
@@ -310,18 +313,39 @@ TEST_F(SurfRadValidation, Timestep100){ validate_timestep(100); }
 | Tolerance | `1e-8` | Up to 40 photosynthesis iterations within canopy flux solver |
 | Index level | Patch + Column | Vegetated patches only |
 
-### Urban Kernels (Deferred)
+#### 7. UrbanRadiation (`test_urbanrad_val.cpp`)
 
-Urban kernel validation (`urbanrad`, `urbanflux`) is **deferred** because:
+| Category | Count | Key Fields |
+|----------|-------|------------|
+| Inputs | 36 | `canyon_hwr(8,)`, `vf_sr(8,)`, `vf_sw(8,)`, `vf_wr(8,)`, `vf_rw(8,)`, `vf_ww(8,)`, `em_roof(8,)`, `em_wall(8,)`, `em_improad(8,)`, `em_perroad(8,)`, `t_grnd(32,)`, `forc_lwrad(64,)`, `forc_solad(64,2)`, `forc_solai(64,2)`, `sabs_*_dir(8,2)`, `sabs_*_dif(8,2)`, `frac_sno(32,)` |
+| Outputs | 7 | `eflx_lwrad_net(64,)`, `eflx_lwrad_net_u(64,)`, `eflx_lwrad_out(64,)`, `fsa(64,)`, `fsa_u(64,)`, `sabg(64,)`, `sabv(64,)` |
+| Tolerance | `1e-10` | Iterative LW multi-reflection (50 max iter) + linear SW |
+| Index level | Landunit + Column + Patch | Urban topology remapping via `UrbanValidationFixture` |
+| Routine | `urbanrad` | |
 
-1. The binary records urban outputs at the **patch level** (64 patches) while
-   ELMxx operates at the **landunit level** (3 landunits per gridcell)
-2. Mapping requires aggregation through `col_landunit`, `ctype`,
-   `wtlunit_roof` arrays that introduce non-trivial complexity
-3. The existing hand-crafted urban tests provide reasonable coverage
+#### 8. UrbanFluxes (`test_urbanflux_val.cpp`)
 
-Urban validation will be added when ELMxx gains multi-column urban support or
-when the Fortran diagnostics are extended with landunit-level records.
+| Category | Count | Key Fields |
+|----------|-------|------------|
+| Inputs | 46 | `canyon_hwr(8,)`, `z_0_town(8,)`, `z_d_town(8,)`, `ht_roof(8,)`, `wtlunit_roof(8,)`, `wind_hgt_canyon(8,)`, `wtroad_perv(8,)`, `forc_t(2,)`, `forc_th(2,)`, `forc_q(2,)`, `forc_pbot(2,)`, `forc_rho(2,)`, `forc_u(2,)`, `forc_v(2,)`, `forc_hgt_u_patch(64,)`, `forc_hgt_t_patch(64,)`, `t_grnd(32,)`, `taf(8,)`, `qaf(8,)`, `snow_depth(32,)`, `h2osoi_liq1(32,)`, `h2osoi_ice1(32,)` |
+| Outputs validated (18) | `taf(8,)`, `qaf(8,)`, `cgrnds(64,)` ×5 surfaces, `cgrndl(64,)` roof only, `eflx_sh_grnd(64,)` ×5 surfaces, `qflx_evap_soi(64,)` roof+perroad, `qflx_tran_veg(64,)` perroad |
+| Outputs deferred (11) | `eflx_sh_tot`, `eflx_sh_tot_u`, `eflx_sh_snow/soil/h2osfc`, `taux`, `tauy`, `ram1`, `dlrad`, `ulrad`, `t_ref2m`, `t_ref2m_u`, `q_ref2m`, `rh_ref2m`, `rh_ref2m_u`, `t_veg`, `eflx_wasteheat`, `eflx_traffic`, `eflx_heat_from_ac`, `t_building` |
+| Tolerance | `1e-10` | 3-iteration Monin-Obukhov stability loop |
+| Index level | Landunit + Column + Patch | Gridcell→LU forcing broadcast via `lun_gridcell` |
+| Routine | `urbanflux` | |
+
+**Note on routine naming:** The Fortran diagnostic binary stores the routine as
+`urbanflux` (not `urbanflx`). An earlier inspection used the wrong name and
+incorrectly concluded the data was missing.
+
+**Note on wet fractions:** The binary does not store `fwetRoof`/`fwetImproad`
+directly. These are computed in the test from `snow_depth` and
+`h2osoi_liq1 + h2osoi_ice1` using the same formula as the Fortran kernel:
+```
+fwet = min(snow_depth / 0.05, 1.0)        if snow_depth > 0
+fwet = min(max(0, liq)^(2/3) / PONDMX^(2/3), 1.0)  otherwise
+```
+where `PONDMX = 0.0002` for urban surfaces and `liq = h2osoi_liq1 + h2osoi_ice1`.
 
 ## CMake Integration
 
@@ -344,6 +368,8 @@ if(ELMXX_DIAG_BINARY_PATH AND EXISTS "${ELMXX_DIAG_BINARY_PATH}")
         test_cantemp_val
         test_bgflux_val
         test_canflx_val
+        test_urbanrad_val
+        test_urbanflux_val
     )
 
     foreach(test ${VAL_TESTS})
@@ -383,6 +409,8 @@ ctest --output-on-failure
 | CanopyTemperature | `1e-12` | Property lookups, no iteration |
 | BareGroundFluxes | `1e-10` | 3-iter Monin-Obukhov stability loop |
 | CanopyFluxes | `1e-8` | Up to 40 photosynthesis iterations |
+| UrbanRadiation | `1e-10` | Iterative LW multi-reflection (50 max iter) + linear SW |
+| UrbanFluxes | `1e-10` | 3-iter Monin-Obukhov loop over canyon geometry |
 
 If a kernel fails at its target tolerance, we:
 1. Inspect the failing field for systematic offset vs. random noise
@@ -402,7 +430,10 @@ If a kernel fails at its target tolerance, we:
 | 6 | `test_cantemp_val.cpp` | Steps 1–2 |
 | 7 | `test_bgflux_val.cpp` | Steps 1–2 |
 | 8 | `test_canflx_val.cpp` | Steps 1–2 |
-| 9 | CMake wiring + CI integration | Steps 1–8 |
+| 9 | `UrbanValidationFixture.h` — urban topology, per-surface extraction | Steps 1–2 |
+| 10 | `test_urbanrad_val.cpp` — urban radiation (LW + SW) | Step 9 |
+| 11 | `test_urbanflux_val.cpp` — urban turbulent fluxes (MO loop) | Step 9 |
+| 12 | CMake wiring + CI integration | Steps 1–11 |
 
 Steps 3–8 can be developed in any order once the fixture is ready.
 Each step should be committed independently with passing tests.
