@@ -700,6 +700,178 @@ fields) and `rtol = 1e-6` (iterative `frac_h2osfc`).
 - `src/CMakeLists.txt`: Add `CanopyHydrology.cpp`
 - `tests/unit/CMakeLists.txt`: Add `test_canopy_hydrology.cpp`
 
+#### Phase 3.2: CanopySunShadeFractions — Detailed Subtask Plan
+
+CanopySunShadeFractions is a **purely patch-level** kernel — the simplest
+physics module ported so far:
+
+- **Patch-only**: No column data, no p2c reduction, no column-level kernels.
+- **No state mutation**: All 7 outputs are freshly computed; no in-place update.
+- **No iteration**: Single-pass arithmetic (no Newton-Raphson, no convergence).
+- **No `dtime` parameter**: Time-independent computation.
+- **`nlevcan = 1`**: For big-leaf mode, all per-layer arrays collapse to 1D.
+  The single-layer loop executes when `nrad(p) >= 1` (active canopy) and is
+  skipped otherwise (outputs zero).
+- **ELMDIAG1 binary**: Routine name `sunshade`, 10 inputs, 7 outputs.
+  Grid: 64 patches total; all 1D (nlevcan=1 so layer dim collapsed).
+
+**Physics summary** (from ELMpy `canopy_sun_shade_fractions.py`, 160 lines):
+
+For each non-urban patch with `nrad >= 1`:
+1. Sunlit/shaded LAI per layer: `laisun_z = tlai_z * fsun_z`,
+   `laisha_z = tlai_z * (1 - fsun_z)`
+2. Canopy totals: `laisun = laisun_z`, `laisha = laisha_z` (same when
+   `nlevcan=1`)
+3. Sunlit fraction: `fsun = laisun / elai` (or 0 if `elai == 0`)
+4. Absorbed PAR for sunlit leaves:
+   `parsun_z = forc_solad * fabd_sun_z + forc_solai * fabi_sun_z`
+5. Absorbed PAR for shaded leaves:
+   `parsha_z = forc_solad * fabd_sha_z + forc_solai * fabi_sha_z`
+
+Note: `forc_solad` / `forc_solai` here are the **PAR band only** (band index
+0 = VIS). The existing `NaturalPatchData` stores these as 2D `(P, 2)` for
+both VIS and NIR bands — the kernel reads only band 0.
+
+**Subtask 1 — Add new fields to `NaturalPatchData.h`**
+
+New input fields (6):
+
+| Field | Type | F90 source | Notes |
+|-------|------|------------|-------|
+| `tlai_z` | 1DReal | `surfalb_vars%tlai_z_patch(:,1)` | LAI per layer (layer 1) — input |
+| `fsun_z` | 1DReal | `surfalb_vars%fsun_z_patch(:,1)` | Sunlit fraction per layer — input |
+| `fabd_sun_z` | 1DReal | `surfalb_vars%fabd_sun_z_patch(:,1)` | Absorbed direct PAR frac (sunlit) — input |
+| `fabd_sha_z` | 1DReal | `surfalb_vars%fabd_sha_z_patch(:,1)` | Absorbed direct PAR frac (shaded) — input |
+| `fabi_sun_z` | 1DReal | `surfalb_vars%fabi_sun_z_patch(:,1)` | Absorbed diffuse PAR frac (sunlit) — input |
+| `fabi_sha_z` | 1DReal | `surfalb_vars%fabi_sha_z_patch(:,1)` | Absorbed diffuse PAR frac (shaded) — input |
+
+New input field (1, integer):
+
+| Field | Type | F90 source | Notes |
+|-------|------|------------|-------|
+| `nrad` | 1DI4 | `surfalb_vars%nrad_patch` | Number of canopy layers (0 or 1) — input |
+
+New output fields (6):
+
+| Field | Type | F90 source | Notes |
+|-------|------|------------|-------|
+| `parsun_z` | 1DReal | `solarabs_vars%parsun_z_patch(:,1)` | Absorbed PAR, sunlit [W/m²] — output |
+| `parsha_z` | 1DReal | `solarabs_vars%parsha_z_patch(:,1)` | Absorbed PAR, shaded [W/m²] — output |
+| `laisun_z` | 1DReal | `canopystate_vars%laisun_z_patch(:,1)` | Sunlit LAI per layer — output |
+| `laisha_z` | 1DReal | `canopystate_vars%laisha_z_patch(:,1)` | Shaded LAI per layer — output |
+| `laisun` | 1DReal | `canopystate_vars%laisun_patch` | Total sunlit LAI — output |
+| `laisha` | 1DReal | `canopystate_vars%laisha_patch` | Total shaded LAI — output |
+
+Already existing fields used by this kernel:
+- `elai` (1DReal) — input
+- `forc_solad` (2DReal, P×2) — reads band 0 only
+- `forc_solai` (2DReal, P×2) — reads band 0 only
+- `fsun` (1DReal) — **overwritten** by this kernel (was surfrad output)
+
+Total: **13 new fields** (7 input, 6 output) + 4 existing.
+
+**Subtask 2 — `CanopySunShadeFractionsImpl.h` — single per-patch kernel**
+
+One `KOKKOS_INLINE_FUNCTION`:
+
+```cpp
+CanopySunShadeFractionsPatch(const int p, const NaturalPatchData &patch)
+```
+
+Logic:
+- If `nrad(p) < 1`: set all 7 outputs to 0.0, return.
+- Compute `laisun_z`, `laisha_z`, `laisun`, `laisha`.
+- Compute `fsun` = `laisun / elai` (guarded: 0 when `elai == 0`).
+- Compute `parsun_z`, `parsha_z` using `forc_solad(p,0)` and
+  `forc_solai(p,0)`.
+
+**Subtask 3 — `CanopySunShadeFractions.cpp` — parallel dispatch**
+
+`ComputeCanopySunShadeFractions(_p_ELMxx &elm)`:
+1. `parallel_for` over `numNaturalPatches`
+2. Call `CanopySunShadeFractionsPatch(p, patch)` per patch
+3. `fence`
+
+No column kernels, no p2c reduction — single parallel_for.
+
+**Subtask 4 — C API setters** (8 new)
+
+Patch: `SetTlaiZ`, `SetFsunZ`, `SetFabdSunZ`, `SetFabdShaZ`,
+`SetFabiSunZ`, `SetFabiShaZ`, `SetNrad` (int).
+
+(`SetElai`, `SetForcSolad`, `SetForcSolai` already exist from Phase 1.)
+
+Note: `SetForcSolad`/`SetForcSolai` set the full 2D (P, 2) arrays. The
+sunshade binary stores PAR-only 1D arrays, so the driver will scatter band-0
+data into the existing 2D views.
+
+**Subtask 5 — C API getters** (7 new)
+
+Patch: `GetParsunZ`, `GetParshaZ`, `GetLaisunZ`, `GetLaishaZ`,
+`GetLaisun`, `GetLaisha`, `GetFsun` (already exists from Phase 1 but now
+also an output of this kernel).
+
+(`GetFsun` already exists — no new getter needed for it.)
+
+So 6 truly new getters + reuse of `GetFsun`.
+
+**Subtask 6 — `ELMxxComputeCanopySunShadeFractions`**
+
+```c
+ELMXX_EXTERN void ELMxxComputeCanopySunShadeFractions(ELMxxType elm,
+                                                       ELMxxErrorCode *status);
+```
+
+No `dtime` parameter — this kernel is time-independent.
+
+**Subtask 7 — Extend Fortran interface (`elmxx_mod.F90`)**
+
+Add `bind(C)` wrappers for all new setters, getters, and
+`ELMxxComputeCanopySunShadeFractions`.
+
+**Subtask 8 — Analytical unit tests**
+
+- **Scenario A ("Active canopy")**: 1 patch, `nrad=1`, `tlai_z=2.0`,
+  `fsun_z=0.6`, `elai=2.0`, non-zero forcing/absorption fractions.
+  Verify `laisun=1.2`, `laisha=0.8`, `fsun=0.6`, `parsun_z`/`parsha_z`
+  match hand-calculated values.
+- **Scenario B ("No canopy")**: 1 patch, `nrad=0`. Verify all 7 outputs
+  are exactly 0.0.
+- **Scenario C ("Zero LAI guard")**: 1 patch, `nrad=1`, `tlai_z>0`,
+  `elai=0.0`. Verify `fsun=0.0` (division guard), `laisun_z`/`laisha_z`
+  still computed from `tlai_z`.
+
+**Subtask 9 — Data-driven validation against ELMDIAG1 binary**
+
+Load `sunshade` routine from binary (10 inputs, 7 outputs). All fields
+are patch-level 1D(64). Extract natural-patch subset using
+`natPatchFullIdx`. Special handling:
+- `forc_solad`/`forc_solai` in binary are 1D (PAR-only); scatter into
+  band 0 of the existing 2D views.
+- SPVAL (1e36) sentinel in outputs: skip comparison for inactive patches.
+Validate all 240 timesteps at `rtol = 1e-12`.
+
+**Subtask 10 — Build integration, test, commit**
+
+- Wire `CanopySunShadeFractions.cpp` into `src/CMakeLists.txt`
+- Wire `test_canopy_sun_shade_fractions.cpp` into `tests/unit/CMakeLists.txt`
+- `make -j8 && ctest --output-on-failure`
+- Commit
+
+**Files touched:**
+
+- `include/private/NaturalPatchData.h`: +13 new views + allocations
+- `include/private/CanopySunShadeFractionsImpl.h`: New file — 1 kernel
+- `src/CanopySunShadeFractions.cpp`: New file — parallel dispatch
+- `include/ELMxx.h`: ~14 new declarations (7 setters + 6 getters + 1 compute)
+- `src/ELMxx.cpp`: Implementations for all new C API functions
+- `include/elmxx_mod.F90`: Extended Fortran interface
+- `tests/unit/test_canopy_sun_shade_fractions.cpp`: New file — 3 analytical
+  scenarios
+- `driver/driver.cpp`: +~100 lines Phase 4 sunshade validation block
+- `src/CMakeLists.txt`: Add `CanopySunShadeFractions.cpp`
+- `tests/unit/CMakeLists.txt`: Add test executable
+
 ### Phase 4: Fortran Coupling into E3SM/ELM
 
 The `elmxx_mod.F90` interface and Fortran driver already exist from Phase 0.
