@@ -612,4 +612,182 @@ ELMXX_EXTERN void ELMxxComputeSurfaceRadiation(ELMxxType elm,
 ELMXX_EXTERN void ELMxxComputeUrbanRadiation(ELMxxType elm,
                                               ELMxxErrorCode *status);
 
+/* ===================================================================
+ *  Setters — CanopyHydrology column-level inputs (natural vegetation)
+ * =================================================================== */
+
+/// Set snow water equivalent [mm] (C,).
+ELMXX_EXTERN void ELMxxSetH2osno(ELMxxType elm, const double *values,
+                                 int length, ELMxxErrorCode *status);
+
+/// Set integrated snowfall [mm] (C,).
+ELMXX_EXTERN void ELMxxSetIntSnow(ELMxxType elm, const double *values,
+                                  int length, ELMxxErrorCode *status);
+
+/// Set effective snow cover fraction [0–1] (C,).
+ELMXX_EXTERN void ELMxxSetFracSnoEff(ELMxxType elm, const double *values,
+                                     int length, ELMxxErrorCode *status);
+
+/// Set surface water depth [mm] (C,).
+ELMXX_EXTERN void ELMxxSetH2osfc(ELMxxType elm, const double *values,
+                                 int length, ELMxxErrorCode *status);
+
+/// Set microtopography standard deviation [m] (C,).
+ELMXX_EXTERN void ELMxxSetMicroSigma(ELMxxType elm, const double *values,
+                                     int length, ELMxxErrorCode *status);
+
+/// Set SCA shape parameter n_melt (C,).
+ELMXX_EXTERN void ELMxxSetNMelt(ELMxxType elm, const double *values,
+                                int length, ELMxxErrorCode *status);
+
+/// Set ground temperature [K] (C,).
+ELMXX_EXTERN void ELMxxSetTGrnd(ELMxxType elm, const double *values,
+                                int length, ELMxxErrorCode *status);
+
+/// Set cap-snow flag (0/1) (C,) int.
+ELMXX_EXTERN void ELMxxSetDoCapsnow(ELMxxType elm, const int *values,
+                                    int length, ELMxxErrorCode *status);
+
+/// Set snowmelt flux [mm/s] (C,).
+ELMXX_EXTERN void ELMxxSetQflxSnowMelt(ELMxxType elm, const double *values,
+                                       int length, ELMxxErrorCode *status);
+
+/// Set column-level atmospheric forcing temperature [K] (C,).
+ELMXX_EXTERN void ELMxxSetForcTCol(ELMxxType elm, const double *values,
+                                   int length, ELMxxErrorCode *status);
+
+/* ===================================================================
+ *  Setters — CanopyHydrology patch-level inputs (natural vegetation)
+ * =================================================================== */
+
+/// Set effective stem area index (P,).
+ELMXX_EXTERN void ELMxxSetEsai(ELMxxType elm, const double *values,
+                               int length, ELMxxErrorCode *status);
+
+/// Set maximum dew on leaves [mm/m²] (P,).
+ELMXX_EXTERN void ELMxxSetDewmx(ELMxxType elm, const double *values,
+                                int length, ELMxxErrorCode *status);
+
+/// Set vegetation/no-vegetation flag (0/1) (P,) int.
+ELMXX_EXTERN void ELMxxSetFracVegNosno(ELMxxType elm, const int *values,
+                                       int length, ELMxxErrorCode *status);
+
+/// Set canopy water [mm] (P,).
+ELMXX_EXTERN void ELMxxSetH2ocan(ELMxxType elm, const double *values,
+                                 int length, ELMxxErrorCode *status);
+
+/// Set rain rate [mm/s] (P,).
+ELMXX_EXTERN void ELMxxSetForcRain(ELMxxType elm, const double *values,
+                                   int length, ELMxxErrorCode *status);
+
+/// Set snow rate [mm/s] (P,).
+ELMXX_EXTERN void ELMxxSetForcSnow(ELMxxType elm, const double *values,
+                                   int length, ELMxxErrorCode *status);
+
+/// Set atmospheric temperature [K] (P,).
+ELMXX_EXTERN void ELMxxSetForcT(ELMxxType elm, const double *values,
+                                int length, ELMxxErrorCode *status);
+
+/// Set patch weight within column [0–1] (P,).
+ELMXX_EXTERN void ELMxxSetWtcol(ELMxxType elm, const double *values,
+                                int length, ELMxxErrorCode *status);
+
+/// Set PFT type index (P,) int.
+ELMXX_EXTERN void ELMxxSetPatchItype(ELMxxType elm, const int *values,
+                                     int length, ELMxxErrorCode *status);
+
+/* ===================================================================
+ *  Getters — CanopyHydrology column-level outputs (natural vegetation)
+ * =================================================================== */
+
+/// Get snow water equivalent [mm] (C,).
+ELMXX_EXTERN void ELMxxGetH2osno(ELMxxType elm, double *values, int length,
+                                 ELMxxErrorCode *status);
+
+/// Get snow depth [m] (C,).
+ELMXX_EXTERN void ELMxxGetSnowDepth(ELMxxType elm, double *values, int length,
+                                    ELMxxErrorCode *status);
+
+/// Get integrated snowfall [mm] (C,).
+ELMXX_EXTERN void ELMxxGetIntSnow(ELMxxType elm, double *values, int length,
+                                  ELMxxErrorCode *status);
+
+/// Get snow cover fraction [0–1] (C,).
+ELMXX_EXTERN void ELMxxGetFracSno(ELMxxType elm, double *values, int length,
+                                  ELMxxErrorCode *status);
+
+/// Get effective snow cover fraction [0–1] (C,).
+ELMXX_EXTERN void ELMxxGetFracSnoEff(ELMxxType elm, double *values, int length,
+                                     ELMxxErrorCode *status);
+
+/// Get surface water fraction [0–1] (C,).
+ELMXX_EXTERN void ELMxxGetFracH2osfc(ELMxxType elm, double *values, int length,
+                                     ELMxxErrorCode *status);
+
+/// Get surface water depth [mm] (C,).
+ELMXX_EXTERN void ELMxxGetH2osfc(ELMxxType elm, double *values, int length,
+                                 ELMxxErrorCode *status);
+
+/// Get column-average rain on ground [mm/s] (C,).
+ELMXX_EXTERN void ELMxxGetQflxRainGrnd(ELMxxType elm, double *values,
+                                       int length, ELMxxErrorCode *status);
+
+/// Get column-average snow on ground [mm/s] (C,).
+ELMXX_EXTERN void ELMxxGetQflxSnowGrnd(ELMxxType elm, double *values,
+                                       int length, ELMxxErrorCode *status);
+
+/// Get negative snow layer count (C,) int.
+ELMXX_EXTERN void ELMxxGetSnl(ELMxxType elm, int *values, int length,
+                              ELMxxErrorCode *status);
+
+/* ===================================================================
+ *  Getters — CanopyHydrology patch-level outputs (natural vegetation)
+ * =================================================================== */
+
+/// Get canopy water [mm] (P,).
+ELMXX_EXTERN void ELMxxGetH2ocan(ELMxxType elm, double *values, int length,
+                                 ELMxxErrorCode *status);
+
+/// Get intercepted precipitation [mm/s] (P,).
+ELMXX_EXTERN void ELMxxGetQflxPrecIntr(ELMxxType elm, double *values,
+                                       int length, ELMxxErrorCode *status);
+
+/// Get total precipitation reaching ground [mm/s] (P,).
+ELMXX_EXTERN void ELMxxGetQflxPrecGrnd(ELMxxType elm, double *values,
+                                       int length, ELMxxErrorCode *status);
+
+/// Get rain reaching ground per-patch [mm/s] (P,).
+ELMXX_EXTERN void ELMxxGetQflxRainGrndPatch(ELMxxType elm, double *values,
+                                            int length,
+                                            ELMxxErrorCode *status);
+
+/// Get snow reaching ground per-patch [mm/s] (P,).
+ELMXX_EXTERN void ELMxxGetQflxSnowGrndPatch(ELMxxType elm, double *values,
+                                            int length,
+                                            ELMxxErrorCode *status);
+
+/// Get wet fraction of canopy [0–1] (P,).
+ELMXX_EXTERN void ELMxxGetFwet(ELMxxType elm, double *values, int length,
+                               ELMxxErrorCode *status);
+
+/// Get dry (transpiring) fraction of canopy [0–1] (P,).
+ELMXX_EXTERN void ELMxxGetFdry(ELMxxType elm, double *values, int length,
+                               ELMxxErrorCode *status);
+
+/* ===================================================================
+ *  Physics — CanopyHydrology
+ * =================================================================== */
+
+/// Run the CanopyHydrology kernel sequence over all natural-vegetation
+/// columns and patches.
+///
+/// Inputs must be set via the setter API before calling this function.
+/// Results are retrieved via the getter API after this function returns.
+///
+/// @param elm    Opaque handle
+/// @param dtime  Timestep length [s] (must be > 0)
+/// @param status Error code
+ELMXX_EXTERN void ELMxxComputeCanopyHydrology(ELMxxType elm, double dtime,
+                                               ELMxxErrorCode *status);
+
 #endif /* ELMXX_H */

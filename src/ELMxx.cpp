@@ -8,10 +8,11 @@
 #include "private/SetViewHelpers.h"
 #include "private/Validation.h"
 
-// Forward declarations — implemented in SurfaceRadiation.cpp / UrbanRadiation.cpp
+// Forward declarations — implemented in SurfaceRadiation.cpp / UrbanRadiation.cpp / CanopyHydrology.cpp
 namespace ELMXX {
 void ComputeSurfaceRadiation(_p_ELMxx &elm);
 void ComputeUrbanRadiation(_p_ELMxx &elm);
+void ComputeCanopyHydrology(_p_ELMxx &elm, const Real dtime);
 }
 
 // The public opaque handle points to the internal implementation struct.
@@ -770,6 +771,263 @@ void ELMxxComputeUrbanRadiation(ELMxxType elm, ELMxxErrorCode *status) {
   }
   try {
     ELMXX::ComputeUrbanRadiation(*elm);
+    *status = ELMXX_SUCCESS;
+  } catch (...) {
+    *status = ELMXX_ERR_INTERNAL;
+  }
+}
+
+/* ===================================================================
+ *  Setters — CanopyHydrology column-level inputs
+ * =================================================================== */
+
+void ELMxxSetH2osno(ELMxxType elm, const double *values, int length,
+                    ELMxxErrorCode *status) {
+  if (!ELMXX::ValidateInputsWithData(elm, values, status)) return;
+  ELMXX::SetView1D(elm->naturalCol.h2osno, values, length, status);
+}
+
+void ELMxxSetIntSnow(ELMxxType elm, const double *values, int length,
+                     ELMxxErrorCode *status) {
+  if (!ELMXX::ValidateInputsWithData(elm, values, status)) return;
+  ELMXX::SetView1D(elm->naturalCol.int_snow, values, length, status);
+}
+
+void ELMxxSetFracSnoEff(ELMxxType elm, const double *values, int length,
+                        ELMxxErrorCode *status) {
+  if (!ELMXX::ValidateInputsWithData(elm, values, status)) return;
+  ELMXX::SetView1D(elm->naturalCol.frac_sno_eff, values, length, status);
+}
+
+void ELMxxSetH2osfc(ELMxxType elm, const double *values, int length,
+                    ELMxxErrorCode *status) {
+  if (!ELMXX::ValidateInputsWithData(elm, values, status)) return;
+  ELMXX::SetView1D(elm->naturalCol.h2osfc, values, length, status);
+}
+
+void ELMxxSetMicroSigma(ELMxxType elm, const double *values, int length,
+                        ELMxxErrorCode *status) {
+  if (!ELMXX::ValidateInputsWithData(elm, values, status)) return;
+  ELMXX::SetView1D(elm->naturalCol.micro_sigma, values, length, status);
+}
+
+void ELMxxSetNMelt(ELMxxType elm, const double *values, int length,
+                   ELMxxErrorCode *status) {
+  if (!ELMXX::ValidateInputsWithData(elm, values, status)) return;
+  ELMXX::SetView1D(elm->naturalCol.n_melt, values, length, status);
+}
+
+void ELMxxSetTGrnd(ELMxxType elm, const double *values, int length,
+                   ELMxxErrorCode *status) {
+  if (!ELMXX::ValidateInputsWithData(elm, values, status)) return;
+  ELMXX::SetView1D(elm->naturalCol.t_grnd, values, length, status);
+}
+
+void ELMxxSetDoCapsnow(ELMxxType elm, const int *values, int length,
+                       ELMxxErrorCode *status) {
+  if (!ELMXX::ValidateInputsWithData(elm, values, status)) return;
+  ELMXX::SetView1D(elm->naturalCol.do_capsnow, values, length, status);
+}
+
+void ELMxxSetQflxSnowMelt(ELMxxType elm, const double *values, int length,
+                          ELMxxErrorCode *status) {
+  if (!ELMXX::ValidateInputsWithData(elm, values, status)) return;
+  ELMXX::SetView1D(elm->naturalCol.qflx_snow_melt, values, length, status);
+}
+
+void ELMxxSetForcTCol(ELMxxType elm, const double *values, int length,
+                      ELMxxErrorCode *status) {
+  if (!ELMXX::ValidateInputsWithData(elm, values, status)) return;
+  ELMXX::SetView1D(elm->naturalCol.forc_t_col, values, length, status);
+}
+
+/* ===================================================================
+ *  Setters — CanopyHydrology patch-level inputs
+ * =================================================================== */
+
+void ELMxxSetEsai(ELMxxType elm, const double *values, int length,
+                  ELMxxErrorCode *status) {
+  if (!ELMXX::ValidateInputsWithData(elm, values, status)) return;
+  ELMXX::SetView1D(elm->naturalPatch.esai, values, length, status);
+}
+
+void ELMxxSetDewmx(ELMxxType elm, const double *values, int length,
+                   ELMxxErrorCode *status) {
+  if (!ELMXX::ValidateInputsWithData(elm, values, status)) return;
+  ELMXX::SetView1D(elm->naturalPatch.dewmx, values, length, status);
+}
+
+void ELMxxSetFracVegNosno(ELMxxType elm, const int *values, int length,
+                          ELMxxErrorCode *status) {
+  if (!ELMXX::ValidateInputsWithData(elm, values, status)) return;
+  ELMXX::SetView1D(elm->naturalPatch.frac_veg_nosno, values, length, status);
+}
+
+void ELMxxSetH2ocan(ELMxxType elm, const double *values, int length,
+                    ELMxxErrorCode *status) {
+  if (!ELMXX::ValidateInputsWithData(elm, values, status)) return;
+  ELMXX::SetView1D(elm->naturalPatch.h2ocan, values, length, status);
+}
+
+void ELMxxSetForcRain(ELMxxType elm, const double *values, int length,
+                      ELMxxErrorCode *status) {
+  if (!ELMXX::ValidateInputsWithData(elm, values, status)) return;
+  ELMXX::SetView1D(elm->naturalPatch.forc_rain, values, length, status);
+}
+
+void ELMxxSetForcSnow(ELMxxType elm, const double *values, int length,
+                      ELMxxErrorCode *status) {
+  if (!ELMXX::ValidateInputsWithData(elm, values, status)) return;
+  ELMXX::SetView1D(elm->naturalPatch.forc_snow, values, length, status);
+}
+
+void ELMxxSetForcT(ELMxxType elm, const double *values, int length,
+                   ELMxxErrorCode *status) {
+  if (!ELMXX::ValidateInputsWithData(elm, values, status)) return;
+  ELMXX::SetView1D(elm->naturalPatch.forc_t, values, length, status);
+}
+
+void ELMxxSetWtcol(ELMxxType elm, const double *values, int length,
+                   ELMxxErrorCode *status) {
+  if (!ELMXX::ValidateInputsWithData(elm, values, status)) return;
+  ELMXX::SetView1D(elm->naturalPatch.wtcol, values, length, status);
+}
+
+void ELMxxSetPatchItype(ELMxxType elm, const int *values, int length,
+                        ELMxxErrorCode *status) {
+  if (!ELMXX::ValidateInputsWithData(elm, values, status)) return;
+  ELMXX::SetView1D(elm->naturalPatch.patch_itype, values, length, status);
+}
+
+/* ===================================================================
+ *  Getters — CanopyHydrology column-level outputs
+ * =================================================================== */
+
+void ELMxxGetH2osno(ELMxxType elm, double *values, int length,
+                    ELMxxErrorCode *status) {
+  if (!ELMXX::ValidateInputsWithData(elm, values, status)) return;
+  ELMXX::GetView1D(elm->naturalCol.h2osno, values, length, status);
+}
+
+void ELMxxGetSnowDepth(ELMxxType elm, double *values, int length,
+                       ELMxxErrorCode *status) {
+  if (!ELMXX::ValidateInputsWithData(elm, values, status)) return;
+  ELMXX::GetView1D(elm->naturalCol.snow_depth, values, length, status);
+}
+
+void ELMxxGetIntSnow(ELMxxType elm, double *values, int length,
+                     ELMxxErrorCode *status) {
+  if (!ELMXX::ValidateInputsWithData(elm, values, status)) return;
+  ELMXX::GetView1D(elm->naturalCol.int_snow, values, length, status);
+}
+
+void ELMxxGetFracSno(ELMxxType elm, double *values, int length,
+                     ELMxxErrorCode *status) {
+  if (!ELMXX::ValidateInputsWithData(elm, values, status)) return;
+  ELMXX::GetView1D(elm->naturalCol.frac_sno, values, length, status);
+}
+
+void ELMxxGetFracSnoEff(ELMxxType elm, double *values, int length,
+                        ELMxxErrorCode *status) {
+  if (!ELMXX::ValidateInputsWithData(elm, values, status)) return;
+  ELMXX::GetView1D(elm->naturalCol.frac_sno_eff, values, length, status);
+}
+
+void ELMxxGetFracH2osfc(ELMxxType elm, double *values, int length,
+                        ELMxxErrorCode *status) {
+  if (!ELMXX::ValidateInputsWithData(elm, values, status)) return;
+  ELMXX::GetView1D(elm->naturalCol.frac_h2osfc, values, length, status);
+}
+
+void ELMxxGetH2osfc(ELMxxType elm, double *values, int length,
+                    ELMxxErrorCode *status) {
+  if (!ELMXX::ValidateInputsWithData(elm, values, status)) return;
+  ELMXX::GetView1D(elm->naturalCol.h2osfc, values, length, status);
+}
+
+void ELMxxGetQflxRainGrnd(ELMxxType elm, double *values, int length,
+                          ELMxxErrorCode *status) {
+  if (!ELMXX::ValidateInputsWithData(elm, values, status)) return;
+  ELMXX::GetView1D(elm->naturalCol.qflx_rain_grnd, values, length, status);
+}
+
+void ELMxxGetQflxSnowGrnd(ELMxxType elm, double *values, int length,
+                          ELMxxErrorCode *status) {
+  if (!ELMXX::ValidateInputsWithData(elm, values, status)) return;
+  ELMXX::GetView1D(elm->naturalCol.qflx_snow_grnd, values, length, status);
+}
+
+void ELMxxGetSnl(ELMxxType elm, int *values, int length,
+                 ELMxxErrorCode *status) {
+  if (!ELMXX::ValidateInputsWithData(elm, values, status)) return;
+  ELMXX::GetView1D(elm->naturalCol.snl, values, length, status);
+}
+
+/* ===================================================================
+ *  Getters — CanopyHydrology patch-level outputs
+ * =================================================================== */
+
+void ELMxxGetH2ocan(ELMxxType elm, double *values, int length,
+                    ELMxxErrorCode *status) {
+  if (!ELMXX::ValidateInputsWithData(elm, values, status)) return;
+  ELMXX::GetView1D(elm->naturalPatch.h2ocan, values, length, status);
+}
+
+void ELMxxGetQflxPrecIntr(ELMxxType elm, double *values, int length,
+                          ELMxxErrorCode *status) {
+  if (!ELMXX::ValidateInputsWithData(elm, values, status)) return;
+  ELMXX::GetView1D(elm->naturalPatch.qflx_prec_intr, values, length, status);
+}
+
+void ELMxxGetQflxPrecGrnd(ELMxxType elm, double *values, int length,
+                          ELMxxErrorCode *status) {
+  if (!ELMXX::ValidateInputsWithData(elm, values, status)) return;
+  ELMXX::GetView1D(elm->naturalPatch.qflx_prec_grnd, values, length, status);
+}
+
+void ELMxxGetQflxRainGrndPatch(ELMxxType elm, double *values, int length,
+                               ELMxxErrorCode *status) {
+  if (!ELMXX::ValidateInputsWithData(elm, values, status)) return;
+  ELMXX::GetView1D(elm->naturalPatch.qflx_rain_grnd_patch, values, length,
+                   status);
+}
+
+void ELMxxGetQflxSnowGrndPatch(ELMxxType elm, double *values, int length,
+                               ELMxxErrorCode *status) {
+  if (!ELMXX::ValidateInputsWithData(elm, values, status)) return;
+  ELMXX::GetView1D(elm->naturalPatch.qflx_snow_grnd_patch, values, length,
+                   status);
+}
+
+void ELMxxGetFwet(ELMxxType elm, double *values, int length,
+                  ELMxxErrorCode *status) {
+  if (!ELMXX::ValidateInputsWithData(elm, values, status)) return;
+  ELMXX::GetView1D(elm->naturalPatch.fwet, values, length, status);
+}
+
+void ELMxxGetFdry(ELMxxType elm, double *values, int length,
+                  ELMxxErrorCode *status) {
+  if (!ELMXX::ValidateInputsWithData(elm, values, status)) return;
+  ELMXX::GetView1D(elm->naturalPatch.fdry, values, length, status);
+}
+
+/* ===================================================================
+ *  Physics — CanopyHydrology
+ * =================================================================== */
+
+void ELMxxComputeCanopyHydrology(ELMxxType elm, double dtime,
+                                 ELMxxErrorCode *status) {
+  if (elm == nullptr || status == nullptr) {
+    if (status)
+      *status = ELMXX_ERR_INVALID_ARGUMENT;
+    return;
+  }
+  if (dtime <= 0.0) {
+    *status = ELMXX_ERR_INVALID_ARGUMENT;
+    return;
+  }
+  try {
+    ELMXX::ComputeCanopyHydrology(*elm, dtime);
     *status = ELMXX_SUCCESS;
   } catch (...) {
     *status = ELMXX_ERR_INTERNAL;

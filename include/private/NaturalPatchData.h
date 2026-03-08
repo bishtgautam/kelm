@@ -72,6 +72,27 @@ struct NaturalPatchData {
   // Canopy state  [canopystate_type]
   DECLARE_DEVICE_VIEW(1DReal, elai)         // canopystate_vars%elai_patch — effective LAI
 
+  // ── CanopyHydrology inputs ───────────────────────────────────────────
+
+  DECLARE_DEVICE_VIEW(1DReal, esai)             // canopystate_vars%esai_patch — effective SAI
+  DECLARE_DEVICE_VIEW(1DReal, dewmx)            // canopystate_vars%dewmx_patch — max dew [mm/m²]
+  DECLARE_DEVICE_VIEW(1DI4,   frac_veg_nosno)   // canopystate_vars%frac_veg_nosno_patch — veg flag
+  DECLARE_DEVICE_VIEW(1DReal, h2ocan)           // veg_ws%h2ocan — canopy water [mm] (in/out)
+  DECLARE_DEVICE_VIEW(1DReal, forc_rain)        // top_af%rain — rain rate [mm/s]
+  DECLARE_DEVICE_VIEW(1DReal, forc_snow)        // top_af%snow — snow rate [mm/s]
+  DECLARE_DEVICE_VIEW(1DReal, forc_t)           // top_as%tbot — atm temperature [K]
+  DECLARE_DEVICE_VIEW(1DReal, wtcol)            // veg_pp%wtcol — patch weight in column [0–1]
+  DECLARE_DEVICE_VIEW(1DI4,   patch_itype)      // veg_pp%itype — PFT type index
+
+  // ── CanopyHydrology outputs ──────────────────────────────────────────
+
+  DECLARE_DEVICE_VIEW(1DReal, qflx_prec_intr)       // veg_wf%qflx_prec_intr [mm/s]
+  DECLARE_DEVICE_VIEW(1DReal, qflx_prec_grnd)       // veg_wf%qflx_prec_grnd [mm/s]
+  DECLARE_DEVICE_VIEW(1DReal, qflx_rain_grnd_patch) // veg_wf%qflx_rain_grnd — per-patch [mm/s]
+  DECLARE_DEVICE_VIEW(1DReal, qflx_snow_grnd_patch) // veg_wf%qflx_snow_grnd — per-patch [mm/s]
+  DECLARE_DEVICE_VIEW(1DReal, fwet)                  // canopystate_vars%fwet_patch [0–1]
+  DECLARE_DEVICE_VIEW(1DReal, fdry)                  // canopystate_vars%fdry_patch [0–1]
+
   // ── SurfaceRadiation outputs ─────────────────────────────────────────
 
   // Absorbed / reflected totals  [solarabs_type]
@@ -133,6 +154,25 @@ struct NaturalPatchData {
 
     // Canopy state
     ALLOCATE_DEVICE_VIEW(elai, Array1DReal, numPatches)
+
+    // CanopyHydrology inputs
+    ALLOCATE_DEVICE_VIEW(esai,           Array1DReal, numPatches)
+    ALLOCATE_DEVICE_VIEW(dewmx,          Array1DReal, numPatches)
+    ALLOCATE_DEVICE_VIEW_INT(frac_veg_nosno, Array1DI4, numPatches)
+    ALLOCATE_DEVICE_VIEW(h2ocan,         Array1DReal, numPatches)
+    ALLOCATE_DEVICE_VIEW(forc_rain,      Array1DReal, numPatches)
+    ALLOCATE_DEVICE_VIEW(forc_snow,      Array1DReal, numPatches)
+    ALLOCATE_DEVICE_VIEW(forc_t,         Array1DReal, numPatches)
+    ALLOCATE_DEVICE_VIEW(wtcol,          Array1DReal, numPatches)
+    ALLOCATE_DEVICE_VIEW_INT(patch_itype, Array1DI4,  numPatches)
+
+    // CanopyHydrology outputs
+    ALLOCATE_DEVICE_VIEW(qflx_prec_intr,       Array1DReal, numPatches)
+    ALLOCATE_DEVICE_VIEW(qflx_prec_grnd,       Array1DReal, numPatches)
+    ALLOCATE_DEVICE_VIEW(qflx_rain_grnd_patch, Array1DReal, numPatches)
+    ALLOCATE_DEVICE_VIEW(qflx_snow_grnd_patch, Array1DReal, numPatches)
+    ALLOCATE_DEVICE_VIEW(fwet,                  Array1DReal, numPatches)
+    ALLOCATE_DEVICE_VIEW(fdry,                  Array1DReal, numPatches)
 
     // Outputs — absorbed / reflected
     ALLOCATE_DEVICE_VIEW(fsa,       Array1DReal, numPatches)

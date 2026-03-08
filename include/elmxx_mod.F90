@@ -861,6 +861,362 @@ module elmxx_mod
       integer(c_int)     :: status
     end subroutine ELMxxComputeUrbanRadiation_C
 
+    ! ==================================================================
+    !  CanopyHydrology — column-level setters (1-D real)
+    ! ==================================================================
+
+    subroutine ELMxxSetH2osno_C(elm, values, length, status) &
+        bind(C, name="ELMxxSetH2osno")
+      import :: c_ptr, c_int
+      type(c_ptr), value    :: elm
+      type(c_ptr), value    :: values
+      integer(c_int), value :: length
+      integer(c_int)        :: status
+    end subroutine ELMxxSetH2osno_C
+
+    subroutine ELMxxSetIntSnow_C(elm, values, length, status) &
+        bind(C, name="ELMxxSetIntSnow")
+      import :: c_ptr, c_int
+      type(c_ptr), value    :: elm
+      type(c_ptr), value    :: values
+      integer(c_int), value :: length
+      integer(c_int)        :: status
+    end subroutine ELMxxSetIntSnow_C
+
+    subroutine ELMxxSetFracSnoEff_C(elm, values, length, status) &
+        bind(C, name="ELMxxSetFracSnoEff")
+      import :: c_ptr, c_int
+      type(c_ptr), value    :: elm
+      type(c_ptr), value    :: values
+      integer(c_int), value :: length
+      integer(c_int)        :: status
+    end subroutine ELMxxSetFracSnoEff_C
+
+    subroutine ELMxxSetH2osfc_C(elm, values, length, status) &
+        bind(C, name="ELMxxSetH2osfc")
+      import :: c_ptr, c_int
+      type(c_ptr), value    :: elm
+      type(c_ptr), value    :: values
+      integer(c_int), value :: length
+      integer(c_int)        :: status
+    end subroutine ELMxxSetH2osfc_C
+
+    subroutine ELMxxSetMicroSigma_C(elm, values, length, status) &
+        bind(C, name="ELMxxSetMicroSigma")
+      import :: c_ptr, c_int
+      type(c_ptr), value    :: elm
+      type(c_ptr), value    :: values
+      integer(c_int), value :: length
+      integer(c_int)        :: status
+    end subroutine ELMxxSetMicroSigma_C
+
+    subroutine ELMxxSetNMelt_C(elm, values, length, status) &
+        bind(C, name="ELMxxSetNMelt")
+      import :: c_ptr, c_int
+      type(c_ptr), value    :: elm
+      type(c_ptr), value    :: values
+      integer(c_int), value :: length
+      integer(c_int)        :: status
+    end subroutine ELMxxSetNMelt_C
+
+    subroutine ELMxxSetTGrnd_C(elm, values, length, status) &
+        bind(C, name="ELMxxSetTGrnd")
+      import :: c_ptr, c_int
+      type(c_ptr), value    :: elm
+      type(c_ptr), value    :: values
+      integer(c_int), value :: length
+      integer(c_int)        :: status
+    end subroutine ELMxxSetTGrnd_C
+
+    subroutine ELMxxSetQflxSnowMelt_C(elm, values, length, status) &
+        bind(C, name="ELMxxSetQflxSnowMelt")
+      import :: c_ptr, c_int
+      type(c_ptr), value    :: elm
+      type(c_ptr), value    :: values
+      integer(c_int), value :: length
+      integer(c_int)        :: status
+    end subroutine ELMxxSetQflxSnowMelt_C
+
+    subroutine ELMxxSetForcTCol_C(elm, values, length, status) &
+        bind(C, name="ELMxxSetForcTCol")
+      import :: c_ptr, c_int
+      type(c_ptr), value    :: elm
+      type(c_ptr), value    :: values
+      integer(c_int), value :: length
+      integer(c_int)        :: status
+    end subroutine ELMxxSetForcTCol_C
+
+    ! CanopyHydrology — column-level setters (1-D integer)
+
+    subroutine ELMxxSetDoCapsnow_C(elm, values, length, status) &
+        bind(C, name="ELMxxSetDoCapsnow")
+      import :: c_ptr, c_int
+      type(c_ptr), value    :: elm
+      type(c_ptr), value    :: values
+      integer(c_int), value :: length
+      integer(c_int)        :: status
+    end subroutine ELMxxSetDoCapsnow_C
+
+    ! CanopyHydrology — patch-level setters (1-D real)
+
+    subroutine ELMxxSetEsai_C(elm, values, length, status) &
+        bind(C, name="ELMxxSetEsai")
+      import :: c_ptr, c_int
+      type(c_ptr), value    :: elm
+      type(c_ptr), value    :: values
+      integer(c_int), value :: length
+      integer(c_int)        :: status
+    end subroutine ELMxxSetEsai_C
+
+    subroutine ELMxxSetDewmx_C(elm, values, length, status) &
+        bind(C, name="ELMxxSetDewmx")
+      import :: c_ptr, c_int
+      type(c_ptr), value    :: elm
+      type(c_ptr), value    :: values
+      integer(c_int), value :: length
+      integer(c_int)        :: status
+    end subroutine ELMxxSetDewmx_C
+
+    subroutine ELMxxSetH2ocan_C(elm, values, length, status) &
+        bind(C, name="ELMxxSetH2ocan")
+      import :: c_ptr, c_int
+      type(c_ptr), value    :: elm
+      type(c_ptr), value    :: values
+      integer(c_int), value :: length
+      integer(c_int)        :: status
+    end subroutine ELMxxSetH2ocan_C
+
+    subroutine ELMxxSetForcRain_C(elm, values, length, status) &
+        bind(C, name="ELMxxSetForcRain")
+      import :: c_ptr, c_int
+      type(c_ptr), value    :: elm
+      type(c_ptr), value    :: values
+      integer(c_int), value :: length
+      integer(c_int)        :: status
+    end subroutine ELMxxSetForcRain_C
+
+    subroutine ELMxxSetForcSnow_C(elm, values, length, status) &
+        bind(C, name="ELMxxSetForcSnow")
+      import :: c_ptr, c_int
+      type(c_ptr), value    :: elm
+      type(c_ptr), value    :: values
+      integer(c_int), value :: length
+      integer(c_int)        :: status
+    end subroutine ELMxxSetForcSnow_C
+
+    subroutine ELMxxSetForcT_C(elm, values, length, status) &
+        bind(C, name="ELMxxSetForcT")
+      import :: c_ptr, c_int
+      type(c_ptr), value    :: elm
+      type(c_ptr), value    :: values
+      integer(c_int), value :: length
+      integer(c_int)        :: status
+    end subroutine ELMxxSetForcT_C
+
+    subroutine ELMxxSetWtcol_C(elm, values, length, status) &
+        bind(C, name="ELMxxSetWtcol")
+      import :: c_ptr, c_int
+      type(c_ptr), value    :: elm
+      type(c_ptr), value    :: values
+      integer(c_int), value :: length
+      integer(c_int)        :: status
+    end subroutine ELMxxSetWtcol_C
+
+    ! CanopyHydrology — patch-level setters (1-D integer)
+
+    subroutine ELMxxSetFracVegNosno_C(elm, values, length, status) &
+        bind(C, name="ELMxxSetFracVegNosno")
+      import :: c_ptr, c_int
+      type(c_ptr), value    :: elm
+      type(c_ptr), value    :: values
+      integer(c_int), value :: length
+      integer(c_int)        :: status
+    end subroutine ELMxxSetFracVegNosno_C
+
+    subroutine ELMxxSetPatchItype_C(elm, values, length, status) &
+        bind(C, name="ELMxxSetPatchItype")
+      import :: c_ptr, c_int
+      type(c_ptr), value    :: elm
+      type(c_ptr), value    :: values
+      integer(c_int), value :: length
+      integer(c_int)        :: status
+    end subroutine ELMxxSetPatchItype_C
+
+    ! ==================================================================
+    !  CanopyHydrology — column-level getters (1-D real)
+    ! ==================================================================
+
+    subroutine ELMxxGetH2osno_C(elm, values, length, status) &
+        bind(C, name="ELMxxGetH2osno")
+      import :: c_ptr, c_int
+      type(c_ptr), value    :: elm
+      type(c_ptr), value    :: values
+      integer(c_int), value :: length
+      integer(c_int)        :: status
+    end subroutine ELMxxGetH2osno_C
+
+    subroutine ELMxxGetSnowDepth_C(elm, values, length, status) &
+        bind(C, name="ELMxxGetSnowDepth")
+      import :: c_ptr, c_int
+      type(c_ptr), value    :: elm
+      type(c_ptr), value    :: values
+      integer(c_int), value :: length
+      integer(c_int)        :: status
+    end subroutine ELMxxGetSnowDepth_C
+
+    subroutine ELMxxGetIntSnow_C(elm, values, length, status) &
+        bind(C, name="ELMxxGetIntSnow")
+      import :: c_ptr, c_int
+      type(c_ptr), value    :: elm
+      type(c_ptr), value    :: values
+      integer(c_int), value :: length
+      integer(c_int)        :: status
+    end subroutine ELMxxGetIntSnow_C
+
+    subroutine ELMxxGetFracSno_C(elm, values, length, status) &
+        bind(C, name="ELMxxGetFracSno")
+      import :: c_ptr, c_int
+      type(c_ptr), value    :: elm
+      type(c_ptr), value    :: values
+      integer(c_int), value :: length
+      integer(c_int)        :: status
+    end subroutine ELMxxGetFracSno_C
+
+    subroutine ELMxxGetFracSnoEff_C(elm, values, length, status) &
+        bind(C, name="ELMxxGetFracSnoEff")
+      import :: c_ptr, c_int
+      type(c_ptr), value    :: elm
+      type(c_ptr), value    :: values
+      integer(c_int), value :: length
+      integer(c_int)        :: status
+    end subroutine ELMxxGetFracSnoEff_C
+
+    subroutine ELMxxGetFracH2osfc_C(elm, values, length, status) &
+        bind(C, name="ELMxxGetFracH2osfc")
+      import :: c_ptr, c_int
+      type(c_ptr), value    :: elm
+      type(c_ptr), value    :: values
+      integer(c_int), value :: length
+      integer(c_int)        :: status
+    end subroutine ELMxxGetFracH2osfc_C
+
+    subroutine ELMxxGetH2osfc_C(elm, values, length, status) &
+        bind(C, name="ELMxxGetH2osfc")
+      import :: c_ptr, c_int
+      type(c_ptr), value    :: elm
+      type(c_ptr), value    :: values
+      integer(c_int), value :: length
+      integer(c_int)        :: status
+    end subroutine ELMxxGetH2osfc_C
+
+    subroutine ELMxxGetQflxRainGrnd_C(elm, values, length, status) &
+        bind(C, name="ELMxxGetQflxRainGrnd")
+      import :: c_ptr, c_int
+      type(c_ptr), value    :: elm
+      type(c_ptr), value    :: values
+      integer(c_int), value :: length
+      integer(c_int)        :: status
+    end subroutine ELMxxGetQflxRainGrnd_C
+
+    subroutine ELMxxGetQflxSnowGrnd_C(elm, values, length, status) &
+        bind(C, name="ELMxxGetQflxSnowGrnd")
+      import :: c_ptr, c_int
+      type(c_ptr), value    :: elm
+      type(c_ptr), value    :: values
+      integer(c_int), value :: length
+      integer(c_int)        :: status
+    end subroutine ELMxxGetQflxSnowGrnd_C
+
+    ! CanopyHydrology — column-level getters (1-D integer)
+
+    subroutine ELMxxGetSnl_C(elm, values, length, status) &
+        bind(C, name="ELMxxGetSnl")
+      import :: c_ptr, c_int
+      type(c_ptr), value    :: elm
+      type(c_ptr), value    :: values
+      integer(c_int), value :: length
+      integer(c_int)        :: status
+    end subroutine ELMxxGetSnl_C
+
+    ! ==================================================================
+    !  CanopyHydrology — patch-level getters (1-D real)
+    ! ==================================================================
+
+    subroutine ELMxxGetH2ocan_C(elm, values, length, status) &
+        bind(C, name="ELMxxGetH2ocan")
+      import :: c_ptr, c_int
+      type(c_ptr), value    :: elm
+      type(c_ptr), value    :: values
+      integer(c_int), value :: length
+      integer(c_int)        :: status
+    end subroutine ELMxxGetH2ocan_C
+
+    subroutine ELMxxGetQflxPrecIntr_C(elm, values, length, status) &
+        bind(C, name="ELMxxGetQflxPrecIntr")
+      import :: c_ptr, c_int
+      type(c_ptr), value    :: elm
+      type(c_ptr), value    :: values
+      integer(c_int), value :: length
+      integer(c_int)        :: status
+    end subroutine ELMxxGetQflxPrecIntr_C
+
+    subroutine ELMxxGetQflxPrecGrnd_C(elm, values, length, status) &
+        bind(C, name="ELMxxGetQflxPrecGrnd")
+      import :: c_ptr, c_int
+      type(c_ptr), value    :: elm
+      type(c_ptr), value    :: values
+      integer(c_int), value :: length
+      integer(c_int)        :: status
+    end subroutine ELMxxGetQflxPrecGrnd_C
+
+    subroutine ELMxxGetQflxRainGrndPatch_C(elm, values, length, status) &
+        bind(C, name="ELMxxGetQflxRainGrndPatch")
+      import :: c_ptr, c_int
+      type(c_ptr), value    :: elm
+      type(c_ptr), value    :: values
+      integer(c_int), value :: length
+      integer(c_int)        :: status
+    end subroutine ELMxxGetQflxRainGrndPatch_C
+
+    subroutine ELMxxGetQflxSnowGrndPatch_C(elm, values, length, status) &
+        bind(C, name="ELMxxGetQflxSnowGrndPatch")
+      import :: c_ptr, c_int
+      type(c_ptr), value    :: elm
+      type(c_ptr), value    :: values
+      integer(c_int), value :: length
+      integer(c_int)        :: status
+    end subroutine ELMxxGetQflxSnowGrndPatch_C
+
+    subroutine ELMxxGetFwet_C(elm, values, length, status) &
+        bind(C, name="ELMxxGetFwet")
+      import :: c_ptr, c_int
+      type(c_ptr), value    :: elm
+      type(c_ptr), value    :: values
+      integer(c_int), value :: length
+      integer(c_int)        :: status
+    end subroutine ELMxxGetFwet_C
+
+    subroutine ELMxxGetFdry_C(elm, values, length, status) &
+        bind(C, name="ELMxxGetFdry")
+      import :: c_ptr, c_int
+      type(c_ptr), value    :: elm
+      type(c_ptr), value    :: values
+      integer(c_int), value :: length
+      integer(c_int)        :: status
+    end subroutine ELMxxGetFdry_C
+
+    ! ==================================================================
+    !  CanopyHydrology — Physics
+    ! ==================================================================
+
+    subroutine ELMxxComputeCanopyHydrology_C(elm, dtime, status) &
+        bind(C, name="ELMxxComputeCanopyHydrology")
+      import :: c_ptr, c_int, c_double
+      type(c_ptr), value    :: elm
+      real(c_double), value :: dtime
+      integer(c_int)        :: status
+    end subroutine ELMxxComputeCanopyHydrology_C
+
   end interface
 
   ! ----------------------------------------------------------------
@@ -1614,5 +1970,316 @@ contains
     integer(c_int), intent(out) :: status
     call ELMxxComputeUrbanRadiation_C(elm%ptr, status)
   end subroutine ELMxxComputeUrbanRadiation
+
+  ! ==================================================================
+  !  CanopyHydrology — column-level setters
+  ! ==================================================================
+
+  subroutine ELMxxSetH2osno(elm, values, length, status)
+    type(ELMxxType), intent(in) :: elm
+    real(c_double), target, intent(in) :: values(*)
+    integer(c_int), intent(in) :: length
+    integer(c_int), intent(out) :: status
+    call ELMxxSetH2osno_C(elm%ptr, c_loc(values), length, status)
+  end subroutine ELMxxSetH2osno
+
+  subroutine ELMxxSetIntSnow(elm, values, length, status)
+    type(ELMxxType), intent(in) :: elm
+    real(c_double), target, intent(in) :: values(*)
+    integer(c_int), intent(in) :: length
+    integer(c_int), intent(out) :: status
+    call ELMxxSetIntSnow_C(elm%ptr, c_loc(values), length, status)
+  end subroutine ELMxxSetIntSnow
+
+  subroutine ELMxxSetFracSnoEff(elm, values, length, status)
+    type(ELMxxType), intent(in) :: elm
+    real(c_double), target, intent(in) :: values(*)
+    integer(c_int), intent(in) :: length
+    integer(c_int), intent(out) :: status
+    call ELMxxSetFracSnoEff_C(elm%ptr, c_loc(values), length, status)
+  end subroutine ELMxxSetFracSnoEff
+
+  subroutine ELMxxSetH2osfc(elm, values, length, status)
+    type(ELMxxType), intent(in) :: elm
+    real(c_double), target, intent(in) :: values(*)
+    integer(c_int), intent(in) :: length
+    integer(c_int), intent(out) :: status
+    call ELMxxSetH2osfc_C(elm%ptr, c_loc(values), length, status)
+  end subroutine ELMxxSetH2osfc
+
+  subroutine ELMxxSetMicroSigma(elm, values, length, status)
+    type(ELMxxType), intent(in) :: elm
+    real(c_double), target, intent(in) :: values(*)
+    integer(c_int), intent(in) :: length
+    integer(c_int), intent(out) :: status
+    call ELMxxSetMicroSigma_C(elm%ptr, c_loc(values), length, status)
+  end subroutine ELMxxSetMicroSigma
+
+  subroutine ELMxxSetNMelt(elm, values, length, status)
+    type(ELMxxType), intent(in) :: elm
+    real(c_double), target, intent(in) :: values(*)
+    integer(c_int), intent(in) :: length
+    integer(c_int), intent(out) :: status
+    call ELMxxSetNMelt_C(elm%ptr, c_loc(values), length, status)
+  end subroutine ELMxxSetNMelt
+
+  subroutine ELMxxSetTGrnd(elm, values, length, status)
+    type(ELMxxType), intent(in) :: elm
+    real(c_double), target, intent(in) :: values(*)
+    integer(c_int), intent(in) :: length
+    integer(c_int), intent(out) :: status
+    call ELMxxSetTGrnd_C(elm%ptr, c_loc(values), length, status)
+  end subroutine ELMxxSetTGrnd
+
+  subroutine ELMxxSetDoCapsnow(elm, values, length, status)
+    type(ELMxxType), intent(in) :: elm
+    integer(c_int), target, intent(in) :: values(*)
+    integer(c_int), intent(in) :: length
+    integer(c_int), intent(out) :: status
+    call ELMxxSetDoCapsnow_C(elm%ptr, c_loc(values), length, status)
+  end subroutine ELMxxSetDoCapsnow
+
+  subroutine ELMxxSetQflxSnowMelt(elm, values, length, status)
+    type(ELMxxType), intent(in) :: elm
+    real(c_double), target, intent(in) :: values(*)
+    integer(c_int), intent(in) :: length
+    integer(c_int), intent(out) :: status
+    call ELMxxSetQflxSnowMelt_C(elm%ptr, c_loc(values), length, status)
+  end subroutine ELMxxSetQflxSnowMelt
+
+  subroutine ELMxxSetForcTCol(elm, values, length, status)
+    type(ELMxxType), intent(in) :: elm
+    real(c_double), target, intent(in) :: values(*)
+    integer(c_int), intent(in) :: length
+    integer(c_int), intent(out) :: status
+    call ELMxxSetForcTCol_C(elm%ptr, c_loc(values), length, status)
+  end subroutine ELMxxSetForcTCol
+
+  ! CanopyHydrology — patch-level setters
+
+  subroutine ELMxxSetEsai(elm, values, length, status)
+    type(ELMxxType), intent(in) :: elm
+    real(c_double), target, intent(in) :: values(*)
+    integer(c_int), intent(in) :: length
+    integer(c_int), intent(out) :: status
+    call ELMxxSetEsai_C(elm%ptr, c_loc(values), length, status)
+  end subroutine ELMxxSetEsai
+
+  subroutine ELMxxSetDewmx(elm, values, length, status)
+    type(ELMxxType), intent(in) :: elm
+    real(c_double), target, intent(in) :: values(*)
+    integer(c_int), intent(in) :: length
+    integer(c_int), intent(out) :: status
+    call ELMxxSetDewmx_C(elm%ptr, c_loc(values), length, status)
+  end subroutine ELMxxSetDewmx
+
+  subroutine ELMxxSetFracVegNosno(elm, values, length, status)
+    type(ELMxxType), intent(in) :: elm
+    integer(c_int), target, intent(in) :: values(*)
+    integer(c_int), intent(in) :: length
+    integer(c_int), intent(out) :: status
+    call ELMxxSetFracVegNosno_C(elm%ptr, c_loc(values), length, status)
+  end subroutine ELMxxSetFracVegNosno
+
+  subroutine ELMxxSetH2ocan(elm, values, length, status)
+    type(ELMxxType), intent(in) :: elm
+    real(c_double), target, intent(in) :: values(*)
+    integer(c_int), intent(in) :: length
+    integer(c_int), intent(out) :: status
+    call ELMxxSetH2ocan_C(elm%ptr, c_loc(values), length, status)
+  end subroutine ELMxxSetH2ocan
+
+  subroutine ELMxxSetForcRain(elm, values, length, status)
+    type(ELMxxType), intent(in) :: elm
+    real(c_double), target, intent(in) :: values(*)
+    integer(c_int), intent(in) :: length
+    integer(c_int), intent(out) :: status
+    call ELMxxSetForcRain_C(elm%ptr, c_loc(values), length, status)
+  end subroutine ELMxxSetForcRain
+
+  subroutine ELMxxSetForcSnow(elm, values, length, status)
+    type(ELMxxType), intent(in) :: elm
+    real(c_double), target, intent(in) :: values(*)
+    integer(c_int), intent(in) :: length
+    integer(c_int), intent(out) :: status
+    call ELMxxSetForcSnow_C(elm%ptr, c_loc(values), length, status)
+  end subroutine ELMxxSetForcSnow
+
+  subroutine ELMxxSetForcT(elm, values, length, status)
+    type(ELMxxType), intent(in) :: elm
+    real(c_double), target, intent(in) :: values(*)
+    integer(c_int), intent(in) :: length
+    integer(c_int), intent(out) :: status
+    call ELMxxSetForcT_C(elm%ptr, c_loc(values), length, status)
+  end subroutine ELMxxSetForcT
+
+  subroutine ELMxxSetWtcol(elm, values, length, status)
+    type(ELMxxType), intent(in) :: elm
+    real(c_double), target, intent(in) :: values(*)
+    integer(c_int), intent(in) :: length
+    integer(c_int), intent(out) :: status
+    call ELMxxSetWtcol_C(elm%ptr, c_loc(values), length, status)
+  end subroutine ELMxxSetWtcol
+
+  subroutine ELMxxSetPatchItype(elm, values, length, status)
+    type(ELMxxType), intent(in) :: elm
+    integer(c_int), target, intent(in) :: values(*)
+    integer(c_int), intent(in) :: length
+    integer(c_int), intent(out) :: status
+    call ELMxxSetPatchItype_C(elm%ptr, c_loc(values), length, status)
+  end subroutine ELMxxSetPatchItype
+
+  ! ==================================================================
+  !  CanopyHydrology — column-level getters
+  ! ==================================================================
+
+  subroutine ELMxxGetH2osno(elm, values, length, status)
+    type(ELMxxType), intent(in) :: elm
+    real(c_double), target, intent(inout) :: values(*)
+    integer(c_int), intent(in) :: length
+    integer(c_int), intent(out) :: status
+    call ELMxxGetH2osno_C(elm%ptr, c_loc(values), length, status)
+  end subroutine ELMxxGetH2osno
+
+  subroutine ELMxxGetSnowDepth(elm, values, length, status)
+    type(ELMxxType), intent(in) :: elm
+    real(c_double), target, intent(inout) :: values(*)
+    integer(c_int), intent(in) :: length
+    integer(c_int), intent(out) :: status
+    call ELMxxGetSnowDepth_C(elm%ptr, c_loc(values), length, status)
+  end subroutine ELMxxGetSnowDepth
+
+  subroutine ELMxxGetIntSnow(elm, values, length, status)
+    type(ELMxxType), intent(in) :: elm
+    real(c_double), target, intent(inout) :: values(*)
+    integer(c_int), intent(in) :: length
+    integer(c_int), intent(out) :: status
+    call ELMxxGetIntSnow_C(elm%ptr, c_loc(values), length, status)
+  end subroutine ELMxxGetIntSnow
+
+  subroutine ELMxxGetFracSno(elm, values, length, status)
+    type(ELMxxType), intent(in) :: elm
+    real(c_double), target, intent(inout) :: values(*)
+    integer(c_int), intent(in) :: length
+    integer(c_int), intent(out) :: status
+    call ELMxxGetFracSno_C(elm%ptr, c_loc(values), length, status)
+  end subroutine ELMxxGetFracSno
+
+  subroutine ELMxxGetFracSnoEff(elm, values, length, status)
+    type(ELMxxType), intent(in) :: elm
+    real(c_double), target, intent(inout) :: values(*)
+    integer(c_int), intent(in) :: length
+    integer(c_int), intent(out) :: status
+    call ELMxxGetFracSnoEff_C(elm%ptr, c_loc(values), length, status)
+  end subroutine ELMxxGetFracSnoEff
+
+  subroutine ELMxxGetFracH2osfc(elm, values, length, status)
+    type(ELMxxType), intent(in) :: elm
+    real(c_double), target, intent(inout) :: values(*)
+    integer(c_int), intent(in) :: length
+    integer(c_int), intent(out) :: status
+    call ELMxxGetFracH2osfc_C(elm%ptr, c_loc(values), length, status)
+  end subroutine ELMxxGetFracH2osfc
+
+  subroutine ELMxxGetH2osfc(elm, values, length, status)
+    type(ELMxxType), intent(in) :: elm
+    real(c_double), target, intent(inout) :: values(*)
+    integer(c_int), intent(in) :: length
+    integer(c_int), intent(out) :: status
+    call ELMxxGetH2osfc_C(elm%ptr, c_loc(values), length, status)
+  end subroutine ELMxxGetH2osfc
+
+  subroutine ELMxxGetQflxRainGrnd(elm, values, length, status)
+    type(ELMxxType), intent(in) :: elm
+    real(c_double), target, intent(inout) :: values(*)
+    integer(c_int), intent(in) :: length
+    integer(c_int), intent(out) :: status
+    call ELMxxGetQflxRainGrnd_C(elm%ptr, c_loc(values), length, status)
+  end subroutine ELMxxGetQflxRainGrnd
+
+  subroutine ELMxxGetQflxSnowGrnd(elm, values, length, status)
+    type(ELMxxType), intent(in) :: elm
+    real(c_double), target, intent(inout) :: values(*)
+    integer(c_int), intent(in) :: length
+    integer(c_int), intent(out) :: status
+    call ELMxxGetQflxSnowGrnd_C(elm%ptr, c_loc(values), length, status)
+  end subroutine ELMxxGetQflxSnowGrnd
+
+  subroutine ELMxxGetSnl(elm, values, length, status)
+    type(ELMxxType), intent(in) :: elm
+    integer(c_int), target, intent(inout) :: values(*)
+    integer(c_int), intent(in) :: length
+    integer(c_int), intent(out) :: status
+    call ELMxxGetSnl_C(elm%ptr, c_loc(values), length, status)
+  end subroutine ELMxxGetSnl
+
+  ! CanopyHydrology — patch-level getters
+
+  subroutine ELMxxGetH2ocan(elm, values, length, status)
+    type(ELMxxType), intent(in) :: elm
+    real(c_double), target, intent(inout) :: values(*)
+    integer(c_int), intent(in) :: length
+    integer(c_int), intent(out) :: status
+    call ELMxxGetH2ocan_C(elm%ptr, c_loc(values), length, status)
+  end subroutine ELMxxGetH2ocan
+
+  subroutine ELMxxGetQflxPrecIntr(elm, values, length, status)
+    type(ELMxxType), intent(in) :: elm
+    real(c_double), target, intent(inout) :: values(*)
+    integer(c_int), intent(in) :: length
+    integer(c_int), intent(out) :: status
+    call ELMxxGetQflxPrecIntr_C(elm%ptr, c_loc(values), length, status)
+  end subroutine ELMxxGetQflxPrecIntr
+
+  subroutine ELMxxGetQflxPrecGrnd(elm, values, length, status)
+    type(ELMxxType), intent(in) :: elm
+    real(c_double), target, intent(inout) :: values(*)
+    integer(c_int), intent(in) :: length
+    integer(c_int), intent(out) :: status
+    call ELMxxGetQflxPrecGrnd_C(elm%ptr, c_loc(values), length, status)
+  end subroutine ELMxxGetQflxPrecGrnd
+
+  subroutine ELMxxGetQflxRainGrndPatch(elm, values, length, status)
+    type(ELMxxType), intent(in) :: elm
+    real(c_double), target, intent(inout) :: values(*)
+    integer(c_int), intent(in) :: length
+    integer(c_int), intent(out) :: status
+    call ELMxxGetQflxRainGrndPatch_C(elm%ptr, c_loc(values), length, status)
+  end subroutine ELMxxGetQflxRainGrndPatch
+
+  subroutine ELMxxGetQflxSnowGrndPatch(elm, values, length, status)
+    type(ELMxxType), intent(in) :: elm
+    real(c_double), target, intent(inout) :: values(*)
+    integer(c_int), intent(in) :: length
+    integer(c_int), intent(out) :: status
+    call ELMxxGetQflxSnowGrndPatch_C(elm%ptr, c_loc(values), length, status)
+  end subroutine ELMxxGetQflxSnowGrndPatch
+
+  subroutine ELMxxGetFwet(elm, values, length, status)
+    type(ELMxxType), intent(in) :: elm
+    real(c_double), target, intent(inout) :: values(*)
+    integer(c_int), intent(in) :: length
+    integer(c_int), intent(out) :: status
+    call ELMxxGetFwet_C(elm%ptr, c_loc(values), length, status)
+  end subroutine ELMxxGetFwet
+
+  subroutine ELMxxGetFdry(elm, values, length, status)
+    type(ELMxxType), intent(in) :: elm
+    real(c_double), target, intent(inout) :: values(*)
+    integer(c_int), intent(in) :: length
+    integer(c_int), intent(out) :: status
+    call ELMxxGetFdry_C(elm%ptr, c_loc(values), length, status)
+  end subroutine ELMxxGetFdry
+
+  ! ==================================================================
+  !  CanopyHydrology — Physics
+  ! ==================================================================
+
+  subroutine ELMxxComputeCanopyHydrology(elm, dtime, status)
+    type(ELMxxType), intent(in) :: elm
+    real(c_double), intent(in) :: dtime
+    integer(c_int), intent(out) :: status
+    call ELMxxComputeCanopyHydrology_C(elm%ptr, dtime, status)
+  end subroutine ELMxxComputeCanopyHydrology
 
 end module elmxx_mod

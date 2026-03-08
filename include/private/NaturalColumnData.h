@@ -64,6 +64,25 @@ struct NaturalColumnData {
 
   DECLARE_DEVICE_VIEW(1DReal, sub_surf_abs_SW) // solarabs_vars%sub_surf_abs_SW_col
 
+  // ── CanopyHydrology inputs ───────────────────────────────────────────
+
+  DECLARE_DEVICE_VIEW(1DReal, h2osno)          // col_ws%h2osno — snow water [mm] (in/out)
+  DECLARE_DEVICE_VIEW(1DReal, int_snow)        // col_ws%int_snow — integrated snowfall [mm] (in/out)
+  DECLARE_DEVICE_VIEW(1DReal, h2osfc)          // col_ws%h2osfc — surface water [mm] (input)
+  DECLARE_DEVICE_VIEW(1DReal, micro_sigma)     // col_pp%micro_sigma — microtopography σ [m]
+  DECLARE_DEVICE_VIEW(1DReal, n_melt)          // col_pp%n_melt — SCA shape parameter
+  DECLARE_DEVICE_VIEW(1DReal, t_grnd)          // col_es%t_grnd — ground temperature [K]
+  DECLARE_DEVICE_VIEW(1DI4,   do_capsnow)      // col_ws%do_capsnow — cap-snow flag (0/1)
+  DECLARE_DEVICE_VIEW(1DReal, qflx_snow_melt)  // col_wf%qflx_snow_melt — snowmelt [mm/s]
+  DECLARE_DEVICE_VIEW(1DReal, forc_t_col)      // top_as%tbot via column — atm temp [K] (for bifall)
+
+  // ── CanopyHydrology outputs ──────────────────────────────────────────
+
+  DECLARE_DEVICE_VIEW(1DReal, frac_sno_eff)    // col_ws%frac_sno_eff — effective snow fraction
+  DECLARE_DEVICE_VIEW(1DReal, frac_h2osfc)     // col_ws%frac_h2osfc — surface water fraction
+  DECLARE_DEVICE_VIEW(1DReal, qflx_rain_grnd)  // col_wf%qflx_rain_grnd — rain on ground (col) [mm/s]
+  DECLARE_DEVICE_VIEW(1DReal, qflx_snow_grnd)  // col_wf%qflx_snow_grnd — snow on ground (col) [mm/s]
+
   // ── Constructor ──────────────────────────────────────────────────────
 
   NaturalColumnData() = default;
@@ -97,6 +116,23 @@ struct NaturalColumnData {
 
     // Outputs
     ALLOCATE_DEVICE_VIEW(sub_surf_abs_SW, Array1DReal, numColumns)
+
+    // CanopyHydrology inputs
+    ALLOCATE_DEVICE_VIEW(h2osno,         Array1DReal, numColumns)
+    ALLOCATE_DEVICE_VIEW(int_snow,       Array1DReal, numColumns)
+    ALLOCATE_DEVICE_VIEW(h2osfc,         Array1DReal, numColumns)
+    ALLOCATE_DEVICE_VIEW(micro_sigma,    Array1DReal, numColumns)
+    ALLOCATE_DEVICE_VIEW(n_melt,         Array1DReal, numColumns)
+    ALLOCATE_DEVICE_VIEW(t_grnd,         Array1DReal, numColumns)
+    ALLOCATE_DEVICE_VIEW_INT(do_capsnow, Array1DI4,   numColumns)
+    ALLOCATE_DEVICE_VIEW(qflx_snow_melt, Array1DReal, numColumns)
+    ALLOCATE_DEVICE_VIEW(forc_t_col,     Array1DReal, numColumns)
+
+    // CanopyHydrology outputs
+    ALLOCATE_DEVICE_VIEW(frac_sno_eff,   Array1DReal, numColumns)
+    ALLOCATE_DEVICE_VIEW(frac_h2osfc,    Array1DReal, numColumns)
+    ALLOCATE_DEVICE_VIEW(qflx_rain_grnd, Array1DReal, numColumns)
+    ALLOCATE_DEVICE_VIEW(qflx_snow_grnd, Array1DReal, numColumns)
   }
 };
 

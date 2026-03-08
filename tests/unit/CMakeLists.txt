@@ -55,3 +55,16 @@ target_link_libraries(test_urban_radiation
 )
 
 add_test(NAME UrbanRadiationTests COMMAND test_urban_radiation)
+
+# Test executable for CanopyHydrology kernel
+add_executable(test_canopy_hydrology
+    test_canopy_hydrology.cpp
+)
+
+target_link_libraries(test_canopy_hydrology
+    elmxx
+    kokkoscore
+    gtest
+)
+
+add_test(NAME CanopyHydrologyTests COMMAND test_canopy_hydrology)

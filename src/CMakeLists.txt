@@ -3,6 +3,7 @@ set(ELMXX_SOURCES
     KokkosWrappers.cpp
     SurfaceRadiation.cpp
     UrbanRadiation.cpp
+    CanopyHydrology.cpp
 )
 
 set(ELMXX_FORTRAN_SOURCES

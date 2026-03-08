@@ -1,0 +1,393 @@
+/// @file CanopyHydrologyImpl.h
+/// Per-entity CanopyHydrology kernels for natural-vegetation columns/patches.
+///
+/// Translates the non-urban, non-lake path of ELM CanopyHydrologyMod.F90 /
+/// ELMpy canopy_hydrology.py into KOKKOS_INLINE_FUNCTION kernels.
+///
+/// Four kernels:
+///   1. CanopyInterceptionPatch — patch-level canopy interception & throughfall
+///   2. FracWetPatch            — patch-level wet/dry canopy fractions
+///   3. CanopyHydrologyColumn   — column-level snow depth/SWE/frac_sno update
+///   4. FracH2OSfcColumn        — column-level Newton-Raphson for surface water
+///
+/// Reference: components/elm/src/biogeophys/CanopyHydrologyMod.F90
+/// ELMpy:     elmpy/biogeophys/canopy_hydrology.py
+
+#ifndef ELMXX_CANOPY_HYDROLOGY_IMPL_H
+#define ELMXX_CANOPY_HYDROLOGY_IMPL_H
+
+#include "private/Constants.h"
+#include "private/DataTypes.h"
+#include "private/NaturalColumnData.h"
+#include "private/NaturalPatchData.h"
+
+#include <Kokkos_Core.hpp>
+#include <cmath>
+
+namespace ELMXX {
+
+// ========================================================================
+// 1. CanopyInterceptionPatch — per-patch canopy interception & throughfall
+// ========================================================================
+
+/// Compute canopy interception, throughfall, and ground precipitation for a
+/// single non-urban natural-vegetation patch.
+///
+/// @param p       0-based patch index
+/// @param col     Column-level data (reads do_capsnow)
+/// @param patch   Patch-level data (reads/writes h2ocan and output fluxes)
+/// @param dtime   Timestep length [s]
+///
+/// All patches are assumed non-urban, non-lake, soil/crop (natural-vegetation
+/// columns in the ELMxx design exclude urban and lake).
+KOKKOS_INLINE_FUNCTION
+void CanopyInterceptionPatch(
+    const int p,
+    const NaturalColumnData &col,
+    const NaturalPatchData &patch,
+    const Real dtime) {
+
+  // Column for this patch
+  const int c = patch.patch_column(p);
+
+  // Read patch-level inputs
+  const Real forc_rain_p = patch.forc_rain(p);
+  const Real forc_snow_p = patch.forc_snow(p);
+  const Real elai_p      = patch.elai(p);
+  const Real esai_p      = patch.esai(p);
+  const int  fvn         = patch.frac_veg_nosno(p);
+  const Real dewmx_p     = patch.dewmx(p);
+  Real       h2ocan_p    = patch.h2ocan(p);
+
+  // Column-level flag
+  const int do_capsnow_c = col.do_capsnow(c);
+
+  const Real total_precip = forc_rain_p + forc_snow_p;
+
+  // --- Interception for vegetated patches with precipitation ---
+  const bool active = (fvn == 1) && (total_precip > 0.0);
+
+  Real fracsnow = 0.0;
+  Real fracrain = 0.0;
+  Real prec_intr = 0.0;
+  Real through_snow = 0.0;
+  Real through_rain = 0.0;
+  Real candrip = 0.0;
+
+  if (active) {
+    const Real safe_precip = Kokkos::fmax(total_precip, 1.0e-30);
+    fracsnow = forc_snow_p / safe_precip;
+    fracrain = forc_rain_p / safe_precip;
+
+    // Interception capacity and coefficient
+    const Real h2ocanmx = dewmx_p * (elai_p + esai_p);
+    const Real fpi = 0.25 * (1.0 - Kokkos::exp(-0.5 * (elai_p + esai_p)));
+
+    // Throughfall and interception
+    through_snow = forc_snow_p * (1.0 - fpi);
+    through_rain = forc_rain_p * (1.0 - fpi);
+    prec_intr = total_precip * fpi;
+
+    // Update canopy water storage
+    h2ocan_p = Kokkos::fmax(0.0, h2ocan_p + dtime * prec_intr);
+
+    // Canopy drip (excess over capacity)
+    const Real xrun = (h2ocan_p - h2ocanmx) / dtime;
+    if (xrun > 0.0) {
+      candrip = xrun;
+      h2ocan_p = h2ocanmx;
+    }
+  }
+
+  // --- Precipitation onto ground ---
+  Real grnd_snow = 0.0;
+  Real grnd_rain = 0.0;
+
+  if (fvn == 0) {
+    // Bare ground: all precip goes directly to ground
+    grnd_snow = forc_snow_p;
+    grnd_rain = forc_rain_p;
+  } else {
+    // Vegetated: throughfall + canopy drip partitioned by snow/rain fraction
+    grnd_snow = through_snow + candrip * fracsnow;
+    grnd_rain = through_rain + candrip * fracrain;
+  }
+
+  const Real grnd_total = grnd_snow + grnd_rain;
+
+  // --- Snow capping (ice-sheet dynamics, rare for soil/crop) ---
+  Real snow_onto_ground = grnd_snow;
+  Real rain_onto_ground = grnd_rain;
+  if (do_capsnow_c != 0) {
+    snow_onto_ground = 0.0;
+    rain_onto_ground = 0.0;
+  }
+
+  // --- Write outputs ---
+  patch.h2ocan(p)              = h2ocan_p;
+  patch.qflx_prec_intr(p)     = prec_intr;
+  patch.qflx_prec_grnd(p)     = grnd_total;
+  patch.qflx_snow_grnd_patch(p) = snow_onto_ground;
+  patch.qflx_rain_grnd_patch(p) = rain_onto_ground;
+}
+
+// ========================================================================
+// 2. FracWetPatch — per-patch wet/dry canopy fractions
+// ========================================================================
+
+/// Compute wet and dry fractions of vegetated canopy for a single patch.
+///
+/// @param p     0-based patch index
+/// @param patch Patch-level data (reads h2ocan/elai/esai/dewmx/frac_veg_nosno,
+///              writes fwet/fdry)
+///
+/// Fortran ref: CanopyHydrologyMod::FracWet
+KOKKOS_INLINE_FUNCTION
+void FracWetPatch(
+    const int p,
+    const NaturalPatchData &patch) {
+
+  const int  fvn    = patch.frac_veg_nosno(p);
+  const Real h2ocan = patch.h2ocan(p);
+  const Real elai   = patch.elai(p);
+  const Real esai   = patch.esai(p);
+  const Real dewmx  = patch.dewmx(p);
+
+  Real fwet = 0.0;
+  Real fdry = 0.0;
+
+  if (fvn == 1) {
+    const Real vegt = elai + esai;
+    if (h2ocan > 0.0 && vegt > 0.0 && dewmx > 0.0) {
+      const Real dewmxi = 1.0 / dewmx;
+      // fwet = min(1, (dewmxi/vegt * h2ocan)^(2/3))
+      const Real arg = (dewmxi / vegt) * h2ocan;
+      fwet = Kokkos::fmin(Kokkos::pow(arg, 2.0 / 3.0), 1.0);
+    }
+    if (vegt > 0.0) {
+      fdry = (1.0 - fwet) * elai / vegt;
+    }
+  }
+
+  patch.fwet(p) = fwet;
+  patch.fdry(p) = fdry;
+}
+
+// ========================================================================
+// 3. CanopyHydrologyColumn — per-column snow depth / SWE / frac_sno update
+// ========================================================================
+
+/// Update snow depth, h2osno, int_snow, frac_sno, and initialise new snow
+/// layers for a single natural-vegetation column.
+///
+/// @param c     0-based column index
+/// @param col   Column-level data (reads/writes snow state)
+/// @param dtime Timestep length [s]
+///
+/// Fortran ref: CanopyHydrologyMod lines 442–720 (column loop)
+/// ELMpy ref:   canopy_hydrology.py lines 397–598
+///
+/// Assumes non-urban, non-lake, soil/crop columns (Phase 3.1 pilot).
+/// Wetland warm-reset and ice paths are stubbed with TODO markers.
+KOKKOS_INLINE_FUNCTION
+void CanopyHydrologyColumn(
+    const int c,
+    const NaturalColumnData &col,
+    const Real dtime) {
+
+  // --- Read column inputs ---
+  const int  do_capsnow    = col.do_capsnow(c);
+  const Real n_melt_c      = col.n_melt(c);
+  const Real qflx_snow_grnd_c = col.qflx_snow_grnd(c);
+  const Real qflx_snow_melt_c = col.qflx_snow_melt(c);
+  const Real forc_t_c      = col.forc_t_col(c);
+
+  Real h2osno     = col.h2osno(c);
+  Real snow_depth = col.snow_depth(c);
+  Real int_snow   = col.int_snow(c);
+  Real frac_sno   = col.frac_sno(c);
+  int  snl        = col.snl(c);
+
+  // --- Bulk density of new snow (bifall) [kg/m³] ---
+  // Fortran: NewSnowBulkDensity (inlined here)
+  Real bifall;
+  if (forc_t_c > TFRZ + 2.0) {
+    bifall = 50.0 + 1.7 * Kokkos::pow(17.0, 1.5);
+  } else if (forc_t_c > TFRZ - 15.0) {
+    const Real tdiff = Kokkos::fmax(forc_t_c - TFRZ + 15.0, 0.0);
+    bifall = 50.0 + 1.7 * Kokkos::pow(tdiff, 1.5);
+  } else {
+    bifall = 50.0;
+  }
+
+  const Real newsnow = qflx_snow_grnd_c * dtime;
+  constexpr Real accum_factor = 0.1;
+
+  // ── Branch selection ──────────────────────────────────────────────
+  Real frac_sno_eff;
+
+  if (do_capsnow != 0) {
+    // ---- capsnow path ----
+    frac_sno = 1.0;
+    int_snow = 500.0;
+    // snow_depth unchanged (dz_snowf = 0)
+    // h2osno unchanged
+  } else if (h2osno > 0.0) {
+    // ---- existing snow, non-capsnow ----
+    int_snow = Kokkos::fmax(int_snow, h2osno);
+    const Real snowmelt = qflx_snow_melt_c * dtime;
+
+    // -- melt update to frac_sno --
+    if (snowmelt > 0.0) {
+      const Real smr = Kokkos::fmin(1.0, h2osno / Kokkos::fmax(int_snow, 1.0e-30));
+      const Real acos_arg = Kokkos::fmin(1.0, 2.0 * smr - 1.0);
+      frac_sno = 1.0 - Kokkos::pow(Kokkos::acos(acos_arg) / RPI, n_melt_c);
+    }
+
+    // -- new snow accumulation update to frac_sno --
+    if (newsnow > 0.0) {
+      frac_sno = 1.0 - (1.0 - Kokkos::tanh(accum_factor * newsnow)) * (1.0 - frac_sno);
+    }
+
+    // -- update int_snow after accumulation --
+    if (newsnow > 0.0) {
+      const Real fsno_safe = Kokkos::fmax(frac_sno, 1.0e-6);
+      Real cos_term = 0.5 * (Kokkos::cos(RPI * Kokkos::pow(1.0 - fsno_safe, 1.0 / n_melt_c)) + 1.0);
+      cos_term = Kokkos::fmax(cos_term, 1.0e-30);
+      const Real temp_intsnow = (h2osno + newsnow) / cos_term;
+      int_snow = Kokkos::fmin(1.0e8, temp_intsnow);
+    }
+
+    // -- update snow_depth (subgridflag==1, non-urban) --
+    if (frac_sno > 0.0) {
+      snow_depth = snow_depth + newsnow / (bifall * frac_sno);
+    } else {
+      snow_depth = 0.0;
+    }
+
+    // -- update h2osno / int_snow with new snowfall --
+    h2osno   += newsnow;
+    int_snow += newsnow;
+
+  } else if (newsnow > 0.0) {
+    // ---- no existing snow, but new snow arrives ----
+    frac_sno = Kokkos::tanh(accum_factor * newsnow);
+
+    // int_snow from cos-based formula
+    const Real fsno_safe = Kokkos::fmax(frac_sno, 1.0e-6);
+    Real cos_term = 0.5 * (Kokkos::cos(RPI * Kokkos::pow(1.0 - fsno_safe, 1.0 / n_melt_c)) + 1.0);
+    cos_term = Kokkos::fmax(cos_term, 1.0e-30);
+    const Real temp_intsnow = newsnow / cos_term;
+    int_snow = Kokkos::fmin(1.0e8, temp_intsnow);
+
+    // snow_depth (subgridflag==1, non-urban)
+    const Real z_avg = newsnow / bifall;
+    snow_depth = (frac_sno > 0.0) ? z_avg / frac_sno : newsnow / bifall;
+
+    // update h2osno / int_snow
+    h2osno   += newsnow;
+    int_snow += newsnow;
+
+  } else {
+    // ---- no snow and no new snow ----
+    snow_depth = 0.0;
+    frac_sno   = 0.0;
+    // h2osno unchanged (already 0)
+  }
+
+  // -- non-capsnow: h2osno and int_snow already updated above --
+  // (capsnow: no snowfall added)
+
+  // TODO: wetland warm override (ltype == ISTWET && t_grnd > TFRZ → zero snow)
+  // Skipped for Phase 3.1 pilot (no wetland columns in 2×1 Brazil)
+
+  // -- frac_sno_eff: for soil/crop = frac_sno; for others = 1.0 --
+  // All natural columns in Phase 3.1 are soil/crop
+  frac_sno_eff = frac_sno;
+
+  // -- new snow layer initialisation --
+  if (snl == 0 && qflx_snow_grnd_c > 0.0 && frac_sno * snow_depth >= 0.01) {
+    snl = -1;
+  }
+
+  // --- Write column outputs ---
+  col.h2osno(c)       = h2osno;
+  col.snow_depth(c)   = snow_depth;
+  col.int_snow(c)     = int_snow;
+  col.frac_sno(c)     = frac_sno;
+  col.frac_sno_eff(c) = frac_sno_eff;
+  col.snl(c)          = snl;
+}
+
+// ========================================================================
+// 4. FracH2OSfcColumn — per-column surface water fraction (Newton-Raphson)
+// ========================================================================
+
+/// Compute fractional area of surface water using Newton-Raphson for a single
+/// natural-vegetation column.
+///
+/// @param c   0-based column index
+/// @param col Column-level data (reads h2osfc/micro_sigma/h2osno/frac_sno/
+///            frac_sno_eff, writes frac_h2osfc and may adjust frac_sno/
+///            frac_sno_eff)
+///
+/// Fortran ref: CanopyHydrologyMod::FracH2OSfc (lines 802-920)
+/// ELMpy ref:   canopy_hydrology.py _frac_h2osfc (lines 140-215)
+///
+/// Assumes all natural columns are soil/crop (Phase 3.1 pilot).
+KOKKOS_INLINE_FUNCTION
+void FracH2OSfcColumn(
+    const int c,
+    const NaturalColumnData &col) {
+
+  constexpr Real min_h2osfc = 1.0e-8;
+  constexpr Real sqrt2      = 1.4142135623730951;  // sqrt(2)
+  constexpr Real inv_sqrt2pi = 0.3989422804014327; // 1/sqrt(2*pi)
+
+  const Real h2osfc  = col.h2osfc(c);
+  const Real h2osno  = col.h2osno(c);
+  Real frac_sno      = col.frac_sno(c);
+  Real frac_sno_eff  = col.frac_sno_eff(c);
+  Real frac_h2osfc   = 0.0;
+
+  // All natural columns assumed soil/crop (is_soil_or_crop = true)
+  if (h2osfc > min_h2osfc) {
+    // sigma in mm (micro_sigma is in m → ×1000)
+    const Real sigma = 1.0e3 * col.micro_sigma(c);
+    const Real sigma_safe = Kokkos::fmax(sigma, 1.0e-30);
+
+    // Newton-Raphson: solve for d such that integral = h2osfc
+    Real d = 0.0;
+    for (int k = 0; k < 10; ++k) {
+      const Real z = d / (sigma_safe * sqrt2);
+      const Real erf_val = Kokkos::erf(z);
+      const Real fd = 0.5 * d * (1.0 + erf_val)
+                    + sigma_safe * inv_sqrt2pi * Kokkos::exp(-d * d / (2.0 * sigma_safe * sigma_safe))
+                    - h2osfc;
+      Real dfdd = 0.5 * (1.0 + erf_val);
+      if (Kokkos::fabs(dfdd) < 1.0e-30) dfdd = 1.0e-30;
+      d = d - fd / dfdd;
+    }
+
+    frac_h2osfc = 0.5 * (1.0 + Kokkos::erf(d / (sigma_safe * sqrt2)));
+  }
+  // else: frac_h2osfc = 0 (no surface water or non-soil/crop)
+
+  // --- Adjust frac_sno vs frac_h2osfc when they conflict ---
+  if (frac_sno > (1.0 - frac_h2osfc) && h2osno > 0.0) {
+    if (frac_h2osfc > 0.01) {
+      frac_h2osfc = Kokkos::fmax(1.0 - frac_sno, 0.01);
+    }
+    frac_sno     = 1.0 - frac_h2osfc;
+    frac_sno_eff = frac_sno;
+  }
+
+  // --- Write outputs ---
+  col.frac_h2osfc(c) = frac_h2osfc;
+  col.frac_sno(c)    = frac_sno;
+  col.frac_sno_eff(c) = frac_sno_eff;
+}
+
+} // namespace ELMXX
+
+#endif // ELMXX_CANOPY_HYDROLOGY_IMPL_H
