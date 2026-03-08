@@ -872,6 +872,146 @@ Validate all 240 timesteps at `rtol = 1e-12`.
 - `src/CMakeLists.txt`: Add `CanopySunShadeFractions.cpp`
 - `tests/unit/CMakeLists.txt`: Add test executable
 
+#### Phase 3.3: CanopyTemperature — Detailed Subtask Plan
+
+CanopyTemperature is the most complex kernel ported so far: 774 lines in
+ELMpy, 53 inputs, 38 outputs, mixed column+patch operations, QSat
+polynomial evaluation, and soil moisture humidity reduction. The ELMDIAG1
+binary routine is `cantemp` (240 timesteps, 32 columns, 64 patches).
+
+**Natural-only simplification**: Since ELMxx processes only natural
+soil/crop columns and patches, many Fortran code paths are pruned:
+- No urban columns → no pervious road humidity, no wall/roof emissivity
+- No wetland/ice/ice_mec → soilbeta always uses soil/crop path
+- No lake → no lake forcing height path
+- Forcing height → only bare/vegetated soil/crop branches
+This reduces the ~774-line ELMpy module to ~350 lines of kernel code.
+
+**Topounit/landunit handling**: The binary stores forcing at topounit
+level (size 2) and column/patch→topounit mappings. The driver
+pre-scatters forcing to per-column (forc_pbot, forc_q, forc_th) and
+per-patch (forc_hgt) arrays before setting via the C API. This avoids
+storing topounit/landunit structures in ELMxx.
+
+**PFT parameters**: `z0mr_pft` and `displar_pft` (size 17) are stored in
+the top-level `_p_ELMxx` struct as small 1D Kokkos::Views, indexed by
+`patch_itype` in the kernel.
+
+**Subtask 1 — Add NaturalColumnData fields**
+
+New column-level views (29 total):
+- Inputs (13): `t_h2osfc`, `t_soisno` (2D: C×20), `h2osoi_liq` (2D),
+  `h2osoi_ice` (2D), `dz` (2D), `watsat` (2D: C×10), `watfc` (2D),
+  `sucsat` (2D), `bsw` (2D), `smpmin`, `forc_pbot_col`, `forc_q_col`,
+  `forc_th_col`
+- Outputs (16): `emg`, `htvp`, `zii`, `z0mg`, `z0hg`, `z0qg`, `qg`,
+  `qg_snow`, `qg_soil`, `qg_h2osfc`, `dqgdT`, `soilalpha`, `soilbeta`,
+  `t_ssbef` (2D: C×20), `t_h2osfc_bef`, `thv`
+
+**Subtask 2 — Add NaturalPatchData fields**
+
+New patch-level views (21 total):
+- Inputs (2): `htop`, `forc_hgt_patch`
+- Outputs (19): `emv`, `thm`, `z0m`, `z0mv`, `z0hv`, `z0qv`, `displa`,
+  `forc_hgt_u_patch`, `forc_hgt_t_patch`, `forc_hgt_q_patch`,
+  `eflx_sh_tot`, `eflx_lh_tot`, `cgrnd`, `cgrnds`, `cgrndl`,
+  `qflx_evap_tot`, `qflx_evap_veg`, `qflx_tran_veg`, `eflx_sh_veg`
+
+**Subtask 3 — Add PFT parameters to `_p_ELMxx` + constants**
+
+- Add `NUMPFT = 16` constant and `NLEVTOT = NLEVSNO + NLEVGRND` to
+  Constants.h
+- Add `z0mr_pft` (NUMPFT+1), `displar_pft` (NUMPFT+1) Array1DReal views
+  to `_p_ELMxx` struct, allocated in constructor
+
+**Subtask 4 — Create `QSat.h` helper**
+
+Standalone `KOKKOS_INLINE_FUNCTION` implementing Flatau et al. 1992
+saturation vapor pressure polynomial:
+- Horner evaluation with 9 coefficients per branch (liquid/ice)
+- Returns `(es, esdT, qs, qsdT)` given `(T, p)`
+- Device-compatible, no heap allocations
+
+**Subtask 5 — Create `CanopyTemperatureImpl.h` kernels**
+
+Two KOKKOS_INLINE_FUNCTION kernels:
+- `CanopyTemperatureColumn(c, col)`: Sections 1–7 from ELMpy
+  (t_ssbef, soilbeta, t_grnd, QSat humidity, emg, z0mg, thv/zii)
+- `CanopyTemperaturePatch(p, col, patch, pft)`: Sections 8–13
+  (z0m/displa, zero fluxes, emv, z0mv, forcing heights, thm)
+
+**Subtask 6 — Create `CanopyTemperature.cpp` dispatch**
+
+Two `parallel_for` launches:
+1. Column-level kernel over `numNaturalColumns`
+2. Patch-level kernel over `numNaturalPatches`
+Function: `ComputeCanopyTemperature(_p_ELMxx &elm)`
+
+**Subtask 7 — C API setters/getters/compute in `ELMxx.h` + `ELMxx.cpp`**
+
+New C API functions (~57 total):
+- 15 column setters (13 new inputs + SetFracSnoEff + SetFracH2osfc)
+- 2 patch setters (htop, forc_hgt_patch)
+- 2 PFT setters (z0mr_pft, displar_pft)
+- 17 column getters (all column outputs)
+- 19 patch getters (all patch outputs)
+- 2 column 2D getters (t_ssbef, rootr_road_perv — latter as zeros)
+- 1 compute function (ComputeCanopyTemperature, no dtime)
+
+**Subtask 8 — Extend Fortran interface (`elmxx_mod.F90`)**
+
+Add `bind(C)` wrappers for all new setters, getters, and
+`ELMxxComputeCanopyTemperature`.
+
+**Subtask 9 — Analytical unit tests**
+
+- **Scenario A ("Warm Soil, No Snow")**: 1 col/1 patch, `snl=0`,
+  `frac_sno=0`, `t_soisno[NLEVSNO]=300K`, `wx > watfc` → `soilbeta=1`,
+  `emg=0.96`, `z0mg=ZLND=0.01`, `htvp=HVAP`. QSat at 300K verified.
+  Patch with htop=10, z0mr=0.05 → z0m=0.5.
+- **Scenario B ("Snow Covered")**: 1 col/1 patch, `snl=-2`,
+  `frac_sno=0.8`, snow T=268K → `z0mg=ZSNO=0.0024`,
+  `emg=(1-0.8)*0.96+0.8*0.97`, soilbeta via Lee-Pielke formula.
+- **Scenario C ("Bare Ground, No Vegetation")**: `frac_veg_nosno=0`,
+  forc_hgt=30 → `forc_hgt_u_patch = 30 + z0mg + displa`.
+
+**Subtask 10 — Data-driven validation against ELMDIAG1 binary**
+
+Load `cantemp` routine from binary (53 inputs, 38 outputs). Driver:
+1. Pre-scatter topounit forcing → per-column/per-patch arrays using
+   `col_topounit` and `patch_topounit` mappings from binary
+2. Extract natural-column/patch subsets
+3. Set ~35 inputs via C API (many reuse existing setters)
+4. Compute
+5. Compare ~35 output fields (column 1D, column 2D, patch 1D)
+Special handling: `soilalpha_u`, `rootr_road_perv` are SPVAL/zero for
+natural columns → skipped. Validate 240 timesteps at `rtol = 1e-12`.
+
+**Subtask 11 — Build integration, test, commit**
+
+- Wire `CanopyTemperature.cpp` into `src/CMakeLists.txt`
+- Wire `test_canopy_temperature.cpp` into `tests/unit/CMakeLists.txt`
+- `make -j8 && ctest --output-on-failure`
+- Commit
+
+**Files touched:**
+
+- `include/private/Constants.h`: +`NUMPFT`, `NLEVTOT` constants
+- `include/private/NaturalColumnData.h`: +29 new views + allocations
+- `include/private/NaturalPatchData.h`: +21 new views + allocations
+- `include/private/ELMImpl.h`: +PFT parameter views in `_p_ELMxx`
+- `include/private/QSat.h`: New file — QSat polynomial helper
+- `include/private/CanopyTemperatureImpl.h`: New file — 2 kernels
+- `src/CanopyTemperature.cpp`: New file — parallel dispatch
+- `include/ELMxx.h`: ~57 new C API declarations
+- `src/ELMxx.cpp`: Implementations for all new C API functions
+- `include/elmxx_mod.F90`: Extended Fortran interface (~57 wrappers)
+- `tests/unit/test_canopy_temperature.cpp`: New file — 3 analytical
+  scenarios
+- `driver/driver.cpp`: +~250 lines Phase 5 cantemp validation block
+- `src/CMakeLists.txt`: Add `CanopyTemperature.cpp`
+- `tests/unit/CMakeLists.txt`: Add test executable
+
 ### Phase 4: Fortran Coupling into E3SM/ELM
 
 The `elmxx_mod.F90` interface and Fortran driver already exist from Phase 0.
