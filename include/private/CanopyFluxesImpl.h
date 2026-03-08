@@ -1,0 +1,560 @@
+#ifndef ELMXX_CANOPY_FLUXES_IMPL_H
+#define ELMXX_CANOPY_FLUXES_IMPL_H
+
+/// @file CanopyFluxesImpl.h
+/// Per-patch KOKKOS_INLINE_FUNCTION kernel for CanopyFluxes.
+///
+/// Computes leaf temperature, sensible/latent heat fluxes, momentum fluxes,
+/// and 2-m diagnostics for vegetated patches (frac_veg_nosno != 0) using
+/// Newton-Raphson iteration on the canopy energy balance.
+///
+/// Translated from ELMpy canopy_fluxes.py / CanopyFluxesMod.F90.
+/// Per-iteration stomatal resistances (rssun, rssha) are read from
+/// pre-computed 2D lookup tables rather than calling inline photosynthesis.
+
+#include "private/Constants.h"
+#include "private/DataTypes.h"
+#include "private/MoninObukhov.h"
+#include "private/NaturalColumnData.h"
+#include "private/NaturalPatchData.h"
+#include "private/QSat.h"
+
+#include <Kokkos_Core.hpp>
+
+namespace ELMXX {
+
+/// Canopy flux kernel for a single vegetated patch.
+///
+/// Only patches with frac_veg_nosno != 0 should call this kernel;
+/// the caller is responsible for the guard.
+///
+/// @param p     Patch index
+/// @param col   Column-level data
+/// @param patch Patch-level data
+/// @param dtime Timestep [s]
+KOKKOS_INLINE_FUNCTION
+void CanopyFluxesPatch(int p,
+                       const NaturalColumnData &col,
+                       const NaturalPatchData &patch,
+                       double dtime) {
+  using Kokkos::fmax;
+  using Kokkos::fmin;
+
+  const int c = patch.patch_column(p);
+
+  // ── CanopyFluxes constants ────────────────────────────────────────
+  constexpr double BTRAN0     = 0.0;
+  constexpr double ZII_CF     = 1000.0;
+  constexpr double BETA_CF    = 1.0;
+  constexpr double DELMAX     = 1.0;     // max allowed |dt_veg| per iteration [K]
+  constexpr double DLEMIN     = 0.1;     // energy balance convergence [W/m²]
+  constexpr double DTMIN      = 0.01;    // temperature convergence [K]
+  constexpr double CSOILC     = 0.004;   // under-canopy soil conductance
+  constexpr double TLSAI_CRIT = 2.0;     // unused (kept for reference)
+  constexpr double LAI_DL     = 0.5;     // litter LAI for rdl
+  constexpr double Z_DL       = 0.05;    // depth scale for litter [m]
+  constexpr double RIA_CF     = 0.5;     // Richardson number coefficient
+  constexpr int    ITMAX      = CANOPY_FLUX_ITMAX;
+  constexpr int    ITMIN      = CANOPY_FLUX_ITMIN;
+
+  // ── Atmospheric forcing (column-level) ────────────────────────────
+  const double forc_u     = col.forc_u_col(c);
+  const double forc_v     = col.forc_v_col(c);
+  const double forc_q     = col.forc_q_col(c);
+  const double forc_th    = col.forc_th_col(c);
+  const double forc_pbot  = col.forc_pbot_col(c);
+  const double forc_rho   = col.forc_rho_col(c);
+  const double forc_lwrad = col.forc_lwrad_col(c);
+  const double ugust      = col.ugust_col(c);
+
+  // ── Column-level state ────────────────────────────────────────────
+  const double t_grnd     = col.t_grnd(c);
+  const double thv        = col.thv(c);
+  const double htvp       = col.htvp(c);
+  const double z0mg       = col.z0mg(c);
+  const double qg_val     = col.qg(c);
+  const double dqgdT      = col.dqgdT(c);
+  const double soilbeta   = col.soilbeta(c);
+  const double frac_sno   = col.frac_sno_eff(c);
+  const double frac_h2osfc = col.frac_h2osfc(c);
+  const double snow_depth = col.snow_depth(c);
+  const double t_h2osfc   = col.t_h2osfc(c);
+  const double emg        = col.emg(c);
+  const double qg_snow    = col.qg_snow(c);
+  const double qg_soil    = col.qg_soil(c);
+  const double qg_h2osfc  = col.qg_h2osfc(c);
+  const int    snl        = col.snl(c);
+
+  // Top snow / soil temperatures for component flux decomposition
+  const int top_snow_idx = (snl < 0) ? (-snl - 1) : NLEVSNO;
+  const double t_top_snow = col.t_soisno(c, top_snow_idx);
+  const double t_soil1    = col.t_soisno(c, NLEVSNO);
+
+  // ── Patch-level state ─────────────────────────────────────────────
+  const double thm         = patch.thm(p);
+  const double forc_hgt_u  = patch.forc_hgt_u_patch(p);
+  const double emv         = patch.emv(p);
+  const double elai        = patch.elai(p);
+  const double esai        = patch.esai(p);
+  const double laisun      = patch.laisun(p);
+  const double laisha      = patch.laisha(p);
+  const double sabv        = patch.sabv(p);
+  const double fwet        = patch.fwet(p);
+  const double fdry        = patch.fdry(p);
+  const double htop_val    = patch.htop(p);
+  const double dleaf       = patch.dleaf(p);
+  const double displa_val  = patch.displa(p);
+  const double z0mv_val    = patch.z0mv(p);
+  const double z0hv_val    = patch.z0hv(p);
+  const double z0qv_val    = patch.z0qv(p);
+
+  // In/out state
+  double t_veg   = patch.t_veg(p);
+  double h2ocan  = patch.h2ocan(p);
+  const double btran = patch.btran(p);
+  const int fvn  = patch.frac_veg_nosno(p);
+
+  // ── LW radiation coefficients ─────────────────────────────────────
+  const double air = emv * (1.0 + (1.0 - emv) * (1.0 - emg)) * forc_lwrad;
+  const double bir = -(2.0 - emv * (1.0 - emg)) * emv * SB;
+  const double cir = emv * emg * SB;
+
+  // ── QSat at initial leaf temperature ──────────────────────────────
+  double es_l, esdT_l, qsatl, qsatldT;
+  QSat(t_veg, forc_pbot, es_l, esdT_l, qsatl, qsatldT);
+
+  // ── Wind speed at reference height ────────────────────────────────
+  const double ur = fmax(1.0, Kokkos::sqrt(forc_u * forc_u
+                                         + forc_v * forc_v
+                                         + ugust * ugust));
+
+  // ── Initialize canopy air ─────────────────────────────────────────
+  double taf  = (t_grnd + thm) / 2.0;
+  double qaf  = (forc_q + qg_val) / 2.0;
+  double delq = qg_val - qaf;
+
+  const double dth  = thm - taf;
+  const double dqh  = forc_q - qaf;
+  const double dthv = dth * (1.0 + 0.61 * forc_q) + 0.61 * forc_th * dqh;
+
+  const double zldis = forc_hgt_u - displa_val;
+
+  // ── MoninObukIni ──────────────────────────────────────────────────
+  double um, obu_val;
+  MoninObukIni(ur, thv, dthv, zldis, z0mv_val, um, obu_val);
+
+  // ── Iteration state ───────────────────────────────────────────────
+  int nmozsgn = 0;
+  double del_val = 0.0, del2_val = 0.0;
+  double efeb = 0.0;
+  double obuold = 0.0;
+
+  // Convergence tracking: save state when each patch converges
+  bool converged = false;
+  double sv_t_veg = 0.0, sv_obu = 0.0, sv_um = 0.0;
+  double sv_qsatl = 0.0, sv_qsatldT = 0.0;
+  double sv_wtg = 0.0, sv_wta0 = 0.0, sv_wtl0 = 0.0, sv_wtal = 0.0;
+  double sv_wtgq = 0.0, sv_wtlq0 = 0.0, sv_wtaq0 = 0.0, sv_wtalq = 0.0;
+  double sv_dth = 0.0, sv_dqh = 0.0, sv_delq = 0.0;
+  double sv_rb = 0.0, sv_tlbef = 0.0, sv_dt_veg = 0.0;
+  double sv_eflx_sh_veg = 0.0;
+  double sv_qflx_evap_veg = 0.0, sv_qflx_tran_veg = 0.0;
+  double sv_ustar = 0.0, sv_temp1 = 0.0, sv_temp2 = 0.0;
+  double sv_temp12m = 0.0, sv_temp22m = 0.0;
+  double sv_ram1 = 0.0;
+  double sv_rssun = 0.0, sv_rssha = 0.0;
+  double num_iter_val = 0.0;
+
+  // Last-iteration values (always updated)
+  double ustar_val = 0.0, temp1_val = 0.0, temp2_val = 0.0;
+  double temp12m_val = 0.0, temp22m_val = 0.0;
+  double ram1_val = 0.0, rb_val = 0.0;
+  double tlbef = 0.0, dt_veg_val = 0.0;
+  double eflx_sh_veg_val = 0.0;
+  double qflx_evap_veg_val = 0.0, qflx_tran_veg_val = 0.0;
+  double rssun_val = 0.0, rssha_val = 0.0;
+  double wtg = 0.0, wta0 = 0.0, wtl0 = 0.0, wtal = 0.0;
+  double wtgq = 0.0, wtlq0 = 0.0, wtaq0 = 0.0, wtalq = 0.0;
+  double dth_val = 0.0, dqh_val = 0.0;
+
+  // ================================================================
+  //  NEWTON-RAPHSON ITERATION LOOP (ITMAX = 41)
+  // ================================================================
+  for (int it = 0; it < ITMAX; ++it) {
+
+    // ── FrictionVelocity ────────────────────────────────────────────
+    // Note: for canopy, forc_hgt_t == forc_hgt_u, z0h == z0hv, z0q == z0qv
+    FrictionVelocity(forc_hgt_u, forc_hgt_u, forc_hgt_u,
+                     displa_val, z0mv_val, z0hv_val, z0qv_val,
+                     obu_val, ur, um,
+                     ustar_val, temp1_val, temp2_val,
+                     temp12m_val, temp22m_val);
+
+    // ── Aerodynamic resistances ─────────────────────────────────────
+    tlbef = t_veg;
+    del2_val = del_val;
+
+    ram1_val = 1.0 / (ustar_val * ustar_val / um);
+    const double rah_above = 1.0 / (temp1_val * ustar_val);
+    const double raw_above = 1.0 / (temp2_val * ustar_val);
+
+    // ── Bulk boundary layer resistance of leaves ────────────────────
+    const double uaf = um * Kokkos::sqrt(1.0 / (ram1_val * um));
+    const double cf  = 0.01 / (Kokkos::sqrt(uaf) * Kokkos::sqrt(dleaf));
+    rb_val = 1.0 / (cf * uaf);
+
+    // ── Under-canopy turbulence (Sakaguchi & Zeng 2008) ─────────────
+    const double w_val = Kokkos::exp(-(elai + esai));
+    const double csoilb = VKC / (0.13 * Kokkos::pow(z0mg * uaf / 1.5e-5, 0.45));
+    const double ri = GRAV * htop_val * (taf - t_grnd) / (taf * uaf * uaf);
+
+    const double ricsoilc = ((taf - t_grnd) > 0.0)
+        ? CSOILC / (1.0 + RIA_CF * fmin(ri, 10.0))
+        : CSOILC;
+    const double csoilcn = csoilb * w_val + ricsoilc * (1.0 - w_val);
+
+    const double rah_below = 1.0 / (csoilcn * uaf);
+    const double raw_below = rah_below;
+
+    // ── Per-iteration stomatal resistance from lookup table ──────────
+    rssun_val = patch.rssun_iter(p, it);
+    rssha_val = patch.rssha_iter(p, it);
+
+    // ── Sensible heat conductances ──────────────────────────────────
+    const double wta  = 1.0 / rah_above;
+    const double wtl  = (elai + esai) / rb_val;
+    wtg = 1.0 / rah_below;
+    const double wtshi = 1.0 / (wta + wtl + wtg);
+    wtl0 = wtl * wtshi;
+    const double wtg0 = wtg * wtshi;
+    wta0 = wta * wtshi;
+
+    const double wtga = wta0 + wtg0;
+    wtal = wta0 + wtl0;
+
+    // ── Fraction of potential evaporation from leaf ──────────────────
+    double rppdry = 0.0;
+    if (fdry > 0.0) {
+      rppdry = fdry * rb_val * (laisun / (rb_val + rssun_val)
+                                + laisha / (rb_val + rssha_val)) / elai;
+    }
+
+    const double efpot = forc_rho * wtl * (qsatl - qaf);
+
+    double rpp;
+    qflx_tran_veg_val = 0.0;
+    if (efpot > 0.0) {
+      if (btran > BTRAN0) {
+        rpp = rppdry + fwet;
+        qflx_tran_veg_val = efpot * rppdry;
+      } else {
+        rpp = fwet;
+      }
+      rpp = fmin(rpp, (qflx_tran_veg_val + h2ocan / dtime) / efpot);
+    } else {
+      rpp = 1.0;
+    }
+
+    // ── Latent heat conductances ────────────────────────────────────
+    const double wtaq  = static_cast<double>(fvn) / raw_above;
+    const double wtlq  = static_cast<double>(fvn) * (elai + esai) / rb_val * rpp;
+
+    // Litter layer resistance (Sakaguchi)
+    const double fsno_dl = snow_depth / Z_DL;
+    const double elai_dl = LAI_DL * (1.0 - fmin(fsno_dl, 1.0));
+    const double rdl = (1.0 - Kokkos::exp(-elai_dl)) / (0.004 * uaf);
+
+    // Ground latent heat conductance with Lee-Pielke beta
+    wtgq = (delq < 0.0)
+        ? static_cast<double>(fvn) / (raw_below + rdl)
+        : soilbeta * static_cast<double>(fvn) / (raw_below + rdl);
+
+    const double wtsqi = 1.0 / (wtaq + wtlq + wtgq);
+    const double wtgq0 = wtgq * wtsqi;
+    wtlq0 = wtlq * wtsqi;
+    wtaq0 = wtaq * wtsqi;
+
+    const double wtgaq = wtaq0 + wtgq0;
+    wtalq = wtaq0 + wtlq0;
+
+    // ── Energy fluxes ───────────────────────────────────────────────
+    const double dc1 = forc_rho * CPAIR * wtl;
+    const double dc2 = HVAP * forc_rho * wtlq;
+
+    const double efsh = dc1 * (wtga * t_veg - wtg0 * t_grnd - wta0 * thm);
+    double efe  = dc2 * (wtgaq * qsatl - wtgq0 * qg_val - wtaq0 * forc_q);
+
+    // Limit efe sign changes (damping)
+    double erre = 0.0;
+    if (efe * efeb < 0.0) {
+      const double efeold = efe;
+      efe = 0.1 * efeold;
+      erre = efe - efeold;
+    }
+
+    // Fractionate ground-emitted longwave
+    const double lw_grnd = frac_sno * Kokkos::pow(t_top_snow, 4.0)
+        + (1.0 - frac_sno - frac_h2osfc) * Kokkos::pow(t_soil1, 4.0)
+        + frac_h2osfc * Kokkos::pow(t_h2osfc, 4.0);
+
+    // Newton-Raphson update for t_veg
+    dt_veg_val = (sabv + air + bir * Kokkos::pow(t_veg, 4.0)
+                  + cir * lw_grnd - efsh - efe)
+               / (-4.0 * bir * Kokkos::pow(t_veg, 3.0)
+                  + dc1 * wtga
+                  + dc2 * wtgaq * qsatldT);
+
+    t_veg = tlbef + dt_veg_val;
+    del_val = Kokkos::fabs(dt_veg_val);
+    double err = 0.0;
+
+    // Clamp large temperature changes
+    if (del_val > DELMAX) {
+      const double safe_del = (del_val > 0.0) ? del_val : 1.0;
+      dt_veg_val = DELMAX * dt_veg_val / safe_del;
+      t_veg = tlbef + dt_veg_val;
+      err = sabv + air + bir * Kokkos::pow(tlbef, 3.0) * (tlbef + 4.0 * dt_veg_val)
+            + cir * lw_grnd
+            - (efsh + dc1 * wtga * dt_veg_val)
+            - (efe + dc2 * wtgaq * qsatldT * dt_veg_val);
+    }
+
+    // ── Fluxes from leaves to canopy space ──────────────────────────
+    const double efpot2 = forc_rho * wtl * (
+        wtgaq * (qsatl + qsatldT * dt_veg_val)
+        - wtgq0 * qg_val - wtaq0 * forc_q);
+    qflx_evap_veg_val = rpp * efpot2;
+
+    // Evaporative limits
+    qflx_tran_veg_val = (efpot2 > 0.0 && btran > BTRAN0)
+        ? efpot2 * rppdry : 0.0;
+    const double ecidif = fmax(0.0,
+        qflx_evap_veg_val - qflx_tran_veg_val - h2ocan / dtime);
+    qflx_evap_veg_val = fmin(qflx_evap_veg_val,
+        qflx_tran_veg_val + h2ocan / dtime);
+
+    // Sensible heat from vegetation
+    eflx_sh_veg_val = efsh + dc1 * wtga * dt_veg_val
+                      + err + erre + HVAP * ecidif;
+
+    // ── QSat update ─────────────────────────────────────────────────
+    QSat(t_veg, forc_pbot, es_l, esdT_l, qsatl, qsatldT);
+
+    // ── Canopy air temperature and humidity ─────────────────────────
+    taf  = wtg0 * t_grnd + wta0 * thm + wtl0 * t_veg;
+    qaf  = wtlq0 * qsatl + wtgq0 * qg_val + forc_q * wtaq0;
+
+    // ── Obukhov length update ───────────────────────────────────────
+    dth_val  = thm - taf;
+    dqh_val  = forc_q - qaf;
+    delq     = wtalq * qg_val - wtlq0 * qsatl - wtaq0 * forc_q;
+
+    const double tstar   = temp1_val * dth_val;
+    const double qstar   = temp2_val * dqh_val;
+    const double thvstar = tstar * (1.0 + 0.61 * forc_q) + 0.61 * forc_th * qstar;
+    double zeta = zldis * VKC * GRAV * thvstar / (ustar_val * ustar_val * thv);
+
+    if (zeta >= 0.0) {
+      // Stable
+      zeta = fmax(0.01, fmin(zeta, 2.0));
+      um   = fmax(ur, 0.1);
+    } else {
+      // Unstable
+      zeta = fmax(-100.0, fmin(zeta, -0.01));
+      const double arg = fmax(-GRAV * ustar_val * thvstar * ZII_CF / thv, 0.0);
+      const double wc  = BETA_CF * Kokkos::pow(arg, 0.333);
+      um = Kokkos::sqrt(ur * ur + wc * wc);
+    }
+    obu_val = zldis / zeta;
+
+    // Obukhov sign change counter
+    if (obuold * obu_val < 0.0) {
+      ++nmozsgn;
+    }
+    if (nmozsgn >= 4) {
+      obu_val = zldis / (-0.01);
+    }
+    obuold = obu_val;
+
+    // ── Convergence test (after ITMIN-1 iterations) ─────────────────
+    if (it >= (ITMIN - 1)) {
+      const double dele = Kokkos::fabs(efe - efeb);
+      efeb = efe;
+      const double det = fmax(del_val, del2_val);
+      const bool converged_now = (det < DTMIN) && (dele < DLEMIN);
+
+      if (converged_now && !converged) {
+        // Save snapshot of converged state
+        converged = true;
+        sv_t_veg = t_veg;
+        sv_obu = obu_val;
+        sv_um = um;
+        sv_qsatl = qsatl;
+        sv_qsatldT = qsatldT;
+        sv_wtg = wtg;
+        sv_wta0 = wta0;
+        sv_wtl0 = wtl0;
+        sv_wtal = wtal;
+        sv_wtgq = wtgq;
+        sv_wtlq0 = wtlq0;
+        sv_wtaq0 = wtaq0;
+        sv_wtalq = wtalq;
+        sv_dth = dth_val;
+        sv_dqh = dqh_val;
+        sv_delq = delq;
+        sv_rb = rb_val;
+        sv_tlbef = tlbef;
+        sv_dt_veg = dt_veg_val;
+        sv_eflx_sh_veg = eflx_sh_veg_val;
+        sv_qflx_evap_veg = qflx_evap_veg_val;
+        sv_qflx_tran_veg = qflx_tran_veg_val;
+        sv_ustar = ustar_val;
+        sv_temp1 = temp1_val;
+        sv_temp2 = temp2_val;
+        sv_temp12m = temp12m_val;
+        sv_temp22m = temp22m_val;
+        sv_ram1 = ram1_val;
+        sv_rssun = rssun_val;
+        sv_rssha = rssha_val;
+        num_iter_val = static_cast<double>(it + 2);
+      }
+    }
+    // Track num_iter for non-converged patches
+    if (it >= (ITMIN - 1) && !converged) {
+      num_iter_val = static_cast<double>(it + 2);
+    }
+
+  }  // end iteration loop
+
+  // ================================================================
+  //  RESTORE CONVERGED STATE
+  // ================================================================
+  if (converged) {
+    t_veg         = sv_t_veg;
+    obu_val       = sv_obu;
+    um            = sv_um;
+    qsatl         = sv_qsatl;
+    qsatldT       = sv_qsatldT;
+    wtg           = sv_wtg;
+    wta0          = sv_wta0;
+    wtl0          = sv_wtl0;
+    wtal          = sv_wtal;
+    wtgq          = sv_wtgq;
+    wtlq0         = sv_wtlq0;
+    wtaq0         = sv_wtaq0;
+    wtalq         = sv_wtalq;
+    dth_val       = sv_dth;
+    dqh_val       = sv_dqh;
+    delq          = sv_delq;
+    rb_val        = sv_rb;
+    tlbef         = sv_tlbef;
+    dt_veg_val    = sv_dt_veg;
+    eflx_sh_veg_val   = sv_eflx_sh_veg;
+    qflx_evap_veg_val = sv_qflx_evap_veg;
+    qflx_tran_veg_val = sv_qflx_tran_veg;
+    ustar_val     = sv_ustar;
+    temp1_val     = sv_temp1;
+    temp2_val     = sv_temp2;
+    temp12m_val   = sv_temp12m;
+    temp22m_val   = sv_temp22m;
+    ram1_val      = sv_ram1;
+    rssun_val     = sv_rssun;
+    rssha_val     = sv_rssha;
+  }
+
+  // ================================================================
+  //  POST-ITERATION COMPUTATIONS
+  // ================================================================
+
+  // ── Ground-emitted longwave for post-iteration ────────────────────
+  const double lw_grnd_post = frac_sno * Kokkos::pow(t_top_snow, 4.0)
+      + (1.0 - frac_sno - frac_h2osfc) * Kokkos::pow(t_soil1, 4.0)
+      + frac_h2osfc * Kokkos::pow(t_h2osfc, 4.0);
+
+  // ── Ground fluxes ────────────────────────────────────────────────
+  const double delt = wtal * t_grnd - wtl0 * t_veg - wta0 * thm;
+
+  patch.taux(p) = -forc_rho * forc_u / ram1_val;
+  patch.tauy(p) = -forc_rho * forc_v / ram1_val;
+
+  patch.eflx_sh_grnd(p) = CPAIR * forc_rho * wtg * delt;
+
+  // Component sensible heat fluxes
+  const double delt_snow = wtal * t_top_snow - wtl0 * t_veg - wta0 * thm;
+  patch.eflx_sh_snow(p) = CPAIR * forc_rho * wtg * delt_snow;
+
+  const double delt_soil = wtal * t_soil1 - wtl0 * t_veg - wta0 * thm;
+  patch.eflx_sh_soil(p) = CPAIR * forc_rho * wtg * delt_soil;
+
+  const double delt_h2osfc = wtal * t_h2osfc - wtl0 * t_veg - wta0 * thm;
+  patch.eflx_sh_h2osfc(p) = CPAIR * forc_rho * wtg * delt_h2osfc;
+
+  // ── Ground evaporation ────────────────────────────────────────────
+  patch.qflx_evap_soi(p) = forc_rho * wtgq * delq;
+
+  // Component latent heat fluxes
+  const double delq_snow = wtalq * qg_snow - wtlq0 * qsatl - wtaq0 * forc_q;
+  patch.qflx_ev_snow(p) = forc_rho * wtgq * delq_snow;
+
+  const double delq_soil = wtalq * qg_soil - wtlq0 * qsatl - wtaq0 * forc_q;
+  patch.qflx_ev_soil(p) = forc_rho * wtgq * delq_soil;
+
+  const double delq_h2osfc = wtalq * qg_h2osfc - wtlq0 * qsatl - wtaq0 * forc_q;
+  patch.qflx_ev_h2osfc(p) = forc_rho * wtgq * delq_h2osfc;
+
+  // ── Vegetation fluxes ─────────────────────────────────────────────
+  patch.eflx_sh_veg(p) = eflx_sh_veg_val;
+  patch.qflx_evap_veg(p) = qflx_evap_veg_val;
+  patch.qflx_tran_veg(p) = qflx_tran_veg_val;
+
+  // ── 2-m diagnostics ───────────────────────────────────────────────
+  const double t_ref2m_val = thm + temp1_val * dth_val * (1.0 / temp12m_val - 1.0 / temp1_val);
+  patch.t_ref2m(p)   = t_ref2m_val;
+  patch.t_ref2m_r(p) = t_ref2m_val;
+
+  const double q_ref2m_val = forc_q + temp2_val * dqh_val * (1.0 / temp22m_val - 1.0 / temp2_val);
+  patch.q_ref2m(p) = q_ref2m_val;
+
+  // 2-m relative humidity via QSat
+  double es_2m, esdT_2m, qs_2m, qsdT_2m;
+  QSat(t_ref2m_val, forc_pbot, es_2m, esdT_2m, qs_2m, qsdT_2m);
+  const double rh_ref2m_val = fmin(100.0, q_ref2m_val / qs_2m * 100.0);
+  patch.rh_ref2m(p)   = rh_ref2m_val;
+  patch.rh_ref2m_r(p) = rh_ref2m_val;
+
+  // ── Downward / upward longwave radiation ──────────────────────────
+  patch.dlrad(p) = (1.0 - emv) * emg * forc_lwrad
+      + emv * emg * SB * Kokkos::pow(tlbef, 3.0) * (tlbef + 4.0 * dt_veg_val);
+
+  patch.ulrad(p) = (1.0 - emg) * (1.0 - emv) * (1.0 - emv) * forc_lwrad
+      + emv * (1.0 + (1.0 - emg) * (1.0 - emv))
+        * SB * Kokkos::pow(tlbef, 3.0) * (tlbef + 4.0 * dt_veg_val)
+      + emg * (1.0 - emv) * SB * lw_grnd_post;
+
+  // ── Ground flux derivatives (for soil temperature solver) ─────────
+  const double cgrnds_val = CPAIR * forc_rho * wtg * wtal;
+  const double cgrndl_val = forc_rho * wtgq * wtalq * dqgdT;
+  patch.cgrnds(p) = cgrnds_val;
+  patch.cgrndl(p) = cgrndl_val;
+  patch.cgrnd(p)  = cgrnds_val + cgrndl_val * htvp;
+
+  // ── Aerodynamic resistance and MO outputs ─────────────────────────
+  patch.ram1(p)     = ram1_val;
+  patch.rb1(p)      = rb_val;
+  patch.ustar(p)    = ustar_val;
+  patch.obu(p)      = obu_val;
+  patch.um_patch(p) = um;
+
+  // ── Stomatal resistance outputs ───────────────────────────────────
+  patch.rssun(p) = rssun_val;
+  patch.rssha(p) = rssha_val;
+
+  // ── Update canopy water and leaf temperature ──────────────────────
+  patch.h2ocan(p) = fmax(0.0, h2ocan + (qflx_tran_veg_val - qflx_evap_veg_val) * dtime);
+  patch.t_veg(p)  = t_veg;
+  // btran is not modified — leave as-is (already set via input)
+}
+
+} // namespace ELMXX
+
+#endif // ELMXX_CANOPY_FLUXES_IMPL_H

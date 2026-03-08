@@ -7,6 +7,7 @@ set(ELMXX_SOURCES
     CanopySunShadeFractions.cpp
     CanopyTemperature.cpp
     BareGroundFluxes.cpp
+    CanopyFluxes.cpp
 )
 
 set(ELMXX_FORTRAN_SOURCES

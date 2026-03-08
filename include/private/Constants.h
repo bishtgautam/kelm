@@ -72,6 +72,10 @@ constexpr int NLEVTOT  = NLEVSNO + NLEVGRND; // Combined snow + soil layers (20)
 constexpr int NLEVURB  = 5;    // Urban building/road layers
 constexpr int NUMPFT   = 16;   // Number of PFT types (0..16 = 17 values)
 
+// CanopyFluxes iteration parameters
+constexpr int CANOPY_FLUX_ITMAX = 41;  // Maximum Newton-Raphson iterations
+constexpr int CANOPY_FLUX_ITMIN = 3;   // Minimum iterations before convergence check
+
 // Radiation band and type enums
 enum RadiationBand { VIS = 0, NIR = 1 };
 enum RadiationType { DIRECT = 0, DIFFUSE = 1 };

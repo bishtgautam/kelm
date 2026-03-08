@@ -1288,4 +1288,108 @@ ELMXX_EXTERN void ELMxxGetRhRef2mR(ELMxxType elm, double *values,
 ELMXX_EXTERN void ELMxxComputeBareGroundFluxes(ELMxxType elm,
                                                ELMxxErrorCode *status);
 
+/* ===================================================================
+ *  Setters — CanopyFluxes inputs
+ * =================================================================== */
+
+/// Set sunlit leaf area index [m²/m²] (P,).
+ELMXX_EXTERN void ELMxxSetLaisun(ELMxxType elm, const double *values,
+                                 int length, ELMxxErrorCode *status);
+
+/// Set shaded leaf area index [m²/m²] (P,).
+ELMXX_EXTERN void ELMxxSetLaisha(ELMxxType elm, const double *values,
+                                 int length, ELMxxErrorCode *status);
+
+/// Set fraction of canopy that is wet [-] (P,).
+ELMXX_EXTERN void ELMxxSetFwet(ELMxxType elm, const double *values,
+                               int length, ELMxxErrorCode *status);
+
+/// Set fraction of canopy that is green and dry [-] (P,).
+ELMXX_EXTERN void ELMxxSetFdry(ELMxxType elm, const double *values,
+                               int length, ELMxxErrorCode *status);
+
+/// Set vegetation absorbed solar radiation [W/m²] (P,).
+ELMXX_EXTERN void ELMxxSetSabv(ELMxxType elm, const double *values,
+                               int length, ELMxxErrorCode *status);
+
+/// Set vegetation emissivity [-] (P,).
+ELMXX_EXTERN void ELMxxSetEmv(ELMxxType elm, const double *values,
+                              int length, ELMxxErrorCode *status);
+
+/// Set leaf temperature [K] (P,).
+ELMXX_EXTERN void ELMxxSetTVeg(ELMxxType elm, const double *values,
+                               int length, ELMxxErrorCode *status);
+
+/// Set transpiration wetness factor [-] (P,).
+ELMXX_EXTERN void ELMxxSetBtran(ELMxxType elm, const double *values,
+                                int length, ELMxxErrorCode *status);
+
+/// Set leaf characteristic dimension [m] (P,).
+ELMXX_EXTERN void ELMxxSetDleaf(ELMxxType elm, const double *values,
+                                int length, ELMxxErrorCode *status);
+
+/// Set per-iteration sunlit stomatal resistance [s/m] (P, ITMAX).
+ELMXX_EXTERN void ELMxxSetRssunIter(ELMxxType elm, const double *values,
+                                    const int size[2], ELMxxErrorCode *status);
+
+/// Set per-iteration shaded stomatal resistance [s/m] (P, ITMAX).
+ELMXX_EXTERN void ELMxxSetRsshaIter(ELMxxType elm, const double *values,
+                                    const int size[2], ELMxxErrorCode *status);
+
+/// Set downward longwave radiation at column [W/m²] (C,).
+ELMXX_EXTERN void ELMxxSetForcLwradCol(ELMxxType elm, const double *values,
+                                       int length, ELMxxErrorCode *status);
+
+/* ===================================================================
+ *  Getters — CanopyFluxes outputs
+ * =================================================================== */
+
+/// Get leaf temperature [K] (P,).
+ELMXX_EXTERN void ELMxxGetTVeg(ELMxxType elm, double *values,
+                               int length, ELMxxErrorCode *status);
+
+/// Get transpiration wetness factor [-] (P,).
+ELMXX_EXTERN void ELMxxGetBtran(ELMxxType elm, double *values,
+                                int length, ELMxxErrorCode *status);
+
+/// Get leaf boundary layer resistance [s/m] (P,).
+ELMXX_EXTERN void ELMxxGetRb1(ELMxxType elm, double *values,
+                              int length, ELMxxErrorCode *status);
+
+/// Get friction velocity [m/s] (P,).
+ELMXX_EXTERN void ELMxxGetUstar(ELMxxType elm, double *values,
+                                int length, ELMxxErrorCode *status);
+
+/// Get Obukhov length [m] (P,).
+ELMXX_EXTERN void ELMxxGetObu(ELMxxType elm, double *values,
+                              int length, ELMxxErrorCode *status);
+
+/// Get wind speed incl gustiness [m/s] (P,).
+ELMXX_EXTERN void ELMxxGetUmPatch(ELMxxType elm, double *values,
+                                  int length, ELMxxErrorCode *status);
+
+/// Get converged sunlit stomatal resistance [s/m] (P,).
+ELMXX_EXTERN void ELMxxGetRssun(ELMxxType elm, double *values,
+                                int length, ELMxxErrorCode *status);
+
+/// Get converged shaded stomatal resistance [s/m] (P,).
+ELMXX_EXTERN void ELMxxGetRssha(ELMxxType elm, double *values,
+                                int length, ELMxxErrorCode *status);
+
+/* ===================================================================
+ *  Physics — CanopyFluxes
+ * =================================================================== */
+
+/// Run CanopyFluxes over all natural-vegetation patches.
+///
+/// Only patches with frac_veg_nosno != 0 are processed.
+/// Inputs must be set via the setter API before calling.
+/// Results are retrieved via the getter API after this function returns.
+///
+/// @param elm    Opaque handle
+/// @param dtime  Timestep [s]
+/// @param status Error code
+ELMXX_EXTERN void ELMxxComputeCanopyFluxes(ELMxxType elm, double dtime,
+                                           ELMxxErrorCode *status);
+
 #endif /* ELMXX_H */

@@ -140,6 +140,26 @@ struct NaturalPatchData {
   DECLARE_DEVICE_VIEW(1DReal, qflx_tran_veg)     // waterflux_vars%qflx_tran_veg_patch [mm/s] (init 0)
   DECLARE_DEVICE_VIEW(1DReal, eflx_sh_veg)       // energyflux_vars%eflx_sh_veg_patch [W/m²] (init 0)
 
+  // ── CanopyFluxes inputs ────────────────────────────────────────────────
+
+  DECLARE_DEVICE_VIEW(1DReal, t_veg)             // veg_es%t_veg — leaf temperature [K] (in/out)
+  DECLARE_DEVICE_VIEW(1DReal, btran)             // veg_es%btran — transpiration wetness factor [-] (in/out)
+  DECLARE_DEVICE_VIEW(1DReal, dleaf)             // pftcon%dleaf — leaf characteristic dimension [m]
+
+  // Per-iteration stomatal resistance (from photosynthesis diagnostics)
+  // Shape: (P, CANOPY_FLUX_ITMAX) where CANOPY_FLUX_ITMAX = 41
+  DECLARE_DEVICE_VIEW(2DReal, rssun_iter)        // sunlit stomatal resistance per N-R iteration [s/m]
+  DECLARE_DEVICE_VIEW(2DReal, rssha_iter)        // shaded stomatal resistance per N-R iteration [s/m]
+
+  // ── CanopyFluxes outputs ────────────────────────────────────────────────
+
+  DECLARE_DEVICE_VIEW(1DReal, rb1)               // frictionvel_vars%rb1 — leaf boundary layer resistance [s/m]
+  DECLARE_DEVICE_VIEW(1DReal, ustar)             // frictionvel_vars%ustar — friction velocity [m/s]
+  DECLARE_DEVICE_VIEW(1DReal, obu)               // frictionvel_vars%obu — Obukhov length [m]
+  DECLARE_DEVICE_VIEW(1DReal, um_patch)          // frictionvel_vars%um — wind incl gustiness [m/s]
+  DECLARE_DEVICE_VIEW(1DReal, rssun)             // photosyns_vars%rssun — converged sunlit stomatal resistance [s/m]
+  DECLARE_DEVICE_VIEW(1DReal, rssha)             // photosyns_vars%rssha — converged shaded stomatal resistance [s/m]
+
   // ── BareGroundFluxes outputs (patch-level) ─────────────────────────────
 
   DECLARE_DEVICE_VIEW(1DReal, ram1)              // frictionvel_vars%ram1_patch — aero resistance [s/m]
@@ -286,6 +306,21 @@ struct NaturalPatchData {
 
     // BareGroundFluxes outputs
     ALLOCATE_DEVICE_VIEW(ram1,             Array1DReal, numPatches)
+
+    // CanopyFluxes inputs
+    ALLOCATE_DEVICE_VIEW(t_veg,            Array1DReal, numPatches)
+    ALLOCATE_DEVICE_VIEW(btran,            Array1DReal, numPatches)
+    ALLOCATE_DEVICE_VIEW(dleaf,            Array1DReal, numPatches)
+    ALLOCATE_DEVICE_VIEW(rssun_iter,       Array2DReal, numPatches, CANOPY_FLUX_ITMAX)
+    ALLOCATE_DEVICE_VIEW(rssha_iter,       Array2DReal, numPatches, CANOPY_FLUX_ITMAX)
+
+    // CanopyFluxes outputs
+    ALLOCATE_DEVICE_VIEW(rb1,              Array1DReal, numPatches)
+    ALLOCATE_DEVICE_VIEW(ustar,            Array1DReal, numPatches)
+    ALLOCATE_DEVICE_VIEW(obu,              Array1DReal, numPatches)
+    ALLOCATE_DEVICE_VIEW(um_patch,         Array1DReal, numPatches)
+    ALLOCATE_DEVICE_VIEW(rssun,            Array1DReal, numPatches)
+    ALLOCATE_DEVICE_VIEW(rssha,            Array1DReal, numPatches)
     ALLOCATE_DEVICE_VIEW(taux,             Array1DReal, numPatches)
     ALLOCATE_DEVICE_VIEW(tauy,             Array1DReal, numPatches)
     ALLOCATE_DEVICE_VIEW(eflx_sh_grnd,     Array1DReal, numPatches)

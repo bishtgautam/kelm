@@ -125,6 +125,10 @@ struct NaturalColumnData {
   DECLARE_DEVICE_VIEW(1DReal, forc_rho_col)    // top_as%rhobot via column — air density [kg/m³]
   DECLARE_DEVICE_VIEW(1DReal, ugust_col)        // top_as%ugust via column — gustiness [m/s]
 
+  // ── CanopyFluxes column-level inputs ──────────────────────────────────
+
+  DECLARE_DEVICE_VIEW(1DReal, forc_lwrad_col)   // top_af%flds via column — downward LW radiation [W/m²]
+
   // ── Constructor ──────────────────────────────────────────────────────
 
   NaturalColumnData() = default;
@@ -214,6 +218,9 @@ struct NaturalColumnData {
     ALLOCATE_DEVICE_VIEW(forc_v_col,     Array1DReal, numColumns)
     ALLOCATE_DEVICE_VIEW(forc_rho_col,   Array1DReal, numColumns)
     ALLOCATE_DEVICE_VIEW(ugust_col,      Array1DReal, numColumns)
+
+    // CanopyFluxes column-level inputs
+    ALLOCATE_DEVICE_VIEW(forc_lwrad_col, Array1DReal, numColumns)
   }
 };
 
