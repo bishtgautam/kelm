@@ -107,3 +107,16 @@ target_link_libraries(test_monin_obukhov
 )
 
 add_test(NAME MoninObukhovTests COMMAND test_monin_obukhov)
+
+# Test executable for BareGroundFluxes kernel
+add_executable(test_bare_ground_fluxes
+    test_bare_ground_fluxes.cpp
+)
+
+target_link_libraries(test_bare_ground_fluxes
+    elmxx
+    kokkoscore
+    gtest
+)
+
+add_test(NAME BareGroundFluxesTests COMMAND test_bare_ground_fluxes)
