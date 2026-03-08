@@ -612,6 +612,164 @@ ELMXX_EXTERN void ELMxxComputeSurfaceRadiation(ELMxxType elm,
 ELMXX_EXTERN void ELMxxComputeUrbanRadiation(ELMxxType elm,
                                               ELMxxErrorCode *status);
 
+/// Run the UrbanFluxes kernel over all urban landunits.
+ELMXX_EXTERN void ELMxxComputeUrbanFluxes(ELMxxType elm,
+                                           ELMxxErrorCode *status);
+
+/* ===================================================================
+ *  Setters — UrbanFluxes inputs (landunit-level)
+ * =================================================================== */
+
+/// Set urban air temperature [K] (L,).
+ELMXX_EXTERN void ELMxxSetUrbanForcT(ELMxxType elm, const double *values,
+                                     int length, ELMxxErrorCode *status);
+
+/// Set urban potential temperature [K] (L,).
+ELMXX_EXTERN void ELMxxSetUrbanForcTh(ELMxxType elm, const double *values,
+                                      int length, ELMxxErrorCode *status);
+
+/// Set urban specific humidity [kg/kg] (L,).
+ELMXX_EXTERN void ELMxxSetUrbanForcQ(ELMxxType elm, const double *values,
+                                     int length, ELMxxErrorCode *status);
+
+/// Set urban surface pressure [Pa] (L,).
+ELMXX_EXTERN void ELMxxSetUrbanForcPbot(ELMxxType elm, const double *values,
+                                        int length, ELMxxErrorCode *status);
+
+/// Set urban air density [kg/m^3] (L,).
+ELMXX_EXTERN void ELMxxSetUrbanForcRho(ELMxxType elm, const double *values,
+                                       int length, ELMxxErrorCode *status);
+
+/// Set urban zonal wind [m/s] (L,).
+ELMXX_EXTERN void ELMxxSetUrbanForcU(ELMxxType elm, const double *values,
+                                     int length, ELMxxErrorCode *status);
+
+/// Set urban meridional wind [m/s] (L,).
+ELMXX_EXTERN void ELMxxSetUrbanForcV(ELMxxType elm, const double *values,
+                                     int length, ELMxxErrorCode *status);
+
+/// Set urban wind measurement height [m] (L,).
+ELMXX_EXTERN void ELMxxSetUrbanForcHgtU(ELMxxType elm, const double *values,
+                                        int length, ELMxxErrorCode *status);
+
+/// Set urban temperature measurement height [m] (L,).
+ELMXX_EXTERN void ELMxxSetUrbanForcHgtT(ELMxxType elm, const double *values,
+                                        int length, ELMxxErrorCode *status);
+
+/// Set urban roughness length [m] (L,).
+ELMXX_EXTERN void ELMxxSetUrbanZ0Town(ELMxxType elm, const double *values,
+                                      int length, ELMxxErrorCode *status);
+
+/// Set urban displacement height [m] (L,).
+ELMXX_EXTERN void ELMxxSetUrbanZDTown(ELMxxType elm, const double *values,
+                                      int length, ELMxxErrorCode *status);
+
+/// Set roof height [m] (L,).
+ELMXX_EXTERN void ELMxxSetUrbanHtRoof(ELMxxType elm, const double *values,
+                                      int length, ELMxxErrorCode *status);
+
+/// Set roof area fraction [-] (L,).
+ELMXX_EXTERN void ELMxxSetUrbanWtRoof(ELMxxType elm, const double *values,
+                                      int length, ELMxxErrorCode *status);
+
+/// Set canyon wind measurement height [m] (L,).
+ELMXX_EXTERN void ELMxxSetUrbanWindHgtCanyon(ELMxxType elm, const double *values,
+                                             int length, ELMxxErrorCode *status);
+
+/// Set roof wet fraction [-] (L,).
+ELMXX_EXTERN void ELMxxSetUrbanFwetRoof(ELMxxType elm, const double *values,
+                                        int length, ELMxxErrorCode *status);
+
+/// Set impervious road wet fraction [-] (L,).
+ELMXX_EXTERN void ELMxxSetUrbanFwetImproad(ELMxxType elm, const double *values,
+                                           int length, ELMxxErrorCode *status);
+
+/// Set canyon air temperature [K] (L,).
+ELMXX_EXTERN void ELMxxSetUrbanTaf(ELMxxType elm, const double *values,
+                                   int length, ELMxxErrorCode *status);
+
+/// Set canyon air specific humidity [kg/kg] (L,).
+ELMXX_EXTERN void ELMxxSetUrbanQaf(ELMxxType elm, const double *values,
+                                   int length, ELMxxErrorCode *status);
+
+/* ===================================================================
+ *  Getters — UrbanFluxes outputs (landunit-level)
+ * =================================================================== */
+
+/// Get canyon air temperature [K] (L,).
+ELMXX_EXTERN void ELMxxGetUrbanTaf(ELMxxType elm, double *values,
+                                   int length, ELMxxErrorCode *status);
+
+/// Get canyon air specific humidity [kg/kg] (L,).
+ELMXX_EXTERN void ELMxxGetUrbanQaf(ELMxxType elm, double *values,
+                                   int length, ELMxxErrorCode *status);
+
+/// Get urban friction velocity [m/s] (L,).
+ELMXX_EXTERN void ELMxxGetUrbanUstar(ELMxxType elm, double *values,
+                                     int length, ELMxxErrorCode *status);
+
+// --- Per-surface flux derivatives ---
+
+/// Get roof cgrnds [W/m^2/K] (L,).
+ELMXX_EXTERN void ELMxxGetUrbanCgrndsRoof(ELMxxType elm, double *values,
+                                          int length, ELMxxErrorCode *status);
+
+/// Get roof cgrndl [W/m^2/K] (L,).
+ELMXX_EXTERN void ELMxxGetUrbanCgrndlRoof(ELMxxType elm, double *values,
+                                          int length, ELMxxErrorCode *status);
+
+/// Get sunlit wall cgrnds [W/m^2/K] (L,).
+ELMXX_EXTERN void ELMxxGetUrbanCgrndsSunWall(ELMxxType elm, double *values,
+                                             int length, ELMxxErrorCode *status);
+
+/// Get shaded wall cgrnds [W/m^2/K] (L,).
+ELMXX_EXTERN void ELMxxGetUrbanCgrndsShadeWall(ELMxxType elm, double *values,
+                                               int length, ELMxxErrorCode *status);
+
+/// Get impervious road cgrnds [W/m^2/K] (L,).
+ELMXX_EXTERN void ELMxxGetUrbanCgrndsImpRoad(ELMxxType elm, double *values,
+                                             int length, ELMxxErrorCode *status);
+
+/// Get pervious road cgrnds [W/m^2/K] (L,).
+ELMXX_EXTERN void ELMxxGetUrbanCgrndsPerRoad(ELMxxType elm, double *values,
+                                             int length, ELMxxErrorCode *status);
+
+// --- Per-surface sensible heat flux ---
+
+/// Get roof sensible heat [W/m^2] (L,).
+ELMXX_EXTERN void ELMxxGetUrbanEflxShGrndRoof(ELMxxType elm, double *values,
+                                              int length, ELMxxErrorCode *status);
+
+/// Get sunlit wall sensible heat [W/m^2] (L,).
+ELMXX_EXTERN void ELMxxGetUrbanEflxShGrndSunWall(ELMxxType elm, double *values,
+                                                 int length, ELMxxErrorCode *status);
+
+/// Get shaded wall sensible heat [W/m^2] (L,).
+ELMXX_EXTERN void ELMxxGetUrbanEflxShGrndShadeWall(ELMxxType elm, double *values,
+                                                   int length, ELMxxErrorCode *status);
+
+/// Get impervious road sensible heat [W/m^2] (L,).
+ELMXX_EXTERN void ELMxxGetUrbanEflxShGrndImpRoad(ELMxxType elm, double *values,
+                                                 int length, ELMxxErrorCode *status);
+
+/// Get pervious road sensible heat [W/m^2] (L,).
+ELMXX_EXTERN void ELMxxGetUrbanEflxShGrndPerRoad(ELMxxType elm, double *values,
+                                                 int length, ELMxxErrorCode *status);
+
+// --- Per-surface evaporation ---
+
+/// Get roof soil evaporation [mm/s] (L,).
+ELMXX_EXTERN void ELMxxGetUrbanQflxEvapSoilRoof(ELMxxType elm, double *values,
+                                                int length, ELMxxErrorCode *status);
+
+/// Get pervious road soil evaporation [mm/s] (L,).
+ELMXX_EXTERN void ELMxxGetUrbanQflxEvapSoilPerRoad(ELMxxType elm, double *values,
+                                                   int length, ELMxxErrorCode *status);
+
+/// Get pervious road transpiration [mm/s] (L,).
+ELMXX_EXTERN void ELMxxGetUrbanQflxTranEvapPerRoad(ELMxxType elm, double *values,
+                                                   int length, ELMxxErrorCode *status);
+
 /* ===================================================================
  *  Setters — CanopyHydrology column-level inputs (natural vegetation)
  * =================================================================== */

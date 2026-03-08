@@ -8,6 +8,7 @@ set(ELMXX_SOURCES
     CanopyTemperature.cpp
     BareGroundFluxes.cpp
     CanopyFluxes.cpp
+    UrbanFluxes.cpp
 )
 
 set(ELMXX_FORTRAN_SOURCES

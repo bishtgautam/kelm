@@ -133,3 +133,16 @@ target_link_libraries(test_canopy_fluxes
 )
 
 add_test(NAME CanopyFluxesTests COMMAND test_canopy_fluxes)
+
+# Test executable for UrbanFluxes kernel
+add_executable(test_urban_fluxes
+    test_urban_fluxes.cpp
+)
+
+target_link_libraries(test_urban_fluxes
+    elmxx
+    kokkoscore
+    gtest
+)
+
+add_test(NAME UrbanFluxesTests COMMAND test_urban_fluxes)

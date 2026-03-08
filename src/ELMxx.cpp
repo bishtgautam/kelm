@@ -12,6 +12,7 @@
 namespace ELMXX {
 void ComputeSurfaceRadiation(_p_ELMxx &elm);
 void ComputeUrbanRadiation(_p_ELMxx &elm);
+void ComputeUrbanFluxes(_p_ELMxx &elm);
 void ComputeCanopyHydrology(_p_ELMxx &elm, const Real dtime);
 void ComputeCanopySunShadeFractions(_p_ELMxx &elm);
 void ComputeCanopyTemperature(_p_ELMxx &elm);
@@ -779,6 +780,237 @@ void ELMxxComputeUrbanRadiation(ELMxxType elm, ELMxxErrorCode *status) {
   } catch (...) {
     *status = ELMXX_ERR_INTERNAL;
   }
+}
+
+void ELMxxComputeUrbanFluxes(ELMxxType elm, ELMxxErrorCode *status) {
+  if (elm == nullptr || status == nullptr) {
+    if (status) *status = ELMXX_ERR_INVALID_ARGUMENT;
+    return;
+  }
+  try {
+    ELMXX::ComputeUrbanFluxes(*elm);
+    *status = ELMXX_SUCCESS;
+  } catch (...) {
+    *status = ELMXX_ERR_INTERNAL;
+  }
+}
+
+/* ===================================================================
+ *  Setters — UrbanFluxes inputs
+ * =================================================================== */
+
+void ELMxxSetUrbanForcT(ELMxxType elm, const double *values, int length,
+                        ELMxxErrorCode *status) {
+  if (!ELMXX::ValidateInputsWithData(elm, values, status)) return;
+  ELMXX::SetView1D(elm->urban.forcT, values, length, status);
+}
+
+void ELMxxSetUrbanForcTh(ELMxxType elm, const double *values, int length,
+                         ELMxxErrorCode *status) {
+  if (!ELMXX::ValidateInputsWithData(elm, values, status)) return;
+  ELMXX::SetView1D(elm->urban.forcTh, values, length, status);
+}
+
+void ELMxxSetUrbanForcQ(ELMxxType elm, const double *values, int length,
+                        ELMxxErrorCode *status) {
+  if (!ELMXX::ValidateInputsWithData(elm, values, status)) return;
+  ELMXX::SetView1D(elm->urban.forcQ, values, length, status);
+}
+
+void ELMxxSetUrbanForcPbot(ELMxxType elm, const double *values, int length,
+                           ELMxxErrorCode *status) {
+  if (!ELMXX::ValidateInputsWithData(elm, values, status)) return;
+  ELMXX::SetView1D(elm->urban.forcPbot, values, length, status);
+}
+
+void ELMxxSetUrbanForcRho(ELMxxType elm, const double *values, int length,
+                          ELMxxErrorCode *status) {
+  if (!ELMXX::ValidateInputsWithData(elm, values, status)) return;
+  ELMXX::SetView1D(elm->urban.forcRho, values, length, status);
+}
+
+void ELMxxSetUrbanForcU(ELMxxType elm, const double *values, int length,
+                        ELMxxErrorCode *status) {
+  if (!ELMXX::ValidateInputsWithData(elm, values, status)) return;
+  ELMXX::SetView1D(elm->urban.forcU, values, length, status);
+}
+
+void ELMxxSetUrbanForcV(ELMxxType elm, const double *values, int length,
+                        ELMxxErrorCode *status) {
+  if (!ELMXX::ValidateInputsWithData(elm, values, status)) return;
+  ELMXX::SetView1D(elm->urban.forcV, values, length, status);
+}
+
+void ELMxxSetUrbanForcHgtU(ELMxxType elm, const double *values, int length,
+                           ELMxxErrorCode *status) {
+  if (!ELMXX::ValidateInputsWithData(elm, values, status)) return;
+  ELMXX::SetView1D(elm->urban.forcHgtU, values, length, status);
+}
+
+void ELMxxSetUrbanForcHgtT(ELMxxType elm, const double *values, int length,
+                           ELMxxErrorCode *status) {
+  if (!ELMXX::ValidateInputsWithData(elm, values, status)) return;
+  ELMXX::SetView1D(elm->urban.forcHgtT, values, length, status);
+}
+
+void ELMxxSetUrbanZ0Town(ELMxxType elm, const double *values, int length,
+                         ELMxxErrorCode *status) {
+  if (!ELMXX::ValidateInputsWithData(elm, values, status)) return;
+  ELMXX::SetView1D(elm->urban.z0Town, values, length, status);
+}
+
+void ELMxxSetUrbanZDTown(ELMxxType elm, const double *values, int length,
+                         ELMxxErrorCode *status) {
+  if (!ELMXX::ValidateInputsWithData(elm, values, status)) return;
+  ELMXX::SetView1D(elm->urban.zDTown, values, length, status);
+}
+
+void ELMxxSetUrbanHtRoof(ELMxxType elm, const double *values, int length,
+                         ELMxxErrorCode *status) {
+  if (!ELMXX::ValidateInputsWithData(elm, values, status)) return;
+  ELMXX::SetView1D(elm->urban.htRoof, values, length, status);
+}
+
+void ELMxxSetUrbanWtRoof(ELMxxType elm, const double *values, int length,
+                         ELMxxErrorCode *status) {
+  if (!ELMXX::ValidateInputsWithData(elm, values, status)) return;
+  ELMXX::SetView1D(elm->urban.wtRoof, values, length, status);
+}
+
+void ELMxxSetUrbanWindHgtCanyon(ELMxxType elm, const double *values, int length,
+                                ELMxxErrorCode *status) {
+  if (!ELMXX::ValidateInputsWithData(elm, values, status)) return;
+  ELMXX::SetView1D(elm->urban.windHgtCanyon, values, length, status);
+}
+
+void ELMxxSetUrbanFwetRoof(ELMxxType elm, const double *values, int length,
+                           ELMxxErrorCode *status) {
+  if (!ELMXX::ValidateInputsWithData(elm, values, status)) return;
+  ELMXX::SetView1D(elm->urban.fwetRoof, values, length, status);
+}
+
+void ELMxxSetUrbanFwetImproad(ELMxxType elm, const double *values, int length,
+                              ELMxxErrorCode *status) {
+  if (!ELMXX::ValidateInputsWithData(elm, values, status)) return;
+  ELMXX::SetView1D(elm->urban.fwetImproad, values, length, status);
+}
+
+void ELMxxSetUrbanTaf(ELMxxType elm, const double *values, int length,
+                      ELMxxErrorCode *status) {
+  if (!ELMXX::ValidateInputsWithData(elm, values, status)) return;
+  ELMXX::SetView1D(elm->urban.taf, values, length, status);
+}
+
+void ELMxxSetUrbanQaf(ELMxxType elm, const double *values, int length,
+                      ELMxxErrorCode *status) {
+  if (!ELMXX::ValidateInputsWithData(elm, values, status)) return;
+  ELMXX::SetView1D(elm->urban.qaf, values, length, status);
+}
+
+/* ===================================================================
+ *  Getters — UrbanFluxes outputs
+ * =================================================================== */
+
+void ELMxxGetUrbanTaf(ELMxxType elm, double *values, int length,
+                      ELMxxErrorCode *status) {
+  if (!ELMXX::ValidateInputsWithData(elm, values, status)) return;
+  ELMXX::GetView1D(elm->urban.taf, values, length, status);
+}
+
+void ELMxxGetUrbanQaf(ELMxxType elm, double *values, int length,
+                      ELMxxErrorCode *status) {
+  if (!ELMXX::ValidateInputsWithData(elm, values, status)) return;
+  ELMXX::GetView1D(elm->urban.qaf, values, length, status);
+}
+
+void ELMxxGetUrbanUstar(ELMxxType elm, double *values, int length,
+                        ELMxxErrorCode *status) {
+  if (!ELMXX::ValidateInputsWithData(elm, values, status)) return;
+  ELMXX::GetView1D(elm->urban.ustarUrban, values, length, status);
+}
+
+void ELMxxGetUrbanCgrndsRoof(ELMxxType elm, double *values, int length,
+                             ELMxxErrorCode *status) {
+  if (!ELMXX::ValidateInputsWithData(elm, values, status)) return;
+  ELMXX::GetView1D(elm->urban.roof.cgrnds, values, length, status);
+}
+
+void ELMxxGetUrbanCgrndlRoof(ELMxxType elm, double *values, int length,
+                             ELMxxErrorCode *status) {
+  if (!ELMXX::ValidateInputsWithData(elm, values, status)) return;
+  ELMXX::GetView1D(elm->urban.roof.cgrndl, values, length, status);
+}
+
+void ELMxxGetUrbanCgrndsSunWall(ELMxxType elm, double *values, int length,
+                                ELMxxErrorCode *status) {
+  if (!ELMXX::ValidateInputsWithData(elm, values, status)) return;
+  ELMXX::GetView1D(elm->urban.sunlitWall.cgrnds, values, length, status);
+}
+
+void ELMxxGetUrbanCgrndsShadeWall(ELMxxType elm, double *values, int length,
+                                  ELMxxErrorCode *status) {
+  if (!ELMXX::ValidateInputsWithData(elm, values, status)) return;
+  ELMXX::GetView1D(elm->urban.shadedWall.cgrnds, values, length, status);
+}
+
+void ELMxxGetUrbanCgrndsImpRoad(ELMxxType elm, double *values, int length,
+                                ELMxxErrorCode *status) {
+  if (!ELMXX::ValidateInputsWithData(elm, values, status)) return;
+  ELMXX::GetView1D(elm->urban.imperviousRoad.cgrnds, values, length, status);
+}
+
+void ELMxxGetUrbanCgrndsPerRoad(ELMxxType elm, double *values, int length,
+                                ELMxxErrorCode *status) {
+  if (!ELMXX::ValidateInputsWithData(elm, values, status)) return;
+  ELMXX::GetView1D(elm->urban.perviousRoad.cgrnds, values, length, status);
+}
+
+void ELMxxGetUrbanEflxShGrndRoof(ELMxxType elm, double *values, int length,
+                                 ELMxxErrorCode *status) {
+  if (!ELMXX::ValidateInputsWithData(elm, values, status)) return;
+  ELMXX::GetView1D(elm->urban.roof.eflxShGrnd, values, length, status);
+}
+
+void ELMxxGetUrbanEflxShGrndSunWall(ELMxxType elm, double *values, int length,
+                                    ELMxxErrorCode *status) {
+  if (!ELMXX::ValidateInputsWithData(elm, values, status)) return;
+  ELMXX::GetView1D(elm->urban.sunlitWall.eflxShGrnd, values, length, status);
+}
+
+void ELMxxGetUrbanEflxShGrndShadeWall(ELMxxType elm, double *values, int length,
+                                      ELMxxErrorCode *status) {
+  if (!ELMXX::ValidateInputsWithData(elm, values, status)) return;
+  ELMXX::GetView1D(elm->urban.shadedWall.eflxShGrnd, values, length, status);
+}
+
+void ELMxxGetUrbanEflxShGrndImpRoad(ELMxxType elm, double *values, int length,
+                                    ELMxxErrorCode *status) {
+  if (!ELMXX::ValidateInputsWithData(elm, values, status)) return;
+  ELMXX::GetView1D(elm->urban.imperviousRoad.eflxShGrnd, values, length, status);
+}
+
+void ELMxxGetUrbanEflxShGrndPerRoad(ELMxxType elm, double *values, int length,
+                                    ELMxxErrorCode *status) {
+  if (!ELMXX::ValidateInputsWithData(elm, values, status)) return;
+  ELMXX::GetView1D(elm->urban.perviousRoad.eflxShGrnd, values, length, status);
+}
+
+void ELMxxGetUrbanQflxEvapSoilRoof(ELMxxType elm, double *values, int length,
+                                   ELMxxErrorCode *status) {
+  if (!ELMXX::ValidateInputsWithData(elm, values, status)) return;
+  ELMXX::GetView1D(elm->urban.roof.qflxEvapSoil, values, length, status);
+}
+
+void ELMxxGetUrbanQflxEvapSoilPerRoad(ELMxxType elm, double *values, int length,
+                                      ELMxxErrorCode *status) {
+  if (!ELMXX::ValidateInputsWithData(elm, values, status)) return;
+  ELMXX::GetView1D(elm->urban.perviousRoad.qflxEvapSoil, values, length, status);
+}
+
+void ELMxxGetUrbanQflxTranEvapPerRoad(ELMxxType elm, double *values, int length,
+                                      ELMxxErrorCode *status) {
+  if (!ELMXX::ValidateInputsWithData(elm, values, status)) return;
+  ELMXX::GetView1D(elm->urban.perviousRoad.qflxTranEvap, values, length, status);
 }
 
 /* ===================================================================
