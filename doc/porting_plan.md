@@ -503,8 +503,8 @@ patches, providing 15 × 240 = 3600 patch-timestep validation points.
 | 3 | **C API getters** | ✅ |
 | 4 | **LW kernel** | ✅ |
 | 5 | **SW computation** | ✅ |
-| 6 | **UrbanRadiation.cpp + C API compute** | `Kokkos::parallel_for` over `numLandunits` calling the LW+SW kernels. `ELMxxComputeUrbanRadiation()` extern C wrapper. |
-| 7 | **Fortran interface update** | Add urban setter/getter/compute wrappers to `elmxx_mod.F90`. |
+| 6 | **UrbanRadiation.cpp + C API compute** | ✅ |
+| 7 | **Fortran interface update** | ✅ |
 | 8 | **GoogleTest — analytical** | `test_urban_radiation.cpp`: 2-3 analytical scenarios (single landunit, known geometry/emissivity, hand-calculated LW/SW). Test convergence behavior and energy conservation. |
 | 9 | **Data-driven validation** | Extend `driver/driver.cpp` to read `urbanrad:in`/`urbanrad:out` from the ELMDIAG1 binary, extract urban-landunit subset, run set→compute→compare for all 240 timesteps at rtol=1e-12. |
 | 10 | **Build, test, commit** | All targets compile, CTest 100% pass. |

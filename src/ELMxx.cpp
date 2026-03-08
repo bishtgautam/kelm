@@ -8,9 +8,10 @@
 #include "private/SetViewHelpers.h"
 #include "private/Validation.h"
 
-// Forward declaration — implemented in SurfaceRadiation.cpp
+// Forward declarations — implemented in SurfaceRadiation.cpp / UrbanRadiation.cpp
 namespace ELMXX {
 void ComputeSurfaceRadiation(_p_ELMxx &elm);
+void ComputeUrbanRadiation(_p_ELMxx &elm);
 }
 
 // The public opaque handle points to the internal implementation struct.
@@ -751,6 +752,24 @@ void ELMxxComputeSurfaceRadiation(ELMxxType elm, ELMxxErrorCode *status) {
   }
   try {
     ELMXX::ComputeSurfaceRadiation(*elm);
+    *status = ELMXX_SUCCESS;
+  } catch (...) {
+    *status = ELMXX_ERR_INTERNAL;
+  }
+}
+
+/* ===================================================================
+ *  Physics — UrbanRadiation
+ * =================================================================== */
+
+void ELMxxComputeUrbanRadiation(ELMxxType elm, ELMxxErrorCode *status) {
+  if (elm == nullptr || status == nullptr) {
+    if (status)
+      *status = ELMXX_ERR_INVALID_ARGUMENT;
+    return;
+  }
+  try {
+    ELMXX::ComputeUrbanRadiation(*elm);
     *status = ELMXX_SUCCESS;
   } catch (...) {
     *status = ELMXX_ERR_INTERNAL;

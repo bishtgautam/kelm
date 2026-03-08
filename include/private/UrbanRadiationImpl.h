@@ -110,7 +110,7 @@ WallDistrib DistributeFromWall(const Real radiation,
 ///   forcLwDown, canyonHWR, wtRoadPerv, viewFactors,
 ///   {roof,sunlitWall,shadedWall,imperviousRoad,perviousRoad}.{emissivity,temperature}
 ///
-/// Writes to UrbanData:
+/// Stores to UrbanData:
 ///   {roof,sunlitWall,shadedWall,imperviousRoad,perviousRoad}.{netLongwave,upwardLongwave}
 KOKKOS_INLINE_FUNCTION
 void UrbanLongwaveLandunit(const int l, const UrbanData& urban) {
@@ -256,7 +256,7 @@ void UrbanLongwaveLandunit(const int l, const UrbanData& urban) {
     if (crit < LW_CONVERGENCE_THRESHOLD) break;
   }
 
-  // ── Write outputs ─────────────────────────────────────────────────
+  // ── Store outputs ─────────────────────────────────────────────────
   urban.imperviousRoad.netLongwave(l) = lwnet_improad;
   urban.perviousRoad.netLongwave(l)   = lwnet_perroad;
   urban.sunlitWall.netLongwave(l)     = lwnet_sunwall;
@@ -305,7 +305,7 @@ void UrbanShortwaveSurface(
 ///   forcSolad, forcSolai  (atmospheric forcing, per landunit × band)
 ///   {roof,sunlitWall,shadedWall,imperviousRoad,perviousRoad}.{sabsDir,sabsDif}
 ///
-/// Writes to UrbanData:
+/// Stores to UrbanData:
 ///   {roof,sunlitWall,shadedWall,imperviousRoad,perviousRoad}.{sabg,fsa,fsa_u}
 KOKKOS_INLINE_FUNCTION
 void UrbanShortwaveLandunit(const int l, const UrbanData& urban) {

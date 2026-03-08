@@ -852,6 +852,15 @@ module elmxx_mod
       integer(c_int)        :: status
     end subroutine ELMxxGetUrbanFsaUPerRoad_C
 
+    ! --- Urban Physics ---
+
+    subroutine ELMxxComputeUrbanRadiation_C(elm, status) &
+        bind(C, name="ELMxxComputeUrbanRadiation")
+      import :: c_ptr, c_int
+      type(c_ptr), value :: elm
+      integer(c_int)     :: status
+    end subroutine ELMxxComputeUrbanRadiation_C
+
   end interface
 
   ! ----------------------------------------------------------------
@@ -1597,5 +1606,13 @@ contains
     integer(c_int), intent(out) :: status
     call ELMxxGetUrbanFsaUPerRoad_C(elm%ptr, c_loc(values), length, status)
   end subroutine ELMxxGetUrbanFsaUPerRoad
+
+  ! --- Urban Physics ---
+
+  subroutine ELMxxComputeUrbanRadiation(elm, status)
+    type(ELMxxType), intent(in) :: elm
+    integer(c_int), intent(out) :: status
+    call ELMxxComputeUrbanRadiation_C(elm%ptr, status)
+  end subroutine ELMxxComputeUrbanRadiation
 
 end module elmxx_mod

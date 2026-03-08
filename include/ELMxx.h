@@ -606,9 +606,10 @@ ELMXX_EXTERN void ELMxxGetUrbanFsaUPerRoad(ELMxxType elm, double *values,
 ELMXX_EXTERN void ELMxxComputeSurfaceRadiation(ELMxxType elm,
                                                ELMxxErrorCode *status);
 
-/* Phase 2: UrbanRadiation
- *   ELMXX_EXTERN void ELMxxComputeUrbanRadiation(ELMxxType elm,
- *                                                 ELMxxErrorCode *status);
- */
+/// Run the UrbanRadiation kernel (LW + SW) over all urban landunits.
+/// Inputs must be set via the urban setter API before calling this function.
+/// Results are retrieved via the urban getter API after this function returns.
+ELMXX_EXTERN void ELMxxComputeUrbanRadiation(ELMxxType elm,
+                                              ELMxxErrorCode *status);
 
 #endif /* ELMXX_H */
