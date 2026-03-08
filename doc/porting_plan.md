@@ -554,6 +554,152 @@ heat diffusion pattern pays off — the same `Solve1DHeatDiffusion` template
 serves natural soil, pervious road, impervious road, and roof surfaces with
 different `BoundaryConditions`.
 
+#### Phase 3.1: CanopyHydrology — Detailed Subtask Plan
+
+CanopyHydrology is the first **mixed patch+column** physics kernel:
+
+- **Patch-level** interception → **p2c** weighted averaging → **Column-level**
+  snow/SWE/frac_sno → **FracWet** (patch) → **FracH2OSfc** (column).
+- **State mutation**: `h2osno`, `h2ocan`, `snl`, `snow_depth`, `frac_sno`,
+  `int_snow` are both input and output (in-place update via same Kokkos view).
+- **Newton-Raphson**: FracH2OSfc uses 10-iteration iterative solver with `erf()`.
+- **Timestep parameter**: First kernel requiring runtime scalar `dtime`.
+- **ELMDIAG1 binary**: Routine name `canhydro`, 24 inputs, 17 outputs.
+  Grid: 32 columns / 64 patches. Filters: `nolakec(17)`, `nolakep(21)`.
+
+**Subtask 1 — Add new fields to `NaturalColumnData.h`**
+
+| Field | Type | F90 source | Notes |
+|-------|------|------------|-------|
+| `h2osno` | 1DReal | `col_ws%h2osno` | Snow water [mm] — in/out |
+| `int_snow` | 1DReal | `col_ws%int_snow` | Integrated snowfall [mm] — in/out |
+| `frac_sno_eff` | 1DReal | `col_ws%frac_sno_eff` | Effective snow fraction — out |
+| `h2osfc` | 1DReal | `col_ws%h2osfc` | Surface water [mm] — input only |
+| `frac_h2osfc` | 1DReal | `col_ws%frac_h2osfc` | Surface water fraction — out |
+| `micro_sigma` | 1DReal | `col_pp%micro_sigma` | Microtopography σ [m] — input |
+| `n_melt` | 1DReal | `col_pp%n_melt` | SCA shape parameter — input |
+| `t_grnd` | 1DReal | `col_es%t_grnd` | Ground temperature [K] — input |
+| `do_capsnow` | 1DI4 | `col_ws%do_capsnow` | Cap-snow flag (0/1) — input |
+| `qflx_snow_melt` | 1DReal | `col_wf%qflx_snow_melt` | Snowmelt flux [mm/s] — input |
+| `qflx_rain_grnd` | 1DReal | `col_wf%qflx_rain_grnd` | Rain on ground (col avg) — out |
+| `qflx_snow_grnd` | 1DReal | `col_wf%qflx_snow_grnd` | Snow on ground (col avg) — out |
+
+(`snl`, `snow_depth`, `frac_sno` already exist from Phase 1.)
+
+**Subtask 2 — Add new fields to `NaturalPatchData.h`**
+
+| Field | Type | F90 source | Notes |
+|-------|------|------------|-------|
+| `esai` | 1DReal | `canopystate_vars%esai_patch` | Effective SAI — input |
+| `dewmx` | 1DReal | `canopystate_vars%dewmx_patch` | Max dew [mm/m²] — input |
+| `frac_veg_nosno` | 1DI4 | `canopystate_vars%frac_veg_nosno_patch` | Veg flag — input |
+| `h2ocan` | 1DReal | `veg_ws%h2ocan` | Canopy water [mm] — in/out |
+| `forc_rain` | 1DReal | `top_af%rain` (topo) | Rain rate [mm/s] — input |
+| `forc_snow` | 1DReal | `top_af%snow` (topo) | Snow rate [mm/s] — input |
+| `forc_t` | 1DReal | `top_as%tbot` (topo) | Atm temperature [K] — input |
+| `wtcol` | 1DReal | `veg_pp%wtcol` | Patch weight in column — input |
+| `patch_itype` | 1DI4 | `veg_pp%itype` | PFT type index — input |
+| `qflx_prec_intr` | 1DReal | `veg_wf%qflx_prec_intr` | Intercepted precip — out |
+| `qflx_prec_grnd` | 1DReal | `veg_wf%qflx_prec_grnd` | Total ground precip — out |
+| `qflx_rain_grnd_patch` | 1DReal | `veg_wf%qflx_rain_grnd` | Rain on ground (patch) — out |
+| `qflx_snow_grnd_patch` | 1DReal | `veg_wf%qflx_snow_grnd` | Snow on ground (patch) — out |
+| `fwet` | 1DReal | `canopystate_vars%fwet_patch` | Wet canopy fraction — out |
+| `fdry` | 1DReal | `canopystate_vars%fdry_patch` | Dry canopy fraction — out |
+
+(`elai`, `patch_column` already exist from Phase 1.)
+
+**Subtask 3 — Add `RPI` constant to `Constants.h`**
+
+`constexpr double RPI = 3.14159265358979323846;` — used in frac_sno acos/cos
+and FracH2OSfc sqrt(2π).
+
+**Subtask 4 — `CanopyHydrologyImpl.h` — four per-entity kernels**
+
+- `CanopyInterceptionPatch(p, col, patch, dtime)` — canopy interception,
+  throughfall, drip, ground partitioning (patch-level).
+- `FracWetPatch(p, patch)` — wet/dry canopy fractions (patch-level).
+- `CanopyHydrologyColumn(c, col, dtime)` — snow depth, h2osno, int_snow,
+  frac_sno update; new snow layer init (column-level).
+- `FracH2OSfcColumn(c, col)` — Newton-Raphson for surface water fraction;
+  frac_sno/frac_sno_eff adjustment (column-level).
+
+**Subtask 5 — `CanopyHydrology.cpp` — parallel dispatch + p2c**
+
+`ComputeCanopyHydrology(_p_ELMxx &elm, double dtime)`:
+1. `parallel_for` patches → `CanopyInterceptionPatch`
+2. `fence`
+3. Zero column `qflx_rain_grnd` / `qflx_snow_grnd`; `parallel_for` patches
+   → `atomic_add` weighted by `wtcol` (p2c reduction)
+4. `fence`
+5. `parallel_for` columns → `CanopyHydrologyColumn`
+6. `fence`
+7. `parallel_for` patches → `FracWetPatch`
+8. `fence`
+9. `parallel_for` columns → `FracH2OSfcColumn`
+10. `fence`
+
+**Subtask 6 — C API setters** (~17 new)
+
+Column: `SetH2osno`, `SetIntSnow`, `SetH2osfc`, `SetMicroSigma`, `SetNMelt`,
+`SetTGrnd`, `SetDoCapsnow` (int), `SetQflxSnowMelt`, `SetFracSnoEff`.
+Patch: `SetEsai`, `SetDewmx`, `SetFracVegNosno` (int), `SetH2ocan`,
+`SetForcRain`, `SetForcSnow`, `SetForcT`, `SetWtcol`, `SetPatchItype` (int).
+
+**Subtask 7 — C API getters** (~17 new)
+
+Column: `GetH2osno`, `GetSnowDepth`, `GetIntSnow`, `GetFracSno`,
+`GetFracSnoEff`, `GetFracH2osfc`, `GetH2osfc`, `GetQflxRainGrnd`,
+`GetQflxSnowGrnd`, `GetSnl` (int).
+Patch: `GetH2ocan`, `GetQflxPrecIntr`, `GetQflxPrecGrnd`,
+`GetQflxRainGrndPatch`, `GetQflxSnowGrndPatch`, `GetFwet`, `GetFdry`.
+
+**Subtask 8 — `ELMxxComputeCanopyHydrology` — first compute with scalar arg**
+
+```c
+ELMXX_EXTERN void ELMxxComputeCanopyHydrology(ELMxxType elm, double dtime,
+                                               ELMxxErrorCode *status);
+```
+
+**Subtask 9 — Extend Fortran interface (`elmxx_mod.F90`)**
+
+Add `bind(C)` wrappers for all new setters, getters, and
+`ELMxxComputeCanopyHydrology`.
+
+**Subtask 10 — Analytical unit tests**
+
+- **Scenario A ("Rainy, vegetated")**: 1 col / 1 patch, no snow, rain-only.
+  Verify interception, `h2ocan`, throughfall, `fwet`/`fdry`, `frac_h2osfc`.
+- **Scenario B ("Snowy, new layer")**: 1 col / 1 patch, `h2osno=0`, heavy
+  snow. Verify `h2osno`, `snow_depth`, `frac_sno`, `snl → -1` transition.
+
+**Subtask 11 — Data-driven validation against ELMDIAG1 binary**
+
+Load `canhydro` routine from binary (24 inputs, 17 outputs). Map
+`nolakec(17)` → 17 natural columns, `nolakep(21)` → 21 natural patches.
+Validate across timesteps {0, 50, 100, 200} with `rtol = 1e-12` (exact
+fields) and `rtol = 1e-6` (iterative `frac_h2osfc`).
+
+**Subtask 12 — Build integration, test, commit**
+
+- Wire `CanopyHydrology.cpp` into `src/CMakeLists.txt`
+- Wire `test_canopy_hydrology.cpp` into `tests/unit/CMakeLists.txt`
+- `make -j8 && ctest --output-on-failure`
+- Commit: `Phase 3.1: CanopyHydrology port to ELMxx`
+
+**Files touched:**
+
+- `include/private/NaturalColumnData.h`: +12 new views
+- `include/private/NaturalPatchData.h`: +15 new views
+- `include/private/Constants.h`: +1 constant (`RPI`)
+- `include/private/CanopyHydrologyImpl.h`: New file — 4 kernels
+- `src/CanopyHydrology.cpp`: New file — parallel dispatch + p2c
+- `include/ELMxx.h`: ~34 new setter/getter + 1 compute function
+- `src/ELMxx.cpp`: Implementations for all new C API functions
+- `include/elmxx_mod.F90`: Extended Fortran interface
+- `tests/unit/test_canopy_hydrology.cpp`: New file — analytical + data-driven
+- `src/CMakeLists.txt`: Add `CanopyHydrology.cpp`
+- `tests/unit/CMakeLists.txt`: Add `test_canopy_hydrology.cpp`
+
 ### Phase 4: Fortran Coupling into E3SM/ELM
 
 The `elmxx_mod.F90` interface and Fortran driver already exist from Phase 0.
