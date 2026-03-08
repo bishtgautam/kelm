@@ -42,3 +42,16 @@ target_link_libraries(test_surface_radiation
 )
 
 add_test(NAME SurfaceRadiationTests COMMAND test_surface_radiation)
+
+# Test executable for UrbanRadiation kernel
+add_executable(test_urban_radiation
+    test_urban_radiation.cpp
+)
+
+target_link_libraries(test_urban_radiation
+    elmxx
+    kokkoscore
+    gtest
+)
+
+add_test(NAME UrbanRadiationTests COMMAND test_urban_radiation)
