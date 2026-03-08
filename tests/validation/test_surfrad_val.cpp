@@ -3,6 +3,9 @@
 ///
 /// Reads inputs/outputs from elm_diagnostics.bin (2x1_brazil case) and compares
 /// ELMxx results against Fortran at rtol = 1e-12 (non-iterative linear kernel).
+///
+/// Layout note: DiagnosticReader stores 2D data row-major; Kokkos LayoutLeft
+/// views expect column-major. Convert via to_layout_left() / to_row_major().
 
 #include "DiagnosticReader.h"
 #include "ELMxx.h"
@@ -47,52 +50,59 @@ protected:
       ASSERT_EQ(ierr, ELMXX_SUCCESS);
     }
     // 2D column-level: albgrd, albgri, albsod, albsoi, albsnd_hst, albsni_hst
+    // Row-major → column-major conversion for LayoutLeft Kokkos views.
     {
       int n1, n2;
       auto full = get_2d(inputs, "albgrd", n1, n2);
       auto nat = extract_natural_columns_2d(full, n1, n2);
+      auto cm = to_layout_left(nat, numNatCol_, n2);
       int sz[2] = {numNatCol_, n2};
-      ELMxxSetAlbgrd(elm, nat.data(), sz, &ierr);
+      ELMxxSetAlbgrd(elm, cm.data(), sz, &ierr);
       ASSERT_EQ(ierr, ELMXX_SUCCESS);
     }
     {
       int n1, n2;
       auto full = get_2d(inputs, "albgri", n1, n2);
       auto nat = extract_natural_columns_2d(full, n1, n2);
+      auto cm = to_layout_left(nat, numNatCol_, n2);
       int sz[2] = {numNatCol_, n2};
-      ELMxxSetAlbgri(elm, nat.data(), sz, &ierr);
+      ELMxxSetAlbgri(elm, cm.data(), sz, &ierr);
       ASSERT_EQ(ierr, ELMXX_SUCCESS);
     }
     {
       int n1, n2;
       auto full = get_2d(inputs, "albsod", n1, n2);
       auto nat = extract_natural_columns_2d(full, n1, n2);
+      auto cm = to_layout_left(nat, numNatCol_, n2);
       int sz[2] = {numNatCol_, n2};
-      ELMxxSetAlbsod(elm, nat.data(), sz, &ierr);
+      ELMxxSetAlbsod(elm, cm.data(), sz, &ierr);
       ASSERT_EQ(ierr, ELMXX_SUCCESS);
     }
     {
       int n1, n2;
       auto full = get_2d(inputs, "albsoi", n1, n2);
       auto nat = extract_natural_columns_2d(full, n1, n2);
+      auto cm = to_layout_left(nat, numNatCol_, n2);
       int sz[2] = {numNatCol_, n2};
-      ELMxxSetAlbsoi(elm, nat.data(), sz, &ierr);
+      ELMxxSetAlbsoi(elm, cm.data(), sz, &ierr);
       ASSERT_EQ(ierr, ELMXX_SUCCESS);
     }
     {
       int n1, n2;
       auto full = get_2d(inputs, "albsnd_hst", n1, n2);
       auto nat = extract_natural_columns_2d(full, n1, n2);
+      auto cm = to_layout_left(nat, numNatCol_, n2);
       int sz[2] = {numNatCol_, n2};
-      ELMxxSetAlbsndHst(elm, nat.data(), sz, &ierr);
+      ELMxxSetAlbsndHst(elm, cm.data(), sz, &ierr);
       ASSERT_EQ(ierr, ELMXX_SUCCESS);
     }
     {
       int n1, n2;
       auto full = get_2d(inputs, "albsni_hst", n1, n2);
       auto nat = extract_natural_columns_2d(full, n1, n2);
+      auto cm = to_layout_left(nat, numNatCol_, n2);
       int sz[2] = {numNatCol_, n2};
-      ELMxxSetAlbsniHst(elm, nat.data(), sz, &ierr);
+      ELMxxSetAlbsniHst(elm, cm.data(), sz, &ierr);
       ASSERT_EQ(ierr, ELMXX_SUCCESS);
     }
     // SNICAR absorption: flx_absdv, flx_absdn, flx_absiv, flx_absin (32, 6)
@@ -100,32 +110,36 @@ protected:
       int n1, n2;
       auto full = get_2d(inputs, "flx_absdv", n1, n2);
       auto nat = extract_natural_columns_2d(full, n1, n2);
+      auto cm = to_layout_left(nat, numNatCol_, n2);
       int sz[2] = {numNatCol_, n2};
-      ELMxxSetFlxAbsdv(elm, nat.data(), sz, &ierr);
+      ELMxxSetFlxAbsdv(elm, cm.data(), sz, &ierr);
       ASSERT_EQ(ierr, ELMXX_SUCCESS);
     }
     {
       int n1, n2;
       auto full = get_2d(inputs, "flx_absdn", n1, n2);
       auto nat = extract_natural_columns_2d(full, n1, n2);
+      auto cm = to_layout_left(nat, numNatCol_, n2);
       int sz[2] = {numNatCol_, n2};
-      ELMxxSetFlxAbsdn(elm, nat.data(), sz, &ierr);
+      ELMxxSetFlxAbsdn(elm, cm.data(), sz, &ierr);
       ASSERT_EQ(ierr, ELMXX_SUCCESS);
     }
     {
       int n1, n2;
       auto full = get_2d(inputs, "flx_absiv", n1, n2);
       auto nat = extract_natural_columns_2d(full, n1, n2);
+      auto cm = to_layout_left(nat, numNatCol_, n2);
       int sz[2] = {numNatCol_, n2};
-      ELMxxSetFlxAbsiv(elm, nat.data(), sz, &ierr);
+      ELMxxSetFlxAbsiv(elm, cm.data(), sz, &ierr);
       ASSERT_EQ(ierr, ELMXX_SUCCESS);
     }
     {
       int n1, n2;
       auto full = get_2d(inputs, "flx_absin", n1, n2);
       auto nat = extract_natural_columns_2d(full, n1, n2);
+      auto cm = to_layout_left(nat, numNatCol_, n2);
       int sz[2] = {numNatCol_, n2};
-      ELMxxSetFlxAbsin(elm, nat.data(), sz, &ierr);
+      ELMxxSetFlxAbsin(elm, cm.data(), sz, &ierr);
       ASSERT_EQ(ierr, ELMXX_SUCCESS);
     }
 
@@ -142,76 +156,86 @@ protected:
       ASSERT_EQ(ierr, ELMXX_SUCCESS);
     }
     // 2D patch-level: forc_solad, forc_solai, albd, albi, fabd, fabi, ftdd, ftid, ftii
+    // Row-major → column-major conversion for LayoutLeft Kokkos views.
     {
       int n1, n2;
       auto full = get_2d(inputs, "forc_solad", n1, n2);
       auto nat = extract_natural_patches_2d(full, n1, n2);
+      auto cm = to_layout_left(nat, numNatPatch_, n2);
       int sz[2] = {numNatPatch_, n2};
-      ELMxxSetForcSolad(elm, nat.data(), sz, &ierr);
+      ELMxxSetForcSolad(elm, cm.data(), sz, &ierr);
       ASSERT_EQ(ierr, ELMXX_SUCCESS);
     }
     {
       int n1, n2;
       auto full = get_2d(inputs, "forc_solai", n1, n2);
       auto nat = extract_natural_patches_2d(full, n1, n2);
+      auto cm = to_layout_left(nat, numNatPatch_, n2);
       int sz[2] = {numNatPatch_, n2};
-      ELMxxSetForcSolai(elm, nat.data(), sz, &ierr);
+      ELMxxSetForcSolai(elm, cm.data(), sz, &ierr);
       ASSERT_EQ(ierr, ELMXX_SUCCESS);
     }
     {
       int n1, n2;
       auto full = get_2d(inputs, "albd", n1, n2);
       auto nat = extract_natural_patches_2d(full, n1, n2);
+      auto cm = to_layout_left(nat, numNatPatch_, n2);
       int sz[2] = {numNatPatch_, n2};
-      ELMxxSetAlbd(elm, nat.data(), sz, &ierr);
+      ELMxxSetAlbd(elm, cm.data(), sz, &ierr);
       ASSERT_EQ(ierr, ELMXX_SUCCESS);
     }
     {
       int n1, n2;
       auto full = get_2d(inputs, "albi", n1, n2);
       auto nat = extract_natural_patches_2d(full, n1, n2);
+      auto cm = to_layout_left(nat, numNatPatch_, n2);
       int sz[2] = {numNatPatch_, n2};
-      ELMxxSetAlbi(elm, nat.data(), sz, &ierr);
+      ELMxxSetAlbi(elm, cm.data(), sz, &ierr);
       ASSERT_EQ(ierr, ELMXX_SUCCESS);
     }
     {
       int n1, n2;
       auto full = get_2d(inputs, "fabd", n1, n2);
       auto nat = extract_natural_patches_2d(full, n1, n2);
+      auto cm = to_layout_left(nat, numNatPatch_, n2);
       int sz[2] = {numNatPatch_, n2};
-      ELMxxSetFabd(elm, nat.data(), sz, &ierr);
+      ELMxxSetFabd(elm, cm.data(), sz, &ierr);
       ASSERT_EQ(ierr, ELMXX_SUCCESS);
     }
     {
       int n1, n2;
       auto full = get_2d(inputs, "fabi", n1, n2);
       auto nat = extract_natural_patches_2d(full, n1, n2);
+      auto cm = to_layout_left(nat, numNatPatch_, n2);
       int sz[2] = {numNatPatch_, n2};
-      ELMxxSetFabi(elm, nat.data(), sz, &ierr);
+      ELMxxSetFabi(elm, cm.data(), sz, &ierr);
       ASSERT_EQ(ierr, ELMXX_SUCCESS);
     }
     {
       int n1, n2;
       auto full = get_2d(inputs, "ftdd", n1, n2);
       auto nat = extract_natural_patches_2d(full, n1, n2);
+      auto cm = to_layout_left(nat, numNatPatch_, n2);
       int sz[2] = {numNatPatch_, n2};
-      ELMxxSetFtdd(elm, nat.data(), sz, &ierr);
+      ELMxxSetFtdd(elm, cm.data(), sz, &ierr);
       ASSERT_EQ(ierr, ELMXX_SUCCESS);
     }
     {
       int n1, n2;
       auto full = get_2d(inputs, "ftid", n1, n2);
       auto nat = extract_natural_patches_2d(full, n1, n2);
+      auto cm = to_layout_left(nat, numNatPatch_, n2);
       int sz[2] = {numNatPatch_, n2};
-      ELMxxSetFtid(elm, nat.data(), sz, &ierr);
+      ELMxxSetFtid(elm, cm.data(), sz, &ierr);
       ASSERT_EQ(ierr, ELMXX_SUCCESS);
     }
     {
       int n1, n2;
       auto full = get_2d(inputs, "ftii", n1, n2);
       auto nat = extract_natural_patches_2d(full, n1, n2);
+      auto cm = to_layout_left(nat, numNatPatch_, n2);
       int sz[2] = {numNatPatch_, n2};
-      ELMxxSetFtii(elm, nat.data(), sz, &ierr);
+      ELMxxSetFtii(elm, cm.data(), sz, &ierr);
       ASSERT_EQ(ierr, ELMXX_SUCCESS);
     }
 
@@ -249,15 +273,17 @@ protected:
     check_patch_1d("fsds_nir_i", ELMxxGetFsdsNirI);
 
     // sabg_lyr is 2D (patches × NLEVSNO+1)
+    // GetView2D returns column-major; convert to row-major for comparison.
     {
       int n1, n2;
       auto full = get_2d(outputs, "sabg_lyr", n1, n2);
       if (!full.empty()) {
         auto expected = extract_natural_patches_2d(full, n1, n2);
-        std::vector<double> actual(numNatPatch_ * n2);
+        std::vector<double> actual_cm(numNatPatch_ * n2);
         int sz[2] = {numNatPatch_, n2};
-        ELMxxGetSabgLyr(elm, actual.data(), sz, &ierr);
+        ELMxxGetSabgLyr(elm, actual_cm.data(), sz, &ierr);
         ASSERT_EQ(ierr, ELMXX_SUCCESS);
+        auto actual = to_row_major(actual_cm, numNatPatch_, n2);
         expect_near_2d(actual.data(), expected, numNatPatch_, n2, RTOL,
                        "sabg_lyr");
       }
