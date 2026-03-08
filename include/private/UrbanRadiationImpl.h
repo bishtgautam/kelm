@@ -1,16 +1,16 @@
 /// @file UrbanRadiationImpl.h
-/// Per-landunit urban longwave radiation kernel.
+/// Per-landunit urban longwave and shortwave radiation kernels.
 ///
-/// Translates the iterative multi-reflection LW algorithm from
-/// ELMpy `_net_longwave()` / Fortran `UrbanRadiationMod.F90` into
+/// Translates the iterative multi-reflection LW algorithm and the SW
+/// dot-product from ELMpy / Fortran `UrbanRadiationMod.F90` into
 /// `KOKKOS_INLINE_FUNCTION`s that operate on a single landunit.
 ///
 /// Called from `ComputeUrbanRadiation()` in UrbanRadiation.cpp via
 /// `Kokkos::parallel_for` over all urban landunits.
 ///
 /// Reference: components/elm/src/biogeophys/UrbanRadiationMod.F90
-/// ELMpy:     elmpy/biogeophys/urban_radiation.py  (_net_longwave)
-/// URBANxx:   urbanxx/src/UrbanLongwaveRad.cpp
+/// ELMpy:     elmpy/biogeophys/urban_radiation.py
+/// URBANxx:   urbanxx/src/UrbanLongwaveRad.cpp, UrbanShortwaveRad.cpp
 
 #ifndef ELMXX_URBAN_RADIATION_IMPL_H
 #define ELMXX_URBAN_RADIATION_IMPL_H
@@ -266,6 +266,54 @@ void UrbanLongwaveLandunit(const int l, const UrbanData& urban) {
   urban.perviousRoad.upwardLongwave(l)   = lwup_perroad;
   urban.sunlitWall.upwardLongwave(l)     = lwup_sunwall;
   urban.shadedWall.upwardLongwave(l)     = lwup_shadewall;
+}
+
+// ── Per-surface SW helper ───────────────────────────────────────────────
+
+/// Compute absorbed shortwave for a single surface of a single landunit.
+///
+/// sabg = Σ_band (sabsDir[l,band]*solad[l,band] + sabsDif[l,band]*solai[l,band])
+/// fsa = fsa_u = sabg  (urban surfaces have no vegetation canopy)
+///
+/// @param l       Landunit index
+/// @param surf    Per-surface radiation data (has sabsDir, sabsDif, sabg, fsa, fsa_u)
+/// @param solad   Direct beam forcing (numLandunits, NUMRAD)
+/// @param solai   Diffuse forcing    (numLandunits, NUMRAD)
+KOKKOS_INLINE_FUNCTION
+void UrbanShortwaveSurface(
+    const int l,
+    const UrbanSurfaceRadData& surf,
+    const Array2DReal& solad,
+    const Array2DReal& solai) {
+
+  Real sabg = 0.0;
+  for (int ib = 0; ib < NUMRAD; ++ib) {
+    sabg += surf.sabsDir(l, ib) * solad(l, ib)
+          + surf.sabsDif(l, ib) * solai(l, ib);
+  }
+
+  surf.sabg(l)  = sabg;
+  surf.fsa(l)   = sabg;   // urban: no vegetation → fsa = sabg
+  surf.fsa_u(l) = sabg;   // urban-specific copy
+}
+
+// ── Per-landunit SW kernel ──────────────────────────────────────────────
+
+/// Compute absorbed shortwave for all 5 urban surfaces of one landunit.
+///
+/// Reads from UrbanData:
+///   forcSolad, forcSolai  (atmospheric forcing, per landunit × band)
+///   {roof,sunlitWall,shadedWall,imperviousRoad,perviousRoad}.{sabsDir,sabsDif}
+///
+/// Writes to UrbanData:
+///   {roof,sunlitWall,shadedWall,imperviousRoad,perviousRoad}.{sabg,fsa,fsa_u}
+KOKKOS_INLINE_FUNCTION
+void UrbanShortwaveLandunit(const int l, const UrbanData& urban) {
+  UrbanShortwaveSurface(l, urban.roof,           urban.forcSolad, urban.forcSolai);
+  UrbanShortwaveSurface(l, urban.sunlitWall,     urban.forcSolad, urban.forcSolai);
+  UrbanShortwaveSurface(l, urban.shadedWall,     urban.forcSolad, urban.forcSolai);
+  UrbanShortwaveSurface(l, urban.imperviousRoad, urban.forcSolad, urban.forcSolai);
+  UrbanShortwaveSurface(l, urban.perviousRoad,   urban.forcSolad, urban.forcSolai);
 }
 
 } // namespace ELMXX

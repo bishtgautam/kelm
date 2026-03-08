@@ -499,10 +499,10 @@ patches, providing 15 × 240 = 3600 patch-timestep validation points.
 | # | Subtask | Description |
 |--:|---------|-------------|
 | 1 | **UrbanData struct** ✅ | Define `UrbanData`, `UrbanSurfaceRadData`, `UrbanViewFactors` in `include/private/UrbanData.h`. Wire into `_p_ELMxx` with allocation in constructor. Extended `ELMxxCreate` C API with `numUrbanLandunits` parameter. |
-| 2 | **C API setters** ✅ | 32 setter functions in `ELMxx.h`/`ELMxx.cpp`/`elmxx_mod.F90`: canyon geometry (2), view factors (5), emissivities (4, Wall sets both sunlit+shaded), temperatures (5), forcing (3), SW absorption (10), snow fractions (3). |
-| 3 | **C API getters** ✅ | 25 getter functions (5 outputs × 5 surfaces) in `ELMxx.h`/`ELMxx.cpp`/`elmxx_mod.F90`: `NetLw`, `UpLw`, `Sabg`, `Fsa`, `FsaU` for each of Roof, SunWall, ShadeWall, ImpRoad, PerRoad. |
+| 2 | **C API setters** | ✅ |
+| 3 | **C API getters** | ✅ |
 | 4 | **LW kernel** | ✅ |
-| 5 | **SW computation** | Dot-product per surface per landunit in the same kernel: `sabg = Σ_band (sabs_dir*solad + sabs_dif*solai)`. |
+| 5 | **SW computation** | ✅ |
 | 6 | **UrbanRadiation.cpp + C API compute** | `Kokkos::parallel_for` over `numLandunits` calling the LW+SW kernels. `ELMxxComputeUrbanRadiation()` extern C wrapper. |
 | 7 | **Fortran interface update** | Add urban setter/getter/compute wrappers to `elmxx_mod.F90`. |
 | 8 | **GoogleTest — analytical** | `test_urban_radiation.cpp`: 2-3 analytical scenarios (single landunit, known geometry/emissivity, hand-calculated LW/SW). Test convergence behavior and energy conservation. |
