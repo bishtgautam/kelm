@@ -94,3 +94,16 @@ target_link_libraries(test_canopy_temperature
 )
 
 add_test(NAME CanopyTemperatureTests COMMAND test_canopy_temperature)
+
+# Test executable for MoninObukhov shared header
+add_executable(test_monin_obukhov
+    test_monin_obukhov.cpp
+)
+
+target_link_libraries(test_monin_obukhov
+    elmxx
+    kokkoscore
+    gtest
+)
+
+add_test(NAME MoninObukhovTests COMMAND test_monin_obukhov)
