@@ -570,6 +570,176 @@ void ELMxxSetUrbanFracSnoPerRoad(ELMxxType elm, const double *values,
 }
 
 /* ===================================================================
+ *  Getters — Urban landunit outputs
+ * =================================================================== */
+
+// --- Net longwave per surface ---
+
+void ELMxxGetUrbanNetLwRoof(ELMxxType elm, double *values, int length,
+                           ELMxxErrorCode *status) {
+  if (!ELMXX::ValidateInputsWithData(elm, values, status)) return;
+  ELMXX::GetView1D(elm->urban.roof.netLongwave, values, length, status);
+}
+
+void ELMxxGetUrbanNetLwSunWall(ELMxxType elm, double *values, int length,
+                              ELMxxErrorCode *status) {
+  if (!ELMXX::ValidateInputsWithData(elm, values, status)) return;
+  ELMXX::GetView1D(elm->urban.sunlitWall.netLongwave, values, length, status);
+}
+
+void ELMxxGetUrbanNetLwShadeWall(ELMxxType elm, double *values, int length,
+                                ELMxxErrorCode *status) {
+  if (!ELMXX::ValidateInputsWithData(elm, values, status)) return;
+  ELMXX::GetView1D(elm->urban.shadedWall.netLongwave, values, length, status);
+}
+
+void ELMxxGetUrbanNetLwImpRoad(ELMxxType elm, double *values, int length,
+                              ELMxxErrorCode *status) {
+  if (!ELMXX::ValidateInputsWithData(elm, values, status)) return;
+  ELMXX::GetView1D(elm->urban.imperviousRoad.netLongwave, values, length,
+                   status);
+}
+
+void ELMxxGetUrbanNetLwPerRoad(ELMxxType elm, double *values, int length,
+                              ELMxxErrorCode *status) {
+  if (!ELMXX::ValidateInputsWithData(elm, values, status)) return;
+  ELMXX::GetView1D(elm->urban.perviousRoad.netLongwave, values, length,
+                   status);
+}
+
+// --- Upward longwave per surface ---
+
+void ELMxxGetUrbanUpLwRoof(ELMxxType elm, double *values, int length,
+                          ELMxxErrorCode *status) {
+  if (!ELMXX::ValidateInputsWithData(elm, values, status)) return;
+  ELMXX::GetView1D(elm->urban.roof.upwardLongwave, values, length, status);
+}
+
+void ELMxxGetUrbanUpLwSunWall(ELMxxType elm, double *values, int length,
+                             ELMxxErrorCode *status) {
+  if (!ELMXX::ValidateInputsWithData(elm, values, status)) return;
+  ELMXX::GetView1D(elm->urban.sunlitWall.upwardLongwave, values, length,
+                   status);
+}
+
+void ELMxxGetUrbanUpLwShadeWall(ELMxxType elm, double *values, int length,
+                               ELMxxErrorCode *status) {
+  if (!ELMXX::ValidateInputsWithData(elm, values, status)) return;
+  ELMXX::GetView1D(elm->urban.shadedWall.upwardLongwave, values, length,
+                   status);
+}
+
+void ELMxxGetUrbanUpLwImpRoad(ELMxxType elm, double *values, int length,
+                             ELMxxErrorCode *status) {
+  if (!ELMXX::ValidateInputsWithData(elm, values, status)) return;
+  ELMXX::GetView1D(elm->urban.imperviousRoad.upwardLongwave, values, length,
+                   status);
+}
+
+void ELMxxGetUrbanUpLwPerRoad(ELMxxType elm, double *values, int length,
+                             ELMxxErrorCode *status) {
+  if (!ELMXX::ValidateInputsWithData(elm, values, status)) return;
+  ELMXX::GetView1D(elm->urban.perviousRoad.upwardLongwave, values, length,
+                   status);
+}
+
+// --- Absorbed shortwave per surface ---
+
+void ELMxxGetUrbanSabgRoof(ELMxxType elm, double *values, int length,
+                          ELMxxErrorCode *status) {
+  if (!ELMXX::ValidateInputsWithData(elm, values, status)) return;
+  ELMXX::GetView1D(elm->urban.roof.sabg, values, length, status);
+}
+
+void ELMxxGetUrbanSabgSunWall(ELMxxType elm, double *values, int length,
+                             ELMxxErrorCode *status) {
+  if (!ELMXX::ValidateInputsWithData(elm, values, status)) return;
+  ELMXX::GetView1D(elm->urban.sunlitWall.sabg, values, length, status);
+}
+
+void ELMxxGetUrbanSabgShadeWall(ELMxxType elm, double *values, int length,
+                               ELMxxErrorCode *status) {
+  if (!ELMXX::ValidateInputsWithData(elm, values, status)) return;
+  ELMXX::GetView1D(elm->urban.shadedWall.sabg, values, length, status);
+}
+
+void ELMxxGetUrbanSabgImpRoad(ELMxxType elm, double *values, int length,
+                             ELMxxErrorCode *status) {
+  if (!ELMXX::ValidateInputsWithData(elm, values, status)) return;
+  ELMXX::GetView1D(elm->urban.imperviousRoad.sabg, values, length, status);
+}
+
+void ELMxxGetUrbanSabgPerRoad(ELMxxType elm, double *values, int length,
+                             ELMxxErrorCode *status) {
+  if (!ELMXX::ValidateInputsWithData(elm, values, status)) return;
+  ELMXX::GetView1D(elm->urban.perviousRoad.sabg, values, length, status);
+}
+
+// --- Total absorbed solar per surface ---
+
+void ELMxxGetUrbanFsaRoof(ELMxxType elm, double *values, int length,
+                         ELMxxErrorCode *status) {
+  if (!ELMXX::ValidateInputsWithData(elm, values, status)) return;
+  ELMXX::GetView1D(elm->urban.roof.fsa, values, length, status);
+}
+
+void ELMxxGetUrbanFsaSunWall(ELMxxType elm, double *values, int length,
+                            ELMxxErrorCode *status) {
+  if (!ELMXX::ValidateInputsWithData(elm, values, status)) return;
+  ELMXX::GetView1D(elm->urban.sunlitWall.fsa, values, length, status);
+}
+
+void ELMxxGetUrbanFsaShadeWall(ELMxxType elm, double *values, int length,
+                              ELMxxErrorCode *status) {
+  if (!ELMXX::ValidateInputsWithData(elm, values, status)) return;
+  ELMXX::GetView1D(elm->urban.shadedWall.fsa, values, length, status);
+}
+
+void ELMxxGetUrbanFsaImpRoad(ELMxxType elm, double *values, int length,
+                            ELMxxErrorCode *status) {
+  if (!ELMXX::ValidateInputsWithData(elm, values, status)) return;
+  ELMXX::GetView1D(elm->urban.imperviousRoad.fsa, values, length, status);
+}
+
+void ELMxxGetUrbanFsaPerRoad(ELMxxType elm, double *values, int length,
+                            ELMxxErrorCode *status) {
+  if (!ELMXX::ValidateInputsWithData(elm, values, status)) return;
+  ELMXX::GetView1D(elm->urban.perviousRoad.fsa, values, length, status);
+}
+
+// --- Urban-specific absorbed solar per surface ---
+
+void ELMxxGetUrbanFsaURoof(ELMxxType elm, double *values, int length,
+                          ELMxxErrorCode *status) {
+  if (!ELMXX::ValidateInputsWithData(elm, values, status)) return;
+  ELMXX::GetView1D(elm->urban.roof.fsa_u, values, length, status);
+}
+
+void ELMxxGetUrbanFsaUSunWall(ELMxxType elm, double *values, int length,
+                             ELMxxErrorCode *status) {
+  if (!ELMXX::ValidateInputsWithData(elm, values, status)) return;
+  ELMXX::GetView1D(elm->urban.sunlitWall.fsa_u, values, length, status);
+}
+
+void ELMxxGetUrbanFsaUShadeWall(ELMxxType elm, double *values, int length,
+                               ELMxxErrorCode *status) {
+  if (!ELMXX::ValidateInputsWithData(elm, values, status)) return;
+  ELMXX::GetView1D(elm->urban.shadedWall.fsa_u, values, length, status);
+}
+
+void ELMxxGetUrbanFsaUImpRoad(ELMxxType elm, double *values, int length,
+                             ELMxxErrorCode *status) {
+  if (!ELMXX::ValidateInputsWithData(elm, values, status)) return;
+  ELMXX::GetView1D(elm->urban.imperviousRoad.fsa_u, values, length, status);
+}
+
+void ELMxxGetUrbanFsaUPerRoad(ELMxxType elm, double *values, int length,
+                             ELMxxErrorCode *status) {
+  if (!ELMXX::ValidateInputsWithData(elm, values, status)) return;
+  ELMXX::GetView1D(elm->urban.perviousRoad.fsa_u, values, length, status);
+}
+
+/* ===================================================================
  *  Physics — SurfaceRadiation
  * =================================================================== */
 

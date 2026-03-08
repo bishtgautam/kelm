@@ -625,6 +625,233 @@ module elmxx_mod
       integer(c_int)     :: status
     end subroutine ELMxxSetUrbanSabsDifPerRoad_C
 
+    ! --- Urban landunit getters (1-D real) ---
+
+    subroutine ELMxxGetUrbanNetLwRoof_C(elm, values, length, status) &
+        bind(C, name="ELMxxGetUrbanNetLwRoof")
+      import :: c_ptr, c_int
+      type(c_ptr), value    :: elm
+      type(c_ptr), value    :: values
+      integer(c_int), value :: length
+      integer(c_int)        :: status
+    end subroutine ELMxxGetUrbanNetLwRoof_C
+
+    subroutine ELMxxGetUrbanNetLwSunWall_C(elm, values, length, status) &
+        bind(C, name="ELMxxGetUrbanNetLwSunWall")
+      import :: c_ptr, c_int
+      type(c_ptr), value    :: elm
+      type(c_ptr), value    :: values
+      integer(c_int), value :: length
+      integer(c_int)        :: status
+    end subroutine ELMxxGetUrbanNetLwSunWall_C
+
+    subroutine ELMxxGetUrbanNetLwShadeWall_C(elm, values, length, status) &
+        bind(C, name="ELMxxGetUrbanNetLwShadeWall")
+      import :: c_ptr, c_int
+      type(c_ptr), value    :: elm
+      type(c_ptr), value    :: values
+      integer(c_int), value :: length
+      integer(c_int)        :: status
+    end subroutine ELMxxGetUrbanNetLwShadeWall_C
+
+    subroutine ELMxxGetUrbanNetLwImpRoad_C(elm, values, length, status) &
+        bind(C, name="ELMxxGetUrbanNetLwImpRoad")
+      import :: c_ptr, c_int
+      type(c_ptr), value    :: elm
+      type(c_ptr), value    :: values
+      integer(c_int), value :: length
+      integer(c_int)        :: status
+    end subroutine ELMxxGetUrbanNetLwImpRoad_C
+
+    subroutine ELMxxGetUrbanNetLwPerRoad_C(elm, values, length, status) &
+        bind(C, name="ELMxxGetUrbanNetLwPerRoad")
+      import :: c_ptr, c_int
+      type(c_ptr), value    :: elm
+      type(c_ptr), value    :: values
+      integer(c_int), value :: length
+      integer(c_int)        :: status
+    end subroutine ELMxxGetUrbanNetLwPerRoad_C
+
+    subroutine ELMxxGetUrbanUpLwRoof_C(elm, values, length, status) &
+        bind(C, name="ELMxxGetUrbanUpLwRoof")
+      import :: c_ptr, c_int
+      type(c_ptr), value    :: elm
+      type(c_ptr), value    :: values
+      integer(c_int), value :: length
+      integer(c_int)        :: status
+    end subroutine ELMxxGetUrbanUpLwRoof_C
+
+    subroutine ELMxxGetUrbanUpLwSunWall_C(elm, values, length, status) &
+        bind(C, name="ELMxxGetUrbanUpLwSunWall")
+      import :: c_ptr, c_int
+      type(c_ptr), value    :: elm
+      type(c_ptr), value    :: values
+      integer(c_int), value :: length
+      integer(c_int)        :: status
+    end subroutine ELMxxGetUrbanUpLwSunWall_C
+
+    subroutine ELMxxGetUrbanUpLwShadeWall_C(elm, values, length, status) &
+        bind(C, name="ELMxxGetUrbanUpLwShadeWall")
+      import :: c_ptr, c_int
+      type(c_ptr), value    :: elm
+      type(c_ptr), value    :: values
+      integer(c_int), value :: length
+      integer(c_int)        :: status
+    end subroutine ELMxxGetUrbanUpLwShadeWall_C
+
+    subroutine ELMxxGetUrbanUpLwImpRoad_C(elm, values, length, status) &
+        bind(C, name="ELMxxGetUrbanUpLwImpRoad")
+      import :: c_ptr, c_int
+      type(c_ptr), value    :: elm
+      type(c_ptr), value    :: values
+      integer(c_int), value :: length
+      integer(c_int)        :: status
+    end subroutine ELMxxGetUrbanUpLwImpRoad_C
+
+    subroutine ELMxxGetUrbanUpLwPerRoad_C(elm, values, length, status) &
+        bind(C, name="ELMxxGetUrbanUpLwPerRoad")
+      import :: c_ptr, c_int
+      type(c_ptr), value    :: elm
+      type(c_ptr), value    :: values
+      integer(c_int), value :: length
+      integer(c_int)        :: status
+    end subroutine ELMxxGetUrbanUpLwPerRoad_C
+
+    subroutine ELMxxGetUrbanSabgRoof_C(elm, values, length, status) &
+        bind(C, name="ELMxxGetUrbanSabgRoof")
+      import :: c_ptr, c_int
+      type(c_ptr), value    :: elm
+      type(c_ptr), value    :: values
+      integer(c_int), value :: length
+      integer(c_int)        :: status
+    end subroutine ELMxxGetUrbanSabgRoof_C
+
+    subroutine ELMxxGetUrbanSabgSunWall_C(elm, values, length, status) &
+        bind(C, name="ELMxxGetUrbanSabgSunWall")
+      import :: c_ptr, c_int
+      type(c_ptr), value    :: elm
+      type(c_ptr), value    :: values
+      integer(c_int), value :: length
+      integer(c_int)        :: status
+    end subroutine ELMxxGetUrbanSabgSunWall_C
+
+    subroutine ELMxxGetUrbanSabgShadeWall_C(elm, values, length, status) &
+        bind(C, name="ELMxxGetUrbanSabgShadeWall")
+      import :: c_ptr, c_int
+      type(c_ptr), value    :: elm
+      type(c_ptr), value    :: values
+      integer(c_int), value :: length
+      integer(c_int)        :: status
+    end subroutine ELMxxGetUrbanSabgShadeWall_C
+
+    subroutine ELMxxGetUrbanSabgImpRoad_C(elm, values, length, status) &
+        bind(C, name="ELMxxGetUrbanSabgImpRoad")
+      import :: c_ptr, c_int
+      type(c_ptr), value    :: elm
+      type(c_ptr), value    :: values
+      integer(c_int), value :: length
+      integer(c_int)        :: status
+    end subroutine ELMxxGetUrbanSabgImpRoad_C
+
+    subroutine ELMxxGetUrbanSabgPerRoad_C(elm, values, length, status) &
+        bind(C, name="ELMxxGetUrbanSabgPerRoad")
+      import :: c_ptr, c_int
+      type(c_ptr), value    :: elm
+      type(c_ptr), value    :: values
+      integer(c_int), value :: length
+      integer(c_int)        :: status
+    end subroutine ELMxxGetUrbanSabgPerRoad_C
+
+    subroutine ELMxxGetUrbanFsaRoof_C(elm, values, length, status) &
+        bind(C, name="ELMxxGetUrbanFsaRoof")
+      import :: c_ptr, c_int
+      type(c_ptr), value    :: elm
+      type(c_ptr), value    :: values
+      integer(c_int), value :: length
+      integer(c_int)        :: status
+    end subroutine ELMxxGetUrbanFsaRoof_C
+
+    subroutine ELMxxGetUrbanFsaSunWall_C(elm, values, length, status) &
+        bind(C, name="ELMxxGetUrbanFsaSunWall")
+      import :: c_ptr, c_int
+      type(c_ptr), value    :: elm
+      type(c_ptr), value    :: values
+      integer(c_int), value :: length
+      integer(c_int)        :: status
+    end subroutine ELMxxGetUrbanFsaSunWall_C
+
+    subroutine ELMxxGetUrbanFsaShadeWall_C(elm, values, length, status) &
+        bind(C, name="ELMxxGetUrbanFsaShadeWall")
+      import :: c_ptr, c_int
+      type(c_ptr), value    :: elm
+      type(c_ptr), value    :: values
+      integer(c_int), value :: length
+      integer(c_int)        :: status
+    end subroutine ELMxxGetUrbanFsaShadeWall_C
+
+    subroutine ELMxxGetUrbanFsaImpRoad_C(elm, values, length, status) &
+        bind(C, name="ELMxxGetUrbanFsaImpRoad")
+      import :: c_ptr, c_int
+      type(c_ptr), value    :: elm
+      type(c_ptr), value    :: values
+      integer(c_int), value :: length
+      integer(c_int)        :: status
+    end subroutine ELMxxGetUrbanFsaImpRoad_C
+
+    subroutine ELMxxGetUrbanFsaPerRoad_C(elm, values, length, status) &
+        bind(C, name="ELMxxGetUrbanFsaPerRoad")
+      import :: c_ptr, c_int
+      type(c_ptr), value    :: elm
+      type(c_ptr), value    :: values
+      integer(c_int), value :: length
+      integer(c_int)        :: status
+    end subroutine ELMxxGetUrbanFsaPerRoad_C
+
+    subroutine ELMxxGetUrbanFsaURoof_C(elm, values, length, status) &
+        bind(C, name="ELMxxGetUrbanFsaURoof")
+      import :: c_ptr, c_int
+      type(c_ptr), value    :: elm
+      type(c_ptr), value    :: values
+      integer(c_int), value :: length
+      integer(c_int)        :: status
+    end subroutine ELMxxGetUrbanFsaURoof_C
+
+    subroutine ELMxxGetUrbanFsaUSunWall_C(elm, values, length, status) &
+        bind(C, name="ELMxxGetUrbanFsaUSunWall")
+      import :: c_ptr, c_int
+      type(c_ptr), value    :: elm
+      type(c_ptr), value    :: values
+      integer(c_int), value :: length
+      integer(c_int)        :: status
+    end subroutine ELMxxGetUrbanFsaUSunWall_C
+
+    subroutine ELMxxGetUrbanFsaUShadeWall_C(elm, values, length, status) &
+        bind(C, name="ELMxxGetUrbanFsaUShadeWall")
+      import :: c_ptr, c_int
+      type(c_ptr), value    :: elm
+      type(c_ptr), value    :: values
+      integer(c_int), value :: length
+      integer(c_int)        :: status
+    end subroutine ELMxxGetUrbanFsaUShadeWall_C
+
+    subroutine ELMxxGetUrbanFsaUImpRoad_C(elm, values, length, status) &
+        bind(C, name="ELMxxGetUrbanFsaUImpRoad")
+      import :: c_ptr, c_int
+      type(c_ptr), value    :: elm
+      type(c_ptr), value    :: values
+      integer(c_int), value :: length
+      integer(c_int)        :: status
+    end subroutine ELMxxGetUrbanFsaUImpRoad_C
+
+    subroutine ELMxxGetUrbanFsaUPerRoad_C(elm, values, length, status) &
+        bind(C, name="ELMxxGetUrbanFsaUPerRoad")
+      import :: c_ptr, c_int
+      type(c_ptr), value    :: elm
+      type(c_ptr), value    :: values
+      integer(c_int), value :: length
+      integer(c_int)        :: status
+    end subroutine ELMxxGetUrbanFsaUPerRoad_C
+
   end interface
 
   ! ----------------------------------------------------------------
@@ -1168,5 +1395,207 @@ contains
     integer(c_int), intent(out) :: status
     call ELMxxSetUrbanSabsDifPerRoad_C(elm%ptr, c_loc(values), sz, status)
   end subroutine ELMxxSetUrbanSabsDifPerRoad
+
+  ! --- Urban landunit getters (1-D real) ---
+
+  subroutine ELMxxGetUrbanNetLwRoof(elm, values, length, status)
+    type(ELMxxType), intent(in) :: elm
+    real(c_double), target, intent(inout) :: values(*)
+    integer(c_int), intent(in) :: length
+    integer(c_int), intent(out) :: status
+    call ELMxxGetUrbanNetLwRoof_C(elm%ptr, c_loc(values), length, status)
+  end subroutine ELMxxGetUrbanNetLwRoof
+
+  subroutine ELMxxGetUrbanNetLwSunWall(elm, values, length, status)
+    type(ELMxxType), intent(in) :: elm
+    real(c_double), target, intent(inout) :: values(*)
+    integer(c_int), intent(in) :: length
+    integer(c_int), intent(out) :: status
+    call ELMxxGetUrbanNetLwSunWall_C(elm%ptr, c_loc(values), length, status)
+  end subroutine ELMxxGetUrbanNetLwSunWall
+
+  subroutine ELMxxGetUrbanNetLwShadeWall(elm, values, length, status)
+    type(ELMxxType), intent(in) :: elm
+    real(c_double), target, intent(inout) :: values(*)
+    integer(c_int), intent(in) :: length
+    integer(c_int), intent(out) :: status
+    call ELMxxGetUrbanNetLwShadeWall_C(elm%ptr, c_loc(values), length, status)
+  end subroutine ELMxxGetUrbanNetLwShadeWall
+
+  subroutine ELMxxGetUrbanNetLwImpRoad(elm, values, length, status)
+    type(ELMxxType), intent(in) :: elm
+    real(c_double), target, intent(inout) :: values(*)
+    integer(c_int), intent(in) :: length
+    integer(c_int), intent(out) :: status
+    call ELMxxGetUrbanNetLwImpRoad_C(elm%ptr, c_loc(values), length, status)
+  end subroutine ELMxxGetUrbanNetLwImpRoad
+
+  subroutine ELMxxGetUrbanNetLwPerRoad(elm, values, length, status)
+    type(ELMxxType), intent(in) :: elm
+    real(c_double), target, intent(inout) :: values(*)
+    integer(c_int), intent(in) :: length
+    integer(c_int), intent(out) :: status
+    call ELMxxGetUrbanNetLwPerRoad_C(elm%ptr, c_loc(values), length, status)
+  end subroutine ELMxxGetUrbanNetLwPerRoad
+
+  subroutine ELMxxGetUrbanUpLwRoof(elm, values, length, status)
+    type(ELMxxType), intent(in) :: elm
+    real(c_double), target, intent(inout) :: values(*)
+    integer(c_int), intent(in) :: length
+    integer(c_int), intent(out) :: status
+    call ELMxxGetUrbanUpLwRoof_C(elm%ptr, c_loc(values), length, status)
+  end subroutine ELMxxGetUrbanUpLwRoof
+
+  subroutine ELMxxGetUrbanUpLwSunWall(elm, values, length, status)
+    type(ELMxxType), intent(in) :: elm
+    real(c_double), target, intent(inout) :: values(*)
+    integer(c_int), intent(in) :: length
+    integer(c_int), intent(out) :: status
+    call ELMxxGetUrbanUpLwSunWall_C(elm%ptr, c_loc(values), length, status)
+  end subroutine ELMxxGetUrbanUpLwSunWall
+
+  subroutine ELMxxGetUrbanUpLwShadeWall(elm, values, length, status)
+    type(ELMxxType), intent(in) :: elm
+    real(c_double), target, intent(inout) :: values(*)
+    integer(c_int), intent(in) :: length
+    integer(c_int), intent(out) :: status
+    call ELMxxGetUrbanUpLwShadeWall_C(elm%ptr, c_loc(values), length, status)
+  end subroutine ELMxxGetUrbanUpLwShadeWall
+
+  subroutine ELMxxGetUrbanUpLwImpRoad(elm, values, length, status)
+    type(ELMxxType), intent(in) :: elm
+    real(c_double), target, intent(inout) :: values(*)
+    integer(c_int), intent(in) :: length
+    integer(c_int), intent(out) :: status
+    call ELMxxGetUrbanUpLwImpRoad_C(elm%ptr, c_loc(values), length, status)
+  end subroutine ELMxxGetUrbanUpLwImpRoad
+
+  subroutine ELMxxGetUrbanUpLwPerRoad(elm, values, length, status)
+    type(ELMxxType), intent(in) :: elm
+    real(c_double), target, intent(inout) :: values(*)
+    integer(c_int), intent(in) :: length
+    integer(c_int), intent(out) :: status
+    call ELMxxGetUrbanUpLwPerRoad_C(elm%ptr, c_loc(values), length, status)
+  end subroutine ELMxxGetUrbanUpLwPerRoad
+
+  subroutine ELMxxGetUrbanSabgRoof(elm, values, length, status)
+    type(ELMxxType), intent(in) :: elm
+    real(c_double), target, intent(inout) :: values(*)
+    integer(c_int), intent(in) :: length
+    integer(c_int), intent(out) :: status
+    call ELMxxGetUrbanSabgRoof_C(elm%ptr, c_loc(values), length, status)
+  end subroutine ELMxxGetUrbanSabgRoof
+
+  subroutine ELMxxGetUrbanSabgSunWall(elm, values, length, status)
+    type(ELMxxType), intent(in) :: elm
+    real(c_double), target, intent(inout) :: values(*)
+    integer(c_int), intent(in) :: length
+    integer(c_int), intent(out) :: status
+    call ELMxxGetUrbanSabgSunWall_C(elm%ptr, c_loc(values), length, status)
+  end subroutine ELMxxGetUrbanSabgSunWall
+
+  subroutine ELMxxGetUrbanSabgShadeWall(elm, values, length, status)
+    type(ELMxxType), intent(in) :: elm
+    real(c_double), target, intent(inout) :: values(*)
+    integer(c_int), intent(in) :: length
+    integer(c_int), intent(out) :: status
+    call ELMxxGetUrbanSabgShadeWall_C(elm%ptr, c_loc(values), length, status)
+  end subroutine ELMxxGetUrbanSabgShadeWall
+
+  subroutine ELMxxGetUrbanSabgImpRoad(elm, values, length, status)
+    type(ELMxxType), intent(in) :: elm
+    real(c_double), target, intent(inout) :: values(*)
+    integer(c_int), intent(in) :: length
+    integer(c_int), intent(out) :: status
+    call ELMxxGetUrbanSabgImpRoad_C(elm%ptr, c_loc(values), length, status)
+  end subroutine ELMxxGetUrbanSabgImpRoad
+
+  subroutine ELMxxGetUrbanSabgPerRoad(elm, values, length, status)
+    type(ELMxxType), intent(in) :: elm
+    real(c_double), target, intent(inout) :: values(*)
+    integer(c_int), intent(in) :: length
+    integer(c_int), intent(out) :: status
+    call ELMxxGetUrbanSabgPerRoad_C(elm%ptr, c_loc(values), length, status)
+  end subroutine ELMxxGetUrbanSabgPerRoad
+
+  subroutine ELMxxGetUrbanFsaRoof(elm, values, length, status)
+    type(ELMxxType), intent(in) :: elm
+    real(c_double), target, intent(inout) :: values(*)
+    integer(c_int), intent(in) :: length
+    integer(c_int), intent(out) :: status
+    call ELMxxGetUrbanFsaRoof_C(elm%ptr, c_loc(values), length, status)
+  end subroutine ELMxxGetUrbanFsaRoof
+
+  subroutine ELMxxGetUrbanFsaSunWall(elm, values, length, status)
+    type(ELMxxType), intent(in) :: elm
+    real(c_double), target, intent(inout) :: values(*)
+    integer(c_int), intent(in) :: length
+    integer(c_int), intent(out) :: status
+    call ELMxxGetUrbanFsaSunWall_C(elm%ptr, c_loc(values), length, status)
+  end subroutine ELMxxGetUrbanFsaSunWall
+
+  subroutine ELMxxGetUrbanFsaShadeWall(elm, values, length, status)
+    type(ELMxxType), intent(in) :: elm
+    real(c_double), target, intent(inout) :: values(*)
+    integer(c_int), intent(in) :: length
+    integer(c_int), intent(out) :: status
+    call ELMxxGetUrbanFsaShadeWall_C(elm%ptr, c_loc(values), length, status)
+  end subroutine ELMxxGetUrbanFsaShadeWall
+
+  subroutine ELMxxGetUrbanFsaImpRoad(elm, values, length, status)
+    type(ELMxxType), intent(in) :: elm
+    real(c_double), target, intent(inout) :: values(*)
+    integer(c_int), intent(in) :: length
+    integer(c_int), intent(out) :: status
+    call ELMxxGetUrbanFsaImpRoad_C(elm%ptr, c_loc(values), length, status)
+  end subroutine ELMxxGetUrbanFsaImpRoad
+
+  subroutine ELMxxGetUrbanFsaPerRoad(elm, values, length, status)
+    type(ELMxxType), intent(in) :: elm
+    real(c_double), target, intent(inout) :: values(*)
+    integer(c_int), intent(in) :: length
+    integer(c_int), intent(out) :: status
+    call ELMxxGetUrbanFsaPerRoad_C(elm%ptr, c_loc(values), length, status)
+  end subroutine ELMxxGetUrbanFsaPerRoad
+
+  subroutine ELMxxGetUrbanFsaURoof(elm, values, length, status)
+    type(ELMxxType), intent(in) :: elm
+    real(c_double), target, intent(inout) :: values(*)
+    integer(c_int), intent(in) :: length
+    integer(c_int), intent(out) :: status
+    call ELMxxGetUrbanFsaURoof_C(elm%ptr, c_loc(values), length, status)
+  end subroutine ELMxxGetUrbanFsaURoof
+
+  subroutine ELMxxGetUrbanFsaUSunWall(elm, values, length, status)
+    type(ELMxxType), intent(in) :: elm
+    real(c_double), target, intent(inout) :: values(*)
+    integer(c_int), intent(in) :: length
+    integer(c_int), intent(out) :: status
+    call ELMxxGetUrbanFsaUSunWall_C(elm%ptr, c_loc(values), length, status)
+  end subroutine ELMxxGetUrbanFsaUSunWall
+
+  subroutine ELMxxGetUrbanFsaUShadeWall(elm, values, length, status)
+    type(ELMxxType), intent(in) :: elm
+    real(c_double), target, intent(inout) :: values(*)
+    integer(c_int), intent(in) :: length
+    integer(c_int), intent(out) :: status
+    call ELMxxGetUrbanFsaUShadeWall_C(elm%ptr, c_loc(values), length, status)
+  end subroutine ELMxxGetUrbanFsaUShadeWall
+
+  subroutine ELMxxGetUrbanFsaUImpRoad(elm, values, length, status)
+    type(ELMxxType), intent(in) :: elm
+    real(c_double), target, intent(inout) :: values(*)
+    integer(c_int), intent(in) :: length
+    integer(c_int), intent(out) :: status
+    call ELMxxGetUrbanFsaUImpRoad_C(elm%ptr, c_loc(values), length, status)
+  end subroutine ELMxxGetUrbanFsaUImpRoad
+
+  subroutine ELMxxGetUrbanFsaUPerRoad(elm, values, length, status)
+    type(ELMxxType), intent(in) :: elm
+    real(c_double), target, intent(inout) :: values(*)
+    integer(c_int), intent(in) :: length
+    integer(c_int), intent(out) :: status
+    call ELMxxGetUrbanFsaUPerRoad_C(elm%ptr, c_loc(values), length, status)
+  end subroutine ELMxxGetUrbanFsaUPerRoad
 
 end module elmxx_mod

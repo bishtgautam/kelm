@@ -474,6 +474,129 @@ ELMXX_EXTERN void ELMxxSetUrbanFracSnoPerRoad(ELMxxType elm,
                                               ELMxxErrorCode *status);
 
 /* ===================================================================
+ *  Getters — Urban landunit outputs
+ *
+ *  All urban getters use numUrbanLandunits as the leading dimension.
+ *  1-D getters: ELMxxGetUrban<Field>(elm, values, length, &status)
+ *     values = double* buffer of length numUrbanLandunits
+ * =================================================================== */
+
+// --- Net longwave per surface ---
+
+/// Get roof net longwave [W/m²] (L,).
+ELMXX_EXTERN void ELMxxGetUrbanNetLwRoof(ELMxxType elm, double *values,
+                                         int length, ELMxxErrorCode *status);
+
+/// Get sunlit wall net longwave [W/m²] (L,).
+ELMXX_EXTERN void ELMxxGetUrbanNetLwSunWall(ELMxxType elm, double *values,
+                                            int length, ELMxxErrorCode *status);
+
+/// Get shaded wall net longwave [W/m²] (L,).
+ELMXX_EXTERN void ELMxxGetUrbanNetLwShadeWall(ELMxxType elm, double *values,
+                                              int length,
+                                              ELMxxErrorCode *status);
+
+/// Get impervious road net longwave [W/m²] (L,).
+ELMXX_EXTERN void ELMxxGetUrbanNetLwImpRoad(ELMxxType elm, double *values,
+                                            int length, ELMxxErrorCode *status);
+
+/// Get pervious road net longwave [W/m²] (L,).
+ELMXX_EXTERN void ELMxxGetUrbanNetLwPerRoad(ELMxxType elm, double *values,
+                                            int length, ELMxxErrorCode *status);
+
+// --- Upward longwave per surface ---
+
+/// Get roof upward longwave [W/m²] (L,).
+ELMXX_EXTERN void ELMxxGetUrbanUpLwRoof(ELMxxType elm, double *values,
+                                        int length, ELMxxErrorCode *status);
+
+/// Get sunlit wall upward longwave [W/m²] (L,).
+ELMXX_EXTERN void ELMxxGetUrbanUpLwSunWall(ELMxxType elm, double *values,
+                                           int length, ELMxxErrorCode *status);
+
+/// Get shaded wall upward longwave [W/m²] (L,).
+ELMXX_EXTERN void ELMxxGetUrbanUpLwShadeWall(ELMxxType elm, double *values,
+                                             int length,
+                                             ELMxxErrorCode *status);
+
+/// Get impervious road upward longwave [W/m²] (L,).
+ELMXX_EXTERN void ELMxxGetUrbanUpLwImpRoad(ELMxxType elm, double *values,
+                                           int length, ELMxxErrorCode *status);
+
+/// Get pervious road upward longwave [W/m²] (L,).
+ELMXX_EXTERN void ELMxxGetUrbanUpLwPerRoad(ELMxxType elm, double *values,
+                                           int length, ELMxxErrorCode *status);
+
+// --- Absorbed shortwave per surface ---
+
+/// Get roof absorbed shortwave [W/m²] (L,).
+ELMXX_EXTERN void ELMxxGetUrbanSabgRoof(ELMxxType elm, double *values,
+                                        int length, ELMxxErrorCode *status);
+
+/// Get sunlit wall absorbed shortwave [W/m²] (L,).
+ELMXX_EXTERN void ELMxxGetUrbanSabgSunWall(ELMxxType elm, double *values,
+                                           int length, ELMxxErrorCode *status);
+
+/// Get shaded wall absorbed shortwave [W/m²] (L,).
+ELMXX_EXTERN void ELMxxGetUrbanSabgShadeWall(ELMxxType elm, double *values,
+                                             int length,
+                                             ELMxxErrorCode *status);
+
+/// Get impervious road absorbed shortwave [W/m²] (L,).
+ELMXX_EXTERN void ELMxxGetUrbanSabgImpRoad(ELMxxType elm, double *values,
+                                           int length, ELMxxErrorCode *status);
+
+/// Get pervious road absorbed shortwave [W/m²] (L,).
+ELMXX_EXTERN void ELMxxGetUrbanSabgPerRoad(ELMxxType elm, double *values,
+                                           int length, ELMxxErrorCode *status);
+
+// --- Total absorbed solar per surface ---
+
+/// Get roof total absorbed solar [W/m²] (L,).
+ELMXX_EXTERN void ELMxxGetUrbanFsaRoof(ELMxxType elm, double *values,
+                                       int length, ELMxxErrorCode *status);
+
+/// Get sunlit wall total absorbed solar [W/m²] (L,).
+ELMXX_EXTERN void ELMxxGetUrbanFsaSunWall(ELMxxType elm, double *values,
+                                          int length, ELMxxErrorCode *status);
+
+/// Get shaded wall total absorbed solar [W/m²] (L,).
+ELMXX_EXTERN void ELMxxGetUrbanFsaShadeWall(ELMxxType elm, double *values,
+                                            int length,
+                                            ELMxxErrorCode *status);
+
+/// Get impervious road total absorbed solar [W/m²] (L,).
+ELMXX_EXTERN void ELMxxGetUrbanFsaImpRoad(ELMxxType elm, double *values,
+                                          int length, ELMxxErrorCode *status);
+
+/// Get pervious road total absorbed solar [W/m²] (L,).
+ELMXX_EXTERN void ELMxxGetUrbanFsaPerRoad(ELMxxType elm, double *values,
+                                          int length, ELMxxErrorCode *status);
+
+// --- Urban-specific absorbed solar per surface ---
+
+/// Get roof urban-specific absorbed solar [W/m²] (L,).
+ELMXX_EXTERN void ELMxxGetUrbanFsaURoof(ELMxxType elm, double *values,
+                                        int length, ELMxxErrorCode *status);
+
+/// Get sunlit wall urban-specific absorbed solar [W/m²] (L,).
+ELMXX_EXTERN void ELMxxGetUrbanFsaUSunWall(ELMxxType elm, double *values,
+                                           int length, ELMxxErrorCode *status);
+
+/// Get shaded wall urban-specific absorbed solar [W/m²] (L,).
+ELMXX_EXTERN void ELMxxGetUrbanFsaUShadeWall(ELMxxType elm, double *values,
+                                             int length,
+                                             ELMxxErrorCode *status);
+
+/// Get impervious road urban-specific absorbed solar [W/m²] (L,).
+ELMXX_EXTERN void ELMxxGetUrbanFsaUImpRoad(ELMxxType elm, double *values,
+                                           int length, ELMxxErrorCode *status);
+
+/// Get pervious road urban-specific absorbed solar [W/m²] (L,).
+ELMXX_EXTERN void ELMxxGetUrbanFsaUPerRoad(ELMxxType elm, double *values,
+                                           int length, ELMxxErrorCode *status);
+
+/* ===================================================================
  *  Physics (added incrementally per phase)
  * =================================================================== */
 
