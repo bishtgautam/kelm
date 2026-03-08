@@ -6,3 +6,6 @@ include_directories(${CMAKE_SOURCE_DIR}/externals/kokkos/tpls/gtest)
 
 # Add unit tests subdirectory
 add_subdirectory(unit)
+
+# Add data-driven validation tests subdirectory
+add_subdirectory(validation)

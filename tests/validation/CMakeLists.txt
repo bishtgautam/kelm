@@ -1,0 +1,47 @@
+# Data-driven validation tests for ELMxx
+# These require elm_diagnostics.bin from a 2x1_brazil case run.
+#
+# Usage:
+#   cmake .. -DELMXX_DIAG_BINARY_PATH=/path/to/elm_diagnostics.bin
+#
+# Tests skip gracefully (GTEST_SKIP) if the binary path is empty or
+# the file does not exist.
+
+set(ELMXX_DIAG_BINARY_PATH "" CACHE FILEPATH
+    "Path to elm_diagnostics.bin for data-driven validation tests")
+
+if(ELMXX_DIAG_BINARY_PATH)
+    message(STATUS "Validation tests enabled: ${ELMXX_DIAG_BINARY_PATH}")
+else()
+    message(STATUS "Validation tests enabled with empty path (tests will skip at runtime)")
+endif()
+
+# Include paths
+include_directories(${CMAKE_SOURCE_DIR}/include)
+include_directories(${CMAKE_SOURCE_DIR}/include/private)
+include_directories(${CMAKE_SOURCE_DIR}/externals/kokkos/tpls/gtest/gtest)
+
+set(VAL_TESTS
+    test_surfrad_val
+    test_canhydro_val
+    test_sunshade_val
+    test_cantemp_val
+    test_bgflux_val
+    test_canflx_val
+)
+
+foreach(test ${VAL_TESTS})
+    if(EXISTS "${CMAKE_CURRENT_SOURCE_DIR}/${test}.cpp")
+        add_executable(${test} ${test}.cpp)
+        target_link_libraries(${test} PRIVATE elmxx kokkoscore gtest)
+        target_include_directories(${test} PRIVATE
+            ${CMAKE_SOURCE_DIR}/include
+            ${CMAKE_SOURCE_DIR}/include/private
+            ${CMAKE_CURRENT_SOURCE_DIR}
+        )
+        target_compile_definitions(${test} PRIVATE
+            "ELMXX_DIAG_BINARY_PATH=\"${ELMXX_DIAG_BINARY_PATH}\""
+        )
+        add_test(NAME ${test} COMMAND ${test})
+    endif()
+endforeach()

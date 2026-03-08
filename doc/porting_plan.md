@@ -1549,8 +1549,13 @@ This phase focuses on wiring ELMxx into the ELM Fortran source tree:
 | Level | Tool | Target |
 |-------|------|--------|
 | Unit | GoogleTest per module | `rtol = 1e-12` vs ELMpy |
+| Data-driven | GoogleTest + `elm_diagnostics.bin` | Per-kernel vs Fortran reference |
 | Integration | Standalone driver, multi-step | `rtol = 1e-10` vs Fortran |
 | System | E3SM case (SMS_D) | Bit-for-bit vs Fortran baseline |
+
+See [validation_plan.md](validation_plan.md) for the detailed data-driven
+validation plan (binary reader, index mapping, per-kernel field tables,
+tolerances).
 
 Build verification:
 ```bash
