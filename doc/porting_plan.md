@@ -532,7 +532,7 @@ Port remaining modules one at a time in ELM driver call order:
 | 1 | CanopyHydrology | Snow accumulation, `frac_sno` | ✅ |
 | 2 | CanopySunShadeFractions | Sunlit/shaded LAI split | ✅ |
 | 3 | CanopyTemperature | Roughness, ground humidity | ✅ |
-| 4 | BareGroundFluxes | Monin-Obukhov convergence loop + shared `MoninObukhov.h` | Planned |
+| 4 | BareGroundFluxes | Monin-Obukhov convergence loop + shared `MoninObukhov.h` | ✅ |
 | 5 | CanopyFluxes | N-R leaf temperature + photosynthesis coupling | Planned |
 | 6 | UrbanFluxes | Canyon turbulent exchange (absorbs URBANxx) | Planned |
 | 7 | LakeFluxes | Lake surface energy balance + dynamic roughness | Planned |
