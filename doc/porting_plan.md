@@ -527,20 +527,20 @@ patches, providing 15 × 240 = 3600 patch-timestep validation points.
 
 Port remaining modules one at a time in ELM driver call order:
 
-| # | Module | Key pattern |
-|--:|--------|-------------|
-| 1 | CanopyHydrology | Snow accumulation, `frac_sno` |
-| 2 | CanopySunShadeFractions | Sunlit/shaded LAI split |
-| 3 | CanopyTemperature | Roughness, ground humidity |
-| 4 | BareGroundFluxes | Monin-Obukhov convergence loop |
-| 5 | CanopyFluxes | Dual-source (sunlit+shaded) convergence |
-| 6 | UrbanFluxes | Canyon turbulent exchange |
-| 7 | LakeFluxes | Lake surface energy balance |
-| 8 | LakeTemperature | Lake column heat diffusion |
-| 9 | SoilTemperature | **Templated heat diffusion** (natural + urban surfaces) |
-| 10 | SoilFluxes | Post-solve flux update |
-| 11 | Hydrology | Richards equation, drainage, runoff |
-| 12 | LakeHydrology | Lake water balance |
+| # | Module | Key pattern | Status |
+|--:|--------|-------------|--------|
+| 1 | CanopyHydrology | Snow accumulation, `frac_sno` | ✅ |
+| 2 | CanopySunShadeFractions | Sunlit/shaded LAI split | ✅ |
+| 3 | CanopyTemperature | Roughness, ground humidity | ✅ |
+| 4 | BareGroundFluxes | Monin-Obukhov convergence loop + shared `MoninObukhov.h` | Planned |
+| 5 | CanopyFluxes | N-R leaf temperature + photosynthesis coupling | Planned |
+| 6 | UrbanFluxes | Canyon turbulent exchange (absorbs URBANxx) | Planned |
+| 7 | LakeFluxes | Lake surface energy balance + dynamic roughness | Planned |
+| 8 | LakeTemperature | Lake column heat diffusion | |
+| 9 | SoilTemperature | **Templated heat diffusion** (natural + urban surfaces) | |
+| 10 | SoilFluxes | Post-solve flux update | |
+| 11 | Hydrology | Richards equation, drainage, runoff | |
+| 12 | LakeHydrology | Lake water balance | |
 
 Each module follows the same cycle:
 1. Define data views in the appropriate `*Data` struct
@@ -1011,6 +1011,516 @@ natural columns → skipped. Validate 240 timesteps at `rtol = 1e-12`.
 - `driver/driver.cpp`: +~250 lines Phase 5 cantemp validation block
 - `src/CMakeLists.txt`: Add `CanopyTemperature.cpp`
 - `tests/unit/CMakeLists.txt`: Add test executable
+
+#### Phase 3.4–3.7: Four Flux Routines — Unified Plan
+
+The next four modules all share the **Monin-Obukhov similarity theory**
+(MOST) subsystem: an iterative convergence loop that computes friction
+velocity, aerodynamic transfer coefficients, and the Obukhov length
+scale. Rather than duplicating this code in each module (as ELMpy does),
+ELMxx extracts the shared MOST functions into a single header and
+specializes only the per-surface physics.
+
+##### Cross-Cutting Foundation: `MoninObukhov.h`
+
+**Problem:** In ELM Fortran, the MOST routines live in
+`FrictionVelocityMod.F90` (498 lines) as a shared module. ELMpy
+**duplicates** 6 private helper functions (`_stability_func1/2`,
+`_monin_obuk_ini`, `_calc_ustar`, `_calc_temp_profile`,
+`_friction_velocity`) identically in each of the four flux files.
+URBANxx also has its own copy in `UrbanSurfaceFluxes.cpp`.
+
+**Solution:** Create `include/private/MoninObukhov.h` — a shared header
+with `KOKKOS_INLINE_FUNCTION` implementations, following URBANxx's
+proven decomposition:
+
+```cpp
+// include/private/MoninObukhov.h
+namespace ELMXX {
+
+// Constants (also usable from other headers)
+static constexpr Real VKC   = 0.4;       // von Kármán
+static constexpr Real ZETAM = 1.574;     // wind stability transition
+static constexpr Real ZETAT = 0.465;     // scalar stability transition
+
+// Pure helpers
+KOKKOS_INLINE_FUNCTION void StabilityFunc1(Real zeta, Real &psi);
+KOKKOS_INLINE_FUNCTION void StabilityFunc2(Real zeta, Real &psi);
+
+// Decomposed MO building blocks
+KOKKOS_INLINE_FUNCTION void ComputeUstar(
+    Real zldis, Real obu, Real z0m, Real um, Real &ustar);
+KOKKOS_INLINE_FUNCTION void ComputeScalarTransferCoeff(
+    Real zldis, Real obu, Real z0, Real &temp);   // VKC/(log-ψ_h)
+KOKKOS_INLINE_FUNCTION void ComputeU10m(
+    Real zldis, Real obu, Real z0m, Real um, Real ustar, Real &u10);
+
+// Orchestrator (combines the above + fm smoothing)
+KOKKOS_INLINE_FUNCTION void FrictionVelocity(
+    int iter, Real forc_hgt_u, Real displa, Real z0m,
+    Real z0h, Real z0q, Real obu, Real ur, Real um,
+    Real &ustar, Real &temp1, Real &temp2,
+    Real &temp12m, Real &temp22m, Real &fm);
+
+// Initializer (bulk Richardson number → initial obu)
+KOKKOS_INLINE_FUNCTION void MoninObukIni(
+    Real ur, Real thv, Real dthv, Real zldis, Real z0m,
+    Real &um, Real &obu);
+
+// Stability update (called after flux computation each iteration)
+KOKKOS_INLINE_FUNCTION void UpdateObukhov(
+    Real zldis, Real ustar, Real thv, Real thvstar,
+    Real &zeta, Real &obu);
+
+} // namespace ELMXX
+```
+
+The `FrictionVelocity` function accepts separate `z0h`/`z0q` to handle
+the general case (BareGround, Lake use different z0h/z0q; Canopy uses
+z0hv/z0qv; Urban uses z0m=z0h=z0q). When `z0h == z0q`, the function
+optimizes by computing `temp2 = temp1` (one fewer log+stability eval).
+
+**Reuse plan by module:**
+
+| Module | MoninObukIni | FrictionVelocity | z0h==z0q? | Iteration | 
+|--------|:---:|:---:|:---:|---|
+| BareGroundFluxes | ✓ | ✓ (full: separate z0h,z0q) | No (Zilitinkevich) | 3 fixed |
+| CanopyFluxes | ✓ | ✓ (simplified: z0hv=z0qv) | Yes | 41 converge |
+| UrbanFluxes | ✓ | ✓ (simplified: z0m=z0h=z0q) | Yes | 3 fixed |
+| LakeFluxes | ✓ | ✓ (full: separate z0h,z0q) | No (Charnock+Zilintikevich) | 4 with nmozsgn |
+
+**Implementation order:** MoninObukhov.h is created as part of Phase 3.4
+(BareGroundFluxes) and reused without modification in Phases 3.5–3.7.
+
+##### Comparison: Four Flux Routines at a Glance
+
+| Feature | BareGroundFluxes | CanopyFluxes | UrbanFluxes | LakeFluxes |
+|---------|:---:|:---:|:---:|:---:|
+| **ELMpy lines** | 574 | 1076 | 795 | 897 |
+| **F90 lines** | 536 | 1516 | 1274 | 941 |
+| **Operating level** | Column (via patch) | Patch | Landunit | Column/Patch |
+| **MO iterations** | 3 (fixed) | 41 (converge ≥ 3) | 3 (fixed) | 4 (nmozsgn mask) |
+| **Newton-Raphson** | No | Yes (t_veg) | No | No (linearized t_grnd) |
+| **Canopy air space** | No | Yes (taf, qaf) | Yes (canyon taf, qaf) | No |
+| **Displacement** | 0 | From PFT | z_d_town | 0 |
+| **z0 update in iter** | z0hg, z0qg (Zilitinkevich) | No | No | z0mg,z0hg,z0qg (Charnock) |
+| **t solved in iter** | No | t_veg (leaf) | No | t_grnd (lake surface) |
+| **QSat per iter** | No | Yes (t_veg) | No | Yes (t_grnd) |
+| **Photosynthesis** | No | Yes (rssun/rssha) | No | No |
+| **LW exchange** | dlrad=ulrad=0 | Nonzero | dlrad=ulrad=0 | Post-iteration |
+| **Output count** | ~22 | ~38 | ~29 | ~32 |
+| **ELMDIAG1 routine** | `bgflux` | `canflux` | `urbflux` | `lakeflux` |
+
+##### Shared Data Patterns
+
+All four routines share a common stability iteration pattern:
+
+```
+1. Initialize:  MoninObukIni(ur, thv, dthv, zldis, z0m, &um, &obu)
+2. Loop iter = 0..N-1:
+   a. FrictionVelocity(iter, ..., &ustar, &temp1, &temp2, ...)
+   b. Compute surface fluxes: SH, LH from resistances
+   c. Compute tstar = temp1*dth, qstar = temp2*dqh
+   d. thvstar = tstar*(1+0.61*q) + 0.61*θ*qstar
+   e. UpdateObukhov(zldis, ustar, thv, thvstar, &zeta, &obu)
+   f. Update um: stable → max(ur,0.1); unstable → sqrt(ur²+wc²)
+3. Post-iteration: compute final fluxes, 2-m diagnostics
+```
+
+Steps (a), (c)–(f) are identical across all four modules and handled by
+`MoninObukhov.h`. Steps (b) and (3) are module-specific.
+
+##### Phase 3.4: BareGroundFluxes — Detailed Subtask Plan
+
+BareGroundFluxes is the simplest of the four: column-level MO iteration
+with no canopy air space, no Newton-Raphson, and no photosynthesis. It
+operates on **non-vegetated patches** (`frac_veg_nosno == 0`).
+
+**Why first among the four:** Simplest MO integration — 3 fixed
+iterations, column-level, no N-R, no canopy air. Building and testing
+`MoninObukhov.h` here before the more complex routines.
+
+**Translation source:** `bare_ground_fluxes.py` (574 lines) → ~200 lines
+kernel code after natural-only simplification.
+
+**ELMDIAG1 routine:** `bgflux` — ~30 inputs, ~22 outputs, 240 timesteps.
+
+**Subtask 1 — Create `MoninObukhov.h`**
+
+Shared MO header (`include/private/MoninObukhov.h`) with all functions
+listed above. Translate from ELMpy `_stability_func1/2`,
+`_monin_obuk_ini`, `_calc_ustar`, `_calc_temp_profile`,
+`_friction_velocity`, matching URBANxx's decomposition pattern.
+Move `VKC`, `ZETAM`, `ZETAT` from Constants.h into this header (or
+shared constants).
+
+Unit test: `test_monin_obukhov.cpp` with 3 analytical scenarios:
+- **Neutral stability** (`dthv=0`): verify `obu` → large, `um → ur`,
+  ustar = VKC*ur/ln(zldis/z0m)
+- **Unstable** (`dthv<0`): verify `obu < 0`, `um > ur` (convective)
+- **Stable** (`dthv>0`): verify `obu > 0`, `um = max(ur, 0.1)`
+
+**Subtask 2 — Add NaturalColumnData fields for BareGroundFluxes**
+
+New column-level views:
+- Inputs: `forc_u_col` (topo→col), `forc_v_col` (topo→col),
+  `forc_rho_col` (topo→col), `forc_lwrad_col` (topo→col)
+- Outputs: `ram1`, `cgrnds`, `cgrndl`, `cgrnd`, `taux`, `tauy`,
+  `eflx_sh_grnd`, `eflx_sh_tot`, `eflx_sh_snow`, `eflx_sh_soil`,
+  `eflx_sh_h2osfc`, `qflx_evap_soi`, `qflx_evap_tot`, `qflx_ev_snow`,
+  `qflx_ev_soil`, `qflx_ev_h2osfc`, `dlrad`, `ulrad`
+
+(Many column views already exist from CanopyTemperature: `z0mg`, `z0hg`,
+`z0qg`, `qg`, `dqgdT`, `soilbeta`, `thv`, `forc_pbot_col`, `forc_q_col`,
+`forc_th_col`.)
+
+**Subtask 3 — Add NaturalPatchData fields for BareGroundFluxes**
+
+New patch-level views:
+- Outputs: `t_ref2m`, `t_ref2m_r`, `q_ref2m`, `rh_ref2m`, `rh_ref2m_r`
+
+(Many patch views already exist: `forc_hgt_u_patch`, `forc_hgt_t_patch`,
+`forc_hgt_q_patch`, `thm`, `eflx_sh_tot`, `qflx_evap_tot`,
+`qflx_evap_veg`, `qflx_tran_veg`, `eflx_sh_veg`, `eflx_lh_tot`,
+`cgrnd`, `cgrnds`, `cgrndl`.)
+
+**Subtask 4 — Create `BareGroundFluxesImpl.h` kernel**
+
+Single `KOKKOS_INLINE_FUNCTION BareGroundFluxes(int p, ...)`:
+- Per-patch kernel (filters on `frac_veg_nosno == 0`)
+- Section 1: Initialize winds (`ur`, `zldis`), call `MoninObukIni`
+- Section 2: 3-iteration MO loop:
+  - Call `FrictionVelocity` (with separate z0hg, z0qg)
+  - Update `z0hg = z0mg/exp(0.13*(ustar*z0mg/1.5e-5)^0.45)` (Zilitinkevich)
+  - Compute `tstar`, `qstar`, `thvstar`
+  - Update `obu`, `um` (with convective gustiness from `zii`)
+- Section 3: Compute fluxes — `taux`, `tauy`, `eflx_sh_*`, `qflx_ev_*`
+  (decomposed by snow/soil/h2osfc fractions)
+- Section 4: 2-m diagnostics — `t_ref2m`, `q_ref2m`, `rh_ref2m` via
+  QSat at 2-m temperature
+
+**Subtask 5 — Create `BareGroundFluxes.cpp` dispatch**
+
+Single `parallel_for` over `numNaturalPatches` with guard:
+```cpp
+if (patch.frac_veg_nosno(p) == 0) {
+    BareGroundFluxes(p, col, patch, ...);
+}
+```
+
+**Subtask 6 — C API (setters/getters/compute)**
+
+~25 new C API functions + Fortran wrappers.
+
+**Subtask 7 — Analytical unit tests**
+
+- **Neutral warm bare soil**: ur=5 m/s, thv=300K, dthv=0 → verify
+  `obu` large, turbulent exchange
+- **Stable nighttime**: ur=2 m/s, dthv=+2K → verify reduced mixing
+- **Unstable daytime**: ur=3 m/s, dthv=-5K → verify enhanced mixing +
+  gustiness
+
+**Subtask 8 — Data-driven validation**
+
+ELMDIAG1 binary routine `bgflux`. Pre-scatter topounit forcing → column,
+apply `frac_veg_nosno == 0` filter. Compare ~22 outputs at rtol=1e-12.
+Requires `dtime` parameter (1800 s from binary header).
+
+**Subtask 9 — Build, test, commit**
+
+**Files touched:**
+- `include/private/MoninObukhov.h`: New file — shared MOST kernels
+- `include/private/NaturalColumnData.h`: +~18 new views
+- `include/private/NaturalPatchData.h`: +~5 new views
+- `include/private/BareGroundFluxesImpl.h`: New file — 1 kernel
+- `src/BareGroundFluxes.cpp`: New file — parallel dispatch
+- `include/ELMxx.h`, `src/ELMxx.cpp`: ~25 new C API functions
+- `include/elmxx_mod.F90`: ~25 new Fortran wrappers
+- `tests/unit/test_monin_obukhov.cpp`: New file — 3 MO scenarios
+- `tests/unit/test_bare_ground_fluxes.cpp`: New file — 3 scenarios
+- `driver/driver.cpp`: +Phase 6 bgflux validation block
+
+##### Phase 3.5: CanopyFluxes — Detailed Subtask Plan
+
+CanopyFluxes is the **most complex** of the four: 1076 ELMpy lines,
+41-iteration convergence with Newton-Raphson on leaf temperature, canopy
+air temperature/humidity, photosynthesis coupling, and three-layer
+resistance network. However, it shares the `MoninObukhov.h` foundation
+from Phase 3.4.
+
+**Key complexity:** The MO iteration wraps a **Newton-Raphson** step
+on `t_veg` (leaf temperature) that simultaneously solves the energy
+balance with stomatal resistance from photosynthesis lookup tables.
+
+**Translation source:** `canopy_fluxes.py` (1076 lines) → ~500 lines
+kernel code after natural-only simplification.
+
+**ELMDIAG1 routine:** `canflux` — ~50+ inputs, ~38 outputs, 240 timesteps.
+
+**Subtask 1 — Add NaturalColumnData fields**
+
+New column-level views (beyond existing):
+- Inputs: None new (all needed column fields exist from Phases 1–3.4)
+- Outputs: None new at column level
+
+**Subtask 2 — Add NaturalPatchData fields**
+
+New patch-level views:
+- Inputs: `btran` (soil moisture stress), `rssun_iter` (2D: P×ITMAX),
+  `rssha_iter` (2D: P×ITMAX), `itype` (PFT type, already exists),
+  `slope_deg`, `dayl_factor`, `dleaf`, `t_veg_in`, `h2ocan_in`,
+  `btran_in`
+- Outputs: `t_veg`, `h2ocan` (updated), `btran` (updated),
+  `eflx_sh_veg`, `ram1`, `rb1`, `ustar`, `obu`, `um`, `z0mv`, `z0hv`,
+  `z0qv`, `displa`, `rssun`, `rssha`, `lbl_rsc_h2o`, `num_iter`,
+  `taf`, `qaf`, `rah_above`, `rah_below`, `raw_above`, `raw_below`,
+  `uaf`
+
+**Subtask 3 — Create `CanopyFluxesImpl.h` kernel**
+
+Single `KOKKOS_INLINE_FUNCTION CanopyFluxes(int p, ...)`:
+- Per-patch kernel (filters on `frac_veg_nosno != 0`)
+- Section 1: Initialize — PFT lookup for z0m, displa, dleaf; wind
+  components; zldis; `MoninObukIni`
+- Section 2: Convergence loop (up to 41 iterations):
+  - `FrictionVelocity` (z0hv=z0qv case)
+  - Above-canopy resistances: `ram1`, `rah_above`, `raw_above`
+  - Leaf boundary layer: `rb = 1/(cf*uaf)` where `cf = 0.01/√(uaf*dleaf)`
+  - Below-canopy resistances (Sakaguchi & Zeng 2008)
+  - Three-way conductance network: `wta0`, `wtl0`, `wtg0`, `wtga`, `wtal`
+  - Stomatal resistance from precomputed `rssun_iter[p,iter]` / `rssha_iter[p,iter]`
+  - Latent heat conductances: `wtlq0`, `wtgq0`, `wtaq0`, `wtalq`
+  - Newton-Raphson: `dt_veg` from energy balance Jacobian
+  - Update `t_veg`, QSat at new `t_veg`
+  - Canopy air: `taf`, `qaf` as analytical weighted means
+  - Update `obu`, `um` (with nmozsgn sign-change damping)
+  - Convergence check: `|dt_veg| < 0.01K` AND `|Δefe| < 0.1 W/m²`
+- Section 3: Post-converge — restore best converged state, compute final
+  fluxes, LW exchange (`dlrad`, `ulrad`), decompose `eflx_sh_*`,
+  `qflx_*` by snow/soil/h2osfc, update `h2ocan`
+- Section 4: 2-m diagnostics via QSat + MO correction
+
+**Notes:**
+- Photosynthesis is **not** called inside the kernel. Instead,
+  `rssun_iter(p,iter)` and `rssha_iter(p,iter)` are pre-computed by the
+  ELM Fortran photosynthesis module and passed in as 2D input arrays.
+  This avoids porting the photosynthesis code into ELMxx at this stage.
+- Convergence tracking uses a stack-local struct to save the best
+  converged state (t_veg, fluxes) and restore it after the loop.
+
+**Subtask 4 — Create `CanopyFluxes.cpp` dispatch**
+
+Single `parallel_for` over `numNaturalPatches` with guard:
+```cpp
+if (patch.frac_veg_nosno(p) != 0) {
+    CanopyFluxes(p, col, patch, ...);
+}
+```
+
+**Subtask 5 — C API (setters/getters/compute)**
+
+~60 new C API functions + Fortran wrappers (largest single module).
+
+**Subtask 6 — Analytical unit tests**
+
+- **Tropical broadleaf**: warm canopy, high LAI, no snow → verify
+  t_veg converges near forc_t, positive transpiration
+- **Cold conifer**: low temperature, frozen soil → verify reduced
+  evapotranspiration, btran near 0
+- **Convergence limit**: edge case where nmozsgn ≥ 4 → forced unstable
+
+**Subtask 7 — Data-driven validation**
+
+ELMDIAG1 binary routine `canflux`. Requires `rssun_iter`, `rssha_iter`
+2D arrays from binary (pre-computed photosynthesis). Compare ~38 outputs
+at rtol=1e-12.
+
+**Subtask 8 — Build, test, commit**
+
+**Files touched:**
+- `include/private/NaturalPatchData.h`: +~25 new views
+- `include/private/CanopyFluxesImpl.h`: New file — 1 kernel (~500 lines)
+- `src/CanopyFluxes.cpp`: New file — parallel dispatch
+- `include/ELMxx.h`, `src/ELMxx.cpp`: ~60 new C API functions
+- `include/elmxx_mod.F90`: ~60 new Fortran wrappers
+- `tests/unit/test_canopy_fluxes.cpp`: New file — 3 scenarios
+- `driver/driver.cpp`: +Phase 7 canflux validation block
+
+##### Phase 3.6: UrbanFluxes — Detailed Subtask Plan
+
+UrbanFluxes operates at the **landunit level** (like UrbanRadiation),
+with 5 sub-surface types contributing conductances to a canyon air
+temperature system. URBANxx already has a complete implementation in
+`UrbanSurfaceFluxes.cpp` (951 lines); ELMxx will absorb/adapt this code
+rather than translating from ELMpy.
+
+**Translation source:** URBANxx `UrbanSurfaceFluxes.cpp` (primary) +
+ELMpy `urban_fluxes.py` (795 lines) for cross-reference.
+
+**Key difference from Phases 3.4–3.5:** This phase extends `UrbanData`
+(not `NaturalColumnData`/`NaturalPatchData`) and operates on landunit
+indices. The MO routines from `MoninObukhov.h` replace URBANxx's local
+copies.
+
+**ELMDIAG1 routine:** `urbflux` — ~40 inputs, ~29 outputs, 240 timesteps.
+
+**Subtask 1 — Extend `UrbanData` for fluxes**
+
+Add flux-related views to `UrbanData` and per-surface structs:
+- Landunit: `taf`, `qaf`, `z_0_town`, `z_d_town`, `ht_roof`,
+  `wtlunit_roof`, `canyon_hwr`, `wtroad_perv`, `wind_hgt_canyon`,
+  `eflx_traffic_factor`, MO scratch (`ustar`, `temp1`, `temp2`, `obu`,
+  `um`), outputs (`eflx_wasteheat`, `eflx_heat_from_ac`,
+  `eflx_traffic`, `t_building`)
+- Per-surface: `cgrnds`, `cgrndl`, `eflx_sh_grnd`, `qflx_evap_soi`
+
+**Subtask 2 — Refactor MoninObukhov.h into UrbanFluxes**
+
+Replace URBANxx's local MO functions (`MoninObukIni`, `StabilityFunc1/2`,
+`ComputeUstar`, `FrictionVelocity`) with calls to `MoninObukhov.h`. This
+validates that the shared header is a drop-in replacement. Verify
+bit-for-bit match with existing URBANxx results.
+
+**Subtask 3 — Create `UrbanFluxesImpl.h` kernel**
+
+Adapt URBANxx's `ComputeSurfaceFluxes` lambda body:
+- Canyon wind (3 H/W regimes)
+- 3-iteration MO loop: `FrictionVelocity` → resistances →
+  `ComputeNewTafAndQaf` → stability update
+- Post-iteration: per-surface heat fluxes, derivatives, waste heat,
+  building temperature
+- Scatter to patch-level outputs
+
+**Subtask 4 — Create `UrbanFluxes.cpp` dispatch**
+
+`parallel_for` over `numUrbanLandunits`.
+
+**Subtask 5 — C API (setters/getters/compute)**
+
+~40 new C API functions + Fortran wrappers.
+
+**Subtask 6 — Analytical unit tests**
+
+- **Summer daytime**: warm surfaces, unstable → verify positive SH,
+  canyon wind enhancement
+- **Winter nighttime**: cold, stable → verify reduced mixing
+- **H/W ratio regimes**: isolated (0.3), wake (0.7), skimming (1.5)
+
+**Subtask 7 — Data-driven validation**
+
+ELMDIAG1 binary routine `urbflux`. 3 urban landunits × 240 timesteps.
+Compare ~29 outputs at rtol=1e-11 (matching UrbanRadiation tolerance).
+
+**Subtask 8 — Build, test, commit**
+
+**Files touched:**
+- `include/private/UrbanData.h`: +flux views
+- `include/private/UrbanFluxesImpl.h`: New file — adapted from URBANxx
+- `src/UrbanFluxes.cpp`: New file — parallel dispatch
+- `include/ELMxx.h`, `src/ELMxx.cpp`: ~40 new C API functions
+- `include/elmxx_mod.F90`: ~40 new Fortran wrappers
+- `tests/unit/test_urban_fluxes.cpp`: New file — 3 scenarios
+- `driver/driver.cpp`: +Phase 8 urbflux validation block
+
+##### Phase 3.7: LakeFluxes — Detailed Subtask Plan
+
+LakeFluxes is unique among the four: it **solves ground temperature
+inside the MO iteration** using a linearized energy balance, and it
+dynamically updates roughness lengths (Charnock formula for unfrozen
+lakes). This phase introduces `LakeData` (analogous to `NaturalColumnData`
+but for lake columns/patches).
+
+**Translation source:** `lake_fluxes.py` (897 lines) → ~400 lines kernel
+code.
+
+**ELMDIAG1 routine:** `lakeflux` — ~35 inputs, ~32 outputs, 240 timesteps.
+
+**Note:** The 2×1 Brazil case has zero lake columns. LakeFluxes
+validation will require either: (a) a different diagnostic binary from a
+grid with lakes, or (b) analytical-only testing initially with data-driven
+validation deferred until a lake-containing case is available.
+
+**Subtask 1 — Create `LakeData` struct**
+
+New file `include/private/LakeData.h`:
+- Column-level: `snl`, `dz` (2D), `dz_lake` (2D), `lakedepth`, `t_grnd`,
+  `t_lake` (2D), `t_soisno` (2D), `h2osoi_liq` (2D), `h2osoi_ice` (2D),
+  `savedtke1`, `lakefetch`, `ust_lake`, `z0mg_col`, `z0hg_col`, `z0qg_col`
+- Patch-level: forcing heights, solar absorbed, outputs
+- Wire into `_p_ELMxx` with `numLakeColumns`, `numLakePatches`
+
+**Subtask 2 — Add lake constants to `Constants.h`**
+
+Lake-specific constants from `LakeCon`: `betavis`, `cur0`, `curm`, `cus`,
+`emg_lake`, `fcrit`, `minz0lake`, `tdmax`, `z0frzlake`.
+
+**Subtask 3 — Create `LakeFluxesImpl.h` kernel**
+
+Single `KOKKOS_INLINE_FUNCTION LakeFluxes(int p, ...)`:
+- Section 1: Initialize — surface thermal conductivity (`tksur`),
+  `betaprime` (NIR absorption), initial roughness, QSat, `MoninObukIni`
+- Section 2: 4-iteration MO loop with nmozsgn exit:
+  - `FrictionVelocity` (with separate z0hg, z0qg)
+  - Linearized energy balance → update `t_grnd` = ax/bx
+  - QSat at new `t_grnd`
+  - Dynamic roughness: unfrozen → Charnock with fetch; frozen →
+    `z0frzlake`; snow → Zilitinkevich
+  - Stability update with nmozsgn tracking
+- Section 3: Post-iteration corrections — freeze clamp, convective mixing
+- Section 4: Final fluxes — `eflx_lwrad_out`, `eflx_gnet`, `eflx_soil_grnd`,
+  `ks`, `ws`, 2-m diagnostics, precipitation partitioning
+
+**Subtask 4 — Create `LakeFluxes.cpp` dispatch**
+
+`parallel_for` over `numLakePatches`.
+
+**Subtask 5 — C API (setters/getters/compute)**
+
+~45 new C API functions + Fortran wrappers.
+
+**Subtask 6 — Analytical unit tests**
+
+- **Warm unfrozen lake**: t_grnd > TFRZ, Charnock roughness → verify
+  roughness scales with ustar, t_grnd converges
+- **Frozen lake, no snow**: t_grnd < TFRZ, z0mg = z0frzlake → verify
+  stable boundary layer
+- **Snow-covered lake**: snl < 0, snow thermal conductivity → verify
+  insulation effect on t_grnd
+
+**Subtask 7 — Data-driven validation**
+
+Deferred until a lake-containing diagnostic binary is available. Mark as
+future work (or use the 1×1_glc case if it has lake points).
+
+**Subtask 8 — Build, test, commit**
+
+**Files touched:**
+- `include/private/LakeData.h`: New file — lake column/patch views
+- `include/private/Constants.h`: +lake constants
+- `include/private/ELMImpl.h`: +LakeData member, numLakeColumns/Patches
+- `include/private/LakeFluxesImpl.h`: New file — 1 kernel
+- `src/LakeFluxes.cpp`: New file — parallel dispatch
+- `include/ELMxx.h`, `src/ELMxx.cpp`: ~45 new C API functions
+- `include/elmxx_mod.F90`: ~45 new Fortran wrappers
+- `tests/unit/test_lake_fluxes.cpp`: New file — 3 scenarios
+- `driver/driver.cpp`: +Phase 9 lakeflux validation (conditional)
+
+##### Implementation Order Summary
+
+```
+Phase 3.4: BareGroundFluxes  ← creates MoninObukhov.h (shared foundation)
+Phase 3.5: CanopyFluxes      ← most complex, reuses MoninObukhov.h
+Phase 3.6: UrbanFluxes       ← absorbs URBANxx, replaces local MO with shared
+Phase 3.7: LakeFluxes        ← introduces LakeData, dynamic roughness
+```
+
+Each phase follows the standard cycle: data structs → kernel → dispatch →
+C API → Fortran wrappers → analytical tests → data-driven validation →
+build + commit.
+
+The `MoninObukhov.h` header is the key deliverable of Phase 3.4 — once
+validated in BareGroundFluxes, it is reused without modification in the
+remaining three phases.
 
 ### Phase 4: Fortran Coupling into E3SM/ELM
 
