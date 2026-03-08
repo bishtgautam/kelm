@@ -506,8 +506,8 @@ patches, providing 15 × 240 = 3600 patch-timestep validation points.
 | 6 | **UrbanRadiation.cpp + C API compute** | ✅ |
 | 7 | **Fortran interface update** | ✅ |
 | 8 | **GoogleTest — analytical** | ✅ |
-| 9 | **Data-driven validation** | Extend `driver/driver.cpp` to read `urbanrad:in`/`urbanrad:out` from the ELMDIAG1 binary, extract urban-landunit subset, run set→compute→compare for all 240 timesteps at rtol=1e-12. |
-| 10 | **Build, test, commit** | All targets compile, CTest 100% pass. |
+| 9 | **Data-driven validation** ✅ | Extended `driver/driver.cpp` to read `urbanrad_in`/`urbanrad_out` from the ELMDIAG1 binary, discover urban-landunit topology via `filter_urbanl`, `ctype`, and `lun_coli/colf`, build per-landunit×per-surface column/patch maps, set all 32 urban inputs per timestep (landunit-level, column→surface dispatch for `t_grnd`/`frac_sno`, patch→landunit for atmospheric forcing), compute, and compare 7 output fields (`eflx_lwrad_net`, `eflx_lwrad_out`, `sabg`, `fsa`, `fsa_u`, `eflx_lwrad_net_u`) across all 5 surfaces for 240 timesteps of 2×1 Brazil at rtol=1e-11 (iterative LW solver introduces ~1e-12 level FP differences vs Fortran). |
+| 10 | **Build, test, commit** ✅ | All targets compile, CTest 3/3 pass (ELMxxBasicTests, SurfaceRadiationTests, UrbanRadiationTests). Data-driven driver validates 240 timesteps for both SurfaceRadiation (rtol=1e-12) and UrbanRadiation (rtol=1e-11). |
 
 #### Deliverables
 
