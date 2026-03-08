@@ -8,11 +8,12 @@
 #include "private/SetViewHelpers.h"
 #include "private/Validation.h"
 
-// Forward declarations — implemented in SurfaceRadiation.cpp / UrbanRadiation.cpp / CanopyHydrology.cpp
+// Forward declarations — implemented in SurfaceRadiation.cpp / UrbanRadiation.cpp / CanopyHydrology.cpp / CanopySunShadeFractions.cpp
 namespace ELMXX {
 void ComputeSurfaceRadiation(_p_ELMxx &elm);
 void ComputeUrbanRadiation(_p_ELMxx &elm);
 void ComputeCanopyHydrology(_p_ELMxx &elm, const Real dtime);
+void ComputeCanopySunShadeFractions(_p_ELMxx &elm);
 }
 
 // The public opaque handle points to the internal implementation struct.
@@ -1028,6 +1029,111 @@ void ELMxxComputeCanopyHydrology(ELMxxType elm, double dtime,
   }
   try {
     ELMXX::ComputeCanopyHydrology(*elm, dtime);
+    *status = ELMXX_SUCCESS;
+  } catch (...) {
+    *status = ELMXX_ERR_INTERNAL;
+  }
+}
+
+/* ===================================================================
+ *  Setters — CanopySunShadeFractions patch-level inputs
+ * =================================================================== */
+
+void ELMxxSetTlaiZ(ELMxxType elm, const double *values, int length,
+                   ELMxxErrorCode *status) {
+  if (!ELMXX::ValidateInputsWithData(elm, values, status)) return;
+  ELMXX::SetView1D(elm->naturalPatch.tlai_z, values, length, status);
+}
+
+void ELMxxSetFsunZ(ELMxxType elm, const double *values, int length,
+                   ELMxxErrorCode *status) {
+  if (!ELMXX::ValidateInputsWithData(elm, values, status)) return;
+  ELMXX::SetView1D(elm->naturalPatch.fsun_z, values, length, status);
+}
+
+void ELMxxSetFabdSunZ(ELMxxType elm, const double *values, int length,
+                      ELMxxErrorCode *status) {
+  if (!ELMXX::ValidateInputsWithData(elm, values, status)) return;
+  ELMXX::SetView1D(elm->naturalPatch.fabd_sun_z, values, length, status);
+}
+
+void ELMxxSetFabdShaZ(ELMxxType elm, const double *values, int length,
+                      ELMxxErrorCode *status) {
+  if (!ELMXX::ValidateInputsWithData(elm, values, status)) return;
+  ELMXX::SetView1D(elm->naturalPatch.fabd_sha_z, values, length, status);
+}
+
+void ELMxxSetFabiSunZ(ELMxxType elm, const double *values, int length,
+                      ELMxxErrorCode *status) {
+  if (!ELMXX::ValidateInputsWithData(elm, values, status)) return;
+  ELMXX::SetView1D(elm->naturalPatch.fabi_sun_z, values, length, status);
+}
+
+void ELMxxSetFabiShaZ(ELMxxType elm, const double *values, int length,
+                      ELMxxErrorCode *status) {
+  if (!ELMXX::ValidateInputsWithData(elm, values, status)) return;
+  ELMXX::SetView1D(elm->naturalPatch.fabi_sha_z, values, length, status);
+}
+
+void ELMxxSetNrad(ELMxxType elm, const int *values, int length,
+                  ELMxxErrorCode *status) {
+  if (!ELMXX::ValidateInputsWithData(elm, values, status)) return;
+  ELMXX::SetView1D(elm->naturalPatch.nrad, values, length, status);
+}
+
+/* ===================================================================
+ *  Getters — CanopySunShadeFractions patch-level outputs
+ * =================================================================== */
+
+void ELMxxGetParsunZ(ELMxxType elm, double *values, int length,
+                     ELMxxErrorCode *status) {
+  if (!ELMXX::ValidateInputsWithData(elm, values, status)) return;
+  ELMXX::GetView1D(elm->naturalPatch.parsun_z, values, length, status);
+}
+
+void ELMxxGetParshaZ(ELMxxType elm, double *values, int length,
+                     ELMxxErrorCode *status) {
+  if (!ELMXX::ValidateInputsWithData(elm, values, status)) return;
+  ELMXX::GetView1D(elm->naturalPatch.parsha_z, values, length, status);
+}
+
+void ELMxxGetLaisunZ(ELMxxType elm, double *values, int length,
+                     ELMxxErrorCode *status) {
+  if (!ELMXX::ValidateInputsWithData(elm, values, status)) return;
+  ELMXX::GetView1D(elm->naturalPatch.laisun_z, values, length, status);
+}
+
+void ELMxxGetLaishaZ(ELMxxType elm, double *values, int length,
+                     ELMxxErrorCode *status) {
+  if (!ELMXX::ValidateInputsWithData(elm, values, status)) return;
+  ELMXX::GetView1D(elm->naturalPatch.laisha_z, values, length, status);
+}
+
+void ELMxxGetLaisun(ELMxxType elm, double *values, int length,
+                    ELMxxErrorCode *status) {
+  if (!ELMXX::ValidateInputsWithData(elm, values, status)) return;
+  ELMXX::GetView1D(elm->naturalPatch.laisun, values, length, status);
+}
+
+void ELMxxGetLaisha(ELMxxType elm, double *values, int length,
+                    ELMxxErrorCode *status) {
+  if (!ELMXX::ValidateInputsWithData(elm, values, status)) return;
+  ELMXX::GetView1D(elm->naturalPatch.laisha, values, length, status);
+}
+
+/* ===================================================================
+ *  Physics — CanopySunShadeFractions
+ * =================================================================== */
+
+void ELMxxComputeCanopySunShadeFractions(ELMxxType elm,
+                                         ELMxxErrorCode *status) {
+  if (elm == nullptr || status == nullptr) {
+    if (status)
+      *status = ELMXX_ERR_INVALID_ARGUMENT;
+    return;
+  }
+  try {
+    ELMXX::ComputeCanopySunShadeFractions(*elm);
     *status = ELMXX_SUCCESS;
   } catch (...) {
     *status = ELMXX_ERR_INTERNAL;

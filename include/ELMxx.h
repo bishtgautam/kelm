@@ -790,4 +790,79 @@ ELMXX_EXTERN void ELMxxGetFdry(ELMxxType elm, double *values, int length,
 ELMXX_EXTERN void ELMxxComputeCanopyHydrology(ELMxxType elm, double dtime,
                                                ELMxxErrorCode *status);
 
+/* ===================================================================
+ *  Setters — CanopySunShadeFractions patch-level inputs (natural veg)
+ * =================================================================== */
+
+/// Set LAI per canopy layer (nlevcan=1) (P,).
+ELMXX_EXTERN void ELMxxSetTlaiZ(ELMxxType elm, const double *values,
+                                int length, ELMxxErrorCode *status);
+
+/// Set sunlit fraction per canopy layer (P,).
+ELMXX_EXTERN void ELMxxSetFsunZ(ELMxxType elm, const double *values,
+                                int length, ELMxxErrorCode *status);
+
+/// Set absorbed sunlit leaf direct PAR fraction (P,).
+ELMXX_EXTERN void ELMxxSetFabdSunZ(ELMxxType elm, const double *values,
+                                   int length, ELMxxErrorCode *status);
+
+/// Set absorbed shaded leaf direct PAR fraction (P,).
+ELMXX_EXTERN void ELMxxSetFabdShaZ(ELMxxType elm, const double *values,
+                                   int length, ELMxxErrorCode *status);
+
+/// Set absorbed sunlit leaf diffuse PAR fraction (P,).
+ELMXX_EXTERN void ELMxxSetFabiSunZ(ELMxxType elm, const double *values,
+                                   int length, ELMxxErrorCode *status);
+
+/// Set absorbed shaded leaf diffuse PAR fraction (P,).
+ELMXX_EXTERN void ELMxxSetFabiShaZ(ELMxxType elm, const double *values,
+                                   int length, ELMxxErrorCode *status);
+
+/// Set number of canopy radiation layers (0 or 1) (P,).
+ELMXX_EXTERN void ELMxxSetNrad(ELMxxType elm, const int *values,
+                               int length, ELMxxErrorCode *status);
+
+/* ===================================================================
+ *  Getters — CanopySunShadeFractions patch-level outputs (natural veg)
+ * =================================================================== */
+
+/// Get absorbed PAR for sunlit leaves [W/m²] (P,).
+ELMXX_EXTERN void ELMxxGetParsunZ(ELMxxType elm, double *values,
+                                  int length, ELMxxErrorCode *status);
+
+/// Get absorbed PAR for shaded leaves [W/m²] (P,).
+ELMXX_EXTERN void ELMxxGetParshaZ(ELMxxType elm, double *values,
+                                  int length, ELMxxErrorCode *status);
+
+/// Get sunlit LAI per canopy layer (P,).
+ELMXX_EXTERN void ELMxxGetLaisunZ(ELMxxType elm, double *values,
+                                  int length, ELMxxErrorCode *status);
+
+/// Get shaded LAI per canopy layer (P,).
+ELMXX_EXTERN void ELMxxGetLaishaZ(ELMxxType elm, double *values,
+                                  int length, ELMxxErrorCode *status);
+
+/// Get total sunlit LAI (P,).
+ELMXX_EXTERN void ELMxxGetLaisun(ELMxxType elm, double *values,
+                                 int length, ELMxxErrorCode *status);
+
+/// Get total shaded LAI (P,).
+ELMXX_EXTERN void ELMxxGetLaisha(ELMxxType elm, double *values,
+                                 int length, ELMxxErrorCode *status);
+
+/* ===================================================================
+ *  Physics — CanopySunShadeFractions
+ * =================================================================== */
+
+/// Run the CanopySunShadeFractions kernel over all natural-vegetation patches.
+///
+/// Inputs must be set via the setter API before calling this function.
+/// Results are retrieved via the getter API after this function returns.
+/// Note: fsun is also written by this kernel (use ELMxxGetFsun to retrieve).
+///
+/// @param elm    Opaque handle
+/// @param status Error code
+ELMXX_EXTERN void ELMxxComputeCanopySunShadeFractions(ELMxxType elm,
+                                                      ELMxxErrorCode *status);
+
 #endif /* ELMXX_H */

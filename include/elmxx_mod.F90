@@ -1217,6 +1217,142 @@ module elmxx_mod
       integer(c_int)        :: status
     end subroutine ELMxxComputeCanopyHydrology_C
 
+    ! ==================================================================
+    !  CanopySunShadeFractions — Setters (patch-level inputs)
+    ! ==================================================================
+
+    subroutine ELMxxSetTlaiZ_C(elm, values, length, status) &
+        bind(C, name="ELMxxSetTlaiZ")
+      import :: c_ptr, c_int
+      type(c_ptr), value    :: elm
+      type(c_ptr), value    :: values
+      integer(c_int), value :: length
+      integer(c_int)        :: status
+    end subroutine ELMxxSetTlaiZ_C
+
+    subroutine ELMxxSetFsunZ_C(elm, values, length, status) &
+        bind(C, name="ELMxxSetFsunZ")
+      import :: c_ptr, c_int
+      type(c_ptr), value    :: elm
+      type(c_ptr), value    :: values
+      integer(c_int), value :: length
+      integer(c_int)        :: status
+    end subroutine ELMxxSetFsunZ_C
+
+    subroutine ELMxxSetFabdSunZ_C(elm, values, length, status) &
+        bind(C, name="ELMxxSetFabdSunZ")
+      import :: c_ptr, c_int
+      type(c_ptr), value    :: elm
+      type(c_ptr), value    :: values
+      integer(c_int), value :: length
+      integer(c_int)        :: status
+    end subroutine ELMxxSetFabdSunZ_C
+
+    subroutine ELMxxSetFabdShaZ_C(elm, values, length, status) &
+        bind(C, name="ELMxxSetFabdShaZ")
+      import :: c_ptr, c_int
+      type(c_ptr), value    :: elm
+      type(c_ptr), value    :: values
+      integer(c_int), value :: length
+      integer(c_int)        :: status
+    end subroutine ELMxxSetFabdShaZ_C
+
+    subroutine ELMxxSetFabiSunZ_C(elm, values, length, status) &
+        bind(C, name="ELMxxSetFabiSunZ")
+      import :: c_ptr, c_int
+      type(c_ptr), value    :: elm
+      type(c_ptr), value    :: values
+      integer(c_int), value :: length
+      integer(c_int)        :: status
+    end subroutine ELMxxSetFabiSunZ_C
+
+    subroutine ELMxxSetFabiShaZ_C(elm, values, length, status) &
+        bind(C, name="ELMxxSetFabiShaZ")
+      import :: c_ptr, c_int
+      type(c_ptr), value    :: elm
+      type(c_ptr), value    :: values
+      integer(c_int), value :: length
+      integer(c_int)        :: status
+    end subroutine ELMxxSetFabiShaZ_C
+
+    subroutine ELMxxSetNrad_C(elm, values, length, status) &
+        bind(C, name="ELMxxSetNrad")
+      import :: c_ptr, c_int
+      type(c_ptr), value    :: elm
+      type(c_ptr), value    :: values
+      integer(c_int), value :: length
+      integer(c_int)        :: status
+    end subroutine ELMxxSetNrad_C
+
+    ! ==================================================================
+    !  CanopySunShadeFractions — Getters (patch-level outputs)
+    ! ==================================================================
+
+    subroutine ELMxxGetParsunZ_C(elm, values, length, status) &
+        bind(C, name="ELMxxGetParsunZ")
+      import :: c_ptr, c_int
+      type(c_ptr), value    :: elm
+      type(c_ptr), value    :: values
+      integer(c_int), value :: length
+      integer(c_int)        :: status
+    end subroutine ELMxxGetParsunZ_C
+
+    subroutine ELMxxGetParshaZ_C(elm, values, length, status) &
+        bind(C, name="ELMxxGetParshaZ")
+      import :: c_ptr, c_int
+      type(c_ptr), value    :: elm
+      type(c_ptr), value    :: values
+      integer(c_int), value :: length
+      integer(c_int)        :: status
+    end subroutine ELMxxGetParshaZ_C
+
+    subroutine ELMxxGetLaisunZ_C(elm, values, length, status) &
+        bind(C, name="ELMxxGetLaisunZ")
+      import :: c_ptr, c_int
+      type(c_ptr), value    :: elm
+      type(c_ptr), value    :: values
+      integer(c_int), value :: length
+      integer(c_int)        :: status
+    end subroutine ELMxxGetLaisunZ_C
+
+    subroutine ELMxxGetLaishaZ_C(elm, values, length, status) &
+        bind(C, name="ELMxxGetLaishaZ")
+      import :: c_ptr, c_int
+      type(c_ptr), value    :: elm
+      type(c_ptr), value    :: values
+      integer(c_int), value :: length
+      integer(c_int)        :: status
+    end subroutine ELMxxGetLaishaZ_C
+
+    subroutine ELMxxGetLaisun_C(elm, values, length, status) &
+        bind(C, name="ELMxxGetLaisun")
+      import :: c_ptr, c_int
+      type(c_ptr), value    :: elm
+      type(c_ptr), value    :: values
+      integer(c_int), value :: length
+      integer(c_int)        :: status
+    end subroutine ELMxxGetLaisun_C
+
+    subroutine ELMxxGetLaisha_C(elm, values, length, status) &
+        bind(C, name="ELMxxGetLaisha")
+      import :: c_ptr, c_int
+      type(c_ptr), value    :: elm
+      type(c_ptr), value    :: values
+      integer(c_int), value :: length
+      integer(c_int)        :: status
+    end subroutine ELMxxGetLaisha_C
+
+    ! ==================================================================
+    !  CanopySunShadeFractions — Physics
+    ! ==================================================================
+
+    subroutine ELMxxComputeCanopySunShadeFractions_C(elm, status) &
+        bind(C, name="ELMxxComputeCanopySunShadeFractions")
+      import :: c_ptr, c_int
+      type(c_ptr), value    :: elm
+      integer(c_int)        :: status
+    end subroutine ELMxxComputeCanopySunShadeFractions_C
+
   end interface
 
   ! ----------------------------------------------------------------
@@ -2281,5 +2417,127 @@ contains
     integer(c_int), intent(out) :: status
     call ELMxxComputeCanopyHydrology_C(elm%ptr, dtime, status)
   end subroutine ELMxxComputeCanopyHydrology
+
+  ! ==================================================================
+  !  CanopySunShadeFractions — Setters
+  ! ==================================================================
+
+  subroutine ELMxxSetTlaiZ(elm, values, length, status)
+    type(ELMxxType), intent(in) :: elm
+    real(c_double), target, intent(in) :: values(*)
+    integer(c_int), intent(in) :: length
+    integer(c_int), intent(out) :: status
+    call ELMxxSetTlaiZ_C(elm%ptr, c_loc(values), length, status)
+  end subroutine ELMxxSetTlaiZ
+
+  subroutine ELMxxSetFsunZ(elm, values, length, status)
+    type(ELMxxType), intent(in) :: elm
+    real(c_double), target, intent(in) :: values(*)
+    integer(c_int), intent(in) :: length
+    integer(c_int), intent(out) :: status
+    call ELMxxSetFsunZ_C(elm%ptr, c_loc(values), length, status)
+  end subroutine ELMxxSetFsunZ
+
+  subroutine ELMxxSetFabdSunZ(elm, values, length, status)
+    type(ELMxxType), intent(in) :: elm
+    real(c_double), target, intent(in) :: values(*)
+    integer(c_int), intent(in) :: length
+    integer(c_int), intent(out) :: status
+    call ELMxxSetFabdSunZ_C(elm%ptr, c_loc(values), length, status)
+  end subroutine ELMxxSetFabdSunZ
+
+  subroutine ELMxxSetFabdShaZ(elm, values, length, status)
+    type(ELMxxType), intent(in) :: elm
+    real(c_double), target, intent(in) :: values(*)
+    integer(c_int), intent(in) :: length
+    integer(c_int), intent(out) :: status
+    call ELMxxSetFabdShaZ_C(elm%ptr, c_loc(values), length, status)
+  end subroutine ELMxxSetFabdShaZ
+
+  subroutine ELMxxSetFabiSunZ(elm, values, length, status)
+    type(ELMxxType), intent(in) :: elm
+    real(c_double), target, intent(in) :: values(*)
+    integer(c_int), intent(in) :: length
+    integer(c_int), intent(out) :: status
+    call ELMxxSetFabiSunZ_C(elm%ptr, c_loc(values), length, status)
+  end subroutine ELMxxSetFabiSunZ
+
+  subroutine ELMxxSetFabiShaZ(elm, values, length, status)
+    type(ELMxxType), intent(in) :: elm
+    real(c_double), target, intent(in) :: values(*)
+    integer(c_int), intent(in) :: length
+    integer(c_int), intent(out) :: status
+    call ELMxxSetFabiShaZ_C(elm%ptr, c_loc(values), length, status)
+  end subroutine ELMxxSetFabiShaZ
+
+  subroutine ELMxxSetNrad(elm, values, length, status)
+    type(ELMxxType), intent(in) :: elm
+    integer(c_int), target, intent(in) :: values(*)
+    integer(c_int), intent(in) :: length
+    integer(c_int), intent(out) :: status
+    call ELMxxSetNrad_C(elm%ptr, c_loc(values), length, status)
+  end subroutine ELMxxSetNrad
+
+  ! ==================================================================
+  !  CanopySunShadeFractions — Getters
+  ! ==================================================================
+
+  subroutine ELMxxGetParsunZ(elm, values, length, status)
+    type(ELMxxType), intent(in) :: elm
+    real(c_double), target, intent(inout) :: values(*)
+    integer(c_int), intent(in) :: length
+    integer(c_int), intent(out) :: status
+    call ELMxxGetParsunZ_C(elm%ptr, c_loc(values), length, status)
+  end subroutine ELMxxGetParsunZ
+
+  subroutine ELMxxGetParshaZ(elm, values, length, status)
+    type(ELMxxType), intent(in) :: elm
+    real(c_double), target, intent(inout) :: values(*)
+    integer(c_int), intent(in) :: length
+    integer(c_int), intent(out) :: status
+    call ELMxxGetParshaZ_C(elm%ptr, c_loc(values), length, status)
+  end subroutine ELMxxGetParshaZ
+
+  subroutine ELMxxGetLaisunZ(elm, values, length, status)
+    type(ELMxxType), intent(in) :: elm
+    real(c_double), target, intent(inout) :: values(*)
+    integer(c_int), intent(in) :: length
+    integer(c_int), intent(out) :: status
+    call ELMxxGetLaisunZ_C(elm%ptr, c_loc(values), length, status)
+  end subroutine ELMxxGetLaisunZ
+
+  subroutine ELMxxGetLaishaZ(elm, values, length, status)
+    type(ELMxxType), intent(in) :: elm
+    real(c_double), target, intent(inout) :: values(*)
+    integer(c_int), intent(in) :: length
+    integer(c_int), intent(out) :: status
+    call ELMxxGetLaishaZ_C(elm%ptr, c_loc(values), length, status)
+  end subroutine ELMxxGetLaishaZ
+
+  subroutine ELMxxGetLaisun(elm, values, length, status)
+    type(ELMxxType), intent(in) :: elm
+    real(c_double), target, intent(inout) :: values(*)
+    integer(c_int), intent(in) :: length
+    integer(c_int), intent(out) :: status
+    call ELMxxGetLaisun_C(elm%ptr, c_loc(values), length, status)
+  end subroutine ELMxxGetLaisun
+
+  subroutine ELMxxGetLaisha(elm, values, length, status)
+    type(ELMxxType), intent(in) :: elm
+    real(c_double), target, intent(inout) :: values(*)
+    integer(c_int), intent(in) :: length
+    integer(c_int), intent(out) :: status
+    call ELMxxGetLaisha_C(elm%ptr, c_loc(values), length, status)
+  end subroutine ELMxxGetLaisha
+
+  ! ==================================================================
+  !  CanopySunShadeFractions — Physics
+  ! ==================================================================
+
+  subroutine ELMxxComputeCanopySunShadeFractions(elm, status)
+    type(ELMxxType), intent(in) :: elm
+    integer(c_int), intent(out) :: status
+    call ELMxxComputeCanopySunShadeFractions_C(elm%ptr, status)
+  end subroutine ELMxxComputeCanopySunShadeFractions
 
 end module elmxx_mod

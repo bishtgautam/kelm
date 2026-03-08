@@ -93,6 +93,26 @@ struct NaturalPatchData {
   DECLARE_DEVICE_VIEW(1DReal, fwet)                  // canopystate_vars%fwet_patch [0–1]
   DECLARE_DEVICE_VIEW(1DReal, fdry)                  // canopystate_vars%fdry_patch [0–1]
 
+  // ── CanopySunShadeFractions inputs ───────────────────────────────────
+
+  DECLARE_DEVICE_VIEW(1DReal, tlai_z)               // surfalb_vars%tlai_z_patch(:,1) — LAI per layer
+  DECLARE_DEVICE_VIEW(1DReal, fsun_z)               // surfalb_vars%fsun_z_patch(:,1) — sunlit frac per layer
+  DECLARE_DEVICE_VIEW(1DReal, fabd_sun_z)           // surfalb_vars%fabd_sun_z_patch(:,1) — sunlit direct PAR frac
+  DECLARE_DEVICE_VIEW(1DReal, fabd_sha_z)           // surfalb_vars%fabd_sha_z_patch(:,1) — shaded direct PAR frac
+  DECLARE_DEVICE_VIEW(1DReal, fabi_sun_z)           // surfalb_vars%fabi_sun_z_patch(:,1) — sunlit diffuse PAR frac
+  DECLARE_DEVICE_VIEW(1DReal, fabi_sha_z)           // surfalb_vars%fabi_sha_z_patch(:,1) — shaded diffuse PAR frac
+  DECLARE_DEVICE_VIEW(1DI4,   nrad)                 // surfalb_vars%nrad_patch — canopy layers (0 or 1)
+
+  // ── CanopySunShadeFractions outputs ──────────────────────────────────
+
+  DECLARE_DEVICE_VIEW(1DReal, parsun_z)             // solarabs_vars%parsun_z_patch(:,1) — absorbed PAR, sunlit [W/m²]
+  DECLARE_DEVICE_VIEW(1DReal, parsha_z)             // solarabs_vars%parsha_z_patch(:,1) — absorbed PAR, shaded [W/m²]
+  DECLARE_DEVICE_VIEW(1DReal, laisun_z)             // canopystate_vars%laisun_z_patch(:,1) — sunlit LAI per layer
+  DECLARE_DEVICE_VIEW(1DReal, laisha_z)             // canopystate_vars%laisha_z_patch(:,1) — shaded LAI per layer
+  DECLARE_DEVICE_VIEW(1DReal, laisun)               // canopystate_vars%laisun_patch — total sunlit LAI
+  DECLARE_DEVICE_VIEW(1DReal, laisha)               // canopystate_vars%laisha_patch — total shaded LAI
+  // Note: fsun (1DReal) is already declared above — overwritten by this kernel.
+
   // ── SurfaceRadiation outputs ─────────────────────────────────────────
 
   // Absorbed / reflected totals  [solarabs_type]
@@ -173,6 +193,23 @@ struct NaturalPatchData {
     ALLOCATE_DEVICE_VIEW(qflx_snow_grnd_patch, Array1DReal, numPatches)
     ALLOCATE_DEVICE_VIEW(fwet,                  Array1DReal, numPatches)
     ALLOCATE_DEVICE_VIEW(fdry,                  Array1DReal, numPatches)
+
+    // CanopySunShadeFractions inputs
+    ALLOCATE_DEVICE_VIEW(tlai_z,         Array1DReal, numPatches)
+    ALLOCATE_DEVICE_VIEW(fsun_z,         Array1DReal, numPatches)
+    ALLOCATE_DEVICE_VIEW(fabd_sun_z,     Array1DReal, numPatches)
+    ALLOCATE_DEVICE_VIEW(fabd_sha_z,     Array1DReal, numPatches)
+    ALLOCATE_DEVICE_VIEW(fabi_sun_z,     Array1DReal, numPatches)
+    ALLOCATE_DEVICE_VIEW(fabi_sha_z,     Array1DReal, numPatches)
+    ALLOCATE_DEVICE_VIEW_INT(nrad,       Array1DI4,   numPatches)
+
+    // CanopySunShadeFractions outputs
+    ALLOCATE_DEVICE_VIEW(parsun_z,       Array1DReal, numPatches)
+    ALLOCATE_DEVICE_VIEW(parsha_z,       Array1DReal, numPatches)
+    ALLOCATE_DEVICE_VIEW(laisun_z,       Array1DReal, numPatches)
+    ALLOCATE_DEVICE_VIEW(laisha_z,       Array1DReal, numPatches)
+    ALLOCATE_DEVICE_VIEW(laisun,         Array1DReal, numPatches)
+    ALLOCATE_DEVICE_VIEW(laisha,         Array1DReal, numPatches)
 
     // Outputs — absorbed / reflected
     ALLOCATE_DEVICE_VIEW(fsa,       Array1DReal, numPatches)

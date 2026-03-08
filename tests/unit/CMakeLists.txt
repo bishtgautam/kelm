@@ -68,3 +68,16 @@ target_link_libraries(test_canopy_hydrology
 )
 
 add_test(NAME CanopyHydrologyTests COMMAND test_canopy_hydrology)
+
+# Test executable for CanopySunShadeFractions kernel
+add_executable(test_canopy_sun_shade_fractions
+    test_canopy_sun_shade_fractions.cpp
+)
+
+target_link_libraries(test_canopy_sun_shade_fractions
+    elmxx
+    kokkoscore
+    gtest
+)
+
+add_test(NAME CanopySunShadeFractionsTests COMMAND test_canopy_sun_shade_fractions)

@@ -1013,6 +1013,149 @@ int main(int argc, char **argv) {
                 << " canopy hydrology timestep(s) differ **\n" << std::endl;
   }
 
+  // ════════════════════════════════════════════════════════════════════
+  //  Phase 4: CanopySunShadeFractions validation (natural patches)
+  //
+  //  Sets patch-level inputs from the "sunshade" routine in the diagnostic
+  //  binary, runs ELMxxComputeCanopySunShadeFractions, then compares 7
+  //  output fields against Fortran reference data.
+  //
+  //  Key note: The binary stores forc_solad/forc_solai as 1D (PAR band
+  //  only). We scatter these into band 0 of the existing 2D views.
+  // ════════════════════════════════════════════════════════════════════
+
+  const double sunshadeRtol = 1.0e-12;
+  int sunshadePass = 0, sunshadeFail = 0;
+  int sunshadeFirstFail = -1;
+
+  for (int ts : allTimesteps) {
+    auto ssinp = reader.getInputs(ts, "sunshade");
+    auto ssout = reader.getOutputs(ts, "sunshade");
+    if (ssinp.empty() || ssout.empty())
+      continue;
+
+    // ── Temporary buffers ──────────────────────────────────────────
+    std::vector<double> ssbuf1d;
+    std::vector<int>    ssbufi1d;
+
+    // Helper: set patch 1D real
+    auto ssSetPatch1D = [&](const char *var, auto setFn) {
+      auto it = ssinp.find(var);
+      if (it == ssinp.end()) return;
+      extract1D(it->second->real1d, natPatchFullIdx, ssbuf1d);
+      ELMxxCall(setFn(elm, ssbuf1d.data(), numNaturalPatches, &ierr), &ierr);
+    };
+
+    // Helper: set patch 1D int
+    auto ssSetPatch1DI = [&](const char *var, auto setFn) {
+      auto it = ssinp.find(var);
+      if (it == ssinp.end()) return;
+      extractInt1D(it->second->int1d, natPatchFullIdx, ssbufi1d);
+      ELMxxCall(setFn(elm, ssbufi1d.data(), numNaturalPatches, &ierr), &ierr);
+    };
+
+    // Helper: set patch 1D PAR-only forcing into band 0 of existing 2D view.
+    // Binary has 1D (npatches), ELMxx stores 2D (natPatches, 2).
+    // We create a 2D buffer with band0=value, band1=0.
+    auto ssSetPatchPAR = [&](const char *var, auto setFn) {
+      auto it = ssinp.find(var);
+      if (it == ssinp.end()) return;
+      extract1D(it->second->real1d, natPatchFullIdx, ssbuf1d);
+      // Build 2D LayoutLeft buffer: (natPatches, 2)
+      std::vector<double> buf2d(numNaturalPatches * 2, 0.0);
+      for (int i = 0; i < numNaturalPatches; ++i)
+        buf2d[i] = ssbuf1d[i];  // band 0 at offset i, band 1 at offset NP+i
+      int size2d[2] = {numNaturalPatches, 2};
+      ELMxxCall(setFn(elm, buf2d.data(), size2d, &ierr), &ierr);
+    };
+
+    // ── Set patch-level inputs ──────────────────────────────────────
+    ssSetPatch1D ("tlai_z",      ELMxxSetTlaiZ);
+    ssSetPatch1D ("fsun_z",      ELMxxSetFsunZ);
+    ssSetPatch1D ("elai",        ELMxxSetElai);
+    ssSetPatch1D ("fabd_sun_z",  ELMxxSetFabdSunZ);
+    ssSetPatch1D ("fabd_sha_z",  ELMxxSetFabdShaZ);
+    ssSetPatch1D ("fabi_sun_z",  ELMxxSetFabiSunZ);
+    ssSetPatch1D ("fabi_sha_z",  ELMxxSetFabiShaZ);
+    ssSetPatch1DI("nrad",        ELMxxSetNrad);
+
+    // PAR-only forcing: scatter 1D binary data into band 0 of 2D views
+    ssSetPatchPAR("forc_solad",  ELMxxSetForcSolad);
+    ssSetPatchPAR("forc_solai",  ELMxxSetForcSolai);
+
+    // ── Compute ─────────────────────────────────────────────────────
+    ELMxxCall(ELMxxComputeCanopySunShadeFractions(elm, &ierr), &ierr);
+
+    // ── Get outputs and compare ─────────────────────────────────────
+    bool timestepOK = true;
+    std::string failDetails;
+
+    auto ssCmpPatch1D = [&](const char *var, auto getFn) {
+      auto it = ssout.find(var);
+      if (it == ssout.end()) return;
+      std::vector<double> expected;
+      extract1D(it->second->real1d, natPatchFullIdx, expected);
+      std::vector<double> computed(numNaturalPatches);
+      ELMxxCall(getFn(elm, computed.data(), numNaturalPatches, &ierr), &ierr);
+      for (int i = 0; i < numNaturalPatches; ++i) {
+        if (std::fabs(expected[i]) >= SPVAL_THRESHOLD) continue;
+        if (!relClose(computed[i], expected[i], sunshadeRtol)) {
+          timestepOK = false;
+          if (failDetails.size() < 800) {
+            std::ostringstream oss;
+            oss << std::scientific << std::setprecision(17);
+            oss << "  " << var << "[" << i << "]: computed=" << computed[i]
+                << " expected=" << expected[i]
+                << " rdiff=" << (std::fabs(computed[i] - expected[i]) /
+                     std::max(std::fabs(expected[i]), 1e-30)) << "\n";
+            failDetails += oss.str();
+          }
+        }
+      }
+    };
+
+    // Patch-level outputs (7 fields)
+    ssCmpPatch1D("parsun_z",   ELMxxGetParsunZ);
+    ssCmpPatch1D("parsha_z",   ELMxxGetParshaZ);
+    ssCmpPatch1D("laisun_z",   ELMxxGetLaisunZ);
+    ssCmpPatch1D("laisha_z",   ELMxxGetLaishaZ);
+    ssCmpPatch1D("laisun",     ELMxxGetLaisun);
+    ssCmpPatch1D("laisha",     ELMxxGetLaisha);
+    ssCmpPatch1D("fsun",       ELMxxGetFsun);
+
+    if (timestepOK) {
+      ++sunshadePass;
+    } else {
+      ++sunshadeFail;
+      if (sunshadeFirstFail < 0) sunshadeFirstFail = ts;
+      if (sunshadeFail <= 3 && mpi_rank == 0) {
+        std::cerr << "SUNSHADE FAIL timestep " << ts << ":\n" << failDetails;
+      }
+    }
+  }
+
+  // ── CanopySunShadeFractions Summary ────────────────────────────────
+  if (mpi_rank == 0) {
+    std::cout << "\n════════════════════════════════════════════" << std::endl;
+    std::cout << "  Canopy Sun/Shade Fractions" << std::endl;
+    std::cout << "  Timesteps tested: " << (sunshadePass + sunshadeFail)
+              << std::endl;
+    std::cout << "  PASS: " << sunshadePass << "  FAIL: " << sunshadeFail
+              << std::endl;
+    std::cout << "  Tolerance (rtol): " << sunshadeRtol << std::endl;
+    if (sunshadeFail > 0)
+      std::cout << "  First failure at timestep: " << sunshadeFirstFail
+                << std::endl;
+    std::cout << "════════════════════════════════════════════" << std::endl;
+
+    if (sunshadeFail == 0)
+      std::cout << "\n** PASS: Sun/shade fractions match Fortran reference **\n"
+                << std::endl;
+    else
+      std::cout << "\n** FAIL: " << sunshadeFail
+                << " sun/shade timestep(s) differ **\n" << std::endl;
+  }
+
   // ── Cleanup ────────────────────────────────────────────────────────
   ELMxxCall(ELMxxDestroy(&elm, &ierr), &ierr);
 
@@ -1021,5 +1164,5 @@ int main(int argc, char **argv) {
 
   ELMxxKokkosFinalize();
   MPI_Finalize();
-  return (numFail == 0 && urbanFail == 0 && canhydFail == 0) ? 0 : 1;
+  return (numFail == 0 && urbanFail == 0 && canhydFail == 0 && sunshadeFail == 0) ? 0 : 1;
 }
