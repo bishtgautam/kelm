@@ -13,8 +13,8 @@ namespace ELMXX {
 /// Launch the SurfaceRadiation kernel over all natural-vegetation patches.
 void ComputeSurfaceRadiation(_p_ELMxx &elm) {
   const int nPatches = elm.numNaturalPatches;
-  auto &col   = elm.naturalCol;
-  auto &patch = elm.naturalPatch;
+  const auto col   = elm.naturalCol;
+  const auto patch = elm.naturalPatch;
 
   Kokkos::parallel_for(
       "SurfaceRadiation", nPatches,

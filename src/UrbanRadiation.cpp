@@ -15,7 +15,7 @@ void ComputeUrbanRadiation(_p_ELMxx &elm) {
   const int nLandunits = elm.urban.numLandunits;
   if (nLandunits == 0) return;
 
-  const auto &urban = elm.urban;
+  const auto urban = elm.urban;
 
   Kokkos::parallel_for(
       "UrbanRadiation", nLandunits,

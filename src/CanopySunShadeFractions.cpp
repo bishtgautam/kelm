@@ -14,7 +14,7 @@ namespace ELMXX {
 /// patches.  Purely patch-level — no column kernels, no p2c reduction.
 void ComputeCanopySunShadeFractions(_p_ELMxx &elm) {
   const int nPatches = elm.numNaturalPatches;
-  auto &patch = elm.naturalPatch;
+  const auto patch = elm.naturalPatch;
 
   Kokkos::parallel_for(
       "CanopySunShadeFractions", nPatches,

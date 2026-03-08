@@ -25,8 +25,8 @@ namespace ELMXX {
 void ComputeCanopyHydrology(_p_ELMxx &elm, const Real dtime) {
   const int nPatches = elm.numNaturalPatches;
   const int nColumns = elm.numNaturalColumns;
-  auto &col   = elm.naturalCol;
-  auto &patch = elm.naturalPatch;
+  const auto col   = elm.naturalCol;
+  const auto patch = elm.naturalPatch;
 
   // ── Step 1: Patch-level canopy interception ─────────────────────────
   Kokkos::parallel_for(

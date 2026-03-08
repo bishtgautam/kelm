@@ -21,10 +21,10 @@ namespace ELMXX {
 void ComputeCanopyTemperature(_p_ELMxx &elm) {
   const int nColumns = elm.numNaturalColumns;
   const int nPatches = elm.numNaturalPatches;
-  auto &col   = elm.naturalCol;
-  auto &patch = elm.naturalPatch;
-  auto &z0mr  = elm.z0mr_pft;
-  auto &displ = elm.displar_pft;
+  const auto col   = elm.naturalCol;
+  const auto patch = elm.naturalPatch;
+  const auto z0mr  = elm.z0mr_pft;
+  const auto displ = elm.displar_pft;
 
   // ── Step 1: Column-level computations ───────────────────────────────
   Kokkos::parallel_for(
