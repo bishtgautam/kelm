@@ -1117,4 +1117,139 @@ ELMXX_EXTERN void ELMxxGetEflxShVeg(ELMxxType elm, double *values,
 ELMXX_EXTERN void ELMxxComputeCanopyTemperature(ELMxxType elm,
                                                 ELMxxErrorCode *status);
 
+/* ===================================================================
+ *  Setters — BareGroundFluxes column-level inputs (natural veg)
+ * =================================================================== */
+
+/// Set per-column zonal wind [m/s] (C,).
+ELMXX_EXTERN void ELMxxSetForcUCol(ELMxxType elm, const double *values,
+                                   int length, ELMxxErrorCode *status);
+
+/// Set per-column meridional wind [m/s] (C,).
+ELMXX_EXTERN void ELMxxSetForcVCol(ELMxxType elm, const double *values,
+                                   int length, ELMxxErrorCode *status);
+
+/// Set per-column air density [kg/m³] (C,).
+ELMXX_EXTERN void ELMxxSetForcRhoCol(ELMxxType elm, const double *values,
+                                     int length, ELMxxErrorCode *status);
+
+/// Set per-column gustiness [m/s] (C,).
+ELMXX_EXTERN void ELMxxSetUgustCol(ELMxxType elm, const double *values,
+                                   int length, ELMxxErrorCode *status);
+
+/* ===================================================================
+ *  Getters — BareGroundFluxes column-level outputs (natural veg)
+ * =================================================================== */
+
+/// Get aerodynamic resistance [s/m] (C,).
+ELMXX_EXTERN void ELMxxGetRam1(ELMxxType elm, double *values,
+                               int length, ELMxxErrorCode *status);
+
+/// Get zonal wind stress [kg/m/s²] (C,).
+ELMXX_EXTERN void ELMxxGetTaux(ELMxxType elm, double *values,
+                               int length, ELMxxErrorCode *status);
+
+/// Get meridional wind stress [kg/m/s²] (C,).
+ELMXX_EXTERN void ELMxxGetTauy(ELMxxType elm, double *values,
+                               int length, ELMxxErrorCode *status);
+
+/// Get ground sensible heat flux [W/m²] (C,).
+ELMXX_EXTERN void ELMxxGetEflxShGrnd(ELMxxType elm, double *values,
+                                     int length, ELMxxErrorCode *status);
+
+/// Get total sensible heat flux (column) [W/m²] (C,).
+ELMXX_EXTERN void ELMxxGetEflxShTotCol(ELMxxType elm, double *values,
+                                       int length, ELMxxErrorCode *status);
+
+/// Get snow sensible heat flux [W/m²] (C,).
+ELMXX_EXTERN void ELMxxGetEflxShSnow(ELMxxType elm, double *values,
+                                     int length, ELMxxErrorCode *status);
+
+/// Get soil sensible heat flux [W/m²] (C,).
+ELMXX_EXTERN void ELMxxGetEflxShSoil(ELMxxType elm, double *values,
+                                     int length, ELMxxErrorCode *status);
+
+/// Get h2osfc sensible heat flux [W/m²] (C,).
+ELMXX_EXTERN void ELMxxGetEflxShH2osfc(ELMxxType elm, double *values,
+                                       int length, ELMxxErrorCode *status);
+
+/// Get soil evaporation [mm/s] (C,).
+ELMXX_EXTERN void ELMxxGetQflxEvapSoi(ELMxxType elm, double *values,
+                                      int length, ELMxxErrorCode *status);
+
+/// Get total evaporation (column) [mm/s] (C,).
+ELMXX_EXTERN void ELMxxGetQflxEvapTotCol(ELMxxType elm, double *values,
+                                         int length, ELMxxErrorCode *status);
+
+/// Get snow evaporation [mm/s] (C,).
+ELMXX_EXTERN void ELMxxGetQflxEvSnow(ELMxxType elm, double *values,
+                                     int length, ELMxxErrorCode *status);
+
+/// Get soil evaporation [mm/s] (C,).
+ELMXX_EXTERN void ELMxxGetQflxEvSoil(ELMxxType elm, double *values,
+                                     int length, ELMxxErrorCode *status);
+
+/// Get h2osfc evaporation [mm/s] (C,).
+ELMXX_EXTERN void ELMxxGetQflxEvH2osfc(ELMxxType elm, double *values,
+                                       int length, ELMxxErrorCode *status);
+
+/// Get downward LW below canopy [W/m²] (C,).
+ELMXX_EXTERN void ELMxxGetDlrad(ELMxxType elm, double *values,
+                                int length, ELMxxErrorCode *status);
+
+/// Get upward LW above surface [W/m²] (C,).
+ELMXX_EXTERN void ELMxxGetUlrad(ELMxxType elm, double *values,
+                                int length, ELMxxErrorCode *status);
+
+/// Get d(SH)/dT (column) [W/m²/K] (C,).
+ELMXX_EXTERN void ELMxxGetCgrndsCol(ELMxxType elm, double *values,
+                                    int length, ELMxxErrorCode *status);
+
+/// Get d(LH)/dT (column) [W/m²/K] (C,).
+ELMXX_EXTERN void ELMxxGetCgrndlCol(ELMxxType elm, double *values,
+                                    int length, ELMxxErrorCode *status);
+
+/// Get d(E)/dT (column) [W/m²/K] (C,).
+ELMXX_EXTERN void ELMxxGetCgrndCol(ELMxxType elm, double *values,
+                                   int length, ELMxxErrorCode *status);
+
+/* ===================================================================
+ *  Getters — BareGroundFluxes patch-level outputs (natural veg)
+ * =================================================================== */
+
+/// Get 2-m air temperature [K] (P,).
+ELMXX_EXTERN void ELMxxGetTRef2m(ELMxxType elm, double *values,
+                                 int length, ELMxxErrorCode *status);
+
+/// Get rural 2-m air temperature [K] (P,).
+ELMXX_EXTERN void ELMxxGetTRef2mR(ELMxxType elm, double *values,
+                                  int length, ELMxxErrorCode *status);
+
+/// Get 2-m specific humidity [kg/kg] (P,).
+ELMXX_EXTERN void ELMxxGetQRef2m(ELMxxType elm, double *values,
+                                 int length, ELMxxErrorCode *status);
+
+/// Get 2-m relative humidity [%] (P,).
+ELMXX_EXTERN void ELMxxGetRhRef2m(ELMxxType elm, double *values,
+                                  int length, ELMxxErrorCode *status);
+
+/// Get rural 2-m relative humidity [%] (P,).
+ELMXX_EXTERN void ELMxxGetRhRef2mR(ELMxxType elm, double *values,
+                                   int length, ELMxxErrorCode *status);
+
+/* ===================================================================
+ *  Physics — BareGroundFluxes
+ * =================================================================== */
+
+/// Run BareGroundFluxes over all natural-vegetation patches.
+///
+/// Only patches with frac_veg_nosno == 0 are processed.
+/// Inputs must be set via the setter API before calling.
+/// Results are retrieved via the getter API after this function returns.
+///
+/// @param elm    Opaque handle
+/// @param status Error code
+ELMXX_EXTERN void ELMxxComputeBareGroundFluxes(ELMxxType elm,
+                                               ELMxxErrorCode *status);
+
 #endif /* ELMXX_H */
