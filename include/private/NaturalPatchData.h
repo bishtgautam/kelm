@@ -140,8 +140,21 @@ struct NaturalPatchData {
   DECLARE_DEVICE_VIEW(1DReal, qflx_tran_veg)     // waterflux_vars%qflx_tran_veg_patch [mm/s] (init 0)
   DECLARE_DEVICE_VIEW(1DReal, eflx_sh_veg)       // energyflux_vars%eflx_sh_veg_patch [W/m²] (init 0)
 
-  // ── BareGroundFluxes outputs (patch-level diagnostics) ───────────────
+  // ── BareGroundFluxes outputs (patch-level) ─────────────────────────────
 
+  DECLARE_DEVICE_VIEW(1DReal, ram1)              // frictionvel_vars%ram1_patch — aero resistance [s/m]
+  DECLARE_DEVICE_VIEW(1DReal, taux)              // momentumflux_vars%taux_patch — zonal wind stress [kg/m/s²]
+  DECLARE_DEVICE_VIEW(1DReal, tauy)              // momentumflux_vars%tauy_patch — merid. wind stress [kg/m/s²]
+  DECLARE_DEVICE_VIEW(1DReal, eflx_sh_grnd)     // energyflux_vars%eflx_sh_grnd_patch — ground SH [W/m²]
+  DECLARE_DEVICE_VIEW(1DReal, eflx_sh_snow)     // energyflux_vars%eflx_sh_snow_patch — snow SH [W/m²]
+  DECLARE_DEVICE_VIEW(1DReal, eflx_sh_soil)     // energyflux_vars%eflx_sh_soil_patch — soil SH [W/m²]
+  DECLARE_DEVICE_VIEW(1DReal, eflx_sh_h2osfc)   // energyflux_vars%eflx_sh_h2osfc_patch — h2osfc SH [W/m²]
+  DECLARE_DEVICE_VIEW(1DReal, qflx_evap_soi)    // waterflux_vars%qflx_evap_soi_patch — soil evap [mm/s]
+  DECLARE_DEVICE_VIEW(1DReal, qflx_ev_snow)     // waterflux_vars%qflx_ev_snow_patch — snow evap [mm/s]
+  DECLARE_DEVICE_VIEW(1DReal, qflx_ev_soil)     // waterflux_vars%qflx_ev_soil_patch — soil evap [mm/s]
+  DECLARE_DEVICE_VIEW(1DReal, qflx_ev_h2osfc)   // waterflux_vars%qflx_ev_h2osfc_patch — h2osfc evap [mm/s]
+  DECLARE_DEVICE_VIEW(1DReal, dlrad)             // energyflux_vars%dlrad_patch — downward LW below canopy [W/m²]
+  DECLARE_DEVICE_VIEW(1DReal, ulrad)             // energyflux_vars%ulrad_patch — upward LW above surface [W/m²]
   DECLARE_DEVICE_VIEW(1DReal, t_ref2m)           // temperature_vars%t_ref2m_patch — 2-m air temp [K]
   DECLARE_DEVICE_VIEW(1DReal, t_ref2m_r)         // temperature_vars%t_ref2m_r_patch — rural 2-m temp [K]
   DECLARE_DEVICE_VIEW(1DReal, q_ref2m)           // waterstate_vars%q_ref2m_patch — 2-m spec humidity [kg/kg]
@@ -272,6 +285,19 @@ struct NaturalPatchData {
     ALLOCATE_DEVICE_VIEW(eflx_sh_veg,       Array1DReal, numPatches)
 
     // BareGroundFluxes outputs
+    ALLOCATE_DEVICE_VIEW(ram1,             Array1DReal, numPatches)
+    ALLOCATE_DEVICE_VIEW(taux,             Array1DReal, numPatches)
+    ALLOCATE_DEVICE_VIEW(tauy,             Array1DReal, numPatches)
+    ALLOCATE_DEVICE_VIEW(eflx_sh_grnd,     Array1DReal, numPatches)
+    ALLOCATE_DEVICE_VIEW(eflx_sh_snow,     Array1DReal, numPatches)
+    ALLOCATE_DEVICE_VIEW(eflx_sh_soil,     Array1DReal, numPatches)
+    ALLOCATE_DEVICE_VIEW(eflx_sh_h2osfc,   Array1DReal, numPatches)
+    ALLOCATE_DEVICE_VIEW(qflx_evap_soi,    Array1DReal, numPatches)
+    ALLOCATE_DEVICE_VIEW(qflx_ev_snow,     Array1DReal, numPatches)
+    ALLOCATE_DEVICE_VIEW(qflx_ev_soil,     Array1DReal, numPatches)
+    ALLOCATE_DEVICE_VIEW(qflx_ev_h2osfc,   Array1DReal, numPatches)
+    ALLOCATE_DEVICE_VIEW(dlrad,            Array1DReal, numPatches)
+    ALLOCATE_DEVICE_VIEW(ulrad,            Array1DReal, numPatches)
     ALLOCATE_DEVICE_VIEW(t_ref2m,          Array1DReal, numPatches)
     ALLOCATE_DEVICE_VIEW(t_ref2m_r,        Array1DReal, numPatches)
     ALLOCATE_DEVICE_VIEW(q_ref2m,          Array1DReal, numPatches)

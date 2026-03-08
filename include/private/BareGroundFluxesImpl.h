@@ -151,7 +151,7 @@ void BareGroundFluxesPatch(int p,
                     : soilbeta * forc_rho / raw;         // evap: beta factor
 
   // ── Store aerodynamic resistance ──────────────────────────────────
-  col.ram1(c) = ram;
+  patch.ram1(p) = ram;
 
   // ── Flux derivatives w.r.t. ground temperature ────────────────────
   const double cgrnds_val = raih;
@@ -162,43 +162,36 @@ void BareGroundFluxesPatch(int p,
   patch.cgrndl(p) = cgrndl_val;
   patch.cgrnd(p)  = cgrnd_val;
 
-  // Also write to column-level views for use by downstream modules
-  col.cgrnds_col(c) = cgrnds_val;
-  col.cgrndl_col(c) = cgrndl_val;
-  col.cgrnd_col(c)  = cgrnd_val;
-
   // ── Momentum fluxes ───────────────────────────────────────────────
-  col.taux(c) = -forc_rho * forc_u / ram;
-  col.tauy(c) = -forc_rho * forc_v / ram;
+  patch.taux(p) = -forc_rho * forc_u / ram;
+  patch.tauy(p) = -forc_rho * forc_v / ram;
 
   // ── Sensible heat fluxes ──────────────────────────────────────────
   const double eflx_sh_grnd_val = -raih * dth;
-  col.eflx_sh_grnd(c)    = eflx_sh_grnd_val;
-  col.eflx_sh_tot_col(c) = eflx_sh_grnd_val;
-  patch.eflx_sh_tot(p)   = eflx_sh_grnd_val;
+  patch.eflx_sh_grnd(p) = eflx_sh_grnd_val;
+  patch.eflx_sh_tot(p)  = eflx_sh_grnd_val;
 
   // Component sensible heat fluxes
   const int top_snow_idx = (snl < 0) ? (-snl - 1) : NLEVSNO;
   const double t_top_snow = col.t_soisno(c, top_snow_idx);
   const double t_soil1    = col.t_soisno(c, NLEVSNO);
 
-  col.eflx_sh_snow(c)   = -raih * (thm - t_top_snow);
-  col.eflx_sh_soil(c)   = -raih * (thm - t_soil1);
-  col.eflx_sh_h2osfc(c) = -raih * (thm - t_h2osfc);
+  patch.eflx_sh_snow(p)   = -raih * (thm - t_top_snow);
+  patch.eflx_sh_soil(p)   = -raih * (thm - t_soil1);
+  patch.eflx_sh_h2osfc(p) = -raih * (thm - t_h2osfc);
 
   // ── Latent heat / evaporation fluxes ──────────────────────────────
   const double qflx_evap_soi_val = -raiw * dqh;
-  col.qflx_evap_soi(c)     = qflx_evap_soi_val;
-  col.qflx_evap_tot_col(c) = qflx_evap_soi_val;
-  patch.qflx_evap_tot(p)   = qflx_evap_soi_val;
+  patch.qflx_evap_soi(p) = qflx_evap_soi_val;
+  patch.qflx_evap_tot(p) = qflx_evap_soi_val;
 
-  col.qflx_ev_snow(c)   = -raiw * (forc_q - qg_snow);
-  col.qflx_ev_soil(c)   = -raiw * (forc_q - qg_soil);
-  col.qflx_ev_h2osfc(c) = -raiw * (forc_q - qg_h2osfc);
+  patch.qflx_ev_snow(p)   = -raiw * (forc_q - qg_snow);
+  patch.qflx_ev_soil(p)   = -raiw * (forc_q - qg_soil);
+  patch.qflx_ev_h2osfc(p) = -raiw * (forc_q - qg_h2osfc);
 
   // ── Radiation (zero for bare ground) ──────────────────────────────
-  col.dlrad(c) = 0.0;
-  col.ulrad(c) = 0.0;
+  patch.dlrad(p) = 0.0;
+  patch.ulrad(p) = 0.0;
 
   // ── 2-m diagnostics ───────────────────────────────────────────────
   const double t_ref2m_val = thm + temp1 * dth * (1.0 / temp12m - 1.0 / temp1);

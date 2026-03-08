@@ -1473,6 +1473,250 @@ int main(int argc, char **argv) {
                 << " canopy temperature timestep(s) differ **\n" << std::endl;
   }
 
+  // ════════════════════════════════════════════════════════════════════
+  //  Phase 6 — BareGroundFluxes  (routine name: "bgflux")
+  //
+  //  Sets column-, patch-, and topounit-scattered inputs from the
+  //  "bgflux" routine in the diagnostic binary in two stages:
+  //    (a) CanopyTemperature-level inputs (needed to populate state)
+  //    (b) BareGroundFluxes-specific forcing (forc_u, forc_v, forc_rho, ugust)
+  //
+  //  Then runs both CanopyTemperature and BareGroundFluxes, and compares
+  //  the 23 patch-level outputs against Fortran reference data.
+  //
+  //  Note: Many bgflux inputs are *outputs* of CanopyTemperature
+  //  (t_grnd, z0mg, qg, soilbeta, thv, etc.).  The diagnostic binary
+  //  provides these independently, so we set all inputs explicitly and
+  //  run only BareGroundFluxes without prior CanopyTemperature.
+  //
+  //  However, the kernel reads CanopyTemperature outputs from the model
+  //  state, so we set them as bgflux column/patch inputs directly.
+  // ════════════════════════════════════════════════════════════════════
+
+  const double bgfluxRtol = 1.0e-12;
+  int bgfluxPass = 0, bgfluxFail = 0;
+  int bgfluxFirstFail = -1;
+
+  for (int ts : allTimesteps) {
+    auto bginp = reader.getInputs(ts, "bgflux");
+    auto bgout = reader.getOutputs(ts, "bgflux");
+    if (bginp.empty() || bgout.empty())
+      continue;
+
+    // ── Temporary buffers ──────────────────────────────────────────
+    std::vector<double> bgbuf1d;
+    std::vector<int>    bgbufi1d;
+    std::vector<double> bgbuf2d;
+
+    // ── Helper lambdas ─────────────────────────────────────────────
+    auto bgSetCol1D = [&](const char *var, auto setFn) {
+      auto it = bginp.find(var);
+      if (it == bginp.end()) return;
+      extract1D(it->second->real1d, natColFullIdx, bgbuf1d);
+      ELMxxCall(setFn(elm, bgbuf1d.data(), numNaturalColumns, &ierr), &ierr);
+    };
+
+    auto bgSetCol1DI = [&](const char *var, auto setFn) {
+      auto it = bginp.find(var);
+      if (it == bginp.end()) return;
+      extractInt1D(it->second->int1d, natColFullIdx, bgbufi1d);
+      ELMxxCall(setFn(elm, bgbufi1d.data(), numNaturalColumns, &ierr), &ierr);
+    };
+
+    auto bgSetCol2D = [&](const char *var, int dim2, auto setFn) {
+      auto it = bginp.find(var);
+      if (it == bginp.end()) return;
+      extract2D(it->second->real2d, natColFullIdx, it->second->dim1, dim2,
+                bgbuf2d);
+      int sz[2] = {numNaturalColumns, dim2};
+      ELMxxCall(setFn(elm, bgbuf2d.data(), sz, &ierr), &ierr);
+    };
+
+    auto bgSetPatch1D = [&](const char *var, auto setFn) {
+      auto it = bginp.find(var);
+      if (it == bginp.end()) return;
+      extract1D(it->second->real1d, natPatchFullIdx, bgbuf1d);
+      ELMxxCall(setFn(elm, bgbuf1d.data(), numNaturalPatches, &ierr), &ierr);
+    };
+
+    auto bgSetPatch1DI = [&](const char *var, auto setFn) {
+      auto it = bginp.find(var);
+      if (it == bginp.end()) return;
+      extractInt1D(it->second->int1d, natPatchFullIdx, bgbufi1d);
+      ELMxxCall(setFn(elm, bgbufi1d.data(), numNaturalPatches, &ierr), &ierr);
+    };
+
+    // Scatter topounit-level → per-column
+    // bgflux has no col_topounit, so derive it from patch_topounit + patch_column
+    std::vector<int> bgColTopounit(numNaturalColumns, -1);
+    {
+      auto itPC = bginp.find("patch_column");
+      auto itPT = bginp.find("patch_topounit");
+      if (itPC != bginp.end() && itPT != bginp.end()) {
+        for (int i = 0; i < numNaturalPatches; ++i) {
+          int fullPatch = natPatchFullIdx[i];
+          int fullCol0 = itPC->second->int1d[fullPatch] - 1;
+          int natCol = fullColToNat[fullCol0];
+          if (natCol >= 0 && bgColTopounit[natCol] < 0)
+            bgColTopounit[natCol] = itPT->second->int1d[fullPatch] - 1;
+        }
+      }
+    }
+
+    auto bgScatterTopo2Col = [&](const char *var, auto setFn) {
+      auto it = bginp.find(var);
+      if (it == bginp.end()) return;
+      bgbuf1d.resize(numNaturalColumns);
+      for (int i = 0; i < numNaturalColumns; ++i) {
+        int topo0 = bgColTopounit[i];
+        bgbuf1d[i] = (topo0 >= 0) ? it->second->real1d[topo0] : 0.0;
+      }
+      ELMxxCall(setFn(elm, bgbuf1d.data(), numNaturalColumns, &ierr), &ierr);
+    };
+
+    // ── Set column-level inputs (CanopyTemperature state) ───────────
+    bgSetCol1DI("snl",          ELMxxSetSnl);
+    bgSetCol1D ("t_grnd",       ELMxxSetTGrnd);
+    bgSetCol1D ("thv",          ELMxxSetThv);
+    bgSetCol1D ("zii",          ELMxxSetZii);
+    bgSetCol1D ("emg",          ELMxxSetEmg);
+    bgSetCol1D ("htvp",         ELMxxSetHtvp);
+    bgSetCol1D ("z0mg",         ELMxxSetZ0mg);
+    bgSetCol1D ("z0hg",         ELMxxSetZ0hg);
+    bgSetCol1D ("z0qg",         ELMxxSetZ0qg);
+    bgSetCol1D ("qg",           ELMxxSetQg);
+    bgSetCol1D ("qg_snow",      ELMxxSetQgSnow);
+    bgSetCol1D ("qg_soil",      ELMxxSetQgSoil);
+    bgSetCol1D ("qg_h2osfc",    ELMxxSetQgH2osfc);
+    bgSetCol1D ("dqgdT",        ELMxxSetDqgdT);
+    bgSetCol1D ("soilbeta",     ELMxxSetSoilbeta);
+    bgSetCol1D ("frac_sno",     ELMxxSetFracSno);
+    bgSetCol1D ("t_h2osfc",     ELMxxSetTH2osfc);
+
+    // 2D arrays (same layout as cantemp)
+    bgSetCol2D("t_soisno",    NLEVTOT,  ELMxxSetTSoisno);
+    bgSetCol2D("h2osoi_liq",  NLEVTOT,  ELMxxSetH2osoiLiq);
+    bgSetCol2D("h2osoi_ice",  NLEVTOT,  ELMxxSetH2osoiIce);
+    bgSetCol2D("dz",          NLEVTOT,  ELMxxSetDz);
+    bgSetCol2D("watsat",      NLEVSOI,  ELMxxSetWatsat);
+
+    // Topounit → column forcing
+    bgScatterTopo2Col("forc_th",   ELMxxSetForcThCol);
+    bgScatterTopo2Col("forc_pbot", ELMxxSetForcPbotCol);
+    bgScatterTopo2Col("forc_q",    ELMxxSetForcQCol);
+    bgScatterTopo2Col("forc_u",    ELMxxSetForcUCol);
+    bgScatterTopo2Col("forc_v",    ELMxxSetForcVCol);
+    bgScatterTopo2Col("forc_rho",  ELMxxSetForcRhoCol);
+    bgScatterTopo2Col("ugust",     ELMxxSetUgustCol);
+
+    // ── Set patch-level inputs ──────────────────────────────────────
+    bgSetPatch1DI("frac_veg_nosno", ELMxxSetFracVegNosno);
+    bgSetPatch1D ("thm",            ELMxxSetThm);
+    bgSetPatch1D ("forc_hgt_u_patch", ELMxxSetForcHgtUPatch);
+    bgSetPatch1D ("forc_hgt_t_patch", ELMxxSetForcHgtTPatch);
+    bgSetPatch1D ("forc_hgt_q_patch", ELMxxSetForcHgtQPatch);
+
+    // ── Compute ─────────────────────────────────────────────────────
+    ELMxxCall(ELMxxComputeBareGroundFluxes(elm, &ierr), &ierr);
+
+    // ── Read frac_veg_nosno for comparison filtering ────────────────
+    // BareGroundFluxes only executes for bare-ground patches
+    // (frac_veg_nosno==0).  Vegetated patch outputs are set by the
+    // not-yet-implemented CanopyFluxes, so we must skip them here.
+    std::vector<int> bgFracVegNosno(numNaturalPatches, 1);
+    {
+      auto it = bginp.find("frac_veg_nosno");
+      if (it != bginp.end())
+        extractInt1D(it->second->int1d, natPatchFullIdx, bgFracVegNosno);
+    }
+
+    // ── Get outputs and compare (bare-ground patches only) ──────────
+    bool timestepOK = true;
+    std::string failDetails;
+
+    auto bgCmpPatch1D = [&](const char *var, auto getFn) {
+      auto it = bgout.find(var);
+      if (it == bgout.end()) return;
+      std::vector<double> expected;
+      extract1D(it->second->real1d, natPatchFullIdx, expected);
+      std::vector<double> computed(numNaturalPatches);
+      ELMxxCall(getFn(elm, computed.data(), numNaturalPatches, &ierr), &ierr);
+      for (int i = 0; i < numNaturalPatches; ++i) {
+        if (bgFracVegNosno[i] != 0) continue; // skip vegetated patches
+        if (std::fabs(expected[i]) >= SPVAL_THRESHOLD) continue;
+        if (!relClose(computed[i], expected[i], bgfluxRtol)) {
+          timestepOK = false;
+          if (failDetails.size() < 800) {
+            std::ostringstream oss;
+            oss << std::scientific << std::setprecision(17);
+            oss << "  " << var << "[" << i << "]: computed=" << computed[i]
+                << " expected=" << expected[i]
+                << " rdiff=" << (std::fabs(computed[i] - expected[i]) /
+                     std::max(std::fabs(expected[i]), 1e-30)) << "\n";
+            failDetails += oss.str();
+          }
+        }
+      }
+    };
+
+    // 23 patch-level outputs
+    bgCmpPatch1D("dlrad",          ELMxxGetDlrad);
+    bgCmpPatch1D("ulrad",          ELMxxGetUlrad);
+    bgCmpPatch1D("cgrnds",         ELMxxGetCgrnds);
+    bgCmpPatch1D("cgrndl",         ELMxxGetCgrndl);
+    bgCmpPatch1D("cgrnd",          ELMxxGetCgrnd);
+    bgCmpPatch1D("taux",           ELMxxGetTaux);
+    bgCmpPatch1D("tauy",           ELMxxGetTauy);
+    bgCmpPatch1D("eflx_sh_grnd",   ELMxxGetEflxShGrnd);
+    bgCmpPatch1D("eflx_sh_tot",    ELMxxGetEflxShTot);
+    bgCmpPatch1D("eflx_sh_snow",   ELMxxGetEflxShSnow);
+    bgCmpPatch1D("eflx_sh_soil",   ELMxxGetEflxShSoil);
+    bgCmpPatch1D("eflx_sh_h2osfc", ELMxxGetEflxShH2osfc);
+    bgCmpPatch1D("qflx_evap_soi",  ELMxxGetQflxEvapSoi);
+    bgCmpPatch1D("qflx_evap_tot",  ELMxxGetQflxEvapTot);
+    bgCmpPatch1D("qflx_ev_snow",   ELMxxGetQflxEvSnow);
+    bgCmpPatch1D("qflx_ev_soil",   ELMxxGetQflxEvSoil);
+    bgCmpPatch1D("qflx_ev_h2osfc", ELMxxGetQflxEvH2osfc);
+    bgCmpPatch1D("t_ref2m",        ELMxxGetTRef2m);
+    bgCmpPatch1D("q_ref2m",        ELMxxGetQRef2m);
+    bgCmpPatch1D("rh_ref2m",       ELMxxGetRhRef2m);
+    bgCmpPatch1D("t_ref2m_r",      ELMxxGetTRef2mR);
+    bgCmpPatch1D("rh_ref2m_r",     ELMxxGetRhRef2mR);
+    bgCmpPatch1D("ram1",           ELMxxGetRam1);
+
+    if (timestepOK) {
+      ++bgfluxPass;
+    } else {
+      ++bgfluxFail;
+      if (bgfluxFirstFail < 0) bgfluxFirstFail = ts;
+      if (bgfluxFail <= 3 && mpi_rank == 0) {
+        std::cerr << "BGFLUX FAIL timestep " << ts << ":\n" << failDetails;
+      }
+    }
+  }
+
+  // ── BareGroundFluxes Summary ───────────────────────────────────────
+  if (mpi_rank == 0) {
+    std::cout << "\n════════════════════════════════════════════" << std::endl;
+    std::cout << "  Bare Ground Fluxes" << std::endl;
+    std::cout << "  Timesteps tested: " << (bgfluxPass + bgfluxFail)
+              << std::endl;
+    std::cout << "  PASS: " << bgfluxPass << "  FAIL: " << bgfluxFail
+              << std::endl;
+    std::cout << "  Tolerance (rtol): " << bgfluxRtol << std::endl;
+    if (bgfluxFail > 0)
+      std::cout << "  First failure at timestep: " << bgfluxFirstFail
+                << std::endl;
+    std::cout << "════════════════════════════════════════════" << std::endl;
+
+    if (bgfluxFail == 0)
+      std::cout << "\n** PASS: Bare ground fluxes matches Fortran reference **\n"
+                << std::endl;
+    else
+      std::cout << "\n** FAIL: " << bgfluxFail
+                << " bare ground flux timestep(s) differ **\n" << std::endl;
+  }
+
   // ── Cleanup ────────────────────────────────────────────────────────
   ELMxxCall(ELMxxDestroy(&elm, &ierr), &ierr);
 
@@ -1481,5 +1725,5 @@ int main(int argc, char **argv) {
 
   ELMxxKokkosFinalize();
   MPI_Finalize();
-  return (numFail == 0 && urbanFail == 0 && canhydFail == 0 && sunshadeFail == 0 && cantempFail == 0) ? 0 : 1;
+  return (numFail == 0 && urbanFail == 0 && canhydFail == 0 && sunshadeFail == 0 && cantempFail == 0 && bgfluxFail == 0) ? 0 : 1;
 }

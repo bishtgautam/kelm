@@ -201,26 +201,26 @@ TEST_F(BareGroundFluxesTest, NeutralWarmDay) {
     /*h2osoi_liq_top=*/50.0, /*h2osoi_ice=*/0.0,
     /*dz_top=*/0.1, /*watsat=*/0.5, /*watfc=*/0.3);
 
-  // Get outputs
-  double ram1[NC], taux[NC], tauy[NC];
-  double eflx_sh_grnd[NC], eflx_sh_tot[NC];
-  double qflx_evap_soi[NC], qflx_evap_tot[NC];
+  // Get outputs (all patch-level since NC == NP == 1)
+  double ram1[NP], taux[NP], tauy[NP];
+  double eflx_sh_grnd[NP], eflx_sh_tot[NP];
+  double qflx_evap_soi[NP], qflx_evap_tot[NP];
   double cgrnds[NP], cgrndl[NP], cgrnd[NP];
-  double dlrad[NC], ulrad[NC];
+  double dlrad[NP], ulrad[NP];
   double t_ref2m[NP], q_ref2m[NP], rh_ref2m[NP];
 
-  ELMxxGetRam1(elm, ram1, NC, &ierr);
-  ELMxxGetTaux(elm, taux, NC, &ierr);
-  ELMxxGetTauy(elm, tauy, NC, &ierr);
-  ELMxxGetEflxShGrnd(elm, eflx_sh_grnd, NC, &ierr);
-  ELMxxGetEflxShTotCol(elm, eflx_sh_tot, NC, &ierr);
-  ELMxxGetQflxEvapSoi(elm, qflx_evap_soi, NC, &ierr);
-  ELMxxGetQflxEvapTotCol(elm, qflx_evap_tot, NC, &ierr);
+  ELMxxGetRam1(elm, ram1, NP, &ierr);
+  ELMxxGetTaux(elm, taux, NP, &ierr);
+  ELMxxGetTauy(elm, tauy, NP, &ierr);
+  ELMxxGetEflxShGrnd(elm, eflx_sh_grnd, NP, &ierr);
+  ELMxxGetEflxShTot(elm, eflx_sh_tot, NP, &ierr);
+  ELMxxGetQflxEvapSoi(elm, qflx_evap_soi, NP, &ierr);
+  ELMxxGetQflxEvapTot(elm, qflx_evap_tot, NP, &ierr);
   ELMxxGetCgrnds(elm, cgrnds, NP, &ierr);
   ELMxxGetCgrndl(elm, cgrndl, NP, &ierr);
   ELMxxGetCgrnd(elm, cgrnd, NP, &ierr);
-  ELMxxGetDlrad(elm, dlrad, NC, &ierr);
-  ELMxxGetUlrad(elm, ulrad, NC, &ierr);
+  ELMxxGetDlrad(elm, dlrad, NP, &ierr);
+  ELMxxGetUlrad(elm, ulrad, NP, &ierr);
   ELMxxGetTRef2m(elm, t_ref2m, NP, &ierr);
   ELMxxGetQRef2m(elm, q_ref2m, NP, &ierr);
   ELMxxGetRhRef2m(elm, rh_ref2m, NP, &ierr);
@@ -268,9 +268,9 @@ TEST_F(BareGroundFluxesTest, UnstableDaytime) {
     /*h2osoi_liq_top=*/30.0, /*h2osoi_ice=*/0.0,
     /*dz_top=*/0.1, /*watsat=*/0.5, /*watfc=*/0.3);
 
-  double eflx_sh_grnd[NC], qflx_evap_soi[NC], t_ref2m[NP];
-  ELMxxGetEflxShGrnd(elm, eflx_sh_grnd, NC, &ierr);
-  ELMxxGetQflxEvapSoi(elm, qflx_evap_soi, NC, &ierr);
+  double eflx_sh_grnd[NP], qflx_evap_soi[NP], t_ref2m[NP];
+  ELMxxGetEflxShGrnd(elm, eflx_sh_grnd, NP, &ierr);
+  ELMxxGetQflxEvapSoi(elm, qflx_evap_soi, NP, &ierr);
   ELMxxGetTRef2m(elm, t_ref2m, NP, &ierr);
 
   // Warm surface → upward SH (negative in sign convention: -raih * (thm - t_grnd))
@@ -299,10 +299,10 @@ TEST_F(BareGroundFluxesTest, StableNighttime) {
     /*h2osoi_liq_top=*/20.0, /*h2osoi_ice=*/10.0,
     /*dz_top=*/0.1, /*watsat=*/0.5, /*watfc=*/0.3);
 
-  double eflx_sh_grnd[NC], qflx_evap_soi[NC], ram1[NC];
-  ELMxxGetEflxShGrnd(elm, eflx_sh_grnd, NC, &ierr);
-  ELMxxGetQflxEvapSoi(elm, qflx_evap_soi, NC, &ierr);
-  ELMxxGetRam1(elm, ram1, NC, &ierr);
+  double eflx_sh_grnd[NP], qflx_evap_soi[NP], ram1[NP];
+  ELMxxGetEflxShGrnd(elm, eflx_sh_grnd, NP, &ierr);
+  ELMxxGetQflxEvapSoi(elm, qflx_evap_soi, NP, &ierr);
+  ELMxxGetRam1(elm, ram1, NP, &ierr);
 
   // Cool surface → downward SH
   // t_grnd < thm → dth > 0 → eflx_sh_grnd = -raih * dth < 0
@@ -332,12 +332,12 @@ TEST_F(BareGroundFluxesTest, FluxDerivativeConsistency) {
     /*dz_top=*/0.1, /*watsat=*/0.5, /*watfc=*/0.3);
 
   double cgrnds[NP], cgrndl[NP], cgrnd[NP];
-  double eflx_sh_tot[NC], qflx_evap_tot[NC];
+  double eflx_sh_tot[NP], qflx_evap_tot[NP];
   ELMxxGetCgrnds(elm, cgrnds, NP, &ierr);
   ELMxxGetCgrndl(elm, cgrndl, NP, &ierr);
   ELMxxGetCgrnd(elm, cgrnd, NP, &ierr);
-  ELMxxGetEflxShTotCol(elm, eflx_sh_tot, NC, &ierr);
-  ELMxxGetQflxEvapTotCol(elm, qflx_evap_tot, NC, &ierr);
+  ELMxxGetEflxShTot(elm, eflx_sh_tot, NP, &ierr);
+  ELMxxGetQflxEvapTot(elm, qflx_evap_tot, NP, &ierr);
 
   // Get htvp from CanopyTemperature output
   double htvp[NC];
@@ -348,13 +348,13 @@ TEST_F(BareGroundFluxesTest, FluxDerivativeConsistency) {
   EXPECT_NEAR(cgrnd[0], cgrnd_expected, 1.0e-10);
 
   // eflx_sh_tot should equal eflx_sh_grnd for bare ground
-  double eflx_sh_grnd[NC];
-  ELMxxGetEflxShGrnd(elm, eflx_sh_grnd, NC, &ierr);
+  double eflx_sh_grnd[NP];
+  ELMxxGetEflxShGrnd(elm, eflx_sh_grnd, NP, &ierr);
   EXPECT_DOUBLE_EQ(eflx_sh_tot[0], eflx_sh_grnd[0]);
 
   // qflx_evap_tot should equal qflx_evap_soi for bare ground
-  double qflx_evap_soi[NC];
-  ELMxxGetQflxEvapSoi(elm, qflx_evap_soi, NC, &ierr);
+  double qflx_evap_soi[NP];
+  ELMxxGetQflxEvapSoi(elm, qflx_evap_soi, NP, &ierr);
   EXPECT_DOUBLE_EQ(qflx_evap_tot[0], qflx_evap_soi[0]);
 }
 
@@ -376,10 +376,10 @@ TEST_F(BareGroundFluxesTest, VegetatedPatchSkipped) {
     /*dz_top=*/0.1, /*watsat=*/0.5, /*watfc=*/0.3);
 
   // All bgflux outputs should remain at their init values (0)
-  double ram1[NC], eflx_sh_grnd[NC], qflx_evap_soi[NC];
-  ELMxxGetRam1(elm, ram1, NC, &ierr);
-  ELMxxGetEflxShGrnd(elm, eflx_sh_grnd, NC, &ierr);
-  ELMxxGetQflxEvapSoi(elm, qflx_evap_soi, NC, &ierr);
+  double ram1[NP], eflx_sh_grnd[NP], qflx_evap_soi[NP];
+  ELMxxGetRam1(elm, ram1, NP, &ierr);
+  ELMxxGetEflxShGrnd(elm, eflx_sh_grnd, NP, &ierr);
+  ELMxxGetQflxEvapSoi(elm, qflx_evap_soi, NP, &ierr);
 
   EXPECT_DOUBLE_EQ(ram1[0], 0.0);
   EXPECT_DOUBLE_EQ(eflx_sh_grnd[0], 0.0);

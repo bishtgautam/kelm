@@ -1505,6 +1505,96 @@ void ELMxxComputeCanopyTemperature(ELMxxType elm, ELMxxErrorCode *status) {
 }
 
 /* ===================================================================
+ *  Setters — CanopyTemperature outputs as BareGroundFluxes inputs
+ * =================================================================== */
+
+void ELMxxSetThv(ELMxxType elm, const double *values, int length,
+                  ELMxxErrorCode *status) {
+  if (!ELMXX::ValidateInputsWithData(elm, values, status)) return;
+  ELMXX::SetView1D(elm->naturalCol.thv, values, length, status);
+}
+void ELMxxSetZii(ELMxxType elm, const double *values, int length,
+                  ELMxxErrorCode *status) {
+  if (!ELMXX::ValidateInputsWithData(elm, values, status)) return;
+  ELMXX::SetView1D(elm->naturalCol.zii, values, length, status);
+}
+void ELMxxSetEmg(ELMxxType elm, const double *values, int length,
+                  ELMxxErrorCode *status) {
+  if (!ELMXX::ValidateInputsWithData(elm, values, status)) return;
+  ELMXX::SetView1D(elm->naturalCol.emg, values, length, status);
+}
+void ELMxxSetHtvp(ELMxxType elm, const double *values, int length,
+                   ELMxxErrorCode *status) {
+  if (!ELMXX::ValidateInputsWithData(elm, values, status)) return;
+  ELMXX::SetView1D(elm->naturalCol.htvp, values, length, status);
+}
+void ELMxxSetZ0mg(ELMxxType elm, const double *values, int length,
+                   ELMxxErrorCode *status) {
+  if (!ELMXX::ValidateInputsWithData(elm, values, status)) return;
+  ELMXX::SetView1D(elm->naturalCol.z0mg, values, length, status);
+}
+void ELMxxSetZ0hg(ELMxxType elm, const double *values, int length,
+                   ELMxxErrorCode *status) {
+  if (!ELMXX::ValidateInputsWithData(elm, values, status)) return;
+  ELMXX::SetView1D(elm->naturalCol.z0hg, values, length, status);
+}
+void ELMxxSetZ0qg(ELMxxType elm, const double *values, int length,
+                   ELMxxErrorCode *status) {
+  if (!ELMXX::ValidateInputsWithData(elm, values, status)) return;
+  ELMXX::SetView1D(elm->naturalCol.z0qg, values, length, status);
+}
+void ELMxxSetQg(ELMxxType elm, const double *values, int length,
+                 ELMxxErrorCode *status) {
+  if (!ELMXX::ValidateInputsWithData(elm, values, status)) return;
+  ELMXX::SetView1D(elm->naturalCol.qg, values, length, status);
+}
+void ELMxxSetQgSnow(ELMxxType elm, const double *values, int length,
+                     ELMxxErrorCode *status) {
+  if (!ELMXX::ValidateInputsWithData(elm, values, status)) return;
+  ELMXX::SetView1D(elm->naturalCol.qg_snow, values, length, status);
+}
+void ELMxxSetQgSoil(ELMxxType elm, const double *values, int length,
+                     ELMxxErrorCode *status) {
+  if (!ELMXX::ValidateInputsWithData(elm, values, status)) return;
+  ELMXX::SetView1D(elm->naturalCol.qg_soil, values, length, status);
+}
+void ELMxxSetQgH2osfc(ELMxxType elm, const double *values, int length,
+                       ELMxxErrorCode *status) {
+  if (!ELMXX::ValidateInputsWithData(elm, values, status)) return;
+  ELMXX::SetView1D(elm->naturalCol.qg_h2osfc, values, length, status);
+}
+void ELMxxSetDqgdT(ELMxxType elm, const double *values, int length,
+                    ELMxxErrorCode *status) {
+  if (!ELMXX::ValidateInputsWithData(elm, values, status)) return;
+  ELMXX::SetView1D(elm->naturalCol.dqgdT, values, length, status);
+}
+void ELMxxSetSoilbeta(ELMxxType elm, const double *values, int length,
+                       ELMxxErrorCode *status) {
+  if (!ELMXX::ValidateInputsWithData(elm, values, status)) return;
+  ELMXX::SetView1D(elm->naturalCol.soilbeta, values, length, status);
+}
+void ELMxxSetThm(ELMxxType elm, const double *values, int length,
+                  ELMxxErrorCode *status) {
+  if (!ELMXX::ValidateInputsWithData(elm, values, status)) return;
+  ELMXX::SetView1D(elm->naturalPatch.thm, values, length, status);
+}
+void ELMxxSetForcHgtUPatch(ELMxxType elm, const double *values, int length,
+                            ELMxxErrorCode *status) {
+  if (!ELMXX::ValidateInputsWithData(elm, values, status)) return;
+  ELMXX::SetView1D(elm->naturalPatch.forc_hgt_u_patch, values, length, status);
+}
+void ELMxxSetForcHgtTPatch(ELMxxType elm, const double *values, int length,
+                            ELMxxErrorCode *status) {
+  if (!ELMXX::ValidateInputsWithData(elm, values, status)) return;
+  ELMXX::SetView1D(elm->naturalPatch.forc_hgt_t_patch, values, length, status);
+}
+void ELMxxSetForcHgtQPatch(ELMxxType elm, const double *values, int length,
+                            ELMxxErrorCode *status) {
+  if (!ELMXX::ValidateInputsWithData(elm, values, status)) return;
+  ELMXX::SetView1D(elm->naturalPatch.forc_hgt_q_patch, values, length, status);
+}
+
+/* ===================================================================
  *  Setters — BareGroundFluxes column-level inputs (natural veg)
  * =================================================================== */
 
@@ -1533,115 +1623,85 @@ void ELMxxSetUgustCol(ELMxxType elm, const double *values, int length,
 }
 
 /* ===================================================================
- *  Getters — BareGroundFluxes column-level outputs (natural veg)
+ *  Getters — BareGroundFluxes patch-level outputs (natural veg)
  * =================================================================== */
 
 void ELMxxGetRam1(ELMxxType elm, double *values, int length,
                   ELMxxErrorCode *status) {
   if (!ELMXX::ValidateInputsWithData(elm, values, status)) return;
-  ELMXX::GetView1D(elm->naturalCol.ram1, values, length, status);
+  ELMXX::GetView1D(elm->naturalPatch.ram1, values, length, status);
 }
 
 void ELMxxGetTaux(ELMxxType elm, double *values, int length,
                   ELMxxErrorCode *status) {
   if (!ELMXX::ValidateInputsWithData(elm, values, status)) return;
-  ELMXX::GetView1D(elm->naturalCol.taux, values, length, status);
+  ELMXX::GetView1D(elm->naturalPatch.taux, values, length, status);
 }
 
 void ELMxxGetTauy(ELMxxType elm, double *values, int length,
                   ELMxxErrorCode *status) {
   if (!ELMXX::ValidateInputsWithData(elm, values, status)) return;
-  ELMXX::GetView1D(elm->naturalCol.tauy, values, length, status);
+  ELMXX::GetView1D(elm->naturalPatch.tauy, values, length, status);
 }
 
 void ELMxxGetEflxShGrnd(ELMxxType elm, double *values, int length,
                         ELMxxErrorCode *status) {
   if (!ELMXX::ValidateInputsWithData(elm, values, status)) return;
-  ELMXX::GetView1D(elm->naturalCol.eflx_sh_grnd, values, length, status);
-}
-
-void ELMxxGetEflxShTotCol(ELMxxType elm, double *values, int length,
-                          ELMxxErrorCode *status) {
-  if (!ELMXX::ValidateInputsWithData(elm, values, status)) return;
-  ELMXX::GetView1D(elm->naturalCol.eflx_sh_tot_col, values, length, status);
+  ELMXX::GetView1D(elm->naturalPatch.eflx_sh_grnd, values, length, status);
 }
 
 void ELMxxGetEflxShSnow(ELMxxType elm, double *values, int length,
                         ELMxxErrorCode *status) {
   if (!ELMXX::ValidateInputsWithData(elm, values, status)) return;
-  ELMXX::GetView1D(elm->naturalCol.eflx_sh_snow, values, length, status);
+  ELMXX::GetView1D(elm->naturalPatch.eflx_sh_snow, values, length, status);
 }
 
 void ELMxxGetEflxShSoil(ELMxxType elm, double *values, int length,
                         ELMxxErrorCode *status) {
   if (!ELMXX::ValidateInputsWithData(elm, values, status)) return;
-  ELMXX::GetView1D(elm->naturalCol.eflx_sh_soil, values, length, status);
+  ELMXX::GetView1D(elm->naturalPatch.eflx_sh_soil, values, length, status);
 }
 
 void ELMxxGetEflxShH2osfc(ELMxxType elm, double *values, int length,
                           ELMxxErrorCode *status) {
   if (!ELMXX::ValidateInputsWithData(elm, values, status)) return;
-  ELMXX::GetView1D(elm->naturalCol.eflx_sh_h2osfc, values, length, status);
+  ELMXX::GetView1D(elm->naturalPatch.eflx_sh_h2osfc, values, length, status);
 }
 
 void ELMxxGetQflxEvapSoi(ELMxxType elm, double *values, int length,
                          ELMxxErrorCode *status) {
   if (!ELMXX::ValidateInputsWithData(elm, values, status)) return;
-  ELMXX::GetView1D(elm->naturalCol.qflx_evap_soi, values, length, status);
-}
-
-void ELMxxGetQflxEvapTotCol(ELMxxType elm, double *values, int length,
-                            ELMxxErrorCode *status) {
-  if (!ELMXX::ValidateInputsWithData(elm, values, status)) return;
-  ELMXX::GetView1D(elm->naturalCol.qflx_evap_tot_col, values, length, status);
+  ELMXX::GetView1D(elm->naturalPatch.qflx_evap_soi, values, length, status);
 }
 
 void ELMxxGetQflxEvSnow(ELMxxType elm, double *values, int length,
                         ELMxxErrorCode *status) {
   if (!ELMXX::ValidateInputsWithData(elm, values, status)) return;
-  ELMXX::GetView1D(elm->naturalCol.qflx_ev_snow, values, length, status);
+  ELMXX::GetView1D(elm->naturalPatch.qflx_ev_snow, values, length, status);
 }
 
 void ELMxxGetQflxEvSoil(ELMxxType elm, double *values, int length,
                         ELMxxErrorCode *status) {
   if (!ELMXX::ValidateInputsWithData(elm, values, status)) return;
-  ELMXX::GetView1D(elm->naturalCol.qflx_ev_soil, values, length, status);
+  ELMXX::GetView1D(elm->naturalPatch.qflx_ev_soil, values, length, status);
 }
 
 void ELMxxGetQflxEvH2osfc(ELMxxType elm, double *values, int length,
                           ELMxxErrorCode *status) {
   if (!ELMXX::ValidateInputsWithData(elm, values, status)) return;
-  ELMXX::GetView1D(elm->naturalCol.qflx_ev_h2osfc, values, length, status);
+  ELMXX::GetView1D(elm->naturalPatch.qflx_ev_h2osfc, values, length, status);
 }
 
 void ELMxxGetDlrad(ELMxxType elm, double *values, int length,
                    ELMxxErrorCode *status) {
   if (!ELMXX::ValidateInputsWithData(elm, values, status)) return;
-  ELMXX::GetView1D(elm->naturalCol.dlrad, values, length, status);
+  ELMXX::GetView1D(elm->naturalPatch.dlrad, values, length, status);
 }
 
 void ELMxxGetUlrad(ELMxxType elm, double *values, int length,
                    ELMxxErrorCode *status) {
   if (!ELMXX::ValidateInputsWithData(elm, values, status)) return;
-  ELMXX::GetView1D(elm->naturalCol.ulrad, values, length, status);
-}
-
-void ELMxxGetCgrndsCol(ELMxxType elm, double *values, int length,
-                       ELMxxErrorCode *status) {
-  if (!ELMXX::ValidateInputsWithData(elm, values, status)) return;
-  ELMXX::GetView1D(elm->naturalCol.cgrnds_col, values, length, status);
-}
-
-void ELMxxGetCgrndlCol(ELMxxType elm, double *values, int length,
-                       ELMxxErrorCode *status) {
-  if (!ELMXX::ValidateInputsWithData(elm, values, status)) return;
-  ELMXX::GetView1D(elm->naturalCol.cgrndl_col, values, length, status);
-}
-
-void ELMxxGetCgrndCol(ELMxxType elm, double *values, int length,
-                      ELMxxErrorCode *status) {
-  if (!ELMXX::ValidateInputsWithData(elm, values, status)) return;
-  ELMXX::GetView1D(elm->naturalCol.cgrnd_col, values, length, status);
+  ELMXX::GetView1D(elm->naturalPatch.ulrad, values, length, status);
 }
 
 /* ===================================================================

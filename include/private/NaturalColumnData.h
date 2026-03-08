@@ -125,27 +125,6 @@ struct NaturalColumnData {
   DECLARE_DEVICE_VIEW(1DReal, forc_rho_col)    // top_as%rhobot via column — air density [kg/m³]
   DECLARE_DEVICE_VIEW(1DReal, ugust_col)        // top_as%ugust via column — gustiness [m/s]
 
-  // ── BareGroundFluxes outputs (column-level) ──────────────────────────
-
-  DECLARE_DEVICE_VIEW(1DReal, ram1)             // frictionvel_vars%ram1_col — aero resistance [s/m]
-  DECLARE_DEVICE_VIEW(1DReal, taux)             // energyflux_vars%taux_col — zonal wind stress [kg/m/s²]
-  DECLARE_DEVICE_VIEW(1DReal, tauy)             // energyflux_vars%tauy_col — merid. wind stress [kg/m/s²]
-  DECLARE_DEVICE_VIEW(1DReal, eflx_sh_grnd)    // energyflux_vars%eflx_sh_grnd_col — ground SH [W/m²]
-  DECLARE_DEVICE_VIEW(1DReal, eflx_sh_tot_col) // energyflux_vars%eflx_sh_tot_col — total SH [W/m²]
-  DECLARE_DEVICE_VIEW(1DReal, eflx_sh_snow)    // energyflux_vars%eflx_sh_snow_col — snow SH [W/m²]
-  DECLARE_DEVICE_VIEW(1DReal, eflx_sh_soil)    // energyflux_vars%eflx_sh_soil_col — soil SH [W/m²]
-  DECLARE_DEVICE_VIEW(1DReal, eflx_sh_h2osfc)  // energyflux_vars%eflx_sh_h2osfc_col — h2osfc SH [W/m²]
-  DECLARE_DEVICE_VIEW(1DReal, qflx_evap_soi)   // waterflux_vars%qflx_evap_soi_col — soil evap [mm/s]
-  DECLARE_DEVICE_VIEW(1DReal, qflx_evap_tot_col) // waterflux_vars%qflx_evap_tot_col — total evap [mm/s]
-  DECLARE_DEVICE_VIEW(1DReal, qflx_ev_snow)    // waterflux_vars%qflx_ev_snow_col — snow evap [mm/s]
-  DECLARE_DEVICE_VIEW(1DReal, qflx_ev_soil)    // waterflux_vars%qflx_ev_soil_col — soil evap [mm/s]
-  DECLARE_DEVICE_VIEW(1DReal, qflx_ev_h2osfc)  // waterflux_vars%qflx_ev_h2osfc_col — h2osfc evap [mm/s]
-  DECLARE_DEVICE_VIEW(1DReal, dlrad)            // energyflux_vars%dlrad_col — downward LW below canopy [W/m²]
-  DECLARE_DEVICE_VIEW(1DReal, ulrad)            // energyflux_vars%ulrad_col — upward LW above surface [W/m²]
-  DECLARE_DEVICE_VIEW(1DReal, cgrnds_col)       // energyflux_vars%cgrnds_col — d(SH)/dT [W/m²/K]
-  DECLARE_DEVICE_VIEW(1DReal, cgrndl_col)       // energyflux_vars%cgrndl_col — d(LH)/dT [W/m²/K]
-  DECLARE_DEVICE_VIEW(1DReal, cgrnd_col)        // energyflux_vars%cgrnd_col — d(E)/dT [W/m²/K]
-
   // ── Constructor ──────────────────────────────────────────────────────
 
   NaturalColumnData() = default;
@@ -235,26 +214,6 @@ struct NaturalColumnData {
     ALLOCATE_DEVICE_VIEW(forc_v_col,     Array1DReal, numColumns)
     ALLOCATE_DEVICE_VIEW(forc_rho_col,   Array1DReal, numColumns)
     ALLOCATE_DEVICE_VIEW(ugust_col,      Array1DReal, numColumns)
-
-    // BareGroundFluxes outputs
-    ALLOCATE_DEVICE_VIEW(ram1,             Array1DReal, numColumns)
-    ALLOCATE_DEVICE_VIEW(taux,             Array1DReal, numColumns)
-    ALLOCATE_DEVICE_VIEW(tauy,             Array1DReal, numColumns)
-    ALLOCATE_DEVICE_VIEW(eflx_sh_grnd,     Array1DReal, numColumns)
-    ALLOCATE_DEVICE_VIEW(eflx_sh_tot_col,  Array1DReal, numColumns)
-    ALLOCATE_DEVICE_VIEW(eflx_sh_snow,     Array1DReal, numColumns)
-    ALLOCATE_DEVICE_VIEW(eflx_sh_soil,     Array1DReal, numColumns)
-    ALLOCATE_DEVICE_VIEW(eflx_sh_h2osfc,   Array1DReal, numColumns)
-    ALLOCATE_DEVICE_VIEW(qflx_evap_soi,    Array1DReal, numColumns)
-    ALLOCATE_DEVICE_VIEW(qflx_evap_tot_col,Array1DReal, numColumns)
-    ALLOCATE_DEVICE_VIEW(qflx_ev_snow,     Array1DReal, numColumns)
-    ALLOCATE_DEVICE_VIEW(qflx_ev_soil,     Array1DReal, numColumns)
-    ALLOCATE_DEVICE_VIEW(qflx_ev_h2osfc,   Array1DReal, numColumns)
-    ALLOCATE_DEVICE_VIEW(dlrad,            Array1DReal, numColumns)
-    ALLOCATE_DEVICE_VIEW(ulrad,            Array1DReal, numColumns)
-    ALLOCATE_DEVICE_VIEW(cgrnds_col,       Array1DReal, numColumns)
-    ALLOCATE_DEVICE_VIEW(cgrndl_col,       Array1DReal, numColumns)
-    ALLOCATE_DEVICE_VIEW(cgrnd_col,        Array1DReal, numColumns)
   }
 };
 
