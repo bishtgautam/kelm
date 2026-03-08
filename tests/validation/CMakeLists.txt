@@ -28,6 +28,7 @@ set(VAL_TESTS
     test_cantemp_val
     test_bgflux_val
     test_canflx_val
+    test_urbanrad_val
 )
 
 foreach(test ${VAL_TESTS})
