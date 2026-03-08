@@ -776,6 +776,243 @@ int main(int argc, char **argv) {
                 << " urban timestep(s) differ **\n" << std::endl;
   }
 
+  // ════════════════════════════════════════════════════════════════════
+  //  Phase 3: CanopyHydrology validation (natural columns/patches)
+  //
+  //  Sets column- and patch-level inputs from the "canhydro" routine in
+  //  the diagnostic binary, runs ELMxxComputeCanopyHydrology, then
+  //  compares outputs against Fortran reference data.
+  //
+  //  The canhydro routine operates on nolakec/nolakep which includes
+  //  urban columns.  We compare only the natural-column subset
+  //  (natColFullIdx, natPatchFullIdx from surfrad topology above).
+  //
+  //  Column-level forcing (forc_rain_topo, forc_snow_topo, forc_t_topo)
+  //  is scattered to patches since ELMxx stores forcing per-patch.
+  // ════════════════════════════════════════════════════════════════════
+
+  const double canhydRtol = 5.0e-12;
+  int canhydPass = 0, canhydFail = 0;
+  int canhydFirstFail = -1;
+
+  // Standard ELM timestep for the 2x1 Brazil configuration [s].
+  const double dtime = 1800.0;
+
+  for (int ts : allTimesteps) {
+    auto chinp = reader.getInputs(ts, "canhydro");
+    auto chout = reader.getOutputs(ts, "canhydro");
+    if (chinp.empty() || chout.empty())
+      continue;
+
+    // ── Temporary buffers ──────────────────────────────────────────
+    std::vector<double> chbuf1d;
+    std::vector<int>    chbufi1d;
+
+    // Helper: set column 1D real
+    auto chSetCol1D = [&](const char *var, auto setFn) {
+      auto it = chinp.find(var);
+      if (it == chinp.end()) return;
+      extract1D(it->second->real1d, natColFullIdx, chbuf1d);
+      ELMxxCall(setFn(elm, chbuf1d.data(), numNaturalColumns, &ierr), &ierr);
+    };
+
+    // Helper: set column 1D int
+    auto chSetCol1DI = [&](const char *var, auto setFn) {
+      auto it = chinp.find(var);
+      if (it == chinp.end()) return;
+      extractInt1D(it->second->int1d, natColFullIdx, chbufi1d);
+      ELMxxCall(setFn(elm, chbufi1d.data(), numNaturalColumns, &ierr), &ierr);
+    };
+
+    // Helper: set patch 1D real
+    auto chSetPatch1D = [&](const char *var, auto setFn) {
+      auto it = chinp.find(var);
+      if (it == chinp.end()) return;
+      extract1D(it->second->real1d, natPatchFullIdx, chbuf1d);
+      ELMxxCall(setFn(elm, chbuf1d.data(), numNaturalPatches, &ierr), &ierr);
+    };
+
+    // Helper: set patch 1D int
+    auto chSetPatch1DI = [&](const char *var, auto setFn) {
+      auto it = chinp.find(var);
+      if (it == chinp.end()) return;
+      extractInt1D(it->second->int1d, natPatchFullIdx, chbufi1d);
+      ELMxxCall(setFn(elm, chbufi1d.data(), numNaturalPatches, &ierr), &ierr);
+    };
+
+    // Helper: scatter column-level data to natural patches
+    auto chScatterCol = [&](const char *var, auto setFn) {
+      auto it = chinp.find(var);
+      if (it == chinp.end()) return;
+      chbuf1d.resize(numNaturalPatches);
+      for (int i = 0; i < numNaturalPatches; ++i) {
+        int fullCol = pcRec->int1d[natPatchFullIdx[i]] - 1; // 0-based
+        chbuf1d[i] = it->second->real1d[fullCol];
+      }
+      ELMxxCall(setFn(elm, chbuf1d.data(), numNaturalPatches, &ierr), &ierr);
+    };
+
+    // ── Set column-level inputs ─────────────────────────────────────
+    chSetCol1D ("h2osno",          ELMxxSetH2osno);
+    chSetCol1D ("int_snow",        ELMxxSetIntSnow);
+    chSetCol1D ("snow_depth",      ELMxxSetSnowDepth);
+    chSetCol1D ("frac_sno",        ELMxxSetFracSno);
+    chSetCol1D ("h2osfc",          ELMxxSetH2osfc);
+    chSetCol1D ("micro_sigma",     ELMxxSetMicroSigma);
+    chSetCol1D ("n_melt",          ELMxxSetNMelt);
+    chSetCol1D ("t_grnd",          ELMxxSetTGrnd);
+    chSetCol1D ("qflx_snow_melt",  ELMxxSetQflxSnowMelt);
+    chSetCol1D ("forc_t_topo",     ELMxxSetForcTCol);
+    chSetCol1DI("do_capsnow",      ELMxxSetDoCapsnow);
+    chSetCol1DI("snl",             ELMxxSetSnl);
+
+    // ── Set patch-level inputs ──────────────────────────────────────
+    chSetPatch1D ("elai",             ELMxxSetElai);
+    chSetPatch1D ("esai",             ELMxxSetEsai);
+    chSetPatch1D ("dewmx",            ELMxxSetDewmx);
+    chSetPatch1D ("h2ocan",           ELMxxSetH2ocan);
+    chSetPatch1D ("wtcol",            ELMxxSetWtcol);
+    chSetPatch1DI("frac_veg_nosno",   ELMxxSetFracVegNosno);
+    chSetPatch1DI("patch_itype",      ELMxxSetPatchItype);
+
+    // Scatter column-level forcing to patches
+    chScatterCol("forc_rain_topo",    ELMxxSetForcRain);
+    chScatterCol("forc_snow_topo",    ELMxxSetForcSnow);
+    chScatterCol("forc_t_topo",       ELMxxSetForcT);
+
+    // ── Compute ─────────────────────────────────────────────────────
+    ELMxxCall(ELMxxComputeCanopyHydrology(elm, dtime, &ierr), &ierr);
+
+    // ── Get outputs and compare ─────────────────────────────────────
+    bool timestepOK = true;
+    std::string failDetails;
+
+    auto chCmpCol1D = [&](const char *var, auto getFn) {
+      auto it = chout.find(var);
+      if (it == chout.end()) return;
+      std::vector<double> expected;
+      extract1D(it->second->real1d, natColFullIdx, expected);
+      std::vector<double> computed(numNaturalColumns);
+      ELMxxCall(getFn(elm, computed.data(), numNaturalColumns, &ierr), &ierr);
+      for (int i = 0; i < numNaturalColumns; ++i) {
+        if (std::fabs(expected[i]) >= SPVAL_THRESHOLD) continue;
+        if (!relClose(computed[i], expected[i], canhydRtol)) {
+          timestepOK = false;
+          if (failDetails.size() < 800) {
+            std::ostringstream oss;
+            oss << std::scientific << std::setprecision(17);
+            oss << "  " << var << "[" << i << "]: computed=" << computed[i]
+                << " expected=" << expected[i]
+                << " rdiff=" << (std::fabs(computed[i] - expected[i]) /
+                     std::max(std::fabs(expected[i]), 1e-30)) << "\n";
+            failDetails += oss.str();
+          }
+        }
+      }
+    };
+
+    auto chCmpCol1DI = [&](const char *var, auto getFn) {
+      auto it = chout.find(var);
+      if (it == chout.end()) return;
+      std::vector<int> expected;
+      extractInt1D(it->second->int1d, natColFullIdx, expected);
+      std::vector<int> computed(numNaturalColumns);
+      ELMxxCall(getFn(elm, computed.data(), numNaturalColumns, &ierr), &ierr);
+      for (int i = 0; i < numNaturalColumns; ++i) {
+        if (computed[i] != expected[i]) {
+          timestepOK = false;
+          if (failDetails.size() < 800) {
+            failDetails += "  " + std::string(var) +
+                "[" + std::to_string(i) + "]: computed=" +
+                std::to_string(computed[i]) + " expected=" +
+                std::to_string(expected[i]) + "\n";
+          }
+        }
+      }
+    };
+
+    auto chCmpPatch1D = [&](const char *var, auto getFn) {
+      auto it = chout.find(var);
+      if (it == chout.end()) return;
+      std::vector<double> expected;
+      extract1D(it->second->real1d, natPatchFullIdx, expected);
+      std::vector<double> computed(numNaturalPatches);
+      ELMxxCall(getFn(elm, computed.data(), numNaturalPatches, &ierr), &ierr);
+      for (int i = 0; i < numNaturalPatches; ++i) {
+        if (std::fabs(expected[i]) >= SPVAL_THRESHOLD) continue;
+        if (!relClose(computed[i], expected[i], canhydRtol)) {
+          timestepOK = false;
+          if (failDetails.size() < 800) {
+            std::ostringstream oss;
+            oss << std::scientific << std::setprecision(17);
+            oss << "  " << var << "[" << i << "]: computed=" << computed[i]
+                << " expected=" << expected[i]
+                << " rdiff=" << (std::fabs(computed[i] - expected[i]) /
+                     std::max(std::fabs(expected[i]), 1e-30)) << "\n";
+            failDetails += oss.str();
+          }
+        }
+      }
+    };
+
+    // Column-level outputs
+    chCmpCol1D ("h2osno",          ELMxxGetH2osno);
+    chCmpCol1D ("snow_depth",      ELMxxGetSnowDepth);
+    chCmpCol1D ("int_snow",        ELMxxGetIntSnow);
+    chCmpCol1D ("frac_sno",        ELMxxGetFracSno);
+    chCmpCol1D ("frac_sno_eff",    ELMxxGetFracSnoEff);
+    chCmpCol1D ("frac_h2osfc",     ELMxxGetFracH2osfc);
+    chCmpCol1D ("h2osfc",          ELMxxGetH2osfc);
+    // NOTE: qflx_rain_grnd and qflx_snow_grnd at column level are NOT
+    // compared because their p2c aggregation in Fortran happens outside
+    // the CanopyHydrology routine boundary, so the binary output contains
+    // stale (previous-timestep) values.
+    // chCmpCol1D ("qflx_rain_grnd",  ELMxxGetQflxRainGrnd);
+    // chCmpCol1D ("qflx_snow_grnd",  ELMxxGetQflxSnowGrnd);
+    chCmpCol1DI("snl",             ELMxxGetSnl);
+
+    // Patch-level outputs
+    chCmpPatch1D("h2ocan",              ELMxxGetH2ocan);
+    chCmpPatch1D("qflx_prec_intr",      ELMxxGetQflxPrecIntr);
+    chCmpPatch1D("qflx_prec_grnd",      ELMxxGetQflxPrecGrnd);
+    chCmpPatch1D("qflx_rain_grnd_patch", ELMxxGetQflxRainGrndPatch);
+    chCmpPatch1D("qflx_snow_grnd_patch", ELMxxGetQflxSnowGrndPatch);
+    chCmpPatch1D("fwet",                 ELMxxGetFwet);
+    chCmpPatch1D("fdry",                 ELMxxGetFdry);
+
+    if (timestepOK) {
+      ++canhydPass;
+    } else {
+      ++canhydFail;
+      if (canhydFirstFail < 0) canhydFirstFail = ts;
+      if (canhydFail <= 3 && mpi_rank == 0) {
+        std::cerr << "CANHYDRO FAIL timestep " << ts << ":\n" << failDetails;
+      }
+    }
+  }
+
+  // ── CanopyHydrology Summary ────────────────────────────────────────
+  if (mpi_rank == 0) {
+    std::cout << "\n════════════════════════════════════════════" << std::endl;
+    std::cout << "  Canopy Hydrology" << std::endl;
+    std::cout << "  Timesteps tested: " << (canhydPass + canhydFail)
+              << std::endl;
+    std::cout << "  PASS: " << canhydPass << "  FAIL: " << canhydFail
+              << std::endl;
+    std::cout << "  Tolerance (rtol): " << canhydRtol << std::endl;
+    if (canhydFail > 0)
+      std::cout << "  First failure at timestep: " << canhydFirstFail
+                << std::endl;
+    std::cout << "════════════════════════════════════════════" << std::endl;
+
+    if (canhydFail == 0)
+      std::cout << "\n** PASS: Canopy hydrology matches Fortran reference **\n"
+                << std::endl;
+    else
+      std::cout << "\n** FAIL: " << canhydFail
+                << " canopy hydrology timestep(s) differ **\n" << std::endl;
+  }
+
   // ── Cleanup ────────────────────────────────────────────────────────
   ELMxxCall(ELMxxDestroy(&elm, &ierr), &ierr);
 
@@ -784,5 +1021,5 @@ int main(int argc, char **argv) {
 
   ELMxxKokkosFinalize();
   MPI_Finalize();
-  return (numFail == 0 && urbanFail == 0) ? 0 : 1;
+  return (numFail == 0 && urbanFail == 0 && canhydFail == 0) ? 0 : 1;
 }
