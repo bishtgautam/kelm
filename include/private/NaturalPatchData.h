@@ -140,6 +140,14 @@ struct NaturalPatchData {
   DECLARE_DEVICE_VIEW(1DReal, qflx_tran_veg)     // waterflux_vars%qflx_tran_veg_patch [mm/s] (init 0)
   DECLARE_DEVICE_VIEW(1DReal, eflx_sh_veg)       // energyflux_vars%eflx_sh_veg_patch [W/m²] (init 0)
 
+  // ── BareGroundFluxes outputs (patch-level diagnostics) ───────────────
+
+  DECLARE_DEVICE_VIEW(1DReal, t_ref2m)           // temperature_vars%t_ref2m_patch — 2-m air temp [K]
+  DECLARE_DEVICE_VIEW(1DReal, t_ref2m_r)         // temperature_vars%t_ref2m_r_patch — rural 2-m temp [K]
+  DECLARE_DEVICE_VIEW(1DReal, q_ref2m)           // waterstate_vars%q_ref2m_patch — 2-m spec humidity [kg/kg]
+  DECLARE_DEVICE_VIEW(1DReal, rh_ref2m)          // humidity_vars%rh_ref2m_patch — 2-m RH [%]
+  DECLARE_DEVICE_VIEW(1DReal, rh_ref2m_r)        // humidity_vars%rh_ref2m_r_patch — rural 2-m RH [%]
+
   // ── SurfaceRadiation outputs ─────────────────────────────────────────
 
   // Absorbed / reflected totals  [solarabs_type]
@@ -262,6 +270,13 @@ struct NaturalPatchData {
     ALLOCATE_DEVICE_VIEW(qflx_evap_veg,     Array1DReal, numPatches)
     ALLOCATE_DEVICE_VIEW(qflx_tran_veg,     Array1DReal, numPatches)
     ALLOCATE_DEVICE_VIEW(eflx_sh_veg,       Array1DReal, numPatches)
+
+    // BareGroundFluxes outputs
+    ALLOCATE_DEVICE_VIEW(t_ref2m,          Array1DReal, numPatches)
+    ALLOCATE_DEVICE_VIEW(t_ref2m_r,        Array1DReal, numPatches)
+    ALLOCATE_DEVICE_VIEW(q_ref2m,          Array1DReal, numPatches)
+    ALLOCATE_DEVICE_VIEW(rh_ref2m,         Array1DReal, numPatches)
+    ALLOCATE_DEVICE_VIEW(rh_ref2m_r,       Array1DReal, numPatches)
 
     // Outputs — absorbed / reflected
     ALLOCATE_DEVICE_VIEW(fsa,       Array1DReal, numPatches)
