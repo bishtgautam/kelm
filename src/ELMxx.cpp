@@ -8,12 +8,13 @@
 #include "private/SetViewHelpers.h"
 #include "private/Validation.h"
 
-// Forward declarations — implemented in SurfaceRadiation.cpp / UrbanRadiation.cpp / CanopyHydrology.cpp / CanopySunShadeFractions.cpp
+// Forward declarations — implemented in SurfaceRadiation.cpp / UrbanRadiation.cpp / CanopyHydrology.cpp / CanopySunShadeFractions.cpp / CanopyTemperature.cpp
 namespace ELMXX {
 void ComputeSurfaceRadiation(_p_ELMxx &elm);
 void ComputeUrbanRadiation(_p_ELMxx &elm);
 void ComputeCanopyHydrology(_p_ELMxx &elm, const Real dtime);
 void ComputeCanopySunShadeFractions(_p_ELMxx &elm);
+void ComputeCanopyTemperature(_p_ELMxx &elm);
 }
 
 // The public opaque handle points to the internal implementation struct.
@@ -1134,6 +1135,368 @@ void ELMxxComputeCanopySunShadeFractions(ELMxxType elm,
   }
   try {
     ELMXX::ComputeCanopySunShadeFractions(*elm);
+    *status = ELMXX_SUCCESS;
+  } catch (...) {
+    *status = ELMXX_ERR_INTERNAL;
+  }
+}
+
+/* ===================================================================
+ *  Setters — CanopyTemperature column-level inputs (natural veg)
+ * =================================================================== */
+
+void ELMxxSetTH2osfc(ELMxxType elm, const double *values, int length,
+                     ELMxxErrorCode *status) {
+  if (!ELMXX::ValidateInputsWithData(elm, values, status)) return;
+  ELMXX::SetView1D(elm->naturalCol.t_h2osfc, values, length, status);
+}
+
+void ELMxxSetTSoisno(ELMxxType elm, const double *values, const int size[2],
+                     ELMxxErrorCode *status) {
+  if (!ELMXX::ValidateInputsWithData(elm, values, status)) return;
+  ELMXX::SetView2D(elm->naturalCol.t_soisno, values, size, status);
+}
+
+void ELMxxSetH2osoiLiq(ELMxxType elm, const double *values, const int size[2],
+                       ELMxxErrorCode *status) {
+  if (!ELMXX::ValidateInputsWithData(elm, values, status)) return;
+  ELMXX::SetView2D(elm->naturalCol.h2osoi_liq, values, size, status);
+}
+
+void ELMxxSetH2osoiIce(ELMxxType elm, const double *values, const int size[2],
+                       ELMxxErrorCode *status) {
+  if (!ELMXX::ValidateInputsWithData(elm, values, status)) return;
+  ELMXX::SetView2D(elm->naturalCol.h2osoi_ice, values, size, status);
+}
+
+void ELMxxSetDz(ELMxxType elm, const double *values, const int size[2],
+                ELMxxErrorCode *status) {
+  if (!ELMXX::ValidateInputsWithData(elm, values, status)) return;
+  ELMXX::SetView2D(elm->naturalCol.dz, values, size, status);
+}
+
+void ELMxxSetWatsat(ELMxxType elm, const double *values, const int size[2],
+                    ELMxxErrorCode *status) {
+  if (!ELMXX::ValidateInputsWithData(elm, values, status)) return;
+  ELMXX::SetView2D(elm->naturalCol.watsat, values, size, status);
+}
+
+void ELMxxSetWatfc(ELMxxType elm, const double *values, const int size[2],
+                   ELMxxErrorCode *status) {
+  if (!ELMXX::ValidateInputsWithData(elm, values, status)) return;
+  ELMXX::SetView2D(elm->naturalCol.watfc, values, size, status);
+}
+
+void ELMxxSetSucsat(ELMxxType elm, const double *values, const int size[2],
+                    ELMxxErrorCode *status) {
+  if (!ELMXX::ValidateInputsWithData(elm, values, status)) return;
+  ELMXX::SetView2D(elm->naturalCol.sucsat, values, size, status);
+}
+
+void ELMxxSetBsw(ELMxxType elm, const double *values, const int size[2],
+                 ELMxxErrorCode *status) {
+  if (!ELMXX::ValidateInputsWithData(elm, values, status)) return;
+  ELMXX::SetView2D(elm->naturalCol.bsw, values, size, status);
+}
+
+void ELMxxSetSmpmin(ELMxxType elm, const double *values, int length,
+                    ELMxxErrorCode *status) {
+  if (!ELMXX::ValidateInputsWithData(elm, values, status)) return;
+  ELMXX::SetView1D(elm->naturalCol.smpmin, values, length, status);
+}
+
+void ELMxxSetForcPbotCol(ELMxxType elm, const double *values, int length,
+                         ELMxxErrorCode *status) {
+  if (!ELMXX::ValidateInputsWithData(elm, values, status)) return;
+  ELMXX::SetView1D(elm->naturalCol.forc_pbot_col, values, length, status);
+}
+
+void ELMxxSetForcQCol(ELMxxType elm, const double *values, int length,
+                      ELMxxErrorCode *status) {
+  if (!ELMXX::ValidateInputsWithData(elm, values, status)) return;
+  ELMXX::SetView1D(elm->naturalCol.forc_q_col, values, length, status);
+}
+
+void ELMxxSetForcThCol(ELMxxType elm, const double *values, int length,
+                       ELMxxErrorCode *status) {
+  if (!ELMXX::ValidateInputsWithData(elm, values, status)) return;
+  ELMXX::SetView1D(elm->naturalCol.forc_th_col, values, length, status);
+}
+
+void ELMxxSetFracH2osfc(ELMxxType elm, const double *values, int length,
+                        ELMxxErrorCode *status) {
+  if (!ELMXX::ValidateInputsWithData(elm, values, status)) return;
+  ELMXX::SetView1D(elm->naturalCol.frac_h2osfc, values, length, status);
+}
+
+/* ===================================================================
+ *  Setters — CanopyTemperature patch-level inputs (natural veg)
+ * =================================================================== */
+
+void ELMxxSetHtop(ELMxxType elm, const double *values, int length,
+                  ELMxxErrorCode *status) {
+  if (!ELMXX::ValidateInputsWithData(elm, values, status)) return;
+  ELMXX::SetView1D(elm->naturalPatch.htop, values, length, status);
+}
+
+void ELMxxSetForcHgtPatch(ELMxxType elm, const double *values, int length,
+                          ELMxxErrorCode *status) {
+  if (!ELMXX::ValidateInputsWithData(elm, values, status)) return;
+  ELMXX::SetView1D(elm->naturalPatch.forc_hgt_patch, values, length, status);
+}
+
+/* ===================================================================
+ *  Setters — PFT parameters (used by CanopyTemperature)
+ * =================================================================== */
+
+void ELMxxSetZ0mrPft(ELMxxType elm, const double *values, int length,
+                     ELMxxErrorCode *status) {
+  if (!ELMXX::ValidateInputsWithData(elm, values, status)) return;
+  ELMXX::SetView1D(elm->z0mr_pft, values, length, status);
+}
+
+void ELMxxSetDisplarPft(ELMxxType elm, const double *values, int length,
+                        ELMxxErrorCode *status) {
+  if (!ELMXX::ValidateInputsWithData(elm, values, status)) return;
+  ELMXX::SetView1D(elm->displar_pft, values, length, status);
+}
+
+/* ===================================================================
+ *  Getters — CanopyTemperature column-level outputs (natural veg)
+ * =================================================================== */
+
+void ELMxxGetTGrnd(ELMxxType elm, double *values, int length,
+                   ELMxxErrorCode *status) {
+  if (!ELMXX::ValidateInputsWithData(elm, values, status)) return;
+  ELMXX::GetView1D(elm->naturalCol.t_grnd, values, length, status);
+}
+
+void ELMxxGetEmg(ELMxxType elm, double *values, int length,
+                 ELMxxErrorCode *status) {
+  if (!ELMXX::ValidateInputsWithData(elm, values, status)) return;
+  ELMXX::GetView1D(elm->naturalCol.emg, values, length, status);
+}
+
+void ELMxxGetHtvp(ELMxxType elm, double *values, int length,
+                  ELMxxErrorCode *status) {
+  if (!ELMXX::ValidateInputsWithData(elm, values, status)) return;
+  ELMXX::GetView1D(elm->naturalCol.htvp, values, length, status);
+}
+
+void ELMxxGetZii(ELMxxType elm, double *values, int length,
+                 ELMxxErrorCode *status) {
+  if (!ELMXX::ValidateInputsWithData(elm, values, status)) return;
+  ELMXX::GetView1D(elm->naturalCol.zii, values, length, status);
+}
+
+void ELMxxGetZ0mg(ELMxxType elm, double *values, int length,
+                  ELMxxErrorCode *status) {
+  if (!ELMXX::ValidateInputsWithData(elm, values, status)) return;
+  ELMXX::GetView1D(elm->naturalCol.z0mg, values, length, status);
+}
+
+void ELMxxGetZ0hg(ELMxxType elm, double *values, int length,
+                  ELMxxErrorCode *status) {
+  if (!ELMXX::ValidateInputsWithData(elm, values, status)) return;
+  ELMXX::GetView1D(elm->naturalCol.z0hg, values, length, status);
+}
+
+void ELMxxGetZ0qg(ELMxxType elm, double *values, int length,
+                  ELMxxErrorCode *status) {
+  if (!ELMXX::ValidateInputsWithData(elm, values, status)) return;
+  ELMXX::GetView1D(elm->naturalCol.z0qg, values, length, status);
+}
+
+void ELMxxGetQg(ELMxxType elm, double *values, int length,
+                ELMxxErrorCode *status) {
+  if (!ELMXX::ValidateInputsWithData(elm, values, status)) return;
+  ELMXX::GetView1D(elm->naturalCol.qg, values, length, status);
+}
+
+void ELMxxGetQgSnow(ELMxxType elm, double *values, int length,
+                    ELMxxErrorCode *status) {
+  if (!ELMXX::ValidateInputsWithData(elm, values, status)) return;
+  ELMXX::GetView1D(elm->naturalCol.qg_snow, values, length, status);
+}
+
+void ELMxxGetQgSoil(ELMxxType elm, double *values, int length,
+                    ELMxxErrorCode *status) {
+  if (!ELMXX::ValidateInputsWithData(elm, values, status)) return;
+  ELMXX::GetView1D(elm->naturalCol.qg_soil, values, length, status);
+}
+
+void ELMxxGetQgH2osfc(ELMxxType elm, double *values, int length,
+                      ELMxxErrorCode *status) {
+  if (!ELMXX::ValidateInputsWithData(elm, values, status)) return;
+  ELMXX::GetView1D(elm->naturalCol.qg_h2osfc, values, length, status);
+}
+
+void ELMxxGetDqgdT(ELMxxType elm, double *values, int length,
+                   ELMxxErrorCode *status) {
+  if (!ELMXX::ValidateInputsWithData(elm, values, status)) return;
+  ELMXX::GetView1D(elm->naturalCol.dqgdT, values, length, status);
+}
+
+void ELMxxGetSoilalpha(ELMxxType elm, double *values, int length,
+                       ELMxxErrorCode *status) {
+  if (!ELMXX::ValidateInputsWithData(elm, values, status)) return;
+  ELMXX::GetView1D(elm->naturalCol.soilalpha, values, length, status);
+}
+
+void ELMxxGetSoilbeta(ELMxxType elm, double *values, int length,
+                      ELMxxErrorCode *status) {
+  if (!ELMXX::ValidateInputsWithData(elm, values, status)) return;
+  ELMXX::GetView1D(elm->naturalCol.soilbeta, values, length, status);
+}
+
+void ELMxxGetTSsbef(ELMxxType elm, double *values, const int size[2],
+                    ELMxxErrorCode *status) {
+  if (!ELMXX::ValidateInputsWithData(elm, values, status)) return;
+  ELMXX::GetView2D(elm->naturalCol.t_ssbef, values, size, status);
+}
+
+void ELMxxGetTH2osfcBef(ELMxxType elm, double *values, int length,
+                        ELMxxErrorCode *status) {
+  if (!ELMXX::ValidateInputsWithData(elm, values, status)) return;
+  ELMXX::GetView1D(elm->naturalCol.t_h2osfc_bef, values, length, status);
+}
+
+void ELMxxGetThv(ELMxxType elm, double *values, int length,
+                 ELMxxErrorCode *status) {
+  if (!ELMXX::ValidateInputsWithData(elm, values, status)) return;
+  ELMXX::GetView1D(elm->naturalCol.thv, values, length, status);
+}
+
+/* ===================================================================
+ *  Getters — CanopyTemperature patch-level outputs (natural veg)
+ * =================================================================== */
+
+void ELMxxGetEmv(ELMxxType elm, double *values, int length,
+                 ELMxxErrorCode *status) {
+  if (!ELMXX::ValidateInputsWithData(elm, values, status)) return;
+  ELMXX::GetView1D(elm->naturalPatch.emv, values, length, status);
+}
+
+void ELMxxGetThm(ELMxxType elm, double *values, int length,
+                 ELMxxErrorCode *status) {
+  if (!ELMXX::ValidateInputsWithData(elm, values, status)) return;
+  ELMXX::GetView1D(elm->naturalPatch.thm, values, length, status);
+}
+
+void ELMxxGetZ0m(ELMxxType elm, double *values, int length,
+                 ELMxxErrorCode *status) {
+  if (!ELMXX::ValidateInputsWithData(elm, values, status)) return;
+  ELMXX::GetView1D(elm->naturalPatch.z0m, values, length, status);
+}
+
+void ELMxxGetZ0mv(ELMxxType elm, double *values, int length,
+                  ELMxxErrorCode *status) {
+  if (!ELMXX::ValidateInputsWithData(elm, values, status)) return;
+  ELMXX::GetView1D(elm->naturalPatch.z0mv, values, length, status);
+}
+
+void ELMxxGetZ0hv(ELMxxType elm, double *values, int length,
+                  ELMxxErrorCode *status) {
+  if (!ELMXX::ValidateInputsWithData(elm, values, status)) return;
+  ELMXX::GetView1D(elm->naturalPatch.z0hv, values, length, status);
+}
+
+void ELMxxGetZ0qv(ELMxxType elm, double *values, int length,
+                  ELMxxErrorCode *status) {
+  if (!ELMXX::ValidateInputsWithData(elm, values, status)) return;
+  ELMXX::GetView1D(elm->naturalPatch.z0qv, values, length, status);
+}
+
+void ELMxxGetDispla(ELMxxType elm, double *values, int length,
+                    ELMxxErrorCode *status) {
+  if (!ELMXX::ValidateInputsWithData(elm, values, status)) return;
+  ELMXX::GetView1D(elm->naturalPatch.displa, values, length, status);
+}
+
+void ELMxxGetForcHgtUPatch(ELMxxType elm, double *values, int length,
+                           ELMxxErrorCode *status) {
+  if (!ELMXX::ValidateInputsWithData(elm, values, status)) return;
+  ELMXX::GetView1D(elm->naturalPatch.forc_hgt_u_patch, values, length, status);
+}
+
+void ELMxxGetForcHgtTPatch(ELMxxType elm, double *values, int length,
+                           ELMxxErrorCode *status) {
+  if (!ELMXX::ValidateInputsWithData(elm, values, status)) return;
+  ELMXX::GetView1D(elm->naturalPatch.forc_hgt_t_patch, values, length, status);
+}
+
+void ELMxxGetForcHgtQPatch(ELMxxType elm, double *values, int length,
+                           ELMxxErrorCode *status) {
+  if (!ELMXX::ValidateInputsWithData(elm, values, status)) return;
+  ELMXX::GetView1D(elm->naturalPatch.forc_hgt_q_patch, values, length, status);
+}
+
+void ELMxxGetEflxShTot(ELMxxType elm, double *values, int length,
+                       ELMxxErrorCode *status) {
+  if (!ELMXX::ValidateInputsWithData(elm, values, status)) return;
+  ELMXX::GetView1D(elm->naturalPatch.eflx_sh_tot, values, length, status);
+}
+
+void ELMxxGetEflxLhTot(ELMxxType elm, double *values, int length,
+                       ELMxxErrorCode *status) {
+  if (!ELMXX::ValidateInputsWithData(elm, values, status)) return;
+  ELMXX::GetView1D(elm->naturalPatch.eflx_lh_tot, values, length, status);
+}
+
+void ELMxxGetCgrnd(ELMxxType elm, double *values, int length,
+                   ELMxxErrorCode *status) {
+  if (!ELMXX::ValidateInputsWithData(elm, values, status)) return;
+  ELMXX::GetView1D(elm->naturalPatch.cgrnd, values, length, status);
+}
+
+void ELMxxGetCgrnds(ELMxxType elm, double *values, int length,
+                    ELMxxErrorCode *status) {
+  if (!ELMXX::ValidateInputsWithData(elm, values, status)) return;
+  ELMXX::GetView1D(elm->naturalPatch.cgrnds, values, length, status);
+}
+
+void ELMxxGetCgrndl(ELMxxType elm, double *values, int length,
+                    ELMxxErrorCode *status) {
+  if (!ELMXX::ValidateInputsWithData(elm, values, status)) return;
+  ELMXX::GetView1D(elm->naturalPatch.cgrndl, values, length, status);
+}
+
+void ELMxxGetQflxEvapTot(ELMxxType elm, double *values, int length,
+                         ELMxxErrorCode *status) {
+  if (!ELMXX::ValidateInputsWithData(elm, values, status)) return;
+  ELMXX::GetView1D(elm->naturalPatch.qflx_evap_tot, values, length, status);
+}
+
+void ELMxxGetQflxEvapVeg(ELMxxType elm, double *values, int length,
+                         ELMxxErrorCode *status) {
+  if (!ELMXX::ValidateInputsWithData(elm, values, status)) return;
+  ELMXX::GetView1D(elm->naturalPatch.qflx_evap_veg, values, length, status);
+}
+
+void ELMxxGetQflxTranVeg(ELMxxType elm, double *values, int length,
+                         ELMxxErrorCode *status) {
+  if (!ELMXX::ValidateInputsWithData(elm, values, status)) return;
+  ELMXX::GetView1D(elm->naturalPatch.qflx_tran_veg, values, length, status);
+}
+
+void ELMxxGetEflxShVeg(ELMxxType elm, double *values, int length,
+                       ELMxxErrorCode *status) {
+  if (!ELMXX::ValidateInputsWithData(elm, values, status)) return;
+  ELMXX::GetView1D(elm->naturalPatch.eflx_sh_veg, values, length, status);
+}
+
+/* ===================================================================
+ *  Physics — CanopyTemperature
+ * =================================================================== */
+
+void ELMxxComputeCanopyTemperature(ELMxxType elm, ELMxxErrorCode *status) {
+  if (elm == nullptr || status == nullptr) {
+    if (status)
+      *status = ELMXX_ERR_INVALID_ARGUMENT;
+    return;
+  }
+  try {
+    ELMXX::ComputeCanopyTemperature(*elm);
     *status = ELMXX_SUCCESS;
   } catch (...) {
     *status = ELMXX_ERR_INTERNAL;

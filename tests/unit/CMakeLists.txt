@@ -81,3 +81,16 @@ target_link_libraries(test_canopy_sun_shade_fractions
 )
 
 add_test(NAME CanopySunShadeFractionsTests COMMAND test_canopy_sun_shade_fractions)
+
+# Test executable for CanopyTemperature kernel
+add_executable(test_canopy_temperature
+    test_canopy_temperature.cpp
+)
+
+target_link_libraries(test_canopy_temperature
+    elmxx
+    kokkoscore
+    gtest
+)
+
+add_test(NAME CanopyTemperatureTests COMMAND test_canopy_temperature)

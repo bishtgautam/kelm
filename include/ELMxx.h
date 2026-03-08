@@ -865,4 +865,256 @@ ELMXX_EXTERN void ELMxxGetLaisha(ELMxxType elm, double *values,
 ELMXX_EXTERN void ELMxxComputeCanopySunShadeFractions(ELMxxType elm,
                                                       ELMxxErrorCode *status);
 
+/* ===================================================================
+ *  Setters — CanopyTemperature column-level inputs (natural veg)
+ * =================================================================== */
+
+/// Set surface water temperature [K] (C,).
+ELMXX_EXTERN void ELMxxSetTH2osfc(ELMxxType elm, const double *values,
+                                  int length, ELMxxErrorCode *status);
+
+/// Set soil/snow temperature [K] (C, NLEVTOT=20).
+ELMXX_EXTERN void ELMxxSetTSoisno(ELMxxType elm, const double *values,
+                                  const int size[2], ELMxxErrorCode *status);
+
+/// Set soil liquid water [kg/m²] (C, NLEVTOT=20).
+ELMXX_EXTERN void ELMxxSetH2osoiLiq(ELMxxType elm, const double *values,
+                                    const int size[2], ELMxxErrorCode *status);
+
+/// Set soil ice water [kg/m²] (C, NLEVTOT=20).
+ELMXX_EXTERN void ELMxxSetH2osoiIce(ELMxxType elm, const double *values,
+                                    const int size[2], ELMxxErrorCode *status);
+
+/// Set layer thickness [m] (C, NLEVTOT=20).
+ELMXX_EXTERN void ELMxxSetDz(ELMxxType elm, const double *values,
+                             const int size[2], ELMxxErrorCode *status);
+
+/// Set saturated volumetric water content (C, NLEVSOI=10).
+ELMXX_EXTERN void ELMxxSetWatsat(ELMxxType elm, const double *values,
+                                 const int size[2], ELMxxErrorCode *status);
+
+/// Set field capacity water content (C, NLEVSOI=10).
+ELMXX_EXTERN void ELMxxSetWatfc(ELMxxType elm, const double *values,
+                                const int size[2], ELMxxErrorCode *status);
+
+/// Set saturated matric potential [mm] (C, NLEVSOI=10).
+ELMXX_EXTERN void ELMxxSetSucsat(ELMxxType elm, const double *values,
+                                 const int size[2], ELMxxErrorCode *status);
+
+/// Set Clapp-Hornberger "b" parameter (C, NLEVSOI=10).
+ELMXX_EXTERN void ELMxxSetBsw(ELMxxType elm, const double *values,
+                              const int size[2], ELMxxErrorCode *status);
+
+/// Set minimum allowed matric potential [mm] (C,).
+ELMXX_EXTERN void ELMxxSetSmpmin(ELMxxType elm, const double *values,
+                                 int length, ELMxxErrorCode *status);
+
+/// Set per-column atmospheric pressure [Pa] (C,).
+ELMXX_EXTERN void ELMxxSetForcPbotCol(ELMxxType elm, const double *values,
+                                      int length, ELMxxErrorCode *status);
+
+/// Set per-column specific humidity [kg/kg] (C,).
+ELMXX_EXTERN void ELMxxSetForcQCol(ELMxxType elm, const double *values,
+                                   int length, ELMxxErrorCode *status);
+
+/// Set per-column potential temperature [K] (C,).
+ELMXX_EXTERN void ELMxxSetForcThCol(ELMxxType elm, const double *values,
+                                    int length, ELMxxErrorCode *status);
+
+/// Set surface water fraction [0–1] (C,).  Also an output of CanopyHydrology.
+ELMXX_EXTERN void ELMxxSetFracH2osfc(ELMxxType elm, const double *values,
+                                     int length, ELMxxErrorCode *status);
+
+/* ===================================================================
+ *  Setters — CanopyTemperature patch-level inputs (natural veg)
+ * =================================================================== */
+
+/// Set canopy top height [m] (P,).
+ELMXX_EXTERN void ELMxxSetHtop(ELMxxType elm, const double *values,
+                               int length, ELMxxErrorCode *status);
+
+/// Set per-patch forcing height [m] (P,).
+ELMXX_EXTERN void ELMxxSetForcHgtPatch(ELMxxType elm, const double *values,
+                                       int length, ELMxxErrorCode *status);
+
+/* ===================================================================
+ *  Setters — PFT parameters (used by CanopyTemperature)
+ * =================================================================== */
+
+/// Set PFT roughness/htop ratio (NUMPFT+1 = 17 values).
+ELMXX_EXTERN void ELMxxSetZ0mrPft(ELMxxType elm, const double *values,
+                                  int length, ELMxxErrorCode *status);
+
+/// Set PFT displacement/htop ratio (NUMPFT+1 = 17 values).
+ELMXX_EXTERN void ELMxxSetDisplarPft(ELMxxType elm, const double *values,
+                                     int length, ELMxxErrorCode *status);
+
+/* ===================================================================
+ *  Getters — CanopyTemperature column-level outputs (natural veg)
+ * =================================================================== */
+
+/// Get ground temperature [K] (C,).
+ELMXX_EXTERN void ELMxxGetTGrnd(ELMxxType elm, double *values,
+                                int length, ELMxxErrorCode *status);
+
+/// Get ground emissivity [-] (C,).
+ELMXX_EXTERN void ELMxxGetEmg(ELMxxType elm, double *values,
+                              int length, ELMxxErrorCode *status);
+
+/// Get latent heat vap/sub [J/kg] (C,).
+ELMXX_EXTERN void ELMxxGetHtvp(ELMxxType elm, double *values,
+                               int length, ELMxxErrorCode *status);
+
+/// Get convective boundary height [m] (C,).
+ELMXX_EXTERN void ELMxxGetZii(ELMxxType elm, double *values,
+                              int length, ELMxxErrorCode *status);
+
+/// Get ground roughness, momentum [m] (C,).
+ELMXX_EXTERN void ELMxxGetZ0mg(ELMxxType elm, double *values,
+                               int length, ELMxxErrorCode *status);
+
+/// Get ground roughness, sensible heat [m] (C,).
+ELMXX_EXTERN void ELMxxGetZ0hg(ELMxxType elm, double *values,
+                               int length, ELMxxErrorCode *status);
+
+/// Get ground roughness, latent heat [m] (C,).
+ELMXX_EXTERN void ELMxxGetZ0qg(ELMxxType elm, double *values,
+                               int length, ELMxxErrorCode *status);
+
+/// Get ground specific humidity [kg/kg] (C,).
+ELMXX_EXTERN void ELMxxGetQg(ELMxxType elm, double *values,
+                             int length, ELMxxErrorCode *status);
+
+/// Get snow surface specific humidity [kg/kg] (C,).
+ELMXX_EXTERN void ELMxxGetQgSnow(ELMxxType elm, double *values,
+                                 int length, ELMxxErrorCode *status);
+
+/// Get soil surface specific humidity [kg/kg] (C,).
+ELMXX_EXTERN void ELMxxGetQgSoil(ELMxxType elm, double *values,
+                                 int length, ELMxxErrorCode *status);
+
+/// Get h2osfc surface specific humidity [kg/kg] (C,).
+ELMXX_EXTERN void ELMxxGetQgH2osfc(ELMxxType elm, double *values,
+                                   int length, ELMxxErrorCode *status);
+
+/// Get d(qg)/dT [1/K] (C,).
+ELMXX_EXTERN void ELMxxGetDqgdT(ELMxxType elm, double *values,
+                                int length, ELMxxErrorCode *status);
+
+/// Get humidity reduction factor [-] (C,).
+ELMXX_EXTERN void ELMxxGetSoilalpha(ELMxxType elm, double *values,
+                                    int length, ELMxxErrorCode *status);
+
+/// Get evap beta factor [-] (C,).
+ELMXX_EXTERN void ELMxxGetSoilbeta(ELMxxType elm, double *values,
+                                   int length, ELMxxErrorCode *status);
+
+/// Get saved soil/snow temperatures (C, NLEVTOT=20).
+ELMXX_EXTERN void ELMxxGetTSsbef(ELMxxType elm, double *values,
+                                 const int size[2], ELMxxErrorCode *status);
+
+/// Get saved h2osfc temperature [K] (C,).
+ELMXX_EXTERN void ELMxxGetTH2osfcBef(ELMxxType elm, double *values,
+                                     int length, ELMxxErrorCode *status);
+
+/// Get virtual potential temperature [K] (C,).
+ELMXX_EXTERN void ELMxxGetThv(ELMxxType elm, double *values,
+                              int length, ELMxxErrorCode *status);
+
+/* ===================================================================
+ *  Getters — CanopyTemperature patch-level outputs (natural veg)
+ * =================================================================== */
+
+/// Get vegetation emissivity [-] (P,).
+ELMXX_EXTERN void ELMxxGetEmv(ELMxxType elm, double *values,
+                              int length, ELMxxErrorCode *status);
+
+/// Get intermediate potential temperature [K] (P,).
+ELMXX_EXTERN void ELMxxGetThm(ELMxxType elm, double *values,
+                              int length, ELMxxErrorCode *status);
+
+/// Get roughness length, momentum [m] (P,).
+ELMXX_EXTERN void ELMxxGetZ0m(ELMxxType elm, double *values,
+                              int length, ELMxxErrorCode *status);
+
+/// Get veg roughness, momentum [m] (P,).
+ELMXX_EXTERN void ELMxxGetZ0mv(ELMxxType elm, double *values,
+                               int length, ELMxxErrorCode *status);
+
+/// Get veg roughness, sensible heat [m] (P,).
+ELMXX_EXTERN void ELMxxGetZ0hv(ELMxxType elm, double *values,
+                               int length, ELMxxErrorCode *status);
+
+/// Get veg roughness, latent heat [m] (P,).
+ELMXX_EXTERN void ELMxxGetZ0qv(ELMxxType elm, double *values,
+                               int length, ELMxxErrorCode *status);
+
+/// Get displacement height [m] (P,).
+ELMXX_EXTERN void ELMxxGetDispla(ELMxxType elm, double *values,
+                                 int length, ELMxxErrorCode *status);
+
+/// Get forcing height for wind [m] (P,).
+ELMXX_EXTERN void ELMxxGetForcHgtUPatch(ELMxxType elm, double *values,
+                                        int length, ELMxxErrorCode *status);
+
+/// Get forcing height for temperature [m] (P,).
+ELMXX_EXTERN void ELMxxGetForcHgtTPatch(ELMxxType elm, double *values,
+                                        int length, ELMxxErrorCode *status);
+
+/// Get forcing height for humidity [m] (P,).
+ELMXX_EXTERN void ELMxxGetForcHgtQPatch(ELMxxType elm, double *values,
+                                        int length, ELMxxErrorCode *status);
+
+/// Get total sensible heat flux [W/m²] (P,) — init 0 by CanopyTemperature.
+ELMXX_EXTERN void ELMxxGetEflxShTot(ELMxxType elm, double *values,
+                                    int length, ELMxxErrorCode *status);
+
+/// Get total latent heat flux [W/m²] (P,) — init 0 by CanopyTemperature.
+ELMXX_EXTERN void ELMxxGetEflxLhTot(ELMxxType elm, double *values,
+                                    int length, ELMxxErrorCode *status);
+
+/// Get derivative of soil energy flux [W/m²/K] (P,) — init 0.
+ELMXX_EXTERN void ELMxxGetCgrnd(ELMxxType elm, double *values,
+                                int length, ELMxxErrorCode *status);
+
+/// Get derivative of soil SH flux [W/m²/K] (P,) — init 0.
+ELMXX_EXTERN void ELMxxGetCgrnds(ELMxxType elm, double *values,
+                                 int length, ELMxxErrorCode *status);
+
+/// Get derivative of soil LH flux [W/m²/K] (P,) — init 0.
+ELMXX_EXTERN void ELMxxGetCgrndl(ELMxxType elm, double *values,
+                                 int length, ELMxxErrorCode *status);
+
+/// Get total evaporation [mm/s] (P,) — init 0.
+ELMXX_EXTERN void ELMxxGetQflxEvapTot(ELMxxType elm, double *values,
+                                      int length, ELMxxErrorCode *status);
+
+/// Get veg evaporation [mm/s] (P,) — init 0.
+ELMXX_EXTERN void ELMxxGetQflxEvapVeg(ELMxxType elm, double *values,
+                                      int length, ELMxxErrorCode *status);
+
+/// Get veg transpiration [mm/s] (P,) — init 0.
+ELMXX_EXTERN void ELMxxGetQflxTranVeg(ELMxxType elm, double *values,
+                                      int length, ELMxxErrorCode *status);
+
+/// Get leaf sensible heat flux [W/m²] (P,) — init 0.
+ELMXX_EXTERN void ELMxxGetEflxShVeg(ELMxxType elm, double *values,
+                                    int length, ELMxxErrorCode *status);
+
+/* ===================================================================
+ *  Physics — CanopyTemperature
+ * =================================================================== */
+
+/// Run the CanopyTemperature kernel sequence over all natural-vegetation
+/// columns and patches.
+///
+/// Inputs must be set via the setter API before calling this function.
+/// Results are retrieved via the getter API after this function returns.
+/// No dtime parameter — this kernel is time-independent.
+///
+/// @param elm    Opaque handle
+/// @param status Error code
+ELMXX_EXTERN void ELMxxComputeCanopyTemperature(ELMxxType elm,
+                                                ELMxxErrorCode *status);
+
 #endif /* ELMXX_H */

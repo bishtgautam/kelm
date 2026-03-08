@@ -113,6 +113,33 @@ struct NaturalPatchData {
   DECLARE_DEVICE_VIEW(1DReal, laisha)               // canopystate_vars%laisha_patch — total shaded LAI
   // Note: fsun (1DReal) is already declared above — overwritten by this kernel.
 
+  // ── CanopyTemperature inputs ─────────────────────────────────────────
+
+  DECLARE_DEVICE_VIEW(1DReal, htop)              // canopystate_vars%htop_patch — canopy top height [m]
+  DECLARE_DEVICE_VIEW(1DReal, forc_hgt_patch)    // forc_hgt from topounit, pre-scattered to patch [m]
+
+  // ── CanopyTemperature outputs ────────────────────────────────────────
+
+  DECLARE_DEVICE_VIEW(1DReal, emv)               // canopystate_vars%emv_patch — vegetation emissivity [-]
+  DECLARE_DEVICE_VIEW(1DReal, thm)               // energyflux_vars%thm_patch — intermediate pot. temp [K]
+  DECLARE_DEVICE_VIEW(1DReal, z0m)               // canopystate_vars%z0m_patch — roughness, momentum [m]
+  DECLARE_DEVICE_VIEW(1DReal, z0mv)              // canopystate_vars%z0mv_patch — veg roughness, momentum [m]
+  DECLARE_DEVICE_VIEW(1DReal, z0hv)              // canopystate_vars%z0hv_patch — veg roughness, sens heat [m]
+  DECLARE_DEVICE_VIEW(1DReal, z0qv)              // canopystate_vars%z0qv_patch — veg roughness, lat heat [m]
+  DECLARE_DEVICE_VIEW(1DReal, displa)            // canopystate_vars%displa_patch — displacement height [m]
+  DECLARE_DEVICE_VIEW(1DReal, forc_hgt_u_patch)  // forcing height for wind [m]
+  DECLARE_DEVICE_VIEW(1DReal, forc_hgt_t_patch)  // forcing height for temperature [m]
+  DECLARE_DEVICE_VIEW(1DReal, forc_hgt_q_patch)  // forcing height for humidity [m]
+  DECLARE_DEVICE_VIEW(1DReal, eflx_sh_tot)       // energyflux_vars%eflx_sh_tot_patch [W/m²] (init 0)
+  DECLARE_DEVICE_VIEW(1DReal, eflx_lh_tot)       // energyflux_vars%eflx_lh_tot_patch [W/m²] (init 0)
+  DECLARE_DEVICE_VIEW(1DReal, cgrnd)             // energyflux_vars%cgrnd_patch [W/m²/K] (init 0)
+  DECLARE_DEVICE_VIEW(1DReal, cgrnds)            // energyflux_vars%cgrnds_patch [W/m²/K] (init 0)
+  DECLARE_DEVICE_VIEW(1DReal, cgrndl)            // energyflux_vars%cgrndl_patch [W/m²/K] (init 0)
+  DECLARE_DEVICE_VIEW(1DReal, qflx_evap_tot)     // waterflux_vars%qflx_evap_tot_patch [mm/s] (init 0)
+  DECLARE_DEVICE_VIEW(1DReal, qflx_evap_veg)     // waterflux_vars%qflx_evap_veg_patch [mm/s] (init 0)
+  DECLARE_DEVICE_VIEW(1DReal, qflx_tran_veg)     // waterflux_vars%qflx_tran_veg_patch [mm/s] (init 0)
+  DECLARE_DEVICE_VIEW(1DReal, eflx_sh_veg)       // energyflux_vars%eflx_sh_veg_patch [W/m²] (init 0)
+
   // ── SurfaceRadiation outputs ─────────────────────────────────────────
 
   // Absorbed / reflected totals  [solarabs_type]
@@ -210,6 +237,31 @@ struct NaturalPatchData {
     ALLOCATE_DEVICE_VIEW(laisha_z,       Array1DReal, numPatches)
     ALLOCATE_DEVICE_VIEW(laisun,         Array1DReal, numPatches)
     ALLOCATE_DEVICE_VIEW(laisha,         Array1DReal, numPatches)
+
+    // CanopyTemperature inputs
+    ALLOCATE_DEVICE_VIEW(htop,              Array1DReal, numPatches)
+    ALLOCATE_DEVICE_VIEW(forc_hgt_patch,    Array1DReal, numPatches)
+
+    // CanopyTemperature outputs
+    ALLOCATE_DEVICE_VIEW(emv,               Array1DReal, numPatches)
+    ALLOCATE_DEVICE_VIEW(thm,               Array1DReal, numPatches)
+    ALLOCATE_DEVICE_VIEW(z0m,               Array1DReal, numPatches)
+    ALLOCATE_DEVICE_VIEW(z0mv,              Array1DReal, numPatches)
+    ALLOCATE_DEVICE_VIEW(z0hv,              Array1DReal, numPatches)
+    ALLOCATE_DEVICE_VIEW(z0qv,              Array1DReal, numPatches)
+    ALLOCATE_DEVICE_VIEW(displa,            Array1DReal, numPatches)
+    ALLOCATE_DEVICE_VIEW(forc_hgt_u_patch,  Array1DReal, numPatches)
+    ALLOCATE_DEVICE_VIEW(forc_hgt_t_patch,  Array1DReal, numPatches)
+    ALLOCATE_DEVICE_VIEW(forc_hgt_q_patch,  Array1DReal, numPatches)
+    ALLOCATE_DEVICE_VIEW(eflx_sh_tot,       Array1DReal, numPatches)
+    ALLOCATE_DEVICE_VIEW(eflx_lh_tot,       Array1DReal, numPatches)
+    ALLOCATE_DEVICE_VIEW(cgrnd,             Array1DReal, numPatches)
+    ALLOCATE_DEVICE_VIEW(cgrnds,            Array1DReal, numPatches)
+    ALLOCATE_DEVICE_VIEW(cgrndl,            Array1DReal, numPatches)
+    ALLOCATE_DEVICE_VIEW(qflx_evap_tot,     Array1DReal, numPatches)
+    ALLOCATE_DEVICE_VIEW(qflx_evap_veg,     Array1DReal, numPatches)
+    ALLOCATE_DEVICE_VIEW(qflx_tran_veg,     Array1DReal, numPatches)
+    ALLOCATE_DEVICE_VIEW(eflx_sh_veg,       Array1DReal, numPatches)
 
     // Outputs — absorbed / reflected
     ALLOCATE_DEVICE_VIEW(fsa,       Array1DReal, numPatches)

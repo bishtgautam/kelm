@@ -5,6 +5,7 @@ set(ELMXX_SOURCES
     UrbanRadiation.cpp
     CanopyHydrology.cpp
     CanopySunShadeFractions.cpp
+    CanopyTemperature.cpp
 )
 
 set(ELMXX_FORTRAN_SOURCES

@@ -1353,6 +1353,514 @@ module elmxx_mod
       integer(c_int)        :: status
     end subroutine ELMxxComputeCanopySunShadeFractions_C
 
+    ! ==================================================================
+    !  CanopyTemperature — Column-level setters
+    ! ==================================================================
+
+    subroutine ELMxxSetTH2osfc_C(elm, values, length, status) &
+        bind(C, name="ELMxxSetTH2osfc")
+      import :: c_ptr, c_int
+      type(c_ptr), value    :: elm
+      type(c_ptr), value    :: values
+      integer(c_int), value :: length
+      integer(c_int)        :: status
+    end subroutine ELMxxSetTH2osfc_C
+
+    subroutine ELMxxSetTSoisno_C(elm, values, sz, status) &
+        bind(C, name="ELMxxSetTSoisno")
+      import :: c_ptr, c_int
+      type(c_ptr), value :: elm
+      type(c_ptr), value :: values
+      integer(c_int)     :: sz(2)
+      integer(c_int)     :: status
+    end subroutine ELMxxSetTSoisno_C
+
+    subroutine ELMxxSetH2osoiLiq_C(elm, values, sz, status) &
+        bind(C, name="ELMxxSetH2osoiLiq")
+      import :: c_ptr, c_int
+      type(c_ptr), value :: elm
+      type(c_ptr), value :: values
+      integer(c_int)     :: sz(2)
+      integer(c_int)     :: status
+    end subroutine ELMxxSetH2osoiLiq_C
+
+    subroutine ELMxxSetH2osoiIce_C(elm, values, sz, status) &
+        bind(C, name="ELMxxSetH2osoiIce")
+      import :: c_ptr, c_int
+      type(c_ptr), value :: elm
+      type(c_ptr), value :: values
+      integer(c_int)     :: sz(2)
+      integer(c_int)     :: status
+    end subroutine ELMxxSetH2osoiIce_C
+
+    subroutine ELMxxSetDz_C(elm, values, sz, status) &
+        bind(C, name="ELMxxSetDz")
+      import :: c_ptr, c_int
+      type(c_ptr), value :: elm
+      type(c_ptr), value :: values
+      integer(c_int)     :: sz(2)
+      integer(c_int)     :: status
+    end subroutine ELMxxSetDz_C
+
+    subroutine ELMxxSetWatsat_C(elm, values, sz, status) &
+        bind(C, name="ELMxxSetWatsat")
+      import :: c_ptr, c_int
+      type(c_ptr), value :: elm
+      type(c_ptr), value :: values
+      integer(c_int)     :: sz(2)
+      integer(c_int)     :: status
+    end subroutine ELMxxSetWatsat_C
+
+    subroutine ELMxxSetWatfc_C(elm, values, sz, status) &
+        bind(C, name="ELMxxSetWatfc")
+      import :: c_ptr, c_int
+      type(c_ptr), value :: elm
+      type(c_ptr), value :: values
+      integer(c_int)     :: sz(2)
+      integer(c_int)     :: status
+    end subroutine ELMxxSetWatfc_C
+
+    subroutine ELMxxSetSucsat_C(elm, values, sz, status) &
+        bind(C, name="ELMxxSetSucsat")
+      import :: c_ptr, c_int
+      type(c_ptr), value :: elm
+      type(c_ptr), value :: values
+      integer(c_int)     :: sz(2)
+      integer(c_int)     :: status
+    end subroutine ELMxxSetSucsat_C
+
+    subroutine ELMxxSetBsw_C(elm, values, sz, status) &
+        bind(C, name="ELMxxSetBsw")
+      import :: c_ptr, c_int
+      type(c_ptr), value :: elm
+      type(c_ptr), value :: values
+      integer(c_int)     :: sz(2)
+      integer(c_int)     :: status
+    end subroutine ELMxxSetBsw_C
+
+    subroutine ELMxxSetSmpmin_C(elm, values, length, status) &
+        bind(C, name="ELMxxSetSmpmin")
+      import :: c_ptr, c_int
+      type(c_ptr), value    :: elm
+      type(c_ptr), value    :: values
+      integer(c_int), value :: length
+      integer(c_int)        :: status
+    end subroutine ELMxxSetSmpmin_C
+
+    subroutine ELMxxSetForcPbotCol_C(elm, values, length, status) &
+        bind(C, name="ELMxxSetForcPbotCol")
+      import :: c_ptr, c_int
+      type(c_ptr), value    :: elm
+      type(c_ptr), value    :: values
+      integer(c_int), value :: length
+      integer(c_int)        :: status
+    end subroutine ELMxxSetForcPbotCol_C
+
+    subroutine ELMxxSetForcQCol_C(elm, values, length, status) &
+        bind(C, name="ELMxxSetForcQCol")
+      import :: c_ptr, c_int
+      type(c_ptr), value    :: elm
+      type(c_ptr), value    :: values
+      integer(c_int), value :: length
+      integer(c_int)        :: status
+    end subroutine ELMxxSetForcQCol_C
+
+    subroutine ELMxxSetForcThCol_C(elm, values, length, status) &
+        bind(C, name="ELMxxSetForcThCol")
+      import :: c_ptr, c_int
+      type(c_ptr), value    :: elm
+      type(c_ptr), value    :: values
+      integer(c_int), value :: length
+      integer(c_int)        :: status
+    end subroutine ELMxxSetForcThCol_C
+
+    ! ==================================================================
+    !  CanopyTemperature — Patch-level setters
+    ! ==================================================================
+
+    subroutine ELMxxSetHtop_C(elm, values, length, status) &
+        bind(C, name="ELMxxSetHtop")
+      import :: c_ptr, c_int
+      type(c_ptr), value    :: elm
+      type(c_ptr), value    :: values
+      integer(c_int), value :: length
+      integer(c_int)        :: status
+    end subroutine ELMxxSetHtop_C
+
+    subroutine ELMxxSetForcHgtPatch_C(elm, values, length, status) &
+        bind(C, name="ELMxxSetForcHgtPatch")
+      import :: c_ptr, c_int
+      type(c_ptr), value    :: elm
+      type(c_ptr), value    :: values
+      integer(c_int), value :: length
+      integer(c_int)        :: status
+    end subroutine ELMxxSetForcHgtPatch_C
+
+    ! ==================================================================
+    !  CanopyTemperature — PFT parameter setters
+    ! ==================================================================
+
+    subroutine ELMxxSetZ0mrPft_C(elm, values, length, status) &
+        bind(C, name="ELMxxSetZ0mrPft")
+      import :: c_ptr, c_int
+      type(c_ptr), value    :: elm
+      type(c_ptr), value    :: values
+      integer(c_int), value :: length
+      integer(c_int)        :: status
+    end subroutine ELMxxSetZ0mrPft_C
+
+    subroutine ELMxxSetDisplarPft_C(elm, values, length, status) &
+        bind(C, name="ELMxxSetDisplarPft")
+      import :: c_ptr, c_int
+      type(c_ptr), value    :: elm
+      type(c_ptr), value    :: values
+      integer(c_int), value :: length
+      integer(c_int)        :: status
+    end subroutine ELMxxSetDisplarPft_C
+
+    ! ==================================================================
+    !  CanopyTemperature — Column-level getters
+    ! ==================================================================
+
+    subroutine ELMxxGetTGrnd_C(elm, values, length, status) &
+        bind(C, name="ELMxxGetTGrnd")
+      import :: c_ptr, c_int
+      type(c_ptr), value    :: elm
+      type(c_ptr), value    :: values
+      integer(c_int), value :: length
+      integer(c_int)        :: status
+    end subroutine ELMxxGetTGrnd_C
+
+    subroutine ELMxxGetEmg_C(elm, values, length, status) &
+        bind(C, name="ELMxxGetEmg")
+      import :: c_ptr, c_int
+      type(c_ptr), value    :: elm
+      type(c_ptr), value    :: values
+      integer(c_int), value :: length
+      integer(c_int)        :: status
+    end subroutine ELMxxGetEmg_C
+
+    subroutine ELMxxGetHtvp_C(elm, values, length, status) &
+        bind(C, name="ELMxxGetHtvp")
+      import :: c_ptr, c_int
+      type(c_ptr), value    :: elm
+      type(c_ptr), value    :: values
+      integer(c_int), value :: length
+      integer(c_int)        :: status
+    end subroutine ELMxxGetHtvp_C
+
+    subroutine ELMxxGetZii_C(elm, values, length, status) &
+        bind(C, name="ELMxxGetZii")
+      import :: c_ptr, c_int
+      type(c_ptr), value    :: elm
+      type(c_ptr), value    :: values
+      integer(c_int), value :: length
+      integer(c_int)        :: status
+    end subroutine ELMxxGetZii_C
+
+    subroutine ELMxxGetZ0mg_C(elm, values, length, status) &
+        bind(C, name="ELMxxGetZ0mg")
+      import :: c_ptr, c_int
+      type(c_ptr), value    :: elm
+      type(c_ptr), value    :: values
+      integer(c_int), value :: length
+      integer(c_int)        :: status
+    end subroutine ELMxxGetZ0mg_C
+
+    subroutine ELMxxGetZ0hg_C(elm, values, length, status) &
+        bind(C, name="ELMxxGetZ0hg")
+      import :: c_ptr, c_int
+      type(c_ptr), value    :: elm
+      type(c_ptr), value    :: values
+      integer(c_int), value :: length
+      integer(c_int)        :: status
+    end subroutine ELMxxGetZ0hg_C
+
+    subroutine ELMxxGetZ0qg_C(elm, values, length, status) &
+        bind(C, name="ELMxxGetZ0qg")
+      import :: c_ptr, c_int
+      type(c_ptr), value    :: elm
+      type(c_ptr), value    :: values
+      integer(c_int), value :: length
+      integer(c_int)        :: status
+    end subroutine ELMxxGetZ0qg_C
+
+    subroutine ELMxxGetQg_C(elm, values, length, status) &
+        bind(C, name="ELMxxGetQg")
+      import :: c_ptr, c_int
+      type(c_ptr), value    :: elm
+      type(c_ptr), value    :: values
+      integer(c_int), value :: length
+      integer(c_int)        :: status
+    end subroutine ELMxxGetQg_C
+
+    subroutine ELMxxGetQgSnow_C(elm, values, length, status) &
+        bind(C, name="ELMxxGetQgSnow")
+      import :: c_ptr, c_int
+      type(c_ptr), value    :: elm
+      type(c_ptr), value    :: values
+      integer(c_int), value :: length
+      integer(c_int)        :: status
+    end subroutine ELMxxGetQgSnow_C
+
+    subroutine ELMxxGetQgSoil_C(elm, values, length, status) &
+        bind(C, name="ELMxxGetQgSoil")
+      import :: c_ptr, c_int
+      type(c_ptr), value    :: elm
+      type(c_ptr), value    :: values
+      integer(c_int), value :: length
+      integer(c_int)        :: status
+    end subroutine ELMxxGetQgSoil_C
+
+    subroutine ELMxxGetQgH2osfc_C(elm, values, length, status) &
+        bind(C, name="ELMxxGetQgH2osfc")
+      import :: c_ptr, c_int
+      type(c_ptr), value    :: elm
+      type(c_ptr), value    :: values
+      integer(c_int), value :: length
+      integer(c_int)        :: status
+    end subroutine ELMxxGetQgH2osfc_C
+
+    subroutine ELMxxGetDqgdT_C(elm, values, length, status) &
+        bind(C, name="ELMxxGetDqgdT")
+      import :: c_ptr, c_int
+      type(c_ptr), value    :: elm
+      type(c_ptr), value    :: values
+      integer(c_int), value :: length
+      integer(c_int)        :: status
+    end subroutine ELMxxGetDqgdT_C
+
+    subroutine ELMxxGetSoilalpha_C(elm, values, length, status) &
+        bind(C, name="ELMxxGetSoilalpha")
+      import :: c_ptr, c_int
+      type(c_ptr), value    :: elm
+      type(c_ptr), value    :: values
+      integer(c_int), value :: length
+      integer(c_int)        :: status
+    end subroutine ELMxxGetSoilalpha_C
+
+    subroutine ELMxxGetSoilbeta_C(elm, values, length, status) &
+        bind(C, name="ELMxxGetSoilbeta")
+      import :: c_ptr, c_int
+      type(c_ptr), value    :: elm
+      type(c_ptr), value    :: values
+      integer(c_int), value :: length
+      integer(c_int)        :: status
+    end subroutine ELMxxGetSoilbeta_C
+
+    subroutine ELMxxGetTSsbef_C(elm, values, sz, status) &
+        bind(C, name="ELMxxGetTSsbef")
+      import :: c_ptr, c_int
+      type(c_ptr), value :: elm
+      type(c_ptr), value :: values
+      integer(c_int)     :: sz(2)
+      integer(c_int)     :: status
+    end subroutine ELMxxGetTSsbef_C
+
+    subroutine ELMxxGetTH2osfcBef_C(elm, values, length, status) &
+        bind(C, name="ELMxxGetTH2osfcBef")
+      import :: c_ptr, c_int
+      type(c_ptr), value    :: elm
+      type(c_ptr), value    :: values
+      integer(c_int), value :: length
+      integer(c_int)        :: status
+    end subroutine ELMxxGetTH2osfcBef_C
+
+    subroutine ELMxxGetThv_C(elm, values, length, status) &
+        bind(C, name="ELMxxGetThv")
+      import :: c_ptr, c_int
+      type(c_ptr), value    :: elm
+      type(c_ptr), value    :: values
+      integer(c_int), value :: length
+      integer(c_int)        :: status
+    end subroutine ELMxxGetThv_C
+
+    ! ==================================================================
+    !  CanopyTemperature — Patch-level getters
+    ! ==================================================================
+
+    subroutine ELMxxGetEmv_C(elm, values, length, status) &
+        bind(C, name="ELMxxGetEmv")
+      import :: c_ptr, c_int
+      type(c_ptr), value    :: elm
+      type(c_ptr), value    :: values
+      integer(c_int), value :: length
+      integer(c_int)        :: status
+    end subroutine ELMxxGetEmv_C
+
+    subroutine ELMxxGetThm_C(elm, values, length, status) &
+        bind(C, name="ELMxxGetThm")
+      import :: c_ptr, c_int
+      type(c_ptr), value    :: elm
+      type(c_ptr), value    :: values
+      integer(c_int), value :: length
+      integer(c_int)        :: status
+    end subroutine ELMxxGetThm_C
+
+    subroutine ELMxxGetZ0m_C(elm, values, length, status) &
+        bind(C, name="ELMxxGetZ0m")
+      import :: c_ptr, c_int
+      type(c_ptr), value    :: elm
+      type(c_ptr), value    :: values
+      integer(c_int), value :: length
+      integer(c_int)        :: status
+    end subroutine ELMxxGetZ0m_C
+
+    subroutine ELMxxGetZ0mv_C(elm, values, length, status) &
+        bind(C, name="ELMxxGetZ0mv")
+      import :: c_ptr, c_int
+      type(c_ptr), value    :: elm
+      type(c_ptr), value    :: values
+      integer(c_int), value :: length
+      integer(c_int)        :: status
+    end subroutine ELMxxGetZ0mv_C
+
+    subroutine ELMxxGetZ0hv_C(elm, values, length, status) &
+        bind(C, name="ELMxxGetZ0hv")
+      import :: c_ptr, c_int
+      type(c_ptr), value    :: elm
+      type(c_ptr), value    :: values
+      integer(c_int), value :: length
+      integer(c_int)        :: status
+    end subroutine ELMxxGetZ0hv_C
+
+    subroutine ELMxxGetZ0qv_C(elm, values, length, status) &
+        bind(C, name="ELMxxGetZ0qv")
+      import :: c_ptr, c_int
+      type(c_ptr), value    :: elm
+      type(c_ptr), value    :: values
+      integer(c_int), value :: length
+      integer(c_int)        :: status
+    end subroutine ELMxxGetZ0qv_C
+
+    subroutine ELMxxGetDispla_C(elm, values, length, status) &
+        bind(C, name="ELMxxGetDispla")
+      import :: c_ptr, c_int
+      type(c_ptr), value    :: elm
+      type(c_ptr), value    :: values
+      integer(c_int), value :: length
+      integer(c_int)        :: status
+    end subroutine ELMxxGetDispla_C
+
+    subroutine ELMxxGetForcHgtUPatch_C(elm, values, length, status) &
+        bind(C, name="ELMxxGetForcHgtUPatch")
+      import :: c_ptr, c_int
+      type(c_ptr), value    :: elm
+      type(c_ptr), value    :: values
+      integer(c_int), value :: length
+      integer(c_int)        :: status
+    end subroutine ELMxxGetForcHgtUPatch_C
+
+    subroutine ELMxxGetForcHgtTPatch_C(elm, values, length, status) &
+        bind(C, name="ELMxxGetForcHgtTPatch")
+      import :: c_ptr, c_int
+      type(c_ptr), value    :: elm
+      type(c_ptr), value    :: values
+      integer(c_int), value :: length
+      integer(c_int)        :: status
+    end subroutine ELMxxGetForcHgtTPatch_C
+
+    subroutine ELMxxGetForcHgtQPatch_C(elm, values, length, status) &
+        bind(C, name="ELMxxGetForcHgtQPatch")
+      import :: c_ptr, c_int
+      type(c_ptr), value    :: elm
+      type(c_ptr), value    :: values
+      integer(c_int), value :: length
+      integer(c_int)        :: status
+    end subroutine ELMxxGetForcHgtQPatch_C
+
+    subroutine ELMxxGetEflxShTot_C(elm, values, length, status) &
+        bind(C, name="ELMxxGetEflxShTot")
+      import :: c_ptr, c_int
+      type(c_ptr), value    :: elm
+      type(c_ptr), value    :: values
+      integer(c_int), value :: length
+      integer(c_int)        :: status
+    end subroutine ELMxxGetEflxShTot_C
+
+    subroutine ELMxxGetEflxLhTot_C(elm, values, length, status) &
+        bind(C, name="ELMxxGetEflxLhTot")
+      import :: c_ptr, c_int
+      type(c_ptr), value    :: elm
+      type(c_ptr), value    :: values
+      integer(c_int), value :: length
+      integer(c_int)        :: status
+    end subroutine ELMxxGetEflxLhTot_C
+
+    subroutine ELMxxGetCgrnd_C(elm, values, length, status) &
+        bind(C, name="ELMxxGetCgrnd")
+      import :: c_ptr, c_int
+      type(c_ptr), value    :: elm
+      type(c_ptr), value    :: values
+      integer(c_int), value :: length
+      integer(c_int)        :: status
+    end subroutine ELMxxGetCgrnd_C
+
+    subroutine ELMxxGetCgrnds_C(elm, values, length, status) &
+        bind(C, name="ELMxxGetCgrnds")
+      import :: c_ptr, c_int
+      type(c_ptr), value    :: elm
+      type(c_ptr), value    :: values
+      integer(c_int), value :: length
+      integer(c_int)        :: status
+    end subroutine ELMxxGetCgrnds_C
+
+    subroutine ELMxxGetCgrndl_C(elm, values, length, status) &
+        bind(C, name="ELMxxGetCgrndl")
+      import :: c_ptr, c_int
+      type(c_ptr), value    :: elm
+      type(c_ptr), value    :: values
+      integer(c_int), value :: length
+      integer(c_int)        :: status
+    end subroutine ELMxxGetCgrndl_C
+
+    subroutine ELMxxGetQflxEvapTot_C(elm, values, length, status) &
+        bind(C, name="ELMxxGetQflxEvapTot")
+      import :: c_ptr, c_int
+      type(c_ptr), value    :: elm
+      type(c_ptr), value    :: values
+      integer(c_int), value :: length
+      integer(c_int)        :: status
+    end subroutine ELMxxGetQflxEvapTot_C
+
+    subroutine ELMxxGetQflxEvapVeg_C(elm, values, length, status) &
+        bind(C, name="ELMxxGetQflxEvapVeg")
+      import :: c_ptr, c_int
+      type(c_ptr), value    :: elm
+      type(c_ptr), value    :: values
+      integer(c_int), value :: length
+      integer(c_int)        :: status
+    end subroutine ELMxxGetQflxEvapVeg_C
+
+    subroutine ELMxxGetQflxTranVeg_C(elm, values, length, status) &
+        bind(C, name="ELMxxGetQflxTranVeg")
+      import :: c_ptr, c_int
+      type(c_ptr), value    :: elm
+      type(c_ptr), value    :: values
+      integer(c_int), value :: length
+      integer(c_int)        :: status
+    end subroutine ELMxxGetQflxTranVeg_C
+
+    subroutine ELMxxGetEflxShVeg_C(elm, values, length, status) &
+        bind(C, name="ELMxxGetEflxShVeg")
+      import :: c_ptr, c_int
+      type(c_ptr), value    :: elm
+      type(c_ptr), value    :: values
+      integer(c_int), value :: length
+      integer(c_int)        :: status
+    end subroutine ELMxxGetEflxShVeg_C
+
+    ! ==================================================================
+    !  CanopyTemperature — Physics
+    ! ==================================================================
+
+    subroutine ELMxxComputeCanopyTemperature_C(elm, status) &
+        bind(C, name="ELMxxComputeCanopyTemperature")
+      import :: c_ptr, c_int
+      type(c_ptr), value    :: elm
+      integer(c_int)        :: status
+    end subroutine ELMxxComputeCanopyTemperature_C
+
   end interface
 
   ! ----------------------------------------------------------------
@@ -2539,5 +3047,459 @@ contains
     integer(c_int), intent(out) :: status
     call ELMxxComputeCanopySunShadeFractions_C(elm%ptr, status)
   end subroutine ELMxxComputeCanopySunShadeFractions
+
+  ! ==================================================================
+  !  CanopyTemperature — Column-level setters
+  ! ==================================================================
+
+  subroutine ELMxxSetTH2osfc(elm, values, length, status)
+    type(ELMxxType), intent(in) :: elm
+    real(c_double), target, intent(in) :: values(*)
+    integer(c_int), intent(in) :: length
+    integer(c_int), intent(out) :: status
+    call ELMxxSetTH2osfc_C(elm%ptr, c_loc(values), length, status)
+  end subroutine ELMxxSetTH2osfc
+
+  subroutine ELMxxSetTSoisno(elm, values, sz, status)
+    type(ELMxxType), intent(in) :: elm
+    real(c_double), target, intent(in) :: values(*)
+    integer(c_int), intent(in) :: sz(2)
+    integer(c_int), intent(out) :: status
+    call ELMxxSetTSoisno_C(elm%ptr, c_loc(values), sz, status)
+  end subroutine ELMxxSetTSoisno
+
+  subroutine ELMxxSetH2osoiLiq(elm, values, sz, status)
+    type(ELMxxType), intent(in) :: elm
+    real(c_double), target, intent(in) :: values(*)
+    integer(c_int), intent(in) :: sz(2)
+    integer(c_int), intent(out) :: status
+    call ELMxxSetH2osoiLiq_C(elm%ptr, c_loc(values), sz, status)
+  end subroutine ELMxxSetH2osoiLiq
+
+  subroutine ELMxxSetH2osoiIce(elm, values, sz, status)
+    type(ELMxxType), intent(in) :: elm
+    real(c_double), target, intent(in) :: values(*)
+    integer(c_int), intent(in) :: sz(2)
+    integer(c_int), intent(out) :: status
+    call ELMxxSetH2osoiIce_C(elm%ptr, c_loc(values), sz, status)
+  end subroutine ELMxxSetH2osoiIce
+
+  subroutine ELMxxSetDz(elm, values, sz, status)
+    type(ELMxxType), intent(in) :: elm
+    real(c_double), target, intent(in) :: values(*)
+    integer(c_int), intent(in) :: sz(2)
+    integer(c_int), intent(out) :: status
+    call ELMxxSetDz_C(elm%ptr, c_loc(values), sz, status)
+  end subroutine ELMxxSetDz
+
+  subroutine ELMxxSetWatsat(elm, values, sz, status)
+    type(ELMxxType), intent(in) :: elm
+    real(c_double), target, intent(in) :: values(*)
+    integer(c_int), intent(in) :: sz(2)
+    integer(c_int), intent(out) :: status
+    call ELMxxSetWatsat_C(elm%ptr, c_loc(values), sz, status)
+  end subroutine ELMxxSetWatsat
+
+  subroutine ELMxxSetWatfc(elm, values, sz, status)
+    type(ELMxxType), intent(in) :: elm
+    real(c_double), target, intent(in) :: values(*)
+    integer(c_int), intent(in) :: sz(2)
+    integer(c_int), intent(out) :: status
+    call ELMxxSetWatfc_C(elm%ptr, c_loc(values), sz, status)
+  end subroutine ELMxxSetWatfc
+
+  subroutine ELMxxSetSucsat(elm, values, sz, status)
+    type(ELMxxType), intent(in) :: elm
+    real(c_double), target, intent(in) :: values(*)
+    integer(c_int), intent(in) :: sz(2)
+    integer(c_int), intent(out) :: status
+    call ELMxxSetSucsat_C(elm%ptr, c_loc(values), sz, status)
+  end subroutine ELMxxSetSucsat
+
+  subroutine ELMxxSetBsw(elm, values, sz, status)
+    type(ELMxxType), intent(in) :: elm
+    real(c_double), target, intent(in) :: values(*)
+    integer(c_int), intent(in) :: sz(2)
+    integer(c_int), intent(out) :: status
+    call ELMxxSetBsw_C(elm%ptr, c_loc(values), sz, status)
+  end subroutine ELMxxSetBsw
+
+  subroutine ELMxxSetSmpmin(elm, values, length, status)
+    type(ELMxxType), intent(in) :: elm
+    real(c_double), target, intent(in) :: values(*)
+    integer(c_int), intent(in) :: length
+    integer(c_int), intent(out) :: status
+    call ELMxxSetSmpmin_C(elm%ptr, c_loc(values), length, status)
+  end subroutine ELMxxSetSmpmin
+
+  subroutine ELMxxSetForcPbotCol(elm, values, length, status)
+    type(ELMxxType), intent(in) :: elm
+    real(c_double), target, intent(in) :: values(*)
+    integer(c_int), intent(in) :: length
+    integer(c_int), intent(out) :: status
+    call ELMxxSetForcPbotCol_C(elm%ptr, c_loc(values), length, status)
+  end subroutine ELMxxSetForcPbotCol
+
+  subroutine ELMxxSetForcQCol(elm, values, length, status)
+    type(ELMxxType), intent(in) :: elm
+    real(c_double), target, intent(in) :: values(*)
+    integer(c_int), intent(in) :: length
+    integer(c_int), intent(out) :: status
+    call ELMxxSetForcQCol_C(elm%ptr, c_loc(values), length, status)
+  end subroutine ELMxxSetForcQCol
+
+  subroutine ELMxxSetForcThCol(elm, values, length, status)
+    type(ELMxxType), intent(in) :: elm
+    real(c_double), target, intent(in) :: values(*)
+    integer(c_int), intent(in) :: length
+    integer(c_int), intent(out) :: status
+    call ELMxxSetForcThCol_C(elm%ptr, c_loc(values), length, status)
+  end subroutine ELMxxSetForcThCol
+
+  ! ==================================================================
+  !  CanopyTemperature — Patch-level setters
+  ! ==================================================================
+
+  subroutine ELMxxSetHtop(elm, values, length, status)
+    type(ELMxxType), intent(in) :: elm
+    real(c_double), target, intent(in) :: values(*)
+    integer(c_int), intent(in) :: length
+    integer(c_int), intent(out) :: status
+    call ELMxxSetHtop_C(elm%ptr, c_loc(values), length, status)
+  end subroutine ELMxxSetHtop
+
+  subroutine ELMxxSetForcHgtPatch(elm, values, length, status)
+    type(ELMxxType), intent(in) :: elm
+    real(c_double), target, intent(in) :: values(*)
+    integer(c_int), intent(in) :: length
+    integer(c_int), intent(out) :: status
+    call ELMxxSetForcHgtPatch_C(elm%ptr, c_loc(values), length, status)
+  end subroutine ELMxxSetForcHgtPatch
+
+  ! ==================================================================
+  !  CanopyTemperature — PFT parameter setters
+  ! ==================================================================
+
+  subroutine ELMxxSetZ0mrPft(elm, values, length, status)
+    type(ELMxxType), intent(in) :: elm
+    real(c_double), target, intent(in) :: values(*)
+    integer(c_int), intent(in) :: length
+    integer(c_int), intent(out) :: status
+    call ELMxxSetZ0mrPft_C(elm%ptr, c_loc(values), length, status)
+  end subroutine ELMxxSetZ0mrPft
+
+  subroutine ELMxxSetDisplarPft(elm, values, length, status)
+    type(ELMxxType), intent(in) :: elm
+    real(c_double), target, intent(in) :: values(*)
+    integer(c_int), intent(in) :: length
+    integer(c_int), intent(out) :: status
+    call ELMxxSetDisplarPft_C(elm%ptr, c_loc(values), length, status)
+  end subroutine ELMxxSetDisplarPft
+
+  ! ==================================================================
+  !  CanopyTemperature — Column-level getters
+  ! ==================================================================
+
+  subroutine ELMxxGetTGrnd(elm, values, length, status)
+    type(ELMxxType), intent(in) :: elm
+    real(c_double), target, intent(inout) :: values(*)
+    integer(c_int), intent(in) :: length
+    integer(c_int), intent(out) :: status
+    call ELMxxGetTGrnd_C(elm%ptr, c_loc(values), length, status)
+  end subroutine ELMxxGetTGrnd
+
+  subroutine ELMxxGetEmg(elm, values, length, status)
+    type(ELMxxType), intent(in) :: elm
+    real(c_double), target, intent(inout) :: values(*)
+    integer(c_int), intent(in) :: length
+    integer(c_int), intent(out) :: status
+    call ELMxxGetEmg_C(elm%ptr, c_loc(values), length, status)
+  end subroutine ELMxxGetEmg
+
+  subroutine ELMxxGetHtvp(elm, values, length, status)
+    type(ELMxxType), intent(in) :: elm
+    real(c_double), target, intent(inout) :: values(*)
+    integer(c_int), intent(in) :: length
+    integer(c_int), intent(out) :: status
+    call ELMxxGetHtvp_C(elm%ptr, c_loc(values), length, status)
+  end subroutine ELMxxGetHtvp
+
+  subroutine ELMxxGetZii(elm, values, length, status)
+    type(ELMxxType), intent(in) :: elm
+    real(c_double), target, intent(inout) :: values(*)
+    integer(c_int), intent(in) :: length
+    integer(c_int), intent(out) :: status
+    call ELMxxGetZii_C(elm%ptr, c_loc(values), length, status)
+  end subroutine ELMxxGetZii
+
+  subroutine ELMxxGetZ0mg(elm, values, length, status)
+    type(ELMxxType), intent(in) :: elm
+    real(c_double), target, intent(inout) :: values(*)
+    integer(c_int), intent(in) :: length
+    integer(c_int), intent(out) :: status
+    call ELMxxGetZ0mg_C(elm%ptr, c_loc(values), length, status)
+  end subroutine ELMxxGetZ0mg
+
+  subroutine ELMxxGetZ0hg(elm, values, length, status)
+    type(ELMxxType), intent(in) :: elm
+    real(c_double), target, intent(inout) :: values(*)
+    integer(c_int), intent(in) :: length
+    integer(c_int), intent(out) :: status
+    call ELMxxGetZ0hg_C(elm%ptr, c_loc(values), length, status)
+  end subroutine ELMxxGetZ0hg
+
+  subroutine ELMxxGetZ0qg(elm, values, length, status)
+    type(ELMxxType), intent(in) :: elm
+    real(c_double), target, intent(inout) :: values(*)
+    integer(c_int), intent(in) :: length
+    integer(c_int), intent(out) :: status
+    call ELMxxGetZ0qg_C(elm%ptr, c_loc(values), length, status)
+  end subroutine ELMxxGetZ0qg
+
+  subroutine ELMxxGetQg(elm, values, length, status)
+    type(ELMxxType), intent(in) :: elm
+    real(c_double), target, intent(inout) :: values(*)
+    integer(c_int), intent(in) :: length
+    integer(c_int), intent(out) :: status
+    call ELMxxGetQg_C(elm%ptr, c_loc(values), length, status)
+  end subroutine ELMxxGetQg
+
+  subroutine ELMxxGetQgSnow(elm, values, length, status)
+    type(ELMxxType), intent(in) :: elm
+    real(c_double), target, intent(inout) :: values(*)
+    integer(c_int), intent(in) :: length
+    integer(c_int), intent(out) :: status
+    call ELMxxGetQgSnow_C(elm%ptr, c_loc(values), length, status)
+  end subroutine ELMxxGetQgSnow
+
+  subroutine ELMxxGetQgSoil(elm, values, length, status)
+    type(ELMxxType), intent(in) :: elm
+    real(c_double), target, intent(inout) :: values(*)
+    integer(c_int), intent(in) :: length
+    integer(c_int), intent(out) :: status
+    call ELMxxGetQgSoil_C(elm%ptr, c_loc(values), length, status)
+  end subroutine ELMxxGetQgSoil
+
+  subroutine ELMxxGetQgH2osfc(elm, values, length, status)
+    type(ELMxxType), intent(in) :: elm
+    real(c_double), target, intent(inout) :: values(*)
+    integer(c_int), intent(in) :: length
+    integer(c_int), intent(out) :: status
+    call ELMxxGetQgH2osfc_C(elm%ptr, c_loc(values), length, status)
+  end subroutine ELMxxGetQgH2osfc
+
+  subroutine ELMxxGetDqgdT(elm, values, length, status)
+    type(ELMxxType), intent(in) :: elm
+    real(c_double), target, intent(inout) :: values(*)
+    integer(c_int), intent(in) :: length
+    integer(c_int), intent(out) :: status
+    call ELMxxGetDqgdT_C(elm%ptr, c_loc(values), length, status)
+  end subroutine ELMxxGetDqgdT
+
+  subroutine ELMxxGetSoilalpha(elm, values, length, status)
+    type(ELMxxType), intent(in) :: elm
+    real(c_double), target, intent(inout) :: values(*)
+    integer(c_int), intent(in) :: length
+    integer(c_int), intent(out) :: status
+    call ELMxxGetSoilalpha_C(elm%ptr, c_loc(values), length, status)
+  end subroutine ELMxxGetSoilalpha
+
+  subroutine ELMxxGetSoilbeta(elm, values, length, status)
+    type(ELMxxType), intent(in) :: elm
+    real(c_double), target, intent(inout) :: values(*)
+    integer(c_int), intent(in) :: length
+    integer(c_int), intent(out) :: status
+    call ELMxxGetSoilbeta_C(elm%ptr, c_loc(values), length, status)
+  end subroutine ELMxxGetSoilbeta
+
+  subroutine ELMxxGetTSsbef(elm, values, sz, status)
+    type(ELMxxType), intent(in) :: elm
+    real(c_double), target, intent(inout) :: values(*)
+    integer(c_int), intent(in) :: sz(2)
+    integer(c_int), intent(out) :: status
+    call ELMxxGetTSsbef_C(elm%ptr, c_loc(values), sz, status)
+  end subroutine ELMxxGetTSsbef
+
+  subroutine ELMxxGetTH2osfcBef(elm, values, length, status)
+    type(ELMxxType), intent(in) :: elm
+    real(c_double), target, intent(inout) :: values(*)
+    integer(c_int), intent(in) :: length
+    integer(c_int), intent(out) :: status
+    call ELMxxGetTH2osfcBef_C(elm%ptr, c_loc(values), length, status)
+  end subroutine ELMxxGetTH2osfcBef
+
+  subroutine ELMxxGetThv(elm, values, length, status)
+    type(ELMxxType), intent(in) :: elm
+    real(c_double), target, intent(inout) :: values(*)
+    integer(c_int), intent(in) :: length
+    integer(c_int), intent(out) :: status
+    call ELMxxGetThv_C(elm%ptr, c_loc(values), length, status)
+  end subroutine ELMxxGetThv
+
+  ! ==================================================================
+  !  CanopyTemperature — Patch-level getters
+  ! ==================================================================
+
+  subroutine ELMxxGetEmv(elm, values, length, status)
+    type(ELMxxType), intent(in) :: elm
+    real(c_double), target, intent(inout) :: values(*)
+    integer(c_int), intent(in) :: length
+    integer(c_int), intent(out) :: status
+    call ELMxxGetEmv_C(elm%ptr, c_loc(values), length, status)
+  end subroutine ELMxxGetEmv
+
+  subroutine ELMxxGetThm(elm, values, length, status)
+    type(ELMxxType), intent(in) :: elm
+    real(c_double), target, intent(inout) :: values(*)
+    integer(c_int), intent(in) :: length
+    integer(c_int), intent(out) :: status
+    call ELMxxGetThm_C(elm%ptr, c_loc(values), length, status)
+  end subroutine ELMxxGetThm
+
+  subroutine ELMxxGetZ0m(elm, values, length, status)
+    type(ELMxxType), intent(in) :: elm
+    real(c_double), target, intent(inout) :: values(*)
+    integer(c_int), intent(in) :: length
+    integer(c_int), intent(out) :: status
+    call ELMxxGetZ0m_C(elm%ptr, c_loc(values), length, status)
+  end subroutine ELMxxGetZ0m
+
+  subroutine ELMxxGetZ0mv(elm, values, length, status)
+    type(ELMxxType), intent(in) :: elm
+    real(c_double), target, intent(inout) :: values(*)
+    integer(c_int), intent(in) :: length
+    integer(c_int), intent(out) :: status
+    call ELMxxGetZ0mv_C(elm%ptr, c_loc(values), length, status)
+  end subroutine ELMxxGetZ0mv
+
+  subroutine ELMxxGetZ0hv(elm, values, length, status)
+    type(ELMxxType), intent(in) :: elm
+    real(c_double), target, intent(inout) :: values(*)
+    integer(c_int), intent(in) :: length
+    integer(c_int), intent(out) :: status
+    call ELMxxGetZ0hv_C(elm%ptr, c_loc(values), length, status)
+  end subroutine ELMxxGetZ0hv
+
+  subroutine ELMxxGetZ0qv(elm, values, length, status)
+    type(ELMxxType), intent(in) :: elm
+    real(c_double), target, intent(inout) :: values(*)
+    integer(c_int), intent(in) :: length
+    integer(c_int), intent(out) :: status
+    call ELMxxGetZ0qv_C(elm%ptr, c_loc(values), length, status)
+  end subroutine ELMxxGetZ0qv
+
+  subroutine ELMxxGetDispla(elm, values, length, status)
+    type(ELMxxType), intent(in) :: elm
+    real(c_double), target, intent(inout) :: values(*)
+    integer(c_int), intent(in) :: length
+    integer(c_int), intent(out) :: status
+    call ELMxxGetDispla_C(elm%ptr, c_loc(values), length, status)
+  end subroutine ELMxxGetDispla
+
+  subroutine ELMxxGetForcHgtUPatch(elm, values, length, status)
+    type(ELMxxType), intent(in) :: elm
+    real(c_double), target, intent(inout) :: values(*)
+    integer(c_int), intent(in) :: length
+    integer(c_int), intent(out) :: status
+    call ELMxxGetForcHgtUPatch_C(elm%ptr, c_loc(values), length, status)
+  end subroutine ELMxxGetForcHgtUPatch
+
+  subroutine ELMxxGetForcHgtTPatch(elm, values, length, status)
+    type(ELMxxType), intent(in) :: elm
+    real(c_double), target, intent(inout) :: values(*)
+    integer(c_int), intent(in) :: length
+    integer(c_int), intent(out) :: status
+    call ELMxxGetForcHgtTPatch_C(elm%ptr, c_loc(values), length, status)
+  end subroutine ELMxxGetForcHgtTPatch
+
+  subroutine ELMxxGetForcHgtQPatch(elm, values, length, status)
+    type(ELMxxType), intent(in) :: elm
+    real(c_double), target, intent(inout) :: values(*)
+    integer(c_int), intent(in) :: length
+    integer(c_int), intent(out) :: status
+    call ELMxxGetForcHgtQPatch_C(elm%ptr, c_loc(values), length, status)
+  end subroutine ELMxxGetForcHgtQPatch
+
+  subroutine ELMxxGetEflxShTot(elm, values, length, status)
+    type(ELMxxType), intent(in) :: elm
+    real(c_double), target, intent(inout) :: values(*)
+    integer(c_int), intent(in) :: length
+    integer(c_int), intent(out) :: status
+    call ELMxxGetEflxShTot_C(elm%ptr, c_loc(values), length, status)
+  end subroutine ELMxxGetEflxShTot
+
+  subroutine ELMxxGetEflxLhTot(elm, values, length, status)
+    type(ELMxxType), intent(in) :: elm
+    real(c_double), target, intent(inout) :: values(*)
+    integer(c_int), intent(in) :: length
+    integer(c_int), intent(out) :: status
+    call ELMxxGetEflxLhTot_C(elm%ptr, c_loc(values), length, status)
+  end subroutine ELMxxGetEflxLhTot
+
+  subroutine ELMxxGetCgrnd(elm, values, length, status)
+    type(ELMxxType), intent(in) :: elm
+    real(c_double), target, intent(inout) :: values(*)
+    integer(c_int), intent(in) :: length
+    integer(c_int), intent(out) :: status
+    call ELMxxGetCgrnd_C(elm%ptr, c_loc(values), length, status)
+  end subroutine ELMxxGetCgrnd
+
+  subroutine ELMxxGetCgrnds(elm, values, length, status)
+    type(ELMxxType), intent(in) :: elm
+    real(c_double), target, intent(inout) :: values(*)
+    integer(c_int), intent(in) :: length
+    integer(c_int), intent(out) :: status
+    call ELMxxGetCgrnds_C(elm%ptr, c_loc(values), length, status)
+  end subroutine ELMxxGetCgrnds
+
+  subroutine ELMxxGetCgrndl(elm, values, length, status)
+    type(ELMxxType), intent(in) :: elm
+    real(c_double), target, intent(inout) :: values(*)
+    integer(c_int), intent(in) :: length
+    integer(c_int), intent(out) :: status
+    call ELMxxGetCgrndl_C(elm%ptr, c_loc(values), length, status)
+  end subroutine ELMxxGetCgrndl
+
+  subroutine ELMxxGetQflxEvapTot(elm, values, length, status)
+    type(ELMxxType), intent(in) :: elm
+    real(c_double), target, intent(inout) :: values(*)
+    integer(c_int), intent(in) :: length
+    integer(c_int), intent(out) :: status
+    call ELMxxGetQflxEvapTot_C(elm%ptr, c_loc(values), length, status)
+  end subroutine ELMxxGetQflxEvapTot
+
+  subroutine ELMxxGetQflxEvapVeg(elm, values, length, status)
+    type(ELMxxType), intent(in) :: elm
+    real(c_double), target, intent(inout) :: values(*)
+    integer(c_int), intent(in) :: length
+    integer(c_int), intent(out) :: status
+    call ELMxxGetQflxEvapVeg_C(elm%ptr, c_loc(values), length, status)
+  end subroutine ELMxxGetQflxEvapVeg
+
+  subroutine ELMxxGetQflxTranVeg(elm, values, length, status)
+    type(ELMxxType), intent(in) :: elm
+    real(c_double), target, intent(inout) :: values(*)
+    integer(c_int), intent(in) :: length
+    integer(c_int), intent(out) :: status
+    call ELMxxGetQflxTranVeg_C(elm%ptr, c_loc(values), length, status)
+  end subroutine ELMxxGetQflxTranVeg
+
+  subroutine ELMxxGetEflxShVeg(elm, values, length, status)
+    type(ELMxxType), intent(in) :: elm
+    real(c_double), target, intent(inout) :: values(*)
+    integer(c_int), intent(in) :: length
+    integer(c_int), intent(out) :: status
+    call ELMxxGetEflxShVeg_C(elm%ptr, c_loc(values), length, status)
+  end subroutine ELMxxGetEflxShVeg
+
+  ! ==================================================================
+  !  CanopyTemperature — Physics
+  ! ==================================================================
+
+  subroutine ELMxxComputeCanopyTemperature(elm, status)
+    type(ELMxxType), intent(in) :: elm
+    integer(c_int), intent(out) :: status
+    call ELMxxComputeCanopyTemperature_C(elm%ptr, status)
+  end subroutine ELMxxComputeCanopyTemperature
 
 end module elmxx_mod

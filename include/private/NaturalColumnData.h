@@ -83,6 +83,41 @@ struct NaturalColumnData {
   DECLARE_DEVICE_VIEW(1DReal, qflx_rain_grnd)  // col_wf%qflx_rain_grnd — rain on ground (col) [mm/s]
   DECLARE_DEVICE_VIEW(1DReal, qflx_snow_grnd)  // col_wf%qflx_snow_grnd — snow on ground (col) [mm/s]
 
+  // ── CanopyTemperature inputs ─────────────────────────────────────────
+
+  DECLARE_DEVICE_VIEW(1DReal, t_h2osfc)        // col_es%t_h2osfc — surface water temperature [K]
+  DECLARE_DEVICE_VIEW(2DReal, t_soisno)        // col_es%t_soisno — soil/snow temperature [K] (C, NLEVTOT)
+  DECLARE_DEVICE_VIEW(2DReal, h2osoi_liq)      // col_ws%h2osoi_liq — soil liquid water [kg/m²] (C, NLEVTOT)
+  DECLARE_DEVICE_VIEW(2DReal, h2osoi_ice)      // col_ws%h2osoi_ice — soil ice water [kg/m²] (C, NLEVTOT)
+  DECLARE_DEVICE_VIEW(2DReal, dz)              // col_pp%dz — layer thickness [m] (C, NLEVTOT)
+  DECLARE_DEVICE_VIEW(2DReal, watsat)          // col_pp%watsat — saturated vol water content (C, NLEVSOI)
+  DECLARE_DEVICE_VIEW(2DReal, watfc)           // col_pp%watfc — field capacity water content (C, NLEVSOI)
+  DECLARE_DEVICE_VIEW(2DReal, sucsat)          // col_pp%sucsat — saturated matric potential [mm] (C, NLEVSOI)
+  DECLARE_DEVICE_VIEW(2DReal, bsw)             // col_pp%bsw — Clapp-Hornberger "b" parameter (C, NLEVSOI)
+  DECLARE_DEVICE_VIEW(1DReal, smpmin)          // col_pp%smpmin — minimum allowed matric potential [mm]
+  DECLARE_DEVICE_VIEW(1DReal, forc_pbot_col)   // top_as%pbot via column — pressure [Pa]
+  DECLARE_DEVICE_VIEW(1DReal, forc_q_col)      // top_as%qbot via column — humidity [kg/kg]
+  DECLARE_DEVICE_VIEW(1DReal, forc_th_col)     // top_as%thbot via column — pot. temperature [K]
+
+  // ── CanopyTemperature outputs ────────────────────────────────────────
+
+  DECLARE_DEVICE_VIEW(1DReal, emg)             // col_es%emg — ground emissivity [-]
+  DECLARE_DEVICE_VIEW(1DReal, htvp)            // col_es%htvp — latent heat vap/sub [J/kg]
+  DECLARE_DEVICE_VIEW(1DReal, zii)             // col_es%zii — convective boundary height [m]
+  DECLARE_DEVICE_VIEW(1DReal, z0mg)            // col_es%z0mg — ground roughness, momentum [m]
+  DECLARE_DEVICE_VIEW(1DReal, z0hg)            // col_es%z0hg — ground roughness, sens heat [m]
+  DECLARE_DEVICE_VIEW(1DReal, z0qg)            // col_es%z0qg — ground roughness, lat heat [m]
+  DECLARE_DEVICE_VIEW(1DReal, qg)              // col_es%qg — ground specific humidity [kg/kg]
+  DECLARE_DEVICE_VIEW(1DReal, qg_snow)         // col_es%qg_snow — snow surface humidity [kg/kg]
+  DECLARE_DEVICE_VIEW(1DReal, qg_soil)         // col_es%qg_soil — soil surface humidity [kg/kg]
+  DECLARE_DEVICE_VIEW(1DReal, qg_h2osfc)       // col_es%qg_h2osfc — h2osfc surface humidity [kg/kg]
+  DECLARE_DEVICE_VIEW(1DReal, dqgdT)           // col_es%dqgdT — d(qg)/dT [1/K]
+  DECLARE_DEVICE_VIEW(1DReal, soilalpha)       // col_es%soilalpha — humidity reduction factor [-]
+  DECLARE_DEVICE_VIEW(1DReal, soilbeta)        // col_es%soilbeta — evap beta factor [-]
+  DECLARE_DEVICE_VIEW(2DReal, t_ssbef)         // col_es%t_ssbef — saved temperatures (C, NLEVTOT)
+  DECLARE_DEVICE_VIEW(1DReal, t_h2osfc_bef)    // col_es%t_h2osfc_bef — saved h2osfc temperature [K]
+  DECLARE_DEVICE_VIEW(1DReal, thv)             // col_es%thv — virtual potential temperature [K]
+
   // ── Constructor ──────────────────────────────────────────────────────
 
   NaturalColumnData() = default;
@@ -133,6 +168,39 @@ struct NaturalColumnData {
     ALLOCATE_DEVICE_VIEW(frac_h2osfc,    Array1DReal, numColumns)
     ALLOCATE_DEVICE_VIEW(qflx_rain_grnd, Array1DReal, numColumns)
     ALLOCATE_DEVICE_VIEW(qflx_snow_grnd, Array1DReal, numColumns)
+
+    // CanopyTemperature inputs
+    ALLOCATE_DEVICE_VIEW(t_h2osfc,       Array1DReal, numColumns)
+    ALLOCATE_DEVICE_VIEW(t_soisno,       Array2DReal, numColumns, NLEVTOT)
+    ALLOCATE_DEVICE_VIEW(h2osoi_liq,     Array2DReal, numColumns, NLEVTOT)
+    ALLOCATE_DEVICE_VIEW(h2osoi_ice,     Array2DReal, numColumns, NLEVTOT)
+    ALLOCATE_DEVICE_VIEW(dz,             Array2DReal, numColumns, NLEVTOT)
+    ALLOCATE_DEVICE_VIEW(watsat,         Array2DReal, numColumns, NLEVSOI)
+    ALLOCATE_DEVICE_VIEW(watfc,          Array2DReal, numColumns, NLEVSOI)
+    ALLOCATE_DEVICE_VIEW(sucsat,         Array2DReal, numColumns, NLEVSOI)
+    ALLOCATE_DEVICE_VIEW(bsw,            Array2DReal, numColumns, NLEVSOI)
+    ALLOCATE_DEVICE_VIEW(smpmin,         Array1DReal, numColumns)
+    ALLOCATE_DEVICE_VIEW(forc_pbot_col,  Array1DReal, numColumns)
+    ALLOCATE_DEVICE_VIEW(forc_q_col,     Array1DReal, numColumns)
+    ALLOCATE_DEVICE_VIEW(forc_th_col,    Array1DReal, numColumns)
+
+    // CanopyTemperature outputs
+    ALLOCATE_DEVICE_VIEW(emg,            Array1DReal, numColumns)
+    ALLOCATE_DEVICE_VIEW(htvp,           Array1DReal, numColumns)
+    ALLOCATE_DEVICE_VIEW(zii,            Array1DReal, numColumns)
+    ALLOCATE_DEVICE_VIEW(z0mg,           Array1DReal, numColumns)
+    ALLOCATE_DEVICE_VIEW(z0hg,           Array1DReal, numColumns)
+    ALLOCATE_DEVICE_VIEW(z0qg,           Array1DReal, numColumns)
+    ALLOCATE_DEVICE_VIEW(qg,             Array1DReal, numColumns)
+    ALLOCATE_DEVICE_VIEW(qg_snow,        Array1DReal, numColumns)
+    ALLOCATE_DEVICE_VIEW(qg_soil,        Array1DReal, numColumns)
+    ALLOCATE_DEVICE_VIEW(qg_h2osfc,      Array1DReal, numColumns)
+    ALLOCATE_DEVICE_VIEW(dqgdT,          Array1DReal, numColumns)
+    ALLOCATE_DEVICE_VIEW(soilalpha,      Array1DReal, numColumns)
+    ALLOCATE_DEVICE_VIEW(soilbeta,       Array1DReal, numColumns)
+    ALLOCATE_DEVICE_VIEW(t_ssbef,        Array2DReal, numColumns, NLEVTOT)
+    ALLOCATE_DEVICE_VIEW(t_h2osfc_bef,   Array1DReal, numColumns)
+    ALLOCATE_DEVICE_VIEW(thv,            Array1DReal, numColumns)
   }
 };
 

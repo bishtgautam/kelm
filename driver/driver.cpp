@@ -1156,6 +1156,323 @@ int main(int argc, char **argv) {
                 << " sun/shade timestep(s) differ **\n" << std::endl;
   }
 
+  // ════════════════════════════════════════════════════════════════════
+  //  Phase 5: CanopyTemperature validation (natural columns/patches)
+  //
+  //  Sets column-, patch-, and PFT-parameter inputs from the "cantemp"
+  //  routine in the diagnostic binary, runs ELMxxComputeCanopyTemperature,
+  //  then compares column-level and patch-level outputs against Fortran
+  //  reference data.
+  //
+  //  Atmospheric forcing lives at the *topounit* level in the binary;
+  //  we scatter to per-column (forc_pbot, forc_q, forc_th) and per-patch
+  //  (forc_t, forc_hgt) using col_topounit / patch_topounit indices.
+  //
+  //  Soil-property 2D arrays in the binary have nlevgrnd = 15 columns;
+  //  we extract only the first NLEVSOI = 10 levels since the kernel
+  //  only uses hydrologically active soil layers.
+  // ════════════════════════════════════════════════════════════════════
+
+  static constexpr int NLEVTOT  = NLEVSNO + 15; // 5 + 15 = 20
+  static constexpr int NLEVSOI  = 10;
+  static constexpr int NLEVGRND = 15;
+  static constexpr int NUMPFT_P1 = 17; // PFT types 0..16
+
+  const double cantempRtol = 1.0e-12;
+  int cantempPass = 0, cantempFail = 0;
+  int cantempFirstFail = -1;
+
+  // PFT parameters — constant across timesteps, set once from first timestep.
+  {
+    auto ctinp0 = reader.getInputs(allTimesteps[0], "cantemp");
+    if (!ctinp0.empty()) {
+      auto it_z0mr = ctinp0.find("z0mr_pft");
+      if (it_z0mr != ctinp0.end())
+        ELMxxCall(ELMxxSetZ0mrPft(elm, it_z0mr->second->real1d.data(),
+                                  NUMPFT_P1, &ierr), &ierr);
+      auto it_disp = ctinp0.find("displar_pft");
+      if (it_disp != ctinp0.end())
+        ELMxxCall(ELMxxSetDisplarPft(elm, it_disp->second->real1d.data(),
+                                     NUMPFT_P1, &ierr), &ierr);
+    }
+  }
+
+  for (int ts : allTimesteps) {
+    auto ctinp = reader.getInputs(ts, "cantemp");
+    auto ctout = reader.getOutputs(ts, "cantemp");
+    if (ctinp.empty() || ctout.empty())
+      continue;
+
+    // ── Temporary buffers ──────────────────────────────────────────
+    std::vector<double> ctbuf1d;
+    std::vector<int>    ctbufi1d;
+    std::vector<double> ctbuf2d;
+
+    // ── Helper lambdas ─────────────────────────────────────────────
+    auto ctSetCol1D = [&](const char *var, auto setFn) {
+      auto it = ctinp.find(var);
+      if (it == ctinp.end()) return;
+      extract1D(it->second->real1d, natColFullIdx, ctbuf1d);
+      ELMxxCall(setFn(elm, ctbuf1d.data(), numNaturalColumns, &ierr), &ierr);
+    };
+
+    auto ctSetCol1DI = [&](const char *var, auto setFn) {
+      auto it = ctinp.find(var);
+      if (it == ctinp.end()) return;
+      extractInt1D(it->second->int1d, natColFullIdx, ctbufi1d);
+      ELMxxCall(setFn(elm, ctbufi1d.data(), numNaturalColumns, &ierr), &ierr);
+    };
+
+    auto ctSetCol2D = [&](const char *var, int dim2, auto setFn) {
+      auto it = ctinp.find(var);
+      if (it == ctinp.end()) return;
+      extract2D(it->second->real2d, natColFullIdx, it->second->dim1, dim2,
+                ctbuf2d);
+      int sz[2] = {numNaturalColumns, dim2};
+      ELMxxCall(setFn(elm, ctbuf2d.data(), sz, &ierr), &ierr);
+    };
+
+    auto ctSetPatch1D = [&](const char *var, auto setFn) {
+      auto it = ctinp.find(var);
+      if (it == ctinp.end()) return;
+      extract1D(it->second->real1d, natPatchFullIdx, ctbuf1d);
+      ELMxxCall(setFn(elm, ctbuf1d.data(), numNaturalPatches, &ierr), &ierr);
+    };
+
+    auto ctSetPatch1DI = [&](const char *var, auto setFn) {
+      auto it = ctinp.find(var);
+      if (it == ctinp.end()) return;
+      extractInt1D(it->second->int1d, natPatchFullIdx, ctbufi1d);
+      ELMxxCall(setFn(elm, ctbufi1d.data(), numNaturalPatches, &ierr), &ierr);
+    };
+
+    // Scatter topounit-level data → per-column using col_topounit.
+    // col_topounit is 1-based in the binary.
+    auto ctScatterTopo2Col = [&](const char *var, auto setFn) {
+      auto it = ctinp.find(var);
+      if (it == ctinp.end()) return;
+      auto itTopo = ctinp.find("col_topounit");
+      if (itTopo == ctinp.end()) return;
+      ctbuf1d.resize(numNaturalColumns);
+      for (int i = 0; i < numNaturalColumns; ++i) {
+        int fullCol = natColFullIdx[i];
+        int topo0 = itTopo->second->int1d[fullCol] - 1; // 1-based → 0-based
+        ctbuf1d[i] = it->second->real1d[topo0];
+      }
+      ELMxxCall(setFn(elm, ctbuf1d.data(), numNaturalColumns, &ierr), &ierr);
+    };
+
+    // Scatter topounit-level data → per-patch using patch_topounit.
+    auto ctScatterTopo2Patch = [&](const char *var, auto setFn) {
+      auto it = ctinp.find(var);
+      if (it == ctinp.end()) return;
+      auto itTopo = ctinp.find("patch_topounit");
+      if (itTopo == ctinp.end()) return;
+      ctbuf1d.resize(numNaturalPatches);
+      for (int i = 0; i < numNaturalPatches; ++i) {
+        int fullPatch = natPatchFullIdx[i];
+        int topo0 = itTopo->second->int1d[fullPatch] - 1; // 1-based → 0-based
+        ctbuf1d[i] = it->second->real1d[topo0];
+      }
+      ELMxxCall(setFn(elm, ctbuf1d.data(), numNaturalPatches, &ierr), &ierr);
+    };
+
+    // ── Set column-level inputs ─────────────────────────────────────
+    ctSetCol1DI("snl",             ELMxxSetSnl);
+    ctSetCol1D ("h2osno",          ELMxxSetH2osno);
+    ctSetCol1D ("frac_sno",        ELMxxSetFracSno);
+    ctSetCol1D ("frac_sno_eff",    ELMxxSetFracSnoEff);
+    ctSetCol1D ("frac_h2osfc",     ELMxxSetFracH2osfc);
+    ctSetCol1D ("h2osfc",          ELMxxSetH2osfc);
+    ctSetCol1D ("t_h2osfc",        ELMxxSetTH2osfc);
+    ctSetCol1D ("smpmin",          ELMxxSetSmpmin);
+
+    // 2D snow+soil arrays (nc × NLEVTOT = 20)
+    ctSetCol2D("t_soisno",    NLEVTOT, ELMxxSetTSoisno);
+    ctSetCol2D("h2osoi_liq",  NLEVTOT, ELMxxSetH2osoiLiq);
+    ctSetCol2D("h2osoi_ice",  NLEVTOT, ELMxxSetH2osoiIce);
+    ctSetCol2D("dz",          NLEVTOT, ELMxxSetDz);
+
+    // 2D soil-only properties (nc × NLEVSOI = 10, from binary nc × NLEVGRND = 15)
+    ctSetCol2D("watsat", NLEVSOI, ELMxxSetWatsat);
+    ctSetCol2D("watfc",  NLEVSOI, ELMxxSetWatfc);
+    ctSetCol2D("sucsat", NLEVSOI, ELMxxSetSucsat);
+    ctSetCol2D("bsw",    NLEVSOI, ELMxxSetBsw);
+
+    // Topounit → column forcing
+    ctScatterTopo2Col("forc_pbot", ELMxxSetForcPbotCol);
+    ctScatterTopo2Col("forc_q",    ELMxxSetForcQCol);
+    ctScatterTopo2Col("forc_th",   ELMxxSetForcThCol);
+
+    // ── Set patch-level inputs ──────────────────────────────────────
+    ctSetPatch1D ("elai",       ELMxxSetElai);
+    ctSetPatch1D ("esai",       ELMxxSetEsai);
+    ctSetPatch1D ("htop",       ELMxxSetHtop);
+    ctSetPatch1D ("wtcol",      ELMxxSetWtcol);
+    ctSetPatch1DI("frac_veg_nosno", ELMxxSetFracVegNosno);
+    ctSetPatch1DI("patch_itype",    ELMxxSetPatchItype);
+
+    // Topounit → patch forcing
+    ctScatterTopo2Patch("forc_t",   ELMxxSetForcT);
+    ctScatterTopo2Patch("forc_hgt", ELMxxSetForcHgtPatch);
+
+    // ── Compute ─────────────────────────────────────────────────────
+    ELMxxCall(ELMxxComputeCanopyTemperature(elm, &ierr), &ierr);
+
+    // ── Get outputs and compare ─────────────────────────────────────
+    bool timestepOK = true;
+    std::string failDetails;
+
+    auto ctCmpCol1D = [&](const char *var, auto getFn) {
+      auto it = ctout.find(var);
+      if (it == ctout.end()) return;
+      std::vector<double> expected;
+      extract1D(it->second->real1d, natColFullIdx, expected);
+      std::vector<double> computed(numNaturalColumns);
+      ELMxxCall(getFn(elm, computed.data(), numNaturalColumns, &ierr), &ierr);
+      for (int i = 0; i < numNaturalColumns; ++i) {
+        if (std::fabs(expected[i]) >= SPVAL_THRESHOLD) continue;
+        if (!relClose(computed[i], expected[i], cantempRtol)) {
+          timestepOK = false;
+          if (failDetails.size() < 800) {
+            std::ostringstream oss;
+            oss << std::scientific << std::setprecision(17);
+            oss << "  " << var << "[" << i << "]: computed=" << computed[i]
+                << " expected=" << expected[i]
+                << " rdiff=" << (std::fabs(computed[i] - expected[i]) /
+                     std::max(std::fabs(expected[i]), 1e-30)) << "\n";
+            failDetails += oss.str();
+          }
+        }
+      }
+    };
+
+    auto ctCmpCol2D = [&](const char *var, int dim2, auto getFn) {
+      auto it = ctout.find(var);
+      if (it == ctout.end()) return;
+      std::vector<double> expected;
+      extract2D(it->second->real2d, natColFullIdx, it->second->dim1, dim2,
+                expected);
+      std::vector<double> computed(numNaturalColumns * dim2);
+      int sz[2] = {numNaturalColumns, dim2};
+      ELMxxCall(getFn(elm, computed.data(), sz, &ierr), &ierr);
+      for (int i = 0; i < numNaturalColumns * dim2; ++i) {
+        if (std::fabs(expected[i]) >= SPVAL_THRESHOLD) continue;
+        if (!relClose(computed[i], expected[i], cantempRtol)) {
+          timestepOK = false;
+          if (failDetails.size() < 800) {
+            int ci = i / dim2, ji = i % dim2;
+            std::ostringstream oss;
+            oss << std::scientific << std::setprecision(17);
+            oss << "  " << var << "[" << ci << "," << ji
+                << "]: computed=" << computed[i]
+                << " expected=" << expected[i] << "\n";
+            failDetails += oss.str();
+          }
+        }
+      }
+    };
+
+    auto ctCmpPatch1D = [&](const char *var, auto getFn) {
+      auto it = ctout.find(var);
+      if (it == ctout.end()) return;
+      std::vector<double> expected;
+      extract1D(it->second->real1d, natPatchFullIdx, expected);
+      std::vector<double> computed(numNaturalPatches);
+      ELMxxCall(getFn(elm, computed.data(), numNaturalPatches, &ierr), &ierr);
+      for (int i = 0; i < numNaturalPatches; ++i) {
+        if (std::fabs(expected[i]) >= SPVAL_THRESHOLD) continue;
+        if (!relClose(computed[i], expected[i], cantempRtol)) {
+          timestepOK = false;
+          if (failDetails.size() < 800) {
+            std::ostringstream oss;
+            oss << std::scientific << std::setprecision(17);
+            oss << "  " << var << "[" << i << "]: computed=" << computed[i]
+                << " expected=" << expected[i]
+                << " rdiff=" << (std::fabs(computed[i] - expected[i]) /
+                     std::max(std::fabs(expected[i]), 1e-30)) << "\n";
+            failDetails += oss.str();
+          }
+        }
+      }
+    };
+
+    // Column-level outputs (17 fields)
+    ctCmpCol1D("t_grnd",       ELMxxGetTGrnd);
+    ctCmpCol1D("emg",          ELMxxGetEmg);
+    ctCmpCol1D("htvp",         ELMxxGetHtvp);
+    ctCmpCol1D("zii",          ELMxxGetZii);
+    ctCmpCol1D("z0mg",         ELMxxGetZ0mg);
+    ctCmpCol1D("z0hg",         ELMxxGetZ0hg);
+    ctCmpCol1D("z0qg",         ELMxxGetZ0qg);
+    ctCmpCol1D("qg",           ELMxxGetQg);
+    ctCmpCol1D("qg_snow",      ELMxxGetQgSnow);
+    ctCmpCol1D("qg_soil",      ELMxxGetQgSoil);
+    ctCmpCol1D("qg_h2osfc",    ELMxxGetQgH2osfc);
+    ctCmpCol1D("dqgdT",        ELMxxGetDqgdT);
+    ctCmpCol1D("soilalpha",    ELMxxGetSoilalpha);
+    ctCmpCol1D("soilbeta",     ELMxxGetSoilbeta);
+    ctCmpCol1D("t_h2osfc_bef", ELMxxGetTH2osfcBef);
+    ctCmpCol1D("thv",          ELMxxGetThv);
+    // NOTE: soilalpha_u and rootr_road_perv are urban-only; skipped.
+
+    // Column-level 2D output
+    ctCmpCol2D("t_ssbef", NLEVTOT, ELMxxGetTSsbef);
+
+    // Patch-level outputs (19 fields)
+    ctCmpPatch1D("emv",              ELMxxGetEmv);
+    ctCmpPatch1D("thm",             ELMxxGetThm);
+    ctCmpPatch1D("z0m",             ELMxxGetZ0m);
+    ctCmpPatch1D("z0mv",            ELMxxGetZ0mv);
+    ctCmpPatch1D("z0hv",            ELMxxGetZ0hv);
+    ctCmpPatch1D("z0qv",            ELMxxGetZ0qv);
+    ctCmpPatch1D("displa",          ELMxxGetDispla);
+    ctCmpPatch1D("forc_hgt_u_patch", ELMxxGetForcHgtUPatch);
+    ctCmpPatch1D("forc_hgt_t_patch", ELMxxGetForcHgtTPatch);
+    ctCmpPatch1D("forc_hgt_q_patch", ELMxxGetForcHgtQPatch);
+    ctCmpPatch1D("eflx_sh_tot",     ELMxxGetEflxShTot);
+    ctCmpPatch1D("eflx_lh_tot",     ELMxxGetEflxLhTot);
+    ctCmpPatch1D("cgrnd",           ELMxxGetCgrnd);
+    ctCmpPatch1D("cgrnds",          ELMxxGetCgrnds);
+    ctCmpPatch1D("cgrndl",          ELMxxGetCgrndl);
+    ctCmpPatch1D("qflx_evap_tot",   ELMxxGetQflxEvapTot);
+    ctCmpPatch1D("qflx_evap_veg",   ELMxxGetQflxEvapVeg);
+    ctCmpPatch1D("qflx_tran_veg",   ELMxxGetQflxTranVeg);
+    ctCmpPatch1D("eflx_sh_veg",     ELMxxGetEflxShVeg);
+
+    if (timestepOK) {
+      ++cantempPass;
+    } else {
+      ++cantempFail;
+      if (cantempFirstFail < 0) cantempFirstFail = ts;
+      if (cantempFail <= 3 && mpi_rank == 0) {
+        std::cerr << "CANTEMP FAIL timestep " << ts << ":\n" << failDetails;
+      }
+    }
+  }
+
+  // ── CanopyTemperature Summary ──────────────────────────────────────
+  if (mpi_rank == 0) {
+    std::cout << "\n════════════════════════════════════════════" << std::endl;
+    std::cout << "  Canopy Temperature" << std::endl;
+    std::cout << "  Timesteps tested: " << (cantempPass + cantempFail)
+              << std::endl;
+    std::cout << "  PASS: " << cantempPass << "  FAIL: " << cantempFail
+              << std::endl;
+    std::cout << "  Tolerance (rtol): " << cantempRtol << std::endl;
+    if (cantempFail > 0)
+      std::cout << "  First failure at timestep: " << cantempFirstFail
+                << std::endl;
+    std::cout << "════════════════════════════════════════════" << std::endl;
+
+    if (cantempFail == 0)
+      std::cout << "\n** PASS: Canopy temperature matches Fortran reference **\n"
+                << std::endl;
+    else
+      std::cout << "\n** FAIL: " << cantempFail
+                << " canopy temperature timestep(s) differ **\n" << std::endl;
+  }
+
   // ── Cleanup ────────────────────────────────────────────────────────
   ELMxxCall(ELMxxDestroy(&elm, &ierr), &ierr);
 
@@ -1164,5 +1481,5 @@ int main(int argc, char **argv) {
 
   ELMxxKokkosFinalize();
   MPI_Finalize();
-  return (numFail == 0 && urbanFail == 0 && canhydFail == 0 && sunshadeFail == 0) ? 0 : 1;
+  return (numFail == 0 && urbanFail == 0 && canhydFail == 0 && sunshadeFail == 0 && cantempFail == 0) ? 0 : 1;
 }

@@ -30,6 +30,10 @@ struct _p_ELMxx {
   UrbanData         urban;        // urban landunit views (5 surface types)
   // LakeData           lake;     // Phase 4+
 
+  // --- PFT parameters ---
+  Array1DReal z0mr_pft;           // (NUMPFT+1,) ratio roughness / htop
+  Array1DReal displar_pft;        // (NUMPFT+1,) ratio displacement / htop
+
   /// Constructor: stores dimensions and allocates per-surface-type views.
   _p_ELMxx(int numNatCols, int numNatPatches, int numUrbLandunits = 0)
       : numNaturalColumns(numNatCols),
@@ -37,7 +41,12 @@ struct _p_ELMxx {
         numUrbanLandunits(numUrbLandunits),
         naturalCol(numNatCols),
         naturalPatch(numNatPatches),
-        urban(numUrbLandunits) {}
+        urban(numUrbLandunits) {
+    // Allocate PFT parameter views
+    const int nPFT = NUMPFT + 1;
+    ALLOCATE_DEVICE_VIEW(z0mr_pft,    Array1DReal, nPFT)
+    ALLOCATE_DEVICE_VIEW(displar_pft, Array1DReal, nPFT)
+  }
 };
 
 } // namespace ELMXX
