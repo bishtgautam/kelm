@@ -2377,6 +2377,274 @@ For reference, the 15 ELMpy physics modules that will be translated:
 | 10 | `lake_temperature.py` | — | `LakeTemperatureMod.F90` |
 | 11 | `soil_temperature.py` + 4 sub-modules | — | `SoilTemperatureMod.F90` |
 | 12 | `soil_fluxes.py` | — | `SoilFluxesMod.F90` |
-| 13 | `hydrology_no_drainage.py` + 4 sub-modules | — | `SoilHydrologyMod.F90` |
-| 14 | `drainage.py` | — | `SoilHydrologyMod.F90` |
+| 13 | `hydrology_drainage.py` | 299 | `HydrologyDrainageMod.F90` |
+| 14 | `hydrology_no_drainage.py` + 5 sub-modules (1,967 lines total) | 413 | `HydrologyNoDrainageMod.F90` + `SoilHydrologyMod.F90` |
 | 15 | `lake_hydrology.py` | — | `LakeHydrologyMod.F90` |
+#### Phase 3.11: HydrologyDrainage — Detailed Subtask Plan
+
+**Source:** ELMpy `hydrology_drainage.py` (299 lines) / Fortran `HydrologyDrainageMod.F90` (469 lines)
+
+**Scope:** Post-Drainage bookkeeping — computes volumetric water content, end-of-timestep
+water balance, wetland/ice/urban flux adjustments, total runoff, and irrigation demand.
+The actual `Drainage()` sub-routine (Richards equation, baseflow) has already completed
+before the diagnostic snapshot window opens over this code.
+
+##### Why HydrologyDrainage before HydrologyNoDrainage
+
+`HydrologyNoDrainage` is a mega-orchestrator that calls 8+ sub-routines (SnowWater,
+SurfaceRunoff, Infiltration, SoilWater, WaterTable, SnowCompaction, CombineSnowLayers,
+DivideSnowLayers), **none of which are ported to ELMxx**. Its diagnostic output depends
+on all those sub-routines running correctly. The sub-routines also lack individual
+diagnostic snapshots at their boundaries (only `infil_mid:*` has partial mid-point data),
+making per-sub-module validation impossible with the current binary.
+
+`HydrologyDrainage` is self-contained: its Fortran diagnostic snapshots (`hydrodrain_in:*`
+→ `hydrodrain_out:*`) bracket ~200 lines of pure arithmetic that can be ported and
+validated immediately without any unported dependencies.
+
+The HydrologyNoDrainage sub-modules are deferred to Phase 3.12+, which will also require
+adding per-sub-module diagnostic snapshots to the Fortran code.
+
+##### HydrologyNoDrainage sub-modules (for future reference)
+
+| Sub-routine | ELMpy file | Lines | F90 origin | Diagnostics? |
+|-------------|-----------|------:|------------|:---:|
+| SurfaceRunoff | `surface_runoff.py` | 209 | `SoilHydrologyMod.F90` | None |
+| Infiltration | `infiltration.py` | 262 | `SoilHydrologyMod.F90` | Partial (`infil_mid:*`) |
+| RootWaterUptake | `root_water_uptake.py` | 133 | `SoilWaterMovementMod.F90` | None |
+| SoilWater (Richards eq.) | `soil_water_movement.py` | 785 | `SoilWaterMovementMod.F90` | None |
+| WaterTable | `water_table.py` | 229 | `SoilHydrologyMod.F90` | None |
+| Drainage | `drainage.py` | 349 | `SoilHydrologyMod.F90` | None |
+| **Total** | | **1,967** | | |
+
+##### Algorithm walkthrough (HydrologyDrainage)
+
+The code between `hydrodrain_in:*` and `hydrodrain_out:*` performs seven steps:
+
+1. **h2osoi_vol** — Recompute volumetric soil water for each layer.
+   Skip urban wall/roof layers beyond `NLEVURB`.
+   ```
+   h2osoi_vol(c,j) = liq(c,j)/(dz(c,j)*DENH2O) + ice(c,j)/(dz(c,j)*DENICE)
+   ```
+
+2. **endwb** — End-of-timestep water balance:
+   - Urban non-pervious (roof/sunwall/shadewall/impervious road):
+     `endwb = h2ocan + h2osno`
+   - All others:
+     `endwb = h2ocan + h2osno + h2osfc + wa`
+   - Then accumulate soil water: `endwb += Σ(h2osoi_ice + h2osoi_liq)` for active layers
+   - Also accumulate depth-integrated quantities: `h2osoi_liq_depth_intg`, `h2osoi_ice_depth_intg`
+   - Add `total_plant_stored_h2o`
+
+3. **Glacier SMB** — `qflx_glcice_frz = 0` for all columns.
+   The `do_smb_c` loop and `istice`/`istice_mec` paths are no-ops for our
+   non-glacier 1×1 Brazil test case. (Can be added later for glacier support.)
+
+4. **Wetland/ice/urban adjustments** (nolakec loop):
+   - Wetland/ice/ice_mec columns: zero all drainage/surface fluxes; compute residual:
+     `qflx_qrgwl = forc_rain + forc_snow + flood - evap_tot - snwcp_ice - (endwb - begwb)/dt`
+   - Urban non-pervious: zero drain_perched/h2osfc_surf; set rsub_sat = SPVAL
+
+5. **Total runoff:**
+   `qflx_runoff = qflx_drain + qflx_surf + qflx_h2osfc_surf + qflx_qrgwl + qflx_drain_perched`
+
+6. **Irrigation demand** (soil/crop active columns):
+   `qflx_irr_demand = -f_surf * qflx_irrig`
+
+7. **Urban/rural runoff split:**
+   - Urban columns: `qflx_runoff_u = qflx_runoff`
+   - Soil/crop columns: `qflx_runoff_r = qflx_runoff`
+
+##### Available Fortran diagnostic labels
+
+**Inputs (`hydrodrain_in:*`)** — 30+ fields:
+
+| Label | Type | Dim | Description |
+|-------|------|-----|-------------|
+| `hydrodrain_in:dtime` | real | 1 | timestep [s] |
+| `hydrodrain_in:ctype` | int | nc | column type code |
+| `hydrodrain_in:lun_itype` | int | nc | landunit type |
+| `hydrodrain_in:lun_urbpoi` | logical | nc | is urban landunit |
+| `hydrodrain_in:col_is_soil` | logical | nc | is soil column |
+| `hydrodrain_in:col_is_crop` | logical | nc | is crop column |
+| `hydrodrain_in:col_active` | logical | nc | is active column |
+| `hydrodrain_in:col_landunit` | int | nc | column→landunit mapping |
+| `hydrodrain_in:col_topounit` | int | nc | column→topounit mapping |
+| `hydrodrain_in:col_gridcell` | int | nc | column→gridcell mapping |
+| `hydrodrain_in:h2ocan` | real | nc | canopy water [mm] |
+| `hydrodrain_in:h2osno` | real | nc | snow water [mm] |
+| `hydrodrain_in:h2osfc` | real | nc | surface water [mm] |
+| `hydrodrain_in:wa` | real | nc | aquifer water [mm] |
+| `hydrodrain_in:begwb` | real | nc | beginning water balance [mm] |
+| `hydrodrain_in:total_plant_stored_h2o` | real | nc | plant water [mm] |
+| `hydrodrain_in:h2osoi_liq_depth_intg` | real | nc | initial depth-intg liq [kg/m²] |
+| `hydrodrain_in:h2osoi_ice_depth_intg` | real | nc | initial depth-intg ice [kg/m²] |
+| `hydrodrain_in:qflx_drain` | real | nc | subsurface drainage [mm/s] |
+| `hydrodrain_in:qflx_drain_perched` | real | nc | perched drainage [mm/s] |
+| `hydrodrain_in:qflx_surf` | real | nc | surface runoff [mm/s] |
+| `hydrodrain_in:qflx_h2osfc_surf` | real | nc | h2osfc runoff [mm/s] |
+| `hydrodrain_in:qflx_infl` | real | nc | infiltration [mm/s] |
+| `hydrodrain_in:qflx_rsub_sat` | real | nc | saturation excess [mm/s] |
+| `hydrodrain_in:qflx_lnd2ocn` | real | nc | land→ocean [mm/s] |
+| `hydrodrain_in:qflx_qrgwl` | real | nc | wetland/glacier runoff [mm/s] |
+| `hydrodrain_in:qflx_evap_tot` | real | nc | total evaporation [mm/s] |
+| `hydrodrain_in:qflx_snwcp_ice` | real | nc | snow capping ice [mm/s] |
+| `hydrodrain_in:qflx_irrig` | real | nc | irrigation [mm/s] |
+| `hydrodrain_in:f_surf_col` | real | nc | surface irrigation fraction |
+| `hydrodrain_in:forc_rain` | real | nt | rain forcing [kg/m²/s] |
+| `hydrodrain_in:forc_snow` | real | nt | snow forcing [kg/m²/s] |
+| `hydrodrain_in:qflx_floodg` | real | ng | flood flux [mm/s] |
+| `hydrodrain_in:dz` | real | nc×15 | layer thickness [m] |
+| `hydrodrain_in:h2osoi_liq` | real | nc×15 | liquid water [kg/m²] |
+| `hydrodrain_in:h2osoi_ice` | real | nc×15 | ice [kg/m²] |
+| `hydrodrain_in:filter_nolakec` | int | num_nolakec | no-lake filter (1-based) |
+
+**Outputs (`hydrodrain_out:*`)** — 17 fields:
+
+| Label | Type | Dim | Description |
+|-------|------|-----|-------------|
+| `hydrodrain_out:h2osoi_vol` | real | nc×15 | volumetric soil water [m³/m³] |
+| `hydrodrain_out:endwb` | real | nc | end water balance [mm] |
+| `hydrodrain_out:h2osoi_liq_depth_intg` | real | nc | depth-intg liquid [kg/m²] |
+| `hydrodrain_out:h2osoi_ice_depth_intg` | real | nc | depth-intg ice [kg/m²] |
+| `hydrodrain_out:qflx_drain` | real | nc | subsurface drainage [mm/s] |
+| `hydrodrain_out:qflx_drain_perched` | real | nc | perched drainage [mm/s] |
+| `hydrodrain_out:qflx_surf` | real | nc | surface runoff [mm/s] |
+| `hydrodrain_out:qflx_h2osfc_surf` | real | nc | h2osfc runoff [mm/s] |
+| `hydrodrain_out:qflx_infl` | real | nc | infiltration [mm/s] |
+| `hydrodrain_out:qflx_rsub_sat` | real | nc | saturation excess [mm/s] |
+| `hydrodrain_out:qflx_lnd2ocn` | real | nc | land→ocean [mm/s] |
+| `hydrodrain_out:qflx_qrgwl` | real | nc | wetland/glacier runoff [mm/s] |
+| `hydrodrain_out:qflx_runoff` | real | nc | total runoff [mm/s] |
+| `hydrodrain_out:qflx_runoff_u` | real | nc | urban total runoff [mm/s] |
+| `hydrodrain_out:qflx_runoff_r` | real | nc | rural total runoff [mm/s] |
+| `hydrodrain_out:qflx_snwcp_ice` | real | nc | snow capping ice [mm/s] |
+| `hydrodrain_out:qflx_glcice_frz` | real | nc | glacier ice growth [mm/s] |
+| `hydrodrain_out:qflx_irr_demand` | real | nc | irrigation demand [mm/s] |
+
+##### Data struct (HydrologyDrainageData)
+
+Column-level only (no patch dimension). Multi-level mapping: column → topounit → gridcell.
+This is the first kernel with three-level indexing (column, topounit, gridcell).
+
+```cpp
+struct HydrologyDrainageData {
+  int numCols;         // total columns in domain
+  int numTopounits;    // total topounits (for forc_rain/forc_snow indexing)
+  int numGridcells;    // total gridcells (for qflx_floodg indexing)
+  int numFilterC;      // length of nolakec filter
+  double dtime;        // time step [s]
+
+  // ── Column metadata ──
+  View<int*>    filter_nolakec;      // [nfc] 0-based filter
+  View<int*>    ctype;               // [nc] column type code
+  View<int*>    lun_itype;           // [nc] landunit type
+  View<int*>    col_topounit;        // [nc] column→topounit (0-based)
+  View<int*>    col_gridcell;        // [nc] column→gridcell (0-based)
+  View<int*>    lun_urbpoi;          // [nc] 0/1 for bool (device-safe)
+  View<int*>    col_is_soil;         // [nc] 0/1
+  View<int*>    col_is_crop;         // [nc] 0/1
+  View<int*>    col_active;          // [nc] 0/1
+
+  // ── Column state ──
+  View<double*>   h2ocan, h2osno, h2osfc, wa, begwb;
+  View<double*>   total_plant_stored_h2o;
+  View<double*>   h2osoi_liq_depth_intg_in, h2osoi_ice_depth_intg_in;
+  View<double**>  dz;                // [nc, NLEVGRND]
+  View<double**>  h2osoi_liq;        // [nc, NLEVGRND]
+  View<double**>  h2osoi_ice;        // [nc, NLEVGRND]
+
+  // ── Flux inputs (from Drainage) ──
+  View<double*>   qflx_drain_in, qflx_drain_perched_in;
+  View<double*>   qflx_surf_in, qflx_h2osfc_surf_in, qflx_infl_in;
+  View<double*>   qflx_rsub_sat_in, qflx_lnd2ocn_in, qflx_qrgwl_in;
+  View<double*>   qflx_evap_tot, qflx_snwcp_ice_in, qflx_irrig;
+  View<double*>   f_surf_col;
+
+  // ── Topounit forcing ──
+  View<double*>   forc_rain;   // [nt]
+  View<double*>   forc_snow;   // [nt]
+
+  // ── Gridcell ──
+  View<double*>   qflx_floodg; // [ng]
+
+  // ── Outputs ──
+  View<double**>  h2osoi_vol;         // [nc, NLEVGRND]
+  View<double*>   endwb;
+  View<double*>   h2osoi_liq_depth_intg, h2osoi_ice_depth_intg;
+  View<double*>   qflx_drain, qflx_drain_perched, qflx_surf, qflx_h2osfc_surf;
+  View<double*>   qflx_infl, qflx_rsub_sat, qflx_lnd2ocn, qflx_qrgwl;
+  View<double*>   qflx_runoff, qflx_runoff_u, qflx_runoff_r;
+  View<double*>   qflx_snwcp_ice, qflx_glcice_frz, qflx_irr_demand;
+};
+```
+
+##### Kernel structure (HydrologyDrainageImpl)
+
+Multi-pass host function, similar to SoilFluxes:
+
+**Pass 1** — h2osoi_vol (parallel_for over `j * nfc`, or nested `j=0..NLEVGRND-1, fc=0..nfc-1`).
+Urban wall/roof columns skip layers ≥ NLEVURB.
+
+**Pass 2** — endwb base value (parallel_for over filter columns).
+Urban non-pervious: `endwb = h2ocan + h2osno`. Others: `+ h2osfc + wa`.
+
+**Pass 3** — endwb soil accumulation + depth integrals (parallel_reduce or serial accumulation
+per column over layers). Each column sums `h2osoi_liq + h2osoi_ice` for active layers.
+Add `total_plant_stored_h2o`.
+
+**Pass 4** — Flux adjustments (parallel_for over filter columns):
+- Initialize output fluxes by copying inputs
+- Wetland/ice/ice_mec: zero fluxes, compute qflx_qrgwl residual
+- Urban non-pervious: zero drain_perched/h2osfc_surf, set rsub_sat=SPVAL
+- Compute qflx_runoff, qflx_runoff_u, qflx_runoff_r
+- Compute qflx_irr_demand
+
+##### Validation test (test_hydrodrain_val.cpp)
+
+- Load diagnostic binary, read `hydrodrain_in:*` inputs per timestep
+- Handle three indexing levels: column (nc), topounit (nt), gridcell (ng)
+- Handle boolean diagnostics (`lun_urbpoi`, `col_is_soil`, etc.) — stored as
+  `diag_snapshot_logical_1d` in Fortran, emitted as `int32` in binary (0/1)
+- Build 0-based col→topounit and col→gridcell maps
+- Call kernel, compare 17 output fields against `hydrodrain_out:*`
+- Tolerance: rtol=1e-12, with atol_floor=1e-10 for near-zero flux fields
+- Test timesteps: 10, 50, 100, 200
+
+##### Subtask breakdown
+
+| # | Task | Description |
+|---|------|-------------|
+| 1 | `HydrologyDrainageData.h` | Column-level data struct with 3-level indexing |
+| 2 | `HydrologyDrainageImpl.h` | Multi-pass kernel (4 passes) |
+| 3 | `test_hydrodrain_val.cpp` | Validation test reading `hydrodrain_in/out:*` |
+| 4 | Build, test, commit | Update CMakeLists.txt, 24/24 tests pass |
+
+##### Files to create/modify
+
+- `include/private/HydrologyDrainageData.h`: New — column-level data struct
+- `include/private/HydrologyDrainageImpl.h`: New — multi-pass kernel
+- `tests/validation/test_hydrodrain_val.cpp`: New — validation test
+- `tests/validation/CMakeLists.txt`: +test_hydrodrain_val
+
+##### New concepts in this kernel
+
+| Concept | Notes |
+|---------|-------|
+| Three-level indexing | Column → topounit → gridcell (first time in ELMxx) |
+| Boolean diagnostics | Fortran `diag_snapshot_logical_1d` stored as int32 in binary |
+| SPVAL sentinel | `qflx_rsub_sat` set to SPVAL (1e36) for urban non-pervious |
+| Flux copy-then-modify | Output fluxes initialized from input, then conditionally zeroed |
+| Topounit forcing | `forc_rain(t)`, `forc_snow(t)` indexed via col→topounit map |
+
+##### Complexity Assessment
+
+| Aspect | Rating | Notes |
+|--------|--------|-------|
+| Algorithm complexity | Low | Pure arithmetic, no iterative solve |
+| Lines of code | ~150-200 | 4 parallel_for passes |
+| New concepts | Medium | 3-level indexing, boolean diags, SPVAL sentinel |
+| Validation complexity | Medium | 17 output fields, 30+ input fields |
+| Risk | Low | Straightforward bookkeeping |
+
+**Estimated effort:** 1 session
