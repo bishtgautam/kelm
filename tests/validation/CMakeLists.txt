@@ -57,9 +57,10 @@ foreach(test ${VAL_TESTS})
     endif()
 endforeach()
 
-# ── Lake validation test (uses a separate binary with lake columns) ──
+# ── Lake validation tests (use a separate binary with lake columns) ──
 set(LAKE_VAL_TESTS
     test_lakeflux_val
+    test_laketemp_val
 )
 
 foreach(test ${LAKE_VAL_TESTS})
