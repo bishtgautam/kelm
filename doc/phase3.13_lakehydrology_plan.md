@@ -113,10 +113,9 @@ qflx_evap_grnd_col(c) = qflx_evap_grnd(p)
 ... (6 more fields)
 ```
 
-### Step 6: Build initial snow filter + frac_sno_eff
+### Step 6: Snow branch + frac_sno_eff
 ```
-filter_shlakesnowc = columns where snl < 0
-filter_shlakenosnowc = columns where snl >= 0
+// No filter arrays needed — use inline conditional (snl < 0)
 frac_sno_eff(c) = (h2osno > 0) ? 1.0 : 0.0
 ```
 
@@ -159,7 +158,7 @@ Sum snow ice mass and heat deficit → if lake can absorb all heat:
 ### Step 14: Zero empty snow layers
 For snow columns, zero all layers above the active pack (j ≤ snl).
 
-### Step 15: Rebuild snow filter
+### Step 15: (Fortran filter rebuild — not needed in ELMxx)
 
 ### Step 16: Snow diagnostic sums
 Accumulate `snowice` and `snowliq` over active snow layers.
@@ -200,19 +199,20 @@ No-snow columns: zero h2osno_top, set snot_top/dTdz_top/snw_rds_top/sno_liq_top 
 | numPatches | int | Number of lake patches |
 | numTopounits | int | Number of topounits |
 | numGridcells | int | Number of gridcells |
-| numLakeC | int | Length of filter_lakec |
-| numLakeP | int | Length of filter_lakep |
+
+> **Note**: Like urban columns, lakes use **separate memory** — views are sized
+> to lake-only entities. No `filter_lakec`/`filter_lakep` arrays are needed.
+> `parallel_for` loops iterate directly over `0..numCols-1` / `0..numPatches-1`.
+> The only "filter" remaining is the intra-kernel snow branch (`snl < 0` vs `snl >= 0`),
+> handled as a conditional inside the per-column lambda.
 
 ### Mapping arrays (0-based)
 | Field | Type | Description |
 |-------|------|-------------|
 | patchColumn | 1DI4 | patch → column |
 | patchTopounit | 1DI4 | patch → topounit |
-| patchGridcell | 1DI4 | patch → gridcell |
 | colTopounit | 1DI4 | column → topounit |
 | colGridcell | 1DI4 | column → gridcell |
-| filter_lakec | 1DI4 | Lake column filter |
-| filter_lakep | 1DI4 | Lake patch filter |
 
 ### Column-level 1D inputs
 | Field | Type | Units | F90 variable |
@@ -325,11 +325,10 @@ No-snow columns: zero h2osno_top, set snot_top/dTdz_top/snw_rds_top/sno_liq_top 
 | eflx_gnet | 1DReal | W/m² |
 | eflx_grnd_lake | 1DReal | W/m² |
 
-### Output filter arrays
-| Field | Type | Description |
-|-------|------|-------------|
-| filter_shlakesnowc | 1DI4 | Snow column filter (dynamic) |
-| filter_shlakenosnowc | 1DI4 | No-snow column filter (dynamic) |
+> **Note**: The Fortran `filter_shlakesnowc`/`filter_shlakenosnowc` output filters
+> are not needed in ELMxx. Since all columns are lake columns and we iterate
+> directly over `0..numCols-1`, the snow vs no-snow distinction is just a
+> conditional branch (`snl < 0`) inside the per-column lambda.
 
 ## Kernel Structure: LakeHydrologyImpl.h
 
@@ -357,12 +356,15 @@ KOKKOS_INLINE_FUNCTION
 void dividesnowlayers_column(int c, LakeHydrologyData &d);
 
 static void LakeHydrology(LakeHydrologyData &d) {
-  const int nlc = d.numLakeC;
-  const int nlp = d.numLakeP;
+  const int nc = d.numCols;
+  const int np = d.numPatches;
+
+  // Note: Lakes use separate memory (like urban). All views are sized to
+  // lake-only entities. No filter indirection needed — loop directly
+  // over 0..nc-1 / 0..np-1.
 
   // Pass 1: begwb soil accumulation (column loop)
-  Kokkos::parallel_for("LakeHydro_begwb", nlc, KOKKOS_LAMBDA(const int fc) {
-    const int c = d.filter_lakec(fc);
+  Kokkos::parallel_for("LakeHydro_begwb", nc, KOKKOS_LAMBDA(const int c) {
     for (int j = NLEVSNO; j < NLEVTOT; ++j) {
       d.begwb(c) += d.h2osoi_ice(c, j) + d.h2osoi_liq(c, j);
       // + depth integrals
@@ -371,15 +373,13 @@ static void LakeHydrology(LakeHydrologyData &d) {
   Kokkos::fence();
 
   // Pass 2: Precipitation (patch loop)
-  Kokkos::parallel_for("LakeHydro_precip", nlp, KOKKOS_LAMBDA(const int fp) {
-    const int p = d.filter_lakep(fp);
+  Kokkos::parallel_for("LakeHydro_precip", np, KOKKOS_LAMBDA(const int p) {
     // ... partition rain/snow, capsnow, populate col averages ...
   });
   Kokkos::fence();
 
   // Pass 3: Snow accumulation + sublimation/dew + column averaging (per-column)
-  Kokkos::parallel_for("LakeHydro_snow_accum", nlc, KOKKOS_LAMBDA(const int fc) {
-    const int c = d.filter_lakec(fc);
+  Kokkos::parallel_for("LakeHydro_snow_accum", nc, KOKKOS_LAMBDA(const int c) {
     // Step 3: bifall, snow depth, new node
     // Step 4: sublimation/dew (inline patch loop — 1 pft/col)
     // Step 5: column averages
@@ -388,8 +388,7 @@ static void LakeHydrology(LakeHydrologyData &d) {
 
   // Pass 4: Snow dynamics (per-column, inline sub-routines)
   // This is the main snow physics pass
-  Kokkos::parallel_for("LakeHydro_snow_physics", nlc, KOKKOS_LAMBDA(const int fc) {
-    const int c = d.filter_lakec(fc);
+  Kokkos::parallel_for("LakeHydro_snow_physics", nc, KOKKOS_LAMBDA(const int c) {
     if (d.snl(c) < 0 || d.h2osno(c) > 0.0) {
       // Step 6: frac_sno_eff
       // Step 7: snowwater_column(c, d)
@@ -402,8 +401,7 @@ static void LakeHydrology(LakeHydrologyData &d) {
   Kokkos::fence();
 
   // Pass 5: Post-snow cleanup (per-column)
-  Kokkos::parallel_for("LakeHydro_cleanup", nlc, KOKKOS_LAMBDA(const int fc) {
-    const int c = d.filter_lakec(fc);
+  Kokkos::parallel_for("LakeHydro_cleanup", nc, KOKKOS_LAMBDA(const int c) {
     // Step 12: unfrozen single layer removal
     // Step 13: snow melt over unfrozen lake
     // Step 14: zero empty snow layers
@@ -412,8 +410,7 @@ static void LakeHydrology(LakeHydrologyData &d) {
   Kokkos::fence();
 
   // Pass 6: Water balance + diagnostics (per-column + patch)
-  Kokkos::parallel_for("LakeHydro_waterbal", nlc, KOKKOS_LAMBDA(const int fc) {
-    const int c = d.filter_lakec(fc);
+  Kokkos::parallel_for("LakeHydro_waterbal", nc, KOKKOS_LAMBDA(const int c) {
     // Step 17: endwb
     // Step 18: qflx_qrgwl, qflx_runoff
     // Step 19: top-layer diagnostics
@@ -423,11 +420,11 @@ static void LakeHydrology(LakeHydrologyData &d) {
 } // namespace ELMXX
 ```
 
-### Option B: Multi-Pass with Separate Filter Kernels
+### Option B: Multi-Pass with Separate Kernels
 
 If the single-column approach causes register pressure or code-size issues on GPU,
-the snow sub-routines can be pulled out into separate `parallel_for` passes. This
-requires rebuilding the snow filter array between passes (an extra atomic-append kernel).
+the snow sub-routines can be pulled out into separate `parallel_for` passes. Each
+pass still iterates over `0..numCols-1` with an inline `if (snl < 0)` guard.
 
 **Recommendation**: Start with Option A. The fixed-bound inner loops (NLEVSNO=5) keep
 register usage manageable. Profile and switch to Option B only if needed.
@@ -472,8 +469,8 @@ Already instrumented in `LakeHydrologyMod.F90`:
 
 | Label | Type | Dims |
 |-------|------|------|
-| filter_lakec | int1d | (num_lakec) |
-| filter_lakep | int1d | (num_lakep) |
+| ~~filter_lakec~~ | ~~int1d~~ | ~~not needed — separate memory~~ |
+| ~~filter_lakep~~ | ~~int1d~~ | ~~not needed — separate memory~~ |
 | patch_column, patch_topounit, patch_gridcell | int1d | (np) |
 | col_topounit, col_gridcell | int1d | (nc) |
 | forc_rain, forc_snow, forc_t | 1d | (ntopo) |
@@ -523,8 +520,8 @@ Already instrumented in `LakeHydrologyMod.F90`:
 | t_lake | 2d | (nc, NLEVLAK) |
 | t_soisno | 2d | (nc, NLAY) |
 | snot_top, dTdz_top, snw_rds_top, sno_liq_top | 1d | (nc) |
-| filter_shlakesnowc | int1d | (num_shlakesnowc) |
-| filter_shlakenosnowc | int1d | (num_shlakenosnowc) |
+| ~~filter_shlakesnowc~~ | ~~int1d~~ | ~~not needed — inline conditional~~ |
+| ~~filter_shlakenosnowc~~ | ~~int1d~~ | ~~not needed — inline conditional~~ |
 
 ## Validation Test: test_lakehydro_val.cpp
 
@@ -539,7 +536,7 @@ Already instrumented in `LakeHydrologyMod.F90`:
    - 2D arrays (skip inactive snow layers)
    - Integer outputs (snl: exact match)
    - SPVAL outputs (snot_top etc.: check exact SPVAL for no-snow columns)
-   - Filter arrays (check equivalence of sets, allowing reordering)
+   - No filter arrays to validate (ELMxx uses separate memory, no filters)
 
 ### Test timesteps
 10, 50, 100, 200 (matching existing lake test pattern)
