@@ -533,11 +533,11 @@ Port remaining modules one at a time in ELM driver call order:
 | 2 | CanopySunShadeFractions | Sunlit/shaded LAI split | ✅ |
 | 3 | CanopyTemperature | Roughness, ground humidity | ✅ |
 | 4 | BareGroundFluxes | Monin-Obukhov convergence loop + shared `MoninObukhov.h` | ✅ |
-| 5 | CanopyFluxes | N-R leaf temperature + photosynthesis coupling | Planned |
-| 6 | UrbanFluxes | Canyon turbulent exchange (absorbs URBANxx) | Planned |
-| 7 | LakeFluxes | Lake surface energy balance + dynamic roughness | Planned |
-| 8 | LakeTemperature | Lake column heat diffusion | |
-| 9 | SoilTemperature | **Templated heat diffusion** (natural + urban surfaces) | |
+| 5 | CanopyFluxes | N-R leaf temperature + photosynthesis coupling | ✅ |
+| 6 | UrbanFluxes | Canyon turbulent exchange (absorbs URBANxx) | ✅ |
+| 7 | LakeFluxes | Lake surface energy balance + dynamic roughness | ✅ |
+| 8 | LakeTemperature | Lake column heat diffusion | Planned |
+| 9 | SoilTemperature | **Pentadiagonal heat diffusion** (natural + SSW + snow) | Planned |
 | 10 | SoilFluxes | Post-solve flux update | |
 | 11 | Hydrology | Richards equation, drainage, runoff | |
 | 12 | LakeHydrology | Lake water balance | |
@@ -1521,6 +1521,485 @@ build + commit.
 The `MoninObukhov.h` header is the key deliverable of Phase 3.4 — once
 validated in BareGroundFluxes, it is reused without modification in the
 remaining three phases.
+
+#### Phase 3.8–3.9: Temperature Solve — Detailed Plan
+
+The Temperature solve is the first physics module that solves a linear system
+$Ax = b$ rather than evaluating explicit formulae. It computes new
+snow/soil/lake temperatures via Crank-Nicolson implicit discretization of the
+1-D heat equation, followed by a latent-heat phase-change correction.
+
+##### Memory Layout Design Decision
+
+**Separate snow and soil arrays** (matching ELMpy, diverging from Fortran):
+
+| Approach | Fortran ELM | ELMpy | URBANxx | **ELMxx** |
+|----------|-------------|-------|---------|--------|
+| Snow+soil storage | Combined `(-nlevsno+1:nlevgrnd)` | Separate `snow(NLEVSNO)` + `soil(NLEVGRND)` | Soil only | **Separate** |
+| Snow indexing | Negative: `snl+1..0` | 0 = bottom (near soil), `nsnow-1` = top | N/A | **0 = bottom** |
+| Soil indexing | `1..nlevgrnd` | `0..nlevgrnd-1` | `0..nlevgrnd-1` | **0-based** |
+
+**Rationale:**
+- No wasted memory for snow-free columns (semantically clearer)
+- Clean 0-based indexing — no offset constant (`j + NLEVSNO`) everywhere
+- 1:1 match with ELMpy for line-by-line translation
+- Compatible with URBANxx soil-only arrays (shared thermal property kernels)
+
+**Snow index convention** (same as ELMpy):
+- `snow[0]` = bottom snow layer (closest to soil)
+- `snow[nsnow-1]` = top snow layer (closest to atmosphere)
+- `nsnow = -snl` (number of active snow layers)
+
+**Solver gather/scatter:** Inside per-column Kokkos kernels, stack arrays
+combine snow + SSW + soil in physical top-to-bottom order for the linear
+solve:
+
+```cpp
+// Gather: top-to-bottom physical order into stack array
+for (int j = 0; j < nsnow; j++)
+  T_combined[j] = snow_t(c, nsnow - 1 - j);   // top snow first
+T_combined[nsnow] = t_h2osfc(c);               // SSW slot
+for (int j = 0; j < NLEVGRND; j++)
+  T_combined[nsnow + 1 + j] = soil_t(c, j);    // top soil first
+
+// ... assemble matrix, solve in-place ...
+
+// Scatter: back to separate views
+for (int j = 0; j < nsnow; j++)
+  snow_t_out(c, nsnow - 1 - j) = T_combined[j];
+t_h2osfc_out(c) = T_combined[nsnow];
+for (int j = 0; j < NLEVGRND; j++)
+  soil_t_out(c, j) = T_combined[nsnow + 1 + j];
+```
+
+The reversal happens once inside each thread on stack data — no extra memory
+traffic at the Kokkos view level.
+
+**Diagnostic binary mapping:** The binary stores combined `t_soisno(ncol,20)`.
+The test fixture splits on load:
+
+```cpp
+int nsnow = -snl_host(c);
+for (int j = 0; j < nsnow; j++)
+  snow_t_host(c, j) = t_soisno_combined(c, NLEVSNO - nsnow + j);
+for (int j = 0; j < NLEVGRND; j++)
+  soil_t_host(c, j) = t_soisno_combined(c, NLEVSNO + j);
+```
+
+##### Algorithm Overview
+
+The Fortran driver `SoilTemperature` (in `SoilTemperatureMod.F90`, ~4900
+lines) executes these steps per column, per timestep:
+
+1. **Thermal properties** (`SoilThermProp`) — compute thermal conductivity
+   `tk(c,j)` and heat capacity `cv(c,j)` for every snow and soil layer
+2. **Surface heat flux** (`ComputeGroundHeatFluxAndDeriv`) — linearize the
+   surface energy balance: `hs_soil`, `hs_top_snow`, `hs_h2osfc`, `dhsdT`,
+   and per-layer absorbed solar `sabg_lyr_col`
+3. **Diffusion factors** (`ComputeHeatDiffFluxAndFactor`) — interface fluxes
+   `fn(c,j)` and implicit factor `fact(c,j) = dt/cv(c,j)` (with `capr`
+   correction for the top layer)
+4. **Assemble & solve** (`SolveTemperature`) — build the pentadiagonal matrix
+   and RHS vector, solve via LAPACK `DGBSV` (Fortran) or dense
+   `np.linalg.solve` (ELMpy)
+5. **Phase change** (`PhaseChangeH2osfc` + `Phasechange_beta`) — clamp
+   temperatures at freezing point, convert latent heat surplus/deficit into
+   ice↔liquid mass transfer
+
+##### The Linear System: Pentadiagonal $Ax = b$
+
+The unknowns are temperatures `T[j]` for `j = snl+1..0` (snow layers), `j=0`
+(standing surface water), and `j = 1..nlevgrnd` (soil layers) — up to
+`5 + 1 + 15 = 21` entries per column.
+
+The heat equation for interior layer $j$ with Crank-Nicolson weight
+$\alpha$ (`CNFAC = 0.5`):
+
+$$c_j \frac{T_j^{n+1} - T_j^n}{\Delta t} =
+  \alpha (f_{j-1}^n - f_j^n) + (1-\alpha)(f_{j-1}^{n+1} - f_j^{n+1})
+  + S_j$$
+
+where $f_j = k_j (T_{j+1} - T_j) / (z_{j+1} - z_j)$ is the interface heat
+flux. Rearranging gives a tridiagonal structure per region:
+
+| Layer type | Sub-diag $a_j$ | Diagonal $b_j$ | Super-diag $c_j$ |
+|------------|----------------|-----------------|-------------------|
+| Top (snow or bare soil) | 0 | $1 + (1-\alpha)\text{fact}\cdot k/\Delta z_+ - \text{fact}\cdot \text{dhsdT}$ | $-(1-\alpha)\text{fact}\cdot k/\Delta z_+$ |
+| Interior | $-(1-\alpha)\text{fact}\cdot k_{above}/\Delta z_-$ | $1 + (1-\alpha)\text{fact}\cdot(k/\Delta z_+ + k_{above}/\Delta z_-)$ | $-(1-\alpha)\text{fact}\cdot k/\Delta z_+$ |
+| Bottom | $-(1-\alpha)\text{fact}\cdot k_{above}/\Delta z_-$ | $1 + (1-\alpha)\text{fact}\cdot k_{above}/\Delta z_-$ | 0 |
+
+The system is **pentadiagonal** (5-band, not tridiagonal) because Standing
+Surface Water (SSW) at index 0 creates non-adjacent couplings between the
+bottom snow layer and the top soil layer. The 5 bands store:
+- Band 0,1: 2nd/1st sub-diagonal (soil→snow coupling)
+- Band 2: main diagonal
+- Band 3,4: 1st/2nd super-diagonal (snow→soil coupling)
+
+**Top boundary**: Surface energy balance linearized around $T_g^n$:
+$$h_s = S_{abs} + L_{down} - \varepsilon\sigma T_g^4 - H - \lambda E$$
+$$\frac{\partial h_s}{\partial T} = -c_{grnd} - 4\varepsilon\sigma T_g^3$$
+
+This enters as `fact·dhsdT` on the top-layer diagonal and `fact·hs` in the
+RHS. The surface flux is area-split by `frac_sno_eff` and `frac_h2osfc`.
+
+**Bottom boundary**: Zero-flux for natural soil columns ($f_N = e_{flux,bot}$,
+typically 0). Fixed-temperature for urban walls/roofs (coupled to
+`T_building`).
+
+##### Phase Change (Post-Solve)
+
+After solving $Ax = b$ for new temperatures:
+
+1. **H2OSFC freezing** — if $T_{h2osfc} \leq T_{frz}$, freeze standing water,
+   move ice to bottom snow layer, reset $T = T_{frz}$
+2. **Snow/soil phase change** (`Phasechange_beta`) — for each layer:
+   - If ice > 0 and $T > T_{frz}$ → melt: clamp $T = T_{frz}$, compute excess
+     heat $h_m$, convert to liquid
+   - If liquid > supercooled limit and $T < T_{frz}$ → freeze: clamp
+     $T = T_{frz}$, convert liquid to ice
+   - Supercooled water (soil only): Clapp-Hornberger relation
+     $smp = H_{fus}(T_{frz}-T)/(gT) \cdot 1000$;
+     $w_{super} = \theta_{sat}(smp/\psi_{sat})^{-1/b_{sw}} \cdot dz \cdot 1000$
+   - Residual heat adjusts temperature away from $T_{frz}$
+   - Snow layers with coexisting ice+liquid are clamped to $T_{frz}$
+
+##### Key Design Decision: Tridiagonal vs Pentadiagonal
+
+| Approach | Pros | Cons |
+|----------|------|------|
+| **Thomas algorithm** (tridiagonal) | Simple, GPU-friendly (stack arrays), already in URBANxx | Cannot directly handle SSW off-diagonal coupling |
+| **Dense solve** (`linalg.solve`) | Handles pentadiagonal, matches ELMpy | O(n³), not GPU-friendly for small systems |
+| **Pentadiagonal Thomas** | Handles all bands, still O(n) | More complex bookkeeping, 5-band forward elim |
+| **Split solve** | Tridiagonal per region + SSW coupling as fixup | Approximation; SSW coupling is weak |
+
+**Recommended approach**: Use a **pentadiagonal (5-band) Thomas algorithm**
+with stack-allocated arrays inside a Kokkos kernel. This:
+- Matches Fortran's band structure exactly (validated against `DGBSV` output)
+- Scales as O(n) per column — same as tridiagonal
+- Uses fixed-size stack arrays (max 21 entries) — GPU-safe, no allocations
+- Handles the SSW off-diagonal naturally
+
+The URBANxx `SolveTridiagonal()` is the template: extend it to 5 bands and
+increase the max array size from 15 to 21.
+
+##### What the Diagnostic Binary Provides
+
+The natural-column binary (`2x1_brazil`) has 4 soil-temperature labels per
+timestep:
+
+| Label | Contents |
+|-------|----------|
+| `soiltemp_in` | `snl`, `dz`, `z`, `zi`, `t_soisno`, `t_h2osfc`, `h2osfc`, `frac_sno_eff`, `frac_h2osfc`, `emg`, `htvp`, `t_grnd`, `eflx_bot` |
+| `soiltemp_therm` | `h2osoi_liq`, `h2osoi_ice`, `watsat`, `tkmg`, `tkdry`, `tksatu`, `csol`, `nlevbed`, `thk`, `lun_itype` |
+| `soiltemp_mid` | `tk`, `cv`, `tk_h2osfc`, `hs_soil/h2osfc/top/top_snow`, `dhsdT`, `fn`, `rvector` (×2), `t_soisno_solved` (×2) |
+| `soiltemp_out` | `t_soisno`, `t_h2osfc`, `t_grnd`, `xmf`, `xmf_h2osfc`, `fact` |
+
+This enables stage-by-stage validation:
+1. Validate `tk`, `cv` against `soiltemp_therm` + `soiltemp_mid`
+2. Validate `fn`, `fact`, `hs_*`, `dhsdT` against `soiltemp_mid`
+3. Validate `rvector` and pre-phase-change `t_soisno_solved` against
+   `soiltemp_mid`
+4. Validate final `t_soisno`, `t_h2osfc`, `t_grnd`, `xmf` against
+   `soiltemp_out`
+
+The lake binary (`brazil_with_lakes`) has `laketemp_in/out` with lake-specific
+variables (`t_lake`, `lake_icefrac`, `dz_lake`, `z_lake`, `savedtke1`, etc.).
+
+##### Phase 3.8: LakeTemperature — Detailed Subtask Plan
+
+Lake columns use a separate, simpler solver (Thomas algorithm on a
+pure tridiagonal system — no SSW layer). The algorithm
+(`LakeTemperatureMod.F90` / `lake_temperature.py`):
+
+1. **Lake thermal properties**: conductivity based on molecular + eddy
+   diffusivity; ice fraction determines effective `tk` and `cv`
+2. **Combined snow + lake + soil column**: variable-size system from `snl+1`
+   through `nlevlak + nlevgrnd` layers (up to 5 + 10 + 15 = 30 layers)
+3. **Tridiagonal solve** via Thomas algorithm (no SSW, no pentadiagonal)
+4. **Lake ice/snow phase change**: freezing/thawing of lake layers, snow
+   compaction, ice thickness tracking
+5. **Mixing**: convective mixing of unstable lake layers, molecular diffusion
+
+**Subtask 1 — LakeTemperatureData struct** (`LakeTemperatureData.h`)
+
+Extend `LakeData.h` or create new struct with separate snow/lake/soil views:
+- Snow arrays: `snow_t(c,NLEVSNO)`, `snow_dz(c,NLEVSNO)`, `snow_z(c,NLEVSNO)`,
+  `snow_zi(c,NLEVSNO)`, `snow_h2osoi_liq(c,NLEVSNO)`,
+  `snow_h2osoi_ice(c,NLEVSNO)` — index 0 = bottom (near soil)
+- Lake arrays: `t_lake(c,NLEVLAK)`, `dz_lake(c,NLEVLAK)`,
+  `z_lake(c,NLEVLAK)`, `lake_icefrac(c,NLEVLAK)`, `lake_icethick(c)`
+- Soil arrays: `soil_t(c,NLEVGRND)`, `soil_dz(c,NLEVGRND)`,
+  `soil_z(c,NLEVGRND)`, `soil_h2osoi_liq(c,NLEVGRND)`,
+  `soil_h2osoi_ice(c,NLEVGRND)` — index 0 = top soil
+- Soil properties: `watsat(c,NLEVSOI)`, `tkmg(c,NLEVSOI)`,
+  `tkdry(c,NLEVSOI)`, `tksatu(c,NLEVSOI)`, `csol(c,NLEVSOI)`
+- Scalars: `snl(c)`, `savedtke1(c)`, `etal(c)`, `lakeresist(c)`
+- Energy diagnostics: `hc_soi(c)`, `hc_soisno(c)`, `errsoi(c)`
+
+**Subtask 2 — Thermal properties kernel**
+
+`LakeThermalProperties(int c, const LakeTemperatureData &data)`:
+- Snow `tk`/`cv` (Jordan 1991 parameterization)
+- Lake `tk`/`cv` (molecular + eddy based on wind-driven mixing, savedtke1)
+- Soil `tk`/`cv` (Johansen 1975 — shared with natural columns)
+
+**Subtask 3 — Tridiagonal assembly kernel**
+
+`LakeTridiagonalAssemble(int c, ...)`:
+- Build `a[j]`, `b[j]`, `c[j]`, `r[j]` for combined snow+lake+soil column
+- Top BC: `eflx_gnet` from LakeFluxes (already ported)
+- Bottom BC: zero-flux at soil bottom
+
+**Subtask 4 — Thomas algorithm solver**
+
+Reuse or adapt URBANxx's `SolveTridiagonal()` with max size = 30:
+```cpp
+constexpr int MAX_LAKE_LAYERS = NLEVSNO + NLEVLAK + NLEVGRND; // 5+10+15=30
+```
+
+**Subtask 5 — Lake phase change kernel**
+
+`LakePhaseChange(int c, ...)`:
+- Lake layer freezing/thawing with ice fraction tracking
+- Snow layer phase change (same as natural columns)
+- Ice thickness computation, snow depth updates
+
+**Subtask 6 — Lake mixing kernel**
+
+`LakeMixing(int c, ...)`:
+- Convective overturn of unstably stratified lake layers
+- Molecular diffusion between lake layers
+
+**Subtask 7 — Data-driven validation test**
+
+`test_laketemp_val.cpp` using `brazil_with_lakes` binary:
+- Compare `t_lake`, `t_soisno`, `lake_icefrac`, `savedtke1` against
+  `laketemp_out`
+- Test timesteps: 10, 50, 100, 200
+
+**Files touched:**
+- `include/private/LakeTemperatureData.h`: New — extended lake views
+- `include/private/LakeTemperatureImpl.h`: New — 4 kernels
+- `include/private/TridiagonalSolver.h`: New — shared Thomas algorithm
+- `tests/validation/test_laketemp_val.cpp`: New — validation test
+
+##### Phase 3.9: SoilTemperature — Detailed Subtask Plan
+
+This is the most complex temperature module. It handles natural soil columns
+(with variable snow layers and standing surface water) using the pentadiagonal
+system described above. The diagnostic binary provides intermediate state
+(`soiltemp_mid`) enabling stage-by-stage validation.
+
+**Subtask 1 — Shared solver infrastructure** (`TridiagonalSolver.h`)
+
+If not already created in Phase 3.8, create a shared header with:
+
+```cpp
+// Standard tridiagonal (3-band) Thomas algorithm — reused from URBANxx
+template <int MAXN>
+KOKKOS_INLINE_FUNCTION
+void SolveTridiagonal(int n, const Real *a, const Real *b, const Real *c,
+                      const Real *r, Real *x);
+
+// Pentadiagonal (5-band) solver for snow+SSW+soil coupling
+template <int MAXN>
+KOKKOS_INLINE_FUNCTION
+void SolvePentadiagonal(int n, const Real *bands, const Real *r, Real *x);
+```
+
+Both use stack-allocated scratch arrays. The pentadiagonal solver extends the
+Thomas algorithm to 5 bands with two extra elimination passes for the 2nd
+sub/super-diagonals.
+
+**Subtask 2 — SoilTemperatureData struct** (`SoilTemperatureData.h`)
+
+Column-level views matching `soiltemp_in` + `soiltemp_therm`:
+
+```cpp
+struct SoilTemperatureData {
+  int numCols; // total columns (natural + urban)
+
+  // Snow arrays: (ncol, NLEVSNO) — index 0 = bottom (near soil)
+  Array2DReal snow_t, snow_dz, snow_z, snow_zi;
+  Array2DReal snow_h2osoi_liq, snow_h2osoi_ice;
+
+  // Soil arrays: (ncol, NLEVGRND) — index 0 = top soil
+  Array2DReal soil_t, soil_dz, soil_z, soil_zi;
+  Array2DReal soil_h2osoi_liq, soil_h2osoi_ice;
+
+  // Standing surface water: (ncol) — single layer, 1D
+  Array1DReal t_h2osfc;             // (ncol) standing water T [K]
+  Array1DReal h2osfc;               // (ncol) standing water depth [mm]
+  Array1DReal frac_h2osfc;          // (ncol) standing water fraction
+
+  // Column scalar/metadata
+  Array1DI4 snl;                    // (ncol) snow layer count (≤0)
+  Array1DReal frac_sno_eff;         // (ncol) effective snow fraction
+
+  // Soil thermal properties: (ncol, NLEVSOI)
+  Array2DReal watsat, tkmg, tkdry, tksatu, csol;
+  Array1DI4 nlevbed;                // (ncol) bedrock depth index
+
+  // Surface BC from flux calculations
+  Array1DReal hs_soil, hs_top_snow, hs_h2osfc, hs_top; // (ncol) [W/m²]
+  Array1DReal dhsdT;                                    // (ncol) [W/m²/K]
+  Array2DReal snow_sabg_lyr;       // (ncol, NLEVSNO) absorbed solar in snow
+  Array1DReal eflx_bot;            // (ncol) bottom heat flux [W/m²]
+  Array1DReal emg, htvp;           // (ncol)
+  Array1DReal t_grnd;              // (ncol)
+
+  // Outputs — separate snow/soil
+  Array2DReal snow_t_out;          // (ncol, NLEVSNO)
+  Array2DReal soil_t_out;          // (ncol, NLEVGRND)
+  Array1DReal t_h2osfc_out;        // (ncol)
+  Array1DReal t_grnd_out;          // (ncol)
+  Array1DReal xmf, xmf_h2osfc;    // (ncol) phase change energy
+};
+```
+
+**Subtask 3 — Thermal properties kernel** (`SoilThermalPropertiesImpl.h`)
+
+`SoilThermalProperties(int c, const SoilTemperatureData &data,
+                       Real *tk, Real *cv)`:
+
+Per-column kernel computing `tk[j]` and `cv[j]` for all active layers:
+
+- **Snow layers** (`j = snl+1..0`): Jordan 1991 conductivity based on bulk
+  density; heat capacity = `cpice·ice + cpliq·liq`
+- **Soil layers** (`j = 1..nlevgrnd`): Johansen 1975 (Kersten number, degree
+  of saturation); can share with URBANxx's `ComputeSoilThermalConductivity`
+- **Bedrock** (`j > nlevbed`): `tk = TK_BEDROCK`, `cv = CSOL_BEDROCK`
+- **Cross-interface** (`tk_interface`): harmonic averaging (shared with
+  URBANxx's `UrbanThermalFunctions.h`)
+
+Validate: `tk`, `cv` against `soiltemp_mid` values.
+
+**Subtask 4 — Ground heat flux & diffusion factors**
+
+`ComputeHeatDiffusion(int c, ...)`:
+
+- `fn[j] = tk[j] * (T[j+1] - T[j]) / (z[j+1] - z[j])` at each interface
+- `fact[j] = dt / cv[j]` with `capr` correction for top layer:
+  `fact[jtop] = dt/cv[jtop] · dz[jtop] / (0.5·(dz[jtop] + capr·Δz_below))`
+- `tk_h2osfc`, `fn_h2osfc` for standing water
+- `hs_soil`, `hs_h2osfc`, `hs_top_snow` from flux modules (passed as input)
+
+Validate: `fn`, `fact`, `hs_*`, `dhsdT` against `soiltemp_mid`.
+
+**Subtask 5 — Pentadiagonal matrix assembly**
+
+`AssemblePentadiagonal(int c, ...)`:
+
+Build the 5-band matrix and RHS for the combined snow+SSW+soil system:
+
+```
+Layout: [snow layers | SSW | soil layers]
+Index:   snl+1 .. 0  |  0  | 1 .. nlevgrnd
+Dense:   0 .. nsnow-1 | nsnow | nsnow+1 .. nsnow+nlevgrnd
+```
+
+Cases for matrix rows:
+- **Snow top**: diagonal = `1 + (1-CNFAC)·fact·tk/dzp - fact·dhsdT`
+- **Snow interior**: standard tridiagonal
+- **Snow bottom → soil coupling**: 2nd super-diagonal (band 4)
+- **SSW**: diagonal + coupling to soil (band 3)
+- **Soil top (no snow)**: same as snow top formula
+- **Soil top (with snow)**: includes `frac_sno_eff` weighting + `frac_h2osfc`
+  correction, receives soil→snow via 2nd sub-diagonal (band 0)
+- **Soil interior**: standard tridiagonal
+- **Soil bottom**: zero lower coupling, `fn_bottom = eflx_bot`
+
+Validate: reconstructed `rvector` against `soiltemp_mid:rvector`.
+
+**Subtask 6 — Pentadiagonal solver**
+
+```cpp
+template <int MAXN = 21>
+KOKKOS_INLINE_FUNCTION
+void SolvePentadiagonal(int n, const Real bands[5][MAXN],
+                        const Real *rhs, Real *x) {
+  // Forward elimination: eliminate bands 0,1 below diagonal
+  // Back substitution: eliminate bands 3,4 above diagonal
+  // All stack-allocated, GPU-safe
+}
+```
+
+Validate: solved `t_soisno` against `soiltemp_mid:t_soisno_solved` (the
+pre-phase-change solution).
+
+**Subtask 7 — Phase change kernel** (`PhaseChangeImpl.h`)
+
+`PhaseChange(int c, const SoilTemperatureData &data)`:
+
+- Standing water freeze: `PhaseChangeH2osfc`
+- Per-layer freeze/thaw: `Phasechange_beta`
+  - Supercooled water via Clapp-Hornberger (soil layers only)
+  - Energy residual computation (top-layer vs interior formulas differ)
+  - Ice/liquid mass update
+  - Temperature adjustment for leftover heat
+  - Snow coexistence clamp
+
+Validate: `t_soisno`, `t_h2osfc`, `xmf`, `xmf_h2osfc` against
+`soiltemp_out`.
+
+**Subtask 8 — Final ground temperature update**
+
+`t_grnd = frac_sno_eff · T_snow_top + (1 - frac_sno_eff - frac_h2osfc) ·
+T_soil_top + frac_h2osfc · T_h2osfc`
+
+Validate: `t_grnd` against `soiltemp_out:t_grnd`.
+
+**Subtask 9 — Data-driven validation test**
+
+`test_soiltemp_val.cpp` using `2x1_brazil` binary:
+
+Four-stage validation per timestep (10, 50, 100, 200):
+1. **Stage A**: Thermal properties — `tk`, `cv` vs `soiltemp_mid`
+2. **Stage B**: Diffusion factors — `fn`, `fact` vs `soiltemp_mid`
+3. **Stage C**: Linear solve — pre-phase-change `t_soisno_solved` vs
+   `soiltemp_mid:t_soisno_solved`
+4. **Stage D**: Final output — `t_soisno`, `t_h2osfc`, `t_grnd`, `xmf` vs
+   `soiltemp_out`
+
+This staged approach isolates errors to specific algorithmic steps.
+
+**Subtask 10 — Build, test, commit**
+
+**Files touched:**
+- `include/private/TridiagonalSolver.h`: New — shared 3-band and 5-band
+  solvers (reusable by lake, urban, natural)
+- `include/private/SoilTemperatureData.h`: New — column-level views
+- `include/private/SoilThermalPropertiesImpl.h`: New — tk/cv kernels
+- `include/private/SoilTemperatureImpl.h`: New — assembly + solve + phase
+  change kernels
+- `include/private/PhaseChangeImpl.h`: New — freeze/thaw corrections
+- `include/private/Constants.h`: +phase-change constants if missing
+- `tests/validation/test_soiltemp_val.cpp`: New — 4-stage validation
+- `tests/validation/CMakeLists.txt`: +soil temperature test
+
+##### Implementation Order Summary (Temperature)
+
+```
+Phase 3.8: LakeTemperature   ← tridiagonal Thomas solve, creates
+                                TridiagonalSolver.h (shared foundation)
+Phase 3.9: SoilTemperature   ← pentadiagonal 5-band solve, reuses
+                                TridiagonalSolver.h + adds pentadiagonal,
+                                creates PhaseChangeImpl.h (shared)
+```
+
+Both modules operate at the **column level** (no patch-level computation).
+The tridiagonal solver from Phase 3.8 is reused in Phase 3.9's pentadiagonal
+extension (the pentadiagonal degenerates to tridiagonal when 2nd-off-diagonal
+bands are zero). The phase change from 3.9 could be back-applied to lake
+columns if needed.
+
+**Shared code with URBANxx:**
+- `SolveTridiagonal()` — same Thomas algorithm, generalized to template
+  max-size
+- `ComputeSoilThermalConductivity()` — Johansen 1975, identical for pervious
+  road and natural soil
+- `ComputeInterfaceThermalConductivity()` — harmonic averaging
+- `ComputeSoilHeatCapacityTimesDz()` — same cv formula
 
 ### Phase 4: Fortran Coupling into E3SM/ELM
 
