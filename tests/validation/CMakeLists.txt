@@ -43,6 +43,8 @@ set(VAL_TESTS
     test_soiltemp_urban_val
     test_soilflx_val
     test_hydrodrain_val
+    test_surfruninf_val
+    test_rootwu_val
 )
 
 foreach(test ${VAL_TESTS})
