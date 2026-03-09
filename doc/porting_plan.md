@@ -540,7 +540,7 @@ Port remaining modules one at a time in ELM driver call order:
 | 9 | SoilTemperature | **Pentadiagonal heat diffusion** (natural + urban + SSW + snow) | ✅ |
 | 10 | SoilFluxes | Post-solve flux update (first patch-level kernel) | Planned |
 | 11 | Hydrology | Richards equation, drainage, runoff | |
-| 12 | LakeHydrology | Lake water balance | |
+| 12 | LakeHydrology | Lake water balance | Planned → [Phase 3.13 plan](phase3.13_lakehydrology_plan.md) |
 
 Each module follows the same cycle:
 1. Define data views in the appropriate `*Data` struct
