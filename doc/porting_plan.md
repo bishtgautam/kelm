@@ -538,7 +538,7 @@ Port remaining modules one at a time in ELM driver call order:
 | 7 | LakeFluxes | Lake surface energy balance + dynamic roughness | ✅ |
 | 8 | LakeTemperature | Lake column heat diffusion | ✅ |
 | 9 | SoilTemperature | **Pentadiagonal heat diffusion** (natural + urban + SSW + snow) | ✅ |
-| 10 | SoilFluxes | Post-solve flux update | |
+| 10 | SoilFluxes | Post-solve flux update (first patch-level kernel) | Planned |
 | 11 | Hydrology | Richards equation, drainage, runoff | |
 | 12 | LakeHydrology | Lake water balance | |
 
@@ -1971,6 +1971,351 @@ Phase 3.9: SoilTemperature   ← pentadiagonal 5-band solve with phase change;
 Both modules operate at the **column level** (no patch-level computation).
 Phase change is implemented for both natural and urban columns with column-type-
 specific logic (supercooled water, layer limits, etc.).
+
+#### Phase 3.10: SoilFluxes — Detailed Subtask Plan
+
+SoilFluxes is the post-temperature-solve flux update. It corrects sensible and
+latent heat fluxes for the temperature increment between the previous and
+current timestep, rescales evaporation when demand exceeds available water,
+computes ground heat flux, total energy fluxes, outgoing longwave radiation,
+evaporation/dew partitioning, snow-capping adjustments, and the soil energy
+balance error.
+
+**Fortran:** `SoilFluxesMod.F90` (~635 lines, single subroutine)
+**ELMpy:** `soil_fluxes.py` (~600 lines, single function)
+
+##### Structural Uniqueness
+
+SoilFluxes is **structurally different** from all previous ELMxx kernels:
+
+1. **First patch-level kernel.** All prior kernels (SurfaceRadiation through
+   SoilTemperature) operate at column level. SoilFluxes is the first module
+   that primarily operates at **patch level** with column-level inputs.
+
+2. **Dual-level I/O.** Reads from both column data (`t_grnd`, `snl`,
+   `frac_sno_eff`, `emg`, `htvp`, `xmf`, `fact`, `h2osoi_*`, `tssbef`) and
+   patch data (`cgrnds`, `cgrndl`, `eflx_sh_grnd`, `sabg_*`, etc.), then
+   produces patch-level outputs and one column-level output (`errsoi_col`).
+
+3. **Patch-to-column (p2c) aggregation.** Requires weighted-average
+   aggregation of `errsoi_patch` → `errsoi_col` via `p2c()`.
+
+4. **Multi-pass with column intermediate.** The algorithm cannot be a single
+   pass per patch — it requires a column-level reduction (`topsoil_evap_tot`
+   → `egirat`) between two patch passes:
+   - Pass 1 (column): compute `t_grnd0`, `tinc`, `egsmax`
+   - Pass 2a (patch): correct fluxes by `tinc`, accumulate `topsoil_evap_tot`
+   - Pass 2b (column): compute `egirat = min(egsmax/topsoil_evap_tot, 1)`
+   - Pass 3 (patch): evap excess correction, ground heat flux, total fluxes,
+     dew/sublim partitioning, energy balance, LW update
+   - Pass 4 (column): `p2c` for `errsoi_col`
+
+5. **Read-modify-write fields.** Several inputs are modified in-place:
+   `eflx_sh_grnd`, `qflx_evap_soi`, `qflx_ev_snow`, `qflx_ev_soil`,
+   `qflx_ev_h2osfc`, `eflx_lwrad_out`, `eflx_lwrad_net`, `qflx_snwcp_liq`,
+   `qflx_snwcp_ice`.
+
+6. **Urban vs non-urban branching.** Urban patches use `eflx_lwrad_net`
+   (pre-computed by UrbanRadiation) instead of the direct LW formula. Urban
+   ground heat flux includes waste heat, AC heat, and traffic heat. For urban
+   patches: `qflx_ev_snow = qflx_evap_soi` and `qflx_ev_soil = 0`.
+
+##### Algorithm (4 Logical Steps)
+
+**Step 1 — Column pre-computation** (column loop over `filter_nolakec`):
+
+```
+t_grnd0 = frac_sno_eff × T_snow_top
+         + (1 - frac_sno_eff - frac_h2osfc) × T_soil_top
+         + frac_h2osfc × T_h2osfc_bef
+tinc    = t_grnd - t_grnd0
+egsmax  = max((h2osoi_ice[j_top] + h2osoi_liq[j_top]) / dtime, 0)
+```
+
+**Step 2 — Flux correction & evaporation limiting** (patch + column):
+
+First patch pass updates fluxes for temperature increment:
+```
+eflx_sh_grnd += tinc × cgrnds
+qflx_evap_soi += tinc × cgrndl
+```
+Urban: `qflx_ev_snow = qflx_evap_soi`, `qflx_ev_soil = 0`, `qflx_ev_h2osfc = 0`
+Non-urban: `qflx_ev_snow += tinc × cgrndl` (same for ev_soil, ev_h2osfc)
+
+Column reduction: `topsoil_evap_tot = Σ_p(qflx_evap_soi[p] × wtcol[p])`
+Column: `egirat = min(egsmax / topsoil_evap_tot, 1)`
+
+Second patch pass rescales when `egirat < 1`:
+```
+save = qflx_evap_soi
+qflx_evap_soi *= egirat
+eflx_sh_grnd += (save - qflx_evap_soi) × htvp
+qflx_ev_snow *= egirat; qflx_ev_soil *= egirat; qflx_ev_h2osfc *= egirat
+```
+
+**Step 3 — Ground heat flux & total fluxes** (patch loop):
+
+Non-urban:
+```
+lw_grnd = frac_sno_eff × T_snow_top⁴ + (1 - fse - fh2o) × T_soil_top⁴
+         + fh2o × T_h2osfc_bef⁴
+eflx_soil_grnd = (1-fse)×sabg_soil + fse×sabg_snow + dlrad
+                + (1-fvn)×emg×forc_lwrad - emg×σ×lw_grnd
+                - emg×σ×T_grnd0³×4×tinc - (eflx_sh_grnd + qflx_evap_soi×htvp)
+```
+
+Urban:
+```
+eflx_lwrad_del = 4 × emg × σ × T_grnd0³ × tinc
+eflx_soil_grnd = sabg + dlrad - eflx_lwrad_net - eflx_lwrad_del
+                - (eflx_sh_grnd + qflx_evap_soi×htvp + qflx_tran_veg×hvap)
+                + eflx_wasteheat + eflx_heat_from_ac + eflx_traffic
+```
+
+Total fluxes:
+```
+eflx_sh_tot  = eflx_sh_veg + eflx_sh_grnd
+qflx_evap_tot = qflx_evap_veg + qflx_evap_soi
+eflx_lh_tot  = hvap × qflx_evap_veg + htvp × qflx_evap_soi
+```
+
+Evaporation partitioning (dew/sublimation split based on `qflx_ev_snow` sign
+and liquid/ice ratio in top layer).
+
+**Step 4 — Energy balance & outgoing LW** (patch loop + p2c):
+
+Energy balance:
+```
+errsoi = eflx_soil_grnd - xmf - xmf_h2osfc
+        - frac_h2osfc×(T_h2osfc - T_h2osfc_bef)×c_h2osfc/dtime
+        + eflx_h2osfc_to_snow
+        + (urban wall/roof: eflx_building_heat)
+        - Σ_j [(T[j] - T_bef[j]) / fact[j]]   # snow weighted by frac_sno_eff
+```
+
+Outgoing LW (non-urban):
+```
+eflx_lwrad_out = ulrad + (1-fvn)×(1-emg)×forc_lwrad
+                + (1-fvn)×emg×σ×lw_grnd + 4×emg×σ×T_grnd0³×tinc
+eflx_lwrad_net = eflx_lwrad_out - forc_lwrad
+```
+
+Urban: `eflx_lwrad_out += eflx_lwrad_del`, `eflx_lwrad_net += eflx_lwrad_del`
+
+Final: `errsoi_col = p2c(errsoi_patch)` (patch-to-column weighted average)
+
+##### Configuration Flags
+
+| Flag | Default | Effect |
+|------|---------|--------|
+| `use_finetop_rad` | false | When true, LW and ground heat flux divided by `cos(slope_rad)`. **Skip for initial port** — not used in I1850ELM. |
+| `use_firn_percolation_and_compaction` | false | When true, skips snow-capping dew adjustment. **Skip** — not used in default config. |
+
+Both flags can be added later as runtime parameters if needed.
+
+##### Diagnostic Binary Labels
+
+The binary provides comprehensive input/output snapshots:
+
+**Column-level inputs** (`soilflx_in:*`, size = ncols):
+`snl`, `col_itype`, `frac_sno_eff`, `frac_sno`, `frac_h2osfc`, `h2osfc`,
+`t_grnd`, `t_h2osfc`, `t_h2osfc_bef`, `emg`, `htvp`, `xmf`, `xmf_h2osfc`,
+`c_h2osfc`, `eflx_building_heat`, `eflx_h2osfc_to_snow`, `forc_lwrad`,
+`do_capsnow`, `col_npfts`, `col_pfti`
+
+**Column-level 2D inputs** (`soilflx_in:*`, ncols × 20):
+`h2osoi_ice`, `h2osoi_liq`, `tssbef`, `t_soisno`, `fact`
+
+**Patch-level inputs** (`soilflx_in:*`, size = npatches):
+`frac_veg_nosno`, `sabg_soil`, `sabg_snow`, `sabg`, `dlrad`, `ulrad`,
+`cgrnds`, `cgrndl`, `eflx_sh_grnd`, `eflx_sh_veg`, `qflx_evap_soi`,
+`qflx_evap_veg`, `qflx_tran_veg`, `qflx_ev_snow`, `qflx_ev_soil`,
+`qflx_ev_h2osfc`, `qflx_snwcp_liq`, `qflx_snwcp_ice`, `eflx_lwrad_net`,
+`eflx_lwrad_out`, `eflx_lwrad_net_u`, `eflx_wasteheat`, `eflx_heat_from_ac`,
+`eflx_traffic`
+
+**Mapping** (`soilflx_in:*`):
+`patch_column`, `patch_topounit`, `patch_gridcell`, `patch_landunit`,
+`patch_active`, `is_on_soil_col`, `is_on_crop_col`, `wtcol`,
+`urbpoi` (per landunit), `nolakec` (filter), `nolakep` (filter), `slope_deg`
+
+**Patch-level outputs** (`soilflx_out:*`):
+`eflx_sh_grnd`, `eflx_sh_tot`, `eflx_sh_tot_r`, `eflx_sh_tot_u`,
+`eflx_lh_tot`, `eflx_lh_tot_r`, `eflx_lh_tot_u`, `eflx_soil_grnd`,
+`eflx_soil_grnd_r`, `eflx_soil_grnd_u`, `eflx_lwrad_out`, `eflx_lwrad_net`,
+`eflx_lwrad_net_r`, `eflx_lwrad_out_r`, `eflx_lwrad_net_u`,
+`eflx_lwrad_out_u`, `eflx_lh_vege`, `eflx_lh_vegt`, `eflx_lh_grnd`,
+`qflx_evap_soi`, `qflx_evap_tot`, `qflx_evap_veg`, `qflx_evap_can`,
+`qflx_tran_veg`, `qflx_evap_grnd`, `qflx_sub_snow`, `qflx_dew_snow`,
+`qflx_dew_grnd`, `qflx_ev_snow`, `qflx_ev_soil`, `qflx_ev_h2osfc`,
+`qflx_snwcp_liq`, `qflx_snwcp_ice`, `errsoi_patch`
+
+**Column-level output**: `errsoi_col`
+
+##### Subtask 1 — SoilFluxesData struct (`SoilFluxesData.h`)
+
+New data struct containing **all** fields for the SoilFluxes kernel. Unlike
+previous column-only or patch-only structs, this is the first struct with
+both levels:
+
+```cpp
+struct SoilFluxesData {
+  int numCols;
+  int numPatches;
+  double dtime;
+
+  // ── Column-level inputs ──
+  int*    snl;               // (ncol) number of snow layers
+  int*    col_itype;         // (ncol) column type
+  double* frac_sno_eff;      // (ncol)
+  double* frac_h2osfc;       // (ncol)
+  double* t_grnd;            // (ncol) ground temperature [K]
+  double* t_h2osfc;          // (ncol) surface water temperature [K]
+  double* t_h2osfc_bef;      // (ncol) previous surface water temperature [K]
+  double* emg;               // (ncol) ground emissivity
+  double* htvp;              // (ncol) latent heat [J/kg]
+  double* xmf;               // (ncol) melting heat flux [W/m²]
+  double* xmf_h2osfc;        // (ncol) surface water melting heat [W/m²]
+  double* c_h2osfc;          // (ncol) surface water heat capacity factor
+  double* eflx_building_heat;// (ncol) building heat flux [W/m²]
+  double* eflx_h2osfc_to_snow; // (ncol)
+  double** h2osoi_ice;       // (ncol, NLEVTOT) [kg/m²]
+  double** h2osoi_liq;       // (ncol, NLEVTOT) [kg/m²]
+  double** tssbef;           // (ncol, NLEVTOT) T before update [K]
+  double** t_soisno;         // (ncol, NLEVTOT) current T [K]
+  double** fact;             // (ncol, NLEVTOT) dt/cv
+  int*    do_capsnow;        // (ncol) snow capping flag
+  double* forc_lwrad;        // (ncol) downward LW radiation [W/m²]
+  int*    col_npfts;         // (ncol) number of patches per column
+  int*    col_pfti;          // (ncol) first patch index per column
+
+  // ── Patch-level inputs ──
+  int*    patch_column;      // (npatch) patch→column index (0-based)
+  int*    patch_landunit;    // (npatch) patch→landunit index (0-based)
+  int*    frac_veg_nosno;    // (npatch) vegetation cover flag
+  int*    patch_active;      // (npatch) active flag
+  int*    is_on_soil_col;    // (npatch) soil column flag
+  int*    is_on_crop_col;    // (npatch) crop column flag
+  double* wtcol;             // (npatch) patch weight in column
+  double* sabg_soil;         // (npatch) absorbed solar by soil [W/m²]
+  double* sabg_snow;         // (npatch) absorbed solar by snow [W/m²]
+  double* sabg;              // (npatch) total absorbed solar [W/m²]
+  double* dlrad;             // (npatch) downward LW below canopy [W/m²]
+  double* ulrad;             // (npatch) upward LW above canopy [W/m²]
+  double* cgrnds;            // (npatch) dSH/dT [W/m²/K]
+  double* cgrndl;            // (npatch) dLH/dT [W/m²/K]
+  double* eflx_sh_veg;      // (npatch) veg sensible heat [W/m²]
+  double* qflx_evap_veg;    // (npatch) veg evaporation [mm/s]
+  double* qflx_tran_veg;    // (npatch) veg transpiration [mm/s]
+  double* eflx_wasteheat;   // (npatch) waste heat (urban) [W/m²]
+  double* eflx_heat_from_ac;// (npatch) AC heat (urban) [W/m²]
+  double* eflx_traffic;     // (npatch) traffic heat (urban) [W/m²]
+  int*    urbpoi;            // (nlun) urban landunit flag
+
+  // ── Patch-level in/out (modified in-place) ──
+  double* eflx_sh_grnd;     // (npatch) [W/m²]
+  double* qflx_evap_soi;    // (npatch) [mm/s]
+  double* qflx_ev_snow;     // (npatch) [mm/s]
+  double* qflx_ev_soil;     // (npatch) [mm/s]
+  double* qflx_ev_h2osfc;   // (npatch) [mm/s]
+  double* eflx_lwrad_out;   // (npatch) [W/m²]
+  double* eflx_lwrad_net;   // (npatch) [W/m²]
+  double* eflx_lwrad_net_u; // (npatch) [W/m²]
+  double* qflx_snwcp_liq;   // (npatch) [mm/s]
+  double* qflx_snwcp_ice;   // (npatch) [mm/s]
+
+  // ── Patch-level outputs ──
+  double* eflx_sh_tot;      // (npatch) [W/m²]
+  double* eflx_sh_tot_r;    // (npatch) [W/m²]
+  double* eflx_sh_tot_u;    // (npatch) [W/m²]
+  double* eflx_lh_tot;      // (npatch) [W/m²]
+  double* eflx_lh_tot_r;    // (npatch) [W/m²]
+  double* eflx_lh_tot_u;    // (npatch) [W/m²]
+  double* eflx_lh_vege;     // (npatch) [W/m²]
+  double* eflx_lh_vegt;     // (npatch) [W/m²]
+  double* eflx_lh_grnd;     // (npatch) [W/m²]
+  double* eflx_soil_grnd;   // (npatch) [W/m²]
+  double* eflx_soil_grnd_r; // (npatch) [W/m²]
+  double* eflx_soil_grnd_u; // (npatch) [W/m²]
+  double* eflx_lwrad_net_r; // (npatch) [W/m²]
+  double* eflx_lwrad_out_r; // (npatch) [W/m²]
+  double* eflx_lwrad_out_u; // (npatch) [W/m²]
+  double* qflx_evap_tot;    // (npatch) [mm/s]
+  double* qflx_evap_can;    // (npatch) [mm/s]
+  double* qflx_evap_grnd;   // (npatch) [mm/s]
+  double* qflx_sub_snow;    // (npatch) [mm/s]
+  double* qflx_dew_snow;    // (npatch) [mm/s]
+  double* qflx_dew_grnd;    // (npatch) [mm/s]
+  double* errsoi_patch;     // (npatch) [W/m²]
+
+  // ── Column-level output ──
+  double* errsoi_col;       // (ncol) [W/m²]
+};
+```
+
+**Subtask 2 — SoilFluxes kernel** (`SoilFluxesImpl.h`)
+
+A single top-level function with internal helper lambdas for the 4 logical
+passes. Operates over column and patch filters:
+
+```cpp
+static void SoilFluxes(SoilFluxesData &data);
+```
+
+Internal structure:
+1. Column pass: compute `t_grnd0[c]`, `tinc[c]`, `egsmax[c]` per column
+2. Patch pass 1: flux correction + accumulate `topsoil_evap_tot` per column
+3. Column pass: compute `egirat[c]`
+4. Patch pass 2: evap limiting, ground heat flux, total fluxes, dew/sublim
+   partitioning, energy balance, outgoing LW
+5. Column pass: `errsoi_col[c] = Σ_p(errsoi_patch[p] × wtcol[p])` (p2c)
+
+The kernel is **not** a per-column KOKKOS_INLINE_FUNCTION like previous
+kernels — it's a host-level function because the multi-pass structure with
+cross-column reduction doesn't fit the single-column pattern. However, each
+pass can use `Kokkos::parallel_for` internally.
+
+**Subtask 3 — Data-driven validation test** (`test_soilflx_val.cpp`)
+
+Load `soilflx_in:*` for column and patch data, run `SoilFluxes()`, compare
+all `soilflx_out:*` fields against reference. Key considerations:
+
+- **Patch count discovery:** `soilflx_in:sabg` (or any patch-level label)
+  gives the patch dimension. `soilflx_in:snl` gives the column dimension.
+- **Mapping:** `patch_column`, `patch_landunit` (1-based Fortran) need
+  conversion to 0-based. Build `urbpoi_p = urbpoi[patch_landunit-1]`.
+- **Read-modify-write fields:** Load `soilflx_in:eflx_sh_grnd` etc. as
+  input, compare against `soilflx_out:eflx_sh_grnd` etc.
+- **Filters:** `soilflx_in:nolakec` and `soilflx_in:nolakep` are 1-based
+  Fortran filter arrays — convert to 0-based.
+- **errsoi_col comparison:** This is a column-level weighted aggregate of
+  patch-level errors. Tolerance may need to be slightly relaxed.
+- Test timesteps: 10, 50, 100, 200
+
+**Subtask 4 — Build, test, commit**
+
+- Update `CMakeLists.txt` with `test_soilflx_val`
+- Build and run: all existing tests + new test must pass
+- Commit: `Phase 3.10: SoilFluxes post-temperature flux update`
+
+##### Files Touched
+
+- `include/private/SoilFluxesData.h`: New — dual-level (column+patch) data struct
+- `include/private/SoilFluxesImpl.h`: New — multi-pass SoilFluxes kernel
+- `tests/validation/test_soilflx_val.cpp`: New — validation test
+- `tests/validation/CMakeLists.txt`: +test_soilflx_val
+
+##### Complexity Assessment
+
+| Aspect | Rating | Notes |
+|--------|--------|-------|
+| Algorithm complexity | Low | No iterative solve, no matrix — just arithmetic corrections |
+| Lines of code | ~250-300 | Single function with 4 passes |
+| New concepts | Medium | First patch-level kernel, first p2c aggregation, first multi-pass with cross-level reduction |
+| Validation complexity | Medium | Many output fields (~35 patch + 1 column), read-modify-write semantics |
+| Risk | Low | Straightforward arithmetic; no numerical instability concerns |
+
+**Estimated effort:** 1 session (data struct + kernel + test + validation)
 
 ### Phase 4: Fortran Coupling into E3SM/ELM
 
