@@ -1,8 +1,10 @@
 # Data-driven validation tests for ELMxx
 # These require elm_diagnostics.bin from a 2x1_brazil case run.
+# Lake tests require a separate binary from a brazil_with_lakes case.
 #
 # Usage:
 #   cmake .. -DELMXX_DIAG_BINARY_PATH=/path/to/elm_diagnostics.bin
+#            -DELMXX_LAKE_DIAG_BINARY_PATH=/path/to/lake/elm_diagnostics.bin
 #
 # Tests skip gracefully (GTEST_SKIP) if the binary path is empty or
 # the file does not exist.
@@ -10,10 +12,17 @@
 set(ELMXX_DIAG_BINARY_PATH "" CACHE FILEPATH
     "Path to elm_diagnostics.bin for data-driven validation tests")
 
+set(ELMXX_LAKE_DIAG_BINARY_PATH "" CACHE FILEPATH
+    "Path to elm_diagnostics.bin with lake columns for lake validation tests")
+
 if(ELMXX_DIAG_BINARY_PATH)
     message(STATUS "Validation tests enabled: ${ELMXX_DIAG_BINARY_PATH}")
 else()
     message(STATUS "Validation tests enabled with empty path (tests will skip at runtime)")
+endif()
+
+if(ELMXX_LAKE_DIAG_BINARY_PATH)
+    message(STATUS "Lake validation tests enabled: ${ELMXX_LAKE_DIAG_BINARY_PATH}")
 endif()
 
 # Include paths
@@ -43,6 +52,27 @@ foreach(test ${VAL_TESTS})
         )
         target_compile_definitions(${test} PRIVATE
             "ELMXX_DIAG_BINARY_PATH=\"${ELMXX_DIAG_BINARY_PATH}\""
+        )
+        add_test(NAME ${test} COMMAND ${test})
+    endif()
+endforeach()
+
+# ── Lake validation test (uses a separate binary with lake columns) ──
+set(LAKE_VAL_TESTS
+    test_lakeflux_val
+)
+
+foreach(test ${LAKE_VAL_TESTS})
+    if(EXISTS "${CMAKE_CURRENT_SOURCE_DIR}/${test}.cpp")
+        add_executable(${test} ${test}.cpp)
+        target_link_libraries(${test} PRIVATE elmxx kokkoscore gtest)
+        target_include_directories(${test} PRIVATE
+            ${CMAKE_SOURCE_DIR}/include
+            ${CMAKE_SOURCE_DIR}/include/private
+            ${CMAKE_CURRENT_SOURCE_DIR}
+        )
+        target_compile_definitions(${test} PRIVATE
+            "ELMXX_LAKE_DIAG_BINARY_PATH=\"${ELMXX_LAKE_DIAG_BINARY_PATH}\""
         )
         add_test(NAME ${test} COMMAND ${test})
     endif()

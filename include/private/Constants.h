@@ -69,6 +69,7 @@ constexpr int NLEVSNO  = 5;    // Maximum snow layers
 constexpr int NLEVSOI  = 10;   // Number of hydrologically active soil layers
 constexpr int NLEVGRND = 15;   // Total soil + bedrock layers
 constexpr int NLEVTOT  = NLEVSNO + NLEVGRND; // Combined snow + soil layers (20)
+constexpr int NLEVLAK  = 10;   // Number of lake layers
 constexpr int NLEVURB  = 5;    // Urban building/road layers
 constexpr int NUMPFT   = 16;   // Number of PFT types (0..16 = 17 values)
 
