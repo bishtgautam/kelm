@@ -1807,7 +1807,7 @@ stage-by-stage validation.
 - Road imperv: can have snow, **no SSW**
 - Road perv: can have snow, **no SSW**
 
-**Subtask 1 — SoilTemperatureData struct** (`SoilTemperatureData.h`)
+**Subtask 1 — SoilTemperatureData struct** (`SoilTemperatureData.h`) ✅ DONE
 
 Column-level Kokkos views for the temperature solve. Uses the standard 21-layer
 absolute indexing where snow=0..4, SSW=5, soil=6..20. Contains all inputs needed
@@ -1863,7 +1863,7 @@ struct SoilTemperatureData {
 };
 ```
 
-**Subtask 2 — Thermal properties** (inside `SoilTemperatureImpl.h`)
+**Subtask 2 — Thermal properties** (inside `SoilTemperatureImpl.h`) ✅ DONE ✅ DONE
 
 Per-column kernel function computing layer `thk[j]`, interface `tk[j]`,
 and heat capacity `cv[j]` for all active layers:
@@ -1878,7 +1878,7 @@ and heat capacity `cv[j]` for all active layers:
 - **Interface conductivity**: harmonic mean between adjacent layers
 - **SSW conductivity** (`tk_h2osfc`): harmonic mean of TKWAT and top soil thk
 
-**Subtask 3 — Heat diffusion & ground heat flux** (inside `SoilTemperatureImpl.h`)
+**Subtask 3 — Heat diffusion & ground heat flux** (inside `SoilTemperatureImpl.h`) ✅ DONE ✅ DONE
 
 Non-urban: standard `fn[j] = tk[j]·(T[j+1]-T[j])/(z[j+1]-z[j])` with CAPR
 correction on top-layer `fact`. Bottom flux = `eflx_bot`.
@@ -1891,7 +1891,7 @@ Urban road: same as natural (CAPR + full nlevgrnd).
 Surface BC (`hs_soil`, `hs_top_snow`, `hs_h2osfc`, `dhsdT`) are pre-computed
 and passed as input to the kernel.
 
-**Subtask 4 — Pentadiagonal matrix assembly + RHS**
+**Subtask 4 — Pentadiagonal matrix assembly + RHS** ✅ DONE ✅ DONE
 
 Builds the 5-band matrix and RHS for the combined snow+SSW+soil system:
 
@@ -1907,14 +1907,14 @@ soil interior, soil bottom) follow ELMpy `soil_temperature_matrix.py` exactly.
 Urban nonroad: additional diagonal correction at bottom layer for building BC:
 `bmatrix[diag, jbot] += (1-CNFAC)·fact·tk/dzp`
 
-**Subtask 5 — Pentadiagonal solver**
+**Subtask 5 — Pentadiagonal solver** ✅ DONE ✅ DONE
 
 Dense matrix assembly + `numpy.linalg.solve` equivalent using Gaussian
 elimination on stack arrays. For each column: extract the active sub-system
 (jtop..jbot), build dense matrix from 5 bands, solve via LU decomposition.
 All stack-allocated, GPU-safe via KOKKOS_INLINE_FUNCTION.
 
-**Subtask 6 — Phase change** (`PhaseChangeBeta`)
+**Subtask 6 — Phase change** (`PhaseChangeBeta`) ✅ DONE ✅ DONE
 
 After the linear solve updates temperatures, apply freeze/thaw corrections:
 
@@ -1931,14 +1931,14 @@ After the linear solve updates temperatures, apply freeze/thaw corrections:
 - **Urban road_imperv**: all nlevgrnd layers; no supercooled water.
 - **Urban road_perv**: all nlevgrnd layers; supercooled water (same as natural).
 
-**Subtask 7 — Post-solve: building heat & ground temperature**
+**Subtask 7 — Post-solve: ground temperature** ✅ DONE (urban building heat deferred)
 
 ```
 eflx_building_heat = CNFAC·fn_pre + (1-CNFAC)·tk·(T_bldg - T_new)/dzp
 t_grnd = frac_sno·T_snow_top + (1-frac_sno-frac_h2osfc)·T_soil_top + frac_h2osfc·T_h2osfc
 ```
 
-**Subtask 8 — Data-driven validation test** (`test_soiltemp_val.cpp`)
+**Subtask 8 — Data-driven validation test** (`test_soiltemp_val.cpp`) ✅ DONE
 
 Uses `2x1_brazil` binary (natural columns at ELMXX_DIAG_BINARY_PATH):
 
@@ -1947,7 +1947,7 @@ End-to-end validation per timestep (10, 50, 100, 200):
 - Run `SoilTemperatureNonUrban` kernel
 - Compare `t_soisno`, `h2osoi_liq`, `h2osoi_ice`, `xmf` vs `soiltemp_out:*`
 
-**Subtask 9 — Build, test, commit**
+**Subtask 9 — Build, test, commit** ✅ DONE (21/21 tests pass, non-urban complete)
 
 **Files touched:**
 - `include/private/SoilTemperatureData.h`: New — column-level Kokkos views

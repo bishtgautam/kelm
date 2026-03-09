@@ -39,6 +39,7 @@ set(VAL_TESTS
     test_canflx_val
     test_urbanrad_val
     test_urbanflux_val
+    test_soiltemp_val
 )
 
 foreach(test ${VAL_TESTS})
