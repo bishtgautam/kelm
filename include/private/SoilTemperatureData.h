@@ -77,6 +77,12 @@ struct SoilTemperatureData {
   SOILTEMP_DECLARE_DEVICE_VIEW(int, *, col_itype);        // column type code
   SOILTEMP_DECLARE_DEVICE_VIEW(int, *, col_is_soil);      // bool
   SOILTEMP_DECLARE_DEVICE_VIEW(int, *, col_is_crop);      // bool
+  SOILTEMP_DECLARE_DEVICE_VIEW(int, *, lun_itype);        // landunit type
+
+  // ── Urban parameters ────────────────────────────────────────────
+  SOILTEMP_DECLARE_DEVICE_VIEW(double, *, t_building);           // building internal temp [K]
+  SOILTEMP_DECLARE_DEVICE_VIEW(double, **, thk_urban);           // (ncol, NLEVURB) prescribed within-layer conductivity
+  SOILTEMP_DECLARE_DEVICE_VIEW(double, **, cv_urban);            // (ncol, NLEVURB) prescribed heat capacity [J/m²]
 
   // ── Outputs: (ncol, NLEVTOT_P1) ────────────────────────────────
   SOILTEMP_DECLARE_DEVICE_VIEW(double, **, t_soisno_out);     // updated T [K]
@@ -85,6 +91,7 @@ struct SoilTemperatureData {
   SOILTEMP_DECLARE_DEVICE_VIEW(double, **, h2osoi_ice_out);   // updated ice [kg/m²]
   SOILTEMP_DECLARE_DEVICE_VIEW(double, *, xmf);               // phase-change heat [W/m²]
   SOILTEMP_DECLARE_DEVICE_VIEW(double, *, t_grnd_out);        // updated ground T [K]
+  SOILTEMP_DECLARE_DEVICE_VIEW(double, *, eflx_building_heat); // urban nonroad building flux [W/m²]
 
   // ── Diagnostic intermediate: (ncol, NLEVTOT_P1) ────────────────
   SOILTEMP_DECLARE_DEVICE_VIEW(double, **, fact_out);   // dtime/cv factor
@@ -142,6 +149,12 @@ struct SoilTemperatureData {
     SOILTEMP_ALLOCATE_DEVICE_VIEW(int, *, col_itype, nc);
     SOILTEMP_ALLOCATE_DEVICE_VIEW(int, *, col_is_soil, nc);
     SOILTEMP_ALLOCATE_DEVICE_VIEW(int, *, col_is_crop, nc);
+    SOILTEMP_ALLOCATE_DEVICE_VIEW(int, *, lun_itype, nc);
+
+    // Urban parameters
+    SOILTEMP_ALLOCATE_DEVICE_VIEW(double, *, t_building, nc);
+    SOILTEMP_ALLOCATE_DEVICE_VIEW(double, **, thk_urban, nc, NLEVURB);
+    SOILTEMP_ALLOCATE_DEVICE_VIEW(double, **, cv_urban, nc, NLEVURB);
 
     // Outputs
     SOILTEMP_ALLOCATE_DEVICE_VIEW(double, **, t_soisno_out, nc, N);
@@ -150,6 +163,7 @@ struct SoilTemperatureData {
     SOILTEMP_ALLOCATE_DEVICE_VIEW(double, **, h2osoi_ice_out, nc, N);
     SOILTEMP_ALLOCATE_DEVICE_VIEW(double, *, xmf, nc);
     SOILTEMP_ALLOCATE_DEVICE_VIEW(double, *, t_grnd_out, nc);
+    SOILTEMP_ALLOCATE_DEVICE_VIEW(double, *, eflx_building_heat, nc);
 
     // Diagnostics
     SOILTEMP_ALLOCATE_DEVICE_VIEW(double, **, fact_out, nc, N);

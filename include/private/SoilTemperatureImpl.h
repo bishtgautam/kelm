@@ -230,12 +230,13 @@ void HeatDiffusionFluxAndFactor(
 
 /// band[0]=sub2, band[1]=sub1, band[2]=diag, band[3]=super1, band[4]=super2
 KOKKOS_INLINE_FUNCTION
-void AssemblePentadiagonalMatrix(
+void AssemblePentadiagonalMatrixEx(
     int c,
     const SoilTemperatureData &d,
     const double *tk,
     const double *fact,
     double tk_h2osfc,
+    int nlevbed_c,
     double bmatrix[5][SoilTempCon::N21])
 {
   using namespace SoilTempCon;
@@ -243,7 +244,6 @@ void AssemblePentadiagonalMatrix(
   const double dhsdT_c = d.dhsdT(c);
   const double frac_sno = d.frac_sno_eff(c);
   const double frac_h2o = d.frac_h2osfc(c);
-  const int nlevbed_c = d.nlevbed(c);
 
   // Initialize to zero
   for (int b = 0; b < 5; ++b)
@@ -334,18 +334,32 @@ void AssemblePentadiagonalMatrix(
   }
 }
 
+/// Convenience wrapper: reads nlevbed from the data struct.
+KOKKOS_INLINE_FUNCTION
+void AssemblePentadiagonalMatrix(
+    int c,
+    const SoilTemperatureData &d,
+    const double *tk,
+    const double *fact,
+    double tk_h2osfc,
+    double bmatrix[5][SoilTempCon::N21])
+{
+  AssemblePentadiagonalMatrixEx(c, d, tk, fact, tk_h2osfc, d.nlevbed(c), bmatrix);
+}
+
 // ═══════════════════════════════════════════════════════════════════════
 // 4. AssembleRHSVector — RHS for one column
 // ═══════════════════════════════════════════════════════════════════════
 
 KOKKOS_INLINE_FUNCTION
-void AssembleRHSVector(
+void AssembleRHSVectorEx(
     int c,
     const SoilTemperatureData &d,
     const double *fn,
     const double *fact,
     double fn_h2osfc,
     double c_h2osfc,
+    int nlevbed_c,
     double rvector[SoilTempCon::N21])
 {
   using namespace SoilTempCon;
@@ -356,7 +370,6 @@ void AssembleRHSVector(
   const double dhsdT_c = d.dhsdT(c);
   const double frac_sno = d.frac_sno_eff(c);
   const double frac_h2o = d.frac_h2osfc(c);
-  const int nlevbed_c = d.nlevbed(c);
   const double dt = d.dtime;
 
   for (int j = 0; j < N21; ++j) rvector[j] = 0.0;
@@ -424,6 +437,20 @@ void AssembleRHSVector(
       rvector[j] = t_j - CNFAC * fact[j] * fn_above + fact[j] * fn[j];
     }
   }
+}
+
+/// Convenience wrapper: reads nlevbed from the data struct.
+KOKKOS_INLINE_FUNCTION
+void AssembleRHSVector(
+    int c,
+    const SoilTemperatureData &d,
+    const double *fn,
+    const double *fact,
+    double fn_h2osfc,
+    double c_h2osfc,
+    double rvector[SoilTempCon::N21])
+{
+  AssembleRHSVectorEx(c, d, fn, fact, fn_h2osfc, c_h2osfc, d.nlevbed(c), rvector);
 }
 
 // ═══════════════════════════════════════════════════════════════════════
@@ -506,14 +533,15 @@ void SolvePentadiagonal(
 // ═══════════════════════════════════════════════════════════════════════
 
 KOKKOS_INLINE_FUNCTION
-void PhaseChangeBeta(
+void PhaseChangeBetaEx(
     int c,
     const SoilTemperatureData &d,
     const double *fact,
     double *t,           // [N21] temperature (modified in-place)
     double *liq,         // [N21] liquid (modified)
     double *ice,         // [N21] ice (modified)
-    double &xmf_out)     // accumulated phase-change heat [W/m²]
+    double &xmf_out,     // accumulated phase-change heat [W/m²]
+    int nlevsoil_eff)    // number of soil layers to process
 {
   using namespace SoilTempCon;
   const int snl_val = d.snl(c);
@@ -699,9 +727,23 @@ void PhaseChangeBeta(
   }
 
   // Process soil layers
-  for (int js = 0; js < NLEVGRND; ++js) {
+  for (int js = 0; js < nlevsoil_eff; ++js) {
     process_layer(FIRST_SOIL + js, /*is_snow=*/false);
   }
+}
+
+/// Convenience wrapper: processes all NLEVGRND soil layers.
+KOKKOS_INLINE_FUNCTION
+void PhaseChangeBeta(
+    int c,
+    const SoilTemperatureData &d,
+    const double *fact,
+    double *t,
+    double *liq,
+    double *ice,
+    double &xmf_out)
+{
+  PhaseChangeBetaEx(c, d, fact, t, liq, ice, xmf_out, NLEVGRND);
 }
 
 // ═══════════════════════════════════════════════════════════════════════
@@ -776,6 +818,342 @@ void SoilTemperatureNonUrban(int c, const SoilTemperatureData &d)
   PhaseChangeBeta(c, d, fact, t_new, liq_new, ice_new, xmf_val);
 
   // ── Step 8: Ground temperature ──────────────────────────────────
+  const double frac_sno = d.frac_sno_eff(c);
+  const double frac_h2o = d.frac_h2osfc(c);
+  double t_grnd;
+  if (snl_val < 0) {
+    const int j_snow_top = NLEVSNO + snl_val;
+    t_grnd = frac_sno * t_new[j_snow_top]
+           + (1.0 - frac_sno - frac_h2o) * t_new[FIRST_SOIL]
+           + frac_h2o * t_h2osfc_new;
+  } else {
+    t_grnd = (1.0 - frac_h2o) * t_new[FIRST_SOIL]
+           + frac_h2o * t_h2osfc_new;
+  }
+
+  // ── Write outputs ───────────────────────────────────────────────
+  for (int j = 0; j < N21; ++j) {
+    d.t_soisno_out(c, j) = t_new[j];
+    d.h2osoi_liq_out(c, j) = liq_new[j];
+    d.h2osoi_ice_out(c, j) = ice_new[j];
+  }
+  d.t_h2osfc_out(c) = t_h2osfc_new;
+  d.xmf(c) = xmf_val;
+  d.t_grnd_out(c) = t_grnd;
+}
+
+// ═══════════════════════════════════════════════════════════════════════
+// 8. SoilThermalPropertiesUrban — tk, cv for urban columns
+// ═══════════════════════════════════════════════════════════════════════
+//
+// Uses prescribed thk_urban/cv_urban for the first NLEVURB soil layers.
+// For road columns (NLEVURB..NLEVGRND-1), computes standard Johansen/cv.
+// For nonroad columns, layers > NLEVURB have thk=0, cv=0 (system truncated).
+// At the nonroad bottom layer, interface tk = thk (building boundary).
+
+KOKKOS_INLINE_FUNCTION
+void SoilThermalPropertiesUrban(
+    int c,
+    const SoilTemperatureData &d,
+    double *tk,          // [N21] output: interface conductivity
+    double *cv,          // [N21] output: heat capacity
+    double &tk_h2osfc)   // output: standing-water conductivity
+{
+  using namespace SoilTempCon;
+  const int snl_val = d.snl(c);
+  const int col_type = d.col_itype(c);
+  const bool is_nonroad = (col_type == ICOL_ROOF ||
+                           col_type == ICOL_SUNWALL ||
+                           col_type == ICOL_SHADEWALL);
+
+  double thk[N21];
+  for (int i = 0; i < N21; ++i) { thk[i] = 0.0; tk[i] = 0.0; cv[i] = 0.0; }
+  tk_h2osfc = 0.0;
+
+  // ── First NLEVURB soil layers: prescribed ───────────────────────
+  for (int js = 0; js < NLEVURB; ++js) {
+    const int j = FIRST_SOIL + js;
+    thk[j] = d.thk_urban(c, js);
+    cv[j]  = d.cv_urban(c, js);
+  }
+
+  // ── Remaining soil layers (road columns only): standard Johansen ──
+  if (!is_nonroad) {
+    for (int js = NLEVURB; js < NLEVGRND; ++js) {
+      const int j = FIRST_SOIL + js;
+      const double liq_j = d.h2osoi_liq(c, j);
+      const double ice_j = d.h2osoi_ice(c, j);
+      const double dz_j  = d.dz(c, j);
+      const double t_j   = d.t_soisno(c, j);
+      const double ws    = d.watsat(c, js);
+
+      if (js + 1 > d.nlevbed(c)) {
+        thk[j] = THK_BEDROCK;
+      } else {
+        const double satw_raw = (liq_j / DENH2O + ice_j / DENICE)
+                              / Kokkos::fmax(dz_j * ws, 1.0e-30);
+        const double satw = Kokkos::fmin(1.0, satw_raw);
+        if (satw > 1.0e-6) {
+          double dke;
+          if (t_j >= TFRZ) {
+            dke = Kokkos::fmax(0.0, Kokkos::log10(Kokkos::fmax(satw, 1.0e-30)) + 1.0);
+          } else {
+            dke = satw;
+          }
+          const double vol_liq = liq_j / (DENH2O * dz_j);
+          const double vol_ice = ice_j / (DENICE * dz_j);
+          const double vol_w   = vol_liq + vol_ice;
+          const double fl = (vol_w > 1.0e-30) ? (vol_liq / vol_w) : 0.0;
+          const double dksat = d.tkmg(c, js)
+                             * Kokkos::pow(TKWAT, fl * ws)
+                             * Kokkos::pow(TKICE, (1.0 - fl) * ws);
+          thk[j] = dke * dksat + (1.0 - dke) * d.tkdry(c, js);
+        } else {
+          thk[j] = d.tkdry(c, js);
+        }
+      }
+
+      // Heat capacity (de Vries 1963)
+      cv[j] = d.csol(c, js) * (1.0 - ws) * dz_j
+            + ice_j * CPICE + liq_j * CPLIQ;
+    }
+  }
+
+  // ── Snow layers: Jordan (1991) ──────────────────────────────────
+  if (snl_val < 0) {
+    const int j_start = NLEVSNO + snl_val;
+    const double frac = Kokkos::fmax(d.frac_sno_eff(c), 1.0e-10);
+    for (int j = j_start; j < NLEVSNO; ++j) {
+      const double safe_dz = Kokkos::fmax(d.dz(c, j), 1.0e-10);
+      const double bw = (d.h2osoi_ice(c, j) + d.h2osoi_liq(c, j))
+                       / (frac * safe_dz);
+      thk[j] = TKAIR + (7.75e-5 * bw + 1.105e-6 * bw * bw) * (TKICE - TKAIR);
+      cv[j] = (CPLIQ * d.h2osoi_liq(c, j) + CPICE * d.h2osoi_ice(c, j)) / frac;
+      cv[j] = Kokkos::fmax(cv[j], THIN_SFCLAYER);
+    }
+  }
+
+  // ── Interface thermal conductivity ──────────────────────────────
+  {
+    const int j_start = (snl_val < 0) ? (NLEVSNO + snl_val) : FIRST_SOIL;
+    const int j_end = is_nonroad
+                    ? (FIRST_SOIL + NLEVURB - 1)
+                    : (FIRST_SOIL + NLEVGRND - 1);
+
+    for (int j = j_start; j <= j_end; ++j) {
+      if (j < j_end) {
+        const int jn = j + 1;
+        const double dz_span = d.z(c, jn) - d.z(c, j);
+        if (dz_span > 1.0e-10) {
+          const double dz_lower = d.zi(c, j + 1) - d.z(c, j);
+          const double dz_upper = d.z(c, jn) - d.zi(c, j + 1);
+          const double denom = thk[j] * dz_upper + thk[jn] * dz_lower;
+          if (denom > 1.0e-30) {
+            tk[j] = thk[j] * thk[jn] * dz_span / denom;
+          } else {
+            tk[j] = 0.5 * (thk[j] + thk[jn]);
+          }
+        } else {
+          tk[j] = 0.5 * (thk[j] + thk[jn]);
+        }
+      } else {
+        // Bottom layer
+        if (is_nonroad) {
+          // Building boundary: tk = thk (prescribed)
+          tk[j] = thk[j];
+        } else {
+          // Insulated boundary
+          tk[j] = 0.0;
+        }
+      }
+    }
+  }
+
+  // ── Standing surface water conductivity ─────────────────────────
+  // (Urban has frac_h2osfc=0, computed for robustness)
+  {
+    const double zh2osfc = 1.0e-3 * (0.5 * d.h2osfc(c));
+    const double z_top = d.z(c, FIRST_SOIL);
+    const double thk_top = thk[FIRST_SOIL];
+    const double denom = TKWAT * z_top + thk_top * zh2osfc;
+    if (denom > 1.0e-30) {
+      tk_h2osfc = TKWAT * thk_top * (z_top + zh2osfc) / denom;
+    } else {
+      tk_h2osfc = TKWAT;
+    }
+  }
+}
+
+// ═══════════════════════════════════════════════════════════════════════
+// 9. HeatDiffusionFluxAndFactorUrbanNonroad — no CAPR, building BC
+// ═══════════════════════════════════════════════════════════════════════
+//
+// For nonroad urban columns (roof, sunwall, shadewall):
+//   - No CAPR adjustment on the top-layer fact
+//   - Bottom flux at NLEVURB uses building temperature BC
+
+KOKKOS_INLINE_FUNCTION
+void HeatDiffusionFluxAndFactorUrbanNonroad(
+    int c,
+    const SoilTemperatureData &d,
+    const double *tk,
+    const double *cv,
+    double *fn,
+    double *fact)
+{
+  using namespace SoilTempCon;
+  const int snl_val = d.snl(c);
+  const double dt = d.dtime;
+
+  const int j_top = (snl_val < 0) ? (NLEVSNO + snl_val) : FIRST_SOIL;
+  const int j_bot = FIRST_SOIL + NLEVURB - 1; // bottom urban layer
+
+  for (int j = 0; j < N21; ++j) { fn[j] = 0.0; fact[j] = 0.0; }
+
+  // fact = dtime/cv for all active layers (NO CAPR correction)
+  for (int j = j_top; j <= j_bot; ++j) {
+    fact[j] = dt / Kokkos::fmax(cv[j], 1.0e-30);
+  }
+
+  // fn: standard temperature-gradient flux for non-bottom layers
+  for (int j = j_top; j < j_bot; ++j) {
+    const double dz_iface = d.z(c, j + 1) - d.z(c, j);
+    if (dz_iface > 1.0e-10) {
+      fn[j] = tk[j] * (d.t_soisno(c, j + 1) - d.t_soisno(c, j)) / dz_iface;
+    }
+  }
+
+  // Bottom: building-temperature BC
+  // fn = tk * (T_building - CNFAC * T_bottom) / dzp
+  {
+    const double dzp = d.zi(c, j_bot + 1) - d.z(c, j_bot);
+    if (dzp > 1.0e-10) {
+      fn[j_bot] = tk[j_bot]
+                * (d.t_building(c) - CNFAC * d.t_soisno(c, j_bot))
+                / dzp;
+    } else {
+      fn[j_bot] = tk[j_bot]
+                * (d.t_building(c) - CNFAC * d.t_soisno(c, j_bot));
+    }
+  }
+}
+
+// ═══════════════════════════════════════════════════════════════════════
+// 10. SoilTemperatureUrban — main orchestrator for one urban column
+// ═══════════════════════════════════════════════════════════════════════
+//
+// Handles all 5 urban column types:
+//   - Nonroad (roof/sunwall/shadewall): NLEVURB layers, building BC,
+//     no CAPR, prescribed thk/cv, building-heat output.
+//   - Road (imperv/perv): full nlevgrnd, same as natural except
+//     hs/dhsdT are pre-computed with urban ground-heat-flux overrides.
+
+KOKKOS_INLINE_FUNCTION
+void SoilTemperatureUrban(int c, const SoilTemperatureData &d)
+{
+  using namespace SoilTempCon;
+  const int snl_val = d.snl(c);
+  const int col_type = d.col_itype(c);
+  const bool is_nonroad = (col_type == ICOL_ROOF ||
+                           col_type == ICOL_SUNWALL ||
+                           col_type == ICOL_SHADEWALL);
+
+  // Effective nlevbed: NLEVURB for nonroad, d.nlevbed(c) for road
+  const int nlevbed_eff = is_nonroad ? NLEVURB : d.nlevbed(c);
+
+  // ── Step 1: Thermal properties (with urban overrides) ───────────
+  double tk[N21], cv[N21];
+  double tk_h2osfc;
+  SoilThermalPropertiesUrban(c, d, tk, cv, tk_h2osfc);
+
+  // ── Step 2: Heat diffusion ──────────────────────────────────────
+  double fn[N21], fact[N21];
+  if (is_nonroad) {
+    HeatDiffusionFluxAndFactorUrbanNonroad(c, d, tk, cv, fn, fact);
+  } else {
+    // Road columns: standard heat diffusion (WITH CAPR)
+    HeatDiffusionFluxAndFactor(c, d, tk, cv, fn, fact);
+  }
+
+  // Store diagnostics
+  for (int j = 0; j < N21; ++j) {
+    d.fact_out(c, j) = fact[j];
+    d.fn_out(c, j)   = fn[j];
+  }
+
+  // ── Step 3: h2osfc flux (urban has frac_h2osfc=0, but handle) ──
+  double fn_h2osfc = 0.0;
+  double c_h2osfc  = 0.0;
+  if (d.frac_h2osfc(c) > 0.0) {
+    fn_h2osfc = tk_h2osfc
+              * (d.t_h2osfc(c) - d.t_soisno(c, FIRST_SOIL));
+    c_h2osfc = 4.188e6 * d.dz_h2osfc(c);
+  }
+
+  // ── Step 4: Matrix assembly ─────────────────────────────────────
+  double bmatrix[5][N21];
+  AssemblePentadiagonalMatrixEx(c, d, tk, fact, tk_h2osfc, nlevbed_eff, bmatrix);
+
+  // Building BC correction for nonroad: implicit coupling to T_building
+  //   bmatrix[diag, jbot] += (1-CNFAC) * fact * tk / dzp
+  if (is_nonroad) {
+    const int jbot = FIRST_SOIL + NLEVURB - 1;
+    const double dzp = d.zi(c, jbot + 1) - d.z(c, jbot);
+    if (dzp > 1.0e-10) {
+      bmatrix[2][jbot] += (1.0 - CNFAC) * fact[jbot] * tk[jbot] / dzp;
+    }
+  }
+
+  // ── Step 5: RHS assembly ────────────────────────────────────────
+  double rvector[N21];
+  AssembleRHSVectorEx(c, d, fn, fact, fn_h2osfc, c_h2osfc, nlevbed_eff, rvector);
+
+  // ── Step 6: Solve ───────────────────────────────────────────────
+  const int jtop = (snl_val < 0) ? (NLEVSNO + snl_val) : FIRST_SOIL;
+  const int jbot = FIRST_SOIL + nlevbed_eff - 1;
+
+  double t_new[N21];
+  for (int j = 0; j < N21; ++j) t_new[j] = d.t_soisno(c, j);
+  SolvePentadiagonal(jtop, jbot, bmatrix, rvector, t_new);
+
+  // SSW temperature
+  double t_h2osfc_new;
+  if (d.frac_h2osfc(c) > 0.0) {
+    t_h2osfc_new = t_new[J_SSW];
+  } else {
+    t_h2osfc_new = t_new[FIRST_SOIL];
+  }
+
+  // ── Step 7: Phase change (urban-aware layer limits) ─────────────
+  double liq_new[N21], ice_new[N21];
+  for (int j = 0; j < N21; ++j) {
+    liq_new[j] = d.h2osoi_liq(c, j);
+    ice_new[j] = d.h2osoi_ice(c, j);
+  }
+
+  // Nonroad: only NLEVURB soil layers; Road: all NLEVGRND
+  const int nlevsoil_pc = is_nonroad ? NLEVURB : NLEVGRND;
+  double xmf_val;
+  PhaseChangeBetaEx(c, d, fact, t_new, liq_new, ice_new, xmf_val, nlevsoil_pc);
+
+  // ── Step 8: Post-solve ──────────────────────────────────────────
+  // eflx_building_heat for nonroad
+  if (is_nonroad) {
+    const int jbot_urb = FIRST_SOIL + NLEVURB - 1;
+    const double dzp = d.zi(c, jbot_urb + 1) - d.z(c, jbot_urb);
+    if (dzp > 1.0e-10) {
+      const double fn_pre = fn[jbot_urb]; // pre-solve flux
+      const double fn_post = tk[jbot_urb]
+                           * (d.t_building(c) - t_new[jbot_urb]) / dzp;
+      d.eflx_building_heat(c) = CNFAC * fn_pre + (1.0 - CNFAC) * fn_post;
+    } else {
+      d.eflx_building_heat(c) = 0.0;
+    }
+  } else {
+    d.eflx_building_heat(c) = 0.0;
+  }
+
+  // Ground temperature
   const double frac_sno = d.frac_sno_eff(c);
   const double frac_h2o = d.frac_h2osfc(c);
   double t_grnd;

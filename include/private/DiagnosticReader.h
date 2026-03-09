@@ -165,6 +165,27 @@ public:
     return records_[it->second[0]];
   }
 
+  /// Get the Nth record matching (timestep, full_label). Throws if not found.
+  const DiagRecord &get_nth(int timestep, const std::string &full_label,
+                            int occurrence) const {
+    auto it = index_.find({timestep, full_label});
+    if (it == index_.end() ||
+        static_cast<int>(it->second.size()) <= occurrence) {
+      throw std::runtime_error(
+          "DiagnosticReader::get_nth: not found (" +
+          std::to_string(timestep) + ", " + full_label + ", occ=" +
+          std::to_string(occurrence) + ")");
+    }
+    return records_[it->second[occurrence]];
+  }
+
+  /// Count occurrences of a label at a given timestep.
+  int count(int timestep, const std::string &full_label) const {
+    auto it = index_.find({timestep, full_label});
+    if (it == index_.end()) return 0;
+    return static_cast<int>(it->second.size());
+  }
+
   /// Get all input variables for a routine at a given timestep.
   /// Returns map: varname → DiagRecord (first occurrence per varname).
   std::map<std::string, const DiagRecord *>
