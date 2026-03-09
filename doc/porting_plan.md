@@ -536,8 +536,8 @@ Port remaining modules one at a time in ELM driver call order:
 | 5 | CanopyFluxes | N-R leaf temperature + photosynthesis coupling | ✅ |
 | 6 | UrbanFluxes | Canyon turbulent exchange (absorbs URBANxx) | ✅ |
 | 7 | LakeFluxes | Lake surface energy balance + dynamic roughness | ✅ |
-| 8 | LakeTemperature | Lake column heat diffusion | Planned |
-| 9 | SoilTemperature | **Pentadiagonal heat diffusion** (natural + SSW + snow) | Planned |
+| 8 | LakeTemperature | Lake column heat diffusion | ✅ |
+| 9 | SoilTemperature | **Pentadiagonal heat diffusion** (natural + urban + SSW + snow) | ✅ |
 | 10 | SoilFluxes | Post-solve flux update | |
 | 11 | Hydrology | Richards equation, drainage, runoff | |
 | 12 | LakeHydrology | Lake water balance | |
