@@ -14,12 +14,28 @@
 ///   5. CanopyTemperature (cantemp)
 ///   6. BareGroundFluxes  (bgflux)
 ///   7. CanopyFluxes      (canflx)
+///   9. SoilTemperature   (soiltemp)     — Data struct, per-column
+///  10. SoilFluxes        (soilflx)      — Data struct, full domain
+///  11. SurfRunInfil + RootWaterUpdate   — Data struct, full domain
+///  12. HydrologyDrainage (hydrodrain)   — Data struct, full domain
 ///
-/// Revision: Phase 3+ integration driver.
+/// Revision: Phase 3+ integration driver with Steps 9-12.
 
 #include "DiagnosticReader.h"
 #include "ELMxx.h"
 #include "ValidationFixture.h"
+
+// Steps 9-12: use Data structs directly (no C-API)
+#include "private/SoilTemperatureData.h"
+#include "private/SoilTemperatureImpl.h"
+#include "private/SoilFluxesData.h"
+#include "private/SoilFluxesImpl.h"
+#include "private/SurfRunInfilData.h"
+#include "private/SurfRunInfilImpl.h"
+#include "private/RootWaterUpdateData.h"
+#include "private/RootWaterUpdateImpl.h"
+#include "private/HydrologyDrainageData.h"
+#include "private/HydrologyDrainageImpl.h"
 
 #include <Kokkos_Core.hpp>
 #include <gtest/gtest.h>
@@ -32,6 +48,92 @@
 #include <vector>
 
 using namespace elmxx;
+using namespace ELMXX;
+
+// ═══════════════════════════════════════════════════════════════════════
+// Kokkos view helpers for Steps 9-12 (direct Data struct kernels)
+// ═══════════════════════════════════════════════════════════════════════
+
+namespace kv {
+
+template <typename V>
+void set(V view, int i, typename V::value_type val) {
+  auto h = Kokkos::create_mirror_view(view);
+  Kokkos::deep_copy(h, view);
+  h(i) = val;
+  Kokkos::deep_copy(view, h);
+}
+
+template <typename V>
+typename V::value_type get(V view, int i) {
+  auto h = Kokkos::create_mirror_view(view);
+  Kokkos::deep_copy(h, view);
+  return h(i);
+}
+
+template <typename V>
+void set_row(V view, int row, const double *src, int ncols) {
+  auto h = Kokkos::create_mirror_view(view);
+  Kokkos::deep_copy(h, view);
+  for (int j = 0; j < ncols; ++j) h(row, j) = src[j];
+  Kokkos::deep_copy(view, h);
+}
+
+template <typename V>
+void get_row(V view, int row, double *dst, int ncols) {
+  auto h = Kokkos::create_mirror_view(view);
+  Kokkos::deep_copy(h, view);
+  for (int j = 0; j < ncols; ++j) dst[j] = h(row, j);
+}
+
+/// 20-element binary → 21-element view (insert SSW at index NLEVSNO).
+template <typename V>
+void set_row_20to21(V view, int row, const double *src20, double ssw_val) {
+  auto h = Kokkos::create_mirror_view(view);
+  Kokkos::deep_copy(h, view);
+  for (int j = 0; j < NLEVSNO; ++j) h(row, j) = src20[j];
+  h(row, NLEVSNO) = ssw_val;
+  for (int j = 0; j < NLEVGRND; ++j)
+    h(row, NLEVSNO + 1 + j) = src20[NLEVSNO + j];
+  Kokkos::deep_copy(view, h);
+}
+
+/// 21-element binary zi → 22-element view (duplicate ground surface for SSW).
+template <typename V>
+void set_zi_21to22(V view, int row, const double *src21) {
+  auto h = Kokkos::create_mirror_view(view);
+  Kokkos::deep_copy(h, view);
+  for (int j = 0; j <= NLEVSNO; ++j) h(row, j) = src21[j];
+  h(row, NLEVSNO + 1) = src21[NLEVSNO];
+  for (int j = NLEVSNO + 1; j < NLEVSNO + 1 + NLEVGRND; ++j)
+    h(row, j + 1) = src21[j];
+  Kokkos::deep_copy(view, h);
+}
+
+template <typename V>
+void bulk(V view, const std::vector<double> &src) {
+  auto h = Kokkos::create_mirror_view(view);
+  for (int i = 0; i < static_cast<int>(src.size()); ++i) h(i) = src[i];
+  Kokkos::deep_copy(view, h);
+}
+
+template <typename V>
+void bulk_int(V view, const std::vector<int32_t> &src) {
+  auto h = Kokkos::create_mirror_view(view);
+  for (int i = 0; i < static_cast<int>(src.size()); ++i) h(i) = src[i];
+  Kokkos::deep_copy(view, h);
+}
+
+template <typename V>
+void bulk_2d(V view, const DiagRecord &rec) {
+  auto h = Kokkos::create_mirror_view(view);
+  for (int i = 0; i < rec.n1; ++i)
+    for (int j = 0; j < rec.n2; ++j)
+      h(i, j) = rec.data2d[i * rec.n2 + j];
+  Kokkos::deep_copy(view, h);
+}
+
+} // namespace kv
 
 // ═══════════════════════════════════════════════════════════════════════
 // Integration test fixture
@@ -789,6 +891,731 @@ protected:
     check_patch_masked("btran", ELMxxGetBtran, RTOL_ITER);
   }
 
+  // ─────────────────────────────────────────────────────────────────
+  // Comparison helper for Steps 9-12 (with atol floor)
+  // ─────────────────────────────────────────────────────────────────
+
+  void expect_near_val(double actual, double expected,
+                       const std::string &name,
+                       double rtol = RTOL_ITER,
+                       double atol_floor = 1.0e-10) {
+    if (std::fabs(expected) >= 1.0e+35) return;
+    if (expected == 0.0 && actual == 0.0) return;
+    if (std::fabs(expected) < atol_floor && std::fabs(actual) < atol_floor)
+      return;
+    double denom = std::max(std::fabs(expected), 1.0e-30);
+    double relerr = std::fabs(actual - expected) / denom;
+    EXPECT_LT(relerr, rtol)
+        << name << ": actual=" << actual << " expected=" << expected
+        << " relerr=" << relerr;
+  }
+
+  // ─────────────────────────────────────────────────────────────────
+  // Step 9: SoilTemperature
+  //   Per-column kernel using SoilTemperatureData struct.
+  //   Loads from soiltemp_in / soiltemp_therm / soiltemp_mid.
+  // ─────────────────────────────────────────────────────────────────
+
+  void run_soiltemp_and_validate(int ts) {
+    auto inputs  = reader().get_inputs("soiltemp", ts);
+    auto outputs = reader().get_outputs("soiltemp", ts);
+
+    for (int ci_idx = 0; ci_idx < numNatCol_; ++ci_idx) {
+      const int ci = natural_col_idx_[ci_idx];
+      SoilTemperatureData d(1, DTIME);
+
+      int n2 = 0;
+
+      // ── 1D inputs from soiltemp_in ──
+      const int snl_val = get_int(inputs, "snl")[ci];
+      kv::set(d.snl, 0, snl_val);
+
+      const double t_h2osfc_val = get_1d(inputs, "t_h2osfc")[ci];
+      kv::set(d.t_h2osfc, 0, t_h2osfc_val);
+
+      const double h2osfc_val = get_1d(inputs, "h2osfc")[ci];
+      kv::set(d.h2osfc, 0, h2osfc_val);
+
+      const double dz_h2osfc_val = h2osfc_val / 1000.0;
+      kv::set(d.dz_h2osfc, 0, dz_h2osfc_val);
+
+      kv::set(d.frac_sno_eff, 0, get_1d(inputs, "frac_sno_eff")[ci]);
+      kv::set(d.frac_h2osfc, 0, get_1d(inputs, "frac_h2osfc")[ci]);
+      kv::set(d.eflx_bot, 0, get_1d(inputs, "eflx_bot")[ci]);
+      kv::set(d.h2osno, 0, 0.0);
+
+      // ── 2D inputs (20 → 21 layer mapping) ──
+      {
+        int n1;
+        auto full = get_2d(inputs, "dz", n1, n2);
+        if (!full.empty())
+          kv::set_row_20to21(d.dz, 0, &full[ci * n2], dz_h2osfc_val);
+      }
+      {
+        int n1;
+        auto full = get_2d(inputs, "z", n1, n2);
+        if (!full.empty())
+          kv::set_row_20to21(d.z, 0, &full[ci * n2], 0.5 * dz_h2osfc_val);
+      }
+      {
+        int n1;
+        auto full = get_2d(inputs, "zi", n1, n2);
+        if (!full.empty())
+          kv::set_zi_21to22(d.zi, 0, &full[ci * n2]);
+      }
+      {
+        int n1;
+        auto full = get_2d(inputs, "t_soisno", n1, n2);
+        if (!full.empty())
+          kv::set_row_20to21(d.t_soisno, 0, &full[ci * n2], t_h2osfc_val);
+      }
+
+      // ── Therm snapshot (20 → 21 mapping) ──
+      {
+        const auto &rec = reader().get(ts, "soiltemp_therm:h2osoi_liq");
+        kv::set_row_20to21(d.h2osoi_liq, 0,
+                           &rec.data2d[ci * rec.n2], h2osfc_val);
+      }
+      {
+        const auto &rec = reader().get(ts, "soiltemp_therm:h2osoi_ice");
+        kv::set_row_20to21(d.h2osoi_ice, 0,
+                           &rec.data2d[ci * rec.n2], 0.0);
+      }
+
+      // ── Soil properties (NLEVGRND) ──
+      auto load_soil = [&](const std::string &label, auto view) {
+        const auto &rec = reader().get(ts, label);
+        kv::set_row(view, 0, &rec.data2d[ci * rec.n2], NLEVGRND);
+      };
+      load_soil("soiltemp_therm:watsat", d.watsat);
+      load_soil("soiltemp_therm:tkmg", d.tkmg);
+      load_soil("soiltemp_therm:tkdry", d.tkdry);
+      load_soil("soiltemp_therm:tksatu", d.tksatu);
+      load_soil("soiltemp_therm:csol", d.csol);
+
+      kv::set(d.nlevbed, 0,
+              reader().get(ts, "soiltemp_therm:nlevbed").idata[ci]);
+
+      // sucsat, bsw: safe defaults for tropical case
+      {
+        double buf[NLEVGRND];
+        for (int j = 0; j < NLEVGRND; ++j) buf[j] = 100.0;
+        kv::set_row(d.sucsat, 0, buf, NLEVGRND);
+        for (int j = 0; j < NLEVGRND; ++j) buf[j] = 5.0;
+        kv::set_row(d.bsw, 0, buf, NLEVGRND);
+      }
+
+      // Column type / flags
+      const int lt = reader().get(ts, "soiltemp_therm:lun_itype").idata[ci];
+      kv::set(d.col_itype, 0, (lt == ISTSOIL) ? 1 : 0);
+      kv::set(d.col_is_soil, 0, (lt == ISTSOIL) ? 1 : 0);
+      kv::set(d.col_is_crop, 0, (lt == ISTCROP) ? 1 : 0);
+
+      // Surface BCs from soiltemp_mid snapshot
+      auto snap = [&](const std::string &label) -> double {
+        return reader().get(ts, label).data1d[ci];
+      };
+      kv::set(d.hs_soil, 0, snap("soiltemp_mid:hs_soil"));
+      kv::set(d.hs_top_snow, 0, snap("soiltemp_mid:hs_top_snow"));
+      kv::set(d.hs_h2osfc, 0, snap("soiltemp_mid:hs_h2osfc"));
+      kv::set(d.dhsdT, 0, snap("soiltemp_mid:dhsdT"));
+
+      // sabg_lyr: zeros for tropical (no snow)
+      {
+        double zeros[NLEVTOT_P1] = {};
+        kv::set_row(d.sabg_lyr, 0, zeros, NLEVTOT_P1);
+      }
+
+      // ── Run kernel ──
+      Kokkos::parallel_for(
+          "SoilTemp_integ", 1,
+          KOKKOS_LAMBDA(const int i) { SoilTemperatureNonUrban(i, d); });
+      Kokkos::fence();
+
+      // ── Validate ──
+      const std::string tag =
+          "ts=" + std::to_string(ts) + ":soiltemp[" + std::to_string(ci) + "]";
+
+      expect_near_val(kv::get(d.t_h2osfc_out, 0),
+                      get_1d(outputs, "t_h2osfc")[ci], tag + ":t_h2osfc");
+      expect_near_val(kv::get(d.xmf, 0),
+                      get_1d(outputs, "xmf")[ci], tag + ":xmf");
+
+      // t_soisno: 21 → 20 mapping
+      {
+        double actual21[NLEVTOT_P1];
+        kv::get_row(d.t_soisno_out, 0, actual21, NLEVTOT_P1);
+        int n1_o;
+        auto ref_full = get_2d(outputs, "t_soisno", n1_o, n2);
+        if (!ref_full.empty()) {
+          const double *ref = &ref_full[ci * n2];
+          for (int j = 0; j < NLEVSNO; ++j)
+            if (std::fabs(ref[j]) < 1.0e+35)
+              expect_near_val(actual21[j], ref[j],
+                              tag + ":t_soisno[" + std::to_string(j) + "]");
+          for (int j = 0; j < NLEVGRND; ++j)
+            if (std::fabs(ref[NLEVSNO + j]) < 1.0e+35)
+              expect_near_val(actual21[NLEVSNO + 1 + j], ref[NLEVSNO + j],
+                              tag + ":t_soil[" + std::to_string(j) + "]");
+        }
+      }
+
+      // fact: 21 → 20 mapping
+      {
+        double actual21[NLEVTOT_P1];
+        kv::get_row(d.fact_out, 0, actual21, NLEVTOT_P1);
+        int n1_o;
+        auto ref_full = get_2d(outputs, "fact", n1_o, n2);
+        if (!ref_full.empty()) {
+          const double *ref = &ref_full[ci * n2];
+          for (int j = 0; j < NLEVSNO; ++j)
+            if (std::fabs(ref[j]) < 1.0e+35)
+              expect_near_val(actual21[j], ref[j],
+                              tag + ":fact[" + std::to_string(j) + "]");
+          for (int j = 0; j < NLEVGRND; ++j)
+            if (std::fabs(ref[NLEVSNO + j]) < 1.0e+35)
+              expect_near_val(actual21[NLEVSNO + 1 + j], ref[NLEVSNO + j],
+                              tag + ":fact_soil[" + std::to_string(j) + "]");
+        }
+      }
+    } // end column loop
+  }
+
+  // ─────────────────────────────────────────────────────────────────
+  // Step 10: SoilFluxes
+  //   Full-domain dual-level (column + patch) kernel.
+  //   Loads all inputs from soilflx_in.
+  // ─────────────────────────────────────────────────────────────────
+
+  void run_soilflx_and_validate(int ts) {
+    auto inputs  = reader().get_inputs("soilflx", ts);
+    auto outputs = reader().get_outputs("soilflx", ts);
+
+    // Discover dimensions
+    auto snl_vec = get_int(inputs, "snl");
+    ASSERT_FALSE(snl_vec.empty());
+    const int ncols = static_cast<int>(snl_vec.size());
+
+    auto sabg_vec = get_1d(inputs, "sabg");
+    ASSERT_FALSE(sabg_vec.empty());
+    const int npatches = static_cast<int>(sabg_vec.size());
+
+    auto urbpoi_vec = get_int(inputs, "urbpoi");
+    ASSERT_FALSE(urbpoi_vec.empty());
+    const int nlun = static_cast<int>(urbpoi_vec.size());
+
+    auto nolakec_vec = get_int(inputs, "nolakec");
+    auto nolakep_vec = get_int(inputs, "nolakep");
+    ASSERT_FALSE(nolakec_vec.empty());
+    ASSERT_FALSE(nolakep_vec.empty());
+    const int nfc = static_cast<int>(nolakec_vec.size());
+    const int nfp = static_cast<int>(nolakep_vec.size());
+
+    SoilFluxesData d(ncols, npatches, nlun, nfc, nfp, DTIME);
+
+    // ── Column int inputs ──
+    kv::bulk_int(d.snl, snl_vec);
+    kv::bulk_int(d.col_itype, get_int(inputs, "col_itype"));
+    kv::bulk_int(d.do_capsnow, get_int(inputs, "do_capsnow"));
+    kv::bulk_int(d.col_npfts, get_int(inputs, "col_npfts"));
+    { auto v = get_int(inputs, "col_pfti");
+      for (auto &x : v) x -= 1;
+      kv::bulk_int(d.col_pfti, v); }
+
+    // ── Column double inputs ──
+    kv::bulk(d.frac_sno_eff, get_1d(inputs, "frac_sno_eff"));
+    kv::bulk(d.frac_sno, get_1d(inputs, "frac_sno"));
+    kv::bulk(d.frac_h2osfc, get_1d(inputs, "frac_h2osfc"));
+    kv::bulk(d.h2osfc, get_1d(inputs, "h2osfc"));
+    kv::bulk(d.t_grnd, get_1d(inputs, "t_grnd"));
+    kv::bulk(d.t_h2osfc, get_1d(inputs, "t_h2osfc"));
+    kv::bulk(d.t_h2osfc_bef, get_1d(inputs, "t_h2osfc_bef"));
+    kv::bulk(d.emg, get_1d(inputs, "emg"));
+    kv::bulk(d.htvp, get_1d(inputs, "htvp"));
+    kv::bulk(d.xmf, get_1d(inputs, "xmf"));
+    kv::bulk(d.xmf_h2osfc, get_1d(inputs, "xmf_h2osfc"));
+    kv::bulk(d.c_h2osfc, get_1d(inputs, "c_h2osfc"));
+    kv::bulk(d.eflx_building_heat, get_1d(inputs, "eflx_building_heat"));
+    kv::bulk(d.eflx_h2osfc_to_snow, get_1d(inputs, "eflx_h2osfc_to_snow"));
+    kv::bulk(d.forc_lwrad, get_1d(inputs, "forc_lwrad"));
+
+    // ── Column 2D inputs ──
+    auto load_2d_sf = [&](const std::string &key, auto view) {
+      auto it = inputs.find(key);
+      if (it != inputs.end()) kv::bulk_2d(view, *(it->second));
+    };
+    load_2d_sf("h2osoi_ice", d.h2osoi_ice);
+    load_2d_sf("h2osoi_liq", d.h2osoi_liq);
+    load_2d_sf("tssbef", d.tssbef);
+    load_2d_sf("t_soisno", d.t_soisno);
+    load_2d_sf("fact", d.fact);
+
+    // ── Patch int inputs ──
+    { auto v = get_int(inputs, "patch_column");
+      for (auto &x : v) x -= 1;
+      kv::bulk_int(d.patch_column, v); }
+    { auto v = get_int(inputs, "patch_landunit");
+      for (auto &x : v) x -= 1;
+      kv::bulk_int(d.patch_landunit, v); }
+    kv::bulk_int(d.frac_veg_nosno, get_int(inputs, "frac_veg_nosno"));
+    kv::bulk_int(d.patch_active, get_int(inputs, "patch_active"));
+    kv::bulk_int(d.is_on_soil_col, get_int(inputs, "is_on_soil_col"));
+    kv::bulk_int(d.is_on_crop_col, get_int(inputs, "is_on_crop_col"));
+
+    // ── Patch double inputs ──
+    kv::bulk(d.wtcol, get_1d(inputs, "wtcol"));
+    kv::bulk(d.sabg_soil, get_1d(inputs, "sabg_soil"));
+    kv::bulk(d.sabg_snow, get_1d(inputs, "sabg_snow"));
+    kv::bulk(d.sabg, sabg_vec);
+    kv::bulk(d.dlrad, get_1d(inputs, "dlrad"));
+    kv::bulk(d.ulrad, get_1d(inputs, "ulrad"));
+    kv::bulk(d.cgrnds, get_1d(inputs, "cgrnds"));
+    kv::bulk(d.cgrndl, get_1d(inputs, "cgrndl"));
+    kv::bulk(d.eflx_sh_veg, get_1d(inputs, "eflx_sh_veg"));
+    kv::bulk(d.qflx_evap_veg, get_1d(inputs, "qflx_evap_veg"));
+    kv::bulk(d.qflx_tran_veg, get_1d(inputs, "qflx_tran_veg"));
+    kv::bulk(d.eflx_wasteheat, get_1d(inputs, "eflx_wasteheat"));
+    kv::bulk(d.eflx_heat_from_ac, get_1d(inputs, "eflx_heat_from_ac"));
+    kv::bulk(d.eflx_traffic, get_1d(inputs, "eflx_traffic"));
+
+    // ── Patch in/out fields ──
+    kv::bulk(d.eflx_sh_grnd, get_1d(inputs, "eflx_sh_grnd"));
+    kv::bulk(d.qflx_evap_soi, get_1d(inputs, "qflx_evap_soi"));
+    kv::bulk(d.qflx_ev_snow, get_1d(inputs, "qflx_ev_snow"));
+    kv::bulk(d.qflx_ev_soil, get_1d(inputs, "qflx_ev_soil"));
+    kv::bulk(d.qflx_ev_h2osfc, get_1d(inputs, "qflx_ev_h2osfc"));
+    kv::bulk(d.eflx_lwrad_out, get_1d(inputs, "eflx_lwrad_out"));
+    kv::bulk(d.eflx_lwrad_net, get_1d(inputs, "eflx_lwrad_net"));
+    kv::bulk(d.eflx_lwrad_net_u, get_1d(inputs, "eflx_lwrad_net_u"));
+    kv::bulk(d.qflx_snwcp_liq, get_1d(inputs, "qflx_snwcp_liq"));
+    kv::bulk(d.qflx_snwcp_ice, get_1d(inputs, "qflx_snwcp_ice"));
+
+    // ── Landunit + filters ──
+    kv::bulk_int(d.urbpoi, urbpoi_vec);
+    { auto v = nolakec_vec;
+      for (auto &x : v) x -= 1;
+      kv::bulk_int(d.filter_nolakec, v); }
+    { auto v = nolakep_vec;
+      for (auto &x : v) x -= 1;
+      kv::bulk_int(d.filter_nolakep, v); }
+
+    // ── Run ──
+    SoilFluxes(d);
+
+    // ── Validate ──
+    auto check_1d_sf = [&](const std::string &varname, auto view) {
+      auto ref = get_1d(outputs, varname);
+      if (ref.empty()) return;
+      auto h = Kokkos::create_mirror_view(view);
+      Kokkos::deep_copy(h, view);
+      for (int p = 0; p < static_cast<int>(ref.size()); ++p)
+        expect_near_val(h(p), ref[p],
+            "ts=" + std::to_string(ts) + ":soilflx:" + varname +
+            "[" + std::to_string(p) + "]");
+    };
+
+    check_1d_sf("eflx_sh_grnd", d.eflx_sh_grnd);
+    check_1d_sf("eflx_sh_tot", d.eflx_sh_tot);
+    check_1d_sf("eflx_sh_tot_r", d.eflx_sh_tot_r);
+    check_1d_sf("eflx_sh_tot_u", d.eflx_sh_tot_u);
+    check_1d_sf("eflx_lh_tot", d.eflx_lh_tot);
+    check_1d_sf("eflx_lh_tot_r", d.eflx_lh_tot_r);
+    check_1d_sf("eflx_lh_tot_u", d.eflx_lh_tot_u);
+    check_1d_sf("eflx_soil_grnd", d.eflx_soil_grnd);
+    check_1d_sf("eflx_soil_grnd_r", d.eflx_soil_grnd_r);
+    check_1d_sf("eflx_soil_grnd_u", d.eflx_soil_grnd_u);
+    check_1d_sf("eflx_lwrad_out", d.eflx_lwrad_out);
+    check_1d_sf("eflx_lwrad_net", d.eflx_lwrad_net);
+    check_1d_sf("eflx_lwrad_net_r", d.eflx_lwrad_net_r);
+    check_1d_sf("eflx_lwrad_out_r", d.eflx_lwrad_out_r);
+    check_1d_sf("eflx_lwrad_net_u", d.eflx_lwrad_net_u);
+    check_1d_sf("eflx_lwrad_out_u", d.eflx_lwrad_out_u);
+    check_1d_sf("eflx_lh_vege", d.eflx_lh_vege);
+    check_1d_sf("eflx_lh_vegt", d.eflx_lh_vegt);
+    check_1d_sf("eflx_lh_grnd", d.eflx_lh_grnd);
+    check_1d_sf("qflx_evap_soi", d.qflx_evap_soi);
+    check_1d_sf("qflx_evap_tot", d.qflx_evap_tot);
+    check_1d_sf("qflx_evap_can", d.qflx_evap_can);
+    check_1d_sf("qflx_evap_grnd", d.qflx_evap_grnd);
+    check_1d_sf("qflx_sub_snow", d.qflx_sub_snow);
+    check_1d_sf("qflx_dew_snow", d.qflx_dew_snow);
+    check_1d_sf("qflx_dew_grnd", d.qflx_dew_grnd);
+    check_1d_sf("qflx_ev_snow", d.qflx_ev_snow);
+    check_1d_sf("qflx_ev_soil", d.qflx_ev_soil);
+    check_1d_sf("qflx_ev_h2osfc", d.qflx_ev_h2osfc);
+    check_1d_sf("qflx_snwcp_liq", d.qflx_snwcp_liq);
+    check_1d_sf("qflx_snwcp_ice", d.qflx_snwcp_ice);
+    check_1d_sf("errsoi_patch", d.errsoi_patch);
+
+    // Column output
+    check_1d_sf("errsoi_col", d.errsoi_col);
+  }
+
+  // ─────────────────────────────────────────────────────────────────
+  // Step 11: SurfRunInfil + RootWaterUpdate
+  //   Two sequential column-level kernels.
+  // ─────────────────────────────────────────────────────────────────
+
+  void run_surfruninf_rootwu_and_validate(int ts) {
+    // ── Part A: SurfRunInfil ──
+    {
+      auto inputs  = reader().get_inputs("surfrun", ts);
+      auto outputs = reader().get_outputs("surfrun", ts);
+
+      auto snl_vec = get_int(inputs, "snl");
+      if (snl_vec.empty()) {
+        GTEST_SKIP() << "surfrun_in:snl missing";
+        return;
+      }
+      const int nc = static_cast<int>(snl_vec.size());
+
+      auto fover_vec = get_1d(inputs, "fover");
+      ASSERT_FALSE(fover_vec.empty());
+      const int ng = static_cast<int>(fover_vec.size());
+
+      auto filt_hydro = get_int(inputs, "filter_hydrologyc");
+      ASSERT_FALSE(filt_hydro.empty());
+      const int nfc_h = static_cast<int>(filt_hydro.size());
+
+      auto filt_urban = get_int(inputs, "filter_urbanc");
+      const int nfc_u = static_cast<int>(filt_urban.size());
+
+      auto dtime_vec = get_1d(inputs, "dtime");
+      ASSERT_FALSE(dtime_vec.empty());
+      const double dt = dtime_vec[0];
+
+      auto origflag_vec = get_1d(inputs, "origflag");
+      const int origflag =
+          origflag_vec.empty() ? 1 : static_cast<int>(origflag_vec[0]);
+      auto e_ice_vec = get_1d(inputs, "e_ice");
+      const double e_ice = e_ice_vec.empty() ? 6.0 : e_ice_vec[0];
+
+      SurfRunInfilData sd(nc, ng, nfc_h, nfc_u, dt);
+      sd.origflag = origflag;
+      sd.e_ice = e_ice;
+      sd.h2osfcflag = 1;
+      sd.use_modified_infil = true;
+      sd.pc = 0.5;
+      sd.mu = 0.5;
+      sd.pondmx_urban = 10.0;
+
+      kv::bulk_int(sd.snl, snl_vec);
+      kv::bulk_int(sd.nlevbed, get_int(inputs, "nlevbed"));
+      {
+        auto v = reader().get(1, "colmeta:itype").idata;
+        kv::bulk_int(sd.ctype, v);
+      }
+      {
+        auto v = reader().get(1, "colmeta:gridcell").idata;
+        for (auto &x : v) x -= 1;
+        kv::bulk_int(sd.col_gridcell, v);
+      }
+      {
+        auto lt = reader().get(1, "colmeta:lunit_itype").idata;
+        std::vector<int32_t> is_soil(nc, 0), is_crop(nc, 0);
+        for (int i = 0; i < nc; ++i) {
+          if (lt[i] == ISTSOIL) is_soil[i] = 1;
+          if (lt[i] == ISTCROP) is_crop[i] = 1;
+        }
+        kv::bulk_int(sd.col_is_soil, is_soil);
+        kv::bulk_int(sd.col_is_crop, is_crop);
+      }
+
+      auto load_2d_sr = [&](const std::string &key, auto view) {
+        auto it = inputs.find(key);
+        if (it != inputs.end()) kv::bulk_2d(view, *(it->second));
+      };
+      load_2d_sr("dz", sd.dz);
+      load_2d_sr("watsat", sd.watsat);
+      load_2d_sr("hksat", sd.hksat);
+      load_2d_sr("h2osoi_liq", sd.h2osoi_liq);
+      load_2d_sr("h2osoi_ice", sd.h2osoi_ice);
+
+      kv::bulk(sd.wtfact, get_1d(inputs, "wtfact"));
+      kv::bulk(sd.zwt, get_1d(inputs, "zwt"));
+      kv::bulk(sd.zwt_perched, get_1d(inputs, "zwt_perched"));
+      kv::bulk(sd.frost_table, get_1d(inputs, "frost_table"));
+      kv::bulk(sd.h2osfc_thresh, get_1d(inputs, "h2osfc_thresh"));
+      kv::bulk(sd.topo_slope, get_1d(inputs, "topo_slope"));
+      kv::bulk(sd.h2osfc, get_1d(inputs, "h2osfc"));
+      kv::bulk(sd.frac_h2osfc, get_1d(inputs, "frac_h2osfc"));
+      kv::bulk(sd.frac_h2osfc_act, get_1d(inputs, "frac_h2osfc_act"));
+      kv::bulk(sd.frac_sno_eff, get_1d(inputs, "frac_sno_eff"));
+      kv::bulk(sd.qflx_top_soil, get_1d(inputs, "qflx_top_soil"));
+      kv::bulk(sd.qflx_evap_grnd, get_1d(inputs, "qflx_evap_grnd"));
+      kv::bulk(sd.qflx_floodc, get_1d(inputs, "qflx_floodc"));
+      kv::bulk(sd.qflx_snow_h2osfc, get_1d(inputs, "qflx_snow_h2osfc"));
+      kv::bulk(sd.qflx_ev_soil, get_1d(inputs, "qflx_ev_soil"));
+      kv::bulk(sd.qflx_ev_h2osfc, get_1d(inputs, "qflx_ev_h2osfc"));
+      kv::bulk(sd.fover, fover_vec);
+
+      {
+        auto v = filt_hydro;
+        for (auto &x : v) x -= 1;
+        kv::bulk_int(sd.filter_hydrologyc, v);
+      }
+      if (nfc_u > 0) {
+        auto v = filt_urban;
+        for (auto &x : v) x -= 1;
+        kv::bulk_int(sd.filter_urbanc, v);
+      }
+
+      SurfRunInfil(sd);
+
+      auto filter_0h = filt_hydro;
+      for (auto &x : filter_0h) x -= 1;
+
+      auto check_filt_sr = [&](const std::string &varname, auto view) {
+        auto ref = get_1d(outputs, varname);
+        if (ref.empty()) return;
+        auto h = Kokkos::create_mirror_view(view);
+        Kokkos::deep_copy(h, view);
+        for (int fc = 0; fc < nfc_h; ++fc) {
+          int c = filter_0h[fc];
+          expect_near_val(h(c), ref[c],
+              "ts=" + std::to_string(ts) + ":surfrun:" + varname +
+              "[" + std::to_string(c) + "]");
+        }
+      };
+
+      check_filt_sr("qflx_surf", sd.qflx_surf);
+      check_filt_sr("fsat", sd.fsat);
+      check_filt_sr("fcov", sd.fcov);
+      check_filt_sr("qflx_top_soil", sd.qflx_top_soil);
+      check_filt_sr("qflx_infl", sd.qflx_infl);
+      check_filt_sr("qflx_h2osfc_surf", sd.qflx_h2osfc_surf);
+      check_filt_sr("qflx_gross_infl_soil", sd.qflx_gross_infl_soil);
+      check_filt_sr("qflx_gross_evap_soil", sd.qflx_gross_evap_soil);
+      check_filt_sr("h2osfc", sd.h2osfc);
+    }
+
+    // ── Part B: RootWaterUpdate ──
+    {
+      auto inputs  = reader().get_inputs("rootwu", ts);
+      auto outputs = reader().get_outputs("rootwu", ts);
+
+      auto nlevbed_vec = get_int(inputs, "nlevbed");
+      if (nlevbed_vec.empty()) {
+        GTEST_SKIP() << "rootwu_in:nlevbed missing";
+        return;
+      }
+      const int nc = static_cast<int>(nlevbed_vec.size());
+
+      auto tran_patch_vec = get_1d(inputs, "qflx_tran_veg_patch");
+      ASSERT_FALSE(tran_patch_vec.empty());
+      const int np = static_cast<int>(tran_patch_vec.size());
+
+      auto filt_vec = get_int(inputs, "filter_hydrologyc");
+      ASSERT_FALSE(filt_vec.empty());
+      const int nfc = static_cast<int>(filt_vec.size());
+
+      RootWaterUpdateData rd(nc, np, nfc);
+
+      kv::bulk_int(rd.nlevbed, nlevbed_vec);
+      kv::bulk_int(rd.npfts, get_int(inputs, "npfts"));
+      {
+        auto v = get_int(inputs, "pfti");
+        for (auto &x : v) x -= 1;
+        kv::bulk_int(rd.pfti, v);
+      }
+      {
+        auto it = inputs.find("rootr_patch");
+        ASSERT_NE(it, inputs.end());
+        kv::bulk_2d(rd.rootr_patch, *(it->second));
+      }
+      kv::bulk(rd.qflx_tran_veg_patch, tran_patch_vec);
+      kv::bulk(rd.patch_wtcol, get_1d(inputs, "patch_wtcol"));
+      {
+        auto v = get_int(inputs, "patch_active");
+        if (v.empty()) {
+          std::vector<int32_t> all(np, 1);
+          kv::bulk_int(rd.patch_active, all);
+        } else {
+          kv::bulk_int(rd.patch_active, v);
+        }
+      }
+      kv::bulk(rd.qflx_tran_veg_col, get_1d(inputs, "qflx_tran_veg_col"));
+      {
+        auto v = filt_vec;
+        for (auto &x : v) x -= 1;
+        kv::bulk_int(rd.filter_hydrologyc, v);
+      }
+
+      auto filter_0 = filt_vec;
+      for (auto &x : filter_0) x -= 1;
+
+      RootWaterUpdate(rd);
+
+      auto check_2d_rw = [&](const std::string &varname, auto view) {
+        auto it = outputs.find(varname);
+        if (it == outputs.end()) return;
+        auto h = Kokkos::create_mirror_view(view);
+        Kokkos::deep_copy(h, view);
+        for (int fc = 0; fc < nfc; ++fc) {
+          int c = filter_0[fc];
+          for (int j = 0; j < NLEVGRND; ++j) {
+            double ref = it->second->data2d[c * it->second->n2 + j];
+            expect_near_val(h(c, j), ref,
+                "ts=" + std::to_string(ts) + ":rootwu:" + varname +
+                "[" + std::to_string(c) + "," + std::to_string(j) + "]");
+          }
+        }
+      };
+
+      check_2d_rw("rootr_col", rd.rootr_col);
+      check_2d_rw("qflx_rootsoi", rd.qflx_rootsoi);
+    }
+  }
+
+  // ─────────────────────────────────────────────────────────────────
+  // Step 12: HydrologyDrainage
+  //   Full-domain column-level with three-level indexing.
+  //   Loads from hydrodrain_in.
+  // ─────────────────────────────────────────────────────────────────
+
+  void run_hydrodrain_and_validate(int ts) {
+    auto inputs  = reader().get_inputs("hydrodrain", ts);
+    auto outputs = reader().get_outputs("hydrodrain", ts);
+
+    auto ctype_vec = get_int(inputs, "ctype");
+    ASSERT_FALSE(ctype_vec.empty());
+    const int nc = static_cast<int>(ctype_vec.size());
+
+    auto forc_rain_vec = get_1d(inputs, "forc_rain");
+    ASSERT_FALSE(forc_rain_vec.empty());
+    const int nt = static_cast<int>(forc_rain_vec.size());
+
+    auto floodg_vec = get_1d(inputs, "qflx_floodg");
+    ASSERT_FALSE(floodg_vec.empty());
+    const int ng = static_cast<int>(floodg_vec.size());
+
+    auto filter_vec = get_int(inputs, "filter_nolakec");
+    ASSERT_FALSE(filter_vec.empty());
+    const int nfc = static_cast<int>(filter_vec.size());
+
+    auto dtime_vec = get_1d(inputs, "dtime");
+    ASSERT_FALSE(dtime_vec.empty());
+    const double dt = dtime_vec[0];
+
+    HydrologyDrainageData d(nc, nt, ng, nfc, dt);
+
+    // ── Column int metadata ──
+    kv::bulk_int(d.ctype, ctype_vec);
+    kv::bulk_int(d.lun_itype, get_int(inputs, "lun_itype"));
+    kv::bulk_int(d.lun_urbpoi, get_int(inputs, "lun_urbpoi"));
+    kv::bulk_int(d.col_is_soil, get_int(inputs, "col_is_soil"));
+    kv::bulk_int(d.col_is_crop, get_int(inputs, "col_is_crop"));
+    kv::bulk_int(d.col_active, get_int(inputs, "col_active"));
+    { auto v = get_int(inputs, "col_topounit");
+      for (auto &x : v) x -= 1;
+      kv::bulk_int(d.col_topounit, v); }
+    { auto v = get_int(inputs, "col_gridcell");
+      for (auto &x : v) x -= 1;
+      kv::bulk_int(d.col_gridcell, v); }
+
+    // ── Column double state ──
+    kv::bulk(d.h2ocan, get_1d(inputs, "h2ocan"));
+    kv::bulk(d.h2osno, get_1d(inputs, "h2osno"));
+    kv::bulk(d.h2osfc, get_1d(inputs, "h2osfc"));
+    kv::bulk(d.wa, get_1d(inputs, "wa"));
+    kv::bulk(d.begwb, get_1d(inputs, "begwb"));
+    kv::bulk(d.total_plant_stored_h2o,
+             get_1d(inputs, "total_plant_stored_h2o"));
+    kv::bulk(d.h2osoi_liq_depth_intg_in,
+             get_1d(inputs, "h2osoi_liq_depth_intg"));
+    kv::bulk(d.h2osoi_ice_depth_intg_in,
+             get_1d(inputs, "h2osoi_ice_depth_intg"));
+
+    // ── Flux inputs ──
+    kv::bulk(d.qflx_drain_in, get_1d(inputs, "qflx_drain"));
+    kv::bulk(d.qflx_drain_perched_in, get_1d(inputs, "qflx_drain_perched"));
+    kv::bulk(d.qflx_surf_in, get_1d(inputs, "qflx_surf"));
+    kv::bulk(d.qflx_h2osfc_surf_in, get_1d(inputs, "qflx_h2osfc_surf"));
+    kv::bulk(d.qflx_infl_in, get_1d(inputs, "qflx_infl"));
+    kv::bulk(d.qflx_rsub_sat_in, get_1d(inputs, "qflx_rsub_sat"));
+    kv::bulk(d.qflx_lnd2ocn_in, get_1d(inputs, "qflx_lnd2ocn"));
+    kv::bulk(d.qflx_qrgwl_in, get_1d(inputs, "qflx_qrgwl"));
+    kv::bulk(d.qflx_evap_tot, get_1d(inputs, "qflx_evap_tot"));
+    kv::bulk(d.qflx_snwcp_ice_in, get_1d(inputs, "qflx_snwcp_ice"));
+    kv::bulk(d.qflx_irrig, get_1d(inputs, "qflx_irrig"));
+    kv::bulk(d.f_surf_col, get_1d(inputs, "f_surf_col"));
+
+    // ── Topounit / gridcell forcing ──
+    kv::bulk(d.forc_rain, forc_rain_vec);
+    kv::bulk(d.forc_snow, get_1d(inputs, "forc_snow"));
+    kv::bulk(d.qflx_floodg, floodg_vec);
+
+    // ── 2D soil arrays ──
+    auto load_2d_hd = [&](const std::string &key, auto view) {
+      auto it = inputs.find(key);
+      if (it != inputs.end()) kv::bulk_2d(view, *(it->second));
+    };
+    load_2d_hd("dz", d.dz);
+    load_2d_hd("h2osoi_liq", d.h2osoi_liq);
+    load_2d_hd("h2osoi_ice", d.h2osoi_ice);
+
+    // ── Filter (1-based → 0-based) ──
+    { auto v = filter_vec;
+      for (auto &x : v) x -= 1;
+      kv::bulk_int(d.filter_nolakec, v); }
+
+    // ── Run ──
+    HydrologyDrainage(d);
+
+    // ── Validate at filtered column indices ──
+    auto filter_0 = filter_vec;
+    for (auto &x : filter_0) x -= 1;
+
+    auto check_filt_hd = [&](const std::string &varname, auto view) {
+      auto ref = get_1d(outputs, varname);
+      if (ref.empty()) return;
+      auto h = Kokkos::create_mirror_view(view);
+      Kokkos::deep_copy(h, view);
+      for (int fc = 0; fc < nfc; ++fc) {
+        int c = filter_0[fc];
+        expect_near_val(h(c), ref[c],
+            "ts=" + std::to_string(ts) + ":hydrodrain:" + varname +
+            "[" + std::to_string(c) + "]");
+      }
+    };
+
+    check_filt_hd("endwb", d.endwb);
+    check_filt_hd("h2osoi_liq_depth_intg", d.h2osoi_liq_depth_intg);
+    check_filt_hd("h2osoi_ice_depth_intg", d.h2osoi_ice_depth_intg);
+    check_filt_hd("qflx_drain", d.qflx_drain);
+    check_filt_hd("qflx_drain_perched", d.qflx_drain_perched);
+    check_filt_hd("qflx_surf", d.qflx_surf);
+    check_filt_hd("qflx_h2osfc_surf", d.qflx_h2osfc_surf);
+    check_filt_hd("qflx_infl", d.qflx_infl);
+    check_filt_hd("qflx_rsub_sat", d.qflx_rsub_sat);
+    check_filt_hd("qflx_lnd2ocn", d.qflx_lnd2ocn);
+    check_filt_hd("qflx_qrgwl", d.qflx_qrgwl);
+    check_filt_hd("qflx_runoff", d.qflx_runoff);
+    check_filt_hd("qflx_runoff_u", d.qflx_runoff_u);
+    check_filt_hd("qflx_runoff_r", d.qflx_runoff_r);
+    check_filt_hd("qflx_snwcp_ice", d.qflx_snwcp_ice);
+    check_filt_hd("qflx_glcice_frz", d.qflx_glcice_frz);
+    check_filt_hd("qflx_irr_demand", d.qflx_irr_demand);
+
+    // 2D output: h2osoi_vol
+    {
+      auto it = outputs.find("h2osoi_vol");
+      if (it != outputs.end()) {
+        auto h = Kokkos::create_mirror_view(d.h2osoi_vol);
+        Kokkos::deep_copy(h, d.h2osoi_vol);
+        for (int fc = 0; fc < nfc; ++fc) {
+          int c = filter_0[fc];
+          for (int j = 0; j < NLEVGRND; ++j) {
+            double ref = it->second->data2d[c * it->second->n2 + j];
+            expect_near_val(h(c, j), ref,
+                "ts=" + std::to_string(ts) + ":hydrodrain:h2osoi_vol[" +
+                std::to_string(c) + "," + std::to_string(j) + "]");
+          }
+        }
+      }
+    }
+  }
+
   // ═══════════════════════════════════════════════════════════════════
   // Main timestep integration
   // ═══════════════════════════════════════════════════════════════════
@@ -836,6 +1663,18 @@ protected:
     ELMxxComputeCanopyFluxes(elm, DTIME, &ierr);
     ASSERT_EQ(ierr, ELMXX_SUCCESS) << "CanopyFluxes failed at ts=" << ts;
     validate_canflx_outputs(elm, ts);
+
+    // ── Step 9: SoilTemperature ──
+    run_soiltemp_and_validate(ts);
+
+    // ── Step 10: SoilFluxes ──
+    run_soilflx_and_validate(ts);
+
+    // ── Step 11: SurfRunInfil + RootWaterUpdate ──
+    run_surfruninf_rootwu_and_validate(ts);
+
+    // ── Step 12: HydrologyDrainage ──
+    run_hydrodrain_and_validate(ts);
 
     ELMxxDestroy(&elm, &ierr);
   }
