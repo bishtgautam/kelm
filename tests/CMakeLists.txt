@@ -9,3 +9,6 @@ add_subdirectory(unit)
 
 # Add data-driven validation tests subdirectory
 add_subdirectory(validation)
+
+# Add integration tests subdirectory
+add_subdirectory(integration)
