@@ -2356,6 +2356,7 @@ HydrologyDrainage, LakeFluxes, LakeTemperature, LakeHydrology
 5. Update Fortran driver (`driver_f.F90`) to exercise Steps 1-7
 
 **Tier 2 — C API for Steps 9-12 + Lake:**
+
 6. Design and implement C API (Set/Compute/Get) for SoilTemperature
 7. Design and implement C API for SoilFluxes
 8. Design and implement C API for SurfRunInfil + RootWaterUpdate
@@ -2365,6 +2366,7 @@ HydrologyDrainage, LakeFluxes, LakeTemperature, LakeHydrology
 12. Update Fortran driver to exercise full Steps 1-12
 
 **Tier 3 — E3SM integration:**
+
 13. `ELMxxInstanceMod.F90`: shared `ELMxxType` handle in ELM (analogous to
     URBANxx's `UrbanxxInstanceMod.F90`)
 14. Per-physics wrapper modules (e.g., `ELMxxSurfaceRadiationMod.F90`): extract

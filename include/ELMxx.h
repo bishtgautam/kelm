@@ -1550,4 +1550,643 @@ ELMXX_EXTERN void ELMxxGetRssha(ELMxxType elm, double *values,
 ELMXX_EXTERN void ELMxxComputeCanopyFluxes(ELMxxType elm, double dtime,
                                            ELMxxErrorCode *status);
 
+/* ╔═══════════════════════════════════════════════════════════════════╗
+ * ║  Phase 4 Tier 2 — Standalone Kernel C API                       ║
+ * ║                                                                   ║
+ * ║  Each kernel has:                                                 ║
+ * ║    ELMxxInit<K>     — allocate the kernel data struct             ║
+ * ║    ELMxxSet<K>_<F>  — set an input field                         ║
+ * ║    ELMxxGet<K>_<F>  — get an output field                        ║
+ * ║    ELMxxCompute<K>  — run the kernel                             ║
+ * ║                                                                   ║
+ * ║  Prefixes: ST=SoilTemperature, SF=SoilFluxes,                    ║
+ * ║    SRI=SurfRunInfil, RWU=RootWaterUpdate,                        ║
+ * ║    HD=HydrologyDrainage, LF=LakeFluxes,                          ║
+ * ║    LT=LakeTemperature, LH=LakeHydrology                          ║
+ * ╚═══════════════════════════════════════════════════════════════════╝ */
+
+/* ===================================================================
+ *  SoilTemperature (ST)
+ * =================================================================== */
+
+/// Initialize SoilTemperature data for nc columns, dtime seconds.
+ELMXX_EXTERN void ELMxxInitST(ELMxxType elm, int numCols, double dtime,
+                               ELMxxErrorCode *status);
+
+// --- ST setters (column-level 1D) ---
+ELMXX_EXTERN void ELMxxSetST_Snl(ELMxxType elm, const int *values, int length, ELMxxErrorCode *status);
+ELMXX_EXTERN void ELMxxSetST_T_h2osfc(ELMxxType elm, const double *values, int length, ELMxxErrorCode *status);
+ELMXX_EXTERN void ELMxxSetST_H2osno(ELMxxType elm, const double *values, int length, ELMxxErrorCode *status);
+ELMXX_EXTERN void ELMxxSetST_FracSnoEff(ELMxxType elm, const double *values, int length, ELMxxErrorCode *status);
+ELMXX_EXTERN void ELMxxSetST_FracH2osfc(ELMxxType elm, const double *values, int length, ELMxxErrorCode *status);
+ELMXX_EXTERN void ELMxxSetST_H2osfc(ELMxxType elm, const double *values, int length, ELMxxErrorCode *status);
+ELMXX_EXTERN void ELMxxSetST_DzH2osfc(ELMxxType elm, const double *values, int length, ELMxxErrorCode *status);
+ELMXX_EXTERN void ELMxxSetST_Nlevbed(ELMxxType elm, const int *values, int length, ELMxxErrorCode *status);
+ELMXX_EXTERN void ELMxxSetST_HsSoil(ELMxxType elm, const double *values, int length, ELMxxErrorCode *status);
+ELMXX_EXTERN void ELMxxSetST_HsTopSnow(ELMxxType elm, const double *values, int length, ELMxxErrorCode *status);
+ELMXX_EXTERN void ELMxxSetST_HsH2osfc(ELMxxType elm, const double *values, int length, ELMxxErrorCode *status);
+ELMXX_EXTERN void ELMxxSetST_DhsdT(ELMxxType elm, const double *values, int length, ELMxxErrorCode *status);
+ELMXX_EXTERN void ELMxxSetST_EflxBot(ELMxxType elm, const double *values, int length, ELMxxErrorCode *status);
+ELMXX_EXTERN void ELMxxSetST_ColItype(ELMxxType elm, const int *values, int length, ELMxxErrorCode *status);
+ELMXX_EXTERN void ELMxxSetST_ColIsSoil(ELMxxType elm, const int *values, int length, ELMxxErrorCode *status);
+ELMXX_EXTERN void ELMxxSetST_ColIsCrop(ELMxxType elm, const int *values, int length, ELMxxErrorCode *status);
+ELMXX_EXTERN void ELMxxSetST_LunItype(ELMxxType elm, const int *values, int length, ELMxxErrorCode *status);
+ELMXX_EXTERN void ELMxxSetST_TBuilding(ELMxxType elm, const double *values, int length, ELMxxErrorCode *status);
+
+// --- ST setters (column-level 2D) ---
+ELMXX_EXTERN void ELMxxSetST_Dz(ELMxxType elm, const double *values, const int size[2], ELMxxErrorCode *status);
+ELMXX_EXTERN void ELMxxSetST_Z(ELMxxType elm, const double *values, const int size[2], ELMxxErrorCode *status);
+ELMXX_EXTERN void ELMxxSetST_Zi(ELMxxType elm, const double *values, const int size[2], ELMxxErrorCode *status);
+ELMXX_EXTERN void ELMxxSetST_TSoisno(ELMxxType elm, const double *values, const int size[2], ELMxxErrorCode *status);
+ELMXX_EXTERN void ELMxxSetST_H2osoiLiq(ELMxxType elm, const double *values, const int size[2], ELMxxErrorCode *status);
+ELMXX_EXTERN void ELMxxSetST_H2osoiIce(ELMxxType elm, const double *values, const int size[2], ELMxxErrorCode *status);
+ELMXX_EXTERN void ELMxxSetST_Watsat(ELMxxType elm, const double *values, const int size[2], ELMxxErrorCode *status);
+ELMXX_EXTERN void ELMxxSetST_Tkmg(ELMxxType elm, const double *values, const int size[2], ELMxxErrorCode *status);
+ELMXX_EXTERN void ELMxxSetST_Tkdry(ELMxxType elm, const double *values, const int size[2], ELMxxErrorCode *status);
+ELMXX_EXTERN void ELMxxSetST_Tksatu(ELMxxType elm, const double *values, const int size[2], ELMxxErrorCode *status);
+ELMXX_EXTERN void ELMxxSetST_Csol(ELMxxType elm, const double *values, const int size[2], ELMxxErrorCode *status);
+ELMXX_EXTERN void ELMxxSetST_Sucsat(ELMxxType elm, const double *values, const int size[2], ELMxxErrorCode *status);
+ELMXX_EXTERN void ELMxxSetST_Bsw(ELMxxType elm, const double *values, const int size[2], ELMxxErrorCode *status);
+ELMXX_EXTERN void ELMxxSetST_SabgLyr(ELMxxType elm, const double *values, const int size[2], ELMxxErrorCode *status);
+ELMXX_EXTERN void ELMxxSetST_ThkUrban(ELMxxType elm, const double *values, const int size[2], ELMxxErrorCode *status);
+ELMXX_EXTERN void ELMxxSetST_CvUrban(ELMxxType elm, const double *values, const int size[2], ELMxxErrorCode *status);
+
+// --- ST getters ---
+ELMXX_EXTERN void ELMxxGetST_TSoisnoOut(ELMxxType elm, double *values, const int size[2], ELMxxErrorCode *status);
+ELMXX_EXTERN void ELMxxGetST_TH2osfcOut(ELMxxType elm, double *values, int length, ELMxxErrorCode *status);
+ELMXX_EXTERN void ELMxxGetST_H2osoiLiqOut(ELMxxType elm, double *values, const int size[2], ELMxxErrorCode *status);
+ELMXX_EXTERN void ELMxxGetST_H2osoiIceOut(ELMxxType elm, double *values, const int size[2], ELMxxErrorCode *status);
+ELMXX_EXTERN void ELMxxGetST_Xmf(ELMxxType elm, double *values, int length, ELMxxErrorCode *status);
+ELMXX_EXTERN void ELMxxGetST_TGrndOut(ELMxxType elm, double *values, int length, ELMxxErrorCode *status);
+ELMXX_EXTERN void ELMxxGetST_EflxBuildingHeat(ELMxxType elm, double *values, int length, ELMxxErrorCode *status);
+ELMXX_EXTERN void ELMxxGetST_FactOut(ELMxxType elm, double *values, const int size[2], ELMxxErrorCode *status);
+ELMXX_EXTERN void ELMxxGetST_FnOut(ELMxxType elm, double *values, const int size[2], ELMxxErrorCode *status);
+
+/// Run SoilTemperature (non-urban) over all initialized columns.
+ELMXX_EXTERN void ELMxxComputeSoilTemperature(ELMxxType elm, ELMxxErrorCode *status);
+
+/* ===================================================================
+ *  SoilFluxes (SF)
+ * =================================================================== */
+
+/// Initialize SoilFluxes data.
+ELMXX_EXTERN void ELMxxInitSF(ELMxxType elm, int numCols, int numPatches,
+                               int numLandunits, int numFilterC, int numFilterP,
+                               double dtime, ELMxxErrorCode *status);
+
+// --- SF setters (column-level 1D) ---
+ELMXX_EXTERN void ELMxxSetSF_Snl(ELMxxType elm, const int *values, int length, ELMxxErrorCode *status);
+ELMXX_EXTERN void ELMxxSetSF_ColItype(ELMxxType elm, const int *values, int length, ELMxxErrorCode *status);
+ELMXX_EXTERN void ELMxxSetSF_FracSnoEff(ELMxxType elm, const double *values, int length, ELMxxErrorCode *status);
+ELMXX_EXTERN void ELMxxSetSF_FracSno(ELMxxType elm, const double *values, int length, ELMxxErrorCode *status);
+ELMXX_EXTERN void ELMxxSetSF_FracH2osfc(ELMxxType elm, const double *values, int length, ELMxxErrorCode *status);
+ELMXX_EXTERN void ELMxxSetSF_H2osfc(ELMxxType elm, const double *values, int length, ELMxxErrorCode *status);
+ELMXX_EXTERN void ELMxxSetSF_TGrnd(ELMxxType elm, const double *values, int length, ELMxxErrorCode *status);
+ELMXX_EXTERN void ELMxxSetSF_TH2osfc(ELMxxType elm, const double *values, int length, ELMxxErrorCode *status);
+ELMXX_EXTERN void ELMxxSetSF_TH2osfcBef(ELMxxType elm, const double *values, int length, ELMxxErrorCode *status);
+ELMXX_EXTERN void ELMxxSetSF_Emg(ELMxxType elm, const double *values, int length, ELMxxErrorCode *status);
+ELMXX_EXTERN void ELMxxSetSF_Htvp(ELMxxType elm, const double *values, int length, ELMxxErrorCode *status);
+ELMXX_EXTERN void ELMxxSetSF_Xmf(ELMxxType elm, const double *values, int length, ELMxxErrorCode *status);
+ELMXX_EXTERN void ELMxxSetSF_XmfH2osfc(ELMxxType elm, const double *values, int length, ELMxxErrorCode *status);
+ELMXX_EXTERN void ELMxxSetSF_CH2osfc(ELMxxType elm, const double *values, int length, ELMxxErrorCode *status);
+ELMXX_EXTERN void ELMxxSetSF_EflxBuildingHeat(ELMxxType elm, const double *values, int length, ELMxxErrorCode *status);
+ELMXX_EXTERN void ELMxxSetSF_EflxH2osfcToSnow(ELMxxType elm, const double *values, int length, ELMxxErrorCode *status);
+ELMXX_EXTERN void ELMxxSetSF_ForcLwrad(ELMxxType elm, const double *values, int length, ELMxxErrorCode *status);
+ELMXX_EXTERN void ELMxxSetSF_DoCapsnow(ELMxxType elm, const int *values, int length, ELMxxErrorCode *status);
+ELMXX_EXTERN void ELMxxSetSF_ColNpfts(ELMxxType elm, const int *values, int length, ELMxxErrorCode *status);
+ELMXX_EXTERN void ELMxxSetSF_ColPfti(ELMxxType elm, const int *values, int length, ELMxxErrorCode *status);
+
+// --- SF setters (column-level 2D) ---
+ELMXX_EXTERN void ELMxxSetSF_H2osoiIce(ELMxxType elm, const double *values, const int size[2], ELMxxErrorCode *status);
+ELMXX_EXTERN void ELMxxSetSF_H2osoiLiq(ELMxxType elm, const double *values, const int size[2], ELMxxErrorCode *status);
+ELMXX_EXTERN void ELMxxSetSF_Tssbef(ELMxxType elm, const double *values, const int size[2], ELMxxErrorCode *status);
+ELMXX_EXTERN void ELMxxSetSF_TSoisno(ELMxxType elm, const double *values, const int size[2], ELMxxErrorCode *status);
+ELMXX_EXTERN void ELMxxSetSF_Fact(ELMxxType elm, const double *values, const int size[2], ELMxxErrorCode *status);
+
+// --- SF setters (patch-level 1D) ---
+ELMXX_EXTERN void ELMxxSetSF_PatchColumn(ELMxxType elm, const int *values, int length, ELMxxErrorCode *status);
+ELMXX_EXTERN void ELMxxSetSF_PatchLandunit(ELMxxType elm, const int *values, int length, ELMxxErrorCode *status);
+ELMXX_EXTERN void ELMxxSetSF_FracVegNosno(ELMxxType elm, const int *values, int length, ELMxxErrorCode *status);
+ELMXX_EXTERN void ELMxxSetSF_PatchActive(ELMxxType elm, const int *values, int length, ELMxxErrorCode *status);
+ELMXX_EXTERN void ELMxxSetSF_IsOnSoilCol(ELMxxType elm, const int *values, int length, ELMxxErrorCode *status);
+ELMXX_EXTERN void ELMxxSetSF_IsOnCropCol(ELMxxType elm, const int *values, int length, ELMxxErrorCode *status);
+ELMXX_EXTERN void ELMxxSetSF_Wtcol(ELMxxType elm, const double *values, int length, ELMxxErrorCode *status);
+ELMXX_EXTERN void ELMxxSetSF_SabgSoil(ELMxxType elm, const double *values, int length, ELMxxErrorCode *status);
+ELMXX_EXTERN void ELMxxSetSF_SabgSnow(ELMxxType elm, const double *values, int length, ELMxxErrorCode *status);
+ELMXX_EXTERN void ELMxxSetSF_Sabg(ELMxxType elm, const double *values, int length, ELMxxErrorCode *status);
+ELMXX_EXTERN void ELMxxSetSF_Dlrad(ELMxxType elm, const double *values, int length, ELMxxErrorCode *status);
+ELMXX_EXTERN void ELMxxSetSF_Ulrad(ELMxxType elm, const double *values, int length, ELMxxErrorCode *status);
+ELMXX_EXTERN void ELMxxSetSF_Cgrnds(ELMxxType elm, const double *values, int length, ELMxxErrorCode *status);
+ELMXX_EXTERN void ELMxxSetSF_Cgrndl(ELMxxType elm, const double *values, int length, ELMxxErrorCode *status);
+ELMXX_EXTERN void ELMxxSetSF_EflxShVeg(ELMxxType elm, const double *values, int length, ELMxxErrorCode *status);
+ELMXX_EXTERN void ELMxxSetSF_QflxEvapVeg(ELMxxType elm, const double *values, int length, ELMxxErrorCode *status);
+ELMXX_EXTERN void ELMxxSetSF_QflxTranVeg(ELMxxType elm, const double *values, int length, ELMxxErrorCode *status);
+ELMXX_EXTERN void ELMxxSetSF_EflxWasteheat(ELMxxType elm, const double *values, int length, ELMxxErrorCode *status);
+ELMXX_EXTERN void ELMxxSetSF_EflxHeatFromAc(ELMxxType elm, const double *values, int length, ELMxxErrorCode *status);
+ELMXX_EXTERN void ELMxxSetSF_EflxTraffic(ELMxxType elm, const double *values, int length, ELMxxErrorCode *status);
+
+// --- SF setters (landunit, filter) ---
+ELMXX_EXTERN void ELMxxSetSF_Urbpoi(ELMxxType elm, const int *values, int length, ELMxxErrorCode *status);
+ELMXX_EXTERN void ELMxxSetSF_FilterNolakec(ELMxxType elm, const int *values, int length, ELMxxErrorCode *status);
+ELMXX_EXTERN void ELMxxSetSF_FilterNolakep(ELMxxType elm, const int *values, int length, ELMxxErrorCode *status);
+
+// --- SF setters (patch in/out) ---
+ELMXX_EXTERN void ELMxxSetSF_EflxShGrnd(ELMxxType elm, const double *values, int length, ELMxxErrorCode *status);
+ELMXX_EXTERN void ELMxxSetSF_QflxEvapSoi(ELMxxType elm, const double *values, int length, ELMxxErrorCode *status);
+ELMXX_EXTERN void ELMxxSetSF_QflxEvSnow(ELMxxType elm, const double *values, int length, ELMxxErrorCode *status);
+ELMXX_EXTERN void ELMxxSetSF_QflxEvSoil(ELMxxType elm, const double *values, int length, ELMxxErrorCode *status);
+ELMXX_EXTERN void ELMxxSetSF_QflxEvH2osfc(ELMxxType elm, const double *values, int length, ELMxxErrorCode *status);
+ELMXX_EXTERN void ELMxxSetSF_EflxLwradOut(ELMxxType elm, const double *values, int length, ELMxxErrorCode *status);
+ELMXX_EXTERN void ELMxxSetSF_EflxLwradNet(ELMxxType elm, const double *values, int length, ELMxxErrorCode *status);
+ELMXX_EXTERN void ELMxxSetSF_EflxLwradNetU(ELMxxType elm, const double *values, int length, ELMxxErrorCode *status);
+ELMXX_EXTERN void ELMxxSetSF_QflxSnwcpLiq(ELMxxType elm, const double *values, int length, ELMxxErrorCode *status);
+ELMXX_EXTERN void ELMxxSetSF_QflxSnwcpIce(ELMxxType elm, const double *values, int length, ELMxxErrorCode *status);
+
+// --- SF getters (patch outputs) ---
+ELMXX_EXTERN void ELMxxGetSF_EflxShTot(ELMxxType elm, double *values, int length, ELMxxErrorCode *status);
+ELMXX_EXTERN void ELMxxGetSF_EflxShTotR(ELMxxType elm, double *values, int length, ELMxxErrorCode *status);
+ELMXX_EXTERN void ELMxxGetSF_EflxShTotU(ELMxxType elm, double *values, int length, ELMxxErrorCode *status);
+ELMXX_EXTERN void ELMxxGetSF_EflxLhTot(ELMxxType elm, double *values, int length, ELMxxErrorCode *status);
+ELMXX_EXTERN void ELMxxGetSF_EflxLhTotR(ELMxxType elm, double *values, int length, ELMxxErrorCode *status);
+ELMXX_EXTERN void ELMxxGetSF_EflxLhTotU(ELMxxType elm, double *values, int length, ELMxxErrorCode *status);
+ELMXX_EXTERN void ELMxxGetSF_EflxLhVege(ELMxxType elm, double *values, int length, ELMxxErrorCode *status);
+ELMXX_EXTERN void ELMxxGetSF_EflxLhVegt(ELMxxType elm, double *values, int length, ELMxxErrorCode *status);
+ELMXX_EXTERN void ELMxxGetSF_EflxLhGrnd(ELMxxType elm, double *values, int length, ELMxxErrorCode *status);
+ELMXX_EXTERN void ELMxxGetSF_EflxSoilGrnd(ELMxxType elm, double *values, int length, ELMxxErrorCode *status);
+ELMXX_EXTERN void ELMxxGetSF_EflxSoilGrndR(ELMxxType elm, double *values, int length, ELMxxErrorCode *status);
+ELMXX_EXTERN void ELMxxGetSF_EflxSoilGrndU(ELMxxType elm, double *values, int length, ELMxxErrorCode *status);
+ELMXX_EXTERN void ELMxxGetSF_EflxLwradNetR(ELMxxType elm, double *values, int length, ELMxxErrorCode *status);
+ELMXX_EXTERN void ELMxxGetSF_EflxLwradOutR(ELMxxType elm, double *values, int length, ELMxxErrorCode *status);
+ELMXX_EXTERN void ELMxxGetSF_EflxLwradOutU(ELMxxType elm, double *values, int length, ELMxxErrorCode *status);
+ELMXX_EXTERN void ELMxxGetSF_QflxEvapTot(ELMxxType elm, double *values, int length, ELMxxErrorCode *status);
+ELMXX_EXTERN void ELMxxGetSF_QflxEvapCan(ELMxxType elm, double *values, int length, ELMxxErrorCode *status);
+ELMXX_EXTERN void ELMxxGetSF_QflxEvapGrnd(ELMxxType elm, double *values, int length, ELMxxErrorCode *status);
+ELMXX_EXTERN void ELMxxGetSF_QflxSubSnow(ELMxxType elm, double *values, int length, ELMxxErrorCode *status);
+ELMXX_EXTERN void ELMxxGetSF_QflxDewSnow(ELMxxType elm, double *values, int length, ELMxxErrorCode *status);
+ELMXX_EXTERN void ELMxxGetSF_QflxDewGrnd(ELMxxType elm, double *values, int length, ELMxxErrorCode *status);
+ELMXX_EXTERN void ELMxxGetSF_ErrseiPatch(ELMxxType elm, double *values, int length, ELMxxErrorCode *status);
+ELMXX_EXTERN void ELMxxGetSF_ErrseiCol(ELMxxType elm, double *values, int length, ELMxxErrorCode *status);
+
+// --- SF getters (patch in/out — updated values) ---
+ELMXX_EXTERN void ELMxxGetSF_EflxShGrnd(ELMxxType elm, double *values, int length, ELMxxErrorCode *status);
+ELMXX_EXTERN void ELMxxGetSF_QflxEvapSoi(ELMxxType elm, double *values, int length, ELMxxErrorCode *status);
+ELMXX_EXTERN void ELMxxGetSF_QflxEvSnow(ELMxxType elm, double *values, int length, ELMxxErrorCode *status);
+ELMXX_EXTERN void ELMxxGetSF_QflxEvSoil(ELMxxType elm, double *values, int length, ELMxxErrorCode *status);
+ELMXX_EXTERN void ELMxxGetSF_QflxEvH2osfc(ELMxxType elm, double *values, int length, ELMxxErrorCode *status);
+ELMXX_EXTERN void ELMxxGetSF_EflxLwradOut(ELMxxType elm, double *values, int length, ELMxxErrorCode *status);
+ELMXX_EXTERN void ELMxxGetSF_EflxLwradNet(ELMxxType elm, double *values, int length, ELMxxErrorCode *status);
+ELMXX_EXTERN void ELMxxGetSF_EflxLwradNetU(ELMxxType elm, double *values, int length, ELMxxErrorCode *status);
+ELMXX_EXTERN void ELMxxGetSF_QflxSnwcpLiq(ELMxxType elm, double *values, int length, ELMxxErrorCode *status);
+ELMXX_EXTERN void ELMxxGetSF_QflxSnwcpIce(ELMxxType elm, double *values, int length, ELMxxErrorCode *status);
+
+/// Run SoilFluxes.
+ELMXX_EXTERN void ELMxxComputeSoilFluxes(ELMxxType elm, ELMxxErrorCode *status);
+
+/* ===================================================================
+ *  SurfRunInfil (SRI)
+ * =================================================================== */
+
+/// Initialize SurfRunInfil data.
+ELMXX_EXTERN void ELMxxInitSRI(ELMxxType elm, int numCols, int numGridcells,
+                                int numFilterHydro, int numFilterUrban,
+                                double dtime, ELMxxErrorCode *status);
+
+// --- SRI setters (column metadata, int 1D) ---
+ELMXX_EXTERN void ELMxxSetSRI_Ctype(ELMxxType elm, const int *values, int length, ELMxxErrorCode *status);
+ELMXX_EXTERN void ELMxxSetSRI_ColGridcell(ELMxxType elm, const int *values, int length, ELMxxErrorCode *status);
+ELMXX_EXTERN void ELMxxSetSRI_Snl(ELMxxType elm, const int *values, int length, ELMxxErrorCode *status);
+ELMXX_EXTERN void ELMxxSetSRI_Nlevbed(ELMxxType elm, const int *values, int length, ELMxxErrorCode *status);
+ELMXX_EXTERN void ELMxxSetSRI_ColIsSoil(ELMxxType elm, const int *values, int length, ELMxxErrorCode *status);
+ELMXX_EXTERN void ELMxxSetSRI_ColIsCrop(ELMxxType elm, const int *values, int length, ELMxxErrorCode *status);
+
+// --- SRI setters (column 2D) ---
+ELMXX_EXTERN void ELMxxSetSRI_Dz(ELMxxType elm, const double *values, const int size[2], ELMxxErrorCode *status);
+ELMXX_EXTERN void ELMxxSetSRI_Watsat(ELMxxType elm, const double *values, const int size[2], ELMxxErrorCode *status);
+ELMXX_EXTERN void ELMxxSetSRI_Hksat(ELMxxType elm, const double *values, const int size[2], ELMxxErrorCode *status);
+ELMXX_EXTERN void ELMxxSetSRI_H2osoiLiq(ELMxxType elm, const double *values, const int size[2], ELMxxErrorCode *status);
+ELMXX_EXTERN void ELMxxSetSRI_H2osoiIce(ELMxxType elm, const double *values, const int size[2], ELMxxErrorCode *status);
+
+// --- SRI setters (column 1D state) ---
+ELMXX_EXTERN void ELMxxSetSRI_Wtfact(ELMxxType elm, const double *values, int length, ELMxxErrorCode *status);
+ELMXX_EXTERN void ELMxxSetSRI_Zwt(ELMxxType elm, const double *values, int length, ELMxxErrorCode *status);
+ELMXX_EXTERN void ELMxxSetSRI_ZwtPerched(ELMxxType elm, const double *values, int length, ELMxxErrorCode *status);
+ELMXX_EXTERN void ELMxxSetSRI_FrostTable(ELMxxType elm, const double *values, int length, ELMxxErrorCode *status);
+ELMXX_EXTERN void ELMxxSetSRI_H2osfcThresh(ELMxxType elm, const double *values, int length, ELMxxErrorCode *status);
+ELMXX_EXTERN void ELMxxSetSRI_TopoSlope(ELMxxType elm, const double *values, int length, ELMxxErrorCode *status);
+ELMXX_EXTERN void ELMxxSetSRI_H2osfc(ELMxxType elm, const double *values, int length, ELMxxErrorCode *status);
+ELMXX_EXTERN void ELMxxSetSRI_FracH2osfc(ELMxxType elm, const double *values, int length, ELMxxErrorCode *status);
+ELMXX_EXTERN void ELMxxSetSRI_FracH2osfcAct(ELMxxType elm, const double *values, int length, ELMxxErrorCode *status);
+ELMXX_EXTERN void ELMxxSetSRI_FracSnoEff(ELMxxType elm, const double *values, int length, ELMxxErrorCode *status);
+
+// --- SRI setters (flux inputs) ---
+ELMXX_EXTERN void ELMxxSetSRI_QflxTopSoil(ELMxxType elm, const double *values, int length, ELMxxErrorCode *status);
+ELMXX_EXTERN void ELMxxSetSRI_QflxEvapGrnd(ELMxxType elm, const double *values, int length, ELMxxErrorCode *status);
+ELMXX_EXTERN void ELMxxSetSRI_QflxFloodc(ELMxxType elm, const double *values, int length, ELMxxErrorCode *status);
+ELMXX_EXTERN void ELMxxSetSRI_QflxSnowH2osfc(ELMxxType elm, const double *values, int length, ELMxxErrorCode *status);
+ELMXX_EXTERN void ELMxxSetSRI_QflxEvSoil(ELMxxType elm, const double *values, int length, ELMxxErrorCode *status);
+ELMXX_EXTERN void ELMxxSetSRI_QflxEvH2osfc(ELMxxType elm, const double *values, int length, ELMxxErrorCode *status);
+
+// --- SRI setters (gridcell, filter) ---
+ELMXX_EXTERN void ELMxxSetSRI_Fover(ELMxxType elm, const double *values, int length, ELMxxErrorCode *status);
+ELMXX_EXTERN void ELMxxSetSRI_FilterHydrologyc(ELMxxType elm, const int *values, int length, ELMxxErrorCode *status);
+ELMXX_EXTERN void ELMxxSetSRI_FilterUrbanc(ELMxxType elm, const int *values, int length, ELMxxErrorCode *status);
+
+// --- SRI getters ---
+ELMXX_EXTERN void ELMxxGetSRI_QflxSurf(ELMxxType elm, double *values, int length, ELMxxErrorCode *status);
+ELMXX_EXTERN void ELMxxGetSRI_Fsat(ELMxxType elm, double *values, int length, ELMxxErrorCode *status);
+ELMXX_EXTERN void ELMxxGetSRI_Fcov(ELMxxType elm, double *values, int length, ELMxxErrorCode *status);
+ELMXX_EXTERN void ELMxxGetSRI_Fracice(ELMxxType elm, double *values, const int size[2], ELMxxErrorCode *status);
+ELMXX_EXTERN void ELMxxGetSRI_Icefrac(ELMxxType elm, double *values, const int size[2], ELMxxErrorCode *status);
+ELMXX_EXTERN void ELMxxGetSRI_EffPorosity(ELMxxType elm, double *values, const int size[2], ELMxxErrorCode *status);
+ELMXX_EXTERN void ELMxxGetSRI_QflxInfl(ELMxxType elm, double *values, int length, ELMxxErrorCode *status);
+ELMXX_EXTERN void ELMxxGetSRI_QflxH2osfcSurf(ELMxxType elm, double *values, int length, ELMxxErrorCode *status);
+ELMXX_EXTERN void ELMxxGetSRI_QflxGrossInflSoil(ELMxxType elm, double *values, int length, ELMxxErrorCode *status);
+ELMXX_EXTERN void ELMxxGetSRI_QflxGrossEvapSoil(ELMxxType elm, double *values, int length, ELMxxErrorCode *status);
+
+/// Run SurfRunInfil.
+ELMXX_EXTERN void ELMxxComputeSurfRunInfil(ELMxxType elm, ELMxxErrorCode *status);
+
+/* ===================================================================
+ *  RootWaterUpdate (RWU)
+ * =================================================================== */
+
+/// Initialize RootWaterUpdate data.
+ELMXX_EXTERN void ELMxxInitRWU(ELMxxType elm, int numCols, int numPatches,
+                                int numFilterC, ELMxxErrorCode *status);
+
+// --- RWU setters ---
+ELMXX_EXTERN void ELMxxSetRWU_Nlevbed(ELMxxType elm, const int *values, int length, ELMxxErrorCode *status);
+ELMXX_EXTERN void ELMxxSetRWU_Npfts(ELMxxType elm, const int *values, int length, ELMxxErrorCode *status);
+ELMXX_EXTERN void ELMxxSetRWU_Pfti(ELMxxType elm, const int *values, int length, ELMxxErrorCode *status);
+ELMXX_EXTERN void ELMxxSetRWU_RootrPatch(ELMxxType elm, const double *values, const int size[2], ELMxxErrorCode *status);
+ELMXX_EXTERN void ELMxxSetRWU_QflxTranVegPatch(ELMxxType elm, const double *values, int length, ELMxxErrorCode *status);
+ELMXX_EXTERN void ELMxxSetRWU_PatchWtcol(ELMxxType elm, const double *values, int length, ELMxxErrorCode *status);
+ELMXX_EXTERN void ELMxxSetRWU_PatchActive(ELMxxType elm, const int *values, int length, ELMxxErrorCode *status);
+ELMXX_EXTERN void ELMxxSetRWU_QflxTranVegCol(ELMxxType elm, const double *values, int length, ELMxxErrorCode *status);
+ELMXX_EXTERN void ELMxxSetRWU_FilterHydrologyc(ELMxxType elm, const int *values, int length, ELMxxErrorCode *status);
+
+// --- RWU getters ---
+ELMXX_EXTERN void ELMxxGetRWU_RootrCol(ELMxxType elm, double *values, const int size[2], ELMxxErrorCode *status);
+ELMXX_EXTERN void ELMxxGetRWU_QflxRootsoi(ELMxxType elm, double *values, const int size[2], ELMxxErrorCode *status);
+
+/// Run RootWaterUpdate.
+ELMXX_EXTERN void ELMxxComputeRootWaterUpdate(ELMxxType elm, ELMxxErrorCode *status);
+
+/* ===================================================================
+ *  HydrologyDrainage (HD)
+ * =================================================================== */
+
+/// Initialize HydrologyDrainage data.
+ELMXX_EXTERN void ELMxxInitHD(ELMxxType elm, int numCols, int numTopounits,
+                               int numGridcells, int numFilterC,
+                               double dtime, ELMxxErrorCode *status);
+
+// --- HD setters (column metadata, int 1D) ---
+ELMXX_EXTERN void ELMxxSetHD_Ctype(ELMxxType elm, const int *values, int length, ELMxxErrorCode *status);
+ELMXX_EXTERN void ELMxxSetHD_LunItype(ELMxxType elm, const int *values, int length, ELMxxErrorCode *status);
+ELMXX_EXTERN void ELMxxSetHD_LunUrbpoi(ELMxxType elm, const int *values, int length, ELMxxErrorCode *status);
+ELMXX_EXTERN void ELMxxSetHD_ColIsSoil(ELMxxType elm, const int *values, int length, ELMxxErrorCode *status);
+ELMXX_EXTERN void ELMxxSetHD_ColIsCrop(ELMxxType elm, const int *values, int length, ELMxxErrorCode *status);
+ELMXX_EXTERN void ELMxxSetHD_ColActive(ELMxxType elm, const int *values, int length, ELMxxErrorCode *status);
+ELMXX_EXTERN void ELMxxSetHD_ColTopounit(ELMxxType elm, const int *values, int length, ELMxxErrorCode *status);
+ELMXX_EXTERN void ELMxxSetHD_ColGridcell(ELMxxType elm, const int *values, int length, ELMxxErrorCode *status);
+
+// --- HD setters (column state, double 1D) ---
+ELMXX_EXTERN void ELMxxSetHD_H2ocan(ELMxxType elm, const double *values, int length, ELMxxErrorCode *status);
+ELMXX_EXTERN void ELMxxSetHD_H2osno(ELMxxType elm, const double *values, int length, ELMxxErrorCode *status);
+ELMXX_EXTERN void ELMxxSetHD_H2osfc(ELMxxType elm, const double *values, int length, ELMxxErrorCode *status);
+ELMXX_EXTERN void ELMxxSetHD_Wa(ELMxxType elm, const double *values, int length, ELMxxErrorCode *status);
+ELMXX_EXTERN void ELMxxSetHD_Begwb(ELMxxType elm, const double *values, int length, ELMxxErrorCode *status);
+ELMXX_EXTERN void ELMxxSetHD_TotalPlantStoredH2o(ELMxxType elm, const double *values, int length, ELMxxErrorCode *status);
+ELMXX_EXTERN void ELMxxSetHD_H2osoiLiqDepthIntgIn(ELMxxType elm, const double *values, int length, ELMxxErrorCode *status);
+ELMXX_EXTERN void ELMxxSetHD_H2osoiIceDepthIntgIn(ELMxxType elm, const double *values, int length, ELMxxErrorCode *status);
+
+// --- HD setters (column 2D) ---
+ELMXX_EXTERN void ELMxxSetHD_Dz(ELMxxType elm, const double *values, const int size[2], ELMxxErrorCode *status);
+ELMXX_EXTERN void ELMxxSetHD_H2osoiLiq(ELMxxType elm, const double *values, const int size[2], ELMxxErrorCode *status);
+ELMXX_EXTERN void ELMxxSetHD_H2osoiIce(ELMxxType elm, const double *values, const int size[2], ELMxxErrorCode *status);
+
+// --- HD setters (flux inputs, double 1D) ---
+ELMXX_EXTERN void ELMxxSetHD_QflxDrainIn(ELMxxType elm, const double *values, int length, ELMxxErrorCode *status);
+ELMXX_EXTERN void ELMxxSetHD_QflxDrainPerchedIn(ELMxxType elm, const double *values, int length, ELMxxErrorCode *status);
+ELMXX_EXTERN void ELMxxSetHD_QflxSurfIn(ELMxxType elm, const double *values, int length, ELMxxErrorCode *status);
+ELMXX_EXTERN void ELMxxSetHD_QflxH2osfcSurfIn(ELMxxType elm, const double *values, int length, ELMxxErrorCode *status);
+ELMXX_EXTERN void ELMxxSetHD_QflxInflIn(ELMxxType elm, const double *values, int length, ELMxxErrorCode *status);
+ELMXX_EXTERN void ELMxxSetHD_QflxRsubSatIn(ELMxxType elm, const double *values, int length, ELMxxErrorCode *status);
+ELMXX_EXTERN void ELMxxSetHD_QflxLnd2ocnIn(ELMxxType elm, const double *values, int length, ELMxxErrorCode *status);
+ELMXX_EXTERN void ELMxxSetHD_QflxQrgwlIn(ELMxxType elm, const double *values, int length, ELMxxErrorCode *status);
+ELMXX_EXTERN void ELMxxSetHD_QflxEvapTot(ELMxxType elm, const double *values, int length, ELMxxErrorCode *status);
+ELMXX_EXTERN void ELMxxSetHD_QflxSnwcpIceIn(ELMxxType elm, const double *values, int length, ELMxxErrorCode *status);
+ELMXX_EXTERN void ELMxxSetHD_QflxIrrig(ELMxxType elm, const double *values, int length, ELMxxErrorCode *status);
+ELMXX_EXTERN void ELMxxSetHD_FSurfCol(ELMxxType elm, const double *values, int length, ELMxxErrorCode *status);
+
+// --- HD setters (topounit, gridcell, filter) ---
+ELMXX_EXTERN void ELMxxSetHD_ForcRain(ELMxxType elm, const double *values, int length, ELMxxErrorCode *status);
+ELMXX_EXTERN void ELMxxSetHD_ForcSnow(ELMxxType elm, const double *values, int length, ELMxxErrorCode *status);
+ELMXX_EXTERN void ELMxxSetHD_QflxFloodg(ELMxxType elm, const double *values, int length, ELMxxErrorCode *status);
+ELMXX_EXTERN void ELMxxSetHD_FilterNolakec(ELMxxType elm, const int *values, int length, ELMxxErrorCode *status);
+
+// --- HD getters ---
+ELMXX_EXTERN void ELMxxGetHD_H2osoiVol(ELMxxType elm, double *values, const int size[2], ELMxxErrorCode *status);
+ELMXX_EXTERN void ELMxxGetHD_Endwb(ELMxxType elm, double *values, int length, ELMxxErrorCode *status);
+ELMXX_EXTERN void ELMxxGetHD_H2osoiLiqDepthIntg(ELMxxType elm, double *values, int length, ELMxxErrorCode *status);
+ELMXX_EXTERN void ELMxxGetHD_H2osoiIceDepthIntg(ELMxxType elm, double *values, int length, ELMxxErrorCode *status);
+ELMXX_EXTERN void ELMxxGetHD_QflxDrain(ELMxxType elm, double *values, int length, ELMxxErrorCode *status);
+ELMXX_EXTERN void ELMxxGetHD_QflxDrainPerched(ELMxxType elm, double *values, int length, ELMxxErrorCode *status);
+ELMXX_EXTERN void ELMxxGetHD_QflxSurf(ELMxxType elm, double *values, int length, ELMxxErrorCode *status);
+ELMXX_EXTERN void ELMxxGetHD_QflxH2osfcSurf(ELMxxType elm, double *values, int length, ELMxxErrorCode *status);
+ELMXX_EXTERN void ELMxxGetHD_QflxInfl(ELMxxType elm, double *values, int length, ELMxxErrorCode *status);
+ELMXX_EXTERN void ELMxxGetHD_QflxRsubSat(ELMxxType elm, double *values, int length, ELMxxErrorCode *status);
+ELMXX_EXTERN void ELMxxGetHD_QflxLnd2ocn(ELMxxType elm, double *values, int length, ELMxxErrorCode *status);
+ELMXX_EXTERN void ELMxxGetHD_QflxQrgwl(ELMxxType elm, double *values, int length, ELMxxErrorCode *status);
+ELMXX_EXTERN void ELMxxGetHD_QflxRunoff(ELMxxType elm, double *values, int length, ELMxxErrorCode *status);
+ELMXX_EXTERN void ELMxxGetHD_QflxRunoffU(ELMxxType elm, double *values, int length, ELMxxErrorCode *status);
+ELMXX_EXTERN void ELMxxGetHD_QflxRunoffR(ELMxxType elm, double *values, int length, ELMxxErrorCode *status);
+ELMXX_EXTERN void ELMxxGetHD_QflxSnwcpIce(ELMxxType elm, double *values, int length, ELMxxErrorCode *status);
+ELMXX_EXTERN void ELMxxGetHD_QflxGlciceFrz(ELMxxType elm, double *values, int length, ELMxxErrorCode *status);
+ELMXX_EXTERN void ELMxxGetHD_QflxIrrDemand(ELMxxType elm, double *values, int length, ELMxxErrorCode *status);
+
+/// Run HydrologyDrainage.
+ELMXX_EXTERN void ELMxxComputeHydrologyDrainage(ELMxxType elm, ELMxxErrorCode *status);
+
+/* ===================================================================
+ *  LakeFluxes (LF)
+ * =================================================================== */
+
+/// Initialize LakeFluxes data.
+ELMXX_EXTERN void ELMxxInitLF(ELMxxType elm, int numCols, int numPatches,
+                               int numTopounits, int numGridcells,
+                               ELMxxErrorCode *status);
+
+// --- LF setters (mapping, int 1D) ---
+ELMXX_EXTERN void ELMxxSetLF_PatchColumn(ELMxxType elm, const int *values, int length, ELMxxErrorCode *status);
+ELMXX_EXTERN void ELMxxSetLF_PatchTopounit(ELMxxType elm, const int *values, int length, ELMxxErrorCode *status);
+ELMXX_EXTERN void ELMxxSetLF_ColGridcell(ELMxxType elm, const int *values, int length, ELMxxErrorCode *status);
+
+// --- LF setters (column 1D) ---
+ELMXX_EXTERN void ELMxxSetLF_Snl(ELMxxType elm, const int *values, int length, ELMxxErrorCode *status);
+ELMXX_EXTERN void ELMxxSetLF_TGrndIn(ELMxxType elm, const double *values, int length, ELMxxErrorCode *status);
+ELMXX_EXTERN void ELMxxSetLF_Lakedepth(ELMxxType elm, const double *values, int length, ELMxxErrorCode *status);
+ELMXX_EXTERN void ELMxxSetLF_Lakefetch(ELMxxType elm, const double *values, int length, ELMxxErrorCode *status);
+ELMXX_EXTERN void ELMxxSetLF_Savedtke1(ELMxxType elm, const double *values, int length, ELMxxErrorCode *status);
+ELMXX_EXTERN void ELMxxSetLF_UstLakeIn(ELMxxType elm, const double *values, int length, ELMxxErrorCode *status);
+ELMXX_EXTERN void ELMxxSetLF_Z0mgColIn(ELMxxType elm, const double *values, int length, ELMxxErrorCode *status);
+
+// --- LF setters (column 2D) ---
+ELMXX_EXTERN void ELMxxSetLF_Dz(ELMxxType elm, const double *values, const int size[2], ELMxxErrorCode *status);
+ELMXX_EXTERN void ELMxxSetLF_DzLake(ELMxxType elm, const double *values, const int size[2], ELMxxErrorCode *status);
+ELMXX_EXTERN void ELMxxSetLF_TLake(ELMxxType elm, const double *values, const int size[2], ELMxxErrorCode *status);
+ELMXX_EXTERN void ELMxxSetLF_TSoisno(ELMxxType elm, const double *values, const int size[2], ELMxxErrorCode *status);
+ELMXX_EXTERN void ELMxxSetLF_H2osoiLiq(ELMxxType elm, const double *values, const int size[2], ELMxxErrorCode *status);
+ELMXX_EXTERN void ELMxxSetLF_H2osoiIce(ELMxxType elm, const double *values, const int size[2], ELMxxErrorCode *status);
+
+// --- LF setters (patch 1D) ---
+ELMXX_EXTERN void ELMxxSetLF_Sabg(ELMxxType elm, const double *values, int length, ELMxxErrorCode *status);
+ELMXX_EXTERN void ELMxxSetLF_ForcHgtUPatch(ELMxxType elm, const double *values, int length, ELMxxErrorCode *status);
+ELMXX_EXTERN void ELMxxSetLF_ForcHgtTPatch(ELMxxType elm, const double *values, int length, ELMxxErrorCode *status);
+ELMXX_EXTERN void ELMxxSetLF_ForcHgtQPatch(ELMxxType elm, const double *values, int length, ELMxxErrorCode *status);
+ELMXX_EXTERN void ELMxxSetLF_FsdsNirD(ELMxxType elm, const double *values, int length, ELMxxErrorCode *status);
+ELMXX_EXTERN void ELMxxSetLF_FsdsNirI(ELMxxType elm, const double *values, int length, ELMxxErrorCode *status);
+ELMXX_EXTERN void ELMxxSetLF_FsrNirD(ELMxxType elm, const double *values, int length, ELMxxErrorCode *status);
+ELMXX_EXTERN void ELMxxSetLF_FsrNirI(ELMxxType elm, const double *values, int length, ELMxxErrorCode *status);
+
+// --- LF setters (patch 2D) ---
+ELMXX_EXTERN void ELMxxSetLF_SabgLyr(ELMxxType elm, const double *values, const int size[2], ELMxxErrorCode *status);
+
+// --- LF setters (topounit forcing) ---
+ELMXX_EXTERN void ELMxxSetLF_ForcT(ELMxxType elm, const double *values, int length, ELMxxErrorCode *status);
+ELMXX_EXTERN void ELMxxSetLF_ForcTh(ELMxxType elm, const double *values, int length, ELMxxErrorCode *status);
+ELMXX_EXTERN void ELMxxSetLF_ForcQ(ELMxxType elm, const double *values, int length, ELMxxErrorCode *status);
+ELMXX_EXTERN void ELMxxSetLF_ForcPbot(ELMxxType elm, const double *values, int length, ELMxxErrorCode *status);
+ELMXX_EXTERN void ELMxxSetLF_ForcRho(ELMxxType elm, const double *values, int length, ELMxxErrorCode *status);
+ELMXX_EXTERN void ELMxxSetLF_ForcU(ELMxxType elm, const double *values, int length, ELMxxErrorCode *status);
+ELMXX_EXTERN void ELMxxSetLF_ForcV(ELMxxType elm, const double *values, int length, ELMxxErrorCode *status);
+ELMXX_EXTERN void ELMxxSetLF_ForcLwrad(ELMxxType elm, const double *values, int length, ELMxxErrorCode *status);
+ELMXX_EXTERN void ELMxxSetLF_ForcRain(ELMxxType elm, const double *values, int length, ELMxxErrorCode *status);
+ELMXX_EXTERN void ELMxxSetLF_ForcSnow(ELMxxType elm, const double *values, int length, ELMxxErrorCode *status);
+
+// --- LF setters (gridcell) ---
+ELMXX_EXTERN void ELMxxSetLF_Lat(ELMxxType elm, const double *values, int length, ELMxxErrorCode *status);
+
+// --- LF getters (column outputs) ---
+ELMXX_EXTERN void ELMxxGetLF_TGrndOut(ELMxxType elm, double *values, int length, ELMxxErrorCode *status);
+ELMXX_EXTERN void ELMxxGetLF_Z0mgColOut(ELMxxType elm, double *values, int length, ELMxxErrorCode *status);
+ELMXX_EXTERN void ELMxxGetLF_Z0hgCol(ELMxxType elm, double *values, int length, ELMxxErrorCode *status);
+ELMXX_EXTERN void ELMxxGetLF_Z0qgCol(ELMxxType elm, double *values, int length, ELMxxErrorCode *status);
+ELMXX_EXTERN void ELMxxGetLF_UstLakeOut(ELMxxType elm, double *values, int length, ELMxxErrorCode *status);
+ELMXX_EXTERN void ELMxxGetLF_Betaprime(ELMxxType elm, double *values, int length, ELMxxErrorCode *status);
+ELMXX_EXTERN void ELMxxGetLF_Ks(ELMxxType elm, double *values, int length, ELMxxErrorCode *status);
+ELMXX_EXTERN void ELMxxGetLF_Ws(ELMxxType elm, double *values, int length, ELMxxErrorCode *status);
+ELMXX_EXTERN void ELMxxGetLF_LakeRaw(ELMxxType elm, double *values, int length, ELMxxErrorCode *status);
+
+// --- LF getters (patch outputs) ---
+ELMXX_EXTERN void ELMxxGetLF_EflxShGrnd(ELMxxType elm, double *values, int length, ELMxxErrorCode *status);
+ELMXX_EXTERN void ELMxxGetLF_EflxShTot(ELMxxType elm, double *values, int length, ELMxxErrorCode *status);
+ELMXX_EXTERN void ELMxxGetLF_EflxLhGrnd(ELMxxType elm, double *values, int length, ELMxxErrorCode *status);
+ELMXX_EXTERN void ELMxxGetLF_EflxLhTot(ELMxxType elm, double *values, int length, ELMxxErrorCode *status);
+ELMXX_EXTERN void ELMxxGetLF_EflxLwradOut(ELMxxType elm, double *values, int length, ELMxxErrorCode *status);
+ELMXX_EXTERN void ELMxxGetLF_EflxLwradNet(ELMxxType elm, double *values, int length, ELMxxErrorCode *status);
+ELMXX_EXTERN void ELMxxGetLF_EflxGnet(ELMxxType elm, double *values, int length, ELMxxErrorCode *status);
+ELMXX_EXTERN void ELMxxGetLF_EflxSoilGrnd(ELMxxType elm, double *values, int length, ELMxxErrorCode *status);
+ELMXX_EXTERN void ELMxxGetLF_Taux(ELMxxType elm, double *values, int length, ELMxxErrorCode *status);
+ELMXX_EXTERN void ELMxxGetLF_Tauy(ELMxxType elm, double *values, int length, ELMxxErrorCode *status);
+ELMXX_EXTERN void ELMxxGetLF_QflxEvapSoi(ELMxxType elm, double *values, int length, ELMxxErrorCode *status);
+ELMXX_EXTERN void ELMxxGetLF_QflxEvapTot(ELMxxType elm, double *values, int length, ELMxxErrorCode *status);
+ELMXX_EXTERN void ELMxxGetLF_QflxPrecGrnd(ELMxxType elm, double *values, int length, ELMxxErrorCode *status);
+ELMXX_EXTERN void ELMxxGetLF_Ram1(ELMxxType elm, double *values, int length, ELMxxErrorCode *status);
+ELMXX_EXTERN void ELMxxGetLF_Ram1Lake(ELMxxType elm, double *values, int length, ELMxxErrorCode *status);
+ELMXX_EXTERN void ELMxxGetLF_TRef2m(ELMxxType elm, double *values, int length, ELMxxErrorCode *status);
+ELMXX_EXTERN void ELMxxGetLF_QRef2m(ELMxxType elm, double *values, int length, ELMxxErrorCode *status);
+ELMXX_EXTERN void ELMxxGetLF_RhRef2m(ELMxxType elm, double *values, int length, ELMxxErrorCode *status);
+ELMXX_EXTERN void ELMxxGetLF_TVeg(ELMxxType elm, double *values, int length, ELMxxErrorCode *status);
+ELMXX_EXTERN void ELMxxGetLF_SabgChk(ELMxxType elm, double *values, int length, ELMxxErrorCode *status);
+
+/// Run LakeFluxes over all lake patches.
+ELMXX_EXTERN void ELMxxComputeLakeFluxes(ELMxxType elm, ELMxxErrorCode *status);
+
+/* ===================================================================
+ *  LakeTemperature (LT)
+ * =================================================================== */
+
+/// Initialize LakeTemperature data.
+ELMXX_EXTERN void ELMxxInitLT(ELMxxType elm, int numCols, int numPatches,
+                               double dtime, ELMxxErrorCode *status);
+
+// --- LT setters (mapping) ---
+ELMXX_EXTERN void ELMxxSetLT_PatchColumn(ELMxxType elm, const int *values, int length, ELMxxErrorCode *status);
+
+// --- LT setters (column 1D) ---
+ELMXX_EXTERN void ELMxxSetLT_Snl(ELMxxType elm, const int *values, int length, ELMxxErrorCode *status);
+ELMXX_EXTERN void ELMxxSetLT_Lakedepth(ELMxxType elm, const double *values, int length, ELMxxErrorCode *status);
+ELMXX_EXTERN void ELMxxSetLT_Etal(ELMxxType elm, const double *values, int length, ELMxxErrorCode *status);
+ELMXX_EXTERN void ELMxxSetLT_Ks(ELMxxType elm, const double *values, int length, ELMxxErrorCode *status);
+ELMXX_EXTERN void ELMxxSetLT_Ws(ELMxxType elm, const double *values, int length, ELMxxErrorCode *status);
+ELMXX_EXTERN void ELMxxSetLT_LakeRaw(ELMxxType elm, const double *values, int length, ELMxxErrorCode *status);
+ELMXX_EXTERN void ELMxxSetLT_TGrnd(ELMxxType elm, const double *values, int length, ELMxxErrorCode *status);
+ELMXX_EXTERN void ELMxxSetLT_H2osnoIn(ELMxxType elm, const double *values, int length, ELMxxErrorCode *status);
+ELMXX_EXTERN void ELMxxSetLT_SnowDepthIn(ELMxxType elm, const double *values, int length, ELMxxErrorCode *status);
+
+// --- LT setters (column 2D) ---
+ELMXX_EXTERN void ELMxxSetLT_DzLake(ELMxxType elm, const double *values, const int size[2], ELMxxErrorCode *status);
+ELMXX_EXTERN void ELMxxSetLT_ZLake(ELMxxType elm, const double *values, const int size[2], ELMxxErrorCode *status);
+ELMXX_EXTERN void ELMxxSetLT_Dz(ELMxxType elm, const double *values, const int size[2], ELMxxErrorCode *status);
+ELMXX_EXTERN void ELMxxSetLT_Z(ELMxxType elm, const double *values, const int size[2], ELMxxErrorCode *status);
+ELMXX_EXTERN void ELMxxSetLT_Zi(ELMxxType elm, const double *values, const int size[2], ELMxxErrorCode *status);
+ELMXX_EXTERN void ELMxxSetLT_TLakeIn(ELMxxType elm, const double *values, const int size[2], ELMxxErrorCode *status);
+ELMXX_EXTERN void ELMxxSetLT_TSoisnoIn(ELMxxType elm, const double *values, const int size[2], ELMxxErrorCode *status);
+ELMXX_EXTERN void ELMxxSetLT_LakeIcefracIn(ELMxxType elm, const double *values, const int size[2], ELMxxErrorCode *status);
+ELMXX_EXTERN void ELMxxSetLT_H2osoiLiqIn(ELMxxType elm, const double *values, const int size[2], ELMxxErrorCode *status);
+ELMXX_EXTERN void ELMxxSetLT_H2osoiIceIn(ELMxxType elm, const double *values, const int size[2], ELMxxErrorCode *status);
+ELMXX_EXTERN void ELMxxSetLT_Watsat(ELMxxType elm, const double *values, const int size[2], ELMxxErrorCode *status);
+ELMXX_EXTERN void ELMxxSetLT_Tksatu(ELMxxType elm, const double *values, const int size[2], ELMxxErrorCode *status);
+ELMXX_EXTERN void ELMxxSetLT_Tkmg(ELMxxType elm, const double *values, const int size[2], ELMxxErrorCode *status);
+ELMXX_EXTERN void ELMxxSetLT_Tkdry(ELMxxType elm, const double *values, const int size[2], ELMxxErrorCode *status);
+ELMXX_EXTERN void ELMxxSetLT_Csol(ELMxxType elm, const double *values, const int size[2], ELMxxErrorCode *status);
+
+// --- LT setters (patch 1D) ---
+ELMXX_EXTERN void ELMxxSetLT_Sabg(ELMxxType elm, const double *values, int length, ELMxxErrorCode *status);
+ELMXX_EXTERN void ELMxxSetLT_FsdsNirD(ELMxxType elm, const double *values, int length, ELMxxErrorCode *status);
+ELMXX_EXTERN void ELMxxSetLT_FsdsNirI(ELMxxType elm, const double *values, int length, ELMxxErrorCode *status);
+ELMXX_EXTERN void ELMxxSetLT_FsrNirD(ELMxxType elm, const double *values, int length, ELMxxErrorCode *status);
+ELMXX_EXTERN void ELMxxSetLT_FsrNirI(ELMxxType elm, const double *values, int length, ELMxxErrorCode *status);
+ELMXX_EXTERN void ELMxxSetLT_EflxGnetIn(ELMxxType elm, const double *values, int length, ELMxxErrorCode *status);
+ELMXX_EXTERN void ELMxxSetLT_EflxShTotIn(ELMxxType elm, const double *values, int length, ELMxxErrorCode *status);
+ELMXX_EXTERN void ELMxxSetLT_EflxShGrndIn(ELMxxType elm, const double *values, int length, ELMxxErrorCode *status);
+ELMXX_EXTERN void ELMxxSetLT_EflxSoilGrndIn(ELMxxType elm, const double *values, int length, ELMxxErrorCode *status);
+
+// --- LT setters (patch 2D) ---
+ELMXX_EXTERN void ELMxxSetLT_SabgLyr(ELMxxType elm, const double *values, const int size[2], ELMxxErrorCode *status);
+
+// --- LT getters (column 1D outputs) ---
+ELMXX_EXTERN void ELMxxGetLT_LakeIcethick(ELMxxType elm, double *values, int length, ELMxxErrorCode *status);
+ELMXX_EXTERN void ELMxxGetLT_Savedtke1(ELMxxType elm, double *values, int length, ELMxxErrorCode *status);
+ELMXX_EXTERN void ELMxxGetLT_Betaprime(ELMxxType elm, double *values, int length, ELMxxErrorCode *status);
+ELMXX_EXTERN void ELMxxGetLT_Lakeresist(ELMxxType elm, double *values, int length, ELMxxErrorCode *status);
+ELMXX_EXTERN void ELMxxGetLT_HcSoi(ELMxxType elm, double *values, int length, ELMxxErrorCode *status);
+ELMXX_EXTERN void ELMxxGetLT_HcSoisno(ELMxxType elm, double *values, int length, ELMxxErrorCode *status);
+ELMXX_EXTERN void ELMxxGetLT_Errsoi(ELMxxType elm, double *values, int length, ELMxxErrorCode *status);
+ELMXX_EXTERN void ELMxxGetLT_H2osnoOut(ELMxxType elm, double *values, int length, ELMxxErrorCode *status);
+ELMXX_EXTERN void ELMxxGetLT_SnowDepthOut(ELMxxType elm, double *values, int length, ELMxxErrorCode *status);
+ELMXX_EXTERN void ELMxxGetLT_QflxSnofrzCol(ELMxxType elm, double *values, int length, ELMxxErrorCode *status);
+ELMXX_EXTERN void ELMxxGetLT_QflxSnomelt(ELMxxType elm, double *values, int length, ELMxxErrorCode *status);
+ELMXX_EXTERN void ELMxxGetLT_QflxSnowMelt(ELMxxType elm, double *values, int length, ELMxxErrorCode *status);
+ELMXX_EXTERN void ELMxxGetLT_EflxSnomelt(ELMxxType elm, double *values, int length, ELMxxErrorCode *status);
+
+// --- LT getters (column 2D outputs) ---
+ELMXX_EXTERN void ELMxxGetLT_TLakeOut(ELMxxType elm, double *values, const int size[2], ELMxxErrorCode *status);
+ELMXX_EXTERN void ELMxxGetLT_TSoisnoOut(ELMxxType elm, double *values, const int size[2], ELMxxErrorCode *status);
+ELMXX_EXTERN void ELMxxGetLT_LakeIcefracOut(ELMxxType elm, double *values, const int size[2], ELMxxErrorCode *status);
+ELMXX_EXTERN void ELMxxGetLT_H2osoiLiqOut(ELMxxType elm, double *values, const int size[2], ELMxxErrorCode *status);
+ELMXX_EXTERN void ELMxxGetLT_H2osoiIceOut(ELMxxType elm, double *values, const int size[2], ELMxxErrorCode *status);
+ELMXX_EXTERN void ELMxxGetLT_FracIceold(ELMxxType elm, double *values, const int size[2], ELMxxErrorCode *status);
+
+// --- LT getters (patch outputs) ---
+ELMXX_EXTERN void ELMxxGetLT_EflxShTotOut(ELMxxType elm, double *values, int length, ELMxxErrorCode *status);
+ELMXX_EXTERN void ELMxxGetLT_EflxShGrndOut(ELMxxType elm, double *values, int length, ELMxxErrorCode *status);
+ELMXX_EXTERN void ELMxxGetLT_EflxSoilGrndOut(ELMxxType elm, double *values, int length, ELMxxErrorCode *status);
+ELMXX_EXTERN void ELMxxGetLT_EflxGnetOut(ELMxxType elm, double *values, int length, ELMxxErrorCode *status);
+
+/// Run LakeTemperature.
+ELMXX_EXTERN void ELMxxComputeLakeTemperature(ELMxxType elm, ELMxxErrorCode *status);
+
+/* ===================================================================
+ *  LakeHydrology (LH)
+ * =================================================================== */
+
+/// Initialize LakeHydrology data.
+ELMXX_EXTERN void ELMxxInitLH(ELMxxType elm, int numCols, int numPatches,
+                               int numTopounits, int numGridcells,
+                               double dtime, ELMxxErrorCode *status);
+
+// --- LH setters (mapping) ---
+ELMXX_EXTERN void ELMxxSetLH_PatchColumn(ELMxxType elm, const int *values, int length, ELMxxErrorCode *status);
+ELMXX_EXTERN void ELMxxSetLH_PatchTopounit(ELMxxType elm, const int *values, int length, ELMxxErrorCode *status);
+ELMXX_EXTERN void ELMxxSetLH_ColTopounit(ELMxxType elm, const int *values, int length, ELMxxErrorCode *status);
+ELMXX_EXTERN void ELMxxSetLH_ColGridcell(ELMxxType elm, const int *values, int length, ELMxxErrorCode *status);
+
+// --- LH setters (topounit forcing) ---
+ELMXX_EXTERN void ELMxxSetLH_ForcRain(ELMxxType elm, const double *values, int length, ELMxxErrorCode *status);
+ELMXX_EXTERN void ELMxxSetLH_ForcSnow(ELMxxType elm, const double *values, int length, ELMxxErrorCode *status);
+ELMXX_EXTERN void ELMxxSetLH_ForcT(ELMxxType elm, const double *values, int length, ELMxxErrorCode *status);
+
+// --- LH setters (gridcell) ---
+ELMXX_EXTERN void ELMxxSetLH_QflxFloodg(ELMxxType elm, const double *values, int length, ELMxxErrorCode *status);
+
+// --- LH setters (column 1D int) ---
+ELMXX_EXTERN void ELMxxSetLH_Snl(ELMxxType elm, const int *values, int length, ELMxxErrorCode *status);
+ELMXX_EXTERN void ELMxxSetLH_DoCapsnow(ELMxxType elm, const int *values, int length, ELMxxErrorCode *status);
+
+// --- LH setters (column 1D double) ---
+ELMXX_EXTERN void ELMxxSetLH_H2osno(ELMxxType elm, const double *values, int length, ELMxxErrorCode *status);
+ELMXX_EXTERN void ELMxxSetLH_SnowDepth(ELMxxType elm, const double *values, int length, ELMxxErrorCode *status);
+ELMXX_EXTERN void ELMxxSetLH_TGrnd(ELMxxType elm, const double *values, int length, ELMxxErrorCode *status);
+ELMXX_EXTERN void ELMxxSetLH_Begwb(ELMxxType elm, const double *values, int length, ELMxxErrorCode *status);
+ELMXX_EXTERN void ELMxxSetLH_H2osoiLiqDepthIntg(ELMxxType elm, const double *values, int length, ELMxxErrorCode *status);
+ELMXX_EXTERN void ELMxxSetLH_H2osoiIceDepthIntg(ELMxxType elm, const double *values, int length, ELMxxErrorCode *status);
+ELMXX_EXTERN void ELMxxSetLH_QflxSnomelt(ELMxxType elm, const double *values, int length, ELMxxErrorCode *status);
+ELMXX_EXTERN void ELMxxSetLH_QflxSnowMelt(ELMxxType elm, const double *values, int length, ELMxxErrorCode *status);
+ELMXX_EXTERN void ELMxxSetLH_EflxSnomelt(ELMxxType elm, const double *values, int length, ELMxxErrorCode *status);
+
+// --- LH setters (column 2D double) ---
+ELMXX_EXTERN void ELMxxSetLH_Dz(ELMxxType elm, const double *values, const int size[2], ELMxxErrorCode *status);
+ELMXX_EXTERN void ELMxxSetLH_Z(ELMxxType elm, const double *values, const int size[2], ELMxxErrorCode *status);
+ELMXX_EXTERN void ELMxxSetLH_Zi(ELMxxType elm, const double *values, const int size[2], ELMxxErrorCode *status);
+ELMXX_EXTERN void ELMxxSetLH_H2osoiLiq(ELMxxType elm, const double *values, const int size[2], ELMxxErrorCode *status);
+ELMXX_EXTERN void ELMxxSetLH_H2osoiIce(ELMxxType elm, const double *values, const int size[2], ELMxxErrorCode *status);
+ELMXX_EXTERN void ELMxxSetLH_TSoisno(ELMxxType elm, const double *values, const int size[2], ELMxxErrorCode *status);
+ELMXX_EXTERN void ELMxxSetLH_FracIceold(ELMxxType elm, const double *values, const int size[2], ELMxxErrorCode *status);
+ELMXX_EXTERN void ELMxxSetLH_SnwRds(ELMxxType elm, const double *values, const int size[2], ELMxxErrorCode *status);
+ELMXX_EXTERN void ELMxxSetLH_Watsat(ELMxxType elm, const double *values, const int size[2], ELMxxErrorCode *status);
+ELMXX_EXTERN void ELMxxSetLH_DzLake(ELMxxType elm, const double *values, const int size[2], ELMxxErrorCode *status);
+ELMXX_EXTERN void ELMxxSetLH_TLake(ELMxxType elm, const double *values, const int size[2], ELMxxErrorCode *status);
+ELMXX_EXTERN void ELMxxSetLH_LakeIcefrac(ELMxxType elm, const double *values, const int size[2], ELMxxErrorCode *status);
+
+// --- LH setters (column 2D int) ---
+ELMXX_EXTERN void ELMxxSetLH_Imelt(ELMxxType elm, const int *values, const int size[2], ELMxxErrorCode *status);
+
+// --- LH setters (patch 1D) ---
+ELMXX_EXTERN void ELMxxSetLH_QflxEvapSoi(ELMxxType elm, const double *values, int length, ELMxxErrorCode *status);
+ELMXX_EXTERN void ELMxxSetLH_QflxEvapTot(ELMxxType elm, const double *values, int length, ELMxxErrorCode *status);
+ELMXX_EXTERN void ELMxxSetLH_EflxShTot(ELMxxType elm, const double *values, int length, ELMxxErrorCode *status);
+ELMXX_EXTERN void ELMxxSetLH_EflxShGrnd(ELMxxType elm, const double *values, int length, ELMxxErrorCode *status);
+ELMXX_EXTERN void ELMxxSetLH_EflxSoilGrnd(ELMxxType elm, const double *values, int length, ELMxxErrorCode *status);
+ELMXX_EXTERN void ELMxxSetLH_EflxGnet(ELMxxType elm, const double *values, int length, ELMxxErrorCode *status);
+
+// --- LH getters (column 1D outputs) ---
+ELMXX_EXTERN void ELMxxGetLH_Endwb(ELMxxType elm, double *values, int length, ELMxxErrorCode *status);
+ELMXX_EXTERN void ELMxxGetLH_QflxQrgwl(ELMxxType elm, double *values, int length, ELMxxErrorCode *status);
+ELMXX_EXTERN void ELMxxGetLH_QflxRunoff(ELMxxType elm, double *values, int length, ELMxxErrorCode *status);
+ELMXX_EXTERN void ELMxxGetLH_QflxSurf(ELMxxType elm, double *values, int length, ELMxxErrorCode *status);
+ELMXX_EXTERN void ELMxxGetLH_QflxDrain(ELMxxType elm, double *values, int length, ELMxxErrorCode *status);
+ELMXX_EXTERN void ELMxxGetLH_QflxTopSoil(ELMxxType elm, double *values, int length, ELMxxErrorCode *status);
+ELMXX_EXTERN void ELMxxGetLH_QflxSlTopSoil(ELMxxType elm, double *values, int length, ELMxxErrorCode *status);
+ELMXX_EXTERN void ELMxxGetLH_QflxFloodc(ELMxxType elm, double *values, int length, ELMxxErrorCode *status);
+ELMXX_EXTERN void ELMxxGetLH_QflxInfl(ELMxxType elm, double *values, int length, ELMxxErrorCode *status);
+ELMXX_EXTERN void ELMxxGetLH_Snowice(ELMxxType elm, double *values, int length, ELMxxErrorCode *status);
+ELMXX_EXTERN void ELMxxGetLH_Snowliq(ELMxxType elm, double *values, int length, ELMxxErrorCode *status);
+ELMXX_EXTERN void ELMxxGetLH_H2osnoTop(ELMxxType elm, double *values, int length, ELMxxErrorCode *status);
+ELMXX_EXTERN void ELMxxGetLH_FracSnoEff(ELMxxType elm, double *values, int length, ELMxxErrorCode *status);
+ELMXX_EXTERN void ELMxxGetLH_SnotTop(ELMxxType elm, double *values, int length, ELMxxErrorCode *status);
+ELMXX_EXTERN void ELMxxGetLH_DTdzTop(ELMxxType elm, double *values, int length, ELMxxErrorCode *status);
+ELMXX_EXTERN void ELMxxGetLH_SnwRdsTop(ELMxxType elm, double *values, int length, ELMxxErrorCode *status);
+ELMXX_EXTERN void ELMxxGetLH_SnoLiqTop(ELMxxType elm, double *values, int length, ELMxxErrorCode *status);
+
+// --- LH getters (column 2D output) ---
+ELMXX_EXTERN void ELMxxGetLH_H2osoiVol(ELMxxType elm, double *values, const int size[2], ELMxxErrorCode *status);
+
+// --- LH getters (patch outputs) ---
+ELMXX_EXTERN void ELMxxGetLH_QflxPrecGrnd(ELMxxType elm, double *values, int length, ELMxxErrorCode *status);
+ELMXX_EXTERN void ELMxxGetLH_QflxSnowGrndPatch(ELMxxType elm, double *values, int length, ELMxxErrorCode *status);
+ELMXX_EXTERN void ELMxxGetLH_QflxRainGrnd(ELMxxType elm, double *values, int length, ELMxxErrorCode *status);
+ELMXX_EXTERN void ELMxxGetLH_QflxEvapGrnd(ELMxxType elm, double *values, int length, ELMxxErrorCode *status);
+ELMXX_EXTERN void ELMxxGetLH_QflxSubSnow(ELMxxType elm, double *values, int length, ELMxxErrorCode *status);
+ELMXX_EXTERN void ELMxxGetLH_QflxDewSnow(ELMxxType elm, double *values, int length, ELMxxErrorCode *status);
+ELMXX_EXTERN void ELMxxGetLH_QflxDewGrnd(ELMxxType elm, double *values, int length, ELMxxErrorCode *status);
+ELMXX_EXTERN void ELMxxGetLH_QflxSnwcpIce(ELMxxType elm, double *values, int length, ELMxxErrorCode *status);
+ELMXX_EXTERN void ELMxxGetLH_QflxSnwcpLiq(ELMxxType elm, double *values, int length, ELMxxErrorCode *status);
+ELMXX_EXTERN void ELMxxGetLH_EflxGrndLake(ELMxxType elm, double *values, int length, ELMxxErrorCode *status);
+
+/// Run LakeHydrology.
+ELMXX_EXTERN void ELMxxComputeLakeHydrology(ELMxxType elm, ELMxxErrorCode *status);
+
 #endif /* ELMXX_H */

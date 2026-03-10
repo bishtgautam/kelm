@@ -8,6 +8,16 @@
 #include "private/NaturalPatchData.h"
 #include "private/UrbanData.h"
 
+// Standalone kernel data structs (Phase 4 Tier 2)
+#include "private/SoilTemperatureData.h"
+#include "private/SoilFluxesData.h"
+#include "private/SurfRunInfilData.h"
+#include "private/RootWaterUpdateData.h"
+#include "private/HydrologyDrainageData.h"
+#include "private/LakeData.h"
+#include "private/LakeTemperatureData.h"
+#include "private/LakeHydrologyData.h"
+
 namespace ELMXX {
 
 /// Top-level ELMxx implementation struct.
@@ -22,13 +32,26 @@ struct _p_ELMxx {
   int numNaturalColumns;
   int numNaturalPatches;
   int numUrbanLandunits;
-  // int numLakeColumns;     // Phase 4+
+  int numLakeColumns   = 0;
+  int numLakePatches   = 0;
+  int numTopounits     = 0;
+  int numGridcells     = 0;
 
   // --- Per-surface-type data ---
   NaturalColumnData naturalCol;   // column-level views for natural vegetation
   NaturalPatchData  naturalPatch; // patch-level views for natural vegetation
   UrbanData         urban;        // urban landunit views (5 surface types)
-  // LakeData           lake;     // Phase 4+
+
+  // --- Standalone kernel data structs (Phase 4 Tier 2) ---
+  // These are allocated lazily by ELMxxInit* functions.
+  SoilTemperatureData  soilTemp;
+  SoilFluxesData       soilFluxes;
+  SurfRunInfilData     surfRunInfil;
+  RootWaterUpdateData  rootWaterUpdate;
+  HydrologyDrainageData hydrologyDrainage;
+  LakeData             lakeFluxes;
+  LakeTemperatureData  lakeTemperature;
+  LakeHydrologyData    lakeHydrology;
 
   // --- PFT parameters ---
   Array1DReal z0mr_pft;           // (NUMPFT+1,) ratio roughness / htop
