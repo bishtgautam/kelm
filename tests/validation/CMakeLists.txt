@@ -67,6 +67,7 @@ endforeach()
 set(LAKE_VAL_TESTS
     test_lakeflux_val
     test_laketemp_val
+    test_lakehydro_val
 )
 
 foreach(test ${LAKE_VAL_TESTS})
