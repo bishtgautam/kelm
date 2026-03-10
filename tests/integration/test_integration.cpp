@@ -16,6 +16,7 @@
 ///   1. CanopyHydrology   (canhydro)
 ///   2. SunShadeFractions (sunshade)
 ///   3. SurfaceRadiation  (surfrad)
+///   4. UrbanRadiation    (urbanrad)
 ///   5. CanopyTemperature (cantemp)
 ///   6. BareGroundFluxes  (bgflux)
 ///   7. CanopyFluxes      (canflx)
@@ -150,8 +151,17 @@ protected:
   /// Iterative kernels (CanopyFluxes, BareGroundFluxes) may need 1e-7.
   static constexpr double RTOL_EXACT = 1.0e-12;
   static constexpr double RTOL_ITER  = 1.0e-7;
+  static constexpr double RTOL_URBAN = 1.0e-11; // iterative LW solver
   static constexpr double DTIME      = 1800.0;
   static constexpr int    NLEVSOI    = 10;
+
+  // Urban surface constants
+  static constexpr int NUM_URBAN_SURF  = 5;
+  static constexpr int SURF_ROOF       = 0;
+  static constexpr int SURF_SUNWALL    = 1;
+  static constexpr int SURF_SHADEWALL  = 2;
+  static constexpr int SURF_IMPROAD    = 3;
+  static constexpr int SURF_PERROAD    = 4;
 
   // ═══════════════════════════════════════════════════════════════════
   // Inter-step flow data for end-to-end chaining
@@ -671,6 +681,197 @@ protected:
                        "sub_surf_abs_SW");
       }
     }
+  }
+
+  // ─────────────────────────────────────────────────────────────────
+  // Step 4: UrbanRadiation
+  //   Independent of natural-vegetation steps — reads all inputs from
+  //   the urbanrad diagnostic records.
+  //   Uses a slightly looser tolerance because the iterative LW
+  //   canyon solver accumulates small FP differences across iterations.
+  // ─────────────────────────────────────────────────────────────────
+
+  void load_urbanrad_inputs(ELMxxType elm, int ts) {
+    auto inputs = reader().get_inputs("urbanrad", ts);
+    ELMxxErrorCode ierr;
+
+    // ── Helper: set landunit-level 1D input ──
+    auto setLun1D = [&](const char *var, auto setFn) {
+      auto full = get_1d(inputs, var);
+      if (full.empty()) return;
+      auto nat = extract_urban_lun(full);
+      setFn(elm, nat.data(), numUrbanLandunits_, &ierr);
+      ASSERT_EQ(ierr, ELMXX_SUCCESS) << "setLun1D failed for " << var;
+    };
+
+    // ── Helper: set landunit-level 2D input ──
+    auto setLun2D = [&](const char *var, int dim2, auto setFn) {
+      int n1, n2;
+      auto full = get_2d(inputs, var, n1, n2);
+      if (full.empty()) return;
+      auto nat = extract_urban_lun_2d(full, n1, n2);
+      auto cm = to_layout_left(nat, numUrbanLandunits_, dim2);
+      int sz[2] = {numUrbanLandunits_, dim2};
+      setFn(elm, cm.data(), sz, &ierr);
+      ASSERT_EQ(ierr, ELMXX_SUCCESS) << "setLun2D failed for " << var;
+    };
+
+    // ── Helper: extract per-surface 1D from column-level data ──
+    auto setColToSurf1D = [&](const char *var, int surfIdx, auto setFn) {
+      auto full = get_1d(inputs, var);
+      if (full.empty()) return;
+      std::vector<double> buf(numUrbanLandunits_);
+      for (int l = 0; l < numUrbanLandunits_; ++l)
+        buf[l] = full[urban_col_by_surf_[l * NUM_URBAN_SURF + surfIdx]];
+      setFn(elm, buf.data(), numUrbanLandunits_, &ierr);
+      ASSERT_EQ(ierr, ELMXX_SUCCESS) << "setColToSurf1D failed for " << var;
+    };
+
+    // ── Helper: extract per-landunit 1D from patch-level data ──
+    //   Uses the roof patch as representative (same value for all surfaces
+    //   within a landunit for atmospheric forcing).
+    auto setPatchToLun1D = [&](const char *var, auto setFn) {
+      auto full = get_1d(inputs, var);
+      if (full.empty()) return;
+      std::vector<double> buf(numUrbanLandunits_);
+      for (int l = 0; l < numUrbanLandunits_; ++l)
+        buf[l] = full[urban_patch_by_surf_[l * NUM_URBAN_SURF + SURF_ROOF]];
+      setFn(elm, buf.data(), numUrbanLandunits_, &ierr);
+      ASSERT_EQ(ierr, ELMXX_SUCCESS) << "setPatchToLun1D failed for " << var;
+    };
+
+    // ── Helper: extract per-landunit 2D from patch-level data ──
+    auto setPatchToLun2D = [&](const char *var, int dim2, auto setFn) {
+      int n1, n2;
+      auto full = get_2d(inputs, var, n1, n2);
+      if (full.empty()) return;
+      // Extract rows at roof patch indices
+      std::vector<double> nat_rm(numUrbanLandunits_ * dim2);
+      for (int l = 0; l < numUrbanLandunits_; ++l) {
+        int src = urban_patch_by_surf_[l * NUM_URBAN_SURF + SURF_ROOF];
+        for (int j = 0; j < dim2; ++j)
+          nat_rm[l * dim2 + j] = full[src * n2 + j];
+      }
+      auto cm = to_layout_left(nat_rm, numUrbanLandunits_, dim2);
+      int sz[2] = {numUrbanLandunits_, dim2};
+      setFn(elm, cm.data(), sz, &ierr);
+      ASSERT_EQ(ierr, ELMXX_SUCCESS) << "setPatchToLun2D failed for " << var;
+    };
+
+    // ── Canyon geometry ──
+    setLun1D("canyon_hwr",  ELMxxSetUrbanCanyonHWR);
+    setLun1D("wtroad_perv", ELMxxSetUrbanWtRoadPerv);
+
+    // ── View factors ──
+    setLun1D("vf_sr", ELMxxSetUrbanViewFactorSR);
+    setLun1D("vf_sw", ELMxxSetUrbanViewFactorSW);
+    setLun1D("vf_wr", ELMxxSetUrbanViewFactorWR);
+    setLun1D("vf_rw", ELMxxSetUrbanViewFactorRW);
+    setLun1D("vf_ww", ELMxxSetUrbanViewFactorWW);
+
+    // ── Emissivities ──
+    setLun1D("em_roof",    ELMxxSetUrbanEmissivityRoof);
+    setLun1D("em_wall",    ELMxxSetUrbanEmissivityWall);
+    setLun1D("em_improad", ELMxxSetUrbanEmissivityImpRoad);
+    setLun1D("em_perroad", ELMxxSetUrbanEmissivityPerRoad);
+
+    // ── SW absorption (2D: L × NUMRAD) ──
+    setLun2D("sabs_roof_dir",       2, ELMxxSetUrbanSabsDirRoof);
+    setLun2D("sabs_roof_dif",       2, ELMxxSetUrbanSabsDifRoof);
+    setLun2D("sabs_sunwall_dir",    2, ELMxxSetUrbanSabsDirSunWall);
+    setLun2D("sabs_sunwall_dif",    2, ELMxxSetUrbanSabsDifSunWall);
+    setLun2D("sabs_shadewall_dir",  2, ELMxxSetUrbanSabsDirShadeWall);
+    setLun2D("sabs_shadewall_dif",  2, ELMxxSetUrbanSabsDifShadeWall);
+    setLun2D("sabs_improad_dir",    2, ELMxxSetUrbanSabsDirImpRoad);
+    setLun2D("sabs_improad_dif",    2, ELMxxSetUrbanSabsDifImpRoad);
+    setLun2D("sabs_perroad_dir",    2, ELMxxSetUrbanSabsDirPerRoad);
+    setLun2D("sabs_perroad_dif",    2, ELMxxSetUrbanSabsDifPerRoad);
+
+    // ── Surface temperatures (column-level, dispatched by surface type) ──
+    setColToSurf1D("t_grnd", SURF_ROOF,      ELMxxSetUrbanTempRoof);
+    setColToSurf1D("t_grnd", SURF_SUNWALL,   ELMxxSetUrbanTempSunWall);
+    setColToSurf1D("t_grnd", SURF_SHADEWALL, ELMxxSetUrbanTempShadeWall);
+    setColToSurf1D("t_grnd", SURF_IMPROAD,   ELMxxSetUrbanTempImpRoad);
+    setColToSurf1D("t_grnd", SURF_PERROAD,   ELMxxSetUrbanTempPerRoad);
+
+    // ── Snow fractions (column-level, dispatched by surface type) ──
+    setColToSurf1D("frac_sno", SURF_ROOF,    ELMxxSetUrbanFracSnoRoof);
+    setColToSurf1D("frac_sno", SURF_IMPROAD, ELMxxSetUrbanFracSnoImpRoad);
+    setColToSurf1D("frac_sno", SURF_PERROAD, ELMxxSetUrbanFracSnoPerRoad);
+
+    // ── Atmospheric forcing (patch-level → per-landunit) ──
+    setPatchToLun1D("forc_lwrad", ELMxxSetUrbanForcLwDown);
+    setPatchToLun2D("forc_solad", 2, ELMxxSetUrbanForcSolad);
+    setPatchToLun2D("forc_solai", 2, ELMxxSetUrbanForcSolai);
+  }
+
+  void validate_urbanrad_outputs(ELMxxType elm, int ts) {
+    auto outputs = reader().get_outputs("urbanrad", ts);
+    ELMxxErrorCode ierr;
+
+    // Compare per-surface 1D output against Fortran per-patch reference.
+    // For each surface, get ELMxx per-landunit values, compare with the
+    // corresponding full-grid patch value from the binary.
+    auto check_urban_surf = [&](const char *var, int surfIdx, auto getter) {
+      auto full = get_1d(outputs, var);
+      if (full.empty()) return;
+      std::vector<double> computed(numUrbanLandunits_);
+      getter(elm, computed.data(), numUrbanLandunits_, &ierr);
+      ASSERT_EQ(ierr, ELMXX_SUCCESS) << var;
+      for (int l = 0; l < numUrbanLandunits_; ++l) {
+        int fp = urban_patch_by_surf_[l * NUM_URBAN_SURF + surfIdx];
+        double expected = full[fp];
+        if (std::fabs(expected) >= 1.0e+35) continue; // spval
+        double denom = std::max(std::fabs(expected), 1.0e-30);
+        double relerr = std::fabs(computed[l] - expected) / denom;
+        EXPECT_LT(relerr, RTOL_URBAN)
+            << var << "[surf=" << surfIdx << ",l=" << l
+            << "]: actual=" << computed[l]
+            << " expected=" << expected << " relerr=" << relerr;
+      }
+    };
+
+    // eflx_lwrad_net → NetLw per surface
+    check_urban_surf("eflx_lwrad_net", SURF_ROOF,      ELMxxGetUrbanNetLwRoof);
+    check_urban_surf("eflx_lwrad_net", SURF_SUNWALL,   ELMxxGetUrbanNetLwSunWall);
+    check_urban_surf("eflx_lwrad_net", SURF_SHADEWALL, ELMxxGetUrbanNetLwShadeWall);
+    check_urban_surf("eflx_lwrad_net", SURF_IMPROAD,   ELMxxGetUrbanNetLwImpRoad);
+    check_urban_surf("eflx_lwrad_net", SURF_PERROAD,   ELMxxGetUrbanNetLwPerRoad);
+
+    // eflx_lwrad_out → UpLw per surface
+    check_urban_surf("eflx_lwrad_out", SURF_ROOF,      ELMxxGetUrbanUpLwRoof);
+    check_urban_surf("eflx_lwrad_out", SURF_SUNWALL,   ELMxxGetUrbanUpLwSunWall);
+    check_urban_surf("eflx_lwrad_out", SURF_SHADEWALL, ELMxxGetUrbanUpLwShadeWall);
+    check_urban_surf("eflx_lwrad_out", SURF_IMPROAD,   ELMxxGetUrbanUpLwImpRoad);
+    check_urban_surf("eflx_lwrad_out", SURF_PERROAD,   ELMxxGetUrbanUpLwPerRoad);
+
+    // sabg → Sabg per surface
+    check_urban_surf("sabg", SURF_ROOF,      ELMxxGetUrbanSabgRoof);
+    check_urban_surf("sabg", SURF_SUNWALL,   ELMxxGetUrbanSabgSunWall);
+    check_urban_surf("sabg", SURF_SHADEWALL, ELMxxGetUrbanSabgShadeWall);
+    check_urban_surf("sabg", SURF_IMPROAD,   ELMxxGetUrbanSabgImpRoad);
+    check_urban_surf("sabg", SURF_PERROAD,   ELMxxGetUrbanSabgPerRoad);
+
+    // fsa → Fsa per surface
+    check_urban_surf("fsa", SURF_ROOF,      ELMxxGetUrbanFsaRoof);
+    check_urban_surf("fsa", SURF_SUNWALL,   ELMxxGetUrbanFsaSunWall);
+    check_urban_surf("fsa", SURF_SHADEWALL, ELMxxGetUrbanFsaShadeWall);
+    check_urban_surf("fsa", SURF_IMPROAD,   ELMxxGetUrbanFsaImpRoad);
+    check_urban_surf("fsa", SURF_PERROAD,   ELMxxGetUrbanFsaPerRoad);
+
+    // fsa_u → FsaU per surface
+    check_urban_surf("fsa_u", SURF_ROOF,      ELMxxGetUrbanFsaURoof);
+    check_urban_surf("fsa_u", SURF_SUNWALL,   ELMxxGetUrbanFsaUSunWall);
+    check_urban_surf("fsa_u", SURF_SHADEWALL, ELMxxGetUrbanFsaUShadeWall);
+    check_urban_surf("fsa_u", SURF_IMPROAD,   ELMxxGetUrbanFsaUImpRoad);
+    check_urban_surf("fsa_u", SURF_PERROAD,   ELMxxGetUrbanFsaUPerRoad);
+
+    // eflx_lwrad_net_u — same C++ getter as eflx_lwrad_net (urban-only variant)
+    check_urban_surf("eflx_lwrad_net_u", SURF_ROOF,      ELMxxGetUrbanNetLwRoof);
+    check_urban_surf("eflx_lwrad_net_u", SURF_SUNWALL,   ELMxxGetUrbanNetLwSunWall);
+    check_urban_surf("eflx_lwrad_net_u", SURF_SHADEWALL, ELMxxGetUrbanNetLwShadeWall);
+    check_urban_surf("eflx_lwrad_net_u", SURF_IMPROAD,   ELMxxGetUrbanNetLwImpRoad);
+    check_urban_surf("eflx_lwrad_net_u", SURF_PERROAD,   ELMxxGetUrbanNetLwPerRoad);
   }
 
   // ─────────────────────────────────────────────────────────────────
@@ -2025,7 +2226,7 @@ protected:
   void validate_timestep(int ts) {
     ELMxxType elm = nullptr;
     ELMxxErrorCode ierr;
-    ELMxxCreate(numNatCol_, numNatPatch_, 0, &elm, &ierr);
+    ELMxxCreate(numNatCol_, numNatPatch_, numUrbanLandunits_, &elm, &ierr);
     ASSERT_EQ(ierr, ELMXX_SUCCESS);
     ASSERT_NE(elm, nullptr);
 
@@ -2047,6 +2248,12 @@ protected:
     ELMxxComputeSurfaceRadiation(elm, &ierr);
     ASSERT_EQ(ierr, ELMXX_SUCCESS) << "SurfaceRadiation failed at ts=" << ts;
     validate_surfrad_outputs(elm, ts);
+
+    // ── Step 4: UrbanRadiation ──
+    load_urbanrad_inputs(elm, ts);
+    ELMxxComputeUrbanRadiation(elm, &ierr);
+    ASSERT_EQ(ierr, ELMXX_SUCCESS) << "UrbanRadiation failed at ts=" << ts;
+    validate_urbanrad_outputs(elm, ts);
 
     // ── Step 5: CanopyTemperature ──
     load_cantemp_fresh_inputs(elm, ts);

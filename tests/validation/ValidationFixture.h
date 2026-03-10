@@ -52,6 +52,12 @@ protected:
   static inline int numNatPatch_ = 0;
   static inline int numNatCol_ = 0;
 
+  // Urban topology (parsed from urbanrad_in at timestep 1)
+  static inline int numUrbanLandunits_ = 0;
+  static inline std::vector<int> urban_lun_idx_;        // 0-based into full landunit arrays
+  static inline std::vector<int> urban_col_by_surf_;    // [l*5+s] = full col 0-based
+  static inline std::vector<int> urban_patch_by_surf_;  // [l*5+s] = full patch 0-based
+
   // ── SetUpTestSuite: load binary + parse topology once ──
 
   static void SetUpTestSuite() {
@@ -141,6 +147,66 @@ protected:
         }
       }
     }
+
+    // ── Parse urban topology (optional — skip if no urbanrad data) ──
+    {
+      auto urban_inputs = reader_->get_inputs("urbanrad", 1);
+      if (!urban_inputs.empty()) {
+        // filter_urbanl: 1-based landunit indices
+        auto ful = get_int(urban_inputs, "filter_urbanl");
+        numUrbanLandunits_ = static_cast<int>(ful.size());
+        urban_lun_idx_.resize(numUrbanLandunits_);
+        for (int i = 0; i < numUrbanLandunits_; ++i)
+          urban_lun_idx_[i] = ful[i] - 1; // 1-based → 0-based
+
+        // Topology arrays for column/patch mapping
+        auto ctype    = get_int(urban_inputs, "ctype");
+        auto lun_coli = get_int(urban_inputs, "lun_coli");
+        auto lun_colf = get_int(urban_inputs, "lun_colf");
+        auto patch_col = get_int(urban_inputs, "patch_column");
+        int nColsFull    = static_cast<int>(ctype.size());
+        int nPatchesFull = static_cast<int>(patch_col.size());
+
+        // Build col→patch reverse map (1:1 for urban columns)
+        std::vector<int> col_to_patch(nColsFull, -1);
+        for (int p = 0; p < nPatchesFull; ++p) {
+          int c0 = patch_col[p] - 1;
+          if (c0 >= 0 && c0 < nColsFull)
+            col_to_patch[c0] = p; // 0-based
+        }
+
+        // Surface type constants
+        constexpr int NUM_URBAN_SURF = 5;
+        constexpr int CTYPE_ROOF = 71, CTYPE_SUNWALL = 72;
+        constexpr int CTYPE_SHADEWALL = 73;
+        constexpr int CTYPE_IMPROAD = 74, CTYPE_PERROAD = 75;
+
+        urban_col_by_surf_.assign(numUrbanLandunits_ * NUM_URBAN_SURF, -1);
+        urban_patch_by_surf_.assign(numUrbanLandunits_ * NUM_URBAN_SURF, -1);
+
+        for (int l = 0; l < numUrbanLandunits_; ++l) {
+          int fullLun = urban_lun_idx_[l];
+          int firstCol = lun_coli[fullLun] - 1; // 0-based
+          int lastCol  = lun_colf[fullLun] - 1;
+          for (int c = firstCol; c <= lastCol; ++c) {
+            int ct = ctype[c];
+            int s = -1;
+            switch (ct) {
+              case CTYPE_ROOF:      s = 0; break;
+              case CTYPE_SUNWALL:   s = 1; break;
+              case CTYPE_SHADEWALL: s = 2; break;
+              case CTYPE_IMPROAD:   s = 3; break;
+              case CTYPE_PERROAD:   s = 4; break;
+              default: break;
+            }
+            if (s >= 0) {
+              urban_col_by_surf_[l * NUM_URBAN_SURF + s] = c;
+              urban_patch_by_surf_[l * NUM_URBAN_SURF + s] = col_to_patch[c];
+            }
+          }
+        }
+      }
+    }
   }
 
   static void TearDownTestSuite() { reader_.reset(); }
@@ -219,6 +285,30 @@ protected:
     std::vector<int32_t> result(numNatCol_);
     for (int i = 0; i < numNatCol_; ++i) {
       result[i] = full[natural_col_idx_[i]];
+    }
+    return result;
+  }
+
+  // ── Urban extraction helpers ──
+
+  /// Extract urban landunit elements from a 1D landunit-level array.
+  static std::vector<double>
+  extract_urban_lun(const std::vector<double> &full) {
+    std::vector<double> result(numUrbanLandunits_);
+    for (int i = 0; i < numUrbanLandunits_; ++i)
+      result[i] = full[urban_lun_idx_[i]];
+    return result;
+  }
+
+  /// Extract urban landunit rows from a 2D landunit-level array (n1 × n2, row-major).
+  static std::vector<double>
+  extract_urban_lun_2d(const std::vector<double> &full, int /*n1_full*/,
+                       int n2) {
+    std::vector<double> result(numUrbanLandunits_ * n2);
+    for (int i = 0; i < numUrbanLandunits_; ++i) {
+      int src = urban_lun_idx_[i];
+      for (int j = 0; j < n2; ++j)
+        result[i * n2 + j] = full[src * n2 + j];
     }
     return result;
   }
