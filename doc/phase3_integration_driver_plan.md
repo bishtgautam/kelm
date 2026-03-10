@@ -166,16 +166,55 @@ tests/
 
 ## Subtasks
 
-| # | Subtask | Description |
-|--:|---------|-------------|
-| 1 | **Design IntegrationState.h** | Unified struct with all ~200 Kokkos views. Sub-groups: column, patch, lake, urban, soil props, mapping, forcing. |
-| 2 | **Implement WireHelpers.h** | One `wire_*()` function per kernel (14 functions). Each default-constructs a `*Data` and assigns views from IntegrationState. |
-| 3 | **Implement GlueOperations.h** | p2c averaging (scalar + 2D), solver layout conversions, aerodynamic adjustment, `qflx_top_soil`, urban zeroing, patch→topounit scatter. |
-| 4 | **Implement test_integration.cpp** | GoogleTest fixture: `SetUpTestSuite` reads binary, discovers topology, builds IntegrationState. `validate_timestep(ts)`: reads forcing, runs all 12 steps with glue, compares after each kernel. |
-| 5 | **Add CMakeLists.txt** | Integration test target linked to elmxx + kokkoscore + gtest. |
-| 6 | **Build, test, iterate** | Build, run, fix any state-flow bugs. |
-| 7 | **Add lake loop** | Extend for lake binary (Steps 8b, 8c, 11c). |
-| 8 | **Final validation + commit** | All timesteps pass → commit. |
+
+## Next Phase: Steps 9–12 (Soil/Hydro) Integration Plan
+
+### Overview
+This phase extends the integration driver to include the full soil and hydrology chain:
+
+- **Step 9:** SoilTemperature (SoilTemperatureData, per-column)
+- **Step 10:** SoilFluxes (SoilFluxesData, column+patch)
+- **Step 11:** SurfRunInfil + RootWaterUpdate (SurfRunInfilData, RootWaterUpdateData)
+- **Step 12:** HydrologyDrainage (HydrologyDrainageData)
+
+### Implementation Plan
+
+1. **WireHelpers:**
+  - Implement `wire_soiltemp(state)`, `wire_soilflx(state)`, `wire_surfruninf(state)`, `wire_rootwu(state)`, `wire_hydrodrain(state)`.
+  - Each function shallow-copies all required Kokkos views from IntegrationState to the kernel Data struct.
+
+2. **Glue Operations:**
+  - Implement p2c averaging (patch-to-column) for all fields required by SoilTemperature, SoilFluxes, SurfRunInfil, RootWaterUpdate, and HydrologyDrainage.
+  - Implement solver layout conversions (20↔21 layer mapping) before/after SoilTemperature.
+  - Compute `qflx_top_soil` as `qflx_rain_grnd_col + qflx_snow_melt` before SurfRunInfil.
+  - Ensure all index mappings (patch_column, col_gridcell, etc.) are correct and 0-based.
+
+3. **Integration Loop:**
+  - After Step 8 (Urban/Lake), run Steps 9–12 in sequence for all non-lake columns/patches.
+  - At each step, load any fresh inputs from the diagnostic binary as needed (see standalone test patterns).
+  - After each kernel, validate all outputs against the Fortran reference using the same RTOL and masking as the standalone tests.
+
+4. **Validation:**
+  - Use the same masking and filter logic as the standalone tests (e.g., filter_nolakec, filter_hydrologyc).
+  - For each output, skip SPVALs and use RTOL=1e-7 for floating-point fields.
+  - For 2D fields, map between 20/21 layers as needed.
+
+5. **Kernel Calls:**
+  - Step 9: `Kokkos::parallel_for(numCols, KOKKOS_LAMBDA(int c) { SoilTemperatureNonUrban(c, soiltemp_data); });`
+  - Step 10: `SoilFluxes(soilflx_data);` (launches over all columns/patches)
+  - Step 11: `SurfRunInfil(surfruninf_data);` then `RootWaterUpdate(rootwu_data);`
+  - Step 12: `HydrologyDrainage(hydrodrain_data);`
+
+6. **Testing:**
+  - Add integration test coverage for Steps 9–12 at all four timesteps (1, 50, 100, 200).
+  - Ensure all outputs match standalone test results.
+
+7. **Commit and Document:**
+  - Commit each subtask as it is completed.
+  - Update this plan with any deviations or discoveries during implementation.
+
+---
+**Ready for implementation.**
 
 ## Complexity Estimate
 
