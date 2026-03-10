@@ -1861,6 +1861,1062 @@ module elmxx_mod
       integer(c_int)        :: status
     end subroutine ELMxxComputeCanopyTemperature_C
 
+    ! ==================================================================
+    !  CanopyTemperature → BareGroundFluxes bridge setters
+    ! ==================================================================
+
+    subroutine ELMxxSetThv_C(elm, values, length, status) &
+        bind(C, name="ELMxxSetThv")
+      import :: c_ptr, c_int
+      type(c_ptr), value    :: elm
+      type(c_ptr), value    :: values
+      integer(c_int), value :: length
+      integer(c_int)        :: status
+    end subroutine ELMxxSetThv_C
+
+    subroutine ELMxxSetZii_C(elm, values, length, status) &
+        bind(C, name="ELMxxSetZii")
+      import :: c_ptr, c_int
+      type(c_ptr), value    :: elm
+      type(c_ptr), value    :: values
+      integer(c_int), value :: length
+      integer(c_int)        :: status
+    end subroutine ELMxxSetZii_C
+
+    subroutine ELMxxSetEmg_C(elm, values, length, status) &
+        bind(C, name="ELMxxSetEmg")
+      import :: c_ptr, c_int
+      type(c_ptr), value    :: elm
+      type(c_ptr), value    :: values
+      integer(c_int), value :: length
+      integer(c_int)        :: status
+    end subroutine ELMxxSetEmg_C
+
+    subroutine ELMxxSetHtvp_C(elm, values, length, status) &
+        bind(C, name="ELMxxSetHtvp")
+      import :: c_ptr, c_int
+      type(c_ptr), value    :: elm
+      type(c_ptr), value    :: values
+      integer(c_int), value :: length
+      integer(c_int)        :: status
+    end subroutine ELMxxSetHtvp_C
+
+    subroutine ELMxxSetZ0mg_C(elm, values, length, status) &
+        bind(C, name="ELMxxSetZ0mg")
+      import :: c_ptr, c_int
+      type(c_ptr), value    :: elm
+      type(c_ptr), value    :: values
+      integer(c_int), value :: length
+      integer(c_int)        :: status
+    end subroutine ELMxxSetZ0mg_C
+
+    subroutine ELMxxSetZ0hg_C(elm, values, length, status) &
+        bind(C, name="ELMxxSetZ0hg")
+      import :: c_ptr, c_int
+      type(c_ptr), value    :: elm
+      type(c_ptr), value    :: values
+      integer(c_int), value :: length
+      integer(c_int)        :: status
+    end subroutine ELMxxSetZ0hg_C
+
+    subroutine ELMxxSetZ0qg_C(elm, values, length, status) &
+        bind(C, name="ELMxxSetZ0qg")
+      import :: c_ptr, c_int
+      type(c_ptr), value    :: elm
+      type(c_ptr), value    :: values
+      integer(c_int), value :: length
+      integer(c_int)        :: status
+    end subroutine ELMxxSetZ0qg_C
+
+    subroutine ELMxxSetQg_C(elm, values, length, status) &
+        bind(C, name="ELMxxSetQg")
+      import :: c_ptr, c_int
+      type(c_ptr), value    :: elm
+      type(c_ptr), value    :: values
+      integer(c_int), value :: length
+      integer(c_int)        :: status
+    end subroutine ELMxxSetQg_C
+
+    subroutine ELMxxSetQgSnow_C(elm, values, length, status) &
+        bind(C, name="ELMxxSetQgSnow")
+      import :: c_ptr, c_int
+      type(c_ptr), value    :: elm
+      type(c_ptr), value    :: values
+      integer(c_int), value :: length
+      integer(c_int)        :: status
+    end subroutine ELMxxSetQgSnow_C
+
+    subroutine ELMxxSetQgSoil_C(elm, values, length, status) &
+        bind(C, name="ELMxxSetQgSoil")
+      import :: c_ptr, c_int
+      type(c_ptr), value    :: elm
+      type(c_ptr), value    :: values
+      integer(c_int), value :: length
+      integer(c_int)        :: status
+    end subroutine ELMxxSetQgSoil_C
+
+    subroutine ELMxxSetQgH2osfc_C(elm, values, length, status) &
+        bind(C, name="ELMxxSetQgH2osfc")
+      import :: c_ptr, c_int
+      type(c_ptr), value    :: elm
+      type(c_ptr), value    :: values
+      integer(c_int), value :: length
+      integer(c_int)        :: status
+    end subroutine ELMxxSetQgH2osfc_C
+
+    subroutine ELMxxSetDqgdT_C(elm, values, length, status) &
+        bind(C, name="ELMxxSetDqgdT")
+      import :: c_ptr, c_int
+      type(c_ptr), value    :: elm
+      type(c_ptr), value    :: values
+      integer(c_int), value :: length
+      integer(c_int)        :: status
+    end subroutine ELMxxSetDqgdT_C
+
+    subroutine ELMxxSetSoilbeta_C(elm, values, length, status) &
+        bind(C, name="ELMxxSetSoilbeta")
+      import :: c_ptr, c_int
+      type(c_ptr), value    :: elm
+      type(c_ptr), value    :: values
+      integer(c_int), value :: length
+      integer(c_int)        :: status
+    end subroutine ELMxxSetSoilbeta_C
+
+    subroutine ELMxxSetThm_C(elm, values, length, status) &
+        bind(C, name="ELMxxSetThm")
+      import :: c_ptr, c_int
+      type(c_ptr), value    :: elm
+      type(c_ptr), value    :: values
+      integer(c_int), value :: length
+      integer(c_int)        :: status
+    end subroutine ELMxxSetThm_C
+
+    subroutine ELMxxSetForcHgtUPatch_C(elm, values, length, status) &
+        bind(C, name="ELMxxSetForcHgtUPatch")
+      import :: c_ptr, c_int
+      type(c_ptr), value    :: elm
+      type(c_ptr), value    :: values
+      integer(c_int), value :: length
+      integer(c_int)        :: status
+    end subroutine ELMxxSetForcHgtUPatch_C
+
+    subroutine ELMxxSetForcHgtTPatch_C(elm, values, length, status) &
+        bind(C, name="ELMxxSetForcHgtTPatch")
+      import :: c_ptr, c_int
+      type(c_ptr), value    :: elm
+      type(c_ptr), value    :: values
+      integer(c_int), value :: length
+      integer(c_int)        :: status
+    end subroutine ELMxxSetForcHgtTPatch_C
+
+    subroutine ELMxxSetForcHgtQPatch_C(elm, values, length, status) &
+        bind(C, name="ELMxxSetForcHgtQPatch")
+      import :: c_ptr, c_int
+      type(c_ptr), value    :: elm
+      type(c_ptr), value    :: values
+      integer(c_int), value :: length
+      integer(c_int)        :: status
+    end subroutine ELMxxSetForcHgtQPatch_C
+
+    subroutine ELMxxSetFracH2osfc_C(elm, values, length, status) &
+        bind(C, name="ELMxxSetFracH2osfc")
+      import :: c_ptr, c_int
+      type(c_ptr), value    :: elm
+      type(c_ptr), value    :: values
+      integer(c_int), value :: length
+      integer(c_int)        :: status
+    end subroutine ELMxxSetFracH2osfc_C
+
+    ! ==================================================================
+    !  BareGroundFluxes — Setters
+    ! ==================================================================
+
+    subroutine ELMxxSetForcUCol_C(elm, values, length, status) &
+        bind(C, name="ELMxxSetForcUCol")
+      import :: c_ptr, c_int
+      type(c_ptr), value    :: elm
+      type(c_ptr), value    :: values
+      integer(c_int), value :: length
+      integer(c_int)        :: status
+    end subroutine ELMxxSetForcUCol_C
+
+    subroutine ELMxxSetForcVCol_C(elm, values, length, status) &
+        bind(C, name="ELMxxSetForcVCol")
+      import :: c_ptr, c_int
+      type(c_ptr), value    :: elm
+      type(c_ptr), value    :: values
+      integer(c_int), value :: length
+      integer(c_int)        :: status
+    end subroutine ELMxxSetForcVCol_C
+
+    subroutine ELMxxSetForcRhoCol_C(elm, values, length, status) &
+        bind(C, name="ELMxxSetForcRhoCol")
+      import :: c_ptr, c_int
+      type(c_ptr), value    :: elm
+      type(c_ptr), value    :: values
+      integer(c_int), value :: length
+      integer(c_int)        :: status
+    end subroutine ELMxxSetForcRhoCol_C
+
+    subroutine ELMxxSetUgustCol_C(elm, values, length, status) &
+        bind(C, name="ELMxxSetUgustCol")
+      import :: c_ptr, c_int
+      type(c_ptr), value    :: elm
+      type(c_ptr), value    :: values
+      integer(c_int), value :: length
+      integer(c_int)        :: status
+    end subroutine ELMxxSetUgustCol_C
+
+    ! ==================================================================
+    !  BareGroundFluxes — Getters
+    ! ==================================================================
+
+    subroutine ELMxxGetRam1_C(elm, values, length, status) &
+        bind(C, name="ELMxxGetRam1")
+      import :: c_ptr, c_int
+      type(c_ptr), value    :: elm
+      type(c_ptr), value    :: values
+      integer(c_int), value :: length
+      integer(c_int)        :: status
+    end subroutine ELMxxGetRam1_C
+
+    subroutine ELMxxGetTaux_C(elm, values, length, status) &
+        bind(C, name="ELMxxGetTaux")
+      import :: c_ptr, c_int
+      type(c_ptr), value    :: elm
+      type(c_ptr), value    :: values
+      integer(c_int), value :: length
+      integer(c_int)        :: status
+    end subroutine ELMxxGetTaux_C
+
+    subroutine ELMxxGetTauy_C(elm, values, length, status) &
+        bind(C, name="ELMxxGetTauy")
+      import :: c_ptr, c_int
+      type(c_ptr), value    :: elm
+      type(c_ptr), value    :: values
+      integer(c_int), value :: length
+      integer(c_int)        :: status
+    end subroutine ELMxxGetTauy_C
+
+    subroutine ELMxxGetEflxShGrnd_C(elm, values, length, status) &
+        bind(C, name="ELMxxGetEflxShGrnd")
+      import :: c_ptr, c_int
+      type(c_ptr), value    :: elm
+      type(c_ptr), value    :: values
+      integer(c_int), value :: length
+      integer(c_int)        :: status
+    end subroutine ELMxxGetEflxShGrnd_C
+
+    subroutine ELMxxGetEflxShSnow_C(elm, values, length, status) &
+        bind(C, name="ELMxxGetEflxShSnow")
+      import :: c_ptr, c_int
+      type(c_ptr), value    :: elm
+      type(c_ptr), value    :: values
+      integer(c_int), value :: length
+      integer(c_int)        :: status
+    end subroutine ELMxxGetEflxShSnow_C
+
+    subroutine ELMxxGetEflxShSoil_C(elm, values, length, status) &
+        bind(C, name="ELMxxGetEflxShSoil")
+      import :: c_ptr, c_int
+      type(c_ptr), value    :: elm
+      type(c_ptr), value    :: values
+      integer(c_int), value :: length
+      integer(c_int)        :: status
+    end subroutine ELMxxGetEflxShSoil_C
+
+    subroutine ELMxxGetEflxShH2osfc_C(elm, values, length, status) &
+        bind(C, name="ELMxxGetEflxShH2osfc")
+      import :: c_ptr, c_int
+      type(c_ptr), value    :: elm
+      type(c_ptr), value    :: values
+      integer(c_int), value :: length
+      integer(c_int)        :: status
+    end subroutine ELMxxGetEflxShH2osfc_C
+
+    subroutine ELMxxGetQflxEvapSoi_C(elm, values, length, status) &
+        bind(C, name="ELMxxGetQflxEvapSoi")
+      import :: c_ptr, c_int
+      type(c_ptr), value    :: elm
+      type(c_ptr), value    :: values
+      integer(c_int), value :: length
+      integer(c_int)        :: status
+    end subroutine ELMxxGetQflxEvapSoi_C
+
+    subroutine ELMxxGetQflxEvSnow_C(elm, values, length, status) &
+        bind(C, name="ELMxxGetQflxEvSnow")
+      import :: c_ptr, c_int
+      type(c_ptr), value    :: elm
+      type(c_ptr), value    :: values
+      integer(c_int), value :: length
+      integer(c_int)        :: status
+    end subroutine ELMxxGetQflxEvSnow_C
+
+    subroutine ELMxxGetQflxEvSoil_C(elm, values, length, status) &
+        bind(C, name="ELMxxGetQflxEvSoil")
+      import :: c_ptr, c_int
+      type(c_ptr), value    :: elm
+      type(c_ptr), value    :: values
+      integer(c_int), value :: length
+      integer(c_int)        :: status
+    end subroutine ELMxxGetQflxEvSoil_C
+
+    subroutine ELMxxGetQflxEvH2osfc_C(elm, values, length, status) &
+        bind(C, name="ELMxxGetQflxEvH2osfc")
+      import :: c_ptr, c_int
+      type(c_ptr), value    :: elm
+      type(c_ptr), value    :: values
+      integer(c_int), value :: length
+      integer(c_int)        :: status
+    end subroutine ELMxxGetQflxEvH2osfc_C
+
+    subroutine ELMxxGetDlrad_C(elm, values, length, status) &
+        bind(C, name="ELMxxGetDlrad")
+      import :: c_ptr, c_int
+      type(c_ptr), value    :: elm
+      type(c_ptr), value    :: values
+      integer(c_int), value :: length
+      integer(c_int)        :: status
+    end subroutine ELMxxGetDlrad_C
+
+    subroutine ELMxxGetUlrad_C(elm, values, length, status) &
+        bind(C, name="ELMxxGetUlrad")
+      import :: c_ptr, c_int
+      type(c_ptr), value    :: elm
+      type(c_ptr), value    :: values
+      integer(c_int), value :: length
+      integer(c_int)        :: status
+    end subroutine ELMxxGetUlrad_C
+
+    subroutine ELMxxGetTRef2m_C(elm, values, length, status) &
+        bind(C, name="ELMxxGetTRef2m")
+      import :: c_ptr, c_int
+      type(c_ptr), value    :: elm
+      type(c_ptr), value    :: values
+      integer(c_int), value :: length
+      integer(c_int)        :: status
+    end subroutine ELMxxGetTRef2m_C
+
+    subroutine ELMxxGetTRef2mR_C(elm, values, length, status) &
+        bind(C, name="ELMxxGetTRef2mR")
+      import :: c_ptr, c_int
+      type(c_ptr), value    :: elm
+      type(c_ptr), value    :: values
+      integer(c_int), value :: length
+      integer(c_int)        :: status
+    end subroutine ELMxxGetTRef2mR_C
+
+    subroutine ELMxxGetQRef2m_C(elm, values, length, status) &
+        bind(C, name="ELMxxGetQRef2m")
+      import :: c_ptr, c_int
+      type(c_ptr), value    :: elm
+      type(c_ptr), value    :: values
+      integer(c_int), value :: length
+      integer(c_int)        :: status
+    end subroutine ELMxxGetQRef2m_C
+
+    subroutine ELMxxGetRhRef2m_C(elm, values, length, status) &
+        bind(C, name="ELMxxGetRhRef2m")
+      import :: c_ptr, c_int
+      type(c_ptr), value    :: elm
+      type(c_ptr), value    :: values
+      integer(c_int), value :: length
+      integer(c_int)        :: status
+    end subroutine ELMxxGetRhRef2m_C
+
+    subroutine ELMxxGetRhRef2mR_C(elm, values, length, status) &
+        bind(C, name="ELMxxGetRhRef2mR")
+      import :: c_ptr, c_int
+      type(c_ptr), value    :: elm
+      type(c_ptr), value    :: values
+      integer(c_int), value :: length
+      integer(c_int)        :: status
+    end subroutine ELMxxGetRhRef2mR_C
+
+    ! ==================================================================
+    !  BareGroundFluxes — Physics
+    ! ==================================================================
+
+    subroutine ELMxxComputeBareGroundFluxes_C(elm, status) &
+        bind(C, name="ELMxxComputeBareGroundFluxes")
+      import :: c_ptr, c_int
+      type(c_ptr), value    :: elm
+      integer(c_int)        :: status
+    end subroutine ELMxxComputeBareGroundFluxes_C
+
+    ! ==================================================================
+    !  CanopyFluxes — Setters
+    ! ==================================================================
+
+    subroutine ELMxxSetLaisun_C(elm, values, length, status) &
+        bind(C, name="ELMxxSetLaisun")
+      import :: c_ptr, c_int
+      type(c_ptr), value    :: elm
+      type(c_ptr), value    :: values
+      integer(c_int), value :: length
+      integer(c_int)        :: status
+    end subroutine ELMxxSetLaisun_C
+
+    subroutine ELMxxSetLaisha_C(elm, values, length, status) &
+        bind(C, name="ELMxxSetLaisha")
+      import :: c_ptr, c_int
+      type(c_ptr), value    :: elm
+      type(c_ptr), value    :: values
+      integer(c_int), value :: length
+      integer(c_int)        :: status
+    end subroutine ELMxxSetLaisha_C
+
+    subroutine ELMxxSetFwet_C(elm, values, length, status) &
+        bind(C, name="ELMxxSetFwet")
+      import :: c_ptr, c_int
+      type(c_ptr), value    :: elm
+      type(c_ptr), value    :: values
+      integer(c_int), value :: length
+      integer(c_int)        :: status
+    end subroutine ELMxxSetFwet_C
+
+    subroutine ELMxxSetFdry_C(elm, values, length, status) &
+        bind(C, name="ELMxxSetFdry")
+      import :: c_ptr, c_int
+      type(c_ptr), value    :: elm
+      type(c_ptr), value    :: values
+      integer(c_int), value :: length
+      integer(c_int)        :: status
+    end subroutine ELMxxSetFdry_C
+
+    subroutine ELMxxSetSabv_C(elm, values, length, status) &
+        bind(C, name="ELMxxSetSabv")
+      import :: c_ptr, c_int
+      type(c_ptr), value    :: elm
+      type(c_ptr), value    :: values
+      integer(c_int), value :: length
+      integer(c_int)        :: status
+    end subroutine ELMxxSetSabv_C
+
+    subroutine ELMxxSetEmv_C(elm, values, length, status) &
+        bind(C, name="ELMxxSetEmv")
+      import :: c_ptr, c_int
+      type(c_ptr), value    :: elm
+      type(c_ptr), value    :: values
+      integer(c_int), value :: length
+      integer(c_int)        :: status
+    end subroutine ELMxxSetEmv_C
+
+    subroutine ELMxxSetTVeg_C(elm, values, length, status) &
+        bind(C, name="ELMxxSetTVeg")
+      import :: c_ptr, c_int
+      type(c_ptr), value    :: elm
+      type(c_ptr), value    :: values
+      integer(c_int), value :: length
+      integer(c_int)        :: status
+    end subroutine ELMxxSetTVeg_C
+
+    subroutine ELMxxSetBtran_C(elm, values, length, status) &
+        bind(C, name="ELMxxSetBtran")
+      import :: c_ptr, c_int
+      type(c_ptr), value    :: elm
+      type(c_ptr), value    :: values
+      integer(c_int), value :: length
+      integer(c_int)        :: status
+    end subroutine ELMxxSetBtran_C
+
+    subroutine ELMxxSetDleaf_C(elm, values, length, status) &
+        bind(C, name="ELMxxSetDleaf")
+      import :: c_ptr, c_int
+      type(c_ptr), value    :: elm
+      type(c_ptr), value    :: values
+      integer(c_int), value :: length
+      integer(c_int)        :: status
+    end subroutine ELMxxSetDleaf_C
+
+    subroutine ELMxxSetRssunIter_C(elm, values, sz, status) &
+        bind(C, name="ELMxxSetRssunIter")
+      import :: c_ptr, c_int
+      type(c_ptr), value :: elm
+      type(c_ptr), value :: values
+      integer(c_int)     :: sz(2)
+      integer(c_int)     :: status
+    end subroutine ELMxxSetRssunIter_C
+
+    subroutine ELMxxSetRsshaIter_C(elm, values, sz, status) &
+        bind(C, name="ELMxxSetRsshaIter")
+      import :: c_ptr, c_int
+      type(c_ptr), value :: elm
+      type(c_ptr), value :: values
+      integer(c_int)     :: sz(2)
+      integer(c_int)     :: status
+    end subroutine ELMxxSetRsshaIter_C
+
+    subroutine ELMxxSetForcLwradCol_C(elm, values, length, status) &
+        bind(C, name="ELMxxSetForcLwradCol")
+      import :: c_ptr, c_int
+      type(c_ptr), value    :: elm
+      type(c_ptr), value    :: values
+      integer(c_int), value :: length
+      integer(c_int)        :: status
+    end subroutine ELMxxSetForcLwradCol_C
+
+    ! ==================================================================
+    !  CanopyFluxes — Getters
+    ! ==================================================================
+
+    subroutine ELMxxGetTVeg_C(elm, values, length, status) &
+        bind(C, name="ELMxxGetTVeg")
+      import :: c_ptr, c_int
+      type(c_ptr), value    :: elm
+      type(c_ptr), value    :: values
+      integer(c_int), value :: length
+      integer(c_int)        :: status
+    end subroutine ELMxxGetTVeg_C
+
+    subroutine ELMxxGetBtran_C(elm, values, length, status) &
+        bind(C, name="ELMxxGetBtran")
+      import :: c_ptr, c_int
+      type(c_ptr), value    :: elm
+      type(c_ptr), value    :: values
+      integer(c_int), value :: length
+      integer(c_int)        :: status
+    end subroutine ELMxxGetBtran_C
+
+    subroutine ELMxxGetRb1_C(elm, values, length, status) &
+        bind(C, name="ELMxxGetRb1")
+      import :: c_ptr, c_int
+      type(c_ptr), value    :: elm
+      type(c_ptr), value    :: values
+      integer(c_int), value :: length
+      integer(c_int)        :: status
+    end subroutine ELMxxGetRb1_C
+
+    subroutine ELMxxGetUstar_C(elm, values, length, status) &
+        bind(C, name="ELMxxGetUstar")
+      import :: c_ptr, c_int
+      type(c_ptr), value    :: elm
+      type(c_ptr), value    :: values
+      integer(c_int), value :: length
+      integer(c_int)        :: status
+    end subroutine ELMxxGetUstar_C
+
+    subroutine ELMxxGetObu_C(elm, values, length, status) &
+        bind(C, name="ELMxxGetObu")
+      import :: c_ptr, c_int
+      type(c_ptr), value    :: elm
+      type(c_ptr), value    :: values
+      integer(c_int), value :: length
+      integer(c_int)        :: status
+    end subroutine ELMxxGetObu_C
+
+    subroutine ELMxxGetUmPatch_C(elm, values, length, status) &
+        bind(C, name="ELMxxGetUmPatch")
+      import :: c_ptr, c_int
+      type(c_ptr), value    :: elm
+      type(c_ptr), value    :: values
+      integer(c_int), value :: length
+      integer(c_int)        :: status
+    end subroutine ELMxxGetUmPatch_C
+
+    subroutine ELMxxGetRssun_C(elm, values, length, status) &
+        bind(C, name="ELMxxGetRssun")
+      import :: c_ptr, c_int
+      type(c_ptr), value    :: elm
+      type(c_ptr), value    :: values
+      integer(c_int), value :: length
+      integer(c_int)        :: status
+    end subroutine ELMxxGetRssun_C
+
+    subroutine ELMxxGetRssha_C(elm, values, length, status) &
+        bind(C, name="ELMxxGetRssha")
+      import :: c_ptr, c_int
+      type(c_ptr), value    :: elm
+      type(c_ptr), value    :: values
+      integer(c_int), value :: length
+      integer(c_int)        :: status
+    end subroutine ELMxxGetRssha_C
+
+    ! ==================================================================
+    !  CanopyFluxes — Physics
+    ! ==================================================================
+
+    subroutine ELMxxComputeCanopyFluxes_C(elm, dtime, status) &
+        bind(C, name="ELMxxComputeCanopyFluxes")
+      import :: c_ptr, c_int, c_double
+      type(c_ptr), value       :: elm
+      real(c_double), value    :: dtime
+      integer(c_int)           :: status
+    end subroutine ELMxxComputeCanopyFluxes_C
+
+    ! ==================================================================
+    !  UrbanFluxes — Setters
+    ! ==================================================================
+
+    subroutine ELMxxSetUrbanForcT_C(elm, values, length, status) &
+        bind(C, name="ELMxxSetUrbanForcT")
+      import :: c_ptr, c_int
+      type(c_ptr), value    :: elm
+      type(c_ptr), value    :: values
+      integer(c_int), value :: length
+      integer(c_int)        :: status
+    end subroutine ELMxxSetUrbanForcT_C
+
+    subroutine ELMxxSetUrbanForcTh_C(elm, values, length, status) &
+        bind(C, name="ELMxxSetUrbanForcTh")
+      import :: c_ptr, c_int
+      type(c_ptr), value    :: elm
+      type(c_ptr), value    :: values
+      integer(c_int), value :: length
+      integer(c_int)        :: status
+    end subroutine ELMxxSetUrbanForcTh_C
+
+    subroutine ELMxxSetUrbanForcQ_C(elm, values, length, status) &
+        bind(C, name="ELMxxSetUrbanForcQ")
+      import :: c_ptr, c_int
+      type(c_ptr), value    :: elm
+      type(c_ptr), value    :: values
+      integer(c_int), value :: length
+      integer(c_int)        :: status
+    end subroutine ELMxxSetUrbanForcQ_C
+
+    subroutine ELMxxSetUrbanForcPbot_C(elm, values, length, status) &
+        bind(C, name="ELMxxSetUrbanForcPbot")
+      import :: c_ptr, c_int
+      type(c_ptr), value    :: elm
+      type(c_ptr), value    :: values
+      integer(c_int), value :: length
+      integer(c_int)        :: status
+    end subroutine ELMxxSetUrbanForcPbot_C
+
+    subroutine ELMxxSetUrbanForcRho_C(elm, values, length, status) &
+        bind(C, name="ELMxxSetUrbanForcRho")
+      import :: c_ptr, c_int
+      type(c_ptr), value    :: elm
+      type(c_ptr), value    :: values
+      integer(c_int), value :: length
+      integer(c_int)        :: status
+    end subroutine ELMxxSetUrbanForcRho_C
+
+    subroutine ELMxxSetUrbanForcU_C(elm, values, length, status) &
+        bind(C, name="ELMxxSetUrbanForcU")
+      import :: c_ptr, c_int
+      type(c_ptr), value    :: elm
+      type(c_ptr), value    :: values
+      integer(c_int), value :: length
+      integer(c_int)        :: status
+    end subroutine ELMxxSetUrbanForcU_C
+
+    subroutine ELMxxSetUrbanForcV_C(elm, values, length, status) &
+        bind(C, name="ELMxxSetUrbanForcV")
+      import :: c_ptr, c_int
+      type(c_ptr), value    :: elm
+      type(c_ptr), value    :: values
+      integer(c_int), value :: length
+      integer(c_int)        :: status
+    end subroutine ELMxxSetUrbanForcV_C
+
+    subroutine ELMxxSetUrbanForcHgtU_C(elm, values, length, status) &
+        bind(C, name="ELMxxSetUrbanForcHgtU")
+      import :: c_ptr, c_int
+      type(c_ptr), value    :: elm
+      type(c_ptr), value    :: values
+      integer(c_int), value :: length
+      integer(c_int)        :: status
+    end subroutine ELMxxSetUrbanForcHgtU_C
+
+    subroutine ELMxxSetUrbanForcHgtT_C(elm, values, length, status) &
+        bind(C, name="ELMxxSetUrbanForcHgtT")
+      import :: c_ptr, c_int
+      type(c_ptr), value    :: elm
+      type(c_ptr), value    :: values
+      integer(c_int), value :: length
+      integer(c_int)        :: status
+    end subroutine ELMxxSetUrbanForcHgtT_C
+
+    subroutine ELMxxSetUrbanZ0Town_C(elm, values, length, status) &
+        bind(C, name="ELMxxSetUrbanZ0Town")
+      import :: c_ptr, c_int
+      type(c_ptr), value    :: elm
+      type(c_ptr), value    :: values
+      integer(c_int), value :: length
+      integer(c_int)        :: status
+    end subroutine ELMxxSetUrbanZ0Town_C
+
+    subroutine ELMxxSetUrbanZDTown_C(elm, values, length, status) &
+        bind(C, name="ELMxxSetUrbanZDTown")
+      import :: c_ptr, c_int
+      type(c_ptr), value    :: elm
+      type(c_ptr), value    :: values
+      integer(c_int), value :: length
+      integer(c_int)        :: status
+    end subroutine ELMxxSetUrbanZDTown_C
+
+    subroutine ELMxxSetUrbanHtRoof_C(elm, values, length, status) &
+        bind(C, name="ELMxxSetUrbanHtRoof")
+      import :: c_ptr, c_int
+      type(c_ptr), value    :: elm
+      type(c_ptr), value    :: values
+      integer(c_int), value :: length
+      integer(c_int)        :: status
+    end subroutine ELMxxSetUrbanHtRoof_C
+
+    subroutine ELMxxSetUrbanWtRoof_C(elm, values, length, status) &
+        bind(C, name="ELMxxSetUrbanWtRoof")
+      import :: c_ptr, c_int
+      type(c_ptr), value    :: elm
+      type(c_ptr), value    :: values
+      integer(c_int), value :: length
+      integer(c_int)        :: status
+    end subroutine ELMxxSetUrbanWtRoof_C
+
+    subroutine ELMxxSetUrbanWindHgtCanyon_C(elm, values, length, status) &
+        bind(C, name="ELMxxSetUrbanWindHgtCanyon")
+      import :: c_ptr, c_int
+      type(c_ptr), value    :: elm
+      type(c_ptr), value    :: values
+      integer(c_int), value :: length
+      integer(c_int)        :: status
+    end subroutine ELMxxSetUrbanWindHgtCanyon_C
+
+    subroutine ELMxxSetUrbanFwetRoof_C(elm, values, length, status) &
+        bind(C, name="ELMxxSetUrbanFwetRoof")
+      import :: c_ptr, c_int
+      type(c_ptr), value    :: elm
+      type(c_ptr), value    :: values
+      integer(c_int), value :: length
+      integer(c_int)        :: status
+    end subroutine ELMxxSetUrbanFwetRoof_C
+
+    subroutine ELMxxSetUrbanFwetImproad_C(elm, values, length, status) &
+        bind(C, name="ELMxxSetUrbanFwetImproad")
+      import :: c_ptr, c_int
+      type(c_ptr), value    :: elm
+      type(c_ptr), value    :: values
+      integer(c_int), value :: length
+      integer(c_int)        :: status
+    end subroutine ELMxxSetUrbanFwetImproad_C
+
+    subroutine ELMxxSetUrbanTaf_C(elm, values, length, status) &
+        bind(C, name="ELMxxSetUrbanTaf")
+      import :: c_ptr, c_int
+      type(c_ptr), value    :: elm
+      type(c_ptr), value    :: values
+      integer(c_int), value :: length
+      integer(c_int)        :: status
+    end subroutine ELMxxSetUrbanTaf_C
+
+    subroutine ELMxxSetUrbanQaf_C(elm, values, length, status) &
+        bind(C, name="ELMxxSetUrbanQaf")
+      import :: c_ptr, c_int
+      type(c_ptr), value    :: elm
+      type(c_ptr), value    :: values
+      integer(c_int), value :: length
+      integer(c_int)        :: status
+    end subroutine ELMxxSetUrbanQaf_C
+
+    ! ==================================================================
+    !  UrbanFluxes — Getters
+    ! ==================================================================
+
+    subroutine ELMxxGetUrbanTaf_C(elm, values, length, status) &
+        bind(C, name="ELMxxGetUrbanTaf")
+      import :: c_ptr, c_int
+      type(c_ptr), value    :: elm
+      type(c_ptr), value    :: values
+      integer(c_int), value :: length
+      integer(c_int)        :: status
+    end subroutine ELMxxGetUrbanTaf_C
+
+    subroutine ELMxxGetUrbanQaf_C(elm, values, length, status) &
+        bind(C, name="ELMxxGetUrbanQaf")
+      import :: c_ptr, c_int
+      type(c_ptr), value    :: elm
+      type(c_ptr), value    :: values
+      integer(c_int), value :: length
+      integer(c_int)        :: status
+    end subroutine ELMxxGetUrbanQaf_C
+
+    subroutine ELMxxGetUrbanUstar_C(elm, values, length, status) &
+        bind(C, name="ELMxxGetUrbanUstar")
+      import :: c_ptr, c_int
+      type(c_ptr), value    :: elm
+      type(c_ptr), value    :: values
+      integer(c_int), value :: length
+      integer(c_int)        :: status
+    end subroutine ELMxxGetUrbanUstar_C
+
+    subroutine ELMxxGetUrbanCgrndsRoof_C(elm, values, length, status) &
+        bind(C, name="ELMxxGetUrbanCgrndsRoof")
+      import :: c_ptr, c_int
+      type(c_ptr), value    :: elm
+      type(c_ptr), value    :: values
+      integer(c_int), value :: length
+      integer(c_int)        :: status
+    end subroutine ELMxxGetUrbanCgrndsRoof_C
+
+    subroutine ELMxxGetUrbanCgrndlRoof_C(elm, values, length, status) &
+        bind(C, name="ELMxxGetUrbanCgrndlRoof")
+      import :: c_ptr, c_int
+      type(c_ptr), value    :: elm
+      type(c_ptr), value    :: values
+      integer(c_int), value :: length
+      integer(c_int)        :: status
+    end subroutine ELMxxGetUrbanCgrndlRoof_C
+
+    subroutine ELMxxGetUrbanCgrndsSunWall_C(elm, values, length, status) &
+        bind(C, name="ELMxxGetUrbanCgrndsSunWall")
+      import :: c_ptr, c_int
+      type(c_ptr), value    :: elm
+      type(c_ptr), value    :: values
+      integer(c_int), value :: length
+      integer(c_int)        :: status
+    end subroutine ELMxxGetUrbanCgrndsSunWall_C
+
+    subroutine ELMxxGetUrbanCgrndsShadeWall_C(elm, values, length, status) &
+        bind(C, name="ELMxxGetUrbanCgrndsShadeWall")
+      import :: c_ptr, c_int
+      type(c_ptr), value    :: elm
+      type(c_ptr), value    :: values
+      integer(c_int), value :: length
+      integer(c_int)        :: status
+    end subroutine ELMxxGetUrbanCgrndsShadeWall_C
+
+    subroutine ELMxxGetUrbanCgrndsImpRoad_C(elm, values, length, status) &
+        bind(C, name="ELMxxGetUrbanCgrndsImpRoad")
+      import :: c_ptr, c_int
+      type(c_ptr), value    :: elm
+      type(c_ptr), value    :: values
+      integer(c_int), value :: length
+      integer(c_int)        :: status
+    end subroutine ELMxxGetUrbanCgrndsImpRoad_C
+
+    subroutine ELMxxGetUrbanCgrndsPerRoad_C(elm, values, length, status) &
+        bind(C, name="ELMxxGetUrbanCgrndsPerRoad")
+      import :: c_ptr, c_int
+      type(c_ptr), value    :: elm
+      type(c_ptr), value    :: values
+      integer(c_int), value :: length
+      integer(c_int)        :: status
+    end subroutine ELMxxGetUrbanCgrndsPerRoad_C
+
+    subroutine ELMxxGetUrbanEflxShGrndRoof_C(elm, values, length, status) &
+        bind(C, name="ELMxxGetUrbanEflxShGrndRoof")
+      import :: c_ptr, c_int
+      type(c_ptr), value    :: elm
+      type(c_ptr), value    :: values
+      integer(c_int), value :: length
+      integer(c_int)        :: status
+    end subroutine ELMxxGetUrbanEflxShGrndRoof_C
+
+    subroutine ELMxxGetUrbanEflxShGrndSunWall_C(elm, values, length, status) &
+        bind(C, name="ELMxxGetUrbanEflxShGrndSunWall")
+      import :: c_ptr, c_int
+      type(c_ptr), value    :: elm
+      type(c_ptr), value    :: values
+      integer(c_int), value :: length
+      integer(c_int)        :: status
+    end subroutine ELMxxGetUrbanEflxShGrndSunWall_C
+
+    subroutine ELMxxGetUrbanEflxShGrndShadeWall_C(elm, values, length, status) &
+        bind(C, name="ELMxxGetUrbanEflxShGrndShadeWall")
+      import :: c_ptr, c_int
+      type(c_ptr), value    :: elm
+      type(c_ptr), value    :: values
+      integer(c_int), value :: length
+      integer(c_int)        :: status
+    end subroutine ELMxxGetUrbanEflxShGrndShadeWall_C
+
+    subroutine ELMxxGetUrbanEflxShGrndImpRoad_C(elm, values, length, status) &
+        bind(C, name="ELMxxGetUrbanEflxShGrndImpRoad")
+      import :: c_ptr, c_int
+      type(c_ptr), value    :: elm
+      type(c_ptr), value    :: values
+      integer(c_int), value :: length
+      integer(c_int)        :: status
+    end subroutine ELMxxGetUrbanEflxShGrndImpRoad_C
+
+    subroutine ELMxxGetUrbanEflxShGrndPerRoad_C(elm, values, length, status) &
+        bind(C, name="ELMxxGetUrbanEflxShGrndPerRoad")
+      import :: c_ptr, c_int
+      type(c_ptr), value    :: elm
+      type(c_ptr), value    :: values
+      integer(c_int), value :: length
+      integer(c_int)        :: status
+    end subroutine ELMxxGetUrbanEflxShGrndPerRoad_C
+
+    subroutine ELMxxGetUrbanQflxEvapSoilRoof_C(elm, values, length, status) &
+        bind(C, name="ELMxxGetUrbanQflxEvapSoilRoof")
+      import :: c_ptr, c_int
+      type(c_ptr), value    :: elm
+      type(c_ptr), value    :: values
+      integer(c_int), value :: length
+      integer(c_int)        :: status
+    end subroutine ELMxxGetUrbanQflxEvapSoilRoof_C
+
+    subroutine ELMxxGetUrbanQflxEvapSoilPerRoad_C(elm, values, length, status) &
+        bind(C, name="ELMxxGetUrbanQflxEvapSoilPerRoad")
+      import :: c_ptr, c_int
+      type(c_ptr), value    :: elm
+      type(c_ptr), value    :: values
+      integer(c_int), value :: length
+      integer(c_int)        :: status
+    end subroutine ELMxxGetUrbanQflxEvapSoilPerRoad_C
+
+    subroutine ELMxxGetUrbanQflxTranEvapPerRoad_C(elm, values, length, status) &
+        bind(C, name="ELMxxGetUrbanQflxTranEvapPerRoad")
+      import :: c_ptr, c_int
+      type(c_ptr), value    :: elm
+      type(c_ptr), value    :: values
+      integer(c_int), value :: length
+      integer(c_int)        :: status
+    end subroutine ELMxxGetUrbanQflxTranEvapPerRoad_C
+
+    ! ==================================================================
+    !  UrbanFluxes — Physics
+    ! ==================================================================
+
+    subroutine ELMxxComputeUrbanFluxes_C(elm, status) &
+        bind(C, name="ELMxxComputeUrbanFluxes")
+      import :: c_ptr, c_int
+      type(c_ptr), value    :: elm
+      integer(c_int)        :: status
+    end subroutine ELMxxComputeUrbanFluxes_C
+
+    ! ==================================================================
+    !  SurfaceRadiation — Additional Getters
+    ! ==================================================================
+
+    subroutine ELMxxGetFsaR_C(elm, values, length, status) &
+        bind(C, name="ELMxxGetFsaR")
+      import :: c_ptr, c_int
+      type(c_ptr), value    :: elm
+      type(c_ptr), value    :: values
+      integer(c_int), value :: length
+      integer(c_int)        :: status
+    end subroutine ELMxxGetFsaR_C
+
+    subroutine ELMxxGetFsun_C(elm, values, length, status) &
+        bind(C, name="ELMxxGetFsun")
+      import :: c_ptr, c_int
+      type(c_ptr), value    :: elm
+      type(c_ptr), value    :: values
+      integer(c_int), value :: length
+      integer(c_int)        :: status
+    end subroutine ELMxxGetFsun_C
+
+    subroutine ELMxxGetSabgSoil_C(elm, values, length, status) &
+        bind(C, name="ELMxxGetSabgSoil")
+      import :: c_ptr, c_int
+      type(c_ptr), value    :: elm
+      type(c_ptr), value    :: values
+      integer(c_int), value :: length
+      integer(c_int)        :: status
+    end subroutine ELMxxGetSabgSoil_C
+
+    subroutine ELMxxGetSabgSnow_C(elm, values, length, status) &
+        bind(C, name="ELMxxGetSabgSnow")
+      import :: c_ptr, c_int
+      type(c_ptr), value    :: elm
+      type(c_ptr), value    :: values
+      integer(c_int), value :: length
+      integer(c_int)        :: status
+    end subroutine ELMxxGetSabgSnow_C
+
+    subroutine ELMxxGetSabgPen_C(elm, values, length, status) &
+        bind(C, name="ELMxxGetSabgPen")
+      import :: c_ptr, c_int
+      type(c_ptr), value    :: elm
+      type(c_ptr), value    :: values
+      integer(c_int), value :: length
+      integer(c_int)        :: status
+    end subroutine ELMxxGetSabgPen_C
+
+    subroutine ELMxxGetSabgLyr_C(elm, values, sz, status) &
+        bind(C, name="ELMxxGetSabgLyr")
+      import :: c_ptr, c_int
+      type(c_ptr), value :: elm
+      type(c_ptr), value :: values
+      integer(c_int)     :: sz(2)
+      integer(c_int)     :: status
+    end subroutine ELMxxGetSabgLyr_C
+
+    subroutine ELMxxGetFsrVisD_C(elm, values, length, status) &
+        bind(C, name="ELMxxGetFsrVisD")
+      import :: c_ptr, c_int
+      type(c_ptr), value    :: elm
+      type(c_ptr), value    :: values
+      integer(c_int), value :: length
+      integer(c_int)        :: status
+    end subroutine ELMxxGetFsrVisD_C
+
+    subroutine ELMxxGetFsrVisI_C(elm, values, length, status) &
+        bind(C, name="ELMxxGetFsrVisI")
+      import :: c_ptr, c_int
+      type(c_ptr), value    :: elm
+      type(c_ptr), value    :: values
+      integer(c_int), value :: length
+      integer(c_int)        :: status
+    end subroutine ELMxxGetFsrVisI_C
+
+    subroutine ELMxxGetFsrNirD_C(elm, values, length, status) &
+        bind(C, name="ELMxxGetFsrNirD")
+      import :: c_ptr, c_int
+      type(c_ptr), value    :: elm
+      type(c_ptr), value    :: values
+      integer(c_int), value :: length
+      integer(c_int)        :: status
+    end subroutine ELMxxGetFsrNirD_C
+
+    subroutine ELMxxGetFsrNirI_C(elm, values, length, status) &
+        bind(C, name="ELMxxGetFsrNirI")
+      import :: c_ptr, c_int
+      type(c_ptr), value    :: elm
+      type(c_ptr), value    :: values
+      integer(c_int), value :: length
+      integer(c_int)        :: status
+    end subroutine ELMxxGetFsrNirI_C
+
+    subroutine ELMxxGetFsdsVisD_C(elm, values, length, status) &
+        bind(C, name="ELMxxGetFsdsVisD")
+      import :: c_ptr, c_int
+      type(c_ptr), value    :: elm
+      type(c_ptr), value    :: values
+      integer(c_int), value :: length
+      integer(c_int)        :: status
+    end subroutine ELMxxGetFsdsVisD_C
+
+    subroutine ELMxxGetFsdsVisI_C(elm, values, length, status) &
+        bind(C, name="ELMxxGetFsdsVisI")
+      import :: c_ptr, c_int
+      type(c_ptr), value    :: elm
+      type(c_ptr), value    :: values
+      integer(c_int), value :: length
+      integer(c_int)        :: status
+    end subroutine ELMxxGetFsdsVisI_C
+
+    subroutine ELMxxGetFsdsNirD_C(elm, values, length, status) &
+        bind(C, name="ELMxxGetFsdsNirD")
+      import :: c_ptr, c_int
+      type(c_ptr), value    :: elm
+      type(c_ptr), value    :: values
+      integer(c_int), value :: length
+      integer(c_int)        :: status
+    end subroutine ELMxxGetFsdsNirD_C
+
+    subroutine ELMxxGetFsdsNirI_C(elm, values, length, status) &
+        bind(C, name="ELMxxGetFsdsNirI")
+      import :: c_ptr, c_int
+      type(c_ptr), value    :: elm
+      type(c_ptr), value    :: values
+      integer(c_int), value :: length
+      integer(c_int)        :: status
+    end subroutine ELMxxGetFsdsNirI_C
+
+    subroutine ELMxxGetSubSurfAbsSW_C(elm, values, length, status) &
+        bind(C, name="ELMxxGetSubSurfAbsSW")
+      import :: c_ptr, c_int
+      type(c_ptr), value    :: elm
+      type(c_ptr), value    :: values
+      integer(c_int), value :: length
+      integer(c_int)        :: status
+    end subroutine ELMxxGetSubSurfAbsSW_C
+
   end interface
 
   ! ----------------------------------------------------------------
@@ -3501,5 +4557,948 @@ contains
     integer(c_int), intent(out) :: status
     call ELMxxComputeCanopyTemperature_C(elm%ptr, status)
   end subroutine ELMxxComputeCanopyTemperature
+
+  ! ==================================================================
+  !  CanopyTemperature → BareGroundFluxes bridge setters
+  ! ==================================================================
+
+  subroutine ELMxxSetThv(elm, values, length, status)
+    type(ELMxxType), intent(in) :: elm
+    real(c_double), target, intent(in) :: values(*)
+    integer(c_int), intent(in) :: length
+    integer(c_int), intent(out) :: status
+    call ELMxxSetThv_C(elm%ptr, c_loc(values), length, status)
+  end subroutine ELMxxSetThv
+
+  subroutine ELMxxSetZii(elm, values, length, status)
+    type(ELMxxType), intent(in) :: elm
+    real(c_double), target, intent(in) :: values(*)
+    integer(c_int), intent(in) :: length
+    integer(c_int), intent(out) :: status
+    call ELMxxSetZii_C(elm%ptr, c_loc(values), length, status)
+  end subroutine ELMxxSetZii
+
+  subroutine ELMxxSetEmg(elm, values, length, status)
+    type(ELMxxType), intent(in) :: elm
+    real(c_double), target, intent(in) :: values(*)
+    integer(c_int), intent(in) :: length
+    integer(c_int), intent(out) :: status
+    call ELMxxSetEmg_C(elm%ptr, c_loc(values), length, status)
+  end subroutine ELMxxSetEmg
+
+  subroutine ELMxxSetHtvp(elm, values, length, status)
+    type(ELMxxType), intent(in) :: elm
+    real(c_double), target, intent(in) :: values(*)
+    integer(c_int), intent(in) :: length
+    integer(c_int), intent(out) :: status
+    call ELMxxSetHtvp_C(elm%ptr, c_loc(values), length, status)
+  end subroutine ELMxxSetHtvp
+
+  subroutine ELMxxSetZ0mg(elm, values, length, status)
+    type(ELMxxType), intent(in) :: elm
+    real(c_double), target, intent(in) :: values(*)
+    integer(c_int), intent(in) :: length
+    integer(c_int), intent(out) :: status
+    call ELMxxSetZ0mg_C(elm%ptr, c_loc(values), length, status)
+  end subroutine ELMxxSetZ0mg
+
+  subroutine ELMxxSetZ0hg(elm, values, length, status)
+    type(ELMxxType), intent(in) :: elm
+    real(c_double), target, intent(in) :: values(*)
+    integer(c_int), intent(in) :: length
+    integer(c_int), intent(out) :: status
+    call ELMxxSetZ0hg_C(elm%ptr, c_loc(values), length, status)
+  end subroutine ELMxxSetZ0hg
+
+  subroutine ELMxxSetZ0qg(elm, values, length, status)
+    type(ELMxxType), intent(in) :: elm
+    real(c_double), target, intent(in) :: values(*)
+    integer(c_int), intent(in) :: length
+    integer(c_int), intent(out) :: status
+    call ELMxxSetZ0qg_C(elm%ptr, c_loc(values), length, status)
+  end subroutine ELMxxSetZ0qg
+
+  subroutine ELMxxSetQg(elm, values, length, status)
+    type(ELMxxType), intent(in) :: elm
+    real(c_double), target, intent(in) :: values(*)
+    integer(c_int), intent(in) :: length
+    integer(c_int), intent(out) :: status
+    call ELMxxSetQg_C(elm%ptr, c_loc(values), length, status)
+  end subroutine ELMxxSetQg
+
+  subroutine ELMxxSetQgSnow(elm, values, length, status)
+    type(ELMxxType), intent(in) :: elm
+    real(c_double), target, intent(in) :: values(*)
+    integer(c_int), intent(in) :: length
+    integer(c_int), intent(out) :: status
+    call ELMxxSetQgSnow_C(elm%ptr, c_loc(values), length, status)
+  end subroutine ELMxxSetQgSnow
+
+  subroutine ELMxxSetQgSoil(elm, values, length, status)
+    type(ELMxxType), intent(in) :: elm
+    real(c_double), target, intent(in) :: values(*)
+    integer(c_int), intent(in) :: length
+    integer(c_int), intent(out) :: status
+    call ELMxxSetQgSoil_C(elm%ptr, c_loc(values), length, status)
+  end subroutine ELMxxSetQgSoil
+
+  subroutine ELMxxSetQgH2osfc(elm, values, length, status)
+    type(ELMxxType), intent(in) :: elm
+    real(c_double), target, intent(in) :: values(*)
+    integer(c_int), intent(in) :: length
+    integer(c_int), intent(out) :: status
+    call ELMxxSetQgH2osfc_C(elm%ptr, c_loc(values), length, status)
+  end subroutine ELMxxSetQgH2osfc
+
+  subroutine ELMxxSetDqgdT(elm, values, length, status)
+    type(ELMxxType), intent(in) :: elm
+    real(c_double), target, intent(in) :: values(*)
+    integer(c_int), intent(in) :: length
+    integer(c_int), intent(out) :: status
+    call ELMxxSetDqgdT_C(elm%ptr, c_loc(values), length, status)
+  end subroutine ELMxxSetDqgdT
+
+  subroutine ELMxxSetSoilbeta(elm, values, length, status)
+    type(ELMxxType), intent(in) :: elm
+    real(c_double), target, intent(in) :: values(*)
+    integer(c_int), intent(in) :: length
+    integer(c_int), intent(out) :: status
+    call ELMxxSetSoilbeta_C(elm%ptr, c_loc(values), length, status)
+  end subroutine ELMxxSetSoilbeta
+
+  subroutine ELMxxSetThm(elm, values, length, status)
+    type(ELMxxType), intent(in) :: elm
+    real(c_double), target, intent(in) :: values(*)
+    integer(c_int), intent(in) :: length
+    integer(c_int), intent(out) :: status
+    call ELMxxSetThm_C(elm%ptr, c_loc(values), length, status)
+  end subroutine ELMxxSetThm
+
+  subroutine ELMxxSetForcHgtUPatch(elm, values, length, status)
+    type(ELMxxType), intent(in) :: elm
+    real(c_double), target, intent(in) :: values(*)
+    integer(c_int), intent(in) :: length
+    integer(c_int), intent(out) :: status
+    call ELMxxSetForcHgtUPatch_C(elm%ptr, c_loc(values), length, status)
+  end subroutine ELMxxSetForcHgtUPatch
+
+  subroutine ELMxxSetForcHgtTPatch(elm, values, length, status)
+    type(ELMxxType), intent(in) :: elm
+    real(c_double), target, intent(in) :: values(*)
+    integer(c_int), intent(in) :: length
+    integer(c_int), intent(out) :: status
+    call ELMxxSetForcHgtTPatch_C(elm%ptr, c_loc(values), length, status)
+  end subroutine ELMxxSetForcHgtTPatch
+
+  subroutine ELMxxSetForcHgtQPatch(elm, values, length, status)
+    type(ELMxxType), intent(in) :: elm
+    real(c_double), target, intent(in) :: values(*)
+    integer(c_int), intent(in) :: length
+    integer(c_int), intent(out) :: status
+    call ELMxxSetForcHgtQPatch_C(elm%ptr, c_loc(values), length, status)
+  end subroutine ELMxxSetForcHgtQPatch
+
+  subroutine ELMxxSetFracH2osfc(elm, values, length, status)
+    type(ELMxxType), intent(in) :: elm
+    real(c_double), target, intent(in) :: values(*)
+    integer(c_int), intent(in) :: length
+    integer(c_int), intent(out) :: status
+    call ELMxxSetFracH2osfc_C(elm%ptr, c_loc(values), length, status)
+  end subroutine ELMxxSetFracH2osfc
+
+  ! ==================================================================
+  !  BareGroundFluxes — Setters
+  ! ==================================================================
+
+  subroutine ELMxxSetForcUCol(elm, values, length, status)
+    type(ELMxxType), intent(in) :: elm
+    real(c_double), target, intent(in) :: values(*)
+    integer(c_int), intent(in) :: length
+    integer(c_int), intent(out) :: status
+    call ELMxxSetForcUCol_C(elm%ptr, c_loc(values), length, status)
+  end subroutine ELMxxSetForcUCol
+
+  subroutine ELMxxSetForcVCol(elm, values, length, status)
+    type(ELMxxType), intent(in) :: elm
+    real(c_double), target, intent(in) :: values(*)
+    integer(c_int), intent(in) :: length
+    integer(c_int), intent(out) :: status
+    call ELMxxSetForcVCol_C(elm%ptr, c_loc(values), length, status)
+  end subroutine ELMxxSetForcVCol
+
+  subroutine ELMxxSetForcRhoCol(elm, values, length, status)
+    type(ELMxxType), intent(in) :: elm
+    real(c_double), target, intent(in) :: values(*)
+    integer(c_int), intent(in) :: length
+    integer(c_int), intent(out) :: status
+    call ELMxxSetForcRhoCol_C(elm%ptr, c_loc(values), length, status)
+  end subroutine ELMxxSetForcRhoCol
+
+  subroutine ELMxxSetUgustCol(elm, values, length, status)
+    type(ELMxxType), intent(in) :: elm
+    real(c_double), target, intent(in) :: values(*)
+    integer(c_int), intent(in) :: length
+    integer(c_int), intent(out) :: status
+    call ELMxxSetUgustCol_C(elm%ptr, c_loc(values), length, status)
+  end subroutine ELMxxSetUgustCol
+
+  ! ==================================================================
+  !  BareGroundFluxes — Getters
+  ! ==================================================================
+
+  subroutine ELMxxGetRam1(elm, values, length, status)
+    type(ELMxxType), intent(in) :: elm
+    real(c_double), target, intent(inout) :: values(*)
+    integer(c_int), intent(in) :: length
+    integer(c_int), intent(out) :: status
+    call ELMxxGetRam1_C(elm%ptr, c_loc(values), length, status)
+  end subroutine ELMxxGetRam1
+
+  subroutine ELMxxGetTaux(elm, values, length, status)
+    type(ELMxxType), intent(in) :: elm
+    real(c_double), target, intent(inout) :: values(*)
+    integer(c_int), intent(in) :: length
+    integer(c_int), intent(out) :: status
+    call ELMxxGetTaux_C(elm%ptr, c_loc(values), length, status)
+  end subroutine ELMxxGetTaux
+
+  subroutine ELMxxGetTauy(elm, values, length, status)
+    type(ELMxxType), intent(in) :: elm
+    real(c_double), target, intent(inout) :: values(*)
+    integer(c_int), intent(in) :: length
+    integer(c_int), intent(out) :: status
+    call ELMxxGetTauy_C(elm%ptr, c_loc(values), length, status)
+  end subroutine ELMxxGetTauy
+
+  subroutine ELMxxGetEflxShGrnd(elm, values, length, status)
+    type(ELMxxType), intent(in) :: elm
+    real(c_double), target, intent(inout) :: values(*)
+    integer(c_int), intent(in) :: length
+    integer(c_int), intent(out) :: status
+    call ELMxxGetEflxShGrnd_C(elm%ptr, c_loc(values), length, status)
+  end subroutine ELMxxGetEflxShGrnd
+
+  subroutine ELMxxGetEflxShSnow(elm, values, length, status)
+    type(ELMxxType), intent(in) :: elm
+    real(c_double), target, intent(inout) :: values(*)
+    integer(c_int), intent(in) :: length
+    integer(c_int), intent(out) :: status
+    call ELMxxGetEflxShSnow_C(elm%ptr, c_loc(values), length, status)
+  end subroutine ELMxxGetEflxShSnow
+
+  subroutine ELMxxGetEflxShSoil(elm, values, length, status)
+    type(ELMxxType), intent(in) :: elm
+    real(c_double), target, intent(inout) :: values(*)
+    integer(c_int), intent(in) :: length
+    integer(c_int), intent(out) :: status
+    call ELMxxGetEflxShSoil_C(elm%ptr, c_loc(values), length, status)
+  end subroutine ELMxxGetEflxShSoil
+
+  subroutine ELMxxGetEflxShH2osfc(elm, values, length, status)
+    type(ELMxxType), intent(in) :: elm
+    real(c_double), target, intent(inout) :: values(*)
+    integer(c_int), intent(in) :: length
+    integer(c_int), intent(out) :: status
+    call ELMxxGetEflxShH2osfc_C(elm%ptr, c_loc(values), length, status)
+  end subroutine ELMxxGetEflxShH2osfc
+
+  subroutine ELMxxGetQflxEvapSoi(elm, values, length, status)
+    type(ELMxxType), intent(in) :: elm
+    real(c_double), target, intent(inout) :: values(*)
+    integer(c_int), intent(in) :: length
+    integer(c_int), intent(out) :: status
+    call ELMxxGetQflxEvapSoi_C(elm%ptr, c_loc(values), length, status)
+  end subroutine ELMxxGetQflxEvapSoi
+
+  subroutine ELMxxGetQflxEvSnow(elm, values, length, status)
+    type(ELMxxType), intent(in) :: elm
+    real(c_double), target, intent(inout) :: values(*)
+    integer(c_int), intent(in) :: length
+    integer(c_int), intent(out) :: status
+    call ELMxxGetQflxEvSnow_C(elm%ptr, c_loc(values), length, status)
+  end subroutine ELMxxGetQflxEvSnow
+
+  subroutine ELMxxGetQflxEvSoil(elm, values, length, status)
+    type(ELMxxType), intent(in) :: elm
+    real(c_double), target, intent(inout) :: values(*)
+    integer(c_int), intent(in) :: length
+    integer(c_int), intent(out) :: status
+    call ELMxxGetQflxEvSoil_C(elm%ptr, c_loc(values), length, status)
+  end subroutine ELMxxGetQflxEvSoil
+
+  subroutine ELMxxGetQflxEvH2osfc(elm, values, length, status)
+    type(ELMxxType), intent(in) :: elm
+    real(c_double), target, intent(inout) :: values(*)
+    integer(c_int), intent(in) :: length
+    integer(c_int), intent(out) :: status
+    call ELMxxGetQflxEvH2osfc_C(elm%ptr, c_loc(values), length, status)
+  end subroutine ELMxxGetQflxEvH2osfc
+
+  subroutine ELMxxGetDlrad(elm, values, length, status)
+    type(ELMxxType), intent(in) :: elm
+    real(c_double), target, intent(inout) :: values(*)
+    integer(c_int), intent(in) :: length
+    integer(c_int), intent(out) :: status
+    call ELMxxGetDlrad_C(elm%ptr, c_loc(values), length, status)
+  end subroutine ELMxxGetDlrad
+
+  subroutine ELMxxGetUlrad(elm, values, length, status)
+    type(ELMxxType), intent(in) :: elm
+    real(c_double), target, intent(inout) :: values(*)
+    integer(c_int), intent(in) :: length
+    integer(c_int), intent(out) :: status
+    call ELMxxGetUlrad_C(elm%ptr, c_loc(values), length, status)
+  end subroutine ELMxxGetUlrad
+
+  subroutine ELMxxGetTRef2m(elm, values, length, status)
+    type(ELMxxType), intent(in) :: elm
+    real(c_double), target, intent(inout) :: values(*)
+    integer(c_int), intent(in) :: length
+    integer(c_int), intent(out) :: status
+    call ELMxxGetTRef2m_C(elm%ptr, c_loc(values), length, status)
+  end subroutine ELMxxGetTRef2m
+
+  subroutine ELMxxGetTRef2mR(elm, values, length, status)
+    type(ELMxxType), intent(in) :: elm
+    real(c_double), target, intent(inout) :: values(*)
+    integer(c_int), intent(in) :: length
+    integer(c_int), intent(out) :: status
+    call ELMxxGetTRef2mR_C(elm%ptr, c_loc(values), length, status)
+  end subroutine ELMxxGetTRef2mR
+
+  subroutine ELMxxGetQRef2m(elm, values, length, status)
+    type(ELMxxType), intent(in) :: elm
+    real(c_double), target, intent(inout) :: values(*)
+    integer(c_int), intent(in) :: length
+    integer(c_int), intent(out) :: status
+    call ELMxxGetQRef2m_C(elm%ptr, c_loc(values), length, status)
+  end subroutine ELMxxGetQRef2m
+
+  subroutine ELMxxGetRhRef2m(elm, values, length, status)
+    type(ELMxxType), intent(in) :: elm
+    real(c_double), target, intent(inout) :: values(*)
+    integer(c_int), intent(in) :: length
+    integer(c_int), intent(out) :: status
+    call ELMxxGetRhRef2m_C(elm%ptr, c_loc(values), length, status)
+  end subroutine ELMxxGetRhRef2m
+
+  subroutine ELMxxGetRhRef2mR(elm, values, length, status)
+    type(ELMxxType), intent(in) :: elm
+    real(c_double), target, intent(inout) :: values(*)
+    integer(c_int), intent(in) :: length
+    integer(c_int), intent(out) :: status
+    call ELMxxGetRhRef2mR_C(elm%ptr, c_loc(values), length, status)
+  end subroutine ELMxxGetRhRef2mR
+
+  ! ==================================================================
+  !  BareGroundFluxes — Physics
+  ! ==================================================================
+
+  subroutine ELMxxComputeBareGroundFluxes(elm, status)
+    type(ELMxxType), intent(in) :: elm
+    integer(c_int), intent(out) :: status
+    call ELMxxComputeBareGroundFluxes_C(elm%ptr, status)
+  end subroutine ELMxxComputeBareGroundFluxes
+
+  ! ==================================================================
+  !  CanopyFluxes — Setters
+  ! ==================================================================
+
+  subroutine ELMxxSetLaisun(elm, values, length, status)
+    type(ELMxxType), intent(in) :: elm
+    real(c_double), target, intent(in) :: values(*)
+    integer(c_int), intent(in) :: length
+    integer(c_int), intent(out) :: status
+    call ELMxxSetLaisun_C(elm%ptr, c_loc(values), length, status)
+  end subroutine ELMxxSetLaisun
+
+  subroutine ELMxxSetLaisha(elm, values, length, status)
+    type(ELMxxType), intent(in) :: elm
+    real(c_double), target, intent(in) :: values(*)
+    integer(c_int), intent(in) :: length
+    integer(c_int), intent(out) :: status
+    call ELMxxSetLaisha_C(elm%ptr, c_loc(values), length, status)
+  end subroutine ELMxxSetLaisha
+
+  subroutine ELMxxSetFwet(elm, values, length, status)
+    type(ELMxxType), intent(in) :: elm
+    real(c_double), target, intent(in) :: values(*)
+    integer(c_int), intent(in) :: length
+    integer(c_int), intent(out) :: status
+    call ELMxxSetFwet_C(elm%ptr, c_loc(values), length, status)
+  end subroutine ELMxxSetFwet
+
+  subroutine ELMxxSetFdry(elm, values, length, status)
+    type(ELMxxType), intent(in) :: elm
+    real(c_double), target, intent(in) :: values(*)
+    integer(c_int), intent(in) :: length
+    integer(c_int), intent(out) :: status
+    call ELMxxSetFdry_C(elm%ptr, c_loc(values), length, status)
+  end subroutine ELMxxSetFdry
+
+  subroutine ELMxxSetSabv(elm, values, length, status)
+    type(ELMxxType), intent(in) :: elm
+    real(c_double), target, intent(in) :: values(*)
+    integer(c_int), intent(in) :: length
+    integer(c_int), intent(out) :: status
+    call ELMxxSetSabv_C(elm%ptr, c_loc(values), length, status)
+  end subroutine ELMxxSetSabv
+
+  subroutine ELMxxSetEmv(elm, values, length, status)
+    type(ELMxxType), intent(in) :: elm
+    real(c_double), target, intent(in) :: values(*)
+    integer(c_int), intent(in) :: length
+    integer(c_int), intent(out) :: status
+    call ELMxxSetEmv_C(elm%ptr, c_loc(values), length, status)
+  end subroutine ELMxxSetEmv
+
+  subroutine ELMxxSetTVeg(elm, values, length, status)
+    type(ELMxxType), intent(in) :: elm
+    real(c_double), target, intent(in) :: values(*)
+    integer(c_int), intent(in) :: length
+    integer(c_int), intent(out) :: status
+    call ELMxxSetTVeg_C(elm%ptr, c_loc(values), length, status)
+  end subroutine ELMxxSetTVeg
+
+  subroutine ELMxxSetBtran(elm, values, length, status)
+    type(ELMxxType), intent(in) :: elm
+    real(c_double), target, intent(in) :: values(*)
+    integer(c_int), intent(in) :: length
+    integer(c_int), intent(out) :: status
+    call ELMxxSetBtran_C(elm%ptr, c_loc(values), length, status)
+  end subroutine ELMxxSetBtran
+
+  subroutine ELMxxSetDleaf(elm, values, length, status)
+    type(ELMxxType), intent(in) :: elm
+    real(c_double), target, intent(in) :: values(*)
+    integer(c_int), intent(in) :: length
+    integer(c_int), intent(out) :: status
+    call ELMxxSetDleaf_C(elm%ptr, c_loc(values), length, status)
+  end subroutine ELMxxSetDleaf
+
+  subroutine ELMxxSetRssunIter(elm, values, sz, status)
+    type(ELMxxType), intent(in) :: elm
+    real(c_double), target, intent(in) :: values(*)
+    integer(c_int), intent(in) :: sz(2)
+    integer(c_int), intent(out) :: status
+    call ELMxxSetRssunIter_C(elm%ptr, c_loc(values), sz, status)
+  end subroutine ELMxxSetRssunIter
+
+  subroutine ELMxxSetRsshaIter(elm, values, sz, status)
+    type(ELMxxType), intent(in) :: elm
+    real(c_double), target, intent(in) :: values(*)
+    integer(c_int), intent(in) :: sz(2)
+    integer(c_int), intent(out) :: status
+    call ELMxxSetRsshaIter_C(elm%ptr, c_loc(values), sz, status)
+  end subroutine ELMxxSetRsshaIter
+
+  subroutine ELMxxSetForcLwradCol(elm, values, length, status)
+    type(ELMxxType), intent(in) :: elm
+    real(c_double), target, intent(in) :: values(*)
+    integer(c_int), intent(in) :: length
+    integer(c_int), intent(out) :: status
+    call ELMxxSetForcLwradCol_C(elm%ptr, c_loc(values), length, status)
+  end subroutine ELMxxSetForcLwradCol
+
+  ! ==================================================================
+  !  CanopyFluxes — Getters
+  ! ==================================================================
+
+  subroutine ELMxxGetTVeg(elm, values, length, status)
+    type(ELMxxType), intent(in) :: elm
+    real(c_double), target, intent(inout) :: values(*)
+    integer(c_int), intent(in) :: length
+    integer(c_int), intent(out) :: status
+    call ELMxxGetTVeg_C(elm%ptr, c_loc(values), length, status)
+  end subroutine ELMxxGetTVeg
+
+  subroutine ELMxxGetBtran(elm, values, length, status)
+    type(ELMxxType), intent(in) :: elm
+    real(c_double), target, intent(inout) :: values(*)
+    integer(c_int), intent(in) :: length
+    integer(c_int), intent(out) :: status
+    call ELMxxGetBtran_C(elm%ptr, c_loc(values), length, status)
+  end subroutine ELMxxGetBtran
+
+  subroutine ELMxxGetRb1(elm, values, length, status)
+    type(ELMxxType), intent(in) :: elm
+    real(c_double), target, intent(inout) :: values(*)
+    integer(c_int), intent(in) :: length
+    integer(c_int), intent(out) :: status
+    call ELMxxGetRb1_C(elm%ptr, c_loc(values), length, status)
+  end subroutine ELMxxGetRb1
+
+  subroutine ELMxxGetUstar(elm, values, length, status)
+    type(ELMxxType), intent(in) :: elm
+    real(c_double), target, intent(inout) :: values(*)
+    integer(c_int), intent(in) :: length
+    integer(c_int), intent(out) :: status
+    call ELMxxGetUstar_C(elm%ptr, c_loc(values), length, status)
+  end subroutine ELMxxGetUstar
+
+  subroutine ELMxxGetObu(elm, values, length, status)
+    type(ELMxxType), intent(in) :: elm
+    real(c_double), target, intent(inout) :: values(*)
+    integer(c_int), intent(in) :: length
+    integer(c_int), intent(out) :: status
+    call ELMxxGetObu_C(elm%ptr, c_loc(values), length, status)
+  end subroutine ELMxxGetObu
+
+  subroutine ELMxxGetUmPatch(elm, values, length, status)
+    type(ELMxxType), intent(in) :: elm
+    real(c_double), target, intent(inout) :: values(*)
+    integer(c_int), intent(in) :: length
+    integer(c_int), intent(out) :: status
+    call ELMxxGetUmPatch_C(elm%ptr, c_loc(values), length, status)
+  end subroutine ELMxxGetUmPatch
+
+  subroutine ELMxxGetRssun(elm, values, length, status)
+    type(ELMxxType), intent(in) :: elm
+    real(c_double), target, intent(inout) :: values(*)
+    integer(c_int), intent(in) :: length
+    integer(c_int), intent(out) :: status
+    call ELMxxGetRssun_C(elm%ptr, c_loc(values), length, status)
+  end subroutine ELMxxGetRssun
+
+  subroutine ELMxxGetRssha(elm, values, length, status)
+    type(ELMxxType), intent(in) :: elm
+    real(c_double), target, intent(inout) :: values(*)
+    integer(c_int), intent(in) :: length
+    integer(c_int), intent(out) :: status
+    call ELMxxGetRssha_C(elm%ptr, c_loc(values), length, status)
+  end subroutine ELMxxGetRssha
+
+  ! ==================================================================
+  !  CanopyFluxes — Physics
+  ! ==================================================================
+
+  subroutine ELMxxComputeCanopyFluxes(elm, dtime, status)
+    type(ELMxxType), intent(in) :: elm
+    real(c_double), intent(in) :: dtime
+    integer(c_int), intent(out) :: status
+    call ELMxxComputeCanopyFluxes_C(elm%ptr, dtime, status)
+  end subroutine ELMxxComputeCanopyFluxes
+
+  ! ==================================================================
+  !  UrbanFluxes — Setters
+  ! ==================================================================
+
+  subroutine ELMxxSetUrbanForcT(elm, values, length, status)
+    type(ELMxxType), intent(in) :: elm
+    real(c_double), target, intent(in) :: values(*)
+    integer(c_int), intent(in) :: length
+    integer(c_int), intent(out) :: status
+    call ELMxxSetUrbanForcT_C(elm%ptr, c_loc(values), length, status)
+  end subroutine ELMxxSetUrbanForcT
+
+  subroutine ELMxxSetUrbanForcTh(elm, values, length, status)
+    type(ELMxxType), intent(in) :: elm
+    real(c_double), target, intent(in) :: values(*)
+    integer(c_int), intent(in) :: length
+    integer(c_int), intent(out) :: status
+    call ELMxxSetUrbanForcTh_C(elm%ptr, c_loc(values), length, status)
+  end subroutine ELMxxSetUrbanForcTh
+
+  subroutine ELMxxSetUrbanForcQ(elm, values, length, status)
+    type(ELMxxType), intent(in) :: elm
+    real(c_double), target, intent(in) :: values(*)
+    integer(c_int), intent(in) :: length
+    integer(c_int), intent(out) :: status
+    call ELMxxSetUrbanForcQ_C(elm%ptr, c_loc(values), length, status)
+  end subroutine ELMxxSetUrbanForcQ
+
+  subroutine ELMxxSetUrbanForcPbot(elm, values, length, status)
+    type(ELMxxType), intent(in) :: elm
+    real(c_double), target, intent(in) :: values(*)
+    integer(c_int), intent(in) :: length
+    integer(c_int), intent(out) :: status
+    call ELMxxSetUrbanForcPbot_C(elm%ptr, c_loc(values), length, status)
+  end subroutine ELMxxSetUrbanForcPbot
+
+  subroutine ELMxxSetUrbanForcRho(elm, values, length, status)
+    type(ELMxxType), intent(in) :: elm
+    real(c_double), target, intent(in) :: values(*)
+    integer(c_int), intent(in) :: length
+    integer(c_int), intent(out) :: status
+    call ELMxxSetUrbanForcRho_C(elm%ptr, c_loc(values), length, status)
+  end subroutine ELMxxSetUrbanForcRho
+
+  subroutine ELMxxSetUrbanForcU(elm, values, length, status)
+    type(ELMxxType), intent(in) :: elm
+    real(c_double), target, intent(in) :: values(*)
+    integer(c_int), intent(in) :: length
+    integer(c_int), intent(out) :: status
+    call ELMxxSetUrbanForcU_C(elm%ptr, c_loc(values), length, status)
+  end subroutine ELMxxSetUrbanForcU
+
+  subroutine ELMxxSetUrbanForcV(elm, values, length, status)
+    type(ELMxxType), intent(in) :: elm
+    real(c_double), target, intent(in) :: values(*)
+    integer(c_int), intent(in) :: length
+    integer(c_int), intent(out) :: status
+    call ELMxxSetUrbanForcV_C(elm%ptr, c_loc(values), length, status)
+  end subroutine ELMxxSetUrbanForcV
+
+  subroutine ELMxxSetUrbanForcHgtU(elm, values, length, status)
+    type(ELMxxType), intent(in) :: elm
+    real(c_double), target, intent(in) :: values(*)
+    integer(c_int), intent(in) :: length
+    integer(c_int), intent(out) :: status
+    call ELMxxSetUrbanForcHgtU_C(elm%ptr, c_loc(values), length, status)
+  end subroutine ELMxxSetUrbanForcHgtU
+
+  subroutine ELMxxSetUrbanForcHgtT(elm, values, length, status)
+    type(ELMxxType), intent(in) :: elm
+    real(c_double), target, intent(in) :: values(*)
+    integer(c_int), intent(in) :: length
+    integer(c_int), intent(out) :: status
+    call ELMxxSetUrbanForcHgtT_C(elm%ptr, c_loc(values), length, status)
+  end subroutine ELMxxSetUrbanForcHgtT
+
+  subroutine ELMxxSetUrbanZ0Town(elm, values, length, status)
+    type(ELMxxType), intent(in) :: elm
+    real(c_double), target, intent(in) :: values(*)
+    integer(c_int), intent(in) :: length
+    integer(c_int), intent(out) :: status
+    call ELMxxSetUrbanZ0Town_C(elm%ptr, c_loc(values), length, status)
+  end subroutine ELMxxSetUrbanZ0Town
+
+  subroutine ELMxxSetUrbanZDTown(elm, values, length, status)
+    type(ELMxxType), intent(in) :: elm
+    real(c_double), target, intent(in) :: values(*)
+    integer(c_int), intent(in) :: length
+    integer(c_int), intent(out) :: status
+    call ELMxxSetUrbanZDTown_C(elm%ptr, c_loc(values), length, status)
+  end subroutine ELMxxSetUrbanZDTown
+
+  subroutine ELMxxSetUrbanHtRoof(elm, values, length, status)
+    type(ELMxxType), intent(in) :: elm
+    real(c_double), target, intent(in) :: values(*)
+    integer(c_int), intent(in) :: length
+    integer(c_int), intent(out) :: status
+    call ELMxxSetUrbanHtRoof_C(elm%ptr, c_loc(values), length, status)
+  end subroutine ELMxxSetUrbanHtRoof
+
+  subroutine ELMxxSetUrbanWtRoof(elm, values, length, status)
+    type(ELMxxType), intent(in) :: elm
+    real(c_double), target, intent(in) :: values(*)
+    integer(c_int), intent(in) :: length
+    integer(c_int), intent(out) :: status
+    call ELMxxSetUrbanWtRoof_C(elm%ptr, c_loc(values), length, status)
+  end subroutine ELMxxSetUrbanWtRoof
+
+  subroutine ELMxxSetUrbanWindHgtCanyon(elm, values, length, status)
+    type(ELMxxType), intent(in) :: elm
+    real(c_double), target, intent(in) :: values(*)
+    integer(c_int), intent(in) :: length
+    integer(c_int), intent(out) :: status
+    call ELMxxSetUrbanWindHgtCanyon_C(elm%ptr, c_loc(values), length, status)
+  end subroutine ELMxxSetUrbanWindHgtCanyon
+
+  subroutine ELMxxSetUrbanFwetRoof(elm, values, length, status)
+    type(ELMxxType), intent(in) :: elm
+    real(c_double), target, intent(in) :: values(*)
+    integer(c_int), intent(in) :: length
+    integer(c_int), intent(out) :: status
+    call ELMxxSetUrbanFwetRoof_C(elm%ptr, c_loc(values), length, status)
+  end subroutine ELMxxSetUrbanFwetRoof
+
+  subroutine ELMxxSetUrbanFwetImproad(elm, values, length, status)
+    type(ELMxxType), intent(in) :: elm
+    real(c_double), target, intent(in) :: values(*)
+    integer(c_int), intent(in) :: length
+    integer(c_int), intent(out) :: status
+    call ELMxxSetUrbanFwetImproad_C(elm%ptr, c_loc(values), length, status)
+  end subroutine ELMxxSetUrbanFwetImproad
+
+  subroutine ELMxxSetUrbanTaf(elm, values, length, status)
+    type(ELMxxType), intent(in) :: elm
+    real(c_double), target, intent(in) :: values(*)
+    integer(c_int), intent(in) :: length
+    integer(c_int), intent(out) :: status
+    call ELMxxSetUrbanTaf_C(elm%ptr, c_loc(values), length, status)
+  end subroutine ELMxxSetUrbanTaf
+
+  subroutine ELMxxSetUrbanQaf(elm, values, length, status)
+    type(ELMxxType), intent(in) :: elm
+    real(c_double), target, intent(in) :: values(*)
+    integer(c_int), intent(in) :: length
+    integer(c_int), intent(out) :: status
+    call ELMxxSetUrbanQaf_C(elm%ptr, c_loc(values), length, status)
+  end subroutine ELMxxSetUrbanQaf
+
+  ! ==================================================================
+  !  UrbanFluxes — Getters
+  ! ==================================================================
+
+  subroutine ELMxxGetUrbanTaf(elm, values, length, status)
+    type(ELMxxType), intent(in) :: elm
+    real(c_double), target, intent(inout) :: values(*)
+    integer(c_int), intent(in) :: length
+    integer(c_int), intent(out) :: status
+    call ELMxxGetUrbanTaf_C(elm%ptr, c_loc(values), length, status)
+  end subroutine ELMxxGetUrbanTaf
+
+  subroutine ELMxxGetUrbanQaf(elm, values, length, status)
+    type(ELMxxType), intent(in) :: elm
+    real(c_double), target, intent(inout) :: values(*)
+    integer(c_int), intent(in) :: length
+    integer(c_int), intent(out) :: status
+    call ELMxxGetUrbanQaf_C(elm%ptr, c_loc(values), length, status)
+  end subroutine ELMxxGetUrbanQaf
+
+  subroutine ELMxxGetUrbanUstar(elm, values, length, status)
+    type(ELMxxType), intent(in) :: elm
+    real(c_double), target, intent(inout) :: values(*)
+    integer(c_int), intent(in) :: length
+    integer(c_int), intent(out) :: status
+    call ELMxxGetUrbanUstar_C(elm%ptr, c_loc(values), length, status)
+  end subroutine ELMxxGetUrbanUstar
+
+  subroutine ELMxxGetUrbanCgrndsRoof(elm, values, length, status)
+    type(ELMxxType), intent(in) :: elm
+    real(c_double), target, intent(inout) :: values(*)
+    integer(c_int), intent(in) :: length
+    integer(c_int), intent(out) :: status
+    call ELMxxGetUrbanCgrndsRoof_C(elm%ptr, c_loc(values), length, status)
+  end subroutine ELMxxGetUrbanCgrndsRoof
+
+  subroutine ELMxxGetUrbanCgrndlRoof(elm, values, length, status)
+    type(ELMxxType), intent(in) :: elm
+    real(c_double), target, intent(inout) :: values(*)
+    integer(c_int), intent(in) :: length
+    integer(c_int), intent(out) :: status
+    call ELMxxGetUrbanCgrndlRoof_C(elm%ptr, c_loc(values), length, status)
+  end subroutine ELMxxGetUrbanCgrndlRoof
+
+  subroutine ELMxxGetUrbanCgrndsSunWall(elm, values, length, status)
+    type(ELMxxType), intent(in) :: elm
+    real(c_double), target, intent(inout) :: values(*)
+    integer(c_int), intent(in) :: length
+    integer(c_int), intent(out) :: status
+    call ELMxxGetUrbanCgrndsSunWall_C(elm%ptr, c_loc(values), length, status)
+  end subroutine ELMxxGetUrbanCgrndsSunWall
+
+  subroutine ELMxxGetUrbanCgrndsShadeWall(elm, values, length, status)
+    type(ELMxxType), intent(in) :: elm
+    real(c_double), target, intent(inout) :: values(*)
+    integer(c_int), intent(in) :: length
+    integer(c_int), intent(out) :: status
+    call ELMxxGetUrbanCgrndsShadeWall_C(elm%ptr, c_loc(values), length, status)
+  end subroutine ELMxxGetUrbanCgrndsShadeWall
+
+  subroutine ELMxxGetUrbanCgrndsImpRoad(elm, values, length, status)
+    type(ELMxxType), intent(in) :: elm
+    real(c_double), target, intent(inout) :: values(*)
+    integer(c_int), intent(in) :: length
+    integer(c_int), intent(out) :: status
+    call ELMxxGetUrbanCgrndsImpRoad_C(elm%ptr, c_loc(values), length, status)
+  end subroutine ELMxxGetUrbanCgrndsImpRoad
+
+  subroutine ELMxxGetUrbanCgrndsPerRoad(elm, values, length, status)
+    type(ELMxxType), intent(in) :: elm
+    real(c_double), target, intent(inout) :: values(*)
+    integer(c_int), intent(in) :: length
+    integer(c_int), intent(out) :: status
+    call ELMxxGetUrbanCgrndsPerRoad_C(elm%ptr, c_loc(values), length, status)
+  end subroutine ELMxxGetUrbanCgrndsPerRoad
+
+  subroutine ELMxxGetUrbanEflxShGrndRoof(elm, values, length, status)
+    type(ELMxxType), intent(in) :: elm
+    real(c_double), target, intent(inout) :: values(*)
+    integer(c_int), intent(in) :: length
+    integer(c_int), intent(out) :: status
+    call ELMxxGetUrbanEflxShGrndRoof_C(elm%ptr, c_loc(values), length, status)
+  end subroutine ELMxxGetUrbanEflxShGrndRoof
+
+  subroutine ELMxxGetUrbanEflxShGrndSunWall(elm, values, length, status)
+    type(ELMxxType), intent(in) :: elm
+    real(c_double), target, intent(inout) :: values(*)
+    integer(c_int), intent(in) :: length
+    integer(c_int), intent(out) :: status
+    call ELMxxGetUrbanEflxShGrndSunWall_C(elm%ptr, c_loc(values), length, status)
+  end subroutine ELMxxGetUrbanEflxShGrndSunWall
+
+  subroutine ELMxxGetUrbanEflxShGrndShadeWall(elm, values, length, status)
+    type(ELMxxType), intent(in) :: elm
+    real(c_double), target, intent(inout) :: values(*)
+    integer(c_int), intent(in) :: length
+    integer(c_int), intent(out) :: status
+    call ELMxxGetUrbanEflxShGrndShadeWall_C(elm%ptr, c_loc(values), length, status)
+  end subroutine ELMxxGetUrbanEflxShGrndShadeWall
+
+  subroutine ELMxxGetUrbanEflxShGrndImpRoad(elm, values, length, status)
+    type(ELMxxType), intent(in) :: elm
+    real(c_double), target, intent(inout) :: values(*)
+    integer(c_int), intent(in) :: length
+    integer(c_int), intent(out) :: status
+    call ELMxxGetUrbanEflxShGrndImpRoad_C(elm%ptr, c_loc(values), length, status)
+  end subroutine ELMxxGetUrbanEflxShGrndImpRoad
+
+  subroutine ELMxxGetUrbanEflxShGrndPerRoad(elm, values, length, status)
+    type(ELMxxType), intent(in) :: elm
+    real(c_double), target, intent(inout) :: values(*)
+    integer(c_int), intent(in) :: length
+    integer(c_int), intent(out) :: status
+    call ELMxxGetUrbanEflxShGrndPerRoad_C(elm%ptr, c_loc(values), length, status)
+  end subroutine ELMxxGetUrbanEflxShGrndPerRoad
+
+  subroutine ELMxxGetUrbanQflxEvapSoilRoof(elm, values, length, status)
+    type(ELMxxType), intent(in) :: elm
+    real(c_double), target, intent(inout) :: values(*)
+    integer(c_int), intent(in) :: length
+    integer(c_int), intent(out) :: status
+    call ELMxxGetUrbanQflxEvapSoilRoof_C(elm%ptr, c_loc(values), length, status)
+  end subroutine ELMxxGetUrbanQflxEvapSoilRoof
+
+  subroutine ELMxxGetUrbanQflxEvapSoilPerRoad(elm, values, length, status)
+    type(ELMxxType), intent(in) :: elm
+    real(c_double), target, intent(inout) :: values(*)
+    integer(c_int), intent(in) :: length
+    integer(c_int), intent(out) :: status
+    call ELMxxGetUrbanQflxEvapSoilPerRoad_C(elm%ptr, c_loc(values), length, status)
+  end subroutine ELMxxGetUrbanQflxEvapSoilPerRoad
+
+  subroutine ELMxxGetUrbanQflxTranEvapPerRoad(elm, values, length, status)
+    type(ELMxxType), intent(in) :: elm
+    real(c_double), target, intent(inout) :: values(*)
+    integer(c_int), intent(in) :: length
+    integer(c_int), intent(out) :: status
+    call ELMxxGetUrbanQflxTranEvapPerRoad_C(elm%ptr, c_loc(values), length, status)
+  end subroutine ELMxxGetUrbanQflxTranEvapPerRoad
+
+  ! ==================================================================
+  !  UrbanFluxes — Physics
+  ! ==================================================================
+
+  subroutine ELMxxComputeUrbanFluxes(elm, status)
+    type(ELMxxType), intent(in) :: elm
+    integer(c_int), intent(out) :: status
+    call ELMxxComputeUrbanFluxes_C(elm%ptr, status)
+  end subroutine ELMxxComputeUrbanFluxes
+
+  ! ==================================================================
+  !  SurfaceRadiation — Additional Getters
+  ! ==================================================================
+
+  subroutine ELMxxGetFsaR(elm, values, length, status)
+    type(ELMxxType), intent(in) :: elm
+    real(c_double), target, intent(inout) :: values(*)
+    integer(c_int), intent(in) :: length
+    integer(c_int), intent(out) :: status
+    call ELMxxGetFsaR_C(elm%ptr, c_loc(values), length, status)
+  end subroutine ELMxxGetFsaR
+
+  subroutine ELMxxGetFsun(elm, values, length, status)
+    type(ELMxxType), intent(in) :: elm
+    real(c_double), target, intent(inout) :: values(*)
+    integer(c_int), intent(in) :: length
+    integer(c_int), intent(out) :: status
+    call ELMxxGetFsun_C(elm%ptr, c_loc(values), length, status)
+  end subroutine ELMxxGetFsun
+
+  subroutine ELMxxGetSabgSoil(elm, values, length, status)
+    type(ELMxxType), intent(in) :: elm
+    real(c_double), target, intent(inout) :: values(*)
+    integer(c_int), intent(in) :: length
+    integer(c_int), intent(out) :: status
+    call ELMxxGetSabgSoil_C(elm%ptr, c_loc(values), length, status)
+  end subroutine ELMxxGetSabgSoil
+
+  subroutine ELMxxGetSabgSnow(elm, values, length, status)
+    type(ELMxxType), intent(in) :: elm
+    real(c_double), target, intent(inout) :: values(*)
+    integer(c_int), intent(in) :: length
+    integer(c_int), intent(out) :: status
+    call ELMxxGetSabgSnow_C(elm%ptr, c_loc(values), length, status)
+  end subroutine ELMxxGetSabgSnow
+
+  subroutine ELMxxGetSabgPen(elm, values, length, status)
+    type(ELMxxType), intent(in) :: elm
+    real(c_double), target, intent(inout) :: values(*)
+    integer(c_int), intent(in) :: length
+    integer(c_int), intent(out) :: status
+    call ELMxxGetSabgPen_C(elm%ptr, c_loc(values), length, status)
+  end subroutine ELMxxGetSabgPen
+
+  subroutine ELMxxGetSabgLyr(elm, values, sz, status)
+    type(ELMxxType), intent(in) :: elm
+    real(c_double), target, intent(inout) :: values(*)
+    integer(c_int), intent(in) :: sz(2)
+    integer(c_int), intent(out) :: status
+    call ELMxxGetSabgLyr_C(elm%ptr, c_loc(values), sz, status)
+  end subroutine ELMxxGetSabgLyr
+
+  subroutine ELMxxGetFsrVisD(elm, values, length, status)
+    type(ELMxxType), intent(in) :: elm
+    real(c_double), target, intent(inout) :: values(*)
+    integer(c_int), intent(in) :: length
+    integer(c_int), intent(out) :: status
+    call ELMxxGetFsrVisD_C(elm%ptr, c_loc(values), length, status)
+  end subroutine ELMxxGetFsrVisD
+
+  subroutine ELMxxGetFsrVisI(elm, values, length, status)
+    type(ELMxxType), intent(in) :: elm
+    real(c_double), target, intent(inout) :: values(*)
+    integer(c_int), intent(in) :: length
+    integer(c_int), intent(out) :: status
+    call ELMxxGetFsrVisI_C(elm%ptr, c_loc(values), length, status)
+  end subroutine ELMxxGetFsrVisI
+
+  subroutine ELMxxGetFsrNirD(elm, values, length, status)
+    type(ELMxxType), intent(in) :: elm
+    real(c_double), target, intent(inout) :: values(*)
+    integer(c_int), intent(in) :: length
+    integer(c_int), intent(out) :: status
+    call ELMxxGetFsrNirD_C(elm%ptr, c_loc(values), length, status)
+  end subroutine ELMxxGetFsrNirD
+
+  subroutine ELMxxGetFsrNirI(elm, values, length, status)
+    type(ELMxxType), intent(in) :: elm
+    real(c_double), target, intent(inout) :: values(*)
+    integer(c_int), intent(in) :: length
+    integer(c_int), intent(out) :: status
+    call ELMxxGetFsrNirI_C(elm%ptr, c_loc(values), length, status)
+  end subroutine ELMxxGetFsrNirI
+
+  subroutine ELMxxGetFsdsVisD(elm, values, length, status)
+    type(ELMxxType), intent(in) :: elm
+    real(c_double), target, intent(inout) :: values(*)
+    integer(c_int), intent(in) :: length
+    integer(c_int), intent(out) :: status
+    call ELMxxGetFsdsVisD_C(elm%ptr, c_loc(values), length, status)
+  end subroutine ELMxxGetFsdsVisD
+
+  subroutine ELMxxGetFsdsVisI(elm, values, length, status)
+    type(ELMxxType), intent(in) :: elm
+    real(c_double), target, intent(inout) :: values(*)
+    integer(c_int), intent(in) :: length
+    integer(c_int), intent(out) :: status
+    call ELMxxGetFsdsVisI_C(elm%ptr, c_loc(values), length, status)
+  end subroutine ELMxxGetFsdsVisI
+
+  subroutine ELMxxGetFsdsNirD(elm, values, length, status)
+    type(ELMxxType), intent(in) :: elm
+    real(c_double), target, intent(inout) :: values(*)
+    integer(c_int), intent(in) :: length
+    integer(c_int), intent(out) :: status
+    call ELMxxGetFsdsNirD_C(elm%ptr, c_loc(values), length, status)
+  end subroutine ELMxxGetFsdsNirD
+
+  subroutine ELMxxGetFsdsNirI(elm, values, length, status)
+    type(ELMxxType), intent(in) :: elm
+    real(c_double), target, intent(inout) :: values(*)
+    integer(c_int), intent(in) :: length
+    integer(c_int), intent(out) :: status
+    call ELMxxGetFsdsNirI_C(elm%ptr, c_loc(values), length, status)
+  end subroutine ELMxxGetFsdsNirI
+
+  subroutine ELMxxGetSubSurfAbsSW(elm, values, length, status)
+    type(ELMxxType), intent(in) :: elm
+    real(c_double), target, intent(inout) :: values(*)
+    integer(c_int), intent(in) :: length
+    integer(c_int), intent(out) :: status
+    call ELMxxGetSubSurfAbsSW_C(elm%ptr, c_loc(values), length, status)
+  end subroutine ELMxxGetSubSurfAbsSW
 
 end module elmxx_mod
