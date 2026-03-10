@@ -2320,16 +2320,59 @@ all `soilflx_out:*` fields against reference. Key considerations:
 ### Phase 4: Fortran Coupling into E3SM/ELM
 
 The `elmxx_mod.F90` interface and Fortran driver already exist from Phase 0.
-This phase focuses on wiring ELMxx into the ELM Fortran source tree:
+This phase focuses on bringing the Fortran API to full parity with C++ and
+wiring ELMxx into the ELM Fortran source tree.
 
-- `ELMxxInstanceMod.F90`: shared `ELMxxType` handle in ELM (analogous to
-  URBANxx's `UrbanxxInstanceMod.F90`)
-- Per-physics wrapper modules (e.g., `ELMxxSurfaceRadiationMod.F90`): extract
-  ELM data into contiguous buffers → call setter via `c_loc()` → compute →
-  getter → comparison check at `tol = 1e-10`
-- `build_for_e3sm.sh` installs `libelmxx.a` + `libelmxx_fortran.a` + headers +
-  `.mod` files into `for_e3sm/`
-- Machine cmake macros reference installed path
+#### Phase 4 Gap Analysis (as of 2026-03-10)
+
+**Current state:**
+- C API (`ELMxx.h`): **314 functions** — 8 Compute + 152 Set + 147 Get + lifecycle/utils
+- Fortran bindings (`elmxx_mod.F90`): **196 wrappers** (63% of C API)
+- Fortran driver (`driver_f.F90`): exercises SurfaceRadiation only
+- C++ driver (`driver.cpp`): validates 6 physics modules against binary
+
+**118 C API functions are missing from the Fortran module:**
+
+| Group | Missing | Details |
+|-------|---------|---------|
+| CanopyTemp→BareGround bridge setters | 17 | `SetThv`, `SetZii`, `SetEmg`, `SetHtvp`, `SetZ0mg/hg/qg`, `SetQg/Snow/Soil/H2osfc`, `SetDqgdT`, `SetSoilbeta`, `SetThm`, `SetForcHgtU/T/QPatch`, `SetFracH2osfc` |
+| BareGroundFluxes | 22 | 1 Compute + 4 Set (`ForcUCol`, `ForcVCol`, `ForcRhoCol`, `UgustCol`) + 17 Get (Ram1, Taux/y, EflxSh*, QflxEv*, Dlrad, Ulrad, TRef2m*, QRef2m, RhRef2m*) |
+| CanopyFluxes | 20 | 1 Compute (with dtime) + 12 Set (`Laisun/sha`, `Fwet/Fdry`, `Sabv`, `Emv`, `TVeg`, `Btran`, `Dleaf`, `RssunIter` [2D], `RsshaIter` [2D], `ForcLwradCol`) + 7 Get (`TVeg`, `Btran`, `Rb1`, `Ustar`, `Obu`, `UmPatch`, `Rssun`, `Rssha`) |
+| UrbanFluxes | 36 | 1 Compute + 19 Set + 16 Get |
+| SurfaceRadiation getters | 15 | `FsaR`, `Fsun`, `SabgSoil/Snow/Pen`, `SabgLyr` [2D], `FsrVisD/I`, `FsrNirD/I`, `FsdsVisD/I`, `FsdsNirD/I`, `SubSurfAbsSW` |
+| Kokkos utilities | 5 | Already in separate `ELMxxKokkos.F90` — not counted as gap |
+
+**8 physics kernels have C++ implementations but NO C API:**
+SoilTemperature, SoilFluxes, SurfRunInfil, RootWaterUpdate,
+HydrologyDrainage, LakeFluxes, LakeTemperature, LakeHydrology
+
+#### Phase 4 Implementation Plan
+
+**Tier 1 — Fortran wrappers for existing C API (~113 functions, mechanical):**
+1. Add `elmxx_mod.F90` wrappers for BareGroundFluxes (bridge setters + compute + direct setters + getters)
+2. Add `elmxx_mod.F90` wrappers for CanopyFluxes (setters + compute + getters)
+3. Add `elmxx_mod.F90` wrappers for UrbanFluxes (setters + compute + getters)
+4. Add missing SurfaceRadiation getter wrappers
+5. Update Fortran driver (`driver_f.F90`) to exercise Steps 1-7
+
+**Tier 2 — C API for Steps 9-12 + Lake:**
+6. Design and implement C API (Set/Compute/Get) for SoilTemperature
+7. Design and implement C API for SoilFluxes
+8. Design and implement C API for SurfRunInfil + RootWaterUpdate
+9. Design and implement C API for HydrologyDrainage
+10. Design and implement C API for Lake (Fluxes, Temperature, Hydrology)
+11. Add Fortran bindings for all new C API functions
+12. Update Fortran driver to exercise full Steps 1-12
+
+**Tier 3 — E3SM integration:**
+13. `ELMxxInstanceMod.F90`: shared `ELMxxType` handle in ELM (analogous to
+    URBANxx's `UrbanxxInstanceMod.F90`)
+14. Per-physics wrapper modules (e.g., `ELMxxSurfaceRadiationMod.F90`): extract
+    ELM data into contiguous buffers → call setter via `c_loc()` → compute →
+    getter → comparison check at `tol = 1e-10`
+15. `build_for_e3sm.sh` installs `libelmxx.a` + `libelmxx_fortran.a` + headers +
+    `.mod` files into `for_e3sm/`
+16. Machine cmake macros reference installed path
 
 ### Phase 5: Full Driver & Production
 
