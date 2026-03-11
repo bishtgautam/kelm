@@ -441,11 +441,11 @@ The production driver becomes ~100 lines (from 3,524). The time-stepping logic i
 
 ## Recommended Execution Order
 
-1. **Item 3** — Consolidate DiagnosticReader first; everything else depends on a single reader.
-2. **Item 2** — Shared topology; unblocks items 1, 4, 6, 11.
-3. **Item 11** — Split driver into validation harness + clean production driver. Move current `driver.cpp` to `tests/validation/integration_driver.cpp`; create new minimal `driver/driver.cpp` with only forcing setters + compute calls.
-4. **Item 1** — `PhaseRunner` for the relocated validation driver (biggest single win on test code).
-5. **Item 4** — UrbanValidationFixture dedup (small, self-contained).
+1. ~~**Item 3** — Consolidate DiagnosticReader first; everything else depends on a single reader.~~ ✅
+2. ~~**Item 2** — Shared topology; unblocks items 1, 4, 6, 11.~~ ✅
+3. ~~**Item 11** — Split driver into validation harness + clean production driver. Move current `driver.cpp` to `tests/validation/integration_driver.cpp`; create new minimal `driver/driver.cpp` with only forcing setters + compute calls.~~ ✅
+4. ~~**Item 1** — `PhaseRunner` for the relocated validation driver (biggest single win on test code).~~ ✅
+5. ~~**Item 4** — UrbanValidationFixture dedup (small, self-contained).~~ ✅
 6. **Item 5** — Data-header macros (mechanical, low risk).
 7. **Item 6** — Table-driven validation tests (largest total savings but touches many files; do after topology/reader are stable).
 8. **Items 7–10** — Low-hanging fruit, do opportunistically.
