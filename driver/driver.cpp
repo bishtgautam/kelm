@@ -9,7 +9,7 @@
 /// Phase 1: Natural-column SurfaceRadiation validation.
 /// Phase 2: Urban-landunit UrbanRadiation validation.
 
-#include "DiagnosticReader.h"
+#include "private/DiagnosticReader.h"
 #include <ELMxx.h>
 #include <ELMxxMacros.h>
 #include <Kokkos_Core.hpp>
@@ -57,17 +57,39 @@ static void extractInt1D(const std::vector<int> &src,
 }
 
 /// Extract 2-D real subset (column-major / LayoutLeft):
-///   Source: column-major (fullDim1, dim2) — element (i,j) at j*fullDim1+i
-///   Output: column-major (n, dim2)        — element (i,j) at j*n+i
-///   where n = fullIdx.size() and fullDim1 = source first dimension.
+///   Source: row-major (fullDim1, dim2) — element (i,j) at i*dim2+j
+///   Output: column-major (n, dim2)    — element (i,j) at j*n+i
+///   where n = fullIdx.size().
 static void extract2D(const std::vector<double> &src,
-                      const std::vector<int> &fullIdx, int fullDim1, int dim2,
+                      const std::vector<int> &fullIdx, int /*fullDim1*/, int dim2,
                       std::vector<double> &out) {
   const int n = static_cast<int>(fullIdx.size());
   out.resize(n * dim2);
   for (int j = 0; j < dim2; ++j)
     for (int i = 0; i < n; ++i)
-      out[j * n + i] = src[j * fullDim1 + fullIdx[i]];
+      out[j * n + i] = src[fullIdx[i] * dim2 + j];
+}
+
+/// Convert a row-major (n1 × n2) array to column-major (LayoutLeft).
+static std::vector<double> toColMajor(const std::vector<double> &rm,
+                                      int n1, int n2) {
+  std::vector<double> cm(n1 * n2);
+  for (int i = 0; i < n1; ++i)
+    for (int j = 0; j < n2; ++j)
+      cm[j * n1 + i] = rm[i * n2 + j];
+  return cm;
+}
+
+/// Extract a soil-only subarray from row-major 2D data, skipping the first
+/// `nskip` columns (e.g., snow layers), and return in column-major order.
+static std::vector<double> extractSoilColMajor(const std::vector<double> &rm,
+                                               int n1, int n2_full,
+                                               int nskip, int n2_out) {
+  std::vector<double> cm(n1 * n2_out);
+  for (int i = 0; i < n1; ++i)
+    for (int j = 0; j < n2_out; ++j)
+      cm[j * n1 + i] = rm[i * n2_full + nskip + j];
+  return cm;
 }
 
 /// Relative-error comparison (with absolute fallback for values near zero).
@@ -112,12 +134,12 @@ int main(int argc, char **argv) {
   if (mpi_rank == 0)
     std::cout << "Reading binary: " << binPath << std::endl;
 
-  ELMXX::DiagnosticReader reader(binPath);
-  const int numTimesteps = reader.numTimesteps();
+  elmxx::DiagnosticReader reader(binPath);
+  const int numTimesteps = reader.num_timesteps();
   auto allTimesteps = reader.timesteps();
 
   if (mpi_rank == 0)
-    std::cout << "  Records : " << reader.numRecords()
+    std::cout << "  Records : " << reader.num_records()
               << "  Timesteps: " << numTimesteps << std::endl;
 
   // ── Discover natural-column / non-urban-patch topology ─────────────
@@ -130,26 +152,26 @@ int main(int argc, char **argv) {
   // Natural columns = unique columns referenced by filter_nourbanp patches.
   // We build dense 0-based remapping tables.
 
-  auto inp0 = reader.getInputs(allTimesteps[0], "surfrad");
+  auto inp0 = reader.get_inputs("surfrad", allTimesteps[0]);
 
   // filter_nourbanp: 1-based Fortran indices of active non-urban patches
   const auto *filterRec = inp0.at("filter_nourbanp");
-  const int numNaturalPatches = filterRec->dim1;
+  const int numNaturalPatches = filterRec->n1;
   // Convert to 0-based
   std::vector<int> natPatchFullIdx(numNaturalPatches);
   for (int i = 0; i < numNaturalPatches; ++i)
-    natPatchFullIdx[i] = filterRec->int1d[i] - 1; // 1-based → 0-based
+    natPatchFullIdx[i] = filterRec->idata[i] - 1; // 1-based → 0-based
 
   // patch_column: 1-based full-grid mapping (nPatches_total,)
   const auto *pcRec = inp0.at("patch_column");
-  const int nPatchesFull = pcRec->dim1;
+  const int nPatchesFull = pcRec->n1;
 
   // Determine unique natural columns (0-based) referenced by natural patches
   std::vector<int> natColFullIdx;
   {
     std::vector<int> colSet;
     for (int i = 0; i < numNaturalPatches; ++i) {
-      int fullCol0 = pcRec->int1d[natPatchFullIdx[i]] - 1; // 1-based → 0-based
+      int fullCol0 = pcRec->idata[natPatchFullIdx[i]] - 1; // 1-based → 0-based
       colSet.push_back(fullCol0);
     }
     std::sort(colSet.begin(), colSet.end());
@@ -159,7 +181,7 @@ int main(int argc, char **argv) {
   const int numNaturalColumns = static_cast<int>(natColFullIdx.size());
 
   // Build reverse map: full 0-based column index → dense natural column index
-  std::vector<int> fullColToNat(pcRec->dim1, -1); // -1 = not natural
+  std::vector<int> fullColToNat(pcRec->n1, -1); // -1 = not natural
   // Use maximum of nPatchesFull and total columns
   {
     int maxFullCol = 0;
@@ -173,7 +195,7 @@ int main(int argc, char **argv) {
   // Build natural patch→column mapping (0-based → 0-based, dense)
   std::vector<int> natPatchColumn(numNaturalPatches);
   for (int i = 0; i < numNaturalPatches; ++i) {
-    int fullCol0 = pcRec->int1d[natPatchFullIdx[i]] - 1;
+    int fullCol0 = pcRec->idata[natPatchFullIdx[i]] - 1;
     natPatchColumn[i] = fullColToNat[fullCol0];
   }
 
@@ -203,13 +225,13 @@ int main(int argc, char **argv) {
   // shadewall (73), improad (74), perroad (75).  Each surface has one
   // column and one patch (1:1 mapping in urban).
 
-  auto urbanInp0 = reader.getInputs(allTimesteps[0], "urbanrad");
+  auto urbanInp0 = reader.get_inputs("urbanrad", allTimesteps[0]);
 
   const auto *filterUrbanLRec = urbanInp0.at("filter_urbanl");
-  const int numUrbanLandunits = filterUrbanLRec->dim1;
+  const int numUrbanLandunits = filterUrbanLRec->n1;
   std::vector<int> urbanLunFullIdx(numUrbanLandunits);
   for (int i = 0; i < numUrbanLandunits; ++i)
-    urbanLunFullIdx[i] = filterUrbanLRec->int1d[i] - 1; // 1-based → 0-based
+    urbanLunFullIdx[i] = filterUrbanLRec->idata[i] - 1; // 1-based → 0-based
 
   // Column types and landunit→column bounds
   const auto *ctypeRec   = urbanInp0.at("ctype");
@@ -218,13 +240,13 @@ int main(int argc, char **argv) {
 
   // Patch→column mapping (for building column→patch reverse lookup)
   const auto *pc2Rec          = urbanInp0.at("patch_column");
-  const int   nPatchesFullAll = pc2Rec->dim1;
-  const int   nColsFullAll    = ctypeRec->dim1;
+  const int   nPatchesFullAll = pc2Rec->n1;
+  const int   nColsFullAll    = ctypeRec->n1;
 
   // Build column→patch reverse map (1:1 for urban)
   std::vector<int> colToPatch(nColsFullAll, -1);
   for (int p = 0; p < nPatchesFullAll; ++p) {
-    int c0 = pc2Rec->int1d[p] - 1;
+    int c0 = pc2Rec->idata[p] - 1;
     if (c0 >= 0 && c0 < nColsFullAll)
       colToPatch[c0] = p; // 0-based patch index
   }
@@ -249,10 +271,10 @@ int main(int argc, char **argv) {
 
   for (int l = 0; l < numUrbanLandunits; ++l) {
     int fullLun  = urbanLunFullIdx[l];
-    int firstCol = lunColIRec->int1d[fullLun] - 1; // 0-based
-    int lastCol  = lunColFRec->int1d[fullLun] - 1;
+    int firstCol = lunColIRec->idata[fullLun] - 1; // 0-based
+    int lastCol  = lunColFRec->idata[fullLun] - 1;
     for (int c = firstCol; c <= lastCol; ++c) {
-      int ct = ctypeRec->int1d[c];
+      int ct = ctypeRec->idata[c];
       int s  = -1;
       switch (ct) {
         case CTYPE_ROOF:      s = SURF_ROOF;      break;
@@ -303,8 +325,8 @@ int main(int argc, char **argv) {
   int firstFailTimestep = -1;
 
   for (int ts : allTimesteps) {
-    auto inputs  = reader.getInputs(ts, "surfrad");
-    auto outputs = reader.getOutputs(ts, "surfrad");
+    auto inputs  = reader.get_inputs("surfrad", ts);
+    auto outputs = reader.get_outputs("surfrad", ts);
 
     if (inputs.empty() || outputs.empty())
       continue; // skip timesteps without surfrad data
@@ -318,21 +340,21 @@ int main(int argc, char **argv) {
     auto setCol1D_double = [&](const char *varname, auto setFn) {
       auto it = inputs.find(varname);
       if (it == inputs.end()) return;
-      extract1D(it->second->real1d, natColFullIdx, buf1d);
+      extract1D(it->second->data1d, natColFullIdx, buf1d);
       ELMxxCall(setFn(elm, buf1d.data(), numNaturalColumns, &ierr), &ierr);
     };
 
     auto setCol1D_int = [&](const char *varname, auto setFn) {
       auto it = inputs.find(varname);
       if (it == inputs.end()) return;
-      extractInt1D(it->second->int1d, natColFullIdx, bufi1d);
+      extractInt1D(it->second->idata, natColFullIdx, bufi1d);
       ELMxxCall(setFn(elm, bufi1d.data(), numNaturalColumns, &ierr), &ierr);
     };
 
     auto setCol2D = [&](const char *varname, int dim2, auto setFn) {
       auto it = inputs.find(varname);
       if (it == inputs.end()) return;
-      extract2D(it->second->real2d, natColFullIdx, it->second->dim1, dim2,
+      extract2D(it->second->data2d, natColFullIdx, it->second->n1, dim2,
                 buf2d);
       int sz[2] = {numNaturalColumns, dim2};
       ELMxxCall(setFn(elm, buf2d.data(), sz, &ierr), &ierr);
@@ -341,14 +363,14 @@ int main(int argc, char **argv) {
     auto setPatch1D = [&](const char *varname, auto setFn) {
       auto it = inputs.find(varname);
       if (it == inputs.end()) return;
-      extract1D(it->second->real1d, natPatchFullIdx, buf1d);
+      extract1D(it->second->data1d, natPatchFullIdx, buf1d);
       ELMxxCall(setFn(elm, buf1d.data(), numNaturalPatches, &ierr), &ierr);
     };
 
     auto setPatch2D = [&](const char *varname, int dim2, auto setFn) {
       auto it = inputs.find(varname);
       if (it == inputs.end()) return;
-      extract2D(it->second->real2d, natPatchFullIdx, it->second->dim1, dim2,
+      extract2D(it->second->data2d, natPatchFullIdx, it->second->n1, dim2,
                 buf2d);
       int sz[2] = {numNaturalPatches, dim2};
       ELMxxCall(setFn(elm, buf2d.data(), sz, &ierr), &ierr);
@@ -396,7 +418,7 @@ int main(int argc, char **argv) {
       auto it = outputs.find(varname);
       if (it == outputs.end()) return;
       std::vector<double> expected;
-      extract1D(it->second->real1d, natPatchFullIdx, expected);
+      extract1D(it->second->data1d, natPatchFullIdx, expected);
       std::vector<double> computed(numNaturalPatches);
       ELMxxCall(getFn(elm, computed.data(), numNaturalPatches, &ierr), &ierr);
       for (int i = 0; i < numNaturalPatches; ++i) {
@@ -420,7 +442,7 @@ int main(int argc, char **argv) {
       auto it = outputs.find(varname);
       if (it == outputs.end()) return;
       std::vector<double> expected;
-      extract2D(it->second->real2d, natPatchFullIdx, it->second->dim1, dim2,
+      extract2D(it->second->data2d, natPatchFullIdx, it->second->n1, dim2,
                 expected);
       std::vector<double> computed(numNaturalPatches * dim2);
       int sz[2] = {numNaturalPatches, dim2};
@@ -445,7 +467,7 @@ int main(int argc, char **argv) {
       auto it = outputs.find(varname);
       if (it == outputs.end()) return;
       std::vector<double> expected;
-      extract1D(it->second->real1d, natColFullIdx, expected);
+      extract1D(it->second->data1d, natColFullIdx, expected);
       std::vector<double> computed(numNaturalColumns);
       ELMxxCall(getFn(elm, computed.data(), numNaturalColumns, &ierr), &ierr);
       for (int i = 0; i < numNaturalColumns; ++i) {
@@ -535,8 +557,8 @@ int main(int argc, char **argv) {
   int urbanFirstFail = -1;
 
   for (int ts : allTimesteps) {
-    auto uinp = reader.getInputs(ts, "urbanrad");
-    auto uout = reader.getOutputs(ts, "urbanrad");
+    auto uinp = reader.get_inputs("urbanrad", ts);
+    auto uout = reader.get_outputs("urbanrad", ts);
     if (uinp.empty() || uout.empty())
       continue;
 
@@ -548,7 +570,7 @@ int main(int argc, char **argv) {
     auto setLun1D = [&](const char *var, auto setFn) {
       auto it = uinp.find(var);
       if (it == uinp.end()) return;
-      extract1D(it->second->real1d, urbanLunFullIdx, ubuf1d);
+      extract1D(it->second->data1d, urbanLunFullIdx, ubuf1d);
       ELMxxCall(setFn(elm, ubuf1d.data(), numUrbanLandunits, &ierr), &ierr);
     };
 
@@ -556,7 +578,7 @@ int main(int argc, char **argv) {
     auto setLun2D = [&](const char *var, int dim2, auto setFn) {
       auto it = uinp.find(var);
       if (it == uinp.end()) return;
-      extract2D(it->second->real2d, urbanLunFullIdx, it->second->dim1,
+      extract2D(it->second->data2d, urbanLunFullIdx, it->second->n1,
                 dim2, ubuf2d);
       int sz[2] = {numUrbanLandunits, dim2};
       ELMxxCall(setFn(elm, ubuf2d.data(), sz, &ierr), &ierr);
@@ -568,7 +590,7 @@ int main(int argc, char **argv) {
       if (it == uinp.end()) return;
       ubuf1d.resize(numUrbanLandunits);
       for (int l = 0; l < numUrbanLandunits; ++l)
-        ubuf1d[l] = it->second->real1d[
+        ubuf1d[l] = it->second->data1d[
             urbanColBySurf[l * NUM_URBAN_SURF + surfIdx]];
       ELMxxCall(setFn(elm, ubuf1d.data(), numUrbanLandunits, &ierr), &ierr);
     };
@@ -577,7 +599,7 @@ int main(int argc, char **argv) {
     auto setPatchToLun1D = [&](const char *var, auto setFn) {
       auto it = uinp.find(var);
       if (it == uinp.end()) return;
-      extract1D(it->second->real1d, lunRepPatch, ubuf1d);
+      extract1D(it->second->data1d, lunRepPatch, ubuf1d);
       ELMxxCall(setFn(elm, ubuf1d.data(), numUrbanLandunits, &ierr), &ierr);
     };
 
@@ -585,7 +607,7 @@ int main(int argc, char **argv) {
     auto setPatchToLun2D = [&](const char *var, int dim2, auto setFn) {
       auto it = uinp.find(var);
       if (it == uinp.end()) return;
-      extract2D(it->second->real2d, lunRepPatch, it->second->dim1,
+      extract2D(it->second->data2d, lunRepPatch, it->second->n1,
                 dim2, ubuf2d);
       int sz[2] = {numUrbanLandunits, dim2};
       ELMxxCall(setFn(elm, ubuf2d.data(), sz, &ierr), &ierr);
@@ -657,7 +679,7 @@ int main(int argc, char **argv) {
       ELMxxCall(getFn(elm, computed.data(), numUrbanLandunits, &ierr), &ierr);
       for (int l = 0; l < numUrbanLandunits; ++l) {
         int fp = urbanPatchBySurf[l * NUM_URBAN_SURF + surfIdx];
-        double expected = it->second->real1d[fp];
+        double expected = it->second->data1d[fp];
         if (std::fabs(expected) >= SPVAL_THRESHOLD) continue;
         if (!relClose(computed[l], expected, urbanRtol)) {
           timestepOK = false;
@@ -802,8 +824,8 @@ int main(int argc, char **argv) {
   const double dtime = 1800.0;
 
   for (int ts : allTimesteps) {
-    auto chinp = reader.getInputs(ts, "canhydro");
-    auto chout = reader.getOutputs(ts, "canhydro");
+    auto chinp = reader.get_inputs("canhydro", ts);
+    auto chout = reader.get_outputs("canhydro", ts);
     if (chinp.empty() || chout.empty())
       continue;
 
@@ -815,7 +837,7 @@ int main(int argc, char **argv) {
     auto chSetCol1D = [&](const char *var, auto setFn) {
       auto it = chinp.find(var);
       if (it == chinp.end()) return;
-      extract1D(it->second->real1d, natColFullIdx, chbuf1d);
+      extract1D(it->second->data1d, natColFullIdx, chbuf1d);
       ELMxxCall(setFn(elm, chbuf1d.data(), numNaturalColumns, &ierr), &ierr);
     };
 
@@ -823,7 +845,7 @@ int main(int argc, char **argv) {
     auto chSetCol1DI = [&](const char *var, auto setFn) {
       auto it = chinp.find(var);
       if (it == chinp.end()) return;
-      extractInt1D(it->second->int1d, natColFullIdx, chbufi1d);
+      extractInt1D(it->second->idata, natColFullIdx, chbufi1d);
       ELMxxCall(setFn(elm, chbufi1d.data(), numNaturalColumns, &ierr), &ierr);
     };
 
@@ -831,7 +853,7 @@ int main(int argc, char **argv) {
     auto chSetPatch1D = [&](const char *var, auto setFn) {
       auto it = chinp.find(var);
       if (it == chinp.end()) return;
-      extract1D(it->second->real1d, natPatchFullIdx, chbuf1d);
+      extract1D(it->second->data1d, natPatchFullIdx, chbuf1d);
       ELMxxCall(setFn(elm, chbuf1d.data(), numNaturalPatches, &ierr), &ierr);
     };
 
@@ -839,7 +861,7 @@ int main(int argc, char **argv) {
     auto chSetPatch1DI = [&](const char *var, auto setFn) {
       auto it = chinp.find(var);
       if (it == chinp.end()) return;
-      extractInt1D(it->second->int1d, natPatchFullIdx, chbufi1d);
+      extractInt1D(it->second->idata, natPatchFullIdx, chbufi1d);
       ELMxxCall(setFn(elm, chbufi1d.data(), numNaturalPatches, &ierr), &ierr);
     };
 
@@ -849,8 +871,8 @@ int main(int argc, char **argv) {
       if (it == chinp.end()) return;
       chbuf1d.resize(numNaturalPatches);
       for (int i = 0; i < numNaturalPatches; ++i) {
-        int fullCol = pcRec->int1d[natPatchFullIdx[i]] - 1; // 0-based
-        chbuf1d[i] = it->second->real1d[fullCol];
+        int fullCol = pcRec->idata[natPatchFullIdx[i]] - 1; // 0-based
+        chbuf1d[i] = it->second->data1d[fullCol];
       }
       ELMxxCall(setFn(elm, chbuf1d.data(), numNaturalPatches, &ierr), &ierr);
     };
@@ -894,7 +916,7 @@ int main(int argc, char **argv) {
       auto it = chout.find(var);
       if (it == chout.end()) return;
       std::vector<double> expected;
-      extract1D(it->second->real1d, natColFullIdx, expected);
+      extract1D(it->second->data1d, natColFullIdx, expected);
       std::vector<double> computed(numNaturalColumns);
       ELMxxCall(getFn(elm, computed.data(), numNaturalColumns, &ierr), &ierr);
       for (int i = 0; i < numNaturalColumns; ++i) {
@@ -918,7 +940,7 @@ int main(int argc, char **argv) {
       auto it = chout.find(var);
       if (it == chout.end()) return;
       std::vector<int> expected;
-      extractInt1D(it->second->int1d, natColFullIdx, expected);
+      extractInt1D(it->second->idata, natColFullIdx, expected);
       std::vector<int> computed(numNaturalColumns);
       ELMxxCall(getFn(elm, computed.data(), numNaturalColumns, &ierr), &ierr);
       for (int i = 0; i < numNaturalColumns; ++i) {
@@ -938,7 +960,7 @@ int main(int argc, char **argv) {
       auto it = chout.find(var);
       if (it == chout.end()) return;
       std::vector<double> expected;
-      extract1D(it->second->real1d, natPatchFullIdx, expected);
+      extract1D(it->second->data1d, natPatchFullIdx, expected);
       std::vector<double> computed(numNaturalPatches);
       ELMxxCall(getFn(elm, computed.data(), numNaturalPatches, &ierr), &ierr);
       for (int i = 0; i < numNaturalPatches; ++i) {
@@ -1032,8 +1054,8 @@ int main(int argc, char **argv) {
   int sunshadeFirstFail = -1;
 
   for (int ts : allTimesteps) {
-    auto ssinp = reader.getInputs(ts, "sunshade");
-    auto ssout = reader.getOutputs(ts, "sunshade");
+    auto ssinp = reader.get_inputs("sunshade", ts);
+    auto ssout = reader.get_outputs("sunshade", ts);
     if (ssinp.empty() || ssout.empty())
       continue;
 
@@ -1045,7 +1067,7 @@ int main(int argc, char **argv) {
     auto ssSetPatch1D = [&](const char *var, auto setFn) {
       auto it = ssinp.find(var);
       if (it == ssinp.end()) return;
-      extract1D(it->second->real1d, natPatchFullIdx, ssbuf1d);
+      extract1D(it->second->data1d, natPatchFullIdx, ssbuf1d);
       ELMxxCall(setFn(elm, ssbuf1d.data(), numNaturalPatches, &ierr), &ierr);
     };
 
@@ -1053,7 +1075,7 @@ int main(int argc, char **argv) {
     auto ssSetPatch1DI = [&](const char *var, auto setFn) {
       auto it = ssinp.find(var);
       if (it == ssinp.end()) return;
-      extractInt1D(it->second->int1d, natPatchFullIdx, ssbufi1d);
+      extractInt1D(it->second->idata, natPatchFullIdx, ssbufi1d);
       ELMxxCall(setFn(elm, ssbufi1d.data(), numNaturalPatches, &ierr), &ierr);
     };
 
@@ -1063,7 +1085,7 @@ int main(int argc, char **argv) {
     auto ssSetPatchPAR = [&](const char *var, auto setFn) {
       auto it = ssinp.find(var);
       if (it == ssinp.end()) return;
-      extract1D(it->second->real1d, natPatchFullIdx, ssbuf1d);
+      extract1D(it->second->data1d, natPatchFullIdx, ssbuf1d);
       // Build 2D LayoutLeft buffer: (natPatches, 2)
       std::vector<double> buf2d(numNaturalPatches * 2, 0.0);
       for (int i = 0; i < numNaturalPatches; ++i)
@@ -1097,7 +1119,7 @@ int main(int argc, char **argv) {
       auto it = ssout.find(var);
       if (it == ssout.end()) return;
       std::vector<double> expected;
-      extract1D(it->second->real1d, natPatchFullIdx, expected);
+      extract1D(it->second->data1d, natPatchFullIdx, expected);
       std::vector<double> computed(numNaturalPatches);
       ELMxxCall(getFn(elm, computed.data(), numNaturalPatches, &ierr), &ierr);
       for (int i = 0; i < numNaturalPatches; ++i) {
@@ -1187,22 +1209,22 @@ int main(int argc, char **argv) {
 
   // PFT parameters — constant across timesteps, set once from first timestep.
   {
-    auto ctinp0 = reader.getInputs(allTimesteps[0], "cantemp");
+    auto ctinp0 = reader.get_inputs("cantemp", allTimesteps[0]);
     if (!ctinp0.empty()) {
       auto it_z0mr = ctinp0.find("z0mr_pft");
       if (it_z0mr != ctinp0.end())
-        ELMxxCall(ELMxxSetZ0mrPft(elm, it_z0mr->second->real1d.data(),
+        ELMxxCall(ELMxxSetZ0mrPft(elm, it_z0mr->second->data1d.data(),
                                   NUMPFT_P1, &ierr), &ierr);
       auto it_disp = ctinp0.find("displar_pft");
       if (it_disp != ctinp0.end())
-        ELMxxCall(ELMxxSetDisplarPft(elm, it_disp->second->real1d.data(),
+        ELMxxCall(ELMxxSetDisplarPft(elm, it_disp->second->data1d.data(),
                                      NUMPFT_P1, &ierr), &ierr);
     }
   }
 
   for (int ts : allTimesteps) {
-    auto ctinp = reader.getInputs(ts, "cantemp");
-    auto ctout = reader.getOutputs(ts, "cantemp");
+    auto ctinp = reader.get_inputs("cantemp", ts);
+    auto ctout = reader.get_outputs("cantemp", ts);
     if (ctinp.empty() || ctout.empty())
       continue;
 
@@ -1215,21 +1237,21 @@ int main(int argc, char **argv) {
     auto ctSetCol1D = [&](const char *var, auto setFn) {
       auto it = ctinp.find(var);
       if (it == ctinp.end()) return;
-      extract1D(it->second->real1d, natColFullIdx, ctbuf1d);
+      extract1D(it->second->data1d, natColFullIdx, ctbuf1d);
       ELMxxCall(setFn(elm, ctbuf1d.data(), numNaturalColumns, &ierr), &ierr);
     };
 
     auto ctSetCol1DI = [&](const char *var, auto setFn) {
       auto it = ctinp.find(var);
       if (it == ctinp.end()) return;
-      extractInt1D(it->second->int1d, natColFullIdx, ctbufi1d);
+      extractInt1D(it->second->idata, natColFullIdx, ctbufi1d);
       ELMxxCall(setFn(elm, ctbufi1d.data(), numNaturalColumns, &ierr), &ierr);
     };
 
     auto ctSetCol2D = [&](const char *var, int dim2, auto setFn) {
       auto it = ctinp.find(var);
       if (it == ctinp.end()) return;
-      extract2D(it->second->real2d, natColFullIdx, it->second->dim1, dim2,
+      extract2D(it->second->data2d, natColFullIdx, it->second->n1, dim2,
                 ctbuf2d);
       int sz[2] = {numNaturalColumns, dim2};
       ELMxxCall(setFn(elm, ctbuf2d.data(), sz, &ierr), &ierr);
@@ -1238,14 +1260,14 @@ int main(int argc, char **argv) {
     auto ctSetPatch1D = [&](const char *var, auto setFn) {
       auto it = ctinp.find(var);
       if (it == ctinp.end()) return;
-      extract1D(it->second->real1d, natPatchFullIdx, ctbuf1d);
+      extract1D(it->second->data1d, natPatchFullIdx, ctbuf1d);
       ELMxxCall(setFn(elm, ctbuf1d.data(), numNaturalPatches, &ierr), &ierr);
     };
 
     auto ctSetPatch1DI = [&](const char *var, auto setFn) {
       auto it = ctinp.find(var);
       if (it == ctinp.end()) return;
-      extractInt1D(it->second->int1d, natPatchFullIdx, ctbufi1d);
+      extractInt1D(it->second->idata, natPatchFullIdx, ctbufi1d);
       ELMxxCall(setFn(elm, ctbufi1d.data(), numNaturalPatches, &ierr), &ierr);
     };
 
@@ -1259,8 +1281,8 @@ int main(int argc, char **argv) {
       ctbuf1d.resize(numNaturalColumns);
       for (int i = 0; i < numNaturalColumns; ++i) {
         int fullCol = natColFullIdx[i];
-        int topo0 = itTopo->second->int1d[fullCol] - 1; // 1-based → 0-based
-        ctbuf1d[i] = it->second->real1d[topo0];
+        int topo0 = itTopo->second->idata[fullCol] - 1; // 1-based → 0-based
+        ctbuf1d[i] = it->second->data1d[topo0];
       }
       ELMxxCall(setFn(elm, ctbuf1d.data(), numNaturalColumns, &ierr), &ierr);
     };
@@ -1274,8 +1296,8 @@ int main(int argc, char **argv) {
       ctbuf1d.resize(numNaturalPatches);
       for (int i = 0; i < numNaturalPatches; ++i) {
         int fullPatch = natPatchFullIdx[i];
-        int topo0 = itTopo->second->int1d[fullPatch] - 1; // 1-based → 0-based
-        ctbuf1d[i] = it->second->real1d[topo0];
+        int topo0 = itTopo->second->idata[fullPatch] - 1; // 1-based → 0-based
+        ctbuf1d[i] = it->second->data1d[topo0];
       }
       ELMxxCall(setFn(elm, ctbuf1d.data(), numNaturalPatches, &ierr), &ierr);
     };
@@ -1330,7 +1352,7 @@ int main(int argc, char **argv) {
       auto it = ctout.find(var);
       if (it == ctout.end()) return;
       std::vector<double> expected;
-      extract1D(it->second->real1d, natColFullIdx, expected);
+      extract1D(it->second->data1d, natColFullIdx, expected);
       std::vector<double> computed(numNaturalColumns);
       ELMxxCall(getFn(elm, computed.data(), numNaturalColumns, &ierr), &ierr);
       for (int i = 0; i < numNaturalColumns; ++i) {
@@ -1354,7 +1376,7 @@ int main(int argc, char **argv) {
       auto it = ctout.find(var);
       if (it == ctout.end()) return;
       std::vector<double> expected;
-      extract2D(it->second->real2d, natColFullIdx, it->second->dim1, dim2,
+      extract2D(it->second->data2d, natColFullIdx, it->second->n1, dim2,
                 expected);
       std::vector<double> computed(numNaturalColumns * dim2);
       int sz[2] = {numNaturalColumns, dim2};
@@ -1380,7 +1402,7 @@ int main(int argc, char **argv) {
       auto it = ctout.find(var);
       if (it == ctout.end()) return;
       std::vector<double> expected;
-      extract1D(it->second->real1d, natPatchFullIdx, expected);
+      extract1D(it->second->data1d, natPatchFullIdx, expected);
       std::vector<double> computed(numNaturalPatches);
       ELMxxCall(getFn(elm, computed.data(), numNaturalPatches, &ierr), &ierr);
       for (int i = 0; i < numNaturalPatches; ++i) {
@@ -1501,8 +1523,8 @@ int main(int argc, char **argv) {
   int bgfluxFirstFail = -1;
 
   for (int ts : allTimesteps) {
-    auto bginp = reader.getInputs(ts, "bgflux");
-    auto bgout = reader.getOutputs(ts, "bgflux");
+    auto bginp = reader.get_inputs("bgflux", ts);
+    auto bgout = reader.get_outputs("bgflux", ts);
     if (bginp.empty() || bgout.empty())
       continue;
 
@@ -1515,21 +1537,21 @@ int main(int argc, char **argv) {
     auto bgSetCol1D = [&](const char *var, auto setFn) {
       auto it = bginp.find(var);
       if (it == bginp.end()) return;
-      extract1D(it->second->real1d, natColFullIdx, bgbuf1d);
+      extract1D(it->second->data1d, natColFullIdx, bgbuf1d);
       ELMxxCall(setFn(elm, bgbuf1d.data(), numNaturalColumns, &ierr), &ierr);
     };
 
     auto bgSetCol1DI = [&](const char *var, auto setFn) {
       auto it = bginp.find(var);
       if (it == bginp.end()) return;
-      extractInt1D(it->second->int1d, natColFullIdx, bgbufi1d);
+      extractInt1D(it->second->idata, natColFullIdx, bgbufi1d);
       ELMxxCall(setFn(elm, bgbufi1d.data(), numNaturalColumns, &ierr), &ierr);
     };
 
     auto bgSetCol2D = [&](const char *var, int dim2, auto setFn) {
       auto it = bginp.find(var);
       if (it == bginp.end()) return;
-      extract2D(it->second->real2d, natColFullIdx, it->second->dim1, dim2,
+      extract2D(it->second->data2d, natColFullIdx, it->second->n1, dim2,
                 bgbuf2d);
       int sz[2] = {numNaturalColumns, dim2};
       ELMxxCall(setFn(elm, bgbuf2d.data(), sz, &ierr), &ierr);
@@ -1538,14 +1560,14 @@ int main(int argc, char **argv) {
     auto bgSetPatch1D = [&](const char *var, auto setFn) {
       auto it = bginp.find(var);
       if (it == bginp.end()) return;
-      extract1D(it->second->real1d, natPatchFullIdx, bgbuf1d);
+      extract1D(it->second->data1d, natPatchFullIdx, bgbuf1d);
       ELMxxCall(setFn(elm, bgbuf1d.data(), numNaturalPatches, &ierr), &ierr);
     };
 
     auto bgSetPatch1DI = [&](const char *var, auto setFn) {
       auto it = bginp.find(var);
       if (it == bginp.end()) return;
-      extractInt1D(it->second->int1d, natPatchFullIdx, bgbufi1d);
+      extractInt1D(it->second->idata, natPatchFullIdx, bgbufi1d);
       ELMxxCall(setFn(elm, bgbufi1d.data(), numNaturalPatches, &ierr), &ierr);
     };
 
@@ -1558,10 +1580,10 @@ int main(int argc, char **argv) {
       if (itPC != bginp.end() && itPT != bginp.end()) {
         for (int i = 0; i < numNaturalPatches; ++i) {
           int fullPatch = natPatchFullIdx[i];
-          int fullCol0 = itPC->second->int1d[fullPatch] - 1;
+          int fullCol0 = itPC->second->idata[fullPatch] - 1;
           int natCol = fullColToNat[fullCol0];
           if (natCol >= 0 && bgColTopounit[natCol] < 0)
-            bgColTopounit[natCol] = itPT->second->int1d[fullPatch] - 1;
+            bgColTopounit[natCol] = itPT->second->idata[fullPatch] - 1;
         }
       }
     }
@@ -1572,7 +1594,7 @@ int main(int argc, char **argv) {
       bgbuf1d.resize(numNaturalColumns);
       for (int i = 0; i < numNaturalColumns; ++i) {
         int topo0 = bgColTopounit[i];
-        bgbuf1d[i] = (topo0 >= 0) ? it->second->real1d[topo0] : 0.0;
+        bgbuf1d[i] = (topo0 >= 0) ? it->second->data1d[topo0] : 0.0;
       }
       ELMxxCall(setFn(elm, bgbuf1d.data(), numNaturalColumns, &ierr), &ierr);
     };
@@ -1630,7 +1652,7 @@ int main(int argc, char **argv) {
     {
       auto it = bginp.find("frac_veg_nosno");
       if (it != bginp.end())
-        extractInt1D(it->second->int1d, natPatchFullIdx, bgFracVegNosno);
+        extractInt1D(it->second->idata, natPatchFullIdx, bgFracVegNosno);
     }
 
     // ── Get outputs and compare (bare-ground patches only) ──────────
@@ -1641,7 +1663,7 @@ int main(int argc, char **argv) {
       auto it = bgout.find(var);
       if (it == bgout.end()) return;
       std::vector<double> expected;
-      extract1D(it->second->real1d, natPatchFullIdx, expected);
+      extract1D(it->second->data1d, natPatchFullIdx, expected);
       std::vector<double> computed(numNaturalPatches);
       ELMxxCall(getFn(elm, computed.data(), numNaturalPatches, &ierr), &ierr);
       for (int i = 0; i < numNaturalPatches; ++i) {
@@ -1745,9 +1767,9 @@ int main(int argc, char **argv) {
   std::string canflxMaxVar;
 
   for (int ts : allTimesteps) {
-    auto ctinp = reader.getInputs(ts, "cantemp");
-    auto cfinp = reader.getInputs(ts, "canflx");
-    auto cfout = reader.getOutputs(ts, "canflx");
+    auto ctinp = reader.get_inputs("cantemp", ts);
+    auto cfinp = reader.get_inputs("canflx", ts);
+    auto cfout = reader.get_outputs("canflx", ts);
     if (ctinp.empty() || cfinp.empty() || cfout.empty())
       continue;
 
@@ -1758,28 +1780,28 @@ int main(int argc, char **argv) {
     // ── Helpers reading from cantemp binary ──────────────────────────
     auto cfSetCtCol1D = [&](const char *v, auto fn) {
       auto it = ctinp.find(v); if (it == ctinp.end()) return;
-      extract1D(it->second->real1d, natColFullIdx, cfbuf1d);
+      extract1D(it->second->data1d, natColFullIdx, cfbuf1d);
       ELMxxCall(fn(elm, cfbuf1d.data(), numNaturalColumns, &ierr), &ierr);
     };
     auto cfSetCtCol1DI = [&](const char *v, auto fn) {
       auto it = ctinp.find(v); if (it == ctinp.end()) return;
-      extractInt1D(it->second->int1d, natColFullIdx, cfbufi1d);
+      extractInt1D(it->second->idata, natColFullIdx, cfbufi1d);
       ELMxxCall(fn(elm, cfbufi1d.data(), numNaturalColumns, &ierr), &ierr);
     };
     auto cfSetCtCol2D = [&](const char *v, int d2, auto fn) {
       auto it = ctinp.find(v); if (it == ctinp.end()) return;
-      extract2D(it->second->real2d, natColFullIdx, it->second->dim1, d2, cfbuf2d);
+      extract2D(it->second->data2d, natColFullIdx, it->second->n1, d2, cfbuf2d);
       int sz[2] = {numNaturalColumns, d2};
       ELMxxCall(fn(elm, cfbuf2d.data(), sz, &ierr), &ierr);
     };
     auto cfSetCtPatch1D = [&](const char *v, auto fn) {
       auto it = ctinp.find(v); if (it == ctinp.end()) return;
-      extract1D(it->second->real1d, natPatchFullIdx, cfbuf1d);
+      extract1D(it->second->data1d, natPatchFullIdx, cfbuf1d);
       ELMxxCall(fn(elm, cfbuf1d.data(), numNaturalPatches, &ierr), &ierr);
     };
     auto cfSetCtPatch1DI = [&](const char *v, auto fn) {
       auto it = ctinp.find(v); if (it == ctinp.end()) return;
-      extractInt1D(it->second->int1d, natPatchFullIdx, cfbufi1d);
+      extractInt1D(it->second->idata, natPatchFullIdx, cfbufi1d);
       ELMxxCall(fn(elm, cfbufi1d.data(), numNaturalPatches, &ierr), &ierr);
     };
     auto cfScatterCtTopo2Col = [&](const char *v, auto fn) {
@@ -1787,8 +1809,8 @@ int main(int argc, char **argv) {
       auto itT = ctinp.find("col_topounit"); if (itT == ctinp.end()) return;
       cfbuf1d.resize(numNaturalColumns);
       for (int i = 0; i < numNaturalColumns; ++i) {
-        int t0 = itT->second->int1d[natColFullIdx[i]] - 1;
-        cfbuf1d[i] = it->second->real1d[t0];
+        int t0 = itT->second->idata[natColFullIdx[i]] - 1;
+        cfbuf1d[i] = it->second->data1d[t0];
       }
       ELMxxCall(fn(elm, cfbuf1d.data(), numNaturalColumns, &ierr), &ierr);
     };
@@ -1797,8 +1819,8 @@ int main(int argc, char **argv) {
       auto itT = ctinp.find("patch_topounit"); if (itT == ctinp.end()) return;
       cfbuf1d.resize(numNaturalPatches);
       for (int i = 0; i < numNaturalPatches; ++i) {
-        int t0 = itT->second->int1d[natPatchFullIdx[i]] - 1;
-        cfbuf1d[i] = it->second->real1d[t0];
+        int t0 = itT->second->idata[natPatchFullIdx[i]] - 1;
+        cfbuf1d[i] = it->second->data1d[t0];
       }
       ELMxxCall(fn(elm, cfbuf1d.data(), numNaturalPatches, &ierr), &ierr);
     };
@@ -1838,28 +1860,28 @@ int main(int argc, char **argv) {
     // ── Helpers reading from canflx binary ───────────────────────────
     auto cfSetCol1D = [&](const char *v, auto fn) {
       auto it = cfinp.find(v); if (it == cfinp.end()) return;
-      extract1D(it->second->real1d, natColFullIdx, cfbuf1d);
+      extract1D(it->second->data1d, natColFullIdx, cfbuf1d);
       ELMxxCall(fn(elm, cfbuf1d.data(), numNaturalColumns, &ierr), &ierr);
     };
     auto cfSetCol1DI = [&](const char *v, auto fn) {
       auto it = cfinp.find(v); if (it == cfinp.end()) return;
-      extractInt1D(it->second->int1d, natColFullIdx, cfbufi1d);
+      extractInt1D(it->second->idata, natColFullIdx, cfbufi1d);
       ELMxxCall(fn(elm, cfbufi1d.data(), numNaturalColumns, &ierr), &ierr);
     };
     auto cfSetCol2D = [&](const char *v, int d2, auto fn) {
       auto it = cfinp.find(v); if (it == cfinp.end()) return;
-      extract2D(it->second->real2d, natColFullIdx, it->second->dim1, d2, cfbuf2d);
+      extract2D(it->second->data2d, natColFullIdx, it->second->n1, d2, cfbuf2d);
       int sz[2] = {numNaturalColumns, d2};
       ELMxxCall(fn(elm, cfbuf2d.data(), sz, &ierr), &ierr);
     };
     auto cfSetPatch1D = [&](const char *v, auto fn) {
       auto it = cfinp.find(v); if (it == cfinp.end()) return;
-      extract1D(it->second->real1d, natPatchFullIdx, cfbuf1d);
+      extract1D(it->second->data1d, natPatchFullIdx, cfbuf1d);
       ELMxxCall(fn(elm, cfbuf1d.data(), numNaturalPatches, &ierr), &ierr);
     };
     auto cfSetPatch1DI = [&](const char *v, auto fn) {
       auto it = cfinp.find(v); if (it == cfinp.end()) return;
-      extractInt1D(it->second->int1d, natPatchFullIdx, cfbufi1d);
+      extractInt1D(it->second->idata, natPatchFullIdx, cfbufi1d);
       ELMxxCall(fn(elm, cfbufi1d.data(), numNaturalPatches, &ierr), &ierr);
     };
 
@@ -1871,10 +1893,10 @@ int main(int argc, char **argv) {
       if (itPC != cfinp.end() && itPG != cfinp.end()) {
         for (int i = 0; i < numNaturalPatches; ++i) {
           int fp = natPatchFullIdx[i];
-          int fc = itPC->second->int1d[fp] - 1;
+          int fc = itPC->second->idata[fp] - 1;
           int nc = fullColToNat[fc];
           if (nc >= 0 && cfColGridcell[nc] < 0)
-            cfColGridcell[nc] = itPG->second->int1d[fp] - 1;
+            cfColGridcell[nc] = itPG->second->idata[fp] - 1;
         }
       }
     }
@@ -1883,7 +1905,7 @@ int main(int argc, char **argv) {
       cfbuf1d.resize(numNaturalColumns);
       for (int i = 0; i < numNaturalColumns; ++i) {
         int gc = cfColGridcell[i];
-        cfbuf1d[i] = (gc >= 0) ? it->second->real1d[gc] : 0.0;
+        cfbuf1d[i] = (gc >= 0) ? it->second->data1d[gc] : 0.0;
       }
       ELMxxCall(fn(elm, cfbuf1d.data(), numNaturalColumns, &ierr), &ierr);
     };
@@ -1940,18 +1962,18 @@ int main(int argc, char **argv) {
     // which maximizes transpiration and causes large solver divergence.
     {
       static constexpr int ITMAX = 41;
-      auto cfiter = reader.getSnapshots(ts, "canflx_iter");
+      auto cfiter = reader.get_snapshots("canflx_iter", ts);
       auto itRS = cfiter.find("rssun");
       if (itRS != cfiter.end()) {
-        extract2D(itRS->second->real2d, natPatchFullIdx,
-                  itRS->second->dim1, ITMAX, cfbuf2d);
+        extract2D(itRS->second->data2d, natPatchFullIdx,
+                  itRS->second->n1, ITMAX, cfbuf2d);
         int sz[2] = {numNaturalPatches, ITMAX};
         ELMxxCall(ELMxxSetRssunIter(elm, cfbuf2d.data(), sz, &ierr), &ierr);
       }
       auto itSH = cfiter.find("rssha");
       if (itSH != cfiter.end()) {
-        extract2D(itSH->second->real2d, natPatchFullIdx,
-                  itSH->second->dim1, ITMAX, cfbuf2d);
+        extract2D(itSH->second->data2d, natPatchFullIdx,
+                  itSH->second->n1, ITMAX, cfbuf2d);
         int sz[2] = {numNaturalPatches, ITMAX};
         ELMxxCall(ELMxxSetRsshaIter(elm, cfbuf2d.data(), sz, &ierr), &ierr);
       }
@@ -1964,7 +1986,7 @@ int main(int argc, char **argv) {
     {
       auto it = cfinp.find("frac_veg_nosno");
       if (it != cfinp.end())
-        extractInt1D(it->second->int1d, natPatchFullIdx, cfFVN);
+        extractInt1D(it->second->idata, natPatchFullIdx, cfFVN);
     }
 
     bool timestepOK = true;
@@ -1973,7 +1995,7 @@ int main(int argc, char **argv) {
     auto cfCmpPatch1D = [&](const char *v, auto getFn) {
       auto it = cfout.find(v); if (it == cfout.end()) return;
       std::vector<double> expected;
-      extract1D(it->second->real1d, natPatchFullIdx, expected);
+      extract1D(it->second->data1d, natPatchFullIdx, expected);
       std::vector<double> computed(numNaturalPatches);
       ELMxxCall(getFn(elm, computed.data(), numNaturalPatches, &ierr), &ierr);
       for (int i = 0; i < numNaturalPatches; ++i) {
@@ -2083,8 +2105,8 @@ int main(int argc, char **argv) {
   for (int ts : allTimesteps) {
     if (ts < 10) continue;
 
-    auto ufinp = reader.getInputs(ts, "urbanflux");
-    auto ufout = reader.getOutputs(ts, "urbanflux");
+    auto ufinp = reader.get_inputs("urbanflux", ts);
+    auto ufout = reader.get_outputs("urbanflux", ts);
     if (ufinp.empty() || ufout.empty()) continue;
 
     std::vector<double> ufbuf;
@@ -2094,7 +2116,7 @@ int main(int argc, char **argv) {
       auto it = ufinp.find(v); if (it == ufinp.end()) return false;
       out.resize(numUrbanLandunits);
       for (int l = 0; l < numUrbanLandunits; ++l)
-        out[l] = it->second->real1d[urbanLunFullIdx[l]];
+        out[l] = it->second->data1d[urbanLunFullIdx[l]];
       return true;
     };
     auto ufSetLU = [&](const char *v, auto fn) {
@@ -2116,13 +2138,13 @@ int main(int argc, char **argv) {
       auto it = ufinp.find("lun_gridcell");
       if (it != ufinp.end())
         for (int l = 0; l < numUrbanLandunits; ++l)
-          lunGC[l] = it->second->int1d[urbanLunFullIdx[l]] - 1;
+          lunGC[l] = it->second->idata[urbanLunFullIdx[l]] - 1;
     }
     auto ufBroadcastGC = [&](const char *v, auto fn) {
       auto it = ufinp.find(v); if (it == ufinp.end()) return;
       ufbuf.resize(numUrbanLandunits);
       for (int l = 0; l < numUrbanLandunits; ++l)
-        ufbuf[l] = it->second->real1d[lunGC[l]];
+        ufbuf[l] = it->second->data1d[lunGC[l]];
       ELMxxCall(fn(elm, ufbuf.data(), numUrbanLandunits, &ierr), &ierr);
     };
 
@@ -2139,7 +2161,7 @@ int main(int argc, char **argv) {
       auto it = ufinp.find(v); if (it == ufinp.end()) return;
       ufbuf.resize(numUrbanLandunits);
       for (int l = 0; l < numUrbanLandunits; ++l)
-        ufbuf[l] = it->second->real1d[lunRepPatch[l]];
+        ufbuf[l] = it->second->data1d[lunRepPatch[l]];
       ELMxxCall(fn(elm, ufbuf.data(), numUrbanLandunits, &ierr), &ierr);
     };
     ufSetForcHgt("forc_hgt_u_patch", ELMxxSetUrbanForcHgtU);
@@ -2158,7 +2180,7 @@ int main(int argc, char **argv) {
         for (int s = 0; s < NUM_URBAN_SURF; ++s) {
           ufbuf.resize(numUrbanLandunits);
           for (int l = 0; l < numUrbanLandunits; ++l)
-            ufbuf[l] = it->second->real1d[urbanColBySurf[l * NUM_URBAN_SURF + s]];
+            ufbuf[l] = it->second->data1d[urbanColBySurf[l * NUM_URBAN_SURF + s]];
           ELMxxCall(setFns[s](elm, ufbuf.data(), numUrbanLandunits, &ierr), &ierr);
         }
       }
@@ -2181,8 +2203,8 @@ int main(int argc, char **argv) {
           ufbuf.resize(numUrbanLandunits);
           for (int l = 0; l < numUrbanLandunits; ++l) {
             int c = urbanColBySurf[l * NUM_URBAN_SURF + si];
-            double sd  = itSD->second->real1d[c];
-            double h2o = itLiq->second->real1d[c] + itIce->second->real1d[c];
+            double sd  = itSD->second->data1d[c];
+            double h2o = itLiq->second->data1d[c] + itIce->second->data1d[c];
             double fw;
             if (sd > 0.0) {
               fw = std::min(sd / 0.05, 1.0);
@@ -2210,7 +2232,7 @@ int main(int argc, char **argv) {
       auto it = ufout.find(v); if (it == ufout.end()) return;
       std::vector<double> expected(numUrbanLandunits), computed(numUrbanLandunits);
       for (int l = 0; l < numUrbanLandunits; ++l)
-        expected[l] = it->second->real1d[urbanLunFullIdx[l]];
+        expected[l] = it->second->data1d[urbanLunFullIdx[l]];
       ELMxxCall(getFn(elm, computed.data(), numUrbanLandunits, &ierr), &ierr);
       for (int l = 0; l < numUrbanLandunits; ++l) {
         if (std::fabs(expected[l]) >= SPVAL_THRESHOLD) continue;
@@ -2236,7 +2258,7 @@ int main(int argc, char **argv) {
       auto it = ufout.find(v); if (it == ufout.end()) return;
       std::vector<double> expected(numUrbanLandunits), computed(numUrbanLandunits);
       for (int l = 0; l < numUrbanLandunits; ++l)
-        expected[l] = it->second->real1d[urbanPatchBySurf[l * NUM_URBAN_SURF + si]];
+        expected[l] = it->second->data1d[urbanPatchBySurf[l * NUM_URBAN_SURF + si]];
       ELMxxCall(getFn(elm, computed.data(), numUrbanLandunits, &ierr), &ierr);
       for (int l = 0; l < numUrbanLandunits; ++l) {
         if (std::fabs(expected[l]) >= SPVAL_THRESHOLD) continue;
@@ -2329,11 +2351,11 @@ int main(int argc, char **argv) {
   // Discover non-urban column indices at ts=1 from soiltemp_therm:lun_itype
   std::vector<int> stNonUrbanColIdx; // full 0-based indices
   {
-    auto snap = reader.getSnapshots(allTimesteps[0], "soiltemp_therm");
+    auto snap = reader.get_snapshots("soiltemp_therm", allTimesteps[0]);
     auto it = snap.find("lun_itype");
     if (it != snap.end()) {
-      for (int c = 0; c < it->second->dim1; ++c) {
-        int lt = it->second->int1d[c];
+      for (int c = 0; c < it->second->n1; ++c) {
+        int lt = it->second->idata[c];
         if (lt == ISTSOIL || lt == ISTCROP || lt == ISTWET)
           stNonUrbanColIdx.push_back(c);
       }
@@ -2351,10 +2373,10 @@ int main(int argc, char **argv) {
     ELMxxCall(ELMxxInitST(elm, stNC, DTIME, &ierr), &ierr);
 
     for (int ts : allTimesteps) {
-      auto stinp  = reader.getInputs(ts, "soiltemp");
-      auto stout  = reader.getOutputs(ts, "soiltemp");
-      auto stsnap = reader.getSnapshots(ts, "soiltemp_therm");
-      auto stmid  = reader.getSnapshots(ts, "soiltemp_mid");
+      auto stinp  = reader.get_inputs("soiltemp", ts);
+      auto stout  = reader.get_outputs("soiltemp", ts);
+      auto stsnap = reader.get_snapshots("soiltemp_therm", ts);
+      auto stmid  = reader.get_snapshots("soiltemp_mid", ts);
       if (stinp.empty() || stout.empty()) continue;
 
       std::vector<double> stbuf1d;
@@ -2362,21 +2384,21 @@ int main(int argc, char **argv) {
       std::vector<double> stbuf2d;
 
       auto stSetCol1D = [&](const char *v, auto fn,
-                            const std::map<std::string, const ELMXX::DiagnosticRecord*> &src) {
+                            const std::map<std::string, const elmxx::DiagRecord*> &src) {
         auto it = src.find(v); if (it == src.end()) return;
-        extract1D(it->second->real1d, stNonUrbanColIdx, stbuf1d);
+        extract1D(it->second->data1d, stNonUrbanColIdx, stbuf1d);
         ELMxxCall(fn(elm, stbuf1d.data(), stNC, &ierr), &ierr);
       };
       auto stSetCol1DI = [&](const char *v, auto fn,
-                             const std::map<std::string, const ELMXX::DiagnosticRecord*> &src) {
+                             const std::map<std::string, const elmxx::DiagRecord*> &src) {
         auto it = src.find(v); if (it == src.end()) return;
-        extractInt1D(it->second->int1d, stNonUrbanColIdx, stbufi1d);
+        extractInt1D(it->second->idata, stNonUrbanColIdx, stbufi1d);
         ELMxxCall(fn(elm, stbufi1d.data(), stNC, &ierr), &ierr);
       };
       auto stSetCol2D = [&](const char *v, int d2, auto fn,
-                            const std::map<std::string, const ELMXX::DiagnosticRecord*> &src) {
+                            const std::map<std::string, const elmxx::DiagRecord*> &src) {
         auto it = src.find(v); if (it == src.end()) return;
-        extract2D(it->second->real2d, stNonUrbanColIdx, it->second->dim1, d2, stbuf2d);
+        extract2D(it->second->data2d, stNonUrbanColIdx, it->second->n1, d2, stbuf2d);
         int sz[2] = {stNC, d2};
         ELMxxCall(fn(elm, stbuf2d.data(), sz, &ierr), &ierr);
       };
@@ -2393,9 +2415,9 @@ int main(int argc, char **argv) {
       std::vector<double> stH2osfc(stNC, 0.0), stTH2osfc(stNC, 0.0);
       {
         auto it = stinp.find("h2osfc");
-        if (it != stinp.end()) extract1D(it->second->real1d, stNonUrbanColIdx, stH2osfc);
+        if (it != stinp.end()) extract1D(it->second->data1d, stNonUrbanColIdx, stH2osfc);
         auto it2 = stinp.find("t_h2osfc");
-        if (it2 != stinp.end()) extract1D(it2->second->real1d, stNonUrbanColIdx, stTH2osfc);
+        if (it2 != stinp.end()) extract1D(it2->second->data1d, stNonUrbanColIdx, stTH2osfc);
       }
 
       // Helper: expand 20-level binary data to 21-level arrays (insert SSW at NLEVSNO=5)
@@ -2437,10 +2459,10 @@ int main(int argc, char **argv) {
 
       // 2D setters with 20→21 expansion
       auto stSetCol2D_exp = [&](const char *v, auto fn,
-                                const std::map<std::string, const ELMXX::DiagnosticRecord*> &src,
+                                const std::map<std::string, const elmxx::DiagRecord*> &src,
                                 const std::vector<double> &sswVals) {
         auto it = src.find(v); if (it == src.end()) return;
-        extract2D(it->second->real2d, stNonUrbanColIdx, it->second->dim1, NLEVTOT, stbuf2d);
+        extract2D(it->second->data2d, stNonUrbanColIdx, it->second->n1, NLEVTOT, stbuf2d);
         auto exp = expand20to21(stbuf2d, stNC, sswVals);
         int sz[2] = {stNC, NLEVTOT + 1};
         ELMxxCall(fn(elm, exp.data(), sz, &ierr), &ierr);
@@ -2461,7 +2483,7 @@ int main(int argc, char **argv) {
       {
         auto it = stinp.find("zi");
         if (it != stinp.end()) {
-          extract2D(it->second->real2d, stNonUrbanColIdx, it->second->dim1, NLEVTOT + 1, stbuf2d);
+          extract2D(it->second->data2d, stNonUrbanColIdx, it->second->n1, NLEVTOT + 1, stbuf2d);
           auto exp = expandZi21to22(stbuf2d, stNC);
           int sz[2] = {stNC, NLEVTOT + 2};
           ELMxxCall(ELMxxSetST_Zi(elm, exp.data(), sz, &ierr), &ierr);
@@ -2498,7 +2520,7 @@ int main(int argc, char **argv) {
         if (it != stsnap.end()) {
           std::vector<int> citype(stNC), cissoil(stNC), ciscrop(stNC);
           for (int i = 0; i < stNC; ++i) {
-            int lt = it->second->int1d[stNonUrbanColIdx[i]];
+            int lt = it->second->idata[stNonUrbanColIdx[i]];
             citype[i] = lt;
             cissoil[i] = (lt == ISTSOIL) ? 1 : 0;
             ciscrop[i] = (lt == ISTCROP) ? 1 : 0;
@@ -2535,7 +2557,7 @@ int main(int argc, char **argv) {
 
       auto stCmpCol1D = [&](const char *v, auto getFn) {
         auto it = stout.find(v); if (it == stout.end()) return;
-        extract1D(it->second->real1d, stNonUrbanColIdx, stbuf1d);
+        extract1D(it->second->data1d, stNonUrbanColIdx, stbuf1d);
         std::vector<double> computed(stNC);
         ELMxxCall(getFn(elm, computed.data(), stNC, &ierr), &ierr);
         for (int i = 0; i < stNC; ++i) {
@@ -2557,7 +2579,7 @@ int main(int argc, char **argv) {
         // getter returns d2_bin+1 elements (21) with SSW at position 5
         // Both stbuf2d and computed are LayoutLeft: element (c,j) at j*nc+c
         auto it = stout.find(v); if (it == stout.end()) return;
-        extract2D(it->second->real2d, stNonUrbanColIdx, it->second->dim1, d2_bin, stbuf2d);
+        extract2D(it->second->data2d, stNonUrbanColIdx, it->second->n1, d2_bin, stbuf2d);
         const int d2_int = d2_bin + 1;
         std::vector<double> computed(stNC * d2_int);
         int sz[2] = {stNC, d2_int};
@@ -2643,18 +2665,18 @@ int main(int argc, char **argv) {
   // Discover dimensions from first timestep
   int sfNC = 0, sfNP = 0, sfNL = 0, sfNFC = 0, sfNFP = 0;
   {
-    auto sfinp0 = reader.getInputs(allTimesteps[0], "soilflx");
+    auto sfinp0 = reader.get_inputs("soilflx", allTimesteps[0]);
     if (!sfinp0.empty()) {
       auto it_snl = sfinp0.find("snl");
-      if (it_snl != sfinp0.end()) sfNC = it_snl->second->dim1;
+      if (it_snl != sfinp0.end()) sfNC = it_snl->second->n1;
       auto it_sabg = sfinp0.find("sabg");
-      if (it_sabg != sfinp0.end()) sfNP = it_sabg->second->dim1;
+      if (it_sabg != sfinp0.end()) sfNP = it_sabg->second->n1;
       auto it_urb = sfinp0.find("urbpoi");
-      if (it_urb != sfinp0.end()) sfNL = it_urb->second->dim1;
+      if (it_urb != sfinp0.end()) sfNL = it_urb->second->n1;
       auto it_fc = sfinp0.find("nolakec");
-      if (it_fc != sfinp0.end()) sfNFC = it_fc->second->dim1;
+      if (it_fc != sfinp0.end()) sfNFC = it_fc->second->n1;
       auto it_fp = sfinp0.find("nolakep");
-      if (it_fp != sfinp0.end()) sfNFP = it_fp->second->dim1;
+      if (it_fp != sfinp0.end()) sfNFP = it_fp->second->n1;
     }
   }
 
@@ -2662,8 +2684,8 @@ int main(int argc, char **argv) {
     ELMxxCall(ELMxxInitSF(elm, sfNC, sfNP, sfNL, sfNFC, sfNFP, DTIME, &ierr), &ierr);
 
     for (int ts : allTimesteps) {
-      auto sfinp = reader.getInputs(ts, "soilflx");
-      auto sfout = reader.getOutputs(ts, "soilflx");
+      auto sfinp = reader.get_inputs("soilflx", ts);
+      auto sfout = reader.get_outputs("soilflx", ts);
       if (sfinp.empty() || sfout.empty()) continue;
 
       std::vector<double> sfb1d;
@@ -2673,24 +2695,25 @@ int main(int argc, char **argv) {
       // Direct setters (no subsetting — full grid)
       auto sfSet1D = [&](const char *v, auto fn) {
         auto it = sfinp.find(v); if (it == sfinp.end()) return;
-        ELMxxCall(fn(elm, it->second->real1d.data(), it->second->dim1, &ierr), &ierr);
+        ELMxxCall(fn(elm, it->second->data1d.data(), it->second->n1, &ierr), &ierr);
       };
       auto sfSet1DI = [&](const char *v, auto fn) {
         auto it = sfinp.find(v); if (it == sfinp.end()) return;
         // Convert 1-based → 0-based for index arrays
-        sfbi1d = it->second->int1d;
-        ELMxxCall(fn(elm, sfbi1d.data(), it->second->dim1, &ierr), &ierr);
+        sfbi1d = it->second->idata;
+        ELMxxCall(fn(elm, sfbi1d.data(), it->second->n1, &ierr), &ierr);
       };
       auto sfSet1DI_0based = [&](const char *v, auto fn) {
         auto it = sfinp.find(v); if (it == sfinp.end()) return;
-        sfbi1d = it->second->int1d;
+        sfbi1d = it->second->idata;
         for (auto &x : sfbi1d) x -= 1; // 1-based → 0-based
-        ELMxxCall(fn(elm, sfbi1d.data(), it->second->dim1, &ierr), &ierr);
+        ELMxxCall(fn(elm, sfbi1d.data(), it->second->n1, &ierr), &ierr);
       };
       auto sfSet2D = [&](const char *v, auto fn) {
         auto it = sfinp.find(v); if (it == sfinp.end()) return;
-        int sz[2] = {it->second->dim1, it->second->dim2};
-        ELMxxCall(fn(elm, it->second->real2d.data(), sz, &ierr), &ierr);
+        int sz[2] = {it->second->n1, it->second->n2};
+        auto cm = toColMajor(it->second->data2d, it->second->n1, it->second->n2);
+        ELMxxCall(fn(elm, cm.data(), sz, &ierr), &ierr);
       };
 
       // Column int
@@ -2765,7 +2788,7 @@ int main(int argc, char **argv) {
       {
         auto it = sfinp.find("nolakec");
         if (it != sfinp.end()) {
-          sfbi1d = it->second->int1d;
+          sfbi1d = it->second->idata;
           for (auto &x : sfbi1d) x -= 1;
           ELMxxCall(ELMxxSetSF_FilterNolakec(elm, sfbi1d.data(), sfNFC, &ierr), &ierr);
         }
@@ -2773,7 +2796,7 @@ int main(int argc, char **argv) {
       {
         auto it = sfinp.find("nolakep");
         if (it != sfinp.end()) {
-          sfbi1d = it->second->int1d;
+          sfbi1d = it->second->idata;
           for (auto &x : sfbi1d) x -= 1;
           ELMxxCall(ELMxxSetSF_FilterNolakep(elm, sfbi1d.data(), sfNFP, &ierr), &ierr);
         }
@@ -2790,7 +2813,7 @@ int main(int argc, char **argv) {
         std::vector<double> computed(sfNP);
         ELMxxCall(getFn(elm, computed.data(), sfNP, &ierr), &ierr);
         for (int i = 0; i < sfNP; ++i) {
-          double exp = it->second->real1d[i];
+          double exp = it->second->data1d[i];
           if (std::fabs(exp) >= SPVAL_THRESHOLD) continue;
           if (std::fabs(exp) < 1e-9 && std::fabs(computed[i]) < 1e-9) continue;
           if (!relClose(computed[i], exp, soilflxRtol)) {
@@ -2810,7 +2833,7 @@ int main(int argc, char **argv) {
         std::vector<double> computed(sfNC);
         ELMxxCall(getFn(elm, computed.data(), sfNC, &ierr), &ierr);
         for (int i = 0; i < sfNC; ++i) {
-          double exp = it->second->real1d[i];
+          double exp = it->second->data1d[i];
           if (std::fabs(exp) >= SPVAL_THRESHOLD) continue;
           // Use combined tolerance: skip if both values are tiny, or
           // if absolute difference is negligible (catches errsoi_col
@@ -2903,17 +2926,17 @@ int main(int argc, char **argv) {
   // Discover dimensions
   int sriNC = 0, sriNG = 0, sriNFH = 0, sriNFU = 0;
   {
-    auto srinp0 = reader.getInputs(allTimesteps[0], "surfrun");
+    auto srinp0 = reader.get_inputs("surfrun", allTimesteps[0]);
     if (!srinp0.empty()) {
       // Use wtfact (column-dimensioned) for NC; snl is in hydro_in, not surfrun_in
       auto it = srinp0.find("wtfact");
-      if (it != srinp0.end()) sriNC = it->second->dim1;
+      if (it != srinp0.end()) sriNC = it->second->n1;
       auto it2 = srinp0.find("fover");
-      if (it2 != srinp0.end()) sriNG = it2->second->dim1;
+      if (it2 != srinp0.end()) sriNG = it2->second->n1;
       auto it3 = srinp0.find("filter_hydrologyc");
-      if (it3 != srinp0.end()) sriNFH = it3->second->dim1;
+      if (it3 != srinp0.end()) sriNFH = it3->second->n1;
       auto it4 = srinp0.find("filter_urbanc");
-      if (it4 != srinp0.end()) sriNFU = it4->second->dim1;
+      if (it4 != srinp0.end()) sriNFU = it4->second->n1;
     }
   }
 
@@ -2922,21 +2945,21 @@ int main(int argc, char **argv) {
 
     // Static metadata from colmeta snapshot at ts=1
     {
-      auto cm = reader.getSnapshots(allTimesteps[0], "colmeta");
+      auto cm = reader.get_snapshots("colmeta", allTimesteps[0]);
       auto itCT = cm.find("itype");
       auto itGC = cm.find("gridcell");
       auto itLT = cm.find("lunit_itype");
       if (itCT != cm.end())
-        ELMxxCall(ELMxxSetSRI_Ctype(elm, itCT->second->int1d.data(), sriNC, &ierr), &ierr);
+        ELMxxCall(ELMxxSetSRI_Ctype(elm, itCT->second->idata.data(), sriNC, &ierr), &ierr);
       if (itGC != cm.end()) {
-        std::vector<int> gc0 = itGC->second->int1d;
+        std::vector<int> gc0 = itGC->second->idata;
         for (auto &x : gc0) x -= 1;
         ELMxxCall(ELMxxSetSRI_ColGridcell(elm, gc0.data(), sriNC, &ierr), &ierr);
       }
       if (itLT != cm.end()) {
         std::vector<int> isSoil(sriNC, 0), isCrop(sriNC, 0);
         for (int i = 0; i < sriNC; ++i) {
-          int lt = itLT->second->int1d[i];
+          int lt = itLT->second->idata[i];
           if (lt == ISTSOIL) isSoil[i] = 1;
           if (lt == ISTCROP) isCrop[i] = 1;
         }
@@ -2946,21 +2969,21 @@ int main(int argc, char **argv) {
     }
 
     for (int ts : allTimesteps) {
-      auto srinp = reader.getInputs(ts, "surfrun");
-      auto srout = reader.getOutputs(ts, "surfrun");
+      auto srinp = reader.get_inputs("surfrun", ts);
+      auto srout = reader.get_outputs("surfrun", ts);
       if (srinp.empty() || srout.empty()) continue;
 
       // Some variables (snl, dz, watsat, h2osoi_liq/ice, frac_h2osfc,
       // frac_sno_eff, qflx_top_soil, qflx_evap_grnd) live in hydro_in.
       // qflx_top_soil is modified by SnowWater before SurfaceRunoff, so
       // prefer hydro_after_snow snapshot over hydro_in for that variable.
-      auto hydrinp = reader.getInputs(ts, "hydro");
-      auto hydroSnap = reader.getSnapshots(ts, "hydro_after_snow");
+      auto hydrinp = reader.get_inputs("hydro", ts);
+      auto hydroSnap = reader.get_snapshots("hydro_after_snow", ts);
 
       std::vector<int> srbi1d;
 
       // Lookup helper: surfrun > hydro_after_snow > hydro
-      auto findVar = [&](const char *v) -> const ELMXX::DiagnosticRecord* {
+      auto findVar = [&](const char *v) -> const elmxx::DiagRecord* {
         auto it = srinp.find(v);
         if (it != srinp.end()) return it->second;
         auto it2 = hydroSnap.find(v);
@@ -2971,30 +2994,32 @@ int main(int argc, char **argv) {
       };
       auto sriSet1D = [&](const char *v, auto fn) {
         auto rec = findVar(v); if (!rec) return;
-        ELMxxCall(fn(elm, rec->real1d.data(), rec->dim1, &ierr), &ierr);
+        ELMxxCall(fn(elm, rec->data1d.data(), rec->n1, &ierr), &ierr);
       };
       auto sriSet1DI = [&](const char *v, auto fn) {
         auto rec = findVar(v); if (!rec) return;
-        ELMxxCall(fn(elm, rec->int1d.data(), rec->dim1, &ierr), &ierr);
+        ELMxxCall(fn(elm, rec->idata.data(), rec->n1, &ierr), &ierr);
       };
       auto sriSet2D = [&](const char *v, auto fn) {
         auto rec = findVar(v); if (!rec) return;
-        int sz[2] = {rec->dim1, rec->dim2};
-        ELMxxCall(fn(elm, rec->real2d.data(), sz, &ierr), &ierr);
+        int sz[2] = {rec->n1, rec->n2};
+        auto cm = toColMajor(rec->data2d, rec->n1, rec->n2);
+        ELMxxCall(fn(elm, cm.data(), sz, &ierr), &ierr);
       };
       // For 2D soil arrays from hydro_in that include snow layers
       // (dim2 = nlevsno+nlevgrnd), extract soil-only portion (last NLEVGRND cols).
       auto sriSet2D_soil = [&](const char *v, auto fn) {
         auto rec = findVar(v); if (!rec) return;
-        int d2 = rec->dim2;
+        int d2 = rec->n2;
         if (d2 > NLEVGRND) {
-          // hydro_in array: column-major, soil starts at column (d2 - NLEVGRND)
           int nsnow = d2 - NLEVGRND;
-          int sz[2] = {rec->dim1, NLEVGRND};
-          ELMxxCall(fn(elm, rec->real2d.data() + nsnow * rec->dim1, sz, &ierr), &ierr);
+          int sz[2] = {rec->n1, NLEVGRND};
+          auto cm = extractSoilColMajor(rec->data2d, rec->n1, d2, nsnow, NLEVGRND);
+          ELMxxCall(fn(elm, cm.data(), sz, &ierr), &ierr);
         } else {
-          int sz[2] = {rec->dim1, d2};
-          ELMxxCall(fn(elm, rec->real2d.data(), sz, &ierr), &ierr);
+          int sz[2] = {rec->n1, d2};
+          auto cm = toColMajor(rec->data2d, rec->n1, d2);
+          ELMxxCall(fn(elm, cm.data(), sz, &ierr), &ierr);
         }
       };
 
@@ -3028,7 +3053,7 @@ int main(int argc, char **argv) {
       {
         auto it = srinp.find("filter_hydrologyc");
         if (it != srinp.end()) {
-          srbi1d = it->second->int1d;
+          srbi1d = it->second->idata;
           for (auto &x : srbi1d) x -= 1;
           hydroFilt = srbi1d;
           ELMxxCall(ELMxxSetSRI_FilterHydrologyc(elm, srbi1d.data(), sriNFH, &ierr), &ierr);
@@ -3037,7 +3062,7 @@ int main(int argc, char **argv) {
       {
         auto it = srinp.find("filter_urbanc");
         if (it != srinp.end()) {
-          srbi1d = it->second->int1d;
+          srbi1d = it->second->idata;
           for (auto &x : srbi1d) x -= 1;
           ELMxxCall(ELMxxSetSRI_FilterUrbanc(elm, srbi1d.data(), sriNFU, &ierr), &ierr);
         }
@@ -3055,8 +3080,8 @@ int main(int argc, char **argv) {
       {
         auto it = srinp.find("nlevbed");
         if (it != srinp.end()) {
-          for (int i = 0; i < std::min(sriNC, it->second->dim1); ++i)
-            nlevbedVec[i] = it->second->int1d[i];
+          for (int i = 0; i < std::min(sriNC, it->second->n1); ++i)
+            nlevbedVec[i] = it->second->idata[i];
         }
       }
 
@@ -3066,7 +3091,7 @@ int main(int argc, char **argv) {
         ELMxxCall(getFn(elm, computed.data(), sriNC, &ierr), &ierr);
         for (int i : hydroFilt) {
           if (i < 0 || i >= sriNC) continue;
-          double exp = it->second->real1d[i];
+          double exp = it->second->data1d[i];
           if (std::fabs(exp) >= SPVAL_THRESHOLD) continue;
           if (std::fabs(exp) < 1e-10 && std::fabs(computed[i]) < 1e-10) continue;
           if (!relClose(computed[i], exp, surfrunRtol)) {
@@ -3083,25 +3108,26 @@ int main(int argc, char **argv) {
       };
       auto sriCmp2D = [&](const char *v, auto getFn) {
         auto it = srout.find(v); if (it == srout.end()) return;
-        int d2 = it->second->dim2;
+        int d2 = it->second->n2;
         int sz[2] = {sriNC, d2};
         std::vector<double> computed(sriNC * d2);
         ELMxxCall(getFn(elm, computed.data(), sz, &ierr), &ierr);
-        // Column-major: element (row i, col j) at index j*sriNC + i
+        // computed is column-major: element (row i, col j) at j*sriNC + i
+        // data2d is row-major: element (row i, col j) at i*d2 + j
         for (int i : hydroFilt) {
           if (i < 0 || i >= sriNC) continue;
           int maxLev = std::min(d2, nlevbedVec[i]);
           for (int j = 0; j < maxLev; ++j) {
-            int idx = j * sriNC + i;
-            double exp = it->second->real2d[idx];
+            int cidx = j * sriNC + i;  // column-major index for computed
+            double exp = it->second->data2d[i * d2 + j];  // row-major
             if (std::fabs(exp) >= SPVAL_THRESHOLD) continue;
-            if (std::fabs(exp) < 1e-10 && std::fabs(computed[idx]) < 1e-10) continue;
-            if (!relClose(computed[idx], exp, surfrunRtol)) {
+            if (std::fabs(exp) < 1e-10 && std::fabs(computed[cidx]) < 1e-10) continue;
+            if (!relClose(computed[cidx], exp, surfrunRtol)) {
               timestepOK = false;
               if (failDetails.size() < 800) {
                 std::ostringstream oss;
                 oss << std::scientific << std::setprecision(17);
-                oss << "  " << v << "[" << i << "," << j << "]: c=" << computed[idx]
+                oss << "  " << v << "[" << i << "," << j << "]: c=" << computed[cidx]
                     << " e=" << exp << "\n";
                 failDetails += oss.str();
               }
@@ -3158,17 +3184,17 @@ int main(int argc, char **argv) {
 
   int rwuNC = 0, rwuNP = 0, rwuNFC = 0;
   {
-    auto rwi0 = reader.getInputs(allTimesteps[0], "rootwu");
+    auto rwi0 = reader.get_inputs("rootwu", allTimesteps[0]);
     if (!rwi0.empty()) {
       // Use qflx_tran_veg_col for column count (nlevbed is not in rootwu_in)
       auto it = rwi0.find("qflx_tran_veg_col");
-      if (it != rwi0.end()) rwuNC = it->second->dim1;
+      if (it != rwi0.end()) rwuNC = it->second->n1;
       auto it2 = rwi0.find("qflx_tran_veg_patch");
-      if (it2 != rwi0.end()) rwuNP = it2->second->dim1;
+      if (it2 != rwi0.end()) rwuNP = it2->second->n1;
       // filter_hydrologyc is not in rootwu_in; use surfrun_in if available
-      auto sri0 = reader.getInputs(allTimesteps[0], "surfrun");
+      auto sri0 = reader.get_inputs("surfrun", allTimesteps[0]);
       auto it3 = sri0.find("filter_hydrologyc");
-      if (it3 != sri0.end()) rwuNFC = it3->second->dim1;
+      if (it3 != sri0.end()) rwuNFC = it3->second->n1;
     }
   }
 
@@ -3176,38 +3202,39 @@ int main(int argc, char **argv) {
     ELMxxCall(ELMxxInitRWU(elm, rwuNC, rwuNP, rwuNFC, &ierr), &ierr);
 
     for (int ts : allTimesteps) {
-      auto rwi = reader.getInputs(ts, "rootwu");
-      auto rwo = reader.getOutputs(ts, "rootwu");
+      auto rwi = reader.get_inputs("rootwu", ts);
+      auto rwo = reader.get_outputs("rootwu", ts);
       if (rwi.empty() || rwo.empty()) continue;
 
       std::vector<int> rbi;
 
       auto rwSet1D = [&](const char *v, auto fn) {
         auto it = rwi.find(v); if (it == rwi.end()) return;
-        ELMxxCall(fn(elm, it->second->real1d.data(), it->second->dim1, &ierr), &ierr);
+        ELMxxCall(fn(elm, it->second->data1d.data(), it->second->n1, &ierr), &ierr);
       };
       auto rwSet1DI = [&](const char *v, auto fn) {
         auto it = rwi.find(v); if (it == rwi.end()) return;
-        ELMxxCall(fn(elm, it->second->int1d.data(), it->second->dim1, &ierr), &ierr);
+        ELMxxCall(fn(elm, it->second->idata.data(), it->second->n1, &ierr), &ierr);
       };
       auto rwSet1DI_0b = [&](const char *v, auto fn) {
         auto it = rwi.find(v); if (it == rwi.end()) return;
-        rbi = it->second->int1d;
+        rbi = it->second->idata;
         for (auto &x : rbi) x -= 1;
-        ELMxxCall(fn(elm, rbi.data(), it->second->dim1, &ierr), &ierr);
+        ELMxxCall(fn(elm, rbi.data(), it->second->n1, &ierr), &ierr);
       };
       auto rwSet2D = [&](const char *v, auto fn) {
         auto it = rwi.find(v); if (it == rwi.end()) return;
-        int sz[2] = {it->second->dim1, it->second->dim2};
-        ELMxxCall(fn(elm, it->second->real2d.data(), sz, &ierr), &ierr);
+        int sz[2] = {it->second->n1, it->second->n2};
+        auto cm = toColMajor(it->second->data2d, it->second->n1, it->second->n2);
+        ELMxxCall(fn(elm, cm.data(), sz, &ierr), &ierr);
       };
 
       // nlevbed is in surfrun_in, not rootwu_in; read from surfrun
       {
-        auto sri = reader.getInputs(ts, "surfrun");
+        auto sri = reader.get_inputs("surfrun", ts);
         auto itNB = sri.find("nlevbed");
         if (itNB != sri.end())
-          ELMxxCall(ELMxxSetRWU_Nlevbed(elm, itNB->second->int1d.data(), itNB->second->dim1, &ierr), &ierr);
+          ELMxxCall(ELMxxSetRWU_Nlevbed(elm, itNB->second->idata.data(), itNB->second->n1, &ierr), &ierr);
       }
       rwSet1DI("npfts",    ELMxxSetRWU_Npfts);
       rwSet1DI_0b("pfti",  ELMxxSetRWU_Pfti);
@@ -3217,7 +3244,7 @@ int main(int argc, char **argv) {
       {
         auto it = rwi.find("patch_active");
         if (it != rwi.end())
-          ELMxxCall(ELMxxSetRWU_PatchActive(elm, it->second->int1d.data(), rwuNP, &ierr), &ierr);
+          ELMxxCall(ELMxxSetRWU_PatchActive(elm, it->second->idata.data(), rwuNP, &ierr), &ierr);
         else {
           std::vector<int> allActive(rwuNP, 1);
           ELMxxCall(ELMxxSetRWU_PatchActive(elm, allActive.data(), rwuNP, &ierr), &ierr);
@@ -3226,10 +3253,10 @@ int main(int argc, char **argv) {
       rwSet1D("qflx_tran_veg_col", ELMxxSetRWU_QflxTranVegCol);
       {
         // filter_hydrologyc is in surfrun_in, not rootwu_in
-        auto sri = reader.getInputs(ts, "surfrun");
+        auto sri = reader.get_inputs("surfrun", ts);
         auto it = sri.find("filter_hydrologyc");
         if (it != sri.end()) {
-          rbi = it->second->int1d;
+          rbi = it->second->idata;
           for (auto &x : rbi) x -= 1;
           ELMxxCall(ELMxxSetRWU_FilterHydrologyc(elm, rbi.data(), rwuNFC, &ierr), &ierr);
         }
@@ -3242,22 +3269,26 @@ int main(int argc, char **argv) {
 
       auto rwCmp2D = [&](const char *v, auto getFn) {
         auto it = rwo.find(v); if (it == rwo.end()) return;
-        int d2 = it->second->dim2;
+        int d2 = it->second->n2;
         int sz[2] = {rwuNC, d2};
         std::vector<double> computed(rwuNC * d2);
         ELMxxCall(getFn(elm, computed.data(), sz, &ierr), &ierr);
-        for (int i = 0; i < rwuNC * d2; ++i) {
-          double exp = it->second->real2d[i];
-          if (std::fabs(exp) >= SPVAL_THRESHOLD) continue;
-          if (std::fabs(exp) < 1e-10 && std::fabs(computed[i]) < 1e-10) continue;
-          if (!relClose(computed[i], exp, rootwuRtol)) {
-            timestepOK = false;
-            if (failDetails.size() < 800) {
-              std::ostringstream oss;
-              oss << std::scientific << std::setprecision(17);
-              oss << "  " << v << "[" << i << "]: c=" << computed[i]
-                  << " e=" << exp << "\n";
-              failDetails += oss.str();
+        // computed is column-major; data2d is row-major
+        for (int row = 0; row < rwuNC; ++row) {
+          for (int col = 0; col < d2; ++col) {
+            int cidx = col * rwuNC + row;  // column-major
+            double exp = it->second->data2d[row * d2 + col];  // row-major
+            if (std::fabs(exp) >= SPVAL_THRESHOLD) continue;
+            if (std::fabs(exp) < 1e-10 && std::fabs(computed[cidx]) < 1e-10) continue;
+            if (!relClose(computed[cidx], exp, rootwuRtol)) {
+              timestepOK = false;
+              if (failDetails.size() < 800) {
+                std::ostringstream oss;
+                oss << std::scientific << std::setprecision(17);
+                oss << "  " << v << "[" << row << "," << col << "]: c=" << computed[cidx]
+                    << " e=" << exp << "\n";
+                failDetails += oss.str();
+              }
             }
           }
         }
@@ -3304,16 +3335,16 @@ int main(int argc, char **argv) {
 
   int hdNC = 0, hdNT = 0, hdNG = 0, hdNFC = 0;
   {
-    auto hdi0 = reader.getInputs(allTimesteps[0], "hydrodrain");
+    auto hdi0 = reader.get_inputs("hydrodrain", allTimesteps[0]);
     if (!hdi0.empty()) {
       auto it = hdi0.find("ctype");
-      if (it != hdi0.end()) hdNC = it->second->dim1;
+      if (it != hdi0.end()) hdNC = it->second->n1;
       auto it2 = hdi0.find("forc_rain");
-      if (it2 != hdi0.end()) hdNT = it2->second->dim1;
+      if (it2 != hdi0.end()) hdNT = it2->second->n1;
       auto it3 = hdi0.find("qflx_floodg");
-      if (it3 != hdi0.end()) hdNG = it3->second->dim1;
+      if (it3 != hdi0.end()) hdNG = it3->second->n1;
       auto it4 = hdi0.find("filter_nolakec");
-      if (it4 != hdi0.end()) hdNFC = it4->second->dim1;
+      if (it4 != hdi0.end()) hdNFC = it4->second->n1;
     }
   }
 
@@ -3321,30 +3352,31 @@ int main(int argc, char **argv) {
     ELMxxCall(ELMxxInitHD(elm, hdNC, hdNT, hdNG, hdNFC, DTIME, &ierr), &ierr);
 
     for (int ts : allTimesteps) {
-      auto hdi = reader.getInputs(ts, "hydrodrain");
-      auto hdo = reader.getOutputs(ts, "hydrodrain");
+      auto hdi = reader.get_inputs("hydrodrain", ts);
+      auto hdo = reader.get_outputs("hydrodrain", ts);
       if (hdi.empty() || hdo.empty()) continue;
 
       std::vector<int> hbi;
 
       auto hdSet1D = [&](const char *v, auto fn) {
         auto it = hdi.find(v); if (it == hdi.end()) return;
-        ELMxxCall(fn(elm, it->second->real1d.data(), it->second->dim1, &ierr), &ierr);
+        ELMxxCall(fn(elm, it->second->data1d.data(), it->second->n1, &ierr), &ierr);
       };
       auto hdSet1DI = [&](const char *v, auto fn) {
         auto it = hdi.find(v); if (it == hdi.end()) return;
-        ELMxxCall(fn(elm, it->second->int1d.data(), it->second->dim1, &ierr), &ierr);
+        ELMxxCall(fn(elm, it->second->idata.data(), it->second->n1, &ierr), &ierr);
       };
       auto hdSet1DI_0b = [&](const char *v, auto fn) {
         auto it = hdi.find(v); if (it == hdi.end()) return;
-        hbi = it->second->int1d;
+        hbi = it->second->idata;
         for (auto &x : hbi) x -= 1;
-        ELMxxCall(fn(elm, hbi.data(), it->second->dim1, &ierr), &ierr);
+        ELMxxCall(fn(elm, hbi.data(), it->second->n1, &ierr), &ierr);
       };
       auto hdSet2D = [&](const char *v, auto fn) {
         auto it = hdi.find(v); if (it == hdi.end()) return;
-        int sz[2] = {it->second->dim1, it->second->dim2};
-        ELMxxCall(fn(elm, it->second->real2d.data(), sz, &ierr), &ierr);
+        int sz[2] = {it->second->n1, it->second->n2};
+        auto cm = toColMajor(it->second->data2d, it->second->n1, it->second->n2);
+        ELMxxCall(fn(elm, cm.data(), sz, &ierr), &ierr);
       };
 
       // Column int metadata
@@ -3393,7 +3425,7 @@ int main(int argc, char **argv) {
       {
         auto it = hdi.find("filter_nolakec");
         if (it != hdi.end()) {
-          hbi = it->second->int1d;
+          hbi = it->second->idata;
           for (auto &x : hbi) x -= 1;
           ELMxxCall(ELMxxSetHD_FilterNolakec(elm, hbi.data(), hdNFC, &ierr), &ierr);
         }
@@ -3410,7 +3442,7 @@ int main(int argc, char **argv) {
         std::vector<double> computed(hdNC);
         ELMxxCall(getFn(elm, computed.data(), hdNC, &ierr), &ierr);
         for (int i = 0; i < hdNC; ++i) {
-          double exp = it->second->real1d[i];
+          double exp = it->second->data1d[i];
           if (std::fabs(exp) >= SPVAL_THRESHOLD) continue;
           if (std::fabs(exp) < 1e-10 && std::fabs(computed[i]) < 1e-10) continue;
           if (!relClose(computed[i], exp, hdRtol)) {
@@ -3427,7 +3459,7 @@ int main(int argc, char **argv) {
       };
       auto hdCmp2D = [&](const char *v, auto getFn) {
         auto it = hdo.find(v); if (it == hdo.end()) return;
-        int d2 = it->second->dim2;
+        int d2 = it->second->n2;
         int sz[2] = {hdNC, d2};
         std::vector<double> computed(hdNC * d2);
         ELMxxCall(getFn(elm, computed.data(), sz, &ierr), &ierr);
@@ -3439,25 +3471,27 @@ int main(int argc, char **argv) {
         {
           auto itf = hdi.find("filter_nolakec");
           if (itf != hdi.end())
-            for (int k = 0; k < (int)itf->second->int1d.size(); ++k)
-              filterCols.insert(itf->second->int1d[k] - 1); // 1→0 based
+            for (int k = 0; k < (int)itf->second->idata.size(); ++k)
+              filterCols.insert(itf->second->idata[k] - 1); // 1→0 based
         }
-        for (int i = 0; i < hdNC * d2; ++i) {
-          // LayoutLeft flat index: col = i % hdNC;
-          int col = i % hdNC;
-          if (!filterCols.empty() && filterCols.find(col) == filterCols.end())
+        // computed is column-major; data2d is row-major
+        for (int row = 0; row < hdNC; ++row) {
+          if (!filterCols.empty() && filterCols.find(row) == filterCols.end())
             continue; // skip non-filter columns
-          double exp = it->second->real2d[i];
-          if (std::fabs(exp) >= SPVAL_THRESHOLD) continue;
-          if (std::fabs(exp) < 1e-10 && std::fabs(computed[i]) < 1e-10) continue;
-          if (!relClose(computed[i], exp, hdRtol)) {
-            timestepOK = false;
-            if (failDetails.size() < 800) {
-              std::ostringstream oss;
-              oss << std::scientific << std::setprecision(17);
-              oss << "  " << v << "[" << i << "]: c=" << computed[i]
-                  << " e=" << exp << "\n";
-              failDetails += oss.str();
+          for (int col = 0; col < d2; ++col) {
+            int cidx = col * hdNC + row;  // column-major
+            double exp = it->second->data2d[row * d2 + col];  // row-major
+            if (std::fabs(exp) >= SPVAL_THRESHOLD) continue;
+            if (std::fabs(exp) < 1e-10 && std::fabs(computed[cidx]) < 1e-10) continue;
+            if (!relClose(computed[cidx], exp, hdRtol)) {
+              timestepOK = false;
+              if (failDetails.size() < 800) {
+                std::ostringstream oss;
+                oss << std::scientific << std::setprecision(17);
+                oss << "  " << v << "[" << row << "," << col << "]: c=" << computed[cidx]
+                    << " e=" << exp << "\n";
+                failDetails += oss.str();
+              }
             }
           }
         }

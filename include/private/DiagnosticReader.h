@@ -45,7 +45,7 @@ struct DiagRecord {
   // Payload — exactly one is populated based on ndims
   double scalar = 0.0;           // ndims == 0
   std::vector<double> data1d;    // ndims == 1
-  std::vector<double> data2d;    // ndims == 2 (stored row-major after transpose)
+  std::vector<double> data2d;    // ndims == 2 (stored row-major)
   int n1 = 0, n2 = 0;           // original Fortran dimensions for 2D
   std::vector<int32_t> idata;    // ndims == -1
 };
@@ -133,19 +133,30 @@ public:
       }
       if (!f) break;
 
-      // Index by (timestep, label)
+      // Index by (timestep, label) and by timestep
       auto key = std::make_pair(ts, rec.label);
       index_[key].push_back(records_.size());
+      by_timestep_[ts].push_back(records_.size());
       records_.push_back(std::move(rec));
     }
   }
 
   /// Number of distinct timesteps in the file.
   int num_timesteps() const {
-    std::set<int> ts_set;
-    for (auto &r : records_) ts_set.insert(r.timestep);
-    return static_cast<int>(ts_set.size());
+    return static_cast<int>(by_timestep_.size());
   }
+
+  /// Sorted list of timestep indices.
+  std::vector<int> timesteps() const {
+    std::vector<int> ts;
+    ts.reserve(by_timestep_.size());
+    for (auto &kv : by_timestep_)
+      ts.push_back(kv.first);
+    return ts;
+  }
+
+  /// Total number of records in the file.
+  size_t num_records() const { return records_.size(); }
 
   /// All unique labels.
   std::vector<std::string> labels() const {
@@ -199,6 +210,12 @@ public:
     return get_by_direction(routine, "out", timestep);
   }
 
+  /// Get all snapshot variables for a routine at a given timestep.
+  std::map<std::string, const DiagRecord *>
+  get_snapshots(const std::string &routine, int timestep) const {
+    return get_by_direction(routine, "snapshot", timestep);
+  }
+
   // ── Topology helpers (colmeta records at timestep 1) ──
 
   std::vector<int32_t> get_filter_nourbanp() const {
@@ -236,6 +253,8 @@ private:
   std::vector<DiagRecord> records_;
   // Index: (timestep, label) → vector of indices into records_
   std::map<std::pair<int, std::string>, std::vector<size_t>> index_;
+  // Index: timestep → vector of indices into records_
+  std::map<int, std::vector<size_t>> by_timestep_;
 
   static std::string trim(const std::string &s) {
     size_t start = s.find_first_not_of(" \t\0");
@@ -273,9 +292,12 @@ private:
   get_by_direction(const std::string &routine, const std::string &dir,
                    int timestep) const {
     std::map<std::string, const DiagRecord *> result;
-    for (auto &r : records_) {
-      if (r.timestep == timestep && r.routine == routine &&
-          r.direction == dir) {
+    auto it = by_timestep_.find(timestep);
+    if (it == by_timestep_.end())
+      return result;
+    for (auto idx : it->second) {
+      auto &r = records_[idx];
+      if (r.routine == routine && r.direction == dir) {
         if (result.find(r.varname) == result.end()) {
           result[r.varname] = &r;
         }

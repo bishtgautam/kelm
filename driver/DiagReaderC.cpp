@@ -4,7 +4,7 @@
 /// natural-column / natural-patch subset of full-grid arrays.
 
 #include "DiagReaderC.h"
-#include "DiagnosticReader.h"
+#include "private/DiagnosticReader.h"
 #include <algorithm>
 #include <cstring>
 #include <stdexcept>
@@ -16,7 +16,7 @@
 // ─────────────────────────────────────────────────────────────────────────────
 
 struct DiagReaderState {
-  ELMXX::DiagnosticReader    reader;       ///< owns all DiagnosticRecord data
+  elmxx::DiagnosticReader    reader;       ///< owns all DiagnosticRecord data
   std::vector<int>           allTimesteps; ///< sorted timestep list
   int                        numNatCols    = 0;
   int                        numNatPatches = 0;
@@ -29,14 +29,14 @@ struct DiagReaderState {
     allTimesteps = reader.timesteps();
 
     // Read topology from the first timestep's "surfrad" inputs.
-    auto inp0 = reader.getInputs(allTimesteps[0], "surfrad");
+    auto inp0 = reader.get_inputs("surfrad", allTimesteps[0]);
 
     // filter_nourbanp: 1-based indices of active non-urban patches
     const auto *filterRec = inp0.at("filter_nourbanp");
-    numNatPatches = filterRec->dim1;
+    numNatPatches = filterRec->n1;
     natPatchFullIdx.resize(numNatPatches);
     for (int i = 0; i < numNatPatches; ++i)
-      natPatchFullIdx[i] = filterRec->int1d[i] - 1; // 1-based → 0-based
+      natPatchFullIdx[i] = filterRec->idata[i] - 1; // 1-based → 0-based
 
     // patch_column: 1-based full-grid patch→column mapping
     const auto *pcRec = inp0.at("patch_column");
@@ -46,7 +46,7 @@ struct DiagReaderState {
       std::vector<int> colSet;
       colSet.reserve(numNatPatches);
       for (int i = 0; i < numNatPatches; ++i)
-        colSet.push_back(pcRec->int1d[natPatchFullIdx[i]] - 1);
+        colSet.push_back(pcRec->idata[natPatchFullIdx[i]] - 1);
       std::sort(colSet.begin(), colSet.end());
       colSet.erase(std::unique(colSet.begin(), colSet.end()), colSet.end());
       natColFullIdx = colSet;
@@ -62,7 +62,7 @@ struct DiagReaderState {
     // Dense 0-based patch→column mapping
     natPatchColumn.resize(numNatPatches);
     for (int i = 0; i < numNatPatches; ++i) {
-      int fullCol0 = pcRec->int1d[natPatchFullIdx[i]] - 1;
+      int fullCol0 = pcRec->idata[natPatchFullIdx[i]] - 1;
       natPatchColumn[i] = fullColToNat[fullCol0];
     }
   }
@@ -83,31 +83,31 @@ struct DiagReaderState {
       out[i] = src[idx[i]];
   }
 
-  /// Column-major 2-D extraction.
-  /// Source layout: (fullDim1 × dim2) column-major, element at [j*fullDim1+i]
+  /// 2-D subset extraction (row-major input → column-major output).
+  /// Source layout: row-major (fullDim1 × dim2), element at [i*dim2+j]
   /// Output layout: (n × dim2) column-major, element at [j*n+i]
   void extract2D(const std::vector<double> &src,
                  const std::vector<int>    &idx,
-                 int fullDim1, int dim2,
+                 int /*fullDim1*/, int dim2,
                  double *out) const {
     const int n = (int)idx.size();
     for (int j = 0; j < dim2; ++j)
       for (int i = 0; i < n; ++i)
-        out[j * n + i] = src[j * fullDim1 + idx[i]];
+        out[j * n + i] = src[idx[i] * dim2 + j];
   }
 
   // ── record lookup ────────────────────────────────────────────────────
 
   /// Returns nullptr if variable not found.
-  const ELMXX::DiagnosticRecord *findRecord(
+  const elmxx::DiagRecord *findRecord(
       int ts,
       const std::string &routine,
       const std::string &varname,
       int direction) const {
     // direction 0 = inputs, 1 = outputs
     auto map = (direction == 0)
-                   ? reader.getInputs(ts, routine)
-                   : reader.getOutputs(ts, routine);
+                   ? reader.get_inputs(routine, ts)
+                   : reader.get_outputs(routine, ts);
     auto it = map.find(varname);
     return (it == map.end()) ? nullptr : it->second;
   }
@@ -165,7 +165,7 @@ int ELMxxDiagGetCol1DInt(ELMxxDiagReader_t dr, int ts,
   auto *st  = static_cast<DiagReaderState *>(dr);
   auto *rec = st->findRecord(ts, routine, varname, direction);
   if (!rec) return 1;
-  st->extractInt1D(rec->int1d, st->natColFullIdx, buf);
+  st->extractInt1D(rec->idata, st->natColFullIdx, buf);
   return 0;
 }
 
@@ -175,7 +175,7 @@ int ELMxxDiagGetCol1D(ELMxxDiagReader_t dr, int ts,
   auto *st  = static_cast<DiagReaderState *>(dr);
   auto *rec = st->findRecord(ts, routine, varname, direction);
   if (!rec) return 1;
-  st->extract1D(rec->real1d, st->natColFullIdx, buf);
+  st->extract1D(rec->data1d, st->natColFullIdx, buf);
   return 0;
 }
 
@@ -185,7 +185,7 @@ int ELMxxDiagGetCol2D(ELMxxDiagReader_t dr, int ts,
   auto *st  = static_cast<DiagReaderState *>(dr);
   auto *rec = st->findRecord(ts, routine, varname, direction);
   if (!rec) return 1;
-  st->extract2D(rec->real2d, st->natColFullIdx, rec->dim1, ncols, buf);
+  st->extract2D(rec->data2d, st->natColFullIdx, rec->n1, ncols, buf);
   return 0;
 }
 
@@ -195,7 +195,7 @@ int ELMxxDiagGetPatch1D(ELMxxDiagReader_t dr, int ts,
   auto *st  = static_cast<DiagReaderState *>(dr);
   auto *rec = st->findRecord(ts, routine, varname, direction);
   if (!rec) return 1;
-  st->extract1D(rec->real1d, st->natPatchFullIdx, buf);
+  st->extract1D(rec->data1d, st->natPatchFullIdx, buf);
   return 0;
 }
 
@@ -205,6 +205,6 @@ int ELMxxDiagGetPatch2D(ELMxxDiagReader_t dr, int ts,
   auto *st  = static_cast<DiagReaderState *>(dr);
   auto *rec = st->findRecord(ts, routine, varname, direction);
   if (!rec) return 1;
-  st->extract2D(rec->real2d, st->natPatchFullIdx, rec->dim1, ncols, buf);
+  st->extract2D(rec->data2d, st->natPatchFullIdx, rec->n1, ncols, buf);
   return 0;
 }
