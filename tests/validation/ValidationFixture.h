@@ -15,10 +15,12 @@
 #include "DiagnosticReader.h"
 #include "TestUtils.h"
 #include "Topology.h"
+#include "VarSpec.h"
 #include "ELMxx.h"
 #include <algorithm>
 #include <cmath>
 #include <gtest/gtest.h>
+#include <initializer_list>
 #include <map>
 #include <memory>
 #include <set>
@@ -336,6 +338,226 @@ protected:
     if (it == records.end())
       return 0.0;
     return it->second->scalar;
+  }
+
+  // ── Table-driven input helpers ──
+
+  /// Set 1D double column-level inputs from a spec table.
+  static void set_col_1d(ELMxxType elm, const RecordMap &inputs,
+                         std::initializer_list<Var1D> vars) {
+    ELMxxErrorCode ierr;
+    for (auto &v : vars) {
+      auto nat = extract_natural_columns(get_1d(inputs, v.name));
+      v.setter(elm, nat.data(), numNatCol_, &ierr);
+      ASSERT_EQ(ierr, ELMXX_SUCCESS) << "set_col_1d: " << v.name;
+    }
+  }
+
+  /// Set 2D double column-level inputs (row-major → column-major).
+  static void set_col_2d(ELMxxType elm, const RecordMap &inputs,
+                         std::initializer_list<Var2D> vars) {
+    ELMxxErrorCode ierr;
+    for (auto &v : vars) {
+      int n1, n2;
+      auto full = get_2d(inputs, v.name, n1, n2);
+      auto nat = extract_natural_columns_2d(full, n1, n2);
+      auto cm = to_layout_left(nat, numNatCol_, n2);
+      int sz[2] = {numNatCol_, n2};
+      v.setter(elm, cm.data(), sz, &ierr);
+      ASSERT_EQ(ierr, ELMXX_SUCCESS) << "set_col_2d: " << v.name;
+    }
+  }
+
+  /// Set 2D double column-level inputs with truncation to n2_target columns.
+  static void set_col_2d_trunc(ELMxxType elm, const RecordMap &inputs,
+                               int n2_target,
+                               std::initializer_list<Var2D> vars) {
+    ELMxxErrorCode ierr;
+    for (auto &v : vars) {
+      int n1, n2;
+      auto full = get_2d(inputs, v.name, n1, n2);
+      auto nat = extract_natural_columns_2d(full, n1, n2);
+      auto trunc = truncate_2d(nat, numNatCol_, n2, n2_target);
+      auto cm = to_layout_left(trunc, numNatCol_, n2_target);
+      int sz[2] = {numNatCol_, n2_target};
+      v.setter(elm, cm.data(), sz, &ierr);
+      ASSERT_EQ(ierr, ELMXX_SUCCESS) << "set_col_2d_trunc: " << v.name;
+    }
+  }
+
+  /// Set 1D int column-level inputs.
+  static void set_col_int(ELMxxType elm, const RecordMap &inputs,
+                          std::initializer_list<VarInt> vars) {
+    ELMxxErrorCode ierr;
+    for (auto &v : vars) {
+      auto nat = extract_natural_columns_int(get_int(inputs, v.name));
+      v.setter(elm, nat.data(), numNatCol_, &ierr);
+      ASSERT_EQ(ierr, ELMXX_SUCCESS) << "set_col_int: " << v.name;
+    }
+  }
+
+  /// Set 1D double patch-level inputs.
+  static void set_patch_1d(ELMxxType elm, const RecordMap &inputs,
+                           std::initializer_list<Var1D> vars) {
+    ELMxxErrorCode ierr;
+    for (auto &v : vars) {
+      auto nat = extract_natural_patches(get_1d(inputs, v.name));
+      v.setter(elm, nat.data(), numNatPatch_, &ierr);
+      ASSERT_EQ(ierr, ELMXX_SUCCESS) << "set_patch_1d: " << v.name;
+    }
+  }
+
+  /// Set 2D double patch-level inputs (row-major → column-major).
+  static void set_patch_2d(ELMxxType elm, const RecordMap &inputs,
+                           std::initializer_list<Var2D> vars) {
+    ELMxxErrorCode ierr;
+    for (auto &v : vars) {
+      int n1, n2;
+      auto full = get_2d(inputs, v.name, n1, n2);
+      auto nat = extract_natural_patches_2d(full, n1, n2);
+      auto cm = to_layout_left(nat, numNatPatch_, n2);
+      int sz[2] = {numNatPatch_, n2};
+      v.setter(elm, cm.data(), sz, &ierr);
+      ASSERT_EQ(ierr, ELMXX_SUCCESS) << "set_patch_2d: " << v.name;
+    }
+  }
+
+  /// Set 1D int patch-level inputs.
+  static void set_patch_int(ELMxxType elm, const RecordMap &inputs,
+                            std::initializer_list<VarInt> vars) {
+    ELMxxErrorCode ierr;
+    for (auto &v : vars) {
+      auto nat = extract_natural_patches_int(get_int(inputs, v.name));
+      v.setter(elm, nat.data(), numNatPatch_, &ierr);
+      ASSERT_EQ(ierr, ELMXX_SUCCESS) << "set_patch_int: " << v.name;
+    }
+  }
+
+  /// Broadcast gridcell-level data to columns, then set via 1D setter.
+  /// Gridcell data from the diagnostic binary is already at the right size.
+  static void set_gc_to_col(ELMxxType elm, const RecordMap &inputs,
+                            std::initializer_list<Var1D> vars) {
+    ELMxxErrorCode ierr;
+    for (auto &v : vars) {
+      auto gc = get_1d(inputs, v.name);
+      auto nat = broadcast_gc_to_col(gc);
+      v.setter(elm, nat.data(), numNatCol_, &ierr);
+      ASSERT_EQ(ierr, ELMXX_SUCCESS) << "set_gc_to_col: " << v.name;
+    }
+  }
+
+  /// Broadcast gridcell-level data to patches, then set via 1D setter.
+  static void set_gc_to_patch(ELMxxType elm, const RecordMap &inputs,
+                              std::initializer_list<Var1D> vars) {
+    ELMxxErrorCode ierr;
+    for (auto &v : vars) {
+      auto gc = get_1d(inputs, v.name);
+      auto nat = broadcast_gc_to_patch(gc);
+      v.setter(elm, nat.data(), numNatPatch_, &ierr);
+      ASSERT_EQ(ierr, ELMXX_SUCCESS) << "set_gc_to_patch: " << v.name;
+    }
+  }
+
+  /// Broadcast column-level data to patches, then set via 1D setter.
+  static void set_col_to_patch(ELMxxType elm, const RecordMap &inputs,
+                               std::initializer_list<Var1D> vars) {
+    ELMxxErrorCode ierr;
+    for (auto &v : vars) {
+      auto nat_col = extract_natural_columns(get_1d(inputs, v.name));
+      auto nat_patch = broadcast_col_to_patch(nat_col);
+      v.setter(elm, nat_patch.data(), numNatPatch_, &ierr);
+      ASSERT_EQ(ierr, ELMXX_SUCCESS) << "set_col_to_patch: " << v.name;
+    }
+  }
+
+  // ── Table-driven output comparison helpers ──
+
+  /// Compare 1D double patch-level outputs against expected.
+  static void compare_patch_1d(ELMxxType elm, const RecordMap &outputs,
+                               std::initializer_list<Out1D> vars,
+                               double rtol) {
+    ELMxxErrorCode ierr;
+    for (auto &v : vars) {
+      auto full = get_1d(outputs, v.name);
+      if (full.empty())
+        continue;
+      auto expected = extract_natural_patches(full);
+      std::vector<double> actual(numNatPatch_);
+      v.getter(elm, actual.data(), numNatPatch_, &ierr);
+      ASSERT_EQ(ierr, ELMXX_SUCCESS) << "compare_patch_1d: " << v.name;
+      expect_near_1d(actual.data(), expected, numNatPatch_, rtol, v.name);
+    }
+  }
+
+  /// Compare 1D double column-level outputs against expected.
+  static void compare_col_1d(ELMxxType elm, const RecordMap &outputs,
+                             std::initializer_list<Out1D> vars, double rtol) {
+    ELMxxErrorCode ierr;
+    for (auto &v : vars) {
+      auto full = get_1d(outputs, v.name);
+      if (full.empty())
+        continue;
+      auto expected = extract_natural_columns(full);
+      std::vector<double> actual(numNatCol_);
+      v.getter(elm, actual.data(), numNatCol_, &ierr);
+      ASSERT_EQ(ierr, ELMXX_SUCCESS) << "compare_col_1d: " << v.name;
+      expect_near_1d(actual.data(), expected, numNatCol_, rtol, v.name);
+    }
+  }
+
+  /// Compare 2D double patch-level outputs (column-major → row-major).
+  static void compare_patch_2d(ELMxxType elm, const RecordMap &outputs,
+                               std::initializer_list<Out2D> vars,
+                               double rtol) {
+    ELMxxErrorCode ierr;
+    for (auto &v : vars) {
+      int n1, n2;
+      auto full = get_2d(outputs, v.name, n1, n2);
+      if (full.empty())
+        continue;
+      auto expected = extract_natural_patches_2d(full, n1, n2);
+      std::vector<double> actual_cm(numNatPatch_ * n2);
+      int sz[2] = {numNatPatch_, n2};
+      v.getter(elm, actual_cm.data(), sz, &ierr);
+      ASSERT_EQ(ierr, ELMXX_SUCCESS) << "compare_patch_2d: " << v.name;
+      auto actual = to_row_major(actual_cm, numNatPatch_, n2);
+      expect_near_2d(actual.data(), expected, numNatPatch_, n2, rtol, v.name);
+    }
+  }
+
+  /// Compare 2D double column-level outputs (column-major → row-major).
+  static void compare_col_2d(ELMxxType elm, const RecordMap &outputs,
+                             std::initializer_list<Out2D> vars, double rtol) {
+    ELMxxErrorCode ierr;
+    for (auto &v : vars) {
+      int n1, n2;
+      auto full = get_2d(outputs, v.name, n1, n2);
+      if (full.empty())
+        continue;
+      auto expected = extract_natural_columns_2d(full, n1, n2);
+      std::vector<double> actual_cm(numNatCol_ * n2);
+      int sz[2] = {numNatCol_, n2};
+      v.getter(elm, actual_cm.data(), sz, &ierr);
+      ASSERT_EQ(ierr, ELMXX_SUCCESS) << "compare_col_2d: " << v.name;
+      auto actual = to_row_major(actual_cm, numNatCol_, n2);
+      expect_near_2d(actual.data(), expected, numNatCol_, n2, rtol, v.name);
+    }
+  }
+
+  /// Compare 1D int column-level outputs.
+  static void compare_col_int(ELMxxType elm, const RecordMap &outputs,
+                              std::initializer_list<OutInt> vars) {
+    ELMxxErrorCode ierr;
+    for (auto &v : vars) {
+      auto full = get_int(outputs, v.name);
+      if (full.empty())
+        continue;
+      auto expected = extract_natural_columns_int(full);
+      std::vector<int> actual(numNatCol_);
+      v.getter(elm, actual.data(), numNatCol_, &ierr);
+      ASSERT_EQ(ierr, ELMXX_SUCCESS) << "compare_col_int: " << v.name;
+      expect_eq_int(actual.data(), expected, numNatCol_, v.name);
+    }
   }
 
   // ── Reader accessor ──

@@ -15,6 +15,7 @@
 #include "DiagnosticReader.h"
 #include "ELMxx.h"
 #include "ValidationFixture.h"
+#include "VarSpec.h"
 #include <Kokkos_Core.hpp>
 #include <gtest/gtest.h>
 
@@ -42,95 +43,46 @@ protected:
 
     // ── Set patch-level inputs ──
 
-    { // elai
-      auto nat = extract_natural_patches(get_1d(inputs, "elai"));
-      ELMxxSetElai(elm, nat.data(), numNatPatch_, &ierr);
-      ASSERT_EQ(ierr, ELMXX_SUCCESS);
-    }
-    { // tlai_z
-      auto nat = extract_natural_patches(get_1d(inputs, "tlai_z"));
-      ELMxxSetTlaiZ(elm, nat.data(), numNatPatch_, &ierr);
-      ASSERT_EQ(ierr, ELMXX_SUCCESS);
-    }
-    { // fsun_z
-      auto nat = extract_natural_patches(get_1d(inputs, "fsun_z"));
-      ELMxxSetFsunZ(elm, nat.data(), numNatPatch_, &ierr);
-      ASSERT_EQ(ierr, ELMXX_SUCCESS);
-    }
-    { // fabd_sun_z
-      auto nat = extract_natural_patches(get_1d(inputs, "fabd_sun_z"));
-      ELMxxSetFabdSunZ(elm, nat.data(), numNatPatch_, &ierr);
-      ASSERT_EQ(ierr, ELMXX_SUCCESS);
-    }
-    { // fabd_sha_z
-      auto nat = extract_natural_patches(get_1d(inputs, "fabd_sha_z"));
-      ELMxxSetFabdShaZ(elm, nat.data(), numNatPatch_, &ierr);
-      ASSERT_EQ(ierr, ELMXX_SUCCESS);
-    }
-    { // fabi_sun_z
-      auto nat = extract_natural_patches(get_1d(inputs, "fabi_sun_z"));
-      ELMxxSetFabiSunZ(elm, nat.data(), numNatPatch_, &ierr);
-      ASSERT_EQ(ierr, ELMXX_SUCCESS);
-    }
-    { // fabi_sha_z
-      auto nat = extract_natural_patches(get_1d(inputs, "fabi_sha_z"));
-      ELMxxSetFabiShaZ(elm, nat.data(), numNatPatch_, &ierr);
-      ASSERT_EQ(ierr, ELMXX_SUCCESS);
-    }
-    { // nrad (int)
-      auto full = get_int(inputs, "nrad");
-      auto nat = extract_natural_patches_int(full);
-      ELMxxSetNrad(elm, nat.data(), numNatPatch_, &ierr);
-      ASSERT_EQ(ierr, ELMXX_SUCCESS);
-    }
-    { // forc_solad: 1D in binary (VIS only) → pack into 2D (P,2) with NIR=0
-      auto nat_vis = extract_natural_patches(get_1d(inputs, "forc_solad"));
-      // Build row-major 2D: [p0_VIS, p0_NIR, p1_VIS, p1_NIR, ...]
+    set_patch_1d(elm, inputs,
+                 {{"elai", ELMxxSetElai},
+                  {"tlai_z", ELMxxSetTlaiZ},
+                  {"fsun_z", ELMxxSetFsunZ},
+                  {"fabd_sun_z", ELMxxSetFabdSunZ},
+                  {"fabd_sha_z", ELMxxSetFabdShaZ},
+                  {"fabi_sun_z", ELMxxSetFabiSunZ},
+                  {"fabi_sha_z", ELMxxSetFabiShaZ}});
+
+    set_patch_int(elm, inputs, {{"nrad", ELMxxSetNrad}});
+
+    // forc_solad/forc_solai: 1D in binary (VIS only) → pack into 2D (P,2)
+    auto pack_1d_to_2d = [&](const char *name, Setter2D setter) {
+      auto nat_vis = extract_natural_patches(get_1d(inputs, name));
       std::vector<double> sol2d_rm(numNatPatch_ * 2, 0.0);
-      for (int i = 0; i < numNatPatch_; ++i) {
-        sol2d_rm[i * 2 + 0] = nat_vis[i]; // VIS
-        // NIR stays 0
-      }
+      for (int i = 0; i < numNatPatch_; ++i)
+        sol2d_rm[i * 2] = nat_vis[i]; // VIS; NIR stays 0
       auto sol2d = to_layout_left(sol2d_rm, numNatPatch_, 2);
       int sz[2] = {numNatPatch_, 2};
-      ELMxxSetForcSolad(elm, sol2d.data(), sz, &ierr);
+      setter(elm, sol2d.data(), sz, &ierr);
       ASSERT_EQ(ierr, ELMXX_SUCCESS);
-    }
-    { // forc_solai: 1D in binary (VIS only) → pack into 2D (P,2) with NIR=0
-      auto nat_vis = extract_natural_patches(get_1d(inputs, "forc_solai"));
-      std::vector<double> sol2d_rm(numNatPatch_ * 2, 0.0);
-      for (int i = 0; i < numNatPatch_; ++i) {
-        sol2d_rm[i * 2 + 0] = nat_vis[i]; // VIS
-      }
-      auto sol2d = to_layout_left(sol2d_rm, numNatPatch_, 2);
-      int sz[2] = {numNatPatch_, 2};
-      ELMxxSetForcSolai(elm, sol2d.data(), sz, &ierr);
-      ASSERT_EQ(ierr, ELMXX_SUCCESS);
-    }
+    };
+    pack_1d_to_2d("forc_solad", ELMxxSetForcSolad);
+    pack_1d_to_2d("forc_solai", ELMxxSetForcSolai);
 
     // ── Compute ──
     ELMxxComputeCanopySunShadeFractions(elm, &ierr);
     ASSERT_EQ(ierr, ELMXX_SUCCESS);
 
     // ── Compare patch-level outputs ──
-    auto check_patch_1d = [&](const char *varname, auto getter_fn) {
-      auto full = get_1d(outputs, varname);
-      if (full.empty())
-        return;
-      auto expected = extract_natural_patches(full);
-      std::vector<double> actual(numNatPatch_);
-      getter_fn(elm, actual.data(), numNatPatch_, &ierr);
-      ASSERT_EQ(ierr, ELMXX_SUCCESS);
-      expect_near_1d(actual.data(), expected, numNatPatch_, RTOL, varname);
-    };
 
-    check_patch_1d("fsun", ELMxxGetFsun);
-    check_patch_1d("laisun", ELMxxGetLaisun);
-    check_patch_1d("laisha", ELMxxGetLaisha);
-    check_patch_1d("laisun_z", ELMxxGetLaisunZ);
-    check_patch_1d("laisha_z", ELMxxGetLaishaZ);
-    check_patch_1d("parsun_z", ELMxxGetParsunZ);
-    check_patch_1d("parsha_z", ELMxxGetParshaZ);
+    compare_patch_1d(elm, outputs,
+                     {{"fsun", ELMxxGetFsun},
+                      {"laisun", ELMxxGetLaisun},
+                      {"laisha", ELMxxGetLaisha},
+                      {"laisun_z", ELMxxGetLaisunZ},
+                      {"laisha_z", ELMxxGetLaishaZ},
+                      {"parsun_z", ELMxxGetParsunZ},
+                      {"parsha_z", ELMxxGetParshaZ}},
+                     RTOL);
 
     ELMxxDestroy(&elm, &ierr);
   }

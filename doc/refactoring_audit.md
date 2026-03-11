@@ -187,7 +187,7 @@ If `KokkosViewMacros.h` needs extra type variants (e.g., `DECLARE_DEVICE_VIEW(1D
 
 ---
 
-## 6 — Validation Test Boilerplate  *(MEDIUM priority)*
+## 6 — Validation Test Boilerplate  *(MEDIUM priority)* ✅
 
 ### What
 Each of the 17 validation `*_val.cpp` files repeats the same multi-line ceremony for every variable:
@@ -215,38 +215,48 @@ A single test may have 30–60 such blocks.
 All 17 files under `tests/validation/`.
 
 ### Refactored Design
-Add table-driven helpers to `ValidationFixture`:
+Created `VarSpec.h` with lightweight spec structs (`Var1D`, `Var2D`, `VarInt`,
+`Out1D`, `Out2D`, `OutInt`) that pair a diagnostic-reader variable name with a
+C-API function pointer. Added 15 table-driven helper methods to
+`ValidationFixture.h`:
+
+- **Input helpers**: `set_col_1d`, `set_col_2d`, `set_col_2d_trunc`,
+  `set_col_int`, `set_patch_1d`, `set_patch_2d`, `set_patch_int`,
+  `set_gc_to_col`, `set_gc_to_patch`, `set_col_to_patch`
+- **Output helpers**: `compare_patch_1d`, `compare_col_1d`, `compare_patch_2d`,
+  `compare_col_2d`, `compare_col_int`
+
+Each test file becomes compact spec tables + helper calls:
 
 ```cpp
-struct VarSpec {
-  const char *diag_name;           // name in DiagnosticReader
-  void (*setter)(ELMxxType, const double*, int, ELMxxErrorCode*);
-  void (*getter)(ELMxxType, double*, int, ELMxxErrorCode*);
-  enum Extract { NAT_COL, NAT_PATCH, URBAN_COL, NAT_COL_2D, NAT_PATCH_2D } kind;
-  int n2 = 0;  // second dimension for 2D
-};
-
-void set_inputs(ELMxxType elm, const RecordMap &inputs,
-                std::span<const VarSpec> specs);
-int  compare_outputs(ELMxxType elm, const RecordMap &outputs,
-                     std::span<const VarSpec> specs, double rtol);
-```
-
-Each test file becomes a table + two calls:
-
-```cpp
-static const VarSpec surfrad_inputs[] = {
-  {"forc_solad", ELMxxSetForcSolad, nullptr, VarSpec::NAT_PATCH},
-  {"forc_solai", ELMxxSetForcSolai, nullptr, VarSpec::NAT_PATCH},
-  ...
-};
-set_inputs(elm, inputs, surfrad_inputs);
+set_col_1d(elm, inputs, {
+  {"frac_sno", ELMxxSetFracSno}, {"t_grnd", ELMxxSetTGrnd}, ...
+});
 ELMxxComputeSurfaceRadiation(elm, &ierr);
-compare_outputs(elm, outputs, surfrad_outputs, 1e-12);
+compare_patch_1d(elm, outputs, {{"sabg", ELMxxGetSabg}, ...}, RTOL);
 ```
+
+### Migrated (6 natural fixture-based tests)
+| File | Before | After | Reduction |
+|------|--------|-------|-----------|
+| test_surfrad_val.cpp | 319 | 126 | 60% |
+| test_canhydro_val.cpp | 250 | 136 | 46% |
+| test_sunshade_val.cpp | 154 | 106 | 31% |
+| test_cantemp_val.cpp | 363 | 192 | 47% |
+| test_bgflux_val.cpp | 348 | 134 | 61% |
+| test_canflx_val.cpp | 569 | 207 | 64% |
+| **Total** | **2003** | **901** | **55%** |
+
+Plus 89 lines of new shared infrastructure (VarSpec.h) and ~200 lines of helpers
+in ValidationFixture.h.
+
+Urban tests (urbanrad, urbanflux) and direct-kernel tests were not migrated —
+urban uses a different fixture/extraction pattern and direct-kernel tests bypass
+the C-API entirely.
 
 ### Impact
-Cuts each test file from 300–500 lines to ~80 lines. Easier to add new kernel tests.
+55% reduction across 6 test files. New kernel tests can be added as compact
+tables rather than verbose per-variable blocks.
 
 ---
 
@@ -428,7 +438,7 @@ The production driver becomes ~100 lines (from 3,524). The time-stepping logic i
 | 3 | Consolidate DiagnosticReader | **HIGH** | ~240 | driver/DiagnosticReader.h (delete), include/private/DiagnosticReader.h, driver.cpp, test_integration.cpp |
 | 4 | UrbanValidationFixture dedup | **MEDIUM** | ~120 | UrbanValidationFixture.h, (optionally) new TestUtils.h |
 | 5 | Data-header macro unification | **MEDIUM** | ~150 | 5 Tier-2 Data.h files, KokkosViewMacros.h |
-| 6 | Validation test table-driven inputs/outputs | **MEDIUM** | ~4 000+ | 17 *_val.cpp files, ValidationFixture.h |
+| 6 | Validation test table-driven inputs/outputs | **MEDIUM** ✅ | ~1 100 saved | 6 *_val.cpp files, VarSpec.h, ValidationFixture.h |
 | 7 | `kv::` namespace extraction | **MEDIUM** | ~80 | test_integration.cpp, new KokkosViewHelpers.h |
 | 8 | Shared `relClose`/`extract`/`to_layout_left` | **LOW** | ~60 | driver.cpp, both Fixture files, new CompareUtils.h |
 | 9 | Summary/reporting block | **LOW** | ~100 | driver.cpp |
@@ -446,7 +456,7 @@ The production driver becomes ~100 lines (from 3,524). The time-stepping logic i
 3. ~~**Item 11** — Split driver into validation harness + clean production driver. Move current `driver.cpp` to `tests/validation/integration_driver.cpp`; create new minimal `driver/driver.cpp` with only forcing setters + compute calls.~~ ✅
 4. ~~**Item 1** — `PhaseRunner` for the relocated validation driver (biggest single win on test code).~~ ✅
 5. ~~**Item 4** — UrbanValidationFixture dedup (small, self-contained).~~ ✅
-6. **Item 5** — Data-header macros (mechanical, low risk).
-7. **Item 6** — Table-driven validation tests (largest total savings but touches many files; do after topology/reader are stable).
+6. ~~**Item 5** — Data-header macros (mechanical, low risk).~~ ✅
+7. ~~**Item 6** — Table-driven validation tests (6 natural fixture-based tests migrated, 55% line reduction).~~ ✅
 8. **Items 7–10** — Low-hanging fruit, do opportunistically.
 9. **Item 12** — Wire up forcing/state setters in production driver (`driver/driver.cpp`). The timestep loop has placeholder TODO comments for `ELMxxSetForc*` calls; implement them so the driver is runnable end-to-end.
