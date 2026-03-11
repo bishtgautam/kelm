@@ -320,32 +320,10 @@ Small line savings (~60 lines), but eliminates a recurring source of subtle dive
 
 ---
 
-## 9 — Summary/Reporting Block in driver.cpp  *(LOW priority)*
+## 9 — Summary/Reporting Block in driver.cpp  *(LOW priority)* ✅
 
 ### What
-Every phase in `driver.cpp` ends with an almost identical 10–15 line block:
-
-```cpp
-printf("Phase %d %-22s: %d pass, %d fail, %d skip\n",
-       phase, name, pass, fail, skip);
-totalPass += pass; totalFail += fail; totalSkip += skip;
-```
-
-Repeated 12 times.
-
-### Where
-`driver/driver.cpp` — end of each phase block.
-
-### Refactored Design
-Single function:
-
-```cpp
-void report_phase(const char *name, int phase, int pass, int fail, int skip,
-                  int &totalPass, int &totalFail, int &totalSkip);
-```
-
-### Impact
-~100 lines → 12 one-liner calls. Trivial but easy win.
+Superseded by the `PhaseResult` struct introduced in Item 1. Each phase now creates a `PhaseResult` object with `record()` + `printSummary()` methods, eliminating the repeated printf + accumulator blocks.
 
 ---
 
@@ -441,7 +419,7 @@ The production driver becomes ~100 lines (from 3,524). The time-stepping logic i
 | 6 | Validation test table-driven inputs/outputs | **MEDIUM** ✅ | ~1 100 saved | 6 *_val.cpp files, VarSpec.h, ValidationFixture.h |
 | 7 | `kv::` namespace extraction | **MEDIUM** ✅ | ~80 | test_integration.cpp, KokkosViewHelpers.h |
 | 8 | Shared `relClose`/`extract`/`to_layout_left` | **LOW** ✅ | ~60 | TestUtils.h (relClose), `to_layout_left` already shared |
-| 9 | Summary/reporting block | **LOW** | ~100 | driver.cpp |
+| 9 | Summary/reporting block | **LOW** ✅ | ~100 | Superseded by PhaseResult (Item 1) |
 | 10 | 20↔21 layer helpers | **LOW** ✅ | ~40 | KokkosViewHelpers.h (merged with Item 7) |
 | 11 | Split driver: validation + production | **HIGH** | ~3 400 | driver.cpp → tests/validation/integration_driver.cpp, new clean driver.cpp |
 
