@@ -101,6 +101,226 @@ static bool relClose(double computed, double expected, double rtol,
   return diff <= rtol * denom;
 }
 
+// ─────────────────────────────────────────────────────────────────────
+//  Phase result tracking + summary printing
+// ─────────────────────────────────────────────────────────────────────
+
+struct PhaseResult {
+  const char *name;
+  double rtol, atol;
+  int pass = 0, fail = 0, firstFail = -1, mpiRank;
+
+  PhaseResult(const char *n, double r, int rank, double a = 0.0)
+      : name(n), rtol(r), atol(a), mpiRank(rank) {}
+
+  void record(int ts, bool ok, const std::string &fd) {
+    if (ok) { ++pass; return; }
+    ++fail;
+    if (firstFail < 0) firstFail = ts;
+    if (fail <= 3 && mpiRank == 0)
+      std::cerr << name << " FAIL ts " << ts << ":\n" << fd;
+  }
+
+  void printSummary() const {
+    if (mpiRank != 0) return;
+    std::cout << "\n════════════════════════════════════════════" << std::endl
+              << "  " << name << std::endl
+              << "  Timesteps tested: " << (pass + fail) << std::endl
+              << "  PASS: " << pass << "  FAIL: " << fail << std::endl
+              << "  Tolerance (rtol): " << rtol;
+    if (atol > 0.0) std::cout << "  (atol): " << atol;
+    std::cout << std::endl;
+    if (fail > 0)
+      std::cout << "  First failure at timestep: " << firstFail << std::endl;
+    std::cout << "════════════════════════════════════════════" << std::endl;
+    if (fail == 0)
+      std::cout << "\n** PASS: " << name
+                << " matches Fortran reference **\n" << std::endl;
+    else
+      std::cout << "\n** FAIL: " << fail << " " << name
+                << " timestep(s) differ **\n" << std::endl;
+  }
+
+  bool ok() const { return fail == 0; }
+};
+
+// ─────────────────────────────────────────────────────────────────────
+//  Natural-topology I/O helpers (extract subset → set / compare)
+// ─────────────────────────────────────────────────────────────────────
+
+using InputMap = std::map<std::string, const elmxx::DiagRecord *>;
+
+struct NatIO {
+  ELMxxType elm;
+  ELMxxErrorCode &ierr;
+  const std::vector<int> &colIdx, &patchIdx;
+  int nC, nP;
+  std::vector<double> b1, b2;
+  std::vector<int> bi;
+
+  NatIO(ELMxxType e, ELMxxErrorCode &err,
+        const std::vector<int> &ci, const std::vector<int> &pi,
+        int nc, int np)
+      : elm(e), ierr(err), colIdx(ci), patchIdx(pi), nC(nc), nP(np) {}
+
+  // ── Setters ────────────────────────────────────────────────────
+  template <typename Fn>
+  void setC1D(const InputMap &m, const char *v, Fn fn) {
+    auto it = m.find(v); if (it == m.end()) return;
+    extract1D(it->second->data1d, colIdx, b1);
+    ELMxxCall(fn(elm, b1.data(), nC, &ierr), &ierr);
+  }
+  template <typename Fn>
+  void setC1DI(const InputMap &m, const char *v, Fn fn) {
+    auto it = m.find(v); if (it == m.end()) return;
+    extractInt1D(it->second->idata, colIdx, bi);
+    ELMxxCall(fn(elm, bi.data(), nC, &ierr), &ierr);
+  }
+  template <typename Fn>
+  void setC2D(const InputMap &m, const char *v, int d2, Fn fn) {
+    auto it = m.find(v); if (it == m.end()) return;
+    extract2D(it->second->data2d, colIdx, it->second->n1, d2, b2);
+    int sz[2] = {nC, d2};
+    ELMxxCall(fn(elm, b2.data(), sz, &ierr), &ierr);
+  }
+  template <typename Fn>
+  void setP1D(const InputMap &m, const char *v, Fn fn) {
+    auto it = m.find(v); if (it == m.end()) return;
+    extract1D(it->second->data1d, patchIdx, b1);
+    ELMxxCall(fn(elm, b1.data(), nP, &ierr), &ierr);
+  }
+  template <typename Fn>
+  void setP1DI(const InputMap &m, const char *v, Fn fn) {
+    auto it = m.find(v); if (it == m.end()) return;
+    extractInt1D(it->second->idata, patchIdx, bi);
+    ELMxxCall(fn(elm, bi.data(), nP, &ierr), &ierr);
+  }
+  template <typename Fn>
+  void setP2D(const InputMap &m, const char *v, int d2, Fn fn) {
+    auto it = m.find(v); if (it == m.end()) return;
+    extract2D(it->second->data2d, patchIdx, it->second->n1, d2, b2);
+    int sz[2] = {nP, d2};
+    ELMxxCall(fn(elm, b2.data(), sz, &ierr), &ierr);
+  }
+
+  // ── Comparisons ────────────────────────────────────────────────
+  template <typename Fn>
+  void cmpC1D(const InputMap &m, const char *v, Fn fn, double rtol,
+              bool &ok, std::string &fd, double atol = 1e-30) {
+    auto it = m.find(v); if (it == m.end()) return;
+    std::vector<double> exp;
+    extract1D(it->second->data1d, colIdx, exp);
+    std::vector<double> got(nC);
+    ELMxxCall(fn(elm, got.data(), nC, &ierr), &ierr);
+    for (int i = 0; i < nC; ++i) {
+      if (std::fabs(exp[i]) >= SPVAL_THRESHOLD) continue;
+      if (!relClose(got[i], exp[i], rtol, atol)) {
+        ok = false;
+        if (fd.size() < 800) {
+          std::ostringstream oss;
+          oss << std::scientific << std::setprecision(17);
+          oss << "  " << v << "[" << i << "]: c=" << got[i]
+              << " e=" << exp[i] << "\n";
+          fd += oss.str();
+        }
+      }
+    }
+  }
+
+  template <typename Fn>
+  void cmpC1DI(const InputMap &m, const char *v, Fn fn,
+               bool &ok, std::string &fd) {
+    auto it = m.find(v); if (it == m.end()) return;
+    std::vector<int> exp;
+    extractInt1D(it->second->idata, colIdx, exp);
+    std::vector<int> got(nC);
+    ELMxxCall(fn(elm, got.data(), nC, &ierr), &ierr);
+    for (int i = 0; i < nC; ++i) {
+      if (got[i] != exp[i]) {
+        ok = false;
+        if (fd.size() < 800)
+          fd += "  " + std::string(v) + "[" + std::to_string(i) +
+                "]: c=" + std::to_string(got[i]) +
+                " e=" + std::to_string(exp[i]) + "\n";
+      }
+    }
+  }
+
+  template <typename Fn>
+  void cmpC2D(const InputMap &m, const char *v, int d2, Fn fn, double rtol,
+              bool &ok, std::string &fd, double atol = 1e-30) {
+    auto it = m.find(v); if (it == m.end()) return;
+    std::vector<double> exp;
+    extract2D(it->second->data2d, colIdx, it->second->n1, d2, exp);
+    std::vector<double> got(nC * d2);
+    int sz[2] = {nC, d2};
+    ELMxxCall(fn(elm, got.data(), sz, &ierr), &ierr);
+    for (int i = 0; i < nC * d2; ++i) {
+      if (std::fabs(exp[i]) >= SPVAL_THRESHOLD) continue;
+      if (!relClose(got[i], exp[i], rtol, atol)) {
+        ok = false;
+        if (fd.size() < 800) {
+          int ci = i / d2, ji = i % d2;
+          std::ostringstream oss;
+          oss << std::scientific << std::setprecision(17);
+          oss << "  " << v << "[" << ci << "," << ji
+              << "]: c=" << got[i] << " e=" << exp[i] << "\n";
+          fd += oss.str();
+        }
+      }
+    }
+  }
+
+  template <typename Fn>
+  void cmpP1D(const InputMap &m, const char *v, Fn fn, double rtol,
+              bool &ok, std::string &fd, double atol = 1e-30,
+              const std::vector<bool> *mask = nullptr) {
+    auto it = m.find(v); if (it == m.end()) return;
+    std::vector<double> exp;
+    extract1D(it->second->data1d, patchIdx, exp);
+    std::vector<double> got(nP);
+    ELMxxCall(fn(elm, got.data(), nP, &ierr), &ierr);
+    for (int i = 0; i < nP; ++i) {
+      if (mask && !(*mask)[i]) continue;
+      if (std::fabs(exp[i]) >= SPVAL_THRESHOLD) continue;
+      if (!relClose(got[i], exp[i], rtol, atol)) {
+        ok = false;
+        if (fd.size() < 800) {
+          std::ostringstream oss;
+          oss << std::scientific << std::setprecision(17);
+          oss << "  " << v << "[" << i << "]: c=" << got[i]
+              << " e=" << exp[i] << "\n";
+          fd += oss.str();
+        }
+      }
+    }
+  }
+
+  template <typename Fn>
+  void cmpP2D(const InputMap &m, const char *v, int d2, Fn fn, double rtol,
+              bool &ok, std::string &fd, double atol = 1e-30) {
+    auto it = m.find(v); if (it == m.end()) return;
+    std::vector<double> exp;
+    extract2D(it->second->data2d, patchIdx, it->second->n1, d2, exp);
+    std::vector<double> got(nP * d2);
+    int sz[2] = {nP, d2};
+    ELMxxCall(fn(elm, got.data(), sz, &ierr), &ierr);
+    for (int i = 0; i < nP * d2; ++i) {
+      if (std::fabs(exp[i]) >= SPVAL_THRESHOLD) continue;
+      if (!relClose(got[i], exp[i], rtol, atol)) {
+        ok = false;
+        if (fd.size() < 800) {
+          int pi = i / d2, ji = i % d2;
+          std::ostringstream oss;
+          oss << std::scientific << std::setprecision(17);
+          oss << "  " << v << "[" << pi << "," << ji
+              << "]: c=" << got[i] << " e=" << exp[i] << "\n";
+          fd += oss.str();
+        }
+      }
+    }
+  }
+};
 
 // ─────────────────────────────────────────────────────────────────────
 //  main
@@ -190,231 +410,68 @@ int main(int argc, char **argv) {
               << numNaturalPatches << " patches, " << numUrbanLandunits
               << " urban LU)\n" << std::endl;
 
-  // ── Timestep loop ──────────────────────────────────────────────────
-  const double rtol = 1.0e-12;
-  int numPass = 0, numFail = 0;
-  int firstFailTimestep = -1;
+  // ── Phase 1: Surface Radiation ──────────────────────────────────────
+  NatIO io(elm, ierr, natColFullIdx, natPatchFullIdx,
+           numNaturalColumns, numNaturalPatches);
+  PhaseResult srRes("Surface Radiation", 1.0e-12, mpi_rank);
 
   for (int ts : allTimesteps) {
-    auto inputs  = reader.get_inputs("surfrad", ts);
-    auto outputs = reader.get_outputs("surfrad", ts);
+    auto inp = reader.get_inputs("surfrad", ts);
+    auto out = reader.get_outputs("surfrad", ts);
+    if (inp.empty() || out.empty()) continue;
 
-    if (inputs.empty() || outputs.empty())
-      continue; // skip timesteps without surfrad data
+    io.setC1DI(inp, "snl",        ELMxxSetSnl);
+    io.setC1D (inp, "snow_depth", ELMxxSetSnowDepth);
+    io.setC1D (inp, "frac_sno",   ELMxxSetFracSno);
+    io.setC2D (inp, "albgrd",     NUMRAD, ELMxxSetAlbgrd);
+    io.setC2D (inp, "albgri",     NUMRAD, ELMxxSetAlbgri);
+    io.setC2D (inp, "albsod",     NUMRAD, ELMxxSetAlbsod);
+    io.setC2D (inp, "albsoi",     NUMRAD, ELMxxSetAlbsoi);
+    io.setC2D (inp, "albsnd_hst", NUMRAD, ELMxxSetAlbsndHst);
+    io.setC2D (inp, "albsni_hst", NUMRAD, ELMxxSetAlbsniHst);
+    io.setC2D (inp, "flx_absdv",  NLYR, ELMxxSetFlxAbsdv);
+    io.setC2D (inp, "flx_absdn",  NLYR, ELMxxSetFlxAbsdn);
+    io.setC2D (inp, "flx_absiv",  NLYR, ELMxxSetFlxAbsiv);
+    io.setC2D (inp, "flx_absin",  NLYR, ELMxxSetFlxAbsin);
+    io.setP2D (inp, "forc_solad", NUMRAD, ELMxxSetForcSolad);
+    io.setP2D (inp, "forc_solai", NUMRAD, ELMxxSetForcSolai);
+    io.setP2D (inp, "albd",       NUMRAD, ELMxxSetAlbd);
+    io.setP2D (inp, "albi",       NUMRAD, ELMxxSetAlbi);
+    io.setP2D (inp, "fabd",       NUMRAD, ELMxxSetFabd);
+    io.setP2D (inp, "fabi",       NUMRAD, ELMxxSetFabi);
+    io.setP2D (inp, "ftdd",       NUMRAD, ELMxxSetFtdd);
+    io.setP2D (inp, "ftid",       NUMRAD, ELMxxSetFtid);
+    io.setP2D (inp, "ftii",       NUMRAD, ELMxxSetFtii);
+    io.setP1D (inp, "elai",       ELMxxSetElai);
+    io.setP1D (inp, "fsun",       ELMxxSetFsun);
 
-    // ── Temporary buffers ───────────────────────────────────────────
-    std::vector<double> buf1d;
-    std::vector<int>    bufi1d;
-    std::vector<double> buf2d;
-
-    // Helper lambdas for setting column-level 1D, 2D and patch-level inputs
-    auto setCol1D_double = [&](const char *varname, auto setFn) {
-      auto it = inputs.find(varname);
-      if (it == inputs.end()) return;
-      extract1D(it->second->data1d, natColFullIdx, buf1d);
-      ELMxxCall(setFn(elm, buf1d.data(), numNaturalColumns, &ierr), &ierr);
-    };
-
-    auto setCol1D_int = [&](const char *varname, auto setFn) {
-      auto it = inputs.find(varname);
-      if (it == inputs.end()) return;
-      extractInt1D(it->second->idata, natColFullIdx, bufi1d);
-      ELMxxCall(setFn(elm, bufi1d.data(), numNaturalColumns, &ierr), &ierr);
-    };
-
-    auto setCol2D = [&](const char *varname, int dim2, auto setFn) {
-      auto it = inputs.find(varname);
-      if (it == inputs.end()) return;
-      extract2D(it->second->data2d, natColFullIdx, it->second->n1, dim2,
-                buf2d);
-      int sz[2] = {numNaturalColumns, dim2};
-      ELMxxCall(setFn(elm, buf2d.data(), sz, &ierr), &ierr);
-    };
-
-    auto setPatch1D = [&](const char *varname, auto setFn) {
-      auto it = inputs.find(varname);
-      if (it == inputs.end()) return;
-      extract1D(it->second->data1d, natPatchFullIdx, buf1d);
-      ELMxxCall(setFn(elm, buf1d.data(), numNaturalPatches, &ierr), &ierr);
-    };
-
-    auto setPatch2D = [&](const char *varname, int dim2, auto setFn) {
-      auto it = inputs.find(varname);
-      if (it == inputs.end()) return;
-      extract2D(it->second->data2d, natPatchFullIdx, it->second->n1, dim2,
-                buf2d);
-      int sz[2] = {numNaturalPatches, dim2};
-      ELMxxCall(setFn(elm, buf2d.data(), sz, &ierr), &ierr);
-    };
-
-    // ── Set column-level inputs ─────────────────────────────────────
-    setCol1D_int("snl",        ELMxxSetSnl);
-    setCol1D_double("snow_depth", ELMxxSetSnowDepth);
-    setCol1D_double("frac_sno",   ELMxxSetFracSno);
-
-    setCol2D("albgrd",     NUMRAD, ELMxxSetAlbgrd);
-    setCol2D("albgri",     NUMRAD, ELMxxSetAlbgri);
-    setCol2D("albsod",     NUMRAD, ELMxxSetAlbsod);
-    setCol2D("albsoi",     NUMRAD, ELMxxSetAlbsoi);
-    setCol2D("albsnd_hst", NUMRAD, ELMxxSetAlbsndHst);
-    setCol2D("albsni_hst", NUMRAD, ELMxxSetAlbsniHst);
-
-    setCol2D("flx_absdv",  NLYR, ELMxxSetFlxAbsdv);
-    setCol2D("flx_absdn",  NLYR, ELMxxSetFlxAbsdn);
-    setCol2D("flx_absiv",  NLYR, ELMxxSetFlxAbsiv);
-    setCol2D("flx_absin",  NLYR, ELMxxSetFlxAbsin);
-
-    // ── Set patch-level inputs ──────────────────────────────────────
-    setPatch2D("forc_solad", NUMRAD, ELMxxSetForcSolad);
-    setPatch2D("forc_solai", NUMRAD, ELMxxSetForcSolai);
-    setPatch2D("albd",       NUMRAD, ELMxxSetAlbd);
-    setPatch2D("albi",       NUMRAD, ELMxxSetAlbi);
-    setPatch2D("fabd",       NUMRAD, ELMxxSetFabd);
-    setPatch2D("fabi",       NUMRAD, ELMxxSetFabi);
-    setPatch2D("ftdd",       NUMRAD, ELMxxSetFtdd);
-    setPatch2D("ftid",       NUMRAD, ELMxxSetFtid);
-    setPatch2D("ftii",       NUMRAD, ELMxxSetFtii);
-    setPatch1D("elai",       ELMxxSetElai);
-    setPatch1D("fsun",       ELMxxSetFsun);
-
-    // ── Compute ─────────────────────────────────────────────────────
     ELMxxCall(ELMxxComputeSurfaceRadiation(elm, &ierr), &ierr);
 
-    // ── Get outputs and compare ─────────────────────────────────────
-    bool timestepOK = true;
-    std::string failDetails;
+    bool ok = true; std::string fd;
+    const double R = srRes.rtol;
+    io.cmpP1D(out, "fsa",       ELMxxGetFsa,       R, ok, fd);
+    io.cmpP1D(out, "fsr",       ELMxxGetFsr,       R, ok, fd);
+    io.cmpP1D(out, "sabv",      ELMxxGetSabv,      R, ok, fd);
+    io.cmpP1D(out, "sabg",      ELMxxGetSabg,      R, ok, fd);
+    io.cmpP1D(out, "sabg_soil", ELMxxGetSabgSoil,  R, ok, fd);
+    io.cmpP1D(out, "sabg_snow", ELMxxGetSabgSnow,  R, ok, fd);
+    io.cmpP1D(out, "sabg_pen",  ELMxxGetSabgPen,   R, ok, fd);
+    io.cmpP1D(out, "fsa_r",     ELMxxGetFsaR,      R, ok, fd);
+    io.cmpP1D(out, "parveg_ln", ELMxxGetParveg,    R, ok, fd);
+    io.cmpP1D(out, "fsr_vis_d",  ELMxxGetFsrVisD,  R, ok, fd);
+    io.cmpP1D(out, "fsr_vis_i",  ELMxxGetFsrVisI,  R, ok, fd);
+    io.cmpP1D(out, "fsr_nir_d",  ELMxxGetFsrNirD,  R, ok, fd);
+    io.cmpP1D(out, "fsr_nir_i",  ELMxxGetFsrNirI,  R, ok, fd);
+    io.cmpP1D(out, "fsds_vis_d", ELMxxGetFsdsVisD, R, ok, fd);
+    io.cmpP1D(out, "fsds_vis_i", ELMxxGetFsdsVisI, R, ok, fd);
+    io.cmpP1D(out, "fsds_nir_d", ELMxxGetFsdsNirD, R, ok, fd);
+    io.cmpP1D(out, "fsds_nir_i", ELMxxGetFsdsNirI, R, ok, fd);
+    io.cmpP2D(out, "sabg_lyr", NLYR, ELMxxGetSabgLyr, R, ok, fd);
+    io.cmpC1D(out, "sub_surf_abs_SW", ELMxxGetSubSurfAbsSW, R, ok, fd);
 
-    // Compare a patch-level 1D output
-    auto cmpPatch1D = [&](const char *varname, auto getFn) {
-      auto it = outputs.find(varname);
-      if (it == outputs.end()) return;
-      std::vector<double> expected;
-      extract1D(it->second->data1d, natPatchFullIdx, expected);
-      std::vector<double> computed(numNaturalPatches);
-      ELMxxCall(getFn(elm, computed.data(), numNaturalPatches, &ierr), &ierr);
-      for (int i = 0; i < numNaturalPatches; ++i) {
-        if (std::fabs(expected[i]) >= SPVAL_THRESHOLD) continue; // skip spval
-        if (!relClose(computed[i], expected[i], rtol)) {
-          timestepOK = false;
-          if (failDetails.size() < 500) {
-            failDetails += "  " + std::string(varname) +
-              "[" + std::to_string(i) + "]: computed=" +
-              std::to_string(computed[i]) + " expected=" +
-              std::to_string(expected[i]) + " rdiff=" +
-              std::to_string(std::fabs(computed[i] - expected[i]) /
-                std::max(std::fabs(expected[i]), 1e-30)) + "\n";
-          }
-        }
-      }
-    };
-
-    // Compare a patch-level 2D output
-    auto cmpPatch2D = [&](const char *varname, int dim2, auto getFn) {
-      auto it = outputs.find(varname);
-      if (it == outputs.end()) return;
-      std::vector<double> expected;
-      extract2D(it->second->data2d, natPatchFullIdx, it->second->n1, dim2,
-                expected);
-      std::vector<double> computed(numNaturalPatches * dim2);
-      int sz[2] = {numNaturalPatches, dim2};
-      ELMxxCall(getFn(elm, computed.data(), sz, &ierr), &ierr);
-      for (int i = 0; i < numNaturalPatches * dim2; ++i) {
-        if (std::fabs(expected[i]) >= SPVAL_THRESHOLD) continue; // skip spval
-        if (!relClose(computed[i], expected[i], rtol)) {
-          timestepOK = false;
-          if (failDetails.size() < 500) {
-            int pi = i / dim2, ji = i % dim2;
-            failDetails += "  " + std::string(varname) +
-              "[" + std::to_string(pi) + "," + std::to_string(ji) +
-              "]: computed=" + std::to_string(computed[i]) +
-              " expected=" + std::to_string(expected[i]) + "\n";
-          }
-        }
-      }
-    };
-
-    // Compare a column-level 1D output
-    auto cmpCol1D = [&](const char *varname, auto getFn) {
-      auto it = outputs.find(varname);
-      if (it == outputs.end()) return;
-      std::vector<double> expected;
-      extract1D(it->second->data1d, natColFullIdx, expected);
-      std::vector<double> computed(numNaturalColumns);
-      ELMxxCall(getFn(elm, computed.data(), numNaturalColumns, &ierr), &ierr);
-      for (int i = 0; i < numNaturalColumns; ++i) {
-        if (std::fabs(expected[i]) >= SPVAL_THRESHOLD) continue; // skip spval
-        if (!relClose(computed[i], expected[i], rtol)) {
-          timestepOK = false;
-          if (failDetails.size() < 500) {
-            failDetails += "  " + std::string(varname) +
-              "[" + std::to_string(i) + "]: computed=" +
-              std::to_string(computed[i]) + " expected=" +
-              std::to_string(expected[i]) + "\n";
-          }
-        }
-      }
-    };
-
-    // Patch-level 1D outputs
-    cmpPatch1D("fsa",       ELMxxGetFsa);
-    cmpPatch1D("fsr",       ELMxxGetFsr);
-    cmpPatch1D("sabv",      ELMxxGetSabv);
-    cmpPatch1D("sabg",      ELMxxGetSabg);
-    cmpPatch1D("sabg_soil", ELMxxGetSabgSoil);
-    cmpPatch1D("sabg_snow", ELMxxGetSabgSnow);
-    cmpPatch1D("sabg_pen",  ELMxxGetSabgPen);
-    cmpPatch1D("fsa_r",     ELMxxGetFsaR);
-    // Note: fsun comparison skipped — Fortran recomputes fsun in the
-    // sun/shade sub-routine (using fsun_z, tlai_z from SurfaceAlbedo)
-    // which is not yet ported.  Our kernel passes fsun through unchanged.
-    cmpPatch1D("parveg_ln", ELMxxGetParveg);
-
-    cmpPatch1D("fsr_vis_d",  ELMxxGetFsrVisD);
-    cmpPatch1D("fsr_vis_i",  ELMxxGetFsrVisI);
-    cmpPatch1D("fsr_nir_d",  ELMxxGetFsrNirD);
-    cmpPatch1D("fsr_nir_i",  ELMxxGetFsrNirI);
-    cmpPatch1D("fsds_vis_d", ELMxxGetFsdsVisD);
-    cmpPatch1D("fsds_vis_i", ELMxxGetFsdsVisI);
-    cmpPatch1D("fsds_nir_d", ELMxxGetFsdsNirD);
-    cmpPatch1D("fsds_nir_i", ELMxxGetFsdsNirI);
-
-    // Patch-level 2D output
-    cmpPatch2D("sabg_lyr", NLYR, ELMxxGetSabgLyr);
-
-    // Column-level 1D output
-    cmpCol1D("sub_surf_abs_SW", ELMxxGetSubSurfAbsSW);
-
-    if (timestepOK) {
-      ++numPass;
-    } else {
-      ++numFail;
-      if (firstFailTimestep < 0)
-        firstFailTimestep = ts;
-      if (numFail <= 3 && mpi_rank == 0) {
-        std::cerr << "FAIL timestep " << ts << ":\n" << failDetails;
-      }
-    }
+    srRes.record(ts, ok, fd);
   }
-
-  // ── Surface Radiation Summary ────────────────────────────────────
-  if (mpi_rank == 0) {
-    std::cout << "\n════════════════════════════════════════════" << std::endl;
-    std::cout << "  Surface Radiation" << std::endl;
-    std::cout << "  Timesteps tested: " << (numPass + numFail) << std::endl;
-    std::cout << "  PASS: " << numPass << "  FAIL: " << numFail << std::endl;
-    std::cout << "  Tolerance (rtol): " << rtol << std::endl;
-    if (numFail > 0)
-      std::cout << "  First failure at timestep: " << firstFailTimestep
-                << std::endl;
-    std::cout << "════════════════════════════════════════════" << std::endl;
-
-    if (numFail == 0)
-      std::cout << "\n** PASS: All timesteps match Fortran reference **\n"
-                << std::endl;
-    else
-      std::cout << "\n** FAIL: " << numFail << " timestep(s) differ **\n"
-                << std::endl;
-  }
+  srRes.printSummary();
 
   // ════════════════════════════════════════════════════════════════════
   //  Phase 2: Urban UrbanRadiation validation
@@ -423,9 +480,7 @@ int main(int argc, char **argv) {
   //  canyon solver accumulates small floating-point differences across
   //  iterations compared to the Fortran reference.
   // ════════════════════════════════════════════════════════════════════
-  const double urbanRtol = 1.0e-11;
-  int urbanPass = 0, urbanFail = 0;
-  int urbanFirstFail = -1;
+  PhaseResult urRes("Urban Radiation", 1.0e-11, mpi_rank);
 
   for (int ts : allTimesteps) {
     auto uinp = reader.get_inputs("urbanrad", ts);
@@ -552,7 +607,7 @@ int main(int argc, char **argv) {
         int fp = urbanPatchBySurf[l * NUM_URBAN_SURF + surfIdx];
         double expected = it->second->data1d[fp];
         if (std::fabs(expected) >= SPVAL_THRESHOLD) continue;
-        if (!relClose(computed[l], expected, urbanRtol)) {
+        if (!relClose(computed[l], expected, urRes.rtol)) {
           timestepOK = false;
           if (failDetails.size() < 800) {
             std::ostringstream oss;
@@ -640,433 +695,131 @@ int main(int argc, char **argv) {
     cmpUrbanSurf1D("eflx_lwrad_net_u", SURF_PERROAD,   "perroad",
                     ELMxxGetUrbanNetLwPerRoad);
 
-    if (timestepOK) {
-      ++urbanPass;
-    } else {
-      ++urbanFail;
-      if (urbanFirstFail < 0) urbanFirstFail = ts;
-      if (urbanFail <= 3 && mpi_rank == 0) {
-        std::cerr << "URBAN FAIL timestep " << ts << ":\n" << failDetails;
-      }
-    }
+    urRes.record(ts, timestepOK, failDetails);
   }
 
-  // ── Urban Radiation Summary ────────────────────────────────────────
-  if (mpi_rank == 0) {
-    std::cout << "\n════════════════════════════════════════════" << std::endl;
-    std::cout << "  Urban Radiation" << std::endl;
-    std::cout << "  Timesteps tested: " << (urbanPass + urbanFail) << std::endl;
-    std::cout << "  PASS: " << urbanPass << "  FAIL: " << urbanFail
-              << std::endl;
-    std::cout << "  Tolerance (rtol): " << urbanRtol << std::endl;
-    if (urbanFail > 0)
-      std::cout << "  First failure at timestep: " << urbanFirstFail
-                << std::endl;
-    std::cout << "════════════════════════════════════════════" << std::endl;
-
-    if (urbanFail == 0)
-      std::cout << "\n** PASS: Urban radiation matches Fortran reference **\n"
-                << std::endl;
-    else
-      std::cout << "\n** FAIL: " << urbanFail
-                << " urban timestep(s) differ **\n" << std::endl;
-  }
+  urRes.printSummary();
 
   // ════════════════════════════════════════════════════════════════════
-  //  Phase 3: CanopyHydrology validation (natural columns/patches)
-  //
-  //  Sets column- and patch-level inputs from the "canhydro" routine in
-  //  the diagnostic binary, runs ELMxxComputeCanopyHydrology, then
-  //  compares outputs against Fortran reference data.
-  //
-  //  The canhydro routine operates on nolakec/nolakep which includes
-  //  urban columns.  We compare only the natural-column subset
-  //  (natColFullIdx, natPatchFullIdx from surfrad topology above).
-  //
-  //  Column-level forcing (forc_rain_topo, forc_snow_topo, forc_t_topo)
-  //  is scattered to patches since ELMxx stores forcing per-patch.
+  //  Phase 3: CanopyHydrology
   // ════════════════════════════════════════════════════════════════════
 
-  const double canhydRtol = 5.0e-12;
-  int canhydPass = 0, canhydFail = 0;
-  int canhydFirstFail = -1;
-
-  // Standard ELM timestep for the 2x1 Brazil configuration [s].
+  PhaseResult chRes("Canopy Hydrology", 5.0e-12, mpi_rank);
   const double dtime = 1800.0;
 
   for (int ts : allTimesteps) {
-    auto chinp = reader.get_inputs("canhydro", ts);
-    auto chout = reader.get_outputs("canhydro", ts);
-    if (chinp.empty() || chout.empty())
-      continue;
-
-    // ── Temporary buffers ──────────────────────────────────────────
-    std::vector<double> chbuf1d;
-    std::vector<int>    chbufi1d;
-
-    // Helper: set column 1D real
-    auto chSetCol1D = [&](const char *var, auto setFn) {
-      auto it = chinp.find(var);
-      if (it == chinp.end()) return;
-      extract1D(it->second->data1d, natColFullIdx, chbuf1d);
-      ELMxxCall(setFn(elm, chbuf1d.data(), numNaturalColumns, &ierr), &ierr);
-    };
-
-    // Helper: set column 1D int
-    auto chSetCol1DI = [&](const char *var, auto setFn) {
-      auto it = chinp.find(var);
-      if (it == chinp.end()) return;
-      extractInt1D(it->second->idata, natColFullIdx, chbufi1d);
-      ELMxxCall(setFn(elm, chbufi1d.data(), numNaturalColumns, &ierr), &ierr);
-    };
-
-    // Helper: set patch 1D real
-    auto chSetPatch1D = [&](const char *var, auto setFn) {
-      auto it = chinp.find(var);
-      if (it == chinp.end()) return;
-      extract1D(it->second->data1d, natPatchFullIdx, chbuf1d);
-      ELMxxCall(setFn(elm, chbuf1d.data(), numNaturalPatches, &ierr), &ierr);
-    };
-
-    // Helper: set patch 1D int
-    auto chSetPatch1DI = [&](const char *var, auto setFn) {
-      auto it = chinp.find(var);
-      if (it == chinp.end()) return;
-      extractInt1D(it->second->idata, natPatchFullIdx, chbufi1d);
-      ELMxxCall(setFn(elm, chbufi1d.data(), numNaturalPatches, &ierr), &ierr);
-    };
-
-    // Helper: scatter column-level data to natural patches
-    auto chScatterCol = [&](const char *var, auto setFn) {
-      auto it = chinp.find(var);
-      if (it == chinp.end()) return;
-      chbuf1d.resize(numNaturalPatches);
-      for (int i = 0; i < numNaturalPatches; ++i) {
-        int fullCol = natColFullIdx[natPatchColumn[i]];
-        chbuf1d[i] = it->second->data1d[fullCol];
-      }
-      ELMxxCall(setFn(elm, chbuf1d.data(), numNaturalPatches, &ierr), &ierr);
-    };
-
-    // ── Set column-level inputs ─────────────────────────────────────
-    chSetCol1D ("h2osno",          ELMxxSetH2osno);
-    chSetCol1D ("int_snow",        ELMxxSetIntSnow);
-    chSetCol1D ("snow_depth",      ELMxxSetSnowDepth);
-    chSetCol1D ("frac_sno",        ELMxxSetFracSno);
-    chSetCol1D ("h2osfc",          ELMxxSetH2osfc);
-    chSetCol1D ("micro_sigma",     ELMxxSetMicroSigma);
-    chSetCol1D ("n_melt",          ELMxxSetNMelt);
-    chSetCol1D ("t_grnd",          ELMxxSetTGrnd);
-    chSetCol1D ("qflx_snow_melt",  ELMxxSetQflxSnowMelt);
-    chSetCol1D ("forc_t_topo",     ELMxxSetForcTCol);
-    chSetCol1DI("do_capsnow",      ELMxxSetDoCapsnow);
-    chSetCol1DI("snl",             ELMxxSetSnl);
-
-    // ── Set patch-level inputs ──────────────────────────────────────
-    chSetPatch1D ("elai",             ELMxxSetElai);
-    chSetPatch1D ("esai",             ELMxxSetEsai);
-    chSetPatch1D ("dewmx",            ELMxxSetDewmx);
-    chSetPatch1D ("h2ocan",           ELMxxSetH2ocan);
-    chSetPatch1D ("wtcol",            ELMxxSetWtcol);
-    chSetPatch1DI("frac_veg_nosno",   ELMxxSetFracVegNosno);
-    chSetPatch1DI("patch_itype",      ELMxxSetPatchItype);
+    auto inp = reader.get_inputs("canhydro", ts);
+    auto out = reader.get_outputs("canhydro", ts);
+    if (inp.empty() || out.empty()) continue;
 
     // Scatter column-level forcing to patches
-    chScatterCol("forc_rain_topo",    ELMxxSetForcRain);
-    chScatterCol("forc_snow_topo",    ELMxxSetForcSnow);
-    chScatterCol("forc_t_topo",       ELMxxSetForcT);
+    auto scatterCol = [&](const char *var, auto setFn) {
+      auto it = inp.find(var);
+      if (it == inp.end()) return;
+      io.b1.resize(io.nP);
+      for (int i = 0; i < io.nP; ++i)
+        io.b1[i] = it->second->data1d[natColFullIdx[natPatchColumn[i]]];
+      ELMxxCall(setFn(elm, io.b1.data(), io.nP, &ierr), &ierr);
+    };
 
-    // ── Compute ─────────────────────────────────────────────────────
+    io.setC1D (inp, "h2osno",          ELMxxSetH2osno);
+    io.setC1D (inp, "int_snow",        ELMxxSetIntSnow);
+    io.setC1D (inp, "snow_depth",      ELMxxSetSnowDepth);
+    io.setC1D (inp, "frac_sno",        ELMxxSetFracSno);
+    io.setC1D (inp, "h2osfc",          ELMxxSetH2osfc);
+    io.setC1D (inp, "micro_sigma",     ELMxxSetMicroSigma);
+    io.setC1D (inp, "n_melt",          ELMxxSetNMelt);
+    io.setC1D (inp, "t_grnd",          ELMxxSetTGrnd);
+    io.setC1D (inp, "qflx_snow_melt",  ELMxxSetQflxSnowMelt);
+    io.setC1D (inp, "forc_t_topo",     ELMxxSetForcTCol);
+    io.setC1DI(inp, "do_capsnow",      ELMxxSetDoCapsnow);
+    io.setC1DI(inp, "snl",             ELMxxSetSnl);
+    io.setP1D (inp, "elai",             ELMxxSetElai);
+    io.setP1D (inp, "esai",             ELMxxSetEsai);
+    io.setP1D (inp, "dewmx",            ELMxxSetDewmx);
+    io.setP1D (inp, "h2ocan",           ELMxxSetH2ocan);
+    io.setP1D (inp, "wtcol",            ELMxxSetWtcol);
+    io.setP1DI(inp, "frac_veg_nosno",   ELMxxSetFracVegNosno);
+    io.setP1DI(inp, "patch_itype",      ELMxxSetPatchItype);
+    scatterCol("forc_rain_topo",    ELMxxSetForcRain);
+    scatterCol("forc_snow_topo",    ELMxxSetForcSnow);
+    scatterCol("forc_t_topo",       ELMxxSetForcT);
+
     ELMxxCall(ELMxxComputeCanopyHydrology(elm, dtime, &ierr), &ierr);
 
-    // ── Get outputs and compare ─────────────────────────────────────
-    bool timestepOK = true;
-    std::string failDetails;
+    bool ok = true; std::string fd;
+    const double R = chRes.rtol;
+    io.cmpC1D (out, "h2osno",       ELMxxGetH2osno,      R, ok, fd);
+    io.cmpC1D (out, "snow_depth",   ELMxxGetSnowDepth,    R, ok, fd);
+    io.cmpC1D (out, "int_snow",     ELMxxGetIntSnow,      R, ok, fd);
+    io.cmpC1D (out, "frac_sno",     ELMxxGetFracSno,      R, ok, fd);
+    io.cmpC1D (out, "frac_sno_eff", ELMxxGetFracSnoEff,   R, ok, fd);
+    io.cmpC1D (out, "frac_h2osfc",  ELMxxGetFracH2osfc,   R, ok, fd);
+    io.cmpC1D (out, "h2osfc",       ELMxxGetH2osfc,       R, ok, fd);
+    io.cmpC1DI(out, "snl",          ELMxxGetSnl,           ok, fd);
+    io.cmpP1D (out, "h2ocan",              ELMxxGetH2ocan,            R, ok, fd);
+    io.cmpP1D (out, "qflx_prec_intr",      ELMxxGetQflxPrecIntr,      R, ok, fd);
+    io.cmpP1D (out, "qflx_prec_grnd",      ELMxxGetQflxPrecGrnd,      R, ok, fd);
+    io.cmpP1D (out, "qflx_rain_grnd_patch", ELMxxGetQflxRainGrndPatch, R, ok, fd);
+    io.cmpP1D (out, "qflx_snow_grnd_patch", ELMxxGetQflxSnowGrndPatch, R, ok, fd);
+    io.cmpP1D (out, "fwet",                 ELMxxGetFwet,              R, ok, fd);
+    io.cmpP1D (out, "fdry",                 ELMxxGetFdry,              R, ok, fd);
 
-    auto chCmpCol1D = [&](const char *var, auto getFn) {
-      auto it = chout.find(var);
-      if (it == chout.end()) return;
-      std::vector<double> expected;
-      extract1D(it->second->data1d, natColFullIdx, expected);
-      std::vector<double> computed(numNaturalColumns);
-      ELMxxCall(getFn(elm, computed.data(), numNaturalColumns, &ierr), &ierr);
-      for (int i = 0; i < numNaturalColumns; ++i) {
-        if (std::fabs(expected[i]) >= SPVAL_THRESHOLD) continue;
-        if (!relClose(computed[i], expected[i], canhydRtol)) {
-          timestepOK = false;
-          if (failDetails.size() < 800) {
-            std::ostringstream oss;
-            oss << std::scientific << std::setprecision(17);
-            oss << "  " << var << "[" << i << "]: computed=" << computed[i]
-                << " expected=" << expected[i]
-                << " rdiff=" << (std::fabs(computed[i] - expected[i]) /
-                     std::max(std::fabs(expected[i]), 1e-30)) << "\n";
-            failDetails += oss.str();
-          }
-        }
-      }
-    };
-
-    auto chCmpCol1DI = [&](const char *var, auto getFn) {
-      auto it = chout.find(var);
-      if (it == chout.end()) return;
-      std::vector<int> expected;
-      extractInt1D(it->second->idata, natColFullIdx, expected);
-      std::vector<int> computed(numNaturalColumns);
-      ELMxxCall(getFn(elm, computed.data(), numNaturalColumns, &ierr), &ierr);
-      for (int i = 0; i < numNaturalColumns; ++i) {
-        if (computed[i] != expected[i]) {
-          timestepOK = false;
-          if (failDetails.size() < 800) {
-            failDetails += "  " + std::string(var) +
-                "[" + std::to_string(i) + "]: computed=" +
-                std::to_string(computed[i]) + " expected=" +
-                std::to_string(expected[i]) + "\n";
-          }
-        }
-      }
-    };
-
-    auto chCmpPatch1D = [&](const char *var, auto getFn) {
-      auto it = chout.find(var);
-      if (it == chout.end()) return;
-      std::vector<double> expected;
-      extract1D(it->second->data1d, natPatchFullIdx, expected);
-      std::vector<double> computed(numNaturalPatches);
-      ELMxxCall(getFn(elm, computed.data(), numNaturalPatches, &ierr), &ierr);
-      for (int i = 0; i < numNaturalPatches; ++i) {
-        if (std::fabs(expected[i]) >= SPVAL_THRESHOLD) continue;
-        if (!relClose(computed[i], expected[i], canhydRtol)) {
-          timestepOK = false;
-          if (failDetails.size() < 800) {
-            std::ostringstream oss;
-            oss << std::scientific << std::setprecision(17);
-            oss << "  " << var << "[" << i << "]: computed=" << computed[i]
-                << " expected=" << expected[i]
-                << " rdiff=" << (std::fabs(computed[i] - expected[i]) /
-                     std::max(std::fabs(expected[i]), 1e-30)) << "\n";
-            failDetails += oss.str();
-          }
-        }
-      }
-    };
-
-    // Column-level outputs
-    chCmpCol1D ("h2osno",          ELMxxGetH2osno);
-    chCmpCol1D ("snow_depth",      ELMxxGetSnowDepth);
-    chCmpCol1D ("int_snow",        ELMxxGetIntSnow);
-    chCmpCol1D ("frac_sno",        ELMxxGetFracSno);
-    chCmpCol1D ("frac_sno_eff",    ELMxxGetFracSnoEff);
-    chCmpCol1D ("frac_h2osfc",     ELMxxGetFracH2osfc);
-    chCmpCol1D ("h2osfc",          ELMxxGetH2osfc);
-    // NOTE: qflx_rain_grnd and qflx_snow_grnd at column level are NOT
-    // compared because their p2c aggregation in Fortran happens outside
-    // the CanopyHydrology routine boundary, so the binary output contains
-    // stale (previous-timestep) values.
-    // chCmpCol1D ("qflx_rain_grnd",  ELMxxGetQflxRainGrnd);
-    // chCmpCol1D ("qflx_snow_grnd",  ELMxxGetQflxSnowGrnd);
-    chCmpCol1DI("snl",             ELMxxGetSnl);
-
-    // Patch-level outputs
-    chCmpPatch1D("h2ocan",              ELMxxGetH2ocan);
-    chCmpPatch1D("qflx_prec_intr",      ELMxxGetQflxPrecIntr);
-    chCmpPatch1D("qflx_prec_grnd",      ELMxxGetQflxPrecGrnd);
-    chCmpPatch1D("qflx_rain_grnd_patch", ELMxxGetQflxRainGrndPatch);
-    chCmpPatch1D("qflx_snow_grnd_patch", ELMxxGetQflxSnowGrndPatch);
-    chCmpPatch1D("fwet",                 ELMxxGetFwet);
-    chCmpPatch1D("fdry",                 ELMxxGetFdry);
-
-    if (timestepOK) {
-      ++canhydPass;
-    } else {
-      ++canhydFail;
-      if (canhydFirstFail < 0) canhydFirstFail = ts;
-      if (canhydFail <= 3 && mpi_rank == 0) {
-        std::cerr << "CANHYDRO FAIL timestep " << ts << ":\n" << failDetails;
-      }
-    }
+    chRes.record(ts, ok, fd);
   }
-
-  // ── CanopyHydrology Summary ────────────────────────────────────────
-  if (mpi_rank == 0) {
-    std::cout << "\n════════════════════════════════════════════" << std::endl;
-    std::cout << "  Canopy Hydrology" << std::endl;
-    std::cout << "  Timesteps tested: " << (canhydPass + canhydFail)
-              << std::endl;
-    std::cout << "  PASS: " << canhydPass << "  FAIL: " << canhydFail
-              << std::endl;
-    std::cout << "  Tolerance (rtol): " << canhydRtol << std::endl;
-    if (canhydFail > 0)
-      std::cout << "  First failure at timestep: " << canhydFirstFail
-                << std::endl;
-    std::cout << "════════════════════════════════════════════" << std::endl;
-
-    if (canhydFail == 0)
-      std::cout << "\n** PASS: Canopy hydrology matches Fortran reference **\n"
-                << std::endl;
-    else
-      std::cout << "\n** FAIL: " << canhydFail
-                << " canopy hydrology timestep(s) differ **\n" << std::endl;
-  }
+  chRes.printSummary();
 
   // ════════════════════════════════════════════════════════════════════
-  //  Phase 4: CanopySunShadeFractions validation (natural patches)
-  //
-  //  Sets patch-level inputs from the "sunshade" routine in the diagnostic
-  //  binary, runs ELMxxComputeCanopySunShadeFractions, then compares 7
-  //  output fields against Fortran reference data.
-  //
-  //  Key note: The binary stores forc_solad/forc_solai as 1D (PAR band
-  //  only). We scatter these into band 0 of the existing 2D views.
+  //  Phase 4: CanopySunShadeFractions
   // ════════════════════════════════════════════════════════════════════
 
-  const double sunshadeRtol = 1.0e-12;
-  int sunshadePass = 0, sunshadeFail = 0;
-  int sunshadeFirstFail = -1;
+  PhaseResult ssRes("Sun/Shade Fractions", 1.0e-12, mpi_rank);
 
   for (int ts : allTimesteps) {
-    auto ssinp = reader.get_inputs("sunshade", ts);
-    auto ssout = reader.get_outputs("sunshade", ts);
-    if (ssinp.empty() || ssout.empty())
-      continue;
-
-    // ── Temporary buffers ──────────────────────────────────────────
-    std::vector<double> ssbuf1d;
-    std::vector<int>    ssbufi1d;
-
-    // Helper: set patch 1D real
-    auto ssSetPatch1D = [&](const char *var, auto setFn) {
-      auto it = ssinp.find(var);
-      if (it == ssinp.end()) return;
-      extract1D(it->second->data1d, natPatchFullIdx, ssbuf1d);
-      ELMxxCall(setFn(elm, ssbuf1d.data(), numNaturalPatches, &ierr), &ierr);
-    };
-
-    // Helper: set patch 1D int
-    auto ssSetPatch1DI = [&](const char *var, auto setFn) {
-      auto it = ssinp.find(var);
-      if (it == ssinp.end()) return;
-      extractInt1D(it->second->idata, natPatchFullIdx, ssbufi1d);
-      ELMxxCall(setFn(elm, ssbufi1d.data(), numNaturalPatches, &ierr), &ierr);
-    };
-
-    // Helper: set patch 1D PAR-only forcing into band 0 of existing 2D view.
-    // Binary has 1D (npatches), ELMxx stores 2D (natPatches, 2).
-    // We create a 2D buffer with band0=value, band1=0.
-    auto ssSetPatchPAR = [&](const char *var, auto setFn) {
-      auto it = ssinp.find(var);
-      if (it == ssinp.end()) return;
-      extract1D(it->second->data1d, natPatchFullIdx, ssbuf1d);
-      // Build 2D LayoutLeft buffer: (natPatches, 2)
-      std::vector<double> buf2d(numNaturalPatches * 2, 0.0);
-      for (int i = 0; i < numNaturalPatches; ++i)
-        buf2d[i] = ssbuf1d[i];  // band 0 at offset i, band 1 at offset NP+i
-      int size2d[2] = {numNaturalPatches, 2};
-      ELMxxCall(setFn(elm, buf2d.data(), size2d, &ierr), &ierr);
-    };
-
-    // ── Set patch-level inputs ──────────────────────────────────────
-    ssSetPatch1D ("tlai_z",      ELMxxSetTlaiZ);
-    ssSetPatch1D ("fsun_z",      ELMxxSetFsunZ);
-    ssSetPatch1D ("elai",        ELMxxSetElai);
-    ssSetPatch1D ("fabd_sun_z",  ELMxxSetFabdSunZ);
-    ssSetPatch1D ("fabd_sha_z",  ELMxxSetFabdShaZ);
-    ssSetPatch1D ("fabi_sun_z",  ELMxxSetFabiSunZ);
-    ssSetPatch1D ("fabi_sha_z",  ELMxxSetFabiShaZ);
-    ssSetPatch1DI("nrad",        ELMxxSetNrad);
+    auto inp = reader.get_inputs("sunshade", ts);
+    auto out = reader.get_outputs("sunshade", ts);
+    if (inp.empty() || out.empty()) continue;
 
     // PAR-only forcing: scatter 1D binary data into band 0 of 2D views
-    ssSetPatchPAR("forc_solad",  ELMxxSetForcSolad);
-    ssSetPatchPAR("forc_solai",  ELMxxSetForcSolai);
-
-    // ── Compute ─────────────────────────────────────────────────────
-    ELMxxCall(ELMxxComputeCanopySunShadeFractions(elm, &ierr), &ierr);
-
-    // ── Get outputs and compare ─────────────────────────────────────
-    bool timestepOK = true;
-    std::string failDetails;
-
-    auto ssCmpPatch1D = [&](const char *var, auto getFn) {
-      auto it = ssout.find(var);
-      if (it == ssout.end()) return;
-      std::vector<double> expected;
-      extract1D(it->second->data1d, natPatchFullIdx, expected);
-      std::vector<double> computed(numNaturalPatches);
-      ELMxxCall(getFn(elm, computed.data(), numNaturalPatches, &ierr), &ierr);
-      for (int i = 0; i < numNaturalPatches; ++i) {
-        if (std::fabs(expected[i]) >= SPVAL_THRESHOLD) continue;
-        if (!relClose(computed[i], expected[i], sunshadeRtol)) {
-          timestepOK = false;
-          if (failDetails.size() < 800) {
-            std::ostringstream oss;
-            oss << std::scientific << std::setprecision(17);
-            oss << "  " << var << "[" << i << "]: computed=" << computed[i]
-                << " expected=" << expected[i]
-                << " rdiff=" << (std::fabs(computed[i] - expected[i]) /
-                     std::max(std::fabs(expected[i]), 1e-30)) << "\n";
-            failDetails += oss.str();
-          }
-        }
-      }
+    auto setPatchPAR = [&](const char *var, auto setFn) {
+      auto it = inp.find(var);
+      if (it == inp.end()) return;
+      extract1D(it->second->data1d, natPatchFullIdx, io.b1);
+      std::vector<double> buf2d(io.nP * 2, 0.0);
+      for (int i = 0; i < io.nP; ++i) buf2d[i] = io.b1[i];
+      int sz[2] = {io.nP, 2};
+      ELMxxCall(setFn(elm, buf2d.data(), sz, &ierr), &ierr);
     };
 
-    // Patch-level outputs (7 fields)
-    ssCmpPatch1D("parsun_z",   ELMxxGetParsunZ);
-    ssCmpPatch1D("parsha_z",   ELMxxGetParshaZ);
-    ssCmpPatch1D("laisun_z",   ELMxxGetLaisunZ);
-    ssCmpPatch1D("laisha_z",   ELMxxGetLaishaZ);
-    ssCmpPatch1D("laisun",     ELMxxGetLaisun);
-    ssCmpPatch1D("laisha",     ELMxxGetLaisha);
-    ssCmpPatch1D("fsun",       ELMxxGetFsun);
+    io.setP1D (inp, "tlai_z",      ELMxxSetTlaiZ);
+    io.setP1D (inp, "fsun_z",      ELMxxSetFsunZ);
+    io.setP1D (inp, "elai",        ELMxxSetElai);
+    io.setP1D (inp, "fabd_sun_z",  ELMxxSetFabdSunZ);
+    io.setP1D (inp, "fabd_sha_z",  ELMxxSetFabdShaZ);
+    io.setP1D (inp, "fabi_sun_z",  ELMxxSetFabiSunZ);
+    io.setP1D (inp, "fabi_sha_z",  ELMxxSetFabiShaZ);
+    io.setP1DI(inp, "nrad",        ELMxxSetNrad);
+    setPatchPAR("forc_solad",  ELMxxSetForcSolad);
+    setPatchPAR("forc_solai",  ELMxxSetForcSolai);
 
-    if (timestepOK) {
-      ++sunshadePass;
-    } else {
-      ++sunshadeFail;
-      if (sunshadeFirstFail < 0) sunshadeFirstFail = ts;
-      if (sunshadeFail <= 3 && mpi_rank == 0) {
-        std::cerr << "SUNSHADE FAIL timestep " << ts << ":\n" << failDetails;
-      }
-    }
+    ELMxxCall(ELMxxComputeCanopySunShadeFractions(elm, &ierr), &ierr);
+
+    bool ok = true; std::string fd;
+    const double R = ssRes.rtol;
+    io.cmpP1D(out, "parsun_z",   ELMxxGetParsunZ,  R, ok, fd);
+    io.cmpP1D(out, "parsha_z",   ELMxxGetParshaZ,  R, ok, fd);
+    io.cmpP1D(out, "laisun_z",   ELMxxGetLaisunZ,  R, ok, fd);
+    io.cmpP1D(out, "laisha_z",   ELMxxGetLaishaZ,  R, ok, fd);
+    io.cmpP1D(out, "laisun",     ELMxxGetLaisun,   R, ok, fd);
+    io.cmpP1D(out, "laisha",     ELMxxGetLaisha,   R, ok, fd);
+    io.cmpP1D(out, "fsun",       ELMxxGetFsun,     R, ok, fd);
+
+    ssRes.record(ts, ok, fd);
   }
-
-  // ── CanopySunShadeFractions Summary ────────────────────────────────
-  if (mpi_rank == 0) {
-    std::cout << "\n════════════════════════════════════════════" << std::endl;
-    std::cout << "  Canopy Sun/Shade Fractions" << std::endl;
-    std::cout << "  Timesteps tested: " << (sunshadePass + sunshadeFail)
-              << std::endl;
-    std::cout << "  PASS: " << sunshadePass << "  FAIL: " << sunshadeFail
-              << std::endl;
-    std::cout << "  Tolerance (rtol): " << sunshadeRtol << std::endl;
-    if (sunshadeFail > 0)
-      std::cout << "  First failure at timestep: " << sunshadeFirstFail
-                << std::endl;
-    std::cout << "════════════════════════════════════════════" << std::endl;
-
-    if (sunshadeFail == 0)
-      std::cout << "\n** PASS: Sun/shade fractions match Fortran reference **\n"
-                << std::endl;
-    else
-      std::cout << "\n** FAIL: " << sunshadeFail
-                << " sun/shade timestep(s) differ **\n" << std::endl;
-  }
+  ssRes.printSummary();
 
   // ════════════════════════════════════════════════════════════════════
-  //  Phase 5: CanopyTemperature validation (natural columns/patches)
-  //
-  //  Sets column-, patch-, and PFT-parameter inputs from the "cantemp"
-  //  routine in the diagnostic binary, runs ELMxxComputeCanopyTemperature,
-  //  then compares column-level and patch-level outputs against Fortran
-  //  reference data.
-  //
-  //  Atmospheric forcing lives at the *topounit* level in the binary;
-  //  we scatter to per-column (forc_pbot, forc_q, forc_th) and per-patch
-  //  (forc_t, forc_hgt) using col_topounit / patch_topounit indices.
-  //
-  //  Soil-property 2D arrays in the binary have nlevgrnd = 15 columns;
-  //  we extract only the first NLEVSOI = 10 levels since the kernel
-  //  only uses hydrologically active soil layers.
+  //  Phase 5: CanopyTemperature
   // ════════════════════════════════════════════════════════════════════
 
   static constexpr int NLEVTOT  = NLEVSNO + 15; // 5 + 15 = 20
@@ -1074,9 +827,7 @@ int main(int argc, char **argv) {
   static constexpr int NLEVGRND = 15;
   static constexpr int NUMPFT_P1 = 17; // PFT types 0..16
 
-  const double cantempRtol = 1.0e-12;
-  int cantempPass = 0, cantempFail = 0;
-  int cantempFirstFail = -1;
+  PhaseResult ctRes("Canopy Temperature", 1.0e-12, mpi_rank);
 
   // PFT parameters — constant across timesteps, set once from first timestep.
   {
@@ -1094,546 +845,226 @@ int main(int argc, char **argv) {
   }
 
   for (int ts : allTimesteps) {
-    auto ctinp = reader.get_inputs("cantemp", ts);
-    auto ctout = reader.get_outputs("cantemp", ts);
-    if (ctinp.empty() || ctout.empty())
-      continue;
+    auto inp = reader.get_inputs("cantemp", ts);
+    auto out = reader.get_outputs("cantemp", ts);
+    if (inp.empty() || out.empty()) continue;
 
-    // ── Temporary buffers ──────────────────────────────────────────
-    std::vector<double> ctbuf1d;
-    std::vector<int>    ctbufi1d;
-    std::vector<double> ctbuf2d;
-
-    // ── Helper lambdas ─────────────────────────────────────────────
-    auto ctSetCol1D = [&](const char *var, auto setFn) {
-      auto it = ctinp.find(var);
-      if (it == ctinp.end()) return;
-      extract1D(it->second->data1d, natColFullIdx, ctbuf1d);
-      ELMxxCall(setFn(elm, ctbuf1d.data(), numNaturalColumns, &ierr), &ierr);
+    // Topounit scatter helpers (1-based indices in binary)
+    auto scatterTopo2Col = [&](const char *var, auto setFn) {
+      auto it = inp.find(var);
+      if (it == inp.end()) return;
+      auto itTopo = inp.find("col_topounit");
+      if (itTopo == inp.end()) return;
+      io.b1.resize(io.nC);
+      for (int i = 0; i < io.nC; ++i)
+        io.b1[i] = it->second->data1d[itTopo->second->idata[natColFullIdx[i]] - 1];
+      ELMxxCall(setFn(elm, io.b1.data(), io.nC, &ierr), &ierr);
+    };
+    auto scatterTopo2Patch = [&](const char *var, auto setFn) {
+      auto it = inp.find(var);
+      if (it == inp.end()) return;
+      auto itTopo = inp.find("patch_topounit");
+      if (itTopo == inp.end()) return;
+      io.b1.resize(io.nP);
+      for (int i = 0; i < io.nP; ++i)
+        io.b1[i] = it->second->data1d[itTopo->second->idata[natPatchFullIdx[i]] - 1];
+      ELMxxCall(setFn(elm, io.b1.data(), io.nP, &ierr), &ierr);
     };
 
-    auto ctSetCol1DI = [&](const char *var, auto setFn) {
-      auto it = ctinp.find(var);
-      if (it == ctinp.end()) return;
-      extractInt1D(it->second->idata, natColFullIdx, ctbufi1d);
-      ELMxxCall(setFn(elm, ctbufi1d.data(), numNaturalColumns, &ierr), &ierr);
-    };
+    io.setC1DI(inp, "snl",             ELMxxSetSnl);
+    io.setC1D (inp, "h2osno",          ELMxxSetH2osno);
+    io.setC1D (inp, "frac_sno",        ELMxxSetFracSno);
+    io.setC1D (inp, "frac_sno_eff",    ELMxxSetFracSnoEff);
+    io.setC1D (inp, "frac_h2osfc",     ELMxxSetFracH2osfc);
+    io.setC1D (inp, "h2osfc",          ELMxxSetH2osfc);
+    io.setC1D (inp, "t_h2osfc",        ELMxxSetTH2osfc);
+    io.setC1D (inp, "smpmin",          ELMxxSetSmpmin);
+    io.setC2D (inp, "t_soisno",    NLEVTOT, ELMxxSetTSoisno);
+    io.setC2D (inp, "h2osoi_liq",  NLEVTOT, ELMxxSetH2osoiLiq);
+    io.setC2D (inp, "h2osoi_ice",  NLEVTOT, ELMxxSetH2osoiIce);
+    io.setC2D (inp, "dz",          NLEVTOT, ELMxxSetDz);
+    io.setC2D (inp, "watsat", NLEVSOI, ELMxxSetWatsat);
+    io.setC2D (inp, "watfc",  NLEVSOI, ELMxxSetWatfc);
+    io.setC2D (inp, "sucsat", NLEVSOI, ELMxxSetSucsat);
+    io.setC2D (inp, "bsw",    NLEVSOI, ELMxxSetBsw);
+    scatterTopo2Col("forc_pbot", ELMxxSetForcPbotCol);
+    scatterTopo2Col("forc_q",    ELMxxSetForcQCol);
+    scatterTopo2Col("forc_th",   ELMxxSetForcThCol);
+    io.setP1D (inp, "elai",       ELMxxSetElai);
+    io.setP1D (inp, "esai",       ELMxxSetEsai);
+    io.setP1D (inp, "htop",       ELMxxSetHtop);
+    io.setP1D (inp, "wtcol",      ELMxxSetWtcol);
+    io.setP1DI(inp, "frac_veg_nosno", ELMxxSetFracVegNosno);
+    io.setP1DI(inp, "patch_itype",    ELMxxSetPatchItype);
+    scatterTopo2Patch("forc_t",   ELMxxSetForcT);
+    scatterTopo2Patch("forc_hgt", ELMxxSetForcHgtPatch);
 
-    auto ctSetCol2D = [&](const char *var, int dim2, auto setFn) {
-      auto it = ctinp.find(var);
-      if (it == ctinp.end()) return;
-      extract2D(it->second->data2d, natColFullIdx, it->second->n1, dim2,
-                ctbuf2d);
-      int sz[2] = {numNaturalColumns, dim2};
-      ELMxxCall(setFn(elm, ctbuf2d.data(), sz, &ierr), &ierr);
-    };
-
-    auto ctSetPatch1D = [&](const char *var, auto setFn) {
-      auto it = ctinp.find(var);
-      if (it == ctinp.end()) return;
-      extract1D(it->second->data1d, natPatchFullIdx, ctbuf1d);
-      ELMxxCall(setFn(elm, ctbuf1d.data(), numNaturalPatches, &ierr), &ierr);
-    };
-
-    auto ctSetPatch1DI = [&](const char *var, auto setFn) {
-      auto it = ctinp.find(var);
-      if (it == ctinp.end()) return;
-      extractInt1D(it->second->idata, natPatchFullIdx, ctbufi1d);
-      ELMxxCall(setFn(elm, ctbufi1d.data(), numNaturalPatches, &ierr), &ierr);
-    };
-
-    // Scatter topounit-level data → per-column using col_topounit.
-    // col_topounit is 1-based in the binary.
-    auto ctScatterTopo2Col = [&](const char *var, auto setFn) {
-      auto it = ctinp.find(var);
-      if (it == ctinp.end()) return;
-      auto itTopo = ctinp.find("col_topounit");
-      if (itTopo == ctinp.end()) return;
-      ctbuf1d.resize(numNaturalColumns);
-      for (int i = 0; i < numNaturalColumns; ++i) {
-        int fullCol = natColFullIdx[i];
-        int topo0 = itTopo->second->idata[fullCol] - 1; // 1-based → 0-based
-        ctbuf1d[i] = it->second->data1d[topo0];
-      }
-      ELMxxCall(setFn(elm, ctbuf1d.data(), numNaturalColumns, &ierr), &ierr);
-    };
-
-    // Scatter topounit-level data → per-patch using patch_topounit.
-    auto ctScatterTopo2Patch = [&](const char *var, auto setFn) {
-      auto it = ctinp.find(var);
-      if (it == ctinp.end()) return;
-      auto itTopo = ctinp.find("patch_topounit");
-      if (itTopo == ctinp.end()) return;
-      ctbuf1d.resize(numNaturalPatches);
-      for (int i = 0; i < numNaturalPatches; ++i) {
-        int fullPatch = natPatchFullIdx[i];
-        int topo0 = itTopo->second->idata[fullPatch] - 1; // 1-based → 0-based
-        ctbuf1d[i] = it->second->data1d[topo0];
-      }
-      ELMxxCall(setFn(elm, ctbuf1d.data(), numNaturalPatches, &ierr), &ierr);
-    };
-
-    // ── Set column-level inputs ─────────────────────────────────────
-    ctSetCol1DI("snl",             ELMxxSetSnl);
-    ctSetCol1D ("h2osno",          ELMxxSetH2osno);
-    ctSetCol1D ("frac_sno",        ELMxxSetFracSno);
-    ctSetCol1D ("frac_sno_eff",    ELMxxSetFracSnoEff);
-    ctSetCol1D ("frac_h2osfc",     ELMxxSetFracH2osfc);
-    ctSetCol1D ("h2osfc",          ELMxxSetH2osfc);
-    ctSetCol1D ("t_h2osfc",        ELMxxSetTH2osfc);
-    ctSetCol1D ("smpmin",          ELMxxSetSmpmin);
-
-    // 2D snow+soil arrays (nc × NLEVTOT = 20)
-    ctSetCol2D("t_soisno",    NLEVTOT, ELMxxSetTSoisno);
-    ctSetCol2D("h2osoi_liq",  NLEVTOT, ELMxxSetH2osoiLiq);
-    ctSetCol2D("h2osoi_ice",  NLEVTOT, ELMxxSetH2osoiIce);
-    ctSetCol2D("dz",          NLEVTOT, ELMxxSetDz);
-
-    // 2D soil-only properties (nc × NLEVSOI = 10, from binary nc × NLEVGRND = 15)
-    ctSetCol2D("watsat", NLEVSOI, ELMxxSetWatsat);
-    ctSetCol2D("watfc",  NLEVSOI, ELMxxSetWatfc);
-    ctSetCol2D("sucsat", NLEVSOI, ELMxxSetSucsat);
-    ctSetCol2D("bsw",    NLEVSOI, ELMxxSetBsw);
-
-    // Topounit → column forcing
-    ctScatterTopo2Col("forc_pbot", ELMxxSetForcPbotCol);
-    ctScatterTopo2Col("forc_q",    ELMxxSetForcQCol);
-    ctScatterTopo2Col("forc_th",   ELMxxSetForcThCol);
-
-    // ── Set patch-level inputs ──────────────────────────────────────
-    ctSetPatch1D ("elai",       ELMxxSetElai);
-    ctSetPatch1D ("esai",       ELMxxSetEsai);
-    ctSetPatch1D ("htop",       ELMxxSetHtop);
-    ctSetPatch1D ("wtcol",      ELMxxSetWtcol);
-    ctSetPatch1DI("frac_veg_nosno", ELMxxSetFracVegNosno);
-    ctSetPatch1DI("patch_itype",    ELMxxSetPatchItype);
-
-    // Topounit → patch forcing
-    ctScatterTopo2Patch("forc_t",   ELMxxSetForcT);
-    ctScatterTopo2Patch("forc_hgt", ELMxxSetForcHgtPatch);
-
-    // ── Compute ─────────────────────────────────────────────────────
     ELMxxCall(ELMxxComputeCanopyTemperature(elm, &ierr), &ierr);
 
-    // ── Get outputs and compare ─────────────────────────────────────
-    bool timestepOK = true;
-    std::string failDetails;
+    bool ok = true; std::string fd;
+    const double R = ctRes.rtol;
+    io.cmpC1D(out, "t_grnd",       ELMxxGetTGrnd,      R, ok, fd);
+    io.cmpC1D(out, "emg",          ELMxxGetEmg,         R, ok, fd);
+    io.cmpC1D(out, "htvp",         ELMxxGetHtvp,        R, ok, fd);
+    io.cmpC1D(out, "zii",          ELMxxGetZii,         R, ok, fd);
+    io.cmpC1D(out, "z0mg",         ELMxxGetZ0mg,        R, ok, fd);
+    io.cmpC1D(out, "z0hg",         ELMxxGetZ0hg,        R, ok, fd);
+    io.cmpC1D(out, "z0qg",         ELMxxGetZ0qg,        R, ok, fd);
+    io.cmpC1D(out, "qg",           ELMxxGetQg,          R, ok, fd);
+    io.cmpC1D(out, "qg_snow",      ELMxxGetQgSnow,      R, ok, fd);
+    io.cmpC1D(out, "qg_soil",      ELMxxGetQgSoil,      R, ok, fd);
+    io.cmpC1D(out, "qg_h2osfc",    ELMxxGetQgH2osfc,    R, ok, fd);
+    io.cmpC1D(out, "dqgdT",        ELMxxGetDqgdT,       R, ok, fd);
+    io.cmpC1D(out, "soilalpha",    ELMxxGetSoilalpha,    R, ok, fd);
+    io.cmpC1D(out, "soilbeta",     ELMxxGetSoilbeta,     R, ok, fd);
+    io.cmpC1D(out, "t_h2osfc_bef", ELMxxGetTH2osfcBef,   R, ok, fd);
+    io.cmpC1D(out, "thv",          ELMxxGetThv,          R, ok, fd);
+    io.cmpC2D(out, "t_ssbef", NLEVTOT, ELMxxGetTSsbef,   R, ok, fd);
+    io.cmpP1D(out, "emv",              ELMxxGetEmv,              R, ok, fd);
+    io.cmpP1D(out, "thm",              ELMxxGetThm,              R, ok, fd);
+    io.cmpP1D(out, "z0m",              ELMxxGetZ0m,              R, ok, fd);
+    io.cmpP1D(out, "z0mv",             ELMxxGetZ0mv,             R, ok, fd);
+    io.cmpP1D(out, "z0hv",             ELMxxGetZ0hv,             R, ok, fd);
+    io.cmpP1D(out, "z0qv",             ELMxxGetZ0qv,             R, ok, fd);
+    io.cmpP1D(out, "displa",           ELMxxGetDispla,           R, ok, fd);
+    io.cmpP1D(out, "forc_hgt_u_patch", ELMxxGetForcHgtUPatch,    R, ok, fd);
+    io.cmpP1D(out, "forc_hgt_t_patch", ELMxxGetForcHgtTPatch,    R, ok, fd);
+    io.cmpP1D(out, "forc_hgt_q_patch", ELMxxGetForcHgtQPatch,    R, ok, fd);
+    io.cmpP1D(out, "eflx_sh_tot",      ELMxxGetEflxShTot,        R, ok, fd);
+    io.cmpP1D(out, "eflx_lh_tot",      ELMxxGetEflxLhTot,        R, ok, fd);
+    io.cmpP1D(out, "cgrnd",            ELMxxGetCgrnd,            R, ok, fd);
+    io.cmpP1D(out, "cgrnds",           ELMxxGetCgrnds,           R, ok, fd);
+    io.cmpP1D(out, "cgrndl",           ELMxxGetCgrndl,           R, ok, fd);
+    io.cmpP1D(out, "qflx_evap_tot",    ELMxxGetQflxEvapTot,      R, ok, fd);
+    io.cmpP1D(out, "qflx_evap_veg",    ELMxxGetQflxEvapVeg,      R, ok, fd);
+    io.cmpP1D(out, "qflx_tran_veg",    ELMxxGetQflxTranVeg,      R, ok, fd);
+    io.cmpP1D(out, "eflx_sh_veg",      ELMxxGetEflxShVeg,        R, ok, fd);
 
-    auto ctCmpCol1D = [&](const char *var, auto getFn) {
-      auto it = ctout.find(var);
-      if (it == ctout.end()) return;
-      std::vector<double> expected;
-      extract1D(it->second->data1d, natColFullIdx, expected);
-      std::vector<double> computed(numNaturalColumns);
-      ELMxxCall(getFn(elm, computed.data(), numNaturalColumns, &ierr), &ierr);
-      for (int i = 0; i < numNaturalColumns; ++i) {
-        if (std::fabs(expected[i]) >= SPVAL_THRESHOLD) continue;
-        if (!relClose(computed[i], expected[i], cantempRtol)) {
-          timestepOK = false;
-          if (failDetails.size() < 800) {
-            std::ostringstream oss;
-            oss << std::scientific << std::setprecision(17);
-            oss << "  " << var << "[" << i << "]: computed=" << computed[i]
-                << " expected=" << expected[i]
-                << " rdiff=" << (std::fabs(computed[i] - expected[i]) /
-                     std::max(std::fabs(expected[i]), 1e-30)) << "\n";
-            failDetails += oss.str();
-          }
-        }
-      }
-    };
-
-    auto ctCmpCol2D = [&](const char *var, int dim2, auto getFn) {
-      auto it = ctout.find(var);
-      if (it == ctout.end()) return;
-      std::vector<double> expected;
-      extract2D(it->second->data2d, natColFullIdx, it->second->n1, dim2,
-                expected);
-      std::vector<double> computed(numNaturalColumns * dim2);
-      int sz[2] = {numNaturalColumns, dim2};
-      ELMxxCall(getFn(elm, computed.data(), sz, &ierr), &ierr);
-      for (int i = 0; i < numNaturalColumns * dim2; ++i) {
-        if (std::fabs(expected[i]) >= SPVAL_THRESHOLD) continue;
-        if (!relClose(computed[i], expected[i], cantempRtol)) {
-          timestepOK = false;
-          if (failDetails.size() < 800) {
-            int ci = i / dim2, ji = i % dim2;
-            std::ostringstream oss;
-            oss << std::scientific << std::setprecision(17);
-            oss << "  " << var << "[" << ci << "," << ji
-                << "]: computed=" << computed[i]
-                << " expected=" << expected[i] << "\n";
-            failDetails += oss.str();
-          }
-        }
-      }
-    };
-
-    auto ctCmpPatch1D = [&](const char *var, auto getFn) {
-      auto it = ctout.find(var);
-      if (it == ctout.end()) return;
-      std::vector<double> expected;
-      extract1D(it->second->data1d, natPatchFullIdx, expected);
-      std::vector<double> computed(numNaturalPatches);
-      ELMxxCall(getFn(elm, computed.data(), numNaturalPatches, &ierr), &ierr);
-      for (int i = 0; i < numNaturalPatches; ++i) {
-        if (std::fabs(expected[i]) >= SPVAL_THRESHOLD) continue;
-        if (!relClose(computed[i], expected[i], cantempRtol)) {
-          timestepOK = false;
-          if (failDetails.size() < 800) {
-            std::ostringstream oss;
-            oss << std::scientific << std::setprecision(17);
-            oss << "  " << var << "[" << i << "]: computed=" << computed[i]
-                << " expected=" << expected[i]
-                << " rdiff=" << (std::fabs(computed[i] - expected[i]) /
-                     std::max(std::fabs(expected[i]), 1e-30)) << "\n";
-            failDetails += oss.str();
-          }
-        }
-      }
-    };
-
-    // Column-level outputs (17 fields)
-    ctCmpCol1D("t_grnd",       ELMxxGetTGrnd);
-    ctCmpCol1D("emg",          ELMxxGetEmg);
-    ctCmpCol1D("htvp",         ELMxxGetHtvp);
-    ctCmpCol1D("zii",          ELMxxGetZii);
-    ctCmpCol1D("z0mg",         ELMxxGetZ0mg);
-    ctCmpCol1D("z0hg",         ELMxxGetZ0hg);
-    ctCmpCol1D("z0qg",         ELMxxGetZ0qg);
-    ctCmpCol1D("qg",           ELMxxGetQg);
-    ctCmpCol1D("qg_snow",      ELMxxGetQgSnow);
-    ctCmpCol1D("qg_soil",      ELMxxGetQgSoil);
-    ctCmpCol1D("qg_h2osfc",    ELMxxGetQgH2osfc);
-    ctCmpCol1D("dqgdT",        ELMxxGetDqgdT);
-    ctCmpCol1D("soilalpha",    ELMxxGetSoilalpha);
-    ctCmpCol1D("soilbeta",     ELMxxGetSoilbeta);
-    ctCmpCol1D("t_h2osfc_bef", ELMxxGetTH2osfcBef);
-    ctCmpCol1D("thv",          ELMxxGetThv);
-    // NOTE: soilalpha_u and rootr_road_perv are urban-only; skipped.
-
-    // Column-level 2D output
-    ctCmpCol2D("t_ssbef", NLEVTOT, ELMxxGetTSsbef);
-
-    // Patch-level outputs (19 fields)
-    ctCmpPatch1D("emv",              ELMxxGetEmv);
-    ctCmpPatch1D("thm",             ELMxxGetThm);
-    ctCmpPatch1D("z0m",             ELMxxGetZ0m);
-    ctCmpPatch1D("z0mv",            ELMxxGetZ0mv);
-    ctCmpPatch1D("z0hv",            ELMxxGetZ0hv);
-    ctCmpPatch1D("z0qv",            ELMxxGetZ0qv);
-    ctCmpPatch1D("displa",          ELMxxGetDispla);
-    ctCmpPatch1D("forc_hgt_u_patch", ELMxxGetForcHgtUPatch);
-    ctCmpPatch1D("forc_hgt_t_patch", ELMxxGetForcHgtTPatch);
-    ctCmpPatch1D("forc_hgt_q_patch", ELMxxGetForcHgtQPatch);
-    ctCmpPatch1D("eflx_sh_tot",     ELMxxGetEflxShTot);
-    ctCmpPatch1D("eflx_lh_tot",     ELMxxGetEflxLhTot);
-    ctCmpPatch1D("cgrnd",           ELMxxGetCgrnd);
-    ctCmpPatch1D("cgrnds",          ELMxxGetCgrnds);
-    ctCmpPatch1D("cgrndl",          ELMxxGetCgrndl);
-    ctCmpPatch1D("qflx_evap_tot",   ELMxxGetQflxEvapTot);
-    ctCmpPatch1D("qflx_evap_veg",   ELMxxGetQflxEvapVeg);
-    ctCmpPatch1D("qflx_tran_veg",   ELMxxGetQflxTranVeg);
-    ctCmpPatch1D("eflx_sh_veg",     ELMxxGetEflxShVeg);
-
-    if (timestepOK) {
-      ++cantempPass;
-    } else {
-      ++cantempFail;
-      if (cantempFirstFail < 0) cantempFirstFail = ts;
-      if (cantempFail <= 3 && mpi_rank == 0) {
-        std::cerr << "CANTEMP FAIL timestep " << ts << ":\n" << failDetails;
-      }
-    }
+    ctRes.record(ts, ok, fd);
   }
-
-  // ── CanopyTemperature Summary ──────────────────────────────────────
-  if (mpi_rank == 0) {
-    std::cout << "\n════════════════════════════════════════════" << std::endl;
-    std::cout << "  Canopy Temperature" << std::endl;
-    std::cout << "  Timesteps tested: " << (cantempPass + cantempFail)
-              << std::endl;
-    std::cout << "  PASS: " << cantempPass << "  FAIL: " << cantempFail
-              << std::endl;
-    std::cout << "  Tolerance (rtol): " << cantempRtol << std::endl;
-    if (cantempFail > 0)
-      std::cout << "  First failure at timestep: " << cantempFirstFail
-                << std::endl;
-    std::cout << "════════════════════════════════════════════" << std::endl;
-
-    if (cantempFail == 0)
-      std::cout << "\n** PASS: Canopy temperature matches Fortran reference **\n"
-                << std::endl;
-    else
-      std::cout << "\n** FAIL: " << cantempFail
-                << " canopy temperature timestep(s) differ **\n" << std::endl;
-  }
+  ctRes.printSummary();
 
   // ════════════════════════════════════════════════════════════════════
-  //  Phase 6 — BareGroundFluxes  (routine name: "bgflux")
-  //
-  //  Sets column-, patch-, and topounit-scattered inputs from the
-  //  "bgflux" routine in the diagnostic binary in two stages:
-  //    (a) CanopyTemperature-level inputs (needed to populate state)
-  //    (b) BareGroundFluxes-specific forcing (forc_u, forc_v, forc_rho, ugust)
-  //
-  //  Then runs both CanopyTemperature and BareGroundFluxes, and compares
-  //  the 23 patch-level outputs against Fortran reference data.
-  //
-  //  Note: Many bgflux inputs are *outputs* of CanopyTemperature
-  //  (t_grnd, z0mg, qg, soilbeta, thv, etc.).  The diagnostic binary
-  //  provides these independently, so we set all inputs explicitly and
-  //  run only BareGroundFluxes without prior CanopyTemperature.
-  //
-  //  However, the kernel reads CanopyTemperature outputs from the model
-  //  state, so we set them as bgflux column/patch inputs directly.
+  //  Phase 6: BareGroundFluxes
   // ════════════════════════════════════════════════════════════════════
 
-  const double bgfluxRtol = 1.0e-12;
-  int bgfluxPass = 0, bgfluxFail = 0;
-  int bgfluxFirstFail = -1;
+  PhaseResult bgRes("Bare Ground Fluxes", 1.0e-12, mpi_rank);
 
   for (int ts : allTimesteps) {
-    auto bginp = reader.get_inputs("bgflux", ts);
-    auto bgout = reader.get_outputs("bgflux", ts);
-    if (bginp.empty() || bgout.empty())
-      continue;
+    auto inp = reader.get_inputs("bgflux", ts);
+    auto out = reader.get_outputs("bgflux", ts);
+    if (inp.empty() || out.empty()) continue;
 
-    // ── Temporary buffers ──────────────────────────────────────────
-    std::vector<double> bgbuf1d;
-    std::vector<int>    bgbufi1d;
-    std::vector<double> bgbuf2d;
-
-    // ── Helper lambdas ─────────────────────────────────────────────
-    auto bgSetCol1D = [&](const char *var, auto setFn) {
-      auto it = bginp.find(var);
-      if (it == bginp.end()) return;
-      extract1D(it->second->data1d, natColFullIdx, bgbuf1d);
-      ELMxxCall(setFn(elm, bgbuf1d.data(), numNaturalColumns, &ierr), &ierr);
-    };
-
-    auto bgSetCol1DI = [&](const char *var, auto setFn) {
-      auto it = bginp.find(var);
-      if (it == bginp.end()) return;
-      extractInt1D(it->second->idata, natColFullIdx, bgbufi1d);
-      ELMxxCall(setFn(elm, bgbufi1d.data(), numNaturalColumns, &ierr), &ierr);
-    };
-
-    auto bgSetCol2D = [&](const char *var, int dim2, auto setFn) {
-      auto it = bginp.find(var);
-      if (it == bginp.end()) return;
-      extract2D(it->second->data2d, natColFullIdx, it->second->n1, dim2,
-                bgbuf2d);
-      int sz[2] = {numNaturalColumns, dim2};
-      ELMxxCall(setFn(elm, bgbuf2d.data(), sz, &ierr), &ierr);
-    };
-
-    auto bgSetPatch1D = [&](const char *var, auto setFn) {
-      auto it = bginp.find(var);
-      if (it == bginp.end()) return;
-      extract1D(it->second->data1d, natPatchFullIdx, bgbuf1d);
-      ELMxxCall(setFn(elm, bgbuf1d.data(), numNaturalPatches, &ierr), &ierr);
-    };
-
-    auto bgSetPatch1DI = [&](const char *var, auto setFn) {
-      auto it = bginp.find(var);
-      if (it == bginp.end()) return;
-      extractInt1D(it->second->idata, natPatchFullIdx, bgbufi1d);
-      ELMxxCall(setFn(elm, bgbufi1d.data(), numNaturalPatches, &ierr), &ierr);
-    };
-
-    // Scatter topounit-level → per-column
-    // bgflux has no col_topounit, so derive it from patch_topounit + patch_column
-    std::vector<int> bgColTopounit(numNaturalColumns, -1);
+    // Derive col_topounit from patch_topounit + patch_column
+    std::vector<int> bgColTopounit(io.nC, -1);
     {
-      auto itPC = bginp.find("patch_column");
-      auto itPT = bginp.find("patch_topounit");
-      if (itPC != bginp.end() && itPT != bginp.end()) {
-        for (int i = 0; i < numNaturalPatches; ++i) {
+      auto itPC = inp.find("patch_column");
+      auto itPT = inp.find("patch_topounit");
+      if (itPC != inp.end() && itPT != inp.end()) {
+        for (int i = 0; i < io.nP; ++i) {
           int fullPatch = natPatchFullIdx[i];
-          int fullCol0 = itPC->second->idata[fullPatch] - 1;
-          int natCol = fullColToNat[fullCol0];
+          int natCol = fullColToNat[itPC->second->idata[fullPatch] - 1];
           if (natCol >= 0 && bgColTopounit[natCol] < 0)
             bgColTopounit[natCol] = itPT->second->idata[fullPatch] - 1;
         }
       }
     }
 
-    auto bgScatterTopo2Col = [&](const char *var, auto setFn) {
-      auto it = bginp.find(var);
-      if (it == bginp.end()) return;
-      bgbuf1d.resize(numNaturalColumns);
-      for (int i = 0; i < numNaturalColumns; ++i) {
+    auto scatterTopo2Col = [&](const char *var, auto setFn) {
+      auto it = inp.find(var);
+      if (it == inp.end()) return;
+      io.b1.resize(io.nC);
+      for (int i = 0; i < io.nC; ++i) {
         int topo0 = bgColTopounit[i];
-        bgbuf1d[i] = (topo0 >= 0) ? it->second->data1d[topo0] : 0.0;
+        io.b1[i] = (topo0 >= 0) ? it->second->data1d[topo0] : 0.0;
       }
-      ELMxxCall(setFn(elm, bgbuf1d.data(), numNaturalColumns, &ierr), &ierr);
+      ELMxxCall(setFn(elm, io.b1.data(), io.nC, &ierr), &ierr);
     };
 
-    // ── Set column-level inputs (CanopyTemperature state) ───────────
-    bgSetCol1DI("snl",          ELMxxSetSnl);
-    bgSetCol1D ("t_grnd",       ELMxxSetTGrnd);
-    bgSetCol1D ("thv",          ELMxxSetThv);
-    bgSetCol1D ("zii",          ELMxxSetZii);
-    bgSetCol1D ("emg",          ELMxxSetEmg);
-    bgSetCol1D ("htvp",         ELMxxSetHtvp);
-    bgSetCol1D ("z0mg",         ELMxxSetZ0mg);
-    bgSetCol1D ("z0hg",         ELMxxSetZ0hg);
-    bgSetCol1D ("z0qg",         ELMxxSetZ0qg);
-    bgSetCol1D ("qg",           ELMxxSetQg);
-    bgSetCol1D ("qg_snow",      ELMxxSetQgSnow);
-    bgSetCol1D ("qg_soil",      ELMxxSetQgSoil);
-    bgSetCol1D ("qg_h2osfc",    ELMxxSetQgH2osfc);
-    bgSetCol1D ("dqgdT",        ELMxxSetDqgdT);
-    bgSetCol1D ("soilbeta",     ELMxxSetSoilbeta);
-    bgSetCol1D ("frac_sno",     ELMxxSetFracSno);
-    bgSetCol1D ("t_h2osfc",     ELMxxSetTH2osfc);
+    io.setC1DI(inp, "snl",          ELMxxSetSnl);
+    io.setC1D (inp, "t_grnd",       ELMxxSetTGrnd);
+    io.setC1D (inp, "thv",          ELMxxSetThv);
+    io.setC1D (inp, "zii",          ELMxxSetZii);
+    io.setC1D (inp, "emg",          ELMxxSetEmg);
+    io.setC1D (inp, "htvp",         ELMxxSetHtvp);
+    io.setC1D (inp, "z0mg",         ELMxxSetZ0mg);
+    io.setC1D (inp, "z0hg",         ELMxxSetZ0hg);
+    io.setC1D (inp, "z0qg",         ELMxxSetZ0qg);
+    io.setC1D (inp, "qg",           ELMxxSetQg);
+    io.setC1D (inp, "qg_snow",      ELMxxSetQgSnow);
+    io.setC1D (inp, "qg_soil",      ELMxxSetQgSoil);
+    io.setC1D (inp, "qg_h2osfc",    ELMxxSetQgH2osfc);
+    io.setC1D (inp, "dqgdT",        ELMxxSetDqgdT);
+    io.setC1D (inp, "soilbeta",     ELMxxSetSoilbeta);
+    io.setC1D (inp, "frac_sno",     ELMxxSetFracSno);
+    io.setC1D (inp, "t_h2osfc",     ELMxxSetTH2osfc);
+    io.setC2D (inp, "t_soisno",    NLEVTOT,  ELMxxSetTSoisno);
+    io.setC2D (inp, "h2osoi_liq",  NLEVTOT,  ELMxxSetH2osoiLiq);
+    io.setC2D (inp, "h2osoi_ice",  NLEVTOT,  ELMxxSetH2osoiIce);
+    io.setC2D (inp, "dz",          NLEVTOT,  ELMxxSetDz);
+    io.setC2D (inp, "watsat",      NLEVSOI,  ELMxxSetWatsat);
+    scatterTopo2Col("forc_th",   ELMxxSetForcThCol);
+    scatterTopo2Col("forc_pbot", ELMxxSetForcPbotCol);
+    scatterTopo2Col("forc_q",    ELMxxSetForcQCol);
+    scatterTopo2Col("forc_u",    ELMxxSetForcUCol);
+    scatterTopo2Col("forc_v",    ELMxxSetForcVCol);
+    scatterTopo2Col("forc_rho",  ELMxxSetForcRhoCol);
+    scatterTopo2Col("ugust",     ELMxxSetUgustCol);
+    io.setP1DI(inp, "frac_veg_nosno", ELMxxSetFracVegNosno);
+    io.setP1D (inp, "thm",            ELMxxSetThm);
+    io.setP1D (inp, "forc_hgt_u_patch", ELMxxSetForcHgtUPatch);
+    io.setP1D (inp, "forc_hgt_t_patch", ELMxxSetForcHgtTPatch);
+    io.setP1D (inp, "forc_hgt_q_patch", ELMxxSetForcHgtQPatch);
 
-    // 2D arrays (same layout as cantemp)
-    bgSetCol2D("t_soisno",    NLEVTOT,  ELMxxSetTSoisno);
-    bgSetCol2D("h2osoi_liq",  NLEVTOT,  ELMxxSetH2osoiLiq);
-    bgSetCol2D("h2osoi_ice",  NLEVTOT,  ELMxxSetH2osoiIce);
-    bgSetCol2D("dz",          NLEVTOT,  ELMxxSetDz);
-    bgSetCol2D("watsat",      NLEVSOI,  ELMxxSetWatsat);
-
-    // Topounit → column forcing
-    bgScatterTopo2Col("forc_th",   ELMxxSetForcThCol);
-    bgScatterTopo2Col("forc_pbot", ELMxxSetForcPbotCol);
-    bgScatterTopo2Col("forc_q",    ELMxxSetForcQCol);
-    bgScatterTopo2Col("forc_u",    ELMxxSetForcUCol);
-    bgScatterTopo2Col("forc_v",    ELMxxSetForcVCol);
-    bgScatterTopo2Col("forc_rho",  ELMxxSetForcRhoCol);
-    bgScatterTopo2Col("ugust",     ELMxxSetUgustCol);
-
-    // ── Set patch-level inputs ──────────────────────────────────────
-    bgSetPatch1DI("frac_veg_nosno", ELMxxSetFracVegNosno);
-    bgSetPatch1D ("thm",            ELMxxSetThm);
-    bgSetPatch1D ("forc_hgt_u_patch", ELMxxSetForcHgtUPatch);
-    bgSetPatch1D ("forc_hgt_t_patch", ELMxxSetForcHgtTPatch);
-    bgSetPatch1D ("forc_hgt_q_patch", ELMxxSetForcHgtQPatch);
-
-    // ── Compute ─────────────────────────────────────────────────────
     ELMxxCall(ELMxxComputeBareGroundFluxes(elm, &ierr), &ierr);
 
-    // ── Read frac_veg_nosno for comparison filtering ────────────────
-    // BareGroundFluxes only executes for bare-ground patches
-    // (frac_veg_nosno==0).  Vegetated patch outputs are set by the
-    // not-yet-implemented CanopyFluxes, so we must skip them here.
-    std::vector<int> bgFracVegNosno(numNaturalPatches, 1);
+    // Build bare-ground mask (frac_veg_nosno == 0)
+    std::vector<bool> bgMask(io.nP, false);
     {
-      auto it = bginp.find("frac_veg_nosno");
-      if (it != bginp.end())
-        extractInt1D(it->second->idata, natPatchFullIdx, bgFracVegNosno);
-    }
-
-    // ── Get outputs and compare (bare-ground patches only) ──────────
-    bool timestepOK = true;
-    std::string failDetails;
-
-    auto bgCmpPatch1D = [&](const char *var, auto getFn) {
-      auto it = bgout.find(var);
-      if (it == bgout.end()) return;
-      std::vector<double> expected;
-      extract1D(it->second->data1d, natPatchFullIdx, expected);
-      std::vector<double> computed(numNaturalPatches);
-      ELMxxCall(getFn(elm, computed.data(), numNaturalPatches, &ierr), &ierr);
-      for (int i = 0; i < numNaturalPatches; ++i) {
-        if (bgFracVegNosno[i] != 0) continue; // skip vegetated patches
-        if (std::fabs(expected[i]) >= SPVAL_THRESHOLD) continue;
-        if (!relClose(computed[i], expected[i], bgfluxRtol)) {
-          timestepOK = false;
-          if (failDetails.size() < 800) {
-            std::ostringstream oss;
-            oss << std::scientific << std::setprecision(17);
-            oss << "  " << var << "[" << i << "]: computed=" << computed[i]
-                << " expected=" << expected[i]
-                << " rdiff=" << (std::fabs(computed[i] - expected[i]) /
-                     std::max(std::fabs(expected[i]), 1e-30)) << "\n";
-            failDetails += oss.str();
-          }
-        }
-      }
-    };
-
-    // 23 patch-level outputs
-    bgCmpPatch1D("dlrad",          ELMxxGetDlrad);
-    bgCmpPatch1D("ulrad",          ELMxxGetUlrad);
-    bgCmpPatch1D("cgrnds",         ELMxxGetCgrnds);
-    bgCmpPatch1D("cgrndl",         ELMxxGetCgrndl);
-    bgCmpPatch1D("cgrnd",          ELMxxGetCgrnd);
-    bgCmpPatch1D("taux",           ELMxxGetTaux);
-    bgCmpPatch1D("tauy",           ELMxxGetTauy);
-    bgCmpPatch1D("eflx_sh_grnd",   ELMxxGetEflxShGrnd);
-    bgCmpPatch1D("eflx_sh_tot",    ELMxxGetEflxShTot);
-    bgCmpPatch1D("eflx_sh_snow",   ELMxxGetEflxShSnow);
-    bgCmpPatch1D("eflx_sh_soil",   ELMxxGetEflxShSoil);
-    bgCmpPatch1D("eflx_sh_h2osfc", ELMxxGetEflxShH2osfc);
-    bgCmpPatch1D("qflx_evap_soi",  ELMxxGetQflxEvapSoi);
-    bgCmpPatch1D("qflx_evap_tot",  ELMxxGetQflxEvapTot);
-    bgCmpPatch1D("qflx_ev_snow",   ELMxxGetQflxEvSnow);
-    bgCmpPatch1D("qflx_ev_soil",   ELMxxGetQflxEvSoil);
-    bgCmpPatch1D("qflx_ev_h2osfc", ELMxxGetQflxEvH2osfc);
-    bgCmpPatch1D("t_ref2m",        ELMxxGetTRef2m);
-    bgCmpPatch1D("q_ref2m",        ELMxxGetQRef2m);
-    bgCmpPatch1D("rh_ref2m",       ELMxxGetRhRef2m);
-    bgCmpPatch1D("t_ref2m_r",      ELMxxGetTRef2mR);
-    bgCmpPatch1D("rh_ref2m_r",     ELMxxGetRhRef2mR);
-    bgCmpPatch1D("ram1",           ELMxxGetRam1);
-
-    if (timestepOK) {
-      ++bgfluxPass;
-    } else {
-      ++bgfluxFail;
-      if (bgfluxFirstFail < 0) bgfluxFirstFail = ts;
-      if (bgfluxFail <= 3 && mpi_rank == 0) {
-        std::cerr << "BGFLUX FAIL timestep " << ts << ":\n" << failDetails;
+      auto it = inp.find("frac_veg_nosno");
+      if (it != inp.end()) {
+        std::vector<int> fvn;
+        extractInt1D(it->second->idata, natPatchFullIdx, fvn);
+        for (int i = 0; i < io.nP; ++i) bgMask[i] = (fvn[i] == 0);
       }
     }
-  }
 
-  // ── BareGroundFluxes Summary ───────────────────────────────────────
-  if (mpi_rank == 0) {
-    std::cout << "\n════════════════════════════════════════════" << std::endl;
-    std::cout << "  Bare Ground Fluxes" << std::endl;
-    std::cout << "  Timesteps tested: " << (bgfluxPass + bgfluxFail)
-              << std::endl;
-    std::cout << "  PASS: " << bgfluxPass << "  FAIL: " << bgfluxFail
-              << std::endl;
-    std::cout << "  Tolerance (rtol): " << bgfluxRtol << std::endl;
-    if (bgfluxFail > 0)
-      std::cout << "  First failure at timestep: " << bgfluxFirstFail
-                << std::endl;
-    std::cout << "════════════════════════════════════════════" << std::endl;
+    bool ok = true; std::string fd;
+    const double R = bgRes.rtol;
+    io.cmpP1D(out, "dlrad",          ELMxxGetDlrad,        R, ok, fd, 1e-30, &bgMask);
+    io.cmpP1D(out, "ulrad",          ELMxxGetUlrad,        R, ok, fd, 1e-30, &bgMask);
+    io.cmpP1D(out, "cgrnds",         ELMxxGetCgrnds,       R, ok, fd, 1e-30, &bgMask);
+    io.cmpP1D(out, "cgrndl",         ELMxxGetCgrndl,       R, ok, fd, 1e-30, &bgMask);
+    io.cmpP1D(out, "cgrnd",          ELMxxGetCgrnd,        R, ok, fd, 1e-30, &bgMask);
+    io.cmpP1D(out, "taux",           ELMxxGetTaux,         R, ok, fd, 1e-30, &bgMask);
+    io.cmpP1D(out, "tauy",           ELMxxGetTauy,         R, ok, fd, 1e-30, &bgMask);
+    io.cmpP1D(out, "eflx_sh_grnd",   ELMxxGetEflxShGrnd,   R, ok, fd, 1e-30, &bgMask);
+    io.cmpP1D(out, "eflx_sh_tot",    ELMxxGetEflxShTot,    R, ok, fd, 1e-30, &bgMask);
+    io.cmpP1D(out, "eflx_sh_snow",   ELMxxGetEflxShSnow,   R, ok, fd, 1e-30, &bgMask);
+    io.cmpP1D(out, "eflx_sh_soil",   ELMxxGetEflxShSoil,   R, ok, fd, 1e-30, &bgMask);
+    io.cmpP1D(out, "eflx_sh_h2osfc", ELMxxGetEflxShH2osfc, R, ok, fd, 1e-30, &bgMask);
+    io.cmpP1D(out, "qflx_evap_soi",  ELMxxGetQflxEvapSoi,  R, ok, fd, 1e-30, &bgMask);
+    io.cmpP1D(out, "qflx_evap_tot",  ELMxxGetQflxEvapTot,  R, ok, fd, 1e-30, &bgMask);
+    io.cmpP1D(out, "qflx_ev_snow",   ELMxxGetQflxEvSnow,   R, ok, fd, 1e-30, &bgMask);
+    io.cmpP1D(out, "qflx_ev_soil",   ELMxxGetQflxEvSoil,   R, ok, fd, 1e-30, &bgMask);
+    io.cmpP1D(out, "qflx_ev_h2osfc", ELMxxGetQflxEvH2osfc, R, ok, fd, 1e-30, &bgMask);
+    io.cmpP1D(out, "t_ref2m",        ELMxxGetTRef2m,       R, ok, fd, 1e-30, &bgMask);
+    io.cmpP1D(out, "q_ref2m",        ELMxxGetQRef2m,       R, ok, fd, 1e-30, &bgMask);
+    io.cmpP1D(out, "rh_ref2m",       ELMxxGetRhRef2m,      R, ok, fd, 1e-30, &bgMask);
+    io.cmpP1D(out, "t_ref2m_r",      ELMxxGetTRef2mR,      R, ok, fd, 1e-30, &bgMask);
+    io.cmpP1D(out, "rh_ref2m_r",     ELMxxGetRhRef2mR,     R, ok, fd, 1e-30, &bgMask);
+    io.cmpP1D(out, "ram1",           ELMxxGetRam1,         R, ok, fd, 1e-30, &bgMask);
 
-    if (bgfluxFail == 0)
-      std::cout << "\n** PASS: Bare ground fluxes matches Fortran reference **\n"
-                << std::endl;
-    else
-      std::cout << "\n** FAIL: " << bgfluxFail
-                << " bare ground flux timestep(s) differ **\n" << std::endl;
+    bgRes.record(ts, ok, fd);
   }
+  bgRes.printSummary();
 
   // ════════════════════════════════════════════════════════════════════
-  //  Phase 7 — CanopyFluxes  (routine names: "cantemp" + "canflx")
-  //
-  //  Two-phase approach per timestep:
-  //    (a) Set cantemp inputs → run CanopyTemperature (populates displa,
-  //        z0mv, z0hv, z0qv which have no dedicated setters)
-  //    (b) Overlay canflx-specific inputs → run CanopyFluxes → compare
-  //
-  //  Outputs compared ONLY for vegetated patches (frac_veg_nosno != 0).
-  //  rssun / rssha are skipped (depend on iteration-level stomatal
-  //  resistance data not available in the diagnostic binary).
+  //  Phase 7: CanopyFluxes (two-step: cantemp + canflx)
   // ════════════════════════════════════════════════════════════════════
 
   static constexpr double DTIME = 1800.0;
-  // CanopyFlux uses iterative Monin-Obukhov + Newton-Raphson.  Per-iteration
-  // stomatal resistance (rssun_iter / rssha_iter) from Fortran Photosynthesis
-  // is loaded to match Fortran convergence path.
-  const double canflxRtol = 1.0e-8;
-  const double canflxAtol = 1.0e-8; // floor: |expected|<1e-8 treated as zero
-  int canflxPass = 0, canflxFail = 0;
-  int canflxFirstFail = -1;
+  PhaseResult cfRes("Canopy Fluxes", 1.0e-8, mpi_rank, 1.0e-8);
   double canflxMaxRelerr = 0.0;
   std::string canflxMaxVar;
 
@@ -1641,317 +1072,246 @@ int main(int argc, char **argv) {
     auto ctinp = reader.get_inputs("cantemp", ts);
     auto cfinp = reader.get_inputs("canflx", ts);
     auto cfout = reader.get_outputs("canflx", ts);
-    if (ctinp.empty() || cfinp.empty() || cfout.empty())
-      continue;
+    if (ctinp.empty() || cfinp.empty() || cfout.empty()) continue;
 
-    std::vector<double> cfbuf1d;
-    std::vector<int>    cfbufi1d;
-    std::vector<double> cfbuf2d;
-
-    // ── Helpers reading from cantemp binary ──────────────────────────
-    auto cfSetCtCol1D = [&](const char *v, auto fn) {
-      auto it = ctinp.find(v); if (it == ctinp.end()) return;
-      extract1D(it->second->data1d, natColFullIdx, cfbuf1d);
-      ELMxxCall(fn(elm, cfbuf1d.data(), numNaturalColumns, &ierr), &ierr);
-    };
-    auto cfSetCtCol1DI = [&](const char *v, auto fn) {
-      auto it = ctinp.find(v); if (it == ctinp.end()) return;
-      extractInt1D(it->second->idata, natColFullIdx, cfbufi1d);
-      ELMxxCall(fn(elm, cfbufi1d.data(), numNaturalColumns, &ierr), &ierr);
-    };
-    auto cfSetCtCol2D = [&](const char *v, int d2, auto fn) {
-      auto it = ctinp.find(v); if (it == ctinp.end()) return;
-      extract2D(it->second->data2d, natColFullIdx, it->second->n1, d2, cfbuf2d);
-      int sz[2] = {numNaturalColumns, d2};
-      ELMxxCall(fn(elm, cfbuf2d.data(), sz, &ierr), &ierr);
-    };
-    auto cfSetCtPatch1D = [&](const char *v, auto fn) {
-      auto it = ctinp.find(v); if (it == ctinp.end()) return;
-      extract1D(it->second->data1d, natPatchFullIdx, cfbuf1d);
-      ELMxxCall(fn(elm, cfbuf1d.data(), numNaturalPatches, &ierr), &ierr);
-    };
-    auto cfSetCtPatch1DI = [&](const char *v, auto fn) {
-      auto it = ctinp.find(v); if (it == ctinp.end()) return;
-      extractInt1D(it->second->idata, natPatchFullIdx, cfbufi1d);
-      ELMxxCall(fn(elm, cfbufi1d.data(), numNaturalPatches, &ierr), &ierr);
-    };
-    auto cfScatterCtTopo2Col = [&](const char *v, auto fn) {
+    // Topounit scatter for cantemp inputs
+    auto scatterCtTopo2Col = [&](const char *v, auto fn) {
       auto it = ctinp.find(v); if (it == ctinp.end()) return;
       auto itT = ctinp.find("col_topounit"); if (itT == ctinp.end()) return;
-      cfbuf1d.resize(numNaturalColumns);
-      for (int i = 0; i < numNaturalColumns; ++i) {
-        int t0 = itT->second->idata[natColFullIdx[i]] - 1;
-        cfbuf1d[i] = it->second->data1d[t0];
-      }
-      ELMxxCall(fn(elm, cfbuf1d.data(), numNaturalColumns, &ierr), &ierr);
+      io.b1.resize(io.nC);
+      for (int i = 0; i < io.nC; ++i)
+        io.b1[i] = it->second->data1d[itT->second->idata[natColFullIdx[i]] - 1];
+      ELMxxCall(fn(elm, io.b1.data(), io.nC, &ierr), &ierr);
     };
-    auto cfScatterCtTopo2Patch = [&](const char *v, auto fn) {
+    auto scatterCtTopo2Patch = [&](const char *v, auto fn) {
       auto it = ctinp.find(v); if (it == ctinp.end()) return;
       auto itT = ctinp.find("patch_topounit"); if (itT == ctinp.end()) return;
-      cfbuf1d.resize(numNaturalPatches);
-      for (int i = 0; i < numNaturalPatches; ++i) {
-        int t0 = itT->second->idata[natPatchFullIdx[i]] - 1;
-        cfbuf1d[i] = it->second->data1d[t0];
-      }
-      ELMxxCall(fn(elm, cfbuf1d.data(), numNaturalPatches, &ierr), &ierr);
+      io.b1.resize(io.nP);
+      for (int i = 0; i < io.nP; ++i)
+        io.b1[i] = it->second->data1d[itT->second->idata[natPatchFullIdx[i]] - 1];
+      ELMxxCall(fn(elm, io.b1.data(), io.nP, &ierr), &ierr);
     };
 
-    // ── Step (a): cantemp inputs → run CanopyTemperature ────────────
-    cfSetCtCol1DI("snl",          ELMxxSetSnl);
-    cfSetCtCol1D ("h2osno",       ELMxxSetH2osno);
-    cfSetCtCol1D ("frac_sno",     ELMxxSetFracSno);
-    cfSetCtCol1D ("frac_sno_eff", ELMxxSetFracSnoEff);
-    cfSetCtCol1D ("frac_h2osfc",  ELMxxSetFracH2osfc);
-    cfSetCtCol1D ("h2osfc",       ELMxxSetH2osfc);
-    cfSetCtCol1D ("t_h2osfc",     ELMxxSetTH2osfc);
-    cfSetCtCol1D ("smpmin",       ELMxxSetSmpmin);
-    cfSetCtCol1D ("soilbeta",     ELMxxSetSoilbeta);
-    cfSetCtCol2D ("t_soisno",   NLEVTOT, ELMxxSetTSoisno);
-    cfSetCtCol2D ("h2osoi_liq", NLEVTOT, ELMxxSetH2osoiLiq);
-    cfSetCtCol2D ("h2osoi_ice", NLEVTOT, ELMxxSetH2osoiIce);
-    cfSetCtCol2D ("dz",         NLEVTOT, ELMxxSetDz);
-    cfSetCtCol2D ("watsat", NLEVSOI, ELMxxSetWatsat);
-    cfSetCtCol2D ("watfc",  NLEVSOI, ELMxxSetWatfc);
-    cfSetCtCol2D ("sucsat", NLEVSOI, ELMxxSetSucsat);
-    cfSetCtCol2D ("bsw",    NLEVSOI, ELMxxSetBsw);
-    cfScatterCtTopo2Col("forc_pbot", ELMxxSetForcPbotCol);
-    cfScatterCtTopo2Col("forc_q",    ELMxxSetForcQCol);
-    cfScatterCtTopo2Col("forc_th",   ELMxxSetForcThCol);
-    cfSetCtPatch1D ("elai",  ELMxxSetElai);
-    cfSetCtPatch1D ("esai",  ELMxxSetEsai);
-    cfSetCtPatch1D ("htop",  ELMxxSetHtop);
-    cfSetCtPatch1D ("wtcol", ELMxxSetWtcol);
-    cfSetCtPatch1DI("frac_veg_nosno", ELMxxSetFracVegNosno);
-    cfSetCtPatch1DI("patch_itype",    ELMxxSetPatchItype);
-    cfScatterCtTopo2Patch("forc_t",   ELMxxSetForcT);
-    cfScatterCtTopo2Patch("forc_hgt", ELMxxSetForcHgtPatch);
+    // Step (a): cantemp inputs → run CanopyTemperature
+    io.setC1DI(ctinp, "snl",          ELMxxSetSnl);
+    io.setC1D (ctinp, "h2osno",       ELMxxSetH2osno);
+    io.setC1D (ctinp, "frac_sno",     ELMxxSetFracSno);
+    io.setC1D (ctinp, "frac_sno_eff", ELMxxSetFracSnoEff);
+    io.setC1D (ctinp, "frac_h2osfc",  ELMxxSetFracH2osfc);
+    io.setC1D (ctinp, "h2osfc",       ELMxxSetH2osfc);
+    io.setC1D (ctinp, "t_h2osfc",     ELMxxSetTH2osfc);
+    io.setC1D (ctinp, "smpmin",       ELMxxSetSmpmin);
+    io.setC1D (ctinp, "soilbeta",     ELMxxSetSoilbeta);
+    io.setC2D (ctinp, "t_soisno",   NLEVTOT, ELMxxSetTSoisno);
+    io.setC2D (ctinp, "h2osoi_liq", NLEVTOT, ELMxxSetH2osoiLiq);
+    io.setC2D (ctinp, "h2osoi_ice", NLEVTOT, ELMxxSetH2osoiIce);
+    io.setC2D (ctinp, "dz",         NLEVTOT, ELMxxSetDz);
+    io.setC2D (ctinp, "watsat", NLEVSOI, ELMxxSetWatsat);
+    io.setC2D (ctinp, "watfc",  NLEVSOI, ELMxxSetWatfc);
+    io.setC2D (ctinp, "sucsat", NLEVSOI, ELMxxSetSucsat);
+    io.setC2D (ctinp, "bsw",    NLEVSOI, ELMxxSetBsw);
+    scatterCtTopo2Col("forc_pbot", ELMxxSetForcPbotCol);
+    scatterCtTopo2Col("forc_q",    ELMxxSetForcQCol);
+    scatterCtTopo2Col("forc_th",   ELMxxSetForcThCol);
+    io.setP1D (ctinp, "elai",  ELMxxSetElai);
+    io.setP1D (ctinp, "esai",  ELMxxSetEsai);
+    io.setP1D (ctinp, "htop",  ELMxxSetHtop);
+    io.setP1D (ctinp, "wtcol", ELMxxSetWtcol);
+    io.setP1DI(ctinp, "frac_veg_nosno", ELMxxSetFracVegNosno);
+    io.setP1DI(ctinp, "patch_itype",    ELMxxSetPatchItype);
+    scatterCtTopo2Patch("forc_t",   ELMxxSetForcT);
+    scatterCtTopo2Patch("forc_hgt", ELMxxSetForcHgtPatch);
 
     ELMxxCall(ELMxxComputeCanopyTemperature(elm, &ierr), &ierr);
 
-    // ── Helpers reading from canflx binary ───────────────────────────
-    auto cfSetCol1D = [&](const char *v, auto fn) {
-      auto it = cfinp.find(v); if (it == cfinp.end()) return;
-      extract1D(it->second->data1d, natColFullIdx, cfbuf1d);
-      ELMxxCall(fn(elm, cfbuf1d.data(), numNaturalColumns, &ierr), &ierr);
-    };
-    auto cfSetCol1DI = [&](const char *v, auto fn) {
-      auto it = cfinp.find(v); if (it == cfinp.end()) return;
-      extractInt1D(it->second->idata, natColFullIdx, cfbufi1d);
-      ELMxxCall(fn(elm, cfbufi1d.data(), numNaturalColumns, &ierr), &ierr);
-    };
-    auto cfSetCol2D = [&](const char *v, int d2, auto fn) {
-      auto it = cfinp.find(v); if (it == cfinp.end()) return;
-      extract2D(it->second->data2d, natColFullIdx, it->second->n1, d2, cfbuf2d);
-      int sz[2] = {numNaturalColumns, d2};
-      ELMxxCall(fn(elm, cfbuf2d.data(), sz, &ierr), &ierr);
-    };
-    auto cfSetPatch1D = [&](const char *v, auto fn) {
-      auto it = cfinp.find(v); if (it == cfinp.end()) return;
-      extract1D(it->second->data1d, natPatchFullIdx, cfbuf1d);
-      ELMxxCall(fn(elm, cfbuf1d.data(), numNaturalPatches, &ierr), &ierr);
-    };
-    auto cfSetPatch1DI = [&](const char *v, auto fn) {
-      auto it = cfinp.find(v); if (it == cfinp.end()) return;
-      extractInt1D(it->second->idata, natPatchFullIdx, cfbufi1d);
-      ELMxxCall(fn(elm, cfbufi1d.data(), numNaturalPatches, &ierr), &ierr);
-    };
-
-    // Gridcell → col scatter via patch_gridcell + patch_column
-    std::vector<int> cfColGridcell(numNaturalColumns, -1);
+    // Gridcell → col scatter for canflx inputs
+    std::vector<int> cfColGridcell(io.nC, -1);
     {
       auto itPC = cfinp.find("patch_column");
       auto itPG = cfinp.find("patch_gridcell");
       if (itPC != cfinp.end() && itPG != cfinp.end()) {
-        for (int i = 0; i < numNaturalPatches; ++i) {
+        for (int i = 0; i < io.nP; ++i) {
           int fp = natPatchFullIdx[i];
-          int fc = itPC->second->idata[fp] - 1;
-          int nc = fullColToNat[fc];
+          int nc = fullColToNat[itPC->second->idata[fp] - 1];
           if (nc >= 0 && cfColGridcell[nc] < 0)
             cfColGridcell[nc] = itPG->second->idata[fp] - 1;
         }
       }
     }
-    auto cfScatterGC2Col = [&](const char *v, auto fn) {
+    auto scatterGC2Col = [&](const char *v, auto fn) {
       auto it = cfinp.find(v); if (it == cfinp.end()) return;
-      cfbuf1d.resize(numNaturalColumns);
-      for (int i = 0; i < numNaturalColumns; ++i) {
+      io.b1.resize(io.nC);
+      for (int i = 0; i < io.nC; ++i) {
         int gc = cfColGridcell[i];
-        cfbuf1d[i] = (gc >= 0) ? it->second->data1d[gc] : 0.0;
+        io.b1[i] = (gc >= 0) ? it->second->data1d[gc] : 0.0;
       }
-      ELMxxCall(fn(elm, cfbuf1d.data(), numNaturalColumns, &ierr), &ierr);
+      ELMxxCall(fn(elm, io.b1.data(), io.nC, &ierr), &ierr);
     };
 
-    // ── Step (b): overlay canflx inputs ──────────────────────────────
-    cfSetCol1DI("snl",          ELMxxSetSnl);
-    cfSetCol1D ("snow_depth",   ELMxxSetSnowDepth);
-    cfSetCol1D ("t_grnd",       ELMxxSetTGrnd);
-    cfSetCol1D ("t_h2osfc",     ELMxxSetTH2osfc);
-    cfSetCol1D ("thv",          ELMxxSetThv);
-    cfSetCol1D ("emg",          ELMxxSetEmg);
-    cfSetCol1D ("htvp",         ELMxxSetHtvp);
-    cfSetCol1D ("z0mg",         ELMxxSetZ0mg);
-    cfSetCol1D ("qg",           ELMxxSetQg);
-    cfSetCol1D ("qg_snow",      ELMxxSetQgSnow);
-    cfSetCol1D ("qg_soil",      ELMxxSetQgSoil);
-    cfSetCol1D ("qg_h2osfc",    ELMxxSetQgH2osfc);
-    cfSetCol1D ("dqgdT",        ELMxxSetDqgdT);
-    cfSetCol1D ("soilbeta",     ELMxxSetSoilbeta);
-    cfSetCol1D ("frac_sno_eff", ELMxxSetFracSnoEff);
-    cfSetCol1D ("frac_h2osfc",  ELMxxSetFracH2osfc);
-    cfSetCol2D ("t_soisno", NLEVTOT, ELMxxSetTSoisno);
-    cfScatterGC2Col("forc_pbot",  ELMxxSetForcPbotCol);
-    cfScatterGC2Col("forc_q",     ELMxxSetForcQCol);
-    cfScatterGC2Col("forc_th",    ELMxxSetForcThCol);
-    cfScatterGC2Col("forc_rho",   ELMxxSetForcRhoCol);
-    cfScatterGC2Col("forc_u",     ELMxxSetForcUCol);
-    cfScatterGC2Col("forc_v",     ELMxxSetForcVCol);
-    cfScatterGC2Col("forc_lwrad", ELMxxSetForcLwradCol);
-    cfScatterGC2Col("ugust",      ELMxxSetUgustCol);
-    cfSetPatch1DI("frac_veg_nosno", ELMxxSetFracVegNosno);
-    cfSetPatch1DI("itype",          ELMxxSetPatchItype);
-    cfSetPatch1D ("elai",           ELMxxSetElai);
-    cfSetPatch1D ("esai",           ELMxxSetEsai);
-    cfSetPatch1D ("htop",           ELMxxSetHtop);
-    cfSetPatch1D ("thm",            ELMxxSetThm);
-    cfSetPatch1D ("forc_hgt_u_patch", ELMxxSetForcHgtUPatch);
-    cfSetPatch1D ("sabv",           ELMxxSetSabv);
-    cfSetPatch1D ("emv",            ELMxxSetEmv);
-    cfSetPatch1D ("t_veg",          ELMxxSetTVeg);
-    cfSetPatch1D ("btran",          ELMxxSetBtran);
-    cfSetPatch1D ("laisun",         ELMxxSetLaisun);
-    cfSetPatch1D ("laisha",         ELMxxSetLaisha);
-    cfSetPatch1D ("fdry",           ELMxxSetFdry);
-    cfSetPatch1D ("fwet",           ELMxxSetFwet);
-    cfSetPatch1D ("h2ocan",         ELMxxSetH2ocan);
-    cfSetPatch1D ("dleaf_patch",    ELMxxSetDleaf);
+    // Step (b): overlay canflx inputs
+    io.setC1DI(cfinp, "snl",          ELMxxSetSnl);
+    io.setC1D (cfinp, "snow_depth",   ELMxxSetSnowDepth);
+    io.setC1D (cfinp, "t_grnd",       ELMxxSetTGrnd);
+    io.setC1D (cfinp, "t_h2osfc",     ELMxxSetTH2osfc);
+    io.setC1D (cfinp, "thv",          ELMxxSetThv);
+    io.setC1D (cfinp, "emg",          ELMxxSetEmg);
+    io.setC1D (cfinp, "htvp",         ELMxxSetHtvp);
+    io.setC1D (cfinp, "z0mg",         ELMxxSetZ0mg);
+    io.setC1D (cfinp, "qg",           ELMxxSetQg);
+    io.setC1D (cfinp, "qg_snow",      ELMxxSetQgSnow);
+    io.setC1D (cfinp, "qg_soil",      ELMxxSetQgSoil);
+    io.setC1D (cfinp, "qg_h2osfc",    ELMxxSetQgH2osfc);
+    io.setC1D (cfinp, "dqgdT",        ELMxxSetDqgdT);
+    io.setC1D (cfinp, "soilbeta",     ELMxxSetSoilbeta);
+    io.setC1D (cfinp, "frac_sno_eff", ELMxxSetFracSnoEff);
+    io.setC1D (cfinp, "frac_h2osfc",  ELMxxSetFracH2osfc);
+    io.setC2D (cfinp, "t_soisno", NLEVTOT, ELMxxSetTSoisno);
+    scatterGC2Col("forc_pbot",  ELMxxSetForcPbotCol);
+    scatterGC2Col("forc_q",     ELMxxSetForcQCol);
+    scatterGC2Col("forc_th",    ELMxxSetForcThCol);
+    scatterGC2Col("forc_rho",   ELMxxSetForcRhoCol);
+    scatterGC2Col("forc_u",     ELMxxSetForcUCol);
+    scatterGC2Col("forc_v",     ELMxxSetForcVCol);
+    scatterGC2Col("forc_lwrad", ELMxxSetForcLwradCol);
+    scatterGC2Col("ugust",      ELMxxSetUgustCol);
+    io.setP1DI(cfinp, "frac_veg_nosno", ELMxxSetFracVegNosno);
+    io.setP1DI(cfinp, "itype",          ELMxxSetPatchItype);
+    io.setP1D (cfinp, "elai",           ELMxxSetElai);
+    io.setP1D (cfinp, "esai",           ELMxxSetEsai);
+    io.setP1D (cfinp, "htop",           ELMxxSetHtop);
+    io.setP1D (cfinp, "thm",            ELMxxSetThm);
+    io.setP1D (cfinp, "forc_hgt_u_patch", ELMxxSetForcHgtUPatch);
+    io.setP1D (cfinp, "sabv",           ELMxxSetSabv);
+    io.setP1D (cfinp, "emv",            ELMxxSetEmv);
+    io.setP1D (cfinp, "t_veg",          ELMxxSetTVeg);
+    io.setP1D (cfinp, "btran",          ELMxxSetBtran);
+    io.setP1D (cfinp, "laisun",         ELMxxSetLaisun);
+    io.setP1D (cfinp, "laisha",         ELMxxSetLaisha);
+    io.setP1D (cfinp, "fdry",           ELMxxSetFdry);
+    io.setP1D (cfinp, "fwet",           ELMxxSetFwet);
+    io.setP1D (cfinp, "h2ocan",         ELMxxSetH2ocan);
+    io.setP1D (cfinp, "dleaf_patch",    ELMxxSetDleaf);
 
-    // ── Per-iteration stomatal resistance from Fortran Photosynthesis ──
-    // The Fortran CanopyFluxes calls Photosynthesis() at each Newton-Raphson
-    // iteration, producing rssun/rssha per iteration.  These are stored in
-    // the binary as "canflx_iter:rssun" and "canflx_iter:rssha" (snapshots,
-    // 2D: npatches × 41).  Without loading them, the C++ kernel uses zeros,
-    // which maximizes transpiration and causes large solver divergence.
+    // Per-iteration stomatal resistance from Fortran Photosynthesis
     {
       static constexpr int ITMAX = 41;
       auto cfiter = reader.get_snapshots("canflx_iter", ts);
       auto itRS = cfiter.find("rssun");
       if (itRS != cfiter.end()) {
         extract2D(itRS->second->data2d, natPatchFullIdx,
-                  itRS->second->n1, ITMAX, cfbuf2d);
-        int sz[2] = {numNaturalPatches, ITMAX};
-        ELMxxCall(ELMxxSetRssunIter(elm, cfbuf2d.data(), sz, &ierr), &ierr);
+                  itRS->second->n1, ITMAX, io.b2);
+        int sz[2] = {io.nP, ITMAX};
+        ELMxxCall(ELMxxSetRssunIter(elm, io.b2.data(), sz, &ierr), &ierr);
       }
       auto itSH = cfiter.find("rssha");
       if (itSH != cfiter.end()) {
         extract2D(itSH->second->data2d, natPatchFullIdx,
-                  itSH->second->n1, ITMAX, cfbuf2d);
-        int sz[2] = {numNaturalPatches, ITMAX};
-        ELMxxCall(ELMxxSetRsshaIter(elm, cfbuf2d.data(), sz, &ierr), &ierr);
+                  itSH->second->n1, ITMAX, io.b2);
+        int sz[2] = {io.nP, ITMAX};
+        ELMxxCall(ELMxxSetRsshaIter(elm, io.b2.data(), sz, &ierr), &ierr);
       }
     }
 
     ELMxxCall(ELMxxComputeCanopyFluxes(elm, DTIME, &ierr), &ierr);
 
-    // ── Read frac_veg_nosno for vegetated-patch filtering ────────────
-    std::vector<int> cfFVN(numNaturalPatches, 0);
+    // Vegetated-patch mask (frac_veg_nosno != 0)
+    std::vector<bool> vegMask(io.nP, false);
     {
       auto it = cfinp.find("frac_veg_nosno");
-      if (it != cfinp.end())
-        extractInt1D(it->second->idata, natPatchFullIdx, cfFVN);
+      if (it != cfinp.end()) {
+        std::vector<int> fvn;
+        extractInt1D(it->second->idata, natPatchFullIdx, fvn);
+        for (int i = 0; i < io.nP; ++i) vegMask[i] = (fvn[i] != 0);
+      }
     }
 
-    bool timestepOK = true;
-    std::string failDetails;
+    bool ok = true; std::string fd;
+    const double R = cfRes.rtol, A = cfRes.atol;
 
-    auto cfCmpPatch1D = [&](const char *v, auto getFn) {
+    // Custom comparison with maxRelerr tracking
+    auto cfCmp = [&](const char *v, auto getFn) {
       auto it = cfout.find(v); if (it == cfout.end()) return;
       std::vector<double> expected;
       extract1D(it->second->data1d, natPatchFullIdx, expected);
-      std::vector<double> computed(numNaturalPatches);
-      ELMxxCall(getFn(elm, computed.data(), numNaturalPatches, &ierr), &ierr);
-      for (int i = 0; i < numNaturalPatches; ++i) {
-        if (cfFVN[i] == 0) continue; // skip bare-ground patches
+      std::vector<double> computed(io.nP);
+      ELMxxCall(getFn(elm, computed.data(), io.nP, &ierr), &ierr);
+      for (int i = 0; i < io.nP; ++i) {
+        if (!vegMask[i]) continue;
         if (std::fabs(expected[i]) >= SPVAL_THRESHOLD) continue;
-        double denom = std::max(std::fabs(expected[i]), canflxAtol);
+        double denom = std::max(std::fabs(expected[i]), A);
         double relerr = std::fabs(computed[i] - expected[i]) / denom;
         if (relerr > canflxMaxRelerr) {
           canflxMaxRelerr = relerr;
           canflxMaxVar = std::string(v) + "[" + std::to_string(i) + "]";
         }
-        if (!relClose(computed[i], expected[i], canflxRtol, canflxAtol)) {
-          timestepOK = false;
-          if (failDetails.size() < 800) {
+        if (!relClose(computed[i], expected[i], R, A)) {
+          ok = false;
+          if (fd.size() < 800) {
             std::ostringstream oss;
             oss << std::scientific << std::setprecision(17);
             oss << "  " << v << "[" << i << "]: c=" << computed[i]
                 << " e=" << expected[i] << "\n";
-            failDetails += oss.str();
+            fd += oss.str();
           }
         }
       }
     };
 
-    cfCmpPatch1D("t_veg",          ELMxxGetTVeg);
-    cfCmpPatch1D("btran",          ELMxxGetBtran);
-    cfCmpPatch1D("eflx_sh_veg",    ELMxxGetEflxShVeg);
-    cfCmpPatch1D("eflx_sh_grnd",   ELMxxGetEflxShGrnd);
-    cfCmpPatch1D("eflx_sh_snow",   ELMxxGetEflxShSnow);
-    cfCmpPatch1D("eflx_sh_soil",   ELMxxGetEflxShSoil);
-    cfCmpPatch1D("eflx_sh_h2osfc", ELMxxGetEflxShH2osfc);
-    cfCmpPatch1D("qflx_evap_veg",  ELMxxGetQflxEvapVeg);
-    cfCmpPatch1D("qflx_tran_veg",  ELMxxGetQflxTranVeg);
-    cfCmpPatch1D("qflx_evap_soi",  ELMxxGetQflxEvapSoi);
-    cfCmpPatch1D("qflx_ev_snow",   ELMxxGetQflxEvSnow);
-    cfCmpPatch1D("qflx_ev_soil",   ELMxxGetQflxEvSoil);
-    cfCmpPatch1D("qflx_ev_h2osfc", ELMxxGetQflxEvH2osfc);
-    cfCmpPatch1D("taux",           ELMxxGetTaux);
-    cfCmpPatch1D("tauy",           ELMxxGetTauy);
-    cfCmpPatch1D("dlrad",          ELMxxGetDlrad);
-    cfCmpPatch1D("ulrad",          ELMxxGetUlrad);
-    cfCmpPatch1D("cgrnds",         ELMxxGetCgrnds);
-    cfCmpPatch1D("cgrndl",         ELMxxGetCgrndl);
-    cfCmpPatch1D("cgrnd",          ELMxxGetCgrnd);
-    cfCmpPatch1D("ram1",           ELMxxGetRam1);
-    cfCmpPatch1D("rb1",            ELMxxGetRb1);
-    cfCmpPatch1D("ustar",          ELMxxGetUstar);
-    cfCmpPatch1D("obu",            ELMxxGetObu);
-    cfCmpPatch1D("um",             ELMxxGetUmPatch);
-    cfCmpPatch1D("z0mv",           ELMxxGetZ0mv);
-    cfCmpPatch1D("z0hv",           ELMxxGetZ0hv);
-    cfCmpPatch1D("z0qv",           ELMxxGetZ0qv);
-    cfCmpPatch1D("displa",         ELMxxGetDispla);
-    cfCmpPatch1D("h2ocan",         ELMxxGetH2ocan);
-    cfCmpPatch1D("t_ref2m",        ELMxxGetTRef2m);
-    cfCmpPatch1D("t_ref2m_r",      ELMxxGetTRef2mR);
-    cfCmpPatch1D("q_ref2m",        ELMxxGetQRef2m);
-    cfCmpPatch1D("rh_ref2m",       ELMxxGetRhRef2m);
-    cfCmpPatch1D("rh_ref2m_r",     ELMxxGetRhRef2mR);
+    cfCmp("t_veg",          ELMxxGetTVeg);
+    cfCmp("btran",          ELMxxGetBtran);
+    cfCmp("eflx_sh_veg",    ELMxxGetEflxShVeg);
+    cfCmp("eflx_sh_grnd",   ELMxxGetEflxShGrnd);
+    cfCmp("eflx_sh_snow",   ELMxxGetEflxShSnow);
+    cfCmp("eflx_sh_soil",   ELMxxGetEflxShSoil);
+    cfCmp("eflx_sh_h2osfc", ELMxxGetEflxShH2osfc);
+    cfCmp("qflx_evap_veg",  ELMxxGetQflxEvapVeg);
+    cfCmp("qflx_tran_veg",  ELMxxGetQflxTranVeg);
+    cfCmp("qflx_evap_soi",  ELMxxGetQflxEvapSoi);
+    cfCmp("qflx_ev_snow",   ELMxxGetQflxEvSnow);
+    cfCmp("qflx_ev_soil",   ELMxxGetQflxEvSoil);
+    cfCmp("qflx_ev_h2osfc", ELMxxGetQflxEvH2osfc);
+    cfCmp("taux",           ELMxxGetTaux);
+    cfCmp("tauy",           ELMxxGetTauy);
+    cfCmp("dlrad",          ELMxxGetDlrad);
+    cfCmp("ulrad",          ELMxxGetUlrad);
+    cfCmp("cgrnds",         ELMxxGetCgrnds);
+    cfCmp("cgrndl",         ELMxxGetCgrndl);
+    cfCmp("cgrnd",          ELMxxGetCgrnd);
+    cfCmp("ram1",           ELMxxGetRam1);
+    cfCmp("rb1",            ELMxxGetRb1);
+    cfCmp("ustar",          ELMxxGetUstar);
+    cfCmp("obu",            ELMxxGetObu);
+    cfCmp("um",             ELMxxGetUmPatch);
+    cfCmp("z0mv",           ELMxxGetZ0mv);
+    cfCmp("z0hv",           ELMxxGetZ0hv);
+    cfCmp("z0qv",           ELMxxGetZ0qv);
+    cfCmp("displa",         ELMxxGetDispla);
+    cfCmp("h2ocan",         ELMxxGetH2ocan);
+    cfCmp("t_ref2m",        ELMxxGetTRef2m);
+    cfCmp("t_ref2m_r",      ELMxxGetTRef2mR);
+    cfCmp("q_ref2m",        ELMxxGetQRef2m);
+    cfCmp("rh_ref2m",       ELMxxGetRhRef2m);
+    cfCmp("rh_ref2m_r",     ELMxxGetRhRef2mR);
 
-    if (timestepOK) { ++canflxPass; }
-    else {
-      ++canflxFail;
-      if (canflxFirstFail < 0) canflxFirstFail = ts;
-      if (canflxFail <= 3 && mpi_rank == 0)
-        std::cerr << "CANFLX FAIL ts " << ts << ":\n" << failDetails;
-    }
+    cfRes.record(ts, ok, fd);
   }
 
   if (mpi_rank == 0) {
     std::cout << "\n════════════════════════════════════════════" << std::endl;
     std::cout << "  Canopy Fluxes" << std::endl;
-    std::cout << "  Timesteps tested: " << (canflxPass + canflxFail) << std::endl;
-    std::cout << "  PASS: " << canflxPass << "  FAIL: " << canflxFail << std::endl;
-    std::cout << "  Tolerance (rtol): " << canflxRtol
-              << "  (atol): " << canflxAtol << std::endl;
+    std::cout << "  Timesteps tested: " << (cfRes.pass + cfRes.fail) << std::endl;
+    std::cout << "  PASS: " << cfRes.pass << "  FAIL: " << cfRes.fail << std::endl;
+    std::cout << "  Tolerance (rtol): " << cfRes.rtol
+              << "  (atol): " << cfRes.atol << std::endl;
     std::cout << "  Max relerr: " << canflxMaxRelerr
               << " (" << canflxMaxVar << ")" << std::endl;
-    if (canflxFail > 0)
-      std::cout << "  First failure at timestep: " << canflxFirstFail << std::endl;
+    if (cfRes.fail > 0)
+      std::cout << "  First failure at timestep: " << cfRes.firstFail << std::endl;
     std::cout << "════════════════════════════════════════════" << std::endl;
-    if (canflxFail == 0)
+    if (cfRes.fail == 0)
       std::cout << "\n** PASS: Canopy fluxes matches Fortran reference **\n" << std::endl;
     else
-      std::cout << "\n** FAIL: " << canflxFail << " canopy flux timestep(s) differ **\n" << std::endl;
+      std::cout << "\n** FAIL: " << cfRes.fail << " canopy flux timestep(s) differ **\n" << std::endl;
   }
 
   // ════════════════════════════════════════════════════════════════════
@@ -1965,11 +1325,7 @@ int main(int argc, char **argv) {
   // ════════════════════════════════════════════════════════════════════
 
   static constexpr double PONDMX_URBAN = 1.0; // mm H2O (= kg/m2)
-  // UrbanFlux uses an iterative canyon air T/q solver.
-  const double urbanflxRtol = 1e-10;  // all timesteps should match
-  const double urbanflxAtol = 1e-5;   // floor for near-zero moisture fluxes
-  int urbanflxPass = 0, urbanflxFail = 0;
-  int urbanflxFirstFail = -1;
+  PhaseResult ufRes("Urban Fluxes", 1e-10, mpi_rank, 1e-5);
   double urbanflxMaxRelerr = 0.0;
   std::string urbanflxMaxVar;
 
@@ -2107,13 +1463,13 @@ int main(int argc, char **argv) {
       ELMxxCall(getFn(elm, computed.data(), numUrbanLandunits, &ierr), &ierr);
       for (int l = 0; l < numUrbanLandunits; ++l) {
         if (std::fabs(expected[l]) >= SPVAL_THRESHOLD) continue;
-        double denom = std::max(std::fabs(expected[l]), urbanflxAtol);
+        double denom = std::max(std::fabs(expected[l]), ufRes.atol);
         double re = std::fabs(computed[l] - expected[l]) / denom;
         if (re > urbanflxMaxRelerr) {
           urbanflxMaxRelerr = re;
           urbanflxMaxVar = std::string(v) + "[" + std::to_string(l) + "]";
         }
-        if (!relClose(computed[l], expected[l], urbanflxRtol, urbanflxAtol)) {
+        if (!relClose(computed[l], expected[l], ufRes.rtol, ufRes.atol)) {
           timestepOK = false;
           if (failDetails.size() < 800) {
             std::ostringstream oss;
@@ -2133,13 +1489,13 @@ int main(int argc, char **argv) {
       ELMxxCall(getFn(elm, computed.data(), numUrbanLandunits, &ierr), &ierr);
       for (int l = 0; l < numUrbanLandunits; ++l) {
         if (std::fabs(expected[l]) >= SPVAL_THRESHOLD) continue;
-        double denom = std::max(std::fabs(expected[l]), urbanflxAtol);
+        double denom = std::max(std::fabs(expected[l]), ufRes.atol);
         double re = std::fabs(computed[l] - expected[l]) / denom;
         if (re > urbanflxMaxRelerr) {
           urbanflxMaxRelerr = re;
           urbanflxMaxVar = std::string(v) + "_s" + std::to_string(si) + "[" + std::to_string(l) + "]";
         }
-        if (!relClose(computed[l], expected[l], urbanflxRtol, urbanflxAtol)) {
+        if (!relClose(computed[l], expected[l], ufRes.rtol, ufRes.atol)) {
           timestepOK = false;
           if (failDetails.size() < 800) {
             std::ostringstream oss;
@@ -2169,33 +1525,26 @@ int main(int argc, char **argv) {
     ufCmpSurf("qflx_tran_veg", SURF_PERROAD,   ELMxxGetUrbanQflxTranEvapPerRoad);
     ufCmpSurf("cgrndl",        SURF_ROOF,      ELMxxGetUrbanCgrndlRoof);
 
-    if (timestepOK) { ++urbanflxPass; }
-    else {
-      ++urbanflxFail;
-      if (urbanflxFirstFail < 0) urbanflxFirstFail = ts;
-      if (urbanflxFail <= 3 && mpi_rank == 0)
-        std::cerr << "URBANFLUX FAIL ts " << ts << ":\n" << failDetails;
-    }
+    ufRes.record(ts, timestepOK, failDetails);
   }
 
   if (mpi_rank == 0) {
-    int urbanflxTotal = urbanflxPass + urbanflxFail;
+    int ufTotal = ufRes.pass + ufRes.fail;
     std::cout << "\n════════════════════════════════════════════" << std::endl;
     std::cout << "  Urban Fluxes  [KNOWN ISSUE: root cause under investigation]" << std::endl;
-    std::cout << "  Timesteps tested: " << urbanflxTotal << std::endl;
-    std::cout << "  Match (rtol " << urbanflxRtol << "): " << urbanflxPass
-              << "  Exceed: " << urbanflxFail << std::endl;
+    std::cout << "  Timesteps tested: " << ufTotal << std::endl;
+    std::cout << "  Match (rtol " << ufRes.rtol << "): " << ufRes.pass
+              << "  Exceed: " << ufRes.fail << std::endl;
     std::cout << "  Max relerr: " << urbanflxMaxRelerr
               << " (" << urbanflxMaxVar << ")" << std::endl;
-    if (urbanflxFail > 0)
-      std::cout << "  First exceedance at timestep: " << urbanflxFirstFail << std::endl;
+    if (ufRes.fail > 0)
+      std::cout << "  First exceedance at timestep: " << ufRes.firstFail << std::endl;
     std::cout << "════════════════════════════════════════════" << std::endl;
-    // Urban flux validated: include in overall result
-    if (urbanflxFail > 0) {
-      std::cout << "\n** FAIL: Urban flux " << urbanflxFail << "/" << urbanflxTotal
+    if (ufRes.fail > 0) {
+      std::cout << "\n** FAIL: Urban flux " << ufRes.fail << "/" << ufTotal
                 << " timesteps exceed tolerance **\n" << std::endl;
     } else {
-      std::cout << "\n** PASS: Urban flux " << urbanflxPass << "/" << urbanflxTotal
+      std::cout << "\n** PASS: Urban flux " << ufRes.pass << "/" << ufTotal
                 << " within tolerance **\n" << std::endl;
     }
   }
@@ -2215,9 +1564,7 @@ int main(int argc, char **argv) {
   static constexpr int ISTWET  = 6;
   static constexpr int NLEVTOT_P1 = NLEVTOT + 1; // zi dimension = 21
 
-  const double soiltempRtol = 1.0e-7;
-  int soiltempPass = 0, soiltempFail = 0;
-  int soiltempFirstFail = -1;
+  PhaseResult stRes("Soil Temperature", 1.0e-7, mpi_rank);
 
   // Discover non-urban column indices at ts=1 from soiltemp_therm:lun_itype
   std::vector<int> stNonUrbanColIdx; // full 0-based indices
@@ -2433,7 +1780,7 @@ int main(int argc, char **argv) {
         ELMxxCall(getFn(elm, computed.data(), stNC, &ierr), &ierr);
         for (int i = 0; i < stNC; ++i) {
           if (std::fabs(stbuf1d[i]) >= SPVAL_THRESHOLD) continue;
-          if (!relClose(computed[i], stbuf1d[i], soiltempRtol)) {
+          if (!relClose(computed[i], stbuf1d[i], stRes.rtol)) {
             timestepOK = false;
             if (failDetails.size() < 800) {
               std::ostringstream oss;
@@ -2461,7 +1808,7 @@ int main(int argc, char **argv) {
             double exp = stbuf2d[j * stNC + c];
             double cmp = computed[j * stNC + c];
             if (std::fabs(exp) >= SPVAL_THRESHOLD) continue;
-            if (!relClose(cmp, exp, soiltempRtol)) {
+            if (!relClose(cmp, exp, stRes.rtol)) {
               timestepOK = false;
               if (failDetails.size() < 800) {
                 std::ostringstream oss;
@@ -2478,7 +1825,7 @@ int main(int argc, char **argv) {
             double exp = stbuf2d[(NLEVSNO + j) * stNC + c];
             double cmp = computed[(NLEVSNO + 1 + j) * stNC + c];
             if (std::fabs(exp) >= SPVAL_THRESHOLD) continue;
-            if (!relClose(cmp, exp, soiltempRtol)) {
+            if (!relClose(cmp, exp, stRes.rtol)) {
               timestepOK = false;
               if (failDetails.size() < 800) {
                 std::ostringstream oss;
@@ -2497,30 +1844,11 @@ int main(int argc, char **argv) {
       stCmpCol2D("t_soisno",  NLEVTOT, ELMxxGetST_TSoisnoOut);
       stCmpCol2D("fact",       NLEVTOT, ELMxxGetST_FactOut);
 
-      if (timestepOK) { ++soiltempPass; }
-      else {
-        ++soiltempFail;
-        if (soiltempFirstFail < 0) soiltempFirstFail = ts;
-        if (soiltempFail <= 3 && mpi_rank == 0)
-          std::cerr << "SOILTEMP FAIL ts " << ts << ":\n" << failDetails;
-      }
+      stRes.record(ts, timestepOK, failDetails);
     }
   }
 
-  if (mpi_rank == 0) {
-    std::cout << "\n════════════════════════════════════════════" << std::endl;
-    std::cout << "  Soil Temperature" << std::endl;
-    std::cout << "  Timesteps tested: " << (soiltempPass + soiltempFail) << std::endl;
-    std::cout << "  PASS: " << soiltempPass << "  FAIL: " << soiltempFail << std::endl;
-    std::cout << "  Tolerance (rtol): " << soiltempRtol << std::endl;
-    if (soiltempFail > 0)
-      std::cout << "  First failure at timestep: " << soiltempFirstFail << std::endl;
-    std::cout << "════════════════════════════════════════════" << std::endl;
-    if (soiltempFail == 0)
-      std::cout << "\n** PASS: Soil temperature matches Fortran reference **\n" << std::endl;
-    else
-      std::cout << "\n** FAIL: " << soiltempFail << " soil temp timestep(s) differ **\n" << std::endl;
-  }
+  stRes.printSummary();
 
   // ════════════════════════════════════════════════════════════════════
   //  Phase 10 — SoilFluxes  (routine: "soilflx")
@@ -2529,9 +1857,7 @@ int main(int argc, char **argv) {
   //  Full-grid column + patch level.  Filters: nolakec, nolakep.
   // ════════════════════════════════════════════════════════════════════
 
-  const double soilflxRtol = 1.0e-7;
-  int soilflxPass = 0, soilflxFail = 0;
-  int soilflxFirstFail = -1;
+  PhaseResult sfxRes("Soil Fluxes", 1.0e-7, mpi_rank);
 
   // Discover dimensions from first timestep
   int sfNC = 0, sfNP = 0, sfNL = 0, sfNFC = 0, sfNFP = 0;
@@ -2687,7 +2013,7 @@ int main(int argc, char **argv) {
           double exp = it->second->data1d[i];
           if (std::fabs(exp) >= SPVAL_THRESHOLD) continue;
           if (std::fabs(exp) < 1e-9 && std::fabs(computed[i]) < 1e-9) continue;
-          if (!relClose(computed[i], exp, soilflxRtol)) {
+          if (!relClose(computed[i], exp, sfxRes.rtol)) {
             timestepOK = false;
             if (failDetails.size() < 800) {
               std::ostringstream oss;
@@ -2709,8 +2035,7 @@ int main(int argc, char **argv) {
           // Use combined tolerance: skip if both values are tiny, or
           // if absolute difference is negligible (catches errsoi_col
           // at ~1e-10 scale where relative error is dominated by noise).
-          if (std::fabs(exp) < 1e-9 && std::fabs(computed[i]) < 1e-9) continue;
-          if (!relClose(computed[i], exp, soilflxRtol)) {
+          if (!relClose(computed[i], exp, sfxRes.rtol)) {
             timestepOK = false;
             if (failDetails.size() < 800) {
               std::ostringstream oss;
@@ -2757,30 +2082,11 @@ int main(int argc, char **argv) {
       sfCmpPatch1D("errsoi_patch",     ELMxxGetSF_ErrseiPatch);
       sfCmpCol1D  ("errsoi_col",       ELMxxGetSF_ErrseiCol);
 
-      if (timestepOK) { ++soilflxPass; }
-      else {
-        ++soilflxFail;
-        if (soilflxFirstFail < 0) soilflxFirstFail = ts;
-        if (soilflxFail <= 3 && mpi_rank == 0)
-          std::cerr << "SOILFLX FAIL ts " << ts << ":\n" << failDetails;
-      }
+      sfxRes.record(ts, timestepOK, failDetails);
     }
   }
 
-  if (mpi_rank == 0) {
-    std::cout << "\n════════════════════════════════════════════" << std::endl;
-    std::cout << "  Soil Fluxes" << std::endl;
-    std::cout << "  Timesteps tested: " << (soilflxPass + soilflxFail) << std::endl;
-    std::cout << "  PASS: " << soilflxPass << "  FAIL: " << soilflxFail << std::endl;
-    std::cout << "  Tolerance (rtol): " << soilflxRtol << std::endl;
-    if (soilflxFail > 0)
-      std::cout << "  First failure at timestep: " << soilflxFirstFail << std::endl;
-    std::cout << "════════════════════════════════════════════" << std::endl;
-    if (soilflxFail == 0)
-      std::cout << "\n** PASS: Soil fluxes matches Fortran reference **\n" << std::endl;
-    else
-      std::cout << "\n** FAIL: " << soilflxFail << " soil flux timestep(s) differ **\n" << std::endl;
-  }
+  sfxRes.printSummary();
 
   // ════════════════════════════════════════════════════════════════════
   //  Phase 11a — SurfRunInfil  (routine: "surfrun")
@@ -2790,9 +2096,7 @@ int main(int argc, char **argv) {
   //  Filters: filter_hydrologyc, filter_urbanc.
   // ════════════════════════════════════════════════════════════════════
 
-  const double surfrunRtol = 1.0e-7;
-  int surfrunPass = 0, surfrunFail = 0;
-  int surfrunFirstFail = -1;
+  PhaseResult sriRes("SurfRunInfil", 1.0e-7, mpi_rank);
 
   // Discover dimensions
   int sriNC = 0, sriNG = 0, sriNFH = 0, sriNFU = 0;
@@ -2964,8 +2268,7 @@ int main(int argc, char **argv) {
           if (i < 0 || i >= sriNC) continue;
           double exp = it->second->data1d[i];
           if (std::fabs(exp) >= SPVAL_THRESHOLD) continue;
-          if (std::fabs(exp) < 1e-10 && std::fabs(computed[i]) < 1e-10) continue;
-          if (!relClose(computed[i], exp, surfrunRtol)) {
+          if (!relClose(computed[i], exp, sriRes.rtol)) {
             timestepOK = false;
             if (failDetails.size() < 800) {
               std::ostringstream oss;
@@ -2992,8 +2295,7 @@ int main(int argc, char **argv) {
             int cidx = j * sriNC + i;  // column-major index for computed
             double exp = it->second->data2d[i * d2 + j];  // row-major
             if (std::fabs(exp) >= SPVAL_THRESHOLD) continue;
-            if (std::fabs(exp) < 1e-10 && std::fabs(computed[cidx]) < 1e-10) continue;
-            if (!relClose(computed[cidx], exp, surfrunRtol)) {
+            if (!relClose(computed[cidx], exp, sriRes.rtol)) {
               timestepOK = false;
               if (failDetails.size() < 800) {
                 std::ostringstream oss;
@@ -3018,30 +2320,11 @@ int main(int argc, char **argv) {
       sriCmp2D("icefrac",       ELMxxGetSRI_Icefrac);
       sriCmp2D("eff_porosity",  ELMxxGetSRI_EffPorosity);
 
-      if (timestepOK) { ++surfrunPass; }
-      else {
-        ++surfrunFail;
-        if (surfrunFirstFail < 0) surfrunFirstFail = ts;
-        if (surfrunFail <= 3 && mpi_rank == 0)
-          std::cerr << "SURFRUN FAIL ts " << ts << ":\n" << failDetails;
-      }
+      sriRes.record(ts, timestepOK, failDetails);
     }
   }
 
-  if (mpi_rank == 0) {
-    std::cout << "\n════════════════════════════════════════════" << std::endl;
-    std::cout << "  Surface Runoff & Infiltration" << std::endl;
-    std::cout << "  Timesteps tested: " << (surfrunPass + surfrunFail) << std::endl;
-    std::cout << "  PASS: " << surfrunPass << "  FAIL: " << surfrunFail << std::endl;
-    std::cout << "  Tolerance (rtol): " << surfrunRtol << std::endl;
-    if (surfrunFail > 0)
-      std::cout << "  First failure at timestep: " << surfrunFirstFail << std::endl;
-    std::cout << "════════════════════════════════════════════" << std::endl;
-    if (surfrunFail == 0)
-      std::cout << "\n** PASS: SurfRunInfil matches Fortran reference **\n" << std::endl;
-    else
-      std::cout << "\n** FAIL: " << surfrunFail << " SurfRunInfil timestep(s) differ **\n" << std::endl;
-  }
+  sriRes.printSummary();
 
   // ════════════════════════════════════════════════════════════════════
   //  Phase 11b — RootWaterUpdate  (routine: "rootwu")
@@ -3049,9 +2332,7 @@ int main(int argc, char **argv) {
   //  Uses Phase 4 Tier 2 (ELMxxInitRWU).  Patch→col aggregation.
   // ════════════════════════════════════════════════════════════════════
 
-  const double rootwuRtol = 1.0e-7;
-  int rootwuPass = 0, rootwuFail = 0;
-  int rootwuFirstFail = -1;
+  PhaseResult rwuRes("Root Water Update", 1.0e-7, mpi_rank);
 
   int rwuNC = 0, rwuNP = 0, rwuNFC = 0;
   {
@@ -3150,8 +2431,7 @@ int main(int argc, char **argv) {
             int cidx = col * rwuNC + row;  // column-major
             double exp = it->second->data2d[row * d2 + col];  // row-major
             if (std::fabs(exp) >= SPVAL_THRESHOLD) continue;
-            if (std::fabs(exp) < 1e-10 && std::fabs(computed[cidx]) < 1e-10) continue;
-            if (!relClose(computed[cidx], exp, rootwuRtol)) {
+            if (!relClose(computed[cidx], exp, rwuRes.rtol)) {
               timestepOK = false;
               if (failDetails.size() < 800) {
                 std::ostringstream oss;
@@ -3168,30 +2448,11 @@ int main(int argc, char **argv) {
       rwCmp2D("rootr_col",    ELMxxGetRWU_RootrCol);
       rwCmp2D("qflx_rootsoi", ELMxxGetRWU_QflxRootsoi);
 
-      if (timestepOK) { ++rootwuPass; }
-      else {
-        ++rootwuFail;
-        if (rootwuFirstFail < 0) rootwuFirstFail = ts;
-        if (rootwuFail <= 3 && mpi_rank == 0)
-          std::cerr << "ROOTWU FAIL ts " << ts << ":\n" << failDetails;
-      }
+      rwuRes.record(ts, timestepOK, failDetails);
     }
   }
 
-  if (mpi_rank == 0) {
-    std::cout << "\n════════════════════════════════════════════" << std::endl;
-    std::cout << "  Root Water Update" << std::endl;
-    std::cout << "  Timesteps tested: " << (rootwuPass + rootwuFail) << std::endl;
-    std::cout << "  PASS: " << rootwuPass << "  FAIL: " << rootwuFail << std::endl;
-    std::cout << "  Tolerance (rtol): " << rootwuRtol << std::endl;
-    if (rootwuFail > 0)
-      std::cout << "  First failure at timestep: " << rootwuFirstFail << std::endl;
-    std::cout << "════════════════════════════════════════════" << std::endl;
-    if (rootwuFail == 0)
-      std::cout << "\n** PASS: RootWaterUpdate matches Fortran reference **\n" << std::endl;
-    else
-      std::cout << "\n** FAIL: " << rootwuFail << " RootWU timestep(s) differ **\n" << std::endl;
-  }
+  rwuRes.printSummary();
 
   // ════════════════════════════════════════════════════════════════════
   //  Phase 12 — HydrologyDrainage  (routine: "hydrodrain")
@@ -3200,9 +2461,7 @@ int main(int argc, char **argv) {
   //  column → topounit → gridcell.
   // ════════════════════════════════════════════════════════════════════
 
-  const double hdRtol = 1.0e-7;
-  int hdPass = 0, hdFail = 0;
-  int hdFirstFail = -1;
+  PhaseResult hdRes("Hydrology Drainage", 1.0e-7, mpi_rank);
 
   int hdNC = 0, hdNT = 0, hdNG = 0, hdNFC = 0;
   {
@@ -3316,7 +2575,7 @@ int main(int argc, char **argv) {
           double exp = it->second->data1d[i];
           if (std::fabs(exp) >= SPVAL_THRESHOLD) continue;
           if (std::fabs(exp) < 1e-10 && std::fabs(computed[i]) < 1e-10) continue;
-          if (!relClose(computed[i], exp, hdRtol)) {
+          if (!relClose(computed[i], exp, hdRes.rtol)) {
             timestepOK = false;
             if (failDetails.size() < 800) {
               std::ostringstream oss;
@@ -3354,7 +2613,7 @@ int main(int argc, char **argv) {
             double exp = it->second->data2d[row * d2 + col];  // row-major
             if (std::fabs(exp) >= SPVAL_THRESHOLD) continue;
             if (std::fabs(exp) < 1e-10 && std::fabs(computed[cidx]) < 1e-10) continue;
-            if (!relClose(computed[cidx], exp, hdRtol)) {
+            if (!relClose(computed[cidx], exp, hdRes.rtol)) {
               timestepOK = false;
               if (failDetails.size() < 800) {
                 std::ostringstream oss;
@@ -3387,30 +2646,11 @@ int main(int argc, char **argv) {
       hdCmp1D("qflx_irr_demand",        ELMxxGetHD_QflxIrrDemand);
       hdCmp2D("h2osoi_vol",             ELMxxGetHD_H2osoiVol);
 
-      if (timestepOK) { ++hdPass; }
-      else {
-        ++hdFail;
-        if (hdFirstFail < 0) hdFirstFail = ts;
-        if (hdFail <= 3 && mpi_rank == 0)
-          std::cerr << "HYDRODRAIN FAIL ts " << ts << ":\n" << failDetails;
-      }
+      hdRes.record(ts, timestepOK, failDetails);
     }
   }
 
-  if (mpi_rank == 0) {
-    std::cout << "\n════════════════════════════════════════════" << std::endl;
-    std::cout << "  Hydrology Drainage" << std::endl;
-    std::cout << "  Timesteps tested: " << (hdPass + hdFail) << std::endl;
-    std::cout << "  PASS: " << hdPass << "  FAIL: " << hdFail << std::endl;
-    std::cout << "  Tolerance (rtol): " << hdRtol << std::endl;
-    if (hdFail > 0)
-      std::cout << "  First failure at timestep: " << hdFirstFail << std::endl;
-    std::cout << "════════════════════════════════════════════" << std::endl;
-    if (hdFail == 0)
-      std::cout << "\n** PASS: HydrologyDrainage matches Fortran reference **\n" << std::endl;
-    else
-      std::cout << "\n** FAIL: " << hdFail << " HydroDrain timestep(s) differ **\n" << std::endl;
-  }
+  hdRes.printSummary();
 
   // ── Cleanup ────────────────────────────────────────────────────────
   ELMxxCall(ELMxxDestroy(&elm, &ierr), &ierr);
@@ -3420,10 +2660,10 @@ int main(int argc, char **argv) {
 
   ELMxxKokkosFinalize();
   MPI_Finalize();
-  return (numFail == 0 && urbanFail == 0 && canhydFail == 0 &&
-          sunshadeFail == 0 && cantempFail == 0 && bgfluxFail == 0 &&
-          canflxFail == 0 && urbanflxFail == 0 &&
-          soiltempFail == 0 &&
-          soilflxFail == 0 && surfrunFail == 0 && rootwuFail == 0 &&
-          hdFail == 0) ? 0 : 1;
+  return (srRes.fail == 0 && urRes.fail == 0 && chRes.fail == 0 &&
+          ssRes.fail == 0 && ctRes.fail == 0 && bgRes.fail == 0 &&
+          cfRes.fail == 0 && ufRes.fail == 0 &&
+          stRes.fail == 0 &&
+          sfxRes.fail == 0 && sriRes.fail == 0 && rwuRes.fail == 0 &&
+          hdRes.fail == 0) ? 0 : 1;
 }
