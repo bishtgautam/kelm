@@ -307,7 +307,7 @@ protected:
 
     // ── 2D outputs: fracice, icefrac, eff_porosity ──
     auto check_2d_col = [&](const std::string &varname,
-                            Kokkos::View<double **, Kokkos::DefaultExecutionSpace> view,
+                            Kokkos::View<double **, MemLayout, Kokkos::DefaultExecutionSpace> view,
                             const std::vector<int32_t> &filter_0) {
       auto *rec = get_rec(outputs, varname);
       if (!rec) return;

@@ -205,6 +205,25 @@ public:
     return result;
   }
 
+  /// Get snapshot fields for a routine prefix at a timestep.
+  /// Snapshot records have labels like "soiltemp_therm:varname" where the
+  /// prefix is neither "_in" nor "_out".
+  std::map<std::string, const DiagnosticRecord *>
+  getSnapshots(int timestep, const std::string &routine) const {
+    std::map<std::string, const DiagnosticRecord *> result;
+    auto it = byTimestep_.find(timestep);
+    if (it == byTimestep_.end())
+      return result;
+    for (auto idx : it->second) {
+      auto &rec = records_[idx];
+      if (rec.routine == routine && rec.direction == "snapshot") {
+        if (result.find(rec.varname) == result.end())
+          result[rec.varname] = &rec;
+      }
+    }
+    return result;
+  }
+
   /// Total number of records in the file.
   size_t numRecords() const { return records_.size(); }
 

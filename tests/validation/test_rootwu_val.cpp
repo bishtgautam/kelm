@@ -202,7 +202,7 @@ protected:
     // ═══════════════════════════════════════════════════════════════════
 
     auto check_2d_col = [&](const std::string &varname,
-                            Kokkos::View<double **, Kokkos::DefaultExecutionSpace> view) {
+                            Kokkos::View<double **, MemLayout, Kokkos::DefaultExecutionSpace> view) {
       auto *rec = get_rec(outputs, varname);
       if (!rec) return;
 

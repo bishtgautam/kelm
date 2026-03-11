@@ -14,18 +14,22 @@
 /// HydrologyDrainageMod.F90.
 
 #include "private/Constants.h"
+#include "private/DataTypes.h"
 
 #include <Kokkos_Core.hpp>
 
 namespace ELMXX {
 
 // ── Kokkos view type aliases for HydrologyDrainage ──────────────────
+// Use MemLayout (from DataTypes.h) for consistency with the rest of the
+// codebase.  Without it the views default to LayoutRight on CPU, which
+// mismatches the LayoutLeft data sent through the C-API.
 
 #define HYDRODRAIN_DECLARE_VIEW(TYPE, DIM, NAME) \
-  Kokkos::View<TYPE DIM, Kokkos::DefaultExecutionSpace> NAME
+  Kokkos::View<TYPE DIM, MemLayout, Kokkos::DefaultExecutionSpace> NAME
 
 #define HYDRODRAIN_ALLOCATE_VIEW(TYPE, DIM, NAME, ...) \
-  NAME = Kokkos::View<TYPE DIM, Kokkos::DefaultExecutionSpace>( \
+  NAME = Kokkos::View<TYPE DIM, MemLayout, Kokkos::DefaultExecutionSpace>( \
       Kokkos::view_alloc(Kokkos::WithoutInitializing, #NAME), __VA_ARGS__)
 
 /// Column-level data for the HydrologyDrainage kernel.

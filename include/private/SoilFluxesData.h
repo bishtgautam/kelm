@@ -16,18 +16,22 @@
 ///   j_fort ∈ [1, 15]  → binary pos [5..19]  (soil layers)
 
 #include "private/Constants.h"
+#include "private/DataTypes.h"
 
 #include <Kokkos_Core.hpp>
 
 namespace ELMXX {
 
 // ── Kokkos view type aliases for SoilFluxes ─────────────────────────
+// Use MemLayout (from DataTypes.h) for consistency with the rest of the
+// codebase.  Without it the views default to LayoutRight on CPU, which
+// mismatches the LayoutLeft data sent through the C-API.
 
 #define SOILFLX_DECLARE_DEVICE_VIEW(TYPE, DIM, NAME) \
-  Kokkos::View<TYPE DIM, Kokkos::DefaultExecutionSpace> NAME
+  Kokkos::View<TYPE DIM, MemLayout, Kokkos::DefaultExecutionSpace> NAME
 
 #define SOILFLX_ALLOCATE_DEVICE_VIEW(TYPE, DIM, NAME, ...) \
-  NAME = Kokkos::View<TYPE DIM, Kokkos::DefaultExecutionSpace>( \
+  NAME = Kokkos::View<TYPE DIM, MemLayout, Kokkos::DefaultExecutionSpace>( \
       Kokkos::view_alloc(Kokkos::WithoutInitializing, #NAME), __VA_ARGS__)
 
 /// Dual-level data for the SoilFluxes kernel (column + patch).

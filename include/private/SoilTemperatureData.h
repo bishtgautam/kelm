@@ -12,6 +12,7 @@
 ///   (the +1 is the standing surface water slot)
 
 #include "private/Constants.h"
+#include "private/DataTypes.h"
 
 #include <Kokkos_Core.hpp>
 
@@ -21,12 +22,16 @@ namespace ELMXX {
 constexpr int NLEVTOT_P1 = NLEVSNO + 1 + NLEVGRND; // 21
 
 // ── Kokkos view type aliases for Soil Temperature ──────────────────
+// Use MemLayout (from DataTypes.h) for consistency with the rest of the
+// codebase.  Previous code omitted the layout, which fell back to the
+// Kokkos default for the execution space (LayoutRight on CPU), causing
+// a mismatch with the LayoutLeft data sent through the C-API.
 
 #define SOILTEMP_DECLARE_DEVICE_VIEW(TYPE, DIM, NAME) \
-  Kokkos::View<TYPE DIM, Kokkos::DefaultExecutionSpace> NAME
+  Kokkos::View<TYPE DIM, MemLayout, Kokkos::DefaultExecutionSpace> NAME
 
 #define SOILTEMP_ALLOCATE_DEVICE_VIEW(TYPE, DIM, NAME, ...) \
-  NAME = Kokkos::View<TYPE DIM, Kokkos::DefaultExecutionSpace>( \
+  NAME = Kokkos::View<TYPE DIM, MemLayout, Kokkos::DefaultExecutionSpace>( \
       Kokkos::view_alloc(Kokkos::WithoutInitializing, #NAME), __VA_ARGS__)
 
 /// Column-level data for the SoilTemperature kernel (both natural and urban).
