@@ -45,62 +45,16 @@ using namespace ELMXX;
 
 static constexpr double RTOL = 1.0e-7;
 
-// ── Kokkos helpers (same as non-urban test) ─────────────────────────
+// ── Kokkos helpers (shared) ─────────────────────────────────────────
 
-template <typename ViewType>
-static void set_1d(ViewType view, int idx, typename ViewType::value_type value) {
-  auto h = Kokkos::create_mirror_view(view);
-  Kokkos::deep_copy(h, view);
-  h(idx) = value;
-  Kokkos::deep_copy(view, h);
-}
+#include "KokkosViewHelpers.h"
 
-template <typename ViewType>
-static typename ViewType::value_type get_1d(ViewType view, int idx) {
-  auto h = Kokkos::create_mirror_view(view);
-  Kokkos::deep_copy(h, view);
-  return h(idx);
-}
-
-template <typename ViewType>
-static void set_2d_row(ViewType view, int row, const double *src, int ncols) {
-  auto h = Kokkos::create_mirror_view(view);
-  Kokkos::deep_copy(h, view);
-  for (int j = 0; j < ncols; ++j) h(row, j) = src[j];
-  Kokkos::deep_copy(view, h);
-}
-
-template <typename ViewType>
-static void get_2d_row(ViewType view, int row, double *dst, int ncols) {
-  auto h = Kokkos::create_mirror_view(view);
-  Kokkos::deep_copy(h, view);
-  for (int j = 0; j < ncols; ++j) dst[j] = h(row, j);
-}
-
-// ── 20→21 layer conversion ──────────────────────────────────────────
-
-template <typename ViewType>
-static void set_2d_row_20to21(ViewType view, int row,
-                              const double *src20, double ssw_val) {
-  auto h = Kokkos::create_mirror_view(view);
-  Kokkos::deep_copy(h, view);
-  for (int j = 0; j < NLEVSNO; ++j) h(row, j) = src20[j];
-  h(row, NLEVSNO) = ssw_val;
-  for (int j = 0; j < NLEVGRND; ++j)
-    h(row, NLEVSNO + 1 + j) = src20[NLEVSNO + j];
-  Kokkos::deep_copy(view, h);
-}
-
-template <typename ViewType>
-static void set_zi_21to22(ViewType view, int row, const double *src21) {
-  auto h = Kokkos::create_mirror_view(view);
-  Kokkos::deep_copy(h, view);
-  for (int j = 0; j <= NLEVSNO; ++j) h(row, j) = src21[j];
-  h(row, NLEVSNO + 1) = src21[NLEVSNO];
-  for (int j = NLEVSNO + 1; j < NLEVSNO + 1 + NLEVGRND; ++j)
-    h(row, j + 1) = src21[j];
-  Kokkos::deep_copy(view, h);
-}
+using kv::set_1d;
+using kv::get_1d;
+using kv::set_2d_row;
+using kv::get_2d_row;
+using kv::set_2d_row_20to21;
+using kv::set_zi_21to22;
 
 // ── Urban column info ───────────────────────────────────────────────
 

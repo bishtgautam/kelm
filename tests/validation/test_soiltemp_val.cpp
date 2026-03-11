@@ -40,80 +40,16 @@ using namespace ELMXX;
 // computation, so FP differences can accumulate.
 static constexpr double RTOL = 1.0e-7;
 
-// ── Kokkos view helpers ──────────────────────────────────────────────
+// ── Kokkos view helpers (shared) ─────────────────────────────────────
 
-template <typename ViewType>
-static void set_1d(ViewType view, int idx, typename ViewType::value_type value) {
-  auto h = Kokkos::create_mirror_view(view);
-  Kokkos::deep_copy(h, view);
-  h(idx) = value;
-  Kokkos::deep_copy(view, h);
-}
+#include "KokkosViewHelpers.h"
 
-template <typename ViewType>
-static typename ViewType::value_type get_1d(ViewType view, int idx) {
-  auto h = Kokkos::create_mirror_view(view);
-  Kokkos::deep_copy(h, view);
-  return h(idx);
-}
-
-template <typename ViewType>
-static void set_2d_row(ViewType view, int row, const double *src, int ncols) {
-  auto h = Kokkos::create_mirror_view(view);
-  Kokkos::deep_copy(h, view);
-  for (int j = 0; j < ncols; ++j) h(row, j) = src[j];
-  Kokkos::deep_copy(view, h);
-}
-
-template <typename ViewType>
-static void get_2d_row(ViewType view, int row, double *dst, int ncols) {
-  auto h = Kokkos::create_mirror_view(view);
-  Kokkos::deep_copy(h, view);
-  for (int j = 0; j < ncols; ++j) dst[j] = h(row, j);
-}
-
-// ── 20→21 layer conversion ──────────────────────────────────────────
-//
-// Binary format: 20 elements = snow[0..4] + soil[5..19]
-// Struct format: 21 elements = snow[0..4] + SSW[5] + soil[6..20]
-
-/// Load a 20-element row from the binary into a 21-element 2D view,
-/// inserting `ssw_val` at the SSW slot (index 5).
-template <typename ViewType>
-static void set_2d_row_20to21(ViewType view, int row,
-                              const double *src20, double ssw_val) {
-  auto h = Kokkos::create_mirror_view(view);
-  Kokkos::deep_copy(h, view);
-  // Snow layers [0..4]
-  for (int j = 0; j < NLEVSNO; ++j) h(row, j) = src20[j];
-  // SSW slot
-  h(row, NLEVSNO) = ssw_val;
-  // Soil layers [6..20] from binary [5..19]
-  for (int j = 0; j < NLEVGRND; ++j)
-    h(row, NLEVSNO + 1 + j) = src20[NLEVSNO + j];
-  Kokkos::deep_copy(view, h);
-}
-
-/// Load a 21-element zi row into a 22-element zi view,
-/// duplicating the ground surface depth for the SSW bottom interface.
-///
-/// Binary zi: 21 elements = zi(-5)..zi(15) = snow ifs + ground surface + soil ifs
-/// Struct zi: 22 elements = [0..5] snow ifs + ground surface,
-///                           [6] SSW bottom (= ground surface for zero-thickness SSW),
-///                           [7..21] soil bottom ifs
-template <typename ViewType>
-static void set_zi_21to22(ViewType view, int row, const double *src21) {
-  auto h = Kokkos::create_mirror_view(view);
-  Kokkos::deep_copy(h, view);
-  // Snow interfaces + ground surface: binary[0..5] → my[0..5]
-  for (int j = 0; j <= NLEVSNO; ++j) h(row, j) = src21[j];
-  // SSW bottom = ground surface (zero-thickness SSW)
-  h(row, NLEVSNO + 1) = src21[NLEVSNO];
-  // Soil interfaces: binary[6..20] → my[7..21]
-  for (int j = NLEVSNO + 1; j < NLEVSNO + 1 + NLEVGRND; ++j)
-    h(row, j + 1) = src21[j];
-  Kokkos::deep_copy(view, h);
-}
+using kv::set_1d;
+using kv::get_1d;
+using kv::set_2d_row;
+using kv::get_2d_row;
+using kv::set_2d_row_20to21;
+using kv::set_zi_21to22;
 
 // ── Test fixture ─────────────────────────────────────────────────────
 

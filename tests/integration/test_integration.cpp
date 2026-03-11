@@ -57,90 +57,7 @@
 using namespace elmxx;
 using namespace ELMXX;
 
-// ═══════════════════════════════════════════════════════════════════════
-// Kokkos view helpers for Steps 9-12 (direct Data struct kernels)
-// ═══════════════════════════════════════════════════════════════════════
-
-namespace kv {
-
-template <typename V>
-void set(V view, int i, typename V::value_type val) {
-  auto h = Kokkos::create_mirror_view(view);
-  Kokkos::deep_copy(h, view);
-  h(i) = val;
-  Kokkos::deep_copy(view, h);
-}
-
-template <typename V>
-typename V::value_type get(V view, int i) {
-  auto h = Kokkos::create_mirror_view(view);
-  Kokkos::deep_copy(h, view);
-  return h(i);
-}
-
-template <typename V>
-void set_row(V view, int row, const double *src, int ncols) {
-  auto h = Kokkos::create_mirror_view(view);
-  Kokkos::deep_copy(h, view);
-  for (int j = 0; j < ncols; ++j) h(row, j) = src[j];
-  Kokkos::deep_copy(view, h);
-}
-
-template <typename V>
-void get_row(V view, int row, double *dst, int ncols) {
-  auto h = Kokkos::create_mirror_view(view);
-  Kokkos::deep_copy(h, view);
-  for (int j = 0; j < ncols; ++j) dst[j] = h(row, j);
-}
-
-/// 20-element binary → 21-element view (insert SSW at index NLEVSNO).
-template <typename V>
-void set_row_20to21(V view, int row, const double *src20, double ssw_val) {
-  auto h = Kokkos::create_mirror_view(view);
-  Kokkos::deep_copy(h, view);
-  for (int j = 0; j < NLEVSNO; ++j) h(row, j) = src20[j];
-  h(row, NLEVSNO) = ssw_val;
-  for (int j = 0; j < NLEVGRND; ++j)
-    h(row, NLEVSNO + 1 + j) = src20[NLEVSNO + j];
-  Kokkos::deep_copy(view, h);
-}
-
-/// 21-element binary zi → 22-element view (duplicate ground surface for SSW).
-template <typename V>
-void set_zi_21to22(V view, int row, const double *src21) {
-  auto h = Kokkos::create_mirror_view(view);
-  Kokkos::deep_copy(h, view);
-  for (int j = 0; j <= NLEVSNO; ++j) h(row, j) = src21[j];
-  h(row, NLEVSNO + 1) = src21[NLEVSNO];
-  for (int j = NLEVSNO + 1; j < NLEVSNO + 1 + NLEVGRND; ++j)
-    h(row, j + 1) = src21[j];
-  Kokkos::deep_copy(view, h);
-}
-
-template <typename V>
-void bulk(V view, const std::vector<double> &src) {
-  auto h = Kokkos::create_mirror_view(view);
-  for (int i = 0; i < static_cast<int>(src.size()); ++i) h(i) = src[i];
-  Kokkos::deep_copy(view, h);
-}
-
-template <typename V>
-void bulk_int(V view, const std::vector<int32_t> &src) {
-  auto h = Kokkos::create_mirror_view(view);
-  for (int i = 0; i < static_cast<int>(src.size()); ++i) h(i) = src[i];
-  Kokkos::deep_copy(view, h);
-}
-
-template <typename V>
-void bulk_2d(V view, const DiagRecord &rec) {
-  auto h = Kokkos::create_mirror_view(view);
-  for (int i = 0; i < rec.n1; ++i)
-    for (int j = 0; j < rec.n2; ++j)
-      h(i, j) = rec.data2d[i * rec.n2 + j];
-  Kokkos::deep_copy(view, h);
-}
-
-} // namespace kv
+#include "KokkosViewHelpers.h"
 
 // ═══════════════════════════════════════════════════════════════════════
 // Integration test fixture
@@ -215,14 +132,6 @@ protected:
       for (int j = 0; j < nlev; ++j)
         full_rm[ci * nlev + j] = nat_rm[i * nlev + j];
     }
-  }
-
-  // ─── SoilTemp 21→20 layer conversion (strip SSW) ─────────────
-
-  static void convert_21to20(const double *in21, double *out20) {
-    for (int j = 0; j < NLEVSNO; ++j) out20[j] = in21[j];
-    for (int j = 0; j < NLEVGRND; ++j)
-      out20[NLEVSNO + j] = in21[NLEVSNO + 1 + j];
   }
 
   // ─── C-API extraction helpers ─────────────────────────────────
@@ -1625,22 +1534,22 @@ protected:
       {
         double buf21[NLEVTOT_P1];
         kv::get_row(d.t_soisno_out, 0, buf21, NLEVTOT_P1);
-        convert_21to20(buf21, &stf.t_soisno_20[ci_idx * NLEVTOT]);
+        kv::convert_21to20(buf21, &stf.t_soisno_20[ci_idx * NLEVTOT]);
       }
       {
         double buf21[NLEVTOT_P1];
         kv::get_row(d.h2osoi_liq_out, 0, buf21, NLEVTOT_P1);
-        convert_21to20(buf21, &stf.h2osoi_liq_20[ci_idx * NLEVTOT]);
+        kv::convert_21to20(buf21, &stf.h2osoi_liq_20[ci_idx * NLEVTOT]);
       }
       {
         double buf21[NLEVTOT_P1];
         kv::get_row(d.h2osoi_ice_out, 0, buf21, NLEVTOT_P1);
-        convert_21to20(buf21, &stf.h2osoi_ice_20[ci_idx * NLEVTOT]);
+        kv::convert_21to20(buf21, &stf.h2osoi_ice_20[ci_idx * NLEVTOT]);
       }
       {
         double buf21[NLEVTOT_P1];
         kv::get_row(d.fact_out, 0, buf21, NLEVTOT_P1);
-        convert_21to20(buf21, &stf.fact_20[ci_idx * NLEVTOT]);
+        kv::convert_21to20(buf21, &stf.fact_20[ci_idx * NLEVTOT]);
       }
 
       // ── Validate against binary ──

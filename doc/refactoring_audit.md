@@ -260,7 +260,7 @@ tables rather than verbose per-variable blocks.
 
 ---
 
-## 7 — test_integration.cpp `kv::` Namespace Duplication  *(MEDIUM priority)*
+## 7 — test_integration.cpp `kv::` Namespace Duplication  *(MEDIUM priority)* ✅
 
 ### What
 `test_integration.cpp` defines a `kv::` namespace (lines 62–145) with 10 template helpers (`set`, `get`, `set_row`, `get_row`, `set_row_20to21`, `set_zi_21to22`, `bulk`, `bulk_int`, `bulk_2d`). These are utility functions potentially useful to any test that manipulates Kokkos views from host data.
@@ -287,7 +287,7 @@ Removes coupling between view-management utilities and the integration test; ena
 
 ---
 
-## 8 — `relClose` / `extract*` / `to_layout_left` Scattered Utilities  *(LOW priority)*
+## 8 — `relClose` / `extract*` / `to_layout_left` Scattered Utilities  *(LOW priority)* ✅
 
 ### What
 Small utility functions are implemented in multiple locations:
@@ -349,7 +349,7 @@ void report_phase(const char *name, int phase, int pass, int fail, int skip,
 
 ---
 
-## 10 — 20↔21 Layer Expansion/Contraction  *(LOW priority)*
+## 10 — 20↔21 Layer Expansion/Contraction  *(LOW priority)* ✅
 
 ### What
 The SoilTemperature kernel uses 21 layers (NLEVTOT + standing-surface-water layer) while the diagnostic file stores 20. The expansion logic (insert SSW at index `NLEVSNO`) and the reverse contraction appear in:
@@ -439,10 +439,10 @@ The production driver becomes ~100 lines (from 3,524). The time-stepping logic i
 | 4 | UrbanValidationFixture dedup | **MEDIUM** | ~120 | UrbanValidationFixture.h, (optionally) new TestUtils.h |
 | 5 | Data-header macro unification | **MEDIUM** | ~150 | 5 Tier-2 Data.h files, KokkosViewMacros.h |
 | 6 | Validation test table-driven inputs/outputs | **MEDIUM** ✅ | ~1 100 saved | 6 *_val.cpp files, VarSpec.h, ValidationFixture.h |
-| 7 | `kv::` namespace extraction | **MEDIUM** | ~80 | test_integration.cpp, new KokkosViewHelpers.h |
-| 8 | Shared `relClose`/`extract`/`to_layout_left` | **LOW** | ~60 | driver.cpp, both Fixture files, new CompareUtils.h |
+| 7 | `kv::` namespace extraction | **MEDIUM** ✅ | ~80 | test_integration.cpp, KokkosViewHelpers.h |
+| 8 | Shared `relClose`/`extract`/`to_layout_left` | **LOW** ✅ | ~60 | TestUtils.h (relClose), `to_layout_left` already shared |
 | 9 | Summary/reporting block | **LOW** | ~100 | driver.cpp |
-| 10 | 20↔21 layer helpers | **LOW** | ~40 | driver.cpp, test_integration.cpp, new header |
+| 10 | 20↔21 layer helpers | **LOW** ✅ | ~40 | KokkosViewHelpers.h (merged with Item 7) |
 | 11 | Split driver: validation + production | **HIGH** | ~3 400 | driver.cpp → tests/validation/integration_driver.cpp, new clean driver.cpp |
 
 **Total estimated savings: ~10 000+ lines** (out of ~11 000 in driver + tests).
@@ -458,5 +458,5 @@ The production driver becomes ~100 lines (from 3,524). The time-stepping logic i
 5. ~~**Item 4** — UrbanValidationFixture dedup (small, self-contained).~~ ✅
 6. ~~**Item 5** — Data-header macros (mechanical, low risk).~~ ✅
 7. ~~**Item 6** — Table-driven validation tests (6 natural fixture-based tests migrated, 55% line reduction).~~ ✅
-8. **Items 7–10** — Low-hanging fruit, do opportunistically.
+8. ~~**Items 7–10** — Low-hanging fruit, do opportunistically.~~ ✅ Items 7+10 merged into `KokkosViewHelpers.h`; Item 8 `relClose` added to `TestUtils.h`; Item 9 stays as-is (summary blocks in integration_driver.cpp).
 9. **Item 12** — Wire up forcing/state setters in production driver (`driver/driver.cpp`). The timestep loop has placeholder TODO comments for `ELMxxSetForc*` calls; implement them so the driver is runnable end-to-end.

@@ -17,6 +17,14 @@
 
 namespace elmxx {
 
+/// Relative-error comparison (with absolute fallback for values near zero).
+inline bool relClose(double computed, double expected, double rtol,
+                     double atol = 1.0e-30) {
+  double diff = std::fabs(computed - expected);
+  double denom = std::max(std::fabs(expected), atol);
+  return diff <= rtol * denom;
+}
+
 /// Convert row-major (n1 × n2) to column-major (LayoutLeft).
 inline std::vector<double>
 to_layout_left(const std::vector<double> &row_major, int n1, int n2) {
