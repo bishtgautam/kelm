@@ -63,6 +63,22 @@ foreach(test ${VAL_TESTS})
     endif()
 endforeach()
 
+# ── Integration driver (standalone MPI executable, not a gtest) ──
+add_executable(integration_driver integration_driver.cpp)
+target_link_libraries(integration_driver
+    PRIVATE
+    elmxx
+    Kokkos::kokkos
+    MPI::MPI_C
+    MPI::MPI_CXX
+)
+target_include_directories(integration_driver
+    PRIVATE
+    ${CMAKE_SOURCE_DIR}/include
+    ${CMAKE_SOURCE_DIR}/include/private
+)
+set_source_files_properties(integration_driver.cpp PROPERTIES LANGUAGE CXX)
+
 # ── Lake validation tests (use a separate binary with lake columns) ──
 set(LAKE_VAL_TESTS
     test_lakeflux_val
