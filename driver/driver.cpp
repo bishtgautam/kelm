@@ -10,6 +10,7 @@
 /// Phase 2: Urban-landunit UrbanRadiation validation.
 
 #include "private/DiagnosticReader.h"
+#include "private/Topology.h"
 #include <ELMxx.h>
 #include <ELMxxMacros.h>
 #include <Kokkos_Core.hpp>
@@ -142,154 +143,26 @@ int main(int argc, char **argv) {
     std::cout << "  Records : " << reader.num_records()
               << "  Timesteps: " << numTimesteps << std::endl;
 
-  // ── Discover natural-column / non-urban-patch topology ─────────────
-  //
-  // From any timestep (use first), read:
-  //   surfrad_in:filter_nourbanp  — 1-based indices of active non-urban patches
-  //   surfrad_in:patch_column     — 1-based patch→column mapping (full grid)
-  //   surfrad_in:snl              — just to discover number of total columns
-  //
-  // Natural columns = unique columns referenced by filter_nourbanp patches.
-  // We build dense 0-based remapping tables.
+  // ── Discover topology ────────────────────────────────────────────
+  using elmxx::NaturalTopology, elmxx::UrbanTopology;
+  using elmxx::NUM_URBAN_SURF, elmxx::SURF_ROOF, elmxx::SURF_SUNWALL;
+  using elmxx::SURF_SHADEWALL, elmxx::SURF_IMPROAD, elmxx::SURF_PERROAD;
 
-  auto inp0 = reader.get_inputs("surfrad", allTimesteps[0]);
+  auto nat = NaturalTopology::discover(reader, allTimesteps[0]);
+  auto urb = UrbanTopology::discover(reader, allTimesteps[0]);
 
-  // filter_nourbanp: 1-based Fortran indices of active non-urban patches
-  const auto *filterRec = inp0.at("filter_nourbanp");
-  const int numNaturalPatches = filterRec->n1;
-  // Convert to 0-based
-  std::vector<int> natPatchFullIdx(numNaturalPatches);
-  for (int i = 0; i < numNaturalPatches; ++i)
-    natPatchFullIdx[i] = filterRec->idata[i] - 1; // 1-based → 0-based
+  // Aliases so the rest of the driver compiles without renaming 300+ refs
+  const auto &natPatchFullIdx  = nat.patchIdx;
+  const auto &natColFullIdx    = nat.colIdx;
+  const auto &natPatchColumn   = nat.patchColumn;
+  const auto &fullColToNat     = nat.fullColToNat;
+  const int   numNaturalPatches = nat.numPatches;
+  const int   numNaturalColumns = nat.numColumns;
 
-  // patch_column: 1-based full-grid mapping (nPatches_total,)
-  const auto *pcRec = inp0.at("patch_column");
-  const int nPatchesFull = pcRec->n1;
-
-  // Determine unique natural columns (0-based) referenced by natural patches
-  std::vector<int> natColFullIdx;
-  {
-    std::vector<int> colSet;
-    for (int i = 0; i < numNaturalPatches; ++i) {
-      int fullCol0 = pcRec->idata[natPatchFullIdx[i]] - 1; // 1-based → 0-based
-      colSet.push_back(fullCol0);
-    }
-    std::sort(colSet.begin(), colSet.end());
-    colSet.erase(std::unique(colSet.begin(), colSet.end()), colSet.end());
-    natColFullIdx = colSet;
-  }
-  const int numNaturalColumns = static_cast<int>(natColFullIdx.size());
-
-  // Build reverse map: full 0-based column index → dense natural column index
-  std::vector<int> fullColToNat(pcRec->n1, -1); // -1 = not natural
-  // Use maximum of nPatchesFull and total columns
-  {
-    int maxFullCol = 0;
-    for (int c : natColFullIdx)
-      maxFullCol = std::max(maxFullCol, c);
-    fullColToNat.resize(maxFullCol + 1, -1);
-  }
-  for (int i = 0; i < numNaturalColumns; ++i)
-    fullColToNat[natColFullIdx[i]] = i;
-
-  // Build natural patch→column mapping (0-based → 0-based, dense)
-  std::vector<int> natPatchColumn(numNaturalPatches);
-  for (int i = 0; i < numNaturalPatches; ++i) {
-    int fullCol0 = pcRec->idata[natPatchFullIdx[i]] - 1;
-    natPatchColumn[i] = fullColToNat[fullCol0];
-  }
-
-  if (mpi_rank == 0) {
-    std::cout << "  Natural columns: " << numNaturalColumns
-              << "  Natural patches: " << numNaturalPatches << std::endl;
-    std::cout << "  Column full indices (0-based):";
-    for (int c : natColFullIdx) std::cout << " " << c;
-    std::cout << std::endl;
-    std::cout << "  Patch  full indices (0-based):";
-    for (int p : natPatchFullIdx) std::cout << " " << p;
-    std::cout << std::endl;
-    std::cout << "  Patch→Column (dense 0-based):";
-    for (int pc : natPatchColumn) std::cout << " " << pc;
-    std::cout << std::endl;
-  }
-
-  // ── Discover urban-landunit topology ─────────────────────────────
-  //
-  // From the first timestep, read urbanrad inputs:
-  //   filter_urbanl  — 1-based indices of active urban landunits
-  //   ctype          — column type for all columns
-  //   lun_coli/colf  — first/last column per landunit (1-based)
-  //   patch_column   — 1-based patch→column mapping (full grid)
-  //
-  // Each urban landunit has 5 surfaces: roof (ctype 71), sunwall (72),
-  // shadewall (73), improad (74), perroad (75).  Each surface has one
-  // column and one patch (1:1 mapping in urban).
-
-  auto urbanInp0 = reader.get_inputs("urbanrad", allTimesteps[0]);
-
-  const auto *filterUrbanLRec = urbanInp0.at("filter_urbanl");
-  const int numUrbanLandunits = filterUrbanLRec->n1;
-  std::vector<int> urbanLunFullIdx(numUrbanLandunits);
-  for (int i = 0; i < numUrbanLandunits; ++i)
-    urbanLunFullIdx[i] = filterUrbanLRec->idata[i] - 1; // 1-based → 0-based
-
-  // Column types and landunit→column bounds
-  const auto *ctypeRec   = urbanInp0.at("ctype");
-  const auto *lunColIRec = urbanInp0.at("lun_coli");
-  const auto *lunColFRec = urbanInp0.at("lun_colf");
-
-  // Patch→column mapping (for building column→patch reverse lookup)
-  const auto *pc2Rec          = urbanInp0.at("patch_column");
-  const int   nPatchesFullAll = pc2Rec->n1;
-  const int   nColsFullAll    = ctypeRec->n1;
-
-  // Build column→patch reverse map (1:1 for urban)
-  std::vector<int> colToPatch(nColsFullAll, -1);
-  for (int p = 0; p < nPatchesFullAll; ++p) {
-    int c0 = pc2Rec->idata[p] - 1;
-    if (c0 >= 0 && c0 < nColsFullAll)
-      colToPatch[c0] = p; // 0-based patch index
-  }
-
-  // Surface type constants
-  static constexpr int NUM_URBAN_SURF  = 5;
-  static constexpr int SURF_ROOF       = 0;
-  static constexpr int SURF_SUNWALL    = 1;
-  static constexpr int SURF_SHADEWALL  = 2;
-  static constexpr int SURF_IMPROAD    = 3;
-  static constexpr int SURF_PERROAD    = 4;
-  static constexpr int CTYPE_ROOF      = 71;
-  static constexpr int CTYPE_SUNWALL   = 72;
-  static constexpr int CTYPE_SHADEWALL = 73;
-  static constexpr int CTYPE_IMPROAD   = 74;
-  static constexpr int CTYPE_PERROAD   = 75;
-
-  // Per-landunit, per-surface: full-grid column and patch indices
-  // Stored flat: index = l * NUM_URBAN_SURF + s
-  std::vector<int> urbanColBySurf(numUrbanLandunits * NUM_URBAN_SURF, -1);
-  std::vector<int> urbanPatchBySurf(numUrbanLandunits * NUM_URBAN_SURF, -1);
-
-  for (int l = 0; l < numUrbanLandunits; ++l) {
-    int fullLun  = urbanLunFullIdx[l];
-    int firstCol = lunColIRec->idata[fullLun] - 1; // 0-based
-    int lastCol  = lunColFRec->idata[fullLun] - 1;
-    for (int c = firstCol; c <= lastCol; ++c) {
-      int ct = ctypeRec->idata[c];
-      int s  = -1;
-      switch (ct) {
-        case CTYPE_ROOF:      s = SURF_ROOF;      break;
-        case CTYPE_SUNWALL:   s = SURF_SUNWALL;    break;
-        case CTYPE_SHADEWALL: s = SURF_SHADEWALL;  break;
-        case CTYPE_IMPROAD:   s = SURF_IMPROAD;    break;
-        case CTYPE_PERROAD:   s = SURF_PERROAD;    break;
-        default: break;
-      }
-      if (s >= 0) {
-        urbanColBySurf  [l * NUM_URBAN_SURF + s] = c;
-        urbanPatchBySurf[l * NUM_URBAN_SURF + s] = colToPatch[c];
-      }
-    }
-  }
+  const auto &urbanLunFullIdx  = urb.lunIdx;
+  const auto &urbanColBySurf   = urb.colBySurf;
+  const auto &urbanPatchBySurf = urb.patchBySurf;
+  const int   numUrbanLandunits = urb.numLandunits;
 
   // Representative patch per landunit (roof patch) for extracting forcing
   std::vector<int> lunRepPatch(numUrbanLandunits);
@@ -297,11 +170,9 @@ int main(int argc, char **argv) {
     lunRepPatch[l] = urbanPatchBySurf[l * NUM_URBAN_SURF + SURF_ROOF];
 
   if (mpi_rank == 0) {
+    std::cout << "  Natural columns: " << numNaturalColumns
+              << "  Natural patches: " << numNaturalPatches << std::endl;
     std::cout << "  Urban landunits: " << numUrbanLandunits << std::endl;
-    std::cout << "  Landunit full indices (0-based):";
-    for (int lu : urbanLunFullIdx) std::cout << " " << lu;
-    std::cout << std::endl;
-
   }
 
   // ── Create ELMxx model ─────────────────────────────────────────────
@@ -871,7 +742,7 @@ int main(int argc, char **argv) {
       if (it == chinp.end()) return;
       chbuf1d.resize(numNaturalPatches);
       for (int i = 0; i < numNaturalPatches; ++i) {
-        int fullCol = pcRec->idata[natPatchFullIdx[i]] - 1; // 0-based
+        int fullCol = natColFullIdx[natPatchColumn[i]];
         chbuf1d[i] = it->second->data1d[fullCol];
       }
       ELMxxCall(setFn(elm, chbuf1d.data(), numNaturalPatches, &ierr), &ierr);

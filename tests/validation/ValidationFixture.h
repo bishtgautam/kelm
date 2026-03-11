@@ -13,6 +13,7 @@
 #define ELMXX_VALIDATION_FIXTURE_H
 
 #include "DiagnosticReader.h"
+#include "Topology.h"
 #include "ELMxx.h"
 #include <algorithm>
 #include <cmath>
@@ -76,52 +77,13 @@ protected:
 
     reader_ = std::make_unique<DiagnosticReader>(path);
 
-    // Get filter arrays from surfrad inputs at timestep 1
-    auto inputs = reader_->get_inputs("surfrad", 1);
-
-    // filter_nourbanp: 1-based Fortran patch indices for natural patches
-    auto fnp_it = inputs.find("filter_nourbanp");
-    if (fnp_it == inputs.end()) {
-      FAIL() << "filter_nourbanp not found in surfrad inputs";
-      return;
-    }
-    const auto &fnp_rec = *(fnp_it->second);
-    numNatPatch_ = static_cast<int>(fnp_rec.idata.size());
-    natural_patch_idx_.resize(numNatPatch_);
-    for (int i = 0; i < numNatPatch_; ++i) {
-      natural_patch_idx_[i] = fnp_rec.idata[i] - 1; // 1-based → 0-based
-    }
-
-    // patch_column: 1-based, for all 64 patches
-    auto pc_it = inputs.find("patch_column");
-    if (pc_it == inputs.end()) {
-      FAIL() << "patch_column not found in surfrad inputs";
-      return;
-    }
-    const auto &pc_rec = *(pc_it->second);
-
-    // Find natural columns: unique columns referenced by natural patches
-    std::set<int> nat_cols_set; // 0-based global column indices
-    for (int i = 0; i < numNatPatch_; ++i) {
-      int global_col_0based = pc_rec.idata[natural_patch_idx_[i]] - 1;
-      nat_cols_set.insert(global_col_0based);
-    }
-    natural_col_idx_.assign(nat_cols_set.begin(), nat_cols_set.end());
-    std::sort(natural_col_idx_.begin(), natural_col_idx_.end());
-    numNatCol_ = static_cast<int>(natural_col_idx_.size());
-
-    // Build global→dense column mapping
-    std::map<int, int> global_to_dense;
-    for (int i = 0; i < numNatCol_; ++i) {
-      global_to_dense[natural_col_idx_[i]] = i;
-    }
-
-    // Build dense patch→column mapping for natural patches
-    patch_column_natural_.resize(numNatPatch_);
-    for (int i = 0; i < numNatPatch_; ++i) {
-      int global_col = pc_rec.idata[natural_patch_idx_[i]] - 1;
-      patch_column_natural_[i] = global_to_dense[global_col];
-    }
+    // ── Discover natural + urban topology via shared helpers ──
+    auto nat = NaturalTopology::discover(*reader_, 1);
+    numNatPatch_ = nat.numPatches;
+    numNatCol_   = nat.numColumns;
+    natural_patch_idx_    = std::move(nat.patchIdx);
+    natural_col_idx_      = std::move(nat.colIdx);
+    patch_column_natural_ = std::move(nat.patchColumn);
 
     // Parse gridcell mapping from cantemp inputs (patch_gridcell is 1-based)
     auto ct_inputs = reader_->get_inputs("cantemp", 1);
@@ -148,65 +110,12 @@ protected:
       }
     }
 
-    // ── Parse urban topology (optional — skip if no urbanrad data) ──
-    {
-      auto urban_inputs = reader_->get_inputs("urbanrad", 1);
-      if (!urban_inputs.empty()) {
-        // filter_urbanl: 1-based landunit indices
-        auto ful = get_int(urban_inputs, "filter_urbanl");
-        numUrbanLandunits_ = static_cast<int>(ful.size());
-        urban_lun_idx_.resize(numUrbanLandunits_);
-        for (int i = 0; i < numUrbanLandunits_; ++i)
-          urban_lun_idx_[i] = ful[i] - 1; // 1-based → 0-based
-
-        // Topology arrays for column/patch mapping
-        auto ctype    = get_int(urban_inputs, "ctype");
-        auto lun_coli = get_int(urban_inputs, "lun_coli");
-        auto lun_colf = get_int(urban_inputs, "lun_colf");
-        auto patch_col = get_int(urban_inputs, "patch_column");
-        int nColsFull    = static_cast<int>(ctype.size());
-        int nPatchesFull = static_cast<int>(patch_col.size());
-
-        // Build col→patch reverse map (1:1 for urban columns)
-        std::vector<int> col_to_patch(nColsFull, -1);
-        for (int p = 0; p < nPatchesFull; ++p) {
-          int c0 = patch_col[p] - 1;
-          if (c0 >= 0 && c0 < nColsFull)
-            col_to_patch[c0] = p; // 0-based
-        }
-
-        // Surface type constants
-        constexpr int NUM_URBAN_SURF = 5;
-        constexpr int CTYPE_ROOF = 71, CTYPE_SUNWALL = 72;
-        constexpr int CTYPE_SHADEWALL = 73;
-        constexpr int CTYPE_IMPROAD = 74, CTYPE_PERROAD = 75;
-
-        urban_col_by_surf_.assign(numUrbanLandunits_ * NUM_URBAN_SURF, -1);
-        urban_patch_by_surf_.assign(numUrbanLandunits_ * NUM_URBAN_SURF, -1);
-
-        for (int l = 0; l < numUrbanLandunits_; ++l) {
-          int fullLun = urban_lun_idx_[l];
-          int firstCol = lun_coli[fullLun] - 1; // 0-based
-          int lastCol  = lun_colf[fullLun] - 1;
-          for (int c = firstCol; c <= lastCol; ++c) {
-            int ct = ctype[c];
-            int s = -1;
-            switch (ct) {
-              case CTYPE_ROOF:      s = 0; break;
-              case CTYPE_SUNWALL:   s = 1; break;
-              case CTYPE_SHADEWALL: s = 2; break;
-              case CTYPE_IMPROAD:   s = 3; break;
-              case CTYPE_PERROAD:   s = 4; break;
-              default: break;
-            }
-            if (s >= 0) {
-              urban_col_by_surf_[l * NUM_URBAN_SURF + s] = c;
-              urban_patch_by_surf_[l * NUM_URBAN_SURF + s] = col_to_patch[c];
-            }
-          }
-        }
-      }
-    }
+    // Urban topology (optional)
+    auto urb = UrbanTopology::discover(*reader_, 1);
+    numUrbanLandunits_   = urb.numLandunits;
+    urban_lun_idx_       = std::move(urb.lunIdx);
+    urban_col_by_surf_   = std::move(urb.colBySurf);
+    urban_patch_by_surf_ = std::move(urb.patchBySurf);
   }
 
   static void TearDownTestSuite() { reader_.reset(); }

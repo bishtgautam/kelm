@@ -14,6 +14,7 @@
 #define ELMXX_URBAN_VALIDATION_FIXTURE_H
 
 #include "DiagnosticReader.h"
+#include "Topology.h"
 #include "ELMxx.h"
 #include <algorithm>
 #include <cmath>
@@ -30,14 +31,7 @@
 
 namespace elmxx {
 
-/// Urban column type codes (matching ELM Fortran icol_* constants).
-enum UrbanColType {
-  ICOL_ROOF       = 71,
-  ICOL_SUNWALL    = 72,
-  ICOL_SHADEWALL  = 73,
-  ICOL_IMPROAD    = 74,
-  ICOL_PERROAD    = 75,
-};
+// Urban column type codes now come from Topology.h (CTYPE_ROOF, etc.)
 
 /// Shared test fixture for urban validation tests.
 ///
@@ -97,116 +91,23 @@ protected:
 
     reader_ = std::make_unique<DiagnosticReader>(path);
 
-    // Get urban topology from urbanrad inputs at timestep 1
-    auto inputs = reader_->get_inputs("urbanrad", 1);
+    // Discover urban topology via shared helper
+    auto urb = UrbanTopology::discover(*reader_, 1);
+    numUrbanLU_  = urb.numLandunits;
+    urban_lu_idx_ = std::move(urb.lunIdx);
 
-    // filter_urbanl: 1-based landunit indices for urban LUs
-    auto ful_it = inputs.find("filter_urbanl");
-    if (ful_it == inputs.end()) {
-      FAIL() << "filter_urbanl not found in urbanrad inputs";
-      return;
-    }
-    const auto &ful_rec = *(ful_it->second);
-    numUrbanLU_ = static_cast<int>(ful_rec.idata.size());
-    urban_lu_idx_.resize(numUrbanLU_);
-    for (int i = 0; i < numUrbanLU_; ++i) {
-      urban_lu_idx_[i] = ful_rec.idata[i] - 1; // 1-based → 0-based
-    }
+    // Populate per-surface arrays from the flat colBySurf/patchBySurf
+    roof_col_idx_      = urb.colForSurf(SURF_ROOF);
+    sunwall_col_idx_   = urb.colForSurf(SURF_SUNWALL);
+    shadewall_col_idx_ = urb.colForSurf(SURF_SHADEWALL);
+    improad_col_idx_   = urb.colForSurf(SURF_IMPROAD);
+    perroad_col_idx_   = urb.colForSurf(SURF_PERROAD);
 
-    // filter_urbanc: 1-based column indices (15 total: 5 per LU)
-    auto fuc_it = inputs.find("filter_urbanc");
-    if (fuc_it == inputs.end()) {
-      FAIL() << "filter_urbanc not found in urbanrad inputs";
-      return;
-    }
-    const auto &fuc_rec = *(fuc_it->second);
-    int numUrbanCols = static_cast<int>(fuc_rec.idata.size());
-
-    // ctype: column type for all 32 columns
-    auto ct_it = inputs.find("ctype");
-    if (ct_it == inputs.end()) {
-      FAIL() << "ctype not found in urbanrad inputs";
-      return;
-    }
-    const auto &ct_rec = *(ct_it->second);
-
-    // col_landunit: 1-based landunit index for each column
-    auto cl_it = inputs.find("col_landunit");
-    if (cl_it == inputs.end()) {
-      FAIL() << "col_landunit not found in urbanrad inputs";
-      return;
-    }
-    const auto &cl_rec = *(cl_it->second);
-
-    // Map 1-based landunit → dense urban LU index
-    std::map<int, int> lu1based_to_dense;
-    for (int i = 0; i < numUrbanLU_; ++i) {
-      lu1based_to_dense[ful_rec.idata[i]] = i;
-    }
-
-    // Assign columns to per-surface arrays
-    roof_col_idx_.resize(numUrbanLU_, -1);
-    sunwall_col_idx_.resize(numUrbanLU_, -1);
-    shadewall_col_idx_.resize(numUrbanLU_, -1);
-    improad_col_idx_.resize(numUrbanLU_, -1);
-    perroad_col_idx_.resize(numUrbanLU_, -1);
-
-    for (int i = 0; i < numUrbanCols; ++i) {
-      int col_0based = fuc_rec.idata[i] - 1;
-      int ctype = ct_rec.idata[col_0based];
-      int lu_1based = cl_rec.idata[col_0based];
-      int dense_lu = lu1based_to_dense[lu_1based];
-
-      switch (ctype) {
-      case ICOL_ROOF:      roof_col_idx_[dense_lu]      = col_0based; break;
-      case ICOL_SUNWALL:   sunwall_col_idx_[dense_lu]   = col_0based; break;
-      case ICOL_SHADEWALL: shadewall_col_idx_[dense_lu] = col_0based; break;
-      case ICOL_IMPROAD:   improad_col_idx_[dense_lu]   = col_0based; break;
-      case ICOL_PERROAD:   perroad_col_idx_[dense_lu]   = col_0based; break;
-      default: break;
-      }
-    }
-
-    // filter_urbanp: 1-based patch indices (15 total: 5 per LU)
-    auto fup_it = inputs.find("filter_urbanp");
-    if (fup_it == inputs.end()) {
-      FAIL() << "filter_urbanp not found in urbanrad inputs";
-      return;
-    }
-    const auto &fup_rec = *(fup_it->second);
-
-    // patch_column: 1-based, for all 64 patches
-    auto pc_it = inputs.find("patch_column");
-    if (pc_it == inputs.end()) {
-      FAIL() << "patch_column not found in urbanrad inputs";
-      return;
-    }
-    const auto &pc_rec = *(pc_it->second);
-
-    // Assign patches to per-surface arrays via their parent column's type
-    roof_patch_idx_.resize(numUrbanLU_, -1);
-    sunwall_patch_idx_.resize(numUrbanLU_, -1);
-    shadewall_patch_idx_.resize(numUrbanLU_, -1);
-    improad_patch_idx_.resize(numUrbanLU_, -1);
-    perroad_patch_idx_.resize(numUrbanLU_, -1);
-
-    int numUrbanPatches = static_cast<int>(fup_rec.idata.size());
-    for (int i = 0; i < numUrbanPatches; ++i) {
-      int patch_0based = fup_rec.idata[i] - 1;
-      int col_0based = pc_rec.idata[patch_0based] - 1;
-      int ctype = ct_rec.idata[col_0based];
-      int lu_1based = cl_rec.idata[col_0based];
-      int dense_lu = lu1based_to_dense[lu_1based];
-
-      switch (ctype) {
-      case ICOL_ROOF:      roof_patch_idx_[dense_lu]      = patch_0based; break;
-      case ICOL_SUNWALL:   sunwall_patch_idx_[dense_lu]   = patch_0based; break;
-      case ICOL_SHADEWALL: shadewall_patch_idx_[dense_lu] = patch_0based; break;
-      case ICOL_IMPROAD:   improad_patch_idx_[dense_lu]   = patch_0based; break;
-      case ICOL_PERROAD:   perroad_patch_idx_[dense_lu]   = patch_0based; break;
-      default: break;
-      }
-    }
+    roof_patch_idx_      = urb.patchForSurf(SURF_ROOF);
+    sunwall_patch_idx_   = urb.patchForSurf(SURF_SUNWALL);
+    shadewall_patch_idx_ = urb.patchForSurf(SURF_SHADEWALL);
+    improad_patch_idx_   = urb.patchForSurf(SURF_IMPROAD);
+    perroad_patch_idx_   = urb.patchForSurf(SURF_PERROAD);
   }
 
   static void TearDownTestSuite() { reader_.reset(); }
