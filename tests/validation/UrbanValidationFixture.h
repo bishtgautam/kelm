@@ -14,6 +14,7 @@
 #define ELMXX_URBAN_VALIDATION_FIXTURE_H
 
 #include "DiagnosticReader.h"
+#include "TestUtils.h"
 #include "Topology.h"
 #include "ELMxx.h"
 #include <algorithm>
@@ -194,69 +195,8 @@ protected:
     return result;
   }
 
-  // ── 2D layout conversion helpers (same logic as ValidationFixture) ──
-
-  /// Convert row-major (n1 × n2) to column-major (LayoutLeft).
-  static std::vector<double>
-  to_layout_left(const std::vector<double> &row_major, int n1, int n2) {
-    std::vector<double> col_major(n1 * n2);
-    for (int i = 0; i < n1; ++i) {
-      for (int j = 0; j < n2; ++j) {
-        col_major[i + j * n1] = row_major[i * n2 + j];
-      }
-    }
-    return col_major;
-  }
-
-  // ── Comparison helpers ──
-
-  /// Compare 1D arrays with relative tolerance, skipping fill values (>= 1e+35).
-  static void expect_near_1d(const double *actual,
-                             const std::vector<double> &expected, int n,
-                             double rtol, const std::string &varname) {
-    for (int i = 0; i < n; ++i) {
-      if (std::fabs(expected[i]) >= 1.0e+35)
-        continue;
-      double denom = std::max(std::fabs(expected[i]), 1.0e-30);
-      double relerr = std::fabs(actual[i] - expected[i]) / denom;
-      EXPECT_LT(relerr, rtol)
-          << varname << "[" << i << "]: actual=" << actual[i]
-          << " expected=" << expected[i] << " relerr=" << relerr;
-    }
-  }
-
-  // ── Convenience accessors ──
-
-  static std::vector<double>
-  get_1d(const std::map<std::string, const DiagRecord *> &records,
-         const std::string &varname) {
-    auto it = records.find(varname);
-    if (it == records.end())
-      return {};
-    return it->second->data1d;
-  }
-
-  static std::vector<double>
-  get_2d(const std::map<std::string, const DiagRecord *> &records,
-         const std::string &varname, int &n1, int &n2) {
-    auto it = records.find(varname);
-    if (it == records.end()) {
-      n1 = n2 = 0;
-      return {};
-    }
-    n1 = it->second->n1;
-    n2 = it->second->n2;
-    return it->second->data2d;
-  }
-
-  static std::vector<int32_t>
-  get_int(const std::map<std::string, const DiagRecord *> &records,
-          const std::string &varname) {
-    auto it = records.find(varname);
-    if (it == records.end())
-      return {};
-    return it->second->idata;
-  }
+  // to_layout_left(), expect_near_1d(), get_1d(), get_2d(), get_int()
+  // are now free functions in TestUtils.h
 
   static const DiagnosticReader &reader() { return *reader_; }
 };

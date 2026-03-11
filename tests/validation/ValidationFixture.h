@@ -13,6 +13,7 @@
 #define ELMXX_VALIDATION_FIXTURE_H
 
 #include "DiagnosticReader.h"
+#include "TestUtils.h"
 #include "Topology.h"
 #include "ELMxx.h"
 #include <algorithm>
@@ -274,19 +275,7 @@ protected:
 
   // ── 2D layout conversion helpers ──
 
-  /// Convert a row-major 2D array (n1 × n2) to column-major (LayoutLeft).
-  /// The DiagnosticReader stores data row-major: data[i*n2+j] = element(i,j).
-  /// Kokkos LayoutLeft views expect column-major: data[i+j*n1] = element(i,j).
-  static std::vector<double>
-  to_layout_left(const std::vector<double> &row_major, int n1, int n2) {
-    std::vector<double> col_major(n1 * n2);
-    for (int i = 0; i < n1; ++i) {
-      for (int j = 0; j < n2; ++j) {
-        col_major[i + j * n1] = row_major[i * n2 + j];
-      }
-    }
-    return col_major;
-  }
+  // to_layout_left() is now a free function in TestUtils.h
 
   /// Convert a column-major 2D array (n1 × n2) to row-major.
   /// Used for reading output data back from Kokkos views for comparison.
@@ -303,23 +292,7 @@ protected:
 
   // ── Comparison helpers ──
 
-  /// Compare 1D arrays with relative tolerance.
-  /// Entries where the expected value is a Fortran fill/spval (>= 1e+35) are
-  /// skipped — the Fortran reference leaves uninitialised slots at 1e+36 while
-  /// the C++ kernel typically zeros them out.
-  static void expect_near_1d(const double *actual,
-                             const std::vector<double> &expected, int n,
-                             double rtol, const std::string &varname) {
-    for (int i = 0; i < n; ++i) {
-      if (std::fabs(expected[i]) >= 1.0e+35)
-        continue; // skip fill/spval
-      double denom = std::max(std::fabs(expected[i]), 1.0e-30);
-      double relerr = std::fabs(actual[i] - expected[i]) / denom;
-      EXPECT_LT(relerr, rtol)
-          << varname << "[" << i << "]: actual=" << actual[i]
-          << " expected=" << expected[i] << " relerr=" << relerr;
-    }
-  }
+  // expect_near_1d() is now a free function in TestUtils.h
 
   /// Compare 2D arrays (row-major) with relative tolerance.
   /// Entries where the expected value is a Fortran fill/spval (>= 1e+35) are
@@ -354,38 +327,7 @@ protected:
     }
   }
 
-  // ── Convenience: get a 1D double record or return empty ──
-
-  static std::vector<double>
-  get_1d(const std::map<std::string, const DiagRecord *> &records,
-         const std::string &varname) {
-    auto it = records.find(varname);
-    if (it == records.end())
-      return {};
-    return it->second->data1d;
-  }
-
-  static std::vector<double>
-  get_2d(const std::map<std::string, const DiagRecord *> &records,
-         const std::string &varname, int &n1, int &n2) {
-    auto it = records.find(varname);
-    if (it == records.end()) {
-      n1 = n2 = 0;
-      return {};
-    }
-    n1 = it->second->n1;
-    n2 = it->second->n2;
-    return it->second->data2d;
-  }
-
-  static std::vector<int32_t>
-  get_int(const std::map<std::string, const DiagRecord *> &records,
-          const std::string &varname) {
-    auto it = records.find(varname);
-    if (it == records.end())
-      return {};
-    return it->second->idata;
-  }
+  // get_1d(), get_2d(), get_int() are now free functions in TestUtils.h
 
   static double
   get_scalar(const std::map<std::string, const DiagRecord *> &records,
