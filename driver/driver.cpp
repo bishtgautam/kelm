@@ -2905,7 +2905,8 @@ int main(int argc, char **argv) {
   {
     auto srinp0 = reader.getInputs(allTimesteps[0], "surfrun");
     if (!srinp0.empty()) {
-      auto it = srinp0.find("snl");
+      // Use wtfact (column-dimensioned) for NC; snl is in hydro_in, not surfrun_in
+      auto it = srinp0.find("wtfact");
       if (it != srinp0.end()) sriNC = it->second->dim1;
       auto it2 = srinp0.find("fover");
       if (it2 != srinp0.end()) sriNG = it2->second->dim1;
@@ -2949,29 +2950,61 @@ int main(int argc, char **argv) {
       auto srout = reader.getOutputs(ts, "surfrun");
       if (srinp.empty() || srout.empty()) continue;
 
+      // Some variables (snl, dz, watsat, h2osoi_liq/ice, frac_h2osfc,
+      // frac_sno_eff, qflx_top_soil, qflx_evap_grnd) live in hydro_in.
+      // qflx_top_soil is modified by SnowWater before SurfaceRunoff, so
+      // prefer hydro_after_snow snapshot over hydro_in for that variable.
+      auto hydrinp = reader.getInputs(ts, "hydro");
+      auto hydroSnap = reader.getSnapshots(ts, "hydro_after_snow");
+
       std::vector<int> srbi1d;
 
+      // Lookup helper: surfrun > hydro_after_snow > hydro
+      auto findVar = [&](const char *v) -> const ELMXX::DiagnosticRecord* {
+        auto it = srinp.find(v);
+        if (it != srinp.end()) return it->second;
+        auto it2 = hydroSnap.find(v);
+        if (it2 != hydroSnap.end()) return it2->second;
+        auto it3 = hydrinp.find(v);
+        if (it3 != hydrinp.end()) return it3->second;
+        return nullptr;
+      };
       auto sriSet1D = [&](const char *v, auto fn) {
-        auto it = srinp.find(v); if (it == srinp.end()) return;
-        ELMxxCall(fn(elm, it->second->real1d.data(), it->second->dim1, &ierr), &ierr);
+        auto rec = findVar(v); if (!rec) return;
+        ELMxxCall(fn(elm, rec->real1d.data(), rec->dim1, &ierr), &ierr);
       };
       auto sriSet1DI = [&](const char *v, auto fn) {
-        auto it = srinp.find(v); if (it == srinp.end()) return;
-        ELMxxCall(fn(elm, it->second->int1d.data(), it->second->dim1, &ierr), &ierr);
+        auto rec = findVar(v); if (!rec) return;
+        ELMxxCall(fn(elm, rec->int1d.data(), rec->dim1, &ierr), &ierr);
       };
       auto sriSet2D = [&](const char *v, auto fn) {
-        auto it = srinp.find(v); if (it == srinp.end()) return;
-        int sz[2] = {it->second->dim1, it->second->dim2};
-        ELMxxCall(fn(elm, it->second->real2d.data(), sz, &ierr), &ierr);
+        auto rec = findVar(v); if (!rec) return;
+        int sz[2] = {rec->dim1, rec->dim2};
+        ELMxxCall(fn(elm, rec->real2d.data(), sz, &ierr), &ierr);
+      };
+      // For 2D soil arrays from hydro_in that include snow layers
+      // (dim2 = nlevsno+nlevgrnd), extract soil-only portion (last NLEVGRND cols).
+      auto sriSet2D_soil = [&](const char *v, auto fn) {
+        auto rec = findVar(v); if (!rec) return;
+        int d2 = rec->dim2;
+        if (d2 > NLEVGRND) {
+          // hydro_in array: column-major, soil starts at column (d2 - NLEVGRND)
+          int nsnow = d2 - NLEVGRND;
+          int sz[2] = {rec->dim1, NLEVGRND};
+          ELMxxCall(fn(elm, rec->real2d.data() + nsnow * rec->dim1, sz, &ierr), &ierr);
+        } else {
+          int sz[2] = {rec->dim1, d2};
+          ELMxxCall(fn(elm, rec->real2d.data(), sz, &ierr), &ierr);
+        }
       };
 
       sriSet1DI("snl",     ELMxxSetSRI_Snl);
       sriSet1DI("nlevbed", ELMxxSetSRI_Nlevbed);
-      sriSet2D("dz",          ELMxxSetSRI_Dz);
-      sriSet2D("watsat",      ELMxxSetSRI_Watsat);
-      sriSet2D("hksat",       ELMxxSetSRI_Hksat);
-      sriSet2D("h2osoi_liq",  ELMxxSetSRI_H2osoiLiq);
-      sriSet2D("h2osoi_ice",  ELMxxSetSRI_H2osoiIce);
+      sriSet2D_soil("dz",          ELMxxSetSRI_Dz);
+      sriSet2D("watsat",           ELMxxSetSRI_Watsat);
+      sriSet2D("hksat",            ELMxxSetSRI_Hksat);
+      sriSet2D_soil("h2osoi_liq",  ELMxxSetSRI_H2osoiLiq);
+      sriSet2D_soil("h2osoi_ice",  ELMxxSetSRI_H2osoiIce);
       sriSet1D("wtfact",          ELMxxSetSRI_Wtfact);
       sriSet1D("zwt",             ELMxxSetSRI_Zwt);
       sriSet1D("zwt_perched",     ELMxxSetSRI_ZwtPerched);
@@ -2991,11 +3024,13 @@ int main(int argc, char **argv) {
       sriSet1D("fover", ELMxxSetSRI_Fover);
 
       // Filters (1-based → 0-based)
+      std::vector<int> hydroFilt;
       {
         auto it = srinp.find("filter_hydrologyc");
         if (it != srinp.end()) {
           srbi1d = it->second->int1d;
           for (auto &x : srbi1d) x -= 1;
+          hydroFilt = srbi1d;
           ELMxxCall(ELMxxSetSRI_FilterHydrologyc(elm, srbi1d.data(), sriNFH, &ierr), &ierr);
         }
       }
@@ -3013,12 +3048,24 @@ int main(int argc, char **argv) {
       // ── Compare at filtered hydrology columns ──────────────────────
       bool timestepOK = true;
       std::string failDetails;
+      std::set<int> filtSet(hydroFilt.begin(), hydroFilt.end());
+
+      // Read per-column nlevbed for limiting 2D comparisons
+      std::vector<int> nlevbedVec(sriNC, NLEVGRND);
+      {
+        auto it = srinp.find("nlevbed");
+        if (it != srinp.end()) {
+          for (int i = 0; i < std::min(sriNC, it->second->dim1); ++i)
+            nlevbedVec[i] = it->second->int1d[i];
+        }
+      }
 
       auto sriCmp1D = [&](const char *v, auto getFn) {
         auto it = srout.find(v); if (it == srout.end()) return;
         std::vector<double> computed(sriNC);
         ELMxxCall(getFn(elm, computed.data(), sriNC, &ierr), &ierr);
-        for (int i = 0; i < sriNC; ++i) {
+        for (int i : hydroFilt) {
+          if (i < 0 || i >= sriNC) continue;
           double exp = it->second->real1d[i];
           if (std::fabs(exp) >= SPVAL_THRESHOLD) continue;
           if (std::fabs(exp) < 1e-10 && std::fabs(computed[i]) < 1e-10) continue;
@@ -3040,18 +3087,24 @@ int main(int argc, char **argv) {
         int sz[2] = {sriNC, d2};
         std::vector<double> computed(sriNC * d2);
         ELMxxCall(getFn(elm, computed.data(), sz, &ierr), &ierr);
-        for (int i = 0; i < sriNC * d2; ++i) {
-          double exp = it->second->real2d[i];
-          if (std::fabs(exp) >= SPVAL_THRESHOLD) continue;
-          if (std::fabs(exp) < 1e-10 && std::fabs(computed[i]) < 1e-10) continue;
-          if (!relClose(computed[i], exp, surfrunRtol)) {
-            timestepOK = false;
-            if (failDetails.size() < 800) {
-              std::ostringstream oss;
-              oss << std::scientific << std::setprecision(17);
-              oss << "  " << v << "[" << i << "]: c=" << computed[i]
-                  << " e=" << exp << "\n";
-              failDetails += oss.str();
+        // Column-major: element (row i, col j) at index j*sriNC + i
+        for (int i : hydroFilt) {
+          if (i < 0 || i >= sriNC) continue;
+          int maxLev = std::min(d2, nlevbedVec[i]);
+          for (int j = 0; j < maxLev; ++j) {
+            int idx = j * sriNC + i;
+            double exp = it->second->real2d[idx];
+            if (std::fabs(exp) >= SPVAL_THRESHOLD) continue;
+            if (std::fabs(exp) < 1e-10 && std::fabs(computed[idx]) < 1e-10) continue;
+            if (!relClose(computed[idx], exp, surfrunRtol)) {
+              timestepOK = false;
+              if (failDetails.size() < 800) {
+                std::ostringstream oss;
+                oss << std::scientific << std::setprecision(17);
+                oss << "  " << v << "[" << i << "," << j << "]: c=" << computed[idx]
+                    << " e=" << exp << "\n";
+                failDetails += oss.str();
+              }
             }
           }
         }
@@ -3107,12 +3160,15 @@ int main(int argc, char **argv) {
   {
     auto rwi0 = reader.getInputs(allTimesteps[0], "rootwu");
     if (!rwi0.empty()) {
-      auto it = rwi0.find("nlevbed");
+      // Use qflx_tran_veg_col for column count (nlevbed is not in rootwu_in)
+      auto it = rwi0.find("qflx_tran_veg_col");
       if (it != rwi0.end()) rwuNC = it->second->dim1;
       auto it2 = rwi0.find("qflx_tran_veg_patch");
       if (it2 != rwi0.end()) rwuNP = it2->second->dim1;
-      auto it3 = rwi0.find("filter_hydrologyc");
-      if (it3 != rwi0.end()) rwuNFC = it3->second->dim1;
+      // filter_hydrologyc is not in rootwu_in; use surfrun_in if available
+      auto sri0 = reader.getInputs(allTimesteps[0], "surfrun");
+      auto it3 = sri0.find("filter_hydrologyc");
+      if (it3 != sri0.end()) rwuNFC = it3->second->dim1;
     }
   }
 
@@ -3146,7 +3202,13 @@ int main(int argc, char **argv) {
         ELMxxCall(fn(elm, it->second->real2d.data(), sz, &ierr), &ierr);
       };
 
-      rwSet1DI("nlevbed",  ELMxxSetRWU_Nlevbed);
+      // nlevbed is in surfrun_in, not rootwu_in; read from surfrun
+      {
+        auto sri = reader.getInputs(ts, "surfrun");
+        auto itNB = sri.find("nlevbed");
+        if (itNB != sri.end())
+          ELMxxCall(ELMxxSetRWU_Nlevbed(elm, itNB->second->int1d.data(), itNB->second->dim1, &ierr), &ierr);
+      }
       rwSet1DI("npfts",    ELMxxSetRWU_Npfts);
       rwSet1DI_0b("pfti",  ELMxxSetRWU_Pfti);
       rwSet2D("rootr_patch",             ELMxxSetRWU_RootrPatch);
@@ -3163,8 +3225,10 @@ int main(int argc, char **argv) {
       }
       rwSet1D("qflx_tran_veg_col", ELMxxSetRWU_QflxTranVegCol);
       {
-        auto it = rwi.find("filter_hydrologyc");
-        if (it != rwi.end()) {
+        // filter_hydrologyc is in surfrun_in, not rootwu_in
+        auto sri = reader.getInputs(ts, "surfrun");
+        auto it = sri.find("filter_hydrologyc");
+        if (it != sri.end()) {
           rbi = it->second->int1d;
           for (auto &x : rbi) x -= 1;
           ELMxxCall(ELMxxSetRWU_FilterHydrologyc(elm, rbi.data(), rwuNFC, &ierr), &ierr);
