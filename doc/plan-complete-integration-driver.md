@@ -54,10 +54,10 @@ Runs each kernel independently (read all inputs → compute → compare all outp
 | 11b | RootWaterUpdate | 0/0 | rtol=1e-7 | **PASS** ² |
 | 12 | HydrologyDrainage | 240/240 | rtol=1e-7 | **PASS** |
 
-¹ UrbanFlux: 3 timesteps exceed tolerance due to a known kernel limitation —
-  the C++ `UrbanSurfaceFluxes` kernel omits atmospheric gustiness (`ugust`)
-  from the wind speed computation. Standalone validation test confirms same
-  discrepancy. See TODO in `UrbanSurfaceFluxes.cpp`.
+¹ UrbanFlux: 3 timesteps exceed tolerance due to an unknown root cause.
+  Most timesteps (>90 %) match to 1e-10; a handful of daytime convective
+  hours show up to ~25 % relative error on moisture fluxes.  Treated as
+  informational until the discrepancy is diagnosed.
 
 ² SurfRunInfil/RootWaterUpdate: 0 timesteps tested because the Brazil
   diagnostic binary has no active filter columns for these phases.
@@ -368,13 +368,14 @@ declaration table plus a generic compare loop.
 in `driver/driver.cpp` and/or `test_integration.cpp`.  Move them to a shared
 header (`include/TestUtils.h` or similar) so all test code uses one copy.
 
-### R7 — Fix `ugust` in `UrbanSurfaceFluxes` kernel  *(MEDIUM — physics fix)*
+### R7 — Diagnose UrbanFlux residual error  *(MEDIUM — investigation)*
 
-The C++ kernel computes `ur = max(1, sqrt(u² + v²))` but the Fortran reference
-uses `ur = max(1, sqrt(u² + v² + ugust²))`.  This is not a refactoring per se,
-but the driver's 30% tolerance and informational-only reporting exist solely
-because of this omission.  Fixing it in `UrbanSurfaceFluxes.cpp` would allow
-tightening UrbanFlux to the same tight tolerance as other phases.
+The per-kernel driver shows ~3 timesteps exceeding a 30 % relative tolerance
+on urban moisture fluxes during convective daytime hours.  `ugust` was
+initially suspected but is not enabled in the Fortran case that produced the
+diagnostic binary, so both C++ and Fortran should compute identical wind
+speeds.  The actual root cause is unknown.  Diagnosing and fixing it would
+allow tightening UrbanFlux to the same tight tolerance as other phases.
 
 ### Recommended execution order
 
@@ -384,4 +385,4 @@ tightening UrbanFlux to the same tight tolerance as other phases.
 4. **R1** (PhaseRunner) — biggest line-count reduction
 5. **R4** (macros) — mechanical cleanup
 6. **R5** (table-driven tests) — extensive but straightforward
-7. **R7** (ugust fix) — requires kernel review and revalidation
+7. **R7** (UrbanFlux error) — requires investigation and revalidation

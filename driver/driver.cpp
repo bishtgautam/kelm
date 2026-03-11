@@ -2072,16 +2072,13 @@ int main(int argc, char **argv) {
   // ════════════════════════════════════════════════════════════════════
 
   static constexpr double PONDMX_URBAN = 0.0002;
-  // UrbanFlux uses an iterative canyon air T/q solver.  The C++ kernel
-  // currently omits atmospheric gustiness (ugust) from the wind speed
-  // calculation: Fortran uses ur = max(1, sqrt(u² + v² + ugust²)) while
-  // C++ uses ur = max(1, sqrt(u² + v²)).  During convective daytime hours
-  // (ts ~23-40) ugust is significant, producing up to ~25 % relative error
-  // on moisture fluxes (qflx_evap_soi, cgrndl) for roof/pervious-road
-  // surfaces.  Most timesteps (>90 %) still match to 1e-10 (identical to
-  // the standalone validation test at ts=10,50,100,200).
-  // TODO: add ugust to urbanxx kernel (UrbanSurfaceFluxes.cpp).
-  const double urbanflxRtol = 0.30;   // pass/fail gate (accommodates ugust omission)
+  // UrbanFlux uses an iterative canyon air T/q solver.  A handful of
+  // convective daytime timesteps (~3 of 231) show up to ~25 % relative
+  // error on moisture fluxes (qflx_evap_soi, cgrndl) for roof/pervious-
+  // road surfaces.  Most timesteps (>90 %) match to 1e-10.  The root
+  // cause is unknown (ugust is not enabled in the Fortran reference case).
+  // TODO: diagnose the residual UrbanFlux error.
+  const double urbanflxRtol = 0.30;   // pass/fail gate (unknown root cause)
   const double urbanflxAtol = 1e-5;   // floor for near-zero moisture fluxes
   int urbanflxPass = 0, urbanflxFail = 0;
   int urbanflxFirstFail = -1;
@@ -2296,7 +2293,7 @@ int main(int argc, char **argv) {
   if (mpi_rank == 0) {
     int urbanflxTotal = urbanflxPass + urbanflxFail;
     std::cout << "\n════════════════════════════════════════════" << std::endl;
-    std::cout << "  Urban Fluxes  [KNOWN ISSUE: kernel omits ugust]" << std::endl;
+    std::cout << "  Urban Fluxes  [KNOWN ISSUE: root cause under investigation]" << std::endl;
     std::cout << "  Timesteps tested: " << urbanflxTotal << std::endl;
     std::cout << "  Match (rtol " << urbanflxRtol << "): " << urbanflxPass
               << "  Exceed: " << urbanflxFail << std::endl;
@@ -2305,9 +2302,9 @@ int main(int argc, char **argv) {
     if (urbanflxFail > 0)
       std::cout << "  First exceedance at timestep: " << urbanflxFirstFail << std::endl;
     std::cout << "════════════════════════════════════════════" << std::endl;
-    // Urban flux mismatch due to missing ugust in kernel; treat as informational
+    // Urban flux mismatch root cause unknown; treat as informational
     std::cout << "\n** INFO: Urban flux " << urbanflxPass << "/" << urbanflxTotal
-              << " within tolerance; see TODO in urbanxx UrbanSurfaceFluxes.cpp **\n"
+              << " within tolerance; root cause under investigation **\n"
               << std::endl;
   }
 
@@ -3457,7 +3454,7 @@ int main(int argc, char **argv) {
   MPI_Finalize();
   return (numFail == 0 && urbanFail == 0 && canhydFail == 0 &&
           sunshadeFail == 0 && cantempFail == 0 && bgfluxFail == 0 &&
-          canflxFail == 0 && /* urbanflxFail excluded: known ugust issue */
+          canflxFail == 0 && /* urbanflxFail excluded: root cause unknown */
           soiltempFail == 0 &&
           soilflxFail == 0 && surfrunFail == 0 && rootwuFail == 0 &&
           hdFail == 0) ? 0 : 1;
