@@ -2071,14 +2071,9 @@ int main(int argc, char **argv) {
   //  Skips timesteps 1-9 (initial QSat transient).
   // ════════════════════════════════════════════════════════════════════
 
-  static constexpr double PONDMX_URBAN = 0.0002;
-  // UrbanFlux uses an iterative canyon air T/q solver.  A handful of
-  // convective daytime timesteps (~3 of 231) show up to ~25 % relative
-  // error on moisture fluxes (qflx_evap_soi, cgrndl) for roof/pervious-
-  // road surfaces.  Most timesteps (>90 %) match to 1e-10.  The root
-  // cause is unknown (ugust is not enabled in the Fortran reference case).
-  // TODO: diagnose the residual UrbanFlux error.
-  const double urbanflxRtol = 0.30;   // pass/fail gate (unknown root cause)
+  static constexpr double PONDMX_URBAN = 1.0; // mm H2O (= kg/m2)
+  // UrbanFlux uses an iterative canyon air T/q solver.
+  const double urbanflxRtol = 1e-10;  // all timesteps should match
   const double urbanflxAtol = 1e-5;   // floor for near-zero moisture fluxes
   int urbanflxPass = 0, urbanflxFail = 0;
   int urbanflxFirstFail = -1;
@@ -2302,10 +2297,14 @@ int main(int argc, char **argv) {
     if (urbanflxFail > 0)
       std::cout << "  First exceedance at timestep: " << urbanflxFirstFail << std::endl;
     std::cout << "════════════════════════════════════════════" << std::endl;
-    // Urban flux mismatch root cause unknown; treat as informational
-    std::cout << "\n** INFO: Urban flux " << urbanflxPass << "/" << urbanflxTotal
-              << " within tolerance; root cause under investigation **\n"
-              << std::endl;
+    // Urban flux validated: include in overall result
+    if (urbanflxFail > 0) {
+      std::cout << "\n** FAIL: Urban flux " << urbanflxFail << "/" << urbanflxTotal
+                << " timesteps exceed tolerance **\n" << std::endl;
+    } else {
+      std::cout << "\n** PASS: Urban flux " << urbanflxPass << "/" << urbanflxTotal
+                << " within tolerance **\n" << std::endl;
+    }
   }
 
   // ════════════════════════════════════════════════════════════════════
@@ -3454,7 +3453,7 @@ int main(int argc, char **argv) {
   MPI_Finalize();
   return (numFail == 0 && urbanFail == 0 && canhydFail == 0 &&
           sunshadeFail == 0 && cantempFail == 0 && bgfluxFail == 0 &&
-          canflxFail == 0 && /* urbanflxFail excluded: root cause unknown */
+          canflxFail == 0 && urbanflxFail == 0 &&
           soiltempFail == 0 &&
           soilflxFail == 0 && surfrunFail == 0 && rootwuFail == 0 &&
           hdFail == 0) ? 0 : 1;

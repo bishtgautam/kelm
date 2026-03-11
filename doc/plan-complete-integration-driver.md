@@ -47,19 +47,14 @@ Runs each kernel independently (read all inputs → compute → compare all outp
 | 5 | CanopyTemperature | 240/240 | rtol=1e-12 | **PASS** |
 | 6 | BareGroundFluxes | 240/240 | rtol=1e-12 | **PASS** |
 | 7 | CanopyFluxes | 240/240 | rtol=1e-8, atol=1e-8 | **PASS** |
-| 8 | UrbanFluxes | 228/231 | rtol=0.3, atol=1e-5 | **INFO** ¹ |
+| 8 | UrbanFluxes | 231/231 | rtol=1e-10, atol=1e-5 | **PASS** |
 | 9 | SoilTemperature | 240/240 | rtol=1e-7 | **PASS** |
 | 10 | SoilFluxes | 240/240 | rtol=1e-7 | **PASS** |
-| 11a | SurfRunInfil | 0/0 | rtol=1e-7 | **PASS** ² |
-| 11b | RootWaterUpdate | 0/0 | rtol=1e-7 | **PASS** ² |
+| 11a | SurfRunInfil | 0/0 | rtol=1e-7 | **PASS** ¹ |
+| 11b | RootWaterUpdate | 0/0 | rtol=1e-7 | **PASS** ¹ |
 | 12 | HydrologyDrainage | 240/240 | rtol=1e-7 | **PASS** |
 
-¹ UrbanFlux: 3 timesteps exceed tolerance due to an unknown root cause.
-  Most timesteps (>90 %) match to 1e-10; a handful of daytime convective
-  hours show up to ~25 % relative error on moisture fluxes.  Treated as
-  informational until the discrepancy is diagnosed.
-
-² SurfRunInfil/RootWaterUpdate: 0 timesteps tested because the Brazil
+¹ SurfRunInfil/RootWaterUpdate: 0 timesteps tested because the Brazil
   diagnostic binary has no active filter columns for these phases.
 
 **Key implementation details:**
@@ -368,14 +363,16 @@ declaration table plus a generic compare loop.
 in `driver/driver.cpp` and/or `test_integration.cpp`.  Move them to a shared
 header (`include/TestUtils.h` or similar) so all test code uses one copy.
 
-### R7 — Diagnose UrbanFlux residual error  *(MEDIUM — investigation)*
+### R7 — *(RESOLVED)* UrbanFlux error diagnosed and fixed
 
-The per-kernel driver shows ~3 timesteps exceeding a 30 % relative tolerance
-on urban moisture fluxes during convective daytime hours.  `ugust` was
-initially suspected but is not enabled in the Fortran case that produced the
-diagnostic binary, so both C++ and Fortran should compute identical wind
-speeds.  The actual root cause is unknown.  Diagnosing and fixing it would
-allow tightening UrbanFlux to the same tight tolerance as other phases.
+Two bugs were found in the C++ port:
+1. `FrictionVelocity` used `forc_hgt_u` (wind height) for temperature/humidity
+   profiles (`temp1`/`temp2`) instead of `forc_hgt_t` (temperature height).
+2. `PONDMX_URBAN` was set to `0.0002` instead of `1.0` (kg/m²), causing
+   wet-fraction saturation errors on roof/impervious road surfaces.
+
+Both bugs were in the C++ translation from ELMpy.
+All 231 timesteps now match Fortran at rtol=1e-10.
 
 ### Recommended execution order
 
@@ -385,4 +382,4 @@ allow tightening UrbanFlux to the same tight tolerance as other phases.
 4. **R1** (PhaseRunner) — biggest line-count reduction
 5. **R4** (macros) — mechanical cleanup
 6. **R5** (table-driven tests) — extensive but straightforward
-7. **R7** (UrbanFlux error) — requires investigation and revalidation
+7. **R7** *(resolved)* — UrbanFlux bugs fixed, no further action needed

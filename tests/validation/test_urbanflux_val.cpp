@@ -36,7 +36,7 @@ namespace {
 /// Matches ELMpy urban_fluxes.py lines 350-353.
 double compute_urban_fwet(double snow_depth, double h2osoi_liq1,
                           double h2osoi_ice1) {
-  constexpr double PONDMX_URBAN = 0.0002; // m
+  constexpr double PONDMX_URBAN = 1.0; // mm H2O (= kg/m2)
   const double liq = h2osoi_liq1 + h2osoi_ice1;
   if (snow_depth > 0.0) {
     return std::min(snow_depth / 0.05, 1.0);
@@ -407,6 +407,15 @@ TEST_F(UrbanFluxValidation, Timestep010) { validate_timestep(10); }
 TEST_F(UrbanFluxValidation, Timestep050) { validate_timestep(50); }
 TEST_F(UrbanFluxValidation, Timestep100) { validate_timestep(100); }
 TEST_F(UrbanFluxValidation, Timestep200) { validate_timestep(200); }
+
+// ─── Exhaustive test: all 240 timesteps (skip cold-start 1-9) ───────────
+
+TEST_F(UrbanFluxValidation, AllTimesteps) {
+  for (int ts = 10; ts <= 240; ++ts) {
+    SCOPED_TRACE("timestep " + std::to_string(ts));
+    validate_timestep(ts);
+  }
+}
 
 // ─── Main with Kokkos lifecycle ──────────────────────────────────────────
 
