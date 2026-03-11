@@ -15,22 +15,12 @@
 
 #include "private/Constants.h"
 #include "private/DataTypes.h"
+#include "private/KokkosViewMacros.h"
 
 #include <Kokkos_Core.hpp>
 
 namespace ELMXX {
 
-// ── Kokkos view type aliases for HydrologyDrainage ──────────────────
-// Use MemLayout (from DataTypes.h) for consistency with the rest of the
-// codebase.  Without it the views default to LayoutRight on CPU, which
-// mismatches the LayoutLeft data sent through the C-API.
-
-#define HYDRODRAIN_DECLARE_VIEW(TYPE, DIM, NAME) \
-  Kokkos::View<TYPE DIM, MemLayout, Kokkos::DefaultExecutionSpace> NAME
-
-#define HYDRODRAIN_ALLOCATE_VIEW(TYPE, DIM, NAME, ...) \
-  NAME = Kokkos::View<TYPE DIM, MemLayout, Kokkos::DefaultExecutionSpace>( \
-      Kokkos::view_alloc(Kokkos::WithoutInitializing, #NAME), __VA_ARGS__)
 
 /// Column-level data for the HydrologyDrainage kernel.
 struct HydrologyDrainageData {
@@ -44,94 +34,94 @@ struct HydrologyDrainageData {
   // Column metadata (nc)
   // ══════════════════════════════════════════════════════════════════
 
-  HYDRODRAIN_DECLARE_VIEW(int, *, ctype);           // column type code
-  HYDRODRAIN_DECLARE_VIEW(int, *, lun_itype);       // landunit type (at column level)
-  HYDRODRAIN_DECLARE_VIEW(int, *, lun_urbpoi);      // 0/1: is urban landunit
-  HYDRODRAIN_DECLARE_VIEW(int, *, col_is_soil);     // 0/1: is soil column
-  HYDRODRAIN_DECLARE_VIEW(int, *, col_is_crop);     // 0/1: is crop column
-  HYDRODRAIN_DECLARE_VIEW(int, *, col_active);      // 0/1: is active column
-  HYDRODRAIN_DECLARE_VIEW(int, *, col_topounit);    // column→topounit (0-based)
-  HYDRODRAIN_DECLARE_VIEW(int, *, col_gridcell);    // column→gridcell (0-based)
+  DECLARE_DEVICE_VIEW(1DI4, ctype);           // column type code
+  DECLARE_DEVICE_VIEW(1DI4, lun_itype);       // landunit type (at column level)
+  DECLARE_DEVICE_VIEW(1DI4, lun_urbpoi);      // 0/1: is urban landunit
+  DECLARE_DEVICE_VIEW(1DI4, col_is_soil);     // 0/1: is soil column
+  DECLARE_DEVICE_VIEW(1DI4, col_is_crop);     // 0/1: is crop column
+  DECLARE_DEVICE_VIEW(1DI4, col_active);      // 0/1: is active column
+  DECLARE_DEVICE_VIEW(1DI4, col_topounit);    // column→topounit (0-based)
+  DECLARE_DEVICE_VIEW(1DI4, col_gridcell);    // column→gridcell (0-based)
 
   // ══════════════════════════════════════════════════════════════════
   // Column-level state (nc)
   // ══════════════════════════════════════════════════════════════════
 
-  HYDRODRAIN_DECLARE_VIEW(double, *, h2ocan);               // canopy water [mm]
-  HYDRODRAIN_DECLARE_VIEW(double, *, h2osno);               // snow water [mm]
-  HYDRODRAIN_DECLARE_VIEW(double, *, h2osfc);               // surface water [mm]
-  HYDRODRAIN_DECLARE_VIEW(double, *, wa);                   // aquifer water [mm]
-  HYDRODRAIN_DECLARE_VIEW(double, *, begwb);                // beginning water balance [mm]
-  HYDRODRAIN_DECLARE_VIEW(double, *, total_plant_stored_h2o); // plant water [mm]
-  HYDRODRAIN_DECLARE_VIEW(double, *, h2osoi_liq_depth_intg_in); // initial depth-intg liq [kg/m²]
-  HYDRODRAIN_DECLARE_VIEW(double, *, h2osoi_ice_depth_intg_in); // initial depth-intg ice [kg/m²]
+  DECLARE_DEVICE_VIEW(1DR8, h2ocan);               // canopy water [mm]
+  DECLARE_DEVICE_VIEW(1DR8, h2osno);               // snow water [mm]
+  DECLARE_DEVICE_VIEW(1DR8, h2osfc);               // surface water [mm]
+  DECLARE_DEVICE_VIEW(1DR8, wa);                   // aquifer water [mm]
+  DECLARE_DEVICE_VIEW(1DR8, begwb);                // beginning water balance [mm]
+  DECLARE_DEVICE_VIEW(1DR8, total_plant_stored_h2o); // plant water [mm]
+  DECLARE_DEVICE_VIEW(1DR8, h2osoi_liq_depth_intg_in); // initial depth-intg liq [kg/m²]
+  DECLARE_DEVICE_VIEW(1DR8, h2osoi_ice_depth_intg_in); // initial depth-intg ice [kg/m²]
 
   // ══════════════════════════════════════════════════════════════════
   // Column-level 2D soil arrays (nc, NLEVGRND)
   // ══════════════════════════════════════════════════════════════════
 
-  HYDRODRAIN_DECLARE_VIEW(double, **, dz);          // layer thickness [m]
-  HYDRODRAIN_DECLARE_VIEW(double, **, h2osoi_liq);  // liquid water [kg/m²]
-  HYDRODRAIN_DECLARE_VIEW(double, **, h2osoi_ice);  // ice [kg/m²]
+  DECLARE_DEVICE_VIEW(2DR8, dz);          // layer thickness [m]
+  DECLARE_DEVICE_VIEW(2DR8, h2osoi_liq);  // liquid water [kg/m²]
+  DECLARE_DEVICE_VIEW(2DR8, h2osoi_ice);  // ice [kg/m²]
 
   // ══════════════════════════════════════════════════════════════════
   // Flux inputs from Drainage (nc)
   // ══════════════════════════════════════════════════════════════════
 
-  HYDRODRAIN_DECLARE_VIEW(double, *, qflx_drain_in);
-  HYDRODRAIN_DECLARE_VIEW(double, *, qflx_drain_perched_in);
-  HYDRODRAIN_DECLARE_VIEW(double, *, qflx_surf_in);
-  HYDRODRAIN_DECLARE_VIEW(double, *, qflx_h2osfc_surf_in);
-  HYDRODRAIN_DECLARE_VIEW(double, *, qflx_infl_in);
-  HYDRODRAIN_DECLARE_VIEW(double, *, qflx_rsub_sat_in);
-  HYDRODRAIN_DECLARE_VIEW(double, *, qflx_lnd2ocn_in);
-  HYDRODRAIN_DECLARE_VIEW(double, *, qflx_qrgwl_in);
-  HYDRODRAIN_DECLARE_VIEW(double, *, qflx_evap_tot);
-  HYDRODRAIN_DECLARE_VIEW(double, *, qflx_snwcp_ice_in);
-  HYDRODRAIN_DECLARE_VIEW(double, *, qflx_irrig);
-  HYDRODRAIN_DECLARE_VIEW(double, *, f_surf_col);
+  DECLARE_DEVICE_VIEW(1DR8, qflx_drain_in);
+  DECLARE_DEVICE_VIEW(1DR8, qflx_drain_perched_in);
+  DECLARE_DEVICE_VIEW(1DR8, qflx_surf_in);
+  DECLARE_DEVICE_VIEW(1DR8, qflx_h2osfc_surf_in);
+  DECLARE_DEVICE_VIEW(1DR8, qflx_infl_in);
+  DECLARE_DEVICE_VIEW(1DR8, qflx_rsub_sat_in);
+  DECLARE_DEVICE_VIEW(1DR8, qflx_lnd2ocn_in);
+  DECLARE_DEVICE_VIEW(1DR8, qflx_qrgwl_in);
+  DECLARE_DEVICE_VIEW(1DR8, qflx_evap_tot);
+  DECLARE_DEVICE_VIEW(1DR8, qflx_snwcp_ice_in);
+  DECLARE_DEVICE_VIEW(1DR8, qflx_irrig);
+  DECLARE_DEVICE_VIEW(1DR8, f_surf_col);
 
   // ══════════════════════════════════════════════════════════════════
   // Topounit forcing
   // ══════════════════════════════════════════════════════════════════
 
-  HYDRODRAIN_DECLARE_VIEW(double, *, forc_rain);   // [nt] rain [kg/m²/s]
-  HYDRODRAIN_DECLARE_VIEW(double, *, forc_snow);   // [nt] snow [kg/m²/s]
+  DECLARE_DEVICE_VIEW(1DR8, forc_rain);   // [nt] rain [kg/m²/s]
+  DECLARE_DEVICE_VIEW(1DR8, forc_snow);   // [nt] snow [kg/m²/s]
 
   // ══════════════════════════════════════════════════════════════════
   // Gridcell level
   // ══════════════════════════════════════════════════════════════════
 
-  HYDRODRAIN_DECLARE_VIEW(double, *, qflx_floodg); // [ng] flood flux [mm/s]
+  DECLARE_DEVICE_VIEW(1DR8, qflx_floodg); // [ng] flood flux [mm/s]
 
   // ══════════════════════════════════════════════════════════════════
   // Filter (variable length)
   // ══════════════════════════════════════════════════════════════════
 
-  HYDRODRAIN_DECLARE_VIEW(int, *, filter_nolakec);  // [nfc] 0-based column filter
+  DECLARE_DEVICE_VIEW(1DI4, filter_nolakec);  // [nfc] 0-based column filter
 
   // ══════════════════════════════════════════════════════════════════
   // Outputs (nc)
   // ══════════════════════════════════════════════════════════════════
 
-  HYDRODRAIN_DECLARE_VIEW(double, **, h2osoi_vol);          // [nc, NLEVGRND] vol. water
-  HYDRODRAIN_DECLARE_VIEW(double, *, endwb);                // end water balance [mm]
-  HYDRODRAIN_DECLARE_VIEW(double, *, h2osoi_liq_depth_intg); // depth-intg liq [kg/m²]
-  HYDRODRAIN_DECLARE_VIEW(double, *, h2osoi_ice_depth_intg); // depth-intg ice [kg/m²]
-  HYDRODRAIN_DECLARE_VIEW(double, *, qflx_drain);
-  HYDRODRAIN_DECLARE_VIEW(double, *, qflx_drain_perched);
-  HYDRODRAIN_DECLARE_VIEW(double, *, qflx_surf);
-  HYDRODRAIN_DECLARE_VIEW(double, *, qflx_h2osfc_surf);
-  HYDRODRAIN_DECLARE_VIEW(double, *, qflx_infl);
-  HYDRODRAIN_DECLARE_VIEW(double, *, qflx_rsub_sat);
-  HYDRODRAIN_DECLARE_VIEW(double, *, qflx_lnd2ocn);
-  HYDRODRAIN_DECLARE_VIEW(double, *, qflx_qrgwl);
-  HYDRODRAIN_DECLARE_VIEW(double, *, qflx_runoff);
-  HYDRODRAIN_DECLARE_VIEW(double, *, qflx_runoff_u);
-  HYDRODRAIN_DECLARE_VIEW(double, *, qflx_runoff_r);
-  HYDRODRAIN_DECLARE_VIEW(double, *, qflx_snwcp_ice);
-  HYDRODRAIN_DECLARE_VIEW(double, *, qflx_glcice_frz);
-  HYDRODRAIN_DECLARE_VIEW(double, *, qflx_irr_demand);
+  DECLARE_DEVICE_VIEW(2DR8, h2osoi_vol);          // [nc, NLEVGRND] vol. water
+  DECLARE_DEVICE_VIEW(1DR8, endwb);                // end water balance [mm]
+  DECLARE_DEVICE_VIEW(1DR8, h2osoi_liq_depth_intg); // depth-intg liq [kg/m²]
+  DECLARE_DEVICE_VIEW(1DR8, h2osoi_ice_depth_intg); // depth-intg ice [kg/m²]
+  DECLARE_DEVICE_VIEW(1DR8, qflx_drain);
+  DECLARE_DEVICE_VIEW(1DR8, qflx_drain_perched);
+  DECLARE_DEVICE_VIEW(1DR8, qflx_surf);
+  DECLARE_DEVICE_VIEW(1DR8, qflx_h2osfc_surf);
+  DECLARE_DEVICE_VIEW(1DR8, qflx_infl);
+  DECLARE_DEVICE_VIEW(1DR8, qflx_rsub_sat);
+  DECLARE_DEVICE_VIEW(1DR8, qflx_lnd2ocn);
+  DECLARE_DEVICE_VIEW(1DR8, qflx_qrgwl);
+  DECLARE_DEVICE_VIEW(1DR8, qflx_runoff);
+  DECLARE_DEVICE_VIEW(1DR8, qflx_runoff_u);
+  DECLARE_DEVICE_VIEW(1DR8, qflx_runoff_r);
+  DECLARE_DEVICE_VIEW(1DR8, qflx_snwcp_ice);
+  DECLARE_DEVICE_VIEW(1DR8, qflx_glcice_frz);
+  DECLARE_DEVICE_VIEW(1DR8, qflx_irr_demand);
 
   // ══════════════════════════════════════════════════════════════════
   // Constructor: allocate all views
@@ -146,78 +136,76 @@ struct HydrologyDrainageData {
         numFilterC(nfc), dtime(dt) {
 
     // ── Column metadata ──
-    HYDRODRAIN_ALLOCATE_VIEW(int, *, ctype, nc);
-    HYDRODRAIN_ALLOCATE_VIEW(int, *, lun_itype, nc);
-    HYDRODRAIN_ALLOCATE_VIEW(int, *, lun_urbpoi, nc);
-    HYDRODRAIN_ALLOCATE_VIEW(int, *, col_is_soil, nc);
-    HYDRODRAIN_ALLOCATE_VIEW(int, *, col_is_crop, nc);
-    HYDRODRAIN_ALLOCATE_VIEW(int, *, col_active, nc);
-    HYDRODRAIN_ALLOCATE_VIEW(int, *, col_topounit, nc);
-    HYDRODRAIN_ALLOCATE_VIEW(int, *, col_gridcell, nc);
+    ALLOCATE_DEVICE_VIEW_UNINIT(ctype, Array1DI4, nc)
+    ALLOCATE_DEVICE_VIEW_UNINIT(lun_itype, Array1DI4, nc)
+    ALLOCATE_DEVICE_VIEW_UNINIT(lun_urbpoi, Array1DI4, nc)
+    ALLOCATE_DEVICE_VIEW_UNINIT(col_is_soil, Array1DI4, nc)
+    ALLOCATE_DEVICE_VIEW_UNINIT(col_is_crop, Array1DI4, nc)
+    ALLOCATE_DEVICE_VIEW_UNINIT(col_active, Array1DI4, nc)
+    ALLOCATE_DEVICE_VIEW_UNINIT(col_topounit, Array1DI4, nc)
+    ALLOCATE_DEVICE_VIEW_UNINIT(col_gridcell, Array1DI4, nc)
 
     // ── Column state ──
-    HYDRODRAIN_ALLOCATE_VIEW(double, *, h2ocan, nc);
-    HYDRODRAIN_ALLOCATE_VIEW(double, *, h2osno, nc);
-    HYDRODRAIN_ALLOCATE_VIEW(double, *, h2osfc, nc);
-    HYDRODRAIN_ALLOCATE_VIEW(double, *, wa, nc);
-    HYDRODRAIN_ALLOCATE_VIEW(double, *, begwb, nc);
-    HYDRODRAIN_ALLOCATE_VIEW(double, *, total_plant_stored_h2o, nc);
-    HYDRODRAIN_ALLOCATE_VIEW(double, *, h2osoi_liq_depth_intg_in, nc);
-    HYDRODRAIN_ALLOCATE_VIEW(double, *, h2osoi_ice_depth_intg_in, nc);
+    ALLOCATE_DEVICE_VIEW_UNINIT(h2ocan, Array1DR8, nc)
+    ALLOCATE_DEVICE_VIEW_UNINIT(h2osno, Array1DR8, nc)
+    ALLOCATE_DEVICE_VIEW_UNINIT(h2osfc, Array1DR8, nc)
+    ALLOCATE_DEVICE_VIEW_UNINIT(wa, Array1DR8, nc)
+    ALLOCATE_DEVICE_VIEW_UNINIT(begwb, Array1DR8, nc)
+    ALLOCATE_DEVICE_VIEW_UNINIT(total_plant_stored_h2o, Array1DR8, nc)
+    ALLOCATE_DEVICE_VIEW_UNINIT(h2osoi_liq_depth_intg_in, Array1DR8, nc)
+    ALLOCATE_DEVICE_VIEW_UNINIT(h2osoi_ice_depth_intg_in, Array1DR8, nc)
 
     // ── 2D soil arrays ──
-    HYDRODRAIN_ALLOCATE_VIEW(double, **, dz, nc, NLEVGRND);
-    HYDRODRAIN_ALLOCATE_VIEW(double, **, h2osoi_liq, nc, NLEVGRND);
-    HYDRODRAIN_ALLOCATE_VIEW(double, **, h2osoi_ice, nc, NLEVGRND);
+    ALLOCATE_DEVICE_VIEW_UNINIT(dz, Array2DR8, nc, NLEVGRND)
+    ALLOCATE_DEVICE_VIEW_UNINIT(h2osoi_liq, Array2DR8, nc, NLEVGRND)
+    ALLOCATE_DEVICE_VIEW_UNINIT(h2osoi_ice, Array2DR8, nc, NLEVGRND)
 
     // ── Flux inputs ──
-    HYDRODRAIN_ALLOCATE_VIEW(double, *, qflx_drain_in, nc);
-    HYDRODRAIN_ALLOCATE_VIEW(double, *, qflx_drain_perched_in, nc);
-    HYDRODRAIN_ALLOCATE_VIEW(double, *, qflx_surf_in, nc);
-    HYDRODRAIN_ALLOCATE_VIEW(double, *, qflx_h2osfc_surf_in, nc);
-    HYDRODRAIN_ALLOCATE_VIEW(double, *, qflx_infl_in, nc);
-    HYDRODRAIN_ALLOCATE_VIEW(double, *, qflx_rsub_sat_in, nc);
-    HYDRODRAIN_ALLOCATE_VIEW(double, *, qflx_lnd2ocn_in, nc);
-    HYDRODRAIN_ALLOCATE_VIEW(double, *, qflx_qrgwl_in, nc);
-    HYDRODRAIN_ALLOCATE_VIEW(double, *, qflx_evap_tot, nc);
-    HYDRODRAIN_ALLOCATE_VIEW(double, *, qflx_snwcp_ice_in, nc);
-    HYDRODRAIN_ALLOCATE_VIEW(double, *, qflx_irrig, nc);
-    HYDRODRAIN_ALLOCATE_VIEW(double, *, f_surf_col, nc);
+    ALLOCATE_DEVICE_VIEW_UNINIT(qflx_drain_in, Array1DR8, nc)
+    ALLOCATE_DEVICE_VIEW_UNINIT(qflx_drain_perched_in, Array1DR8, nc)
+    ALLOCATE_DEVICE_VIEW_UNINIT(qflx_surf_in, Array1DR8, nc)
+    ALLOCATE_DEVICE_VIEW_UNINIT(qflx_h2osfc_surf_in, Array1DR8, nc)
+    ALLOCATE_DEVICE_VIEW_UNINIT(qflx_infl_in, Array1DR8, nc)
+    ALLOCATE_DEVICE_VIEW_UNINIT(qflx_rsub_sat_in, Array1DR8, nc)
+    ALLOCATE_DEVICE_VIEW_UNINIT(qflx_lnd2ocn_in, Array1DR8, nc)
+    ALLOCATE_DEVICE_VIEW_UNINIT(qflx_qrgwl_in, Array1DR8, nc)
+    ALLOCATE_DEVICE_VIEW_UNINIT(qflx_evap_tot, Array1DR8, nc)
+    ALLOCATE_DEVICE_VIEW_UNINIT(qflx_snwcp_ice_in, Array1DR8, nc)
+    ALLOCATE_DEVICE_VIEW_UNINIT(qflx_irrig, Array1DR8, nc)
+    ALLOCATE_DEVICE_VIEW_UNINIT(f_surf_col, Array1DR8, nc)
 
     // ── Topounit forcing ──
-    HYDRODRAIN_ALLOCATE_VIEW(double, *, forc_rain, nt);
-    HYDRODRAIN_ALLOCATE_VIEW(double, *, forc_snow, nt);
+    ALLOCATE_DEVICE_VIEW_UNINIT(forc_rain, Array1DR8, nt)
+    ALLOCATE_DEVICE_VIEW_UNINIT(forc_snow, Array1DR8, nt)
 
     // ── Gridcell ──
-    HYDRODRAIN_ALLOCATE_VIEW(double, *, qflx_floodg, ng);
+    ALLOCATE_DEVICE_VIEW_UNINIT(qflx_floodg, Array1DR8, ng)
 
     // ── Filter ──
-    HYDRODRAIN_ALLOCATE_VIEW(int, *, filter_nolakec, nfc);
+    ALLOCATE_DEVICE_VIEW_UNINIT(filter_nolakec, Array1DI4, nfc)
 
     // ── Outputs ──
-    HYDRODRAIN_ALLOCATE_VIEW(double, **, h2osoi_vol, nc, NLEVGRND);
-    HYDRODRAIN_ALLOCATE_VIEW(double, *, endwb, nc);
-    HYDRODRAIN_ALLOCATE_VIEW(double, *, h2osoi_liq_depth_intg, nc);
-    HYDRODRAIN_ALLOCATE_VIEW(double, *, h2osoi_ice_depth_intg, nc);
-    HYDRODRAIN_ALLOCATE_VIEW(double, *, qflx_drain, nc);
-    HYDRODRAIN_ALLOCATE_VIEW(double, *, qflx_drain_perched, nc);
-    HYDRODRAIN_ALLOCATE_VIEW(double, *, qflx_surf, nc);
-    HYDRODRAIN_ALLOCATE_VIEW(double, *, qflx_h2osfc_surf, nc);
-    HYDRODRAIN_ALLOCATE_VIEW(double, *, qflx_infl, nc);
-    HYDRODRAIN_ALLOCATE_VIEW(double, *, qflx_rsub_sat, nc);
-    HYDRODRAIN_ALLOCATE_VIEW(double, *, qflx_lnd2ocn, nc);
-    HYDRODRAIN_ALLOCATE_VIEW(double, *, qflx_qrgwl, nc);
-    HYDRODRAIN_ALLOCATE_VIEW(double, *, qflx_runoff, nc);
-    HYDRODRAIN_ALLOCATE_VIEW(double, *, qflx_runoff_u, nc);
-    HYDRODRAIN_ALLOCATE_VIEW(double, *, qflx_runoff_r, nc);
-    HYDRODRAIN_ALLOCATE_VIEW(double, *, qflx_snwcp_ice, nc);
-    HYDRODRAIN_ALLOCATE_VIEW(double, *, qflx_glcice_frz, nc);
-    HYDRODRAIN_ALLOCATE_VIEW(double, *, qflx_irr_demand, nc);
+    ALLOCATE_DEVICE_VIEW_UNINIT(h2osoi_vol, Array2DR8, nc, NLEVGRND)
+    ALLOCATE_DEVICE_VIEW_UNINIT(endwb, Array1DR8, nc)
+    ALLOCATE_DEVICE_VIEW_UNINIT(h2osoi_liq_depth_intg, Array1DR8, nc)
+    ALLOCATE_DEVICE_VIEW_UNINIT(h2osoi_ice_depth_intg, Array1DR8, nc)
+    ALLOCATE_DEVICE_VIEW_UNINIT(qflx_drain, Array1DR8, nc)
+    ALLOCATE_DEVICE_VIEW_UNINIT(qflx_drain_perched, Array1DR8, nc)
+    ALLOCATE_DEVICE_VIEW_UNINIT(qflx_surf, Array1DR8, nc)
+    ALLOCATE_DEVICE_VIEW_UNINIT(qflx_h2osfc_surf, Array1DR8, nc)
+    ALLOCATE_DEVICE_VIEW_UNINIT(qflx_infl, Array1DR8, nc)
+    ALLOCATE_DEVICE_VIEW_UNINIT(qflx_rsub_sat, Array1DR8, nc)
+    ALLOCATE_DEVICE_VIEW_UNINIT(qflx_lnd2ocn, Array1DR8, nc)
+    ALLOCATE_DEVICE_VIEW_UNINIT(qflx_qrgwl, Array1DR8, nc)
+    ALLOCATE_DEVICE_VIEW_UNINIT(qflx_runoff, Array1DR8, nc)
+    ALLOCATE_DEVICE_VIEW_UNINIT(qflx_runoff_u, Array1DR8, nc)
+    ALLOCATE_DEVICE_VIEW_UNINIT(qflx_runoff_r, Array1DR8, nc)
+    ALLOCATE_DEVICE_VIEW_UNINIT(qflx_snwcp_ice, Array1DR8, nc)
+    ALLOCATE_DEVICE_VIEW_UNINIT(qflx_glcice_frz, Array1DR8, nc)
+    ALLOCATE_DEVICE_VIEW_UNINIT(qflx_irr_demand, Array1DR8, nc)
   }
 };
 
-#undef HYDRODRAIN_DECLARE_VIEW
-#undef HYDRODRAIN_ALLOCATE_VIEW
 
 } // namespace ELMXX
 

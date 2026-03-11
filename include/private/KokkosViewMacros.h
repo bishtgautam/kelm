@@ -35,6 +35,15 @@ namespace ELMXX {
 #define ALLOCATE_HOST_VIEW_INT(viewname, type, ...)                            \
   ALLOCATE_VIEW_INT(viewname##H, type, __VA_ARGS__)
 
+// Macro to allocate a single view without initialization (no deep_copy).
+// Useful for performance when the caller will overwrite all values.
+#define ALLOCATE_VIEW_UNINIT(viewname, type, ...)                              \
+  viewname = type(Kokkos::view_alloc(Kokkos::WithoutInitializing,              \
+                                     #viewname), __VA_ARGS__);
+
+#define ALLOCATE_DEVICE_VIEW_UNINIT(viewname, type, ...)                       \
+  ALLOCATE_VIEW_UNINIT(viewname, type, __VA_ARGS__)
+
 // Macro to allocate dual views (host and device)
 #define ALLOCATE_DUAL_VIEWS(viewname, suffix, ...)                             \
   ALLOCATE_VIEW(viewname##H, HostArray##suffix, __VA_ARGS__)                   \

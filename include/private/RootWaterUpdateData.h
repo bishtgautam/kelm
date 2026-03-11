@@ -14,22 +14,11 @@
 
 #include "private/Constants.h"
 #include "private/DataTypes.h"
+#include "private/KokkosViewMacros.h"
 
 #include <Kokkos_Core.hpp>
 
 namespace ELMXX {
-
-// ── Kokkos view type aliases for RootWaterUpdate ────────────────────
-// Use MemLayout (from DataTypes.h) for consistency with the rest of the
-// codebase.  Without it the views default to LayoutRight on CPU, which
-// mismatches the LayoutLeft data sent through the C-API.
-
-#define ROOTWU_DECLARE_VIEW(TYPE, DIM, NAME) \
-  Kokkos::View<TYPE DIM, MemLayout, Kokkos::DefaultExecutionSpace> NAME
-
-#define ROOTWU_ALLOCATE_VIEW(TYPE, DIM, NAME, ...) \
-  NAME = Kokkos::View<TYPE DIM, MemLayout, Kokkos::DefaultExecutionSpace>( \
-      Kokkos::view_alloc(Kokkos::WithoutInitializing, #NAME), __VA_ARGS__)
 
 /// Data for the RootWaterUpdate kernel.
 struct RootWaterUpdateData {
@@ -41,37 +30,37 @@ struct RootWaterUpdateData {
   // Column metadata (nc)
   // ══════════════════════════════════════════════════════════════════
 
-  ROOTWU_DECLARE_VIEW(int, *, nlevbed);   // layers to bedrock
-  ROOTWU_DECLARE_VIEW(int, *, npfts);     // patches per column
-  ROOTWU_DECLARE_VIEW(int, *, pfti);      // first patch index (0-based)
+  DECLARE_DEVICE_VIEW(1DI4, nlevbed);   // layers to bedrock
+  DECLARE_DEVICE_VIEW(1DI4, npfts);     // patches per column
+  DECLARE_DEVICE_VIEW(1DI4, pfti);      // first patch index (0-based)
 
   // ══════════════════════════════════════════════════════════════════
   // Patch-level inputs
   // ══════════════════════════════════════════════════════════════════
 
-  ROOTWU_DECLARE_VIEW(double, **, rootr_patch);         // [np, NLEVGRND] root fraction
-  ROOTWU_DECLARE_VIEW(double, *, qflx_tran_veg_patch);  // [np] transpiration per patch [mm/s]
-  ROOTWU_DECLARE_VIEW(double, *, patch_wtcol);           // [np] patch weight on column
-  ROOTWU_DECLARE_VIEW(int, *, patch_active);             // [np] 0/1
+  DECLARE_DEVICE_VIEW(2DR8, rootr_patch);         // [np, NLEVGRND] root fraction
+  DECLARE_DEVICE_VIEW(1DR8, qflx_tran_veg_patch);  // [np] transpiration per patch [mm/s]
+  DECLARE_DEVICE_VIEW(1DR8, patch_wtcol);           // [np] patch weight on column
+  DECLARE_DEVICE_VIEW(1DI4, patch_active);             // [np] 0/1
 
   // ══════════════════════════════════════════════════════════════════
   // Column-level inputs
   // ══════════════════════════════════════════════════════════════════
 
-  ROOTWU_DECLARE_VIEW(double, *, qflx_tran_veg_col);    // [nc] column transpiration [mm/s]
+  DECLARE_DEVICE_VIEW(1DR8, qflx_tran_veg_col);    // [nc] column transpiration [mm/s]
 
   // ══════════════════════════════════════════════════════════════════
   // Filter
   // ══════════════════════════════════════════════════════════════════
 
-  ROOTWU_DECLARE_VIEW(int, *, filter_hydrologyc);        // [nfc] 0-based
+  DECLARE_DEVICE_VIEW(1DI4, filter_hydrologyc);        // [nfc] 0-based
 
   // ══════════════════════════════════════════════════════════════════
   // Outputs (nc, NLEVGRND)
   // ══════════════════════════════════════════════════════════════════
 
-  ROOTWU_DECLARE_VIEW(double, **, rootr_col);    // [nc, NLEVGRND] column root fraction
-  ROOTWU_DECLARE_VIEW(double, **, qflx_rootsoi); // [nc, NLEVGRND] root water exchange [mm/s]
+  DECLARE_DEVICE_VIEW(2DR8, rootr_col);    // [nc, NLEVGRND] column root fraction
+  DECLARE_DEVICE_VIEW(2DR8, qflx_rootsoi); // [nc, NLEVGRND] root water exchange [mm/s]
 
   // ══════════════════════════════════════════════════════════════════
   // Constructors
@@ -84,30 +73,27 @@ struct RootWaterUpdateData {
       : numCols(nc), numPatches(np), numFilterC(nfc) {
 
     // ── Column metadata ──
-    ROOTWU_ALLOCATE_VIEW(int, *, nlevbed, nc);
-    ROOTWU_ALLOCATE_VIEW(int, *, npfts, nc);
-    ROOTWU_ALLOCATE_VIEW(int, *, pfti, nc);
+    ALLOCATE_DEVICE_VIEW_UNINIT(nlevbed, Array1DI4, nc)
+    ALLOCATE_DEVICE_VIEW_UNINIT(npfts, Array1DI4, nc)
+    ALLOCATE_DEVICE_VIEW_UNINIT(pfti, Array1DI4, nc)
 
     // ── Patch inputs ──
-    ROOTWU_ALLOCATE_VIEW(double, **, rootr_patch, np, NLEVGRND);
-    ROOTWU_ALLOCATE_VIEW(double, *, qflx_tran_veg_patch, np);
-    ROOTWU_ALLOCATE_VIEW(double, *, patch_wtcol, np);
-    ROOTWU_ALLOCATE_VIEW(int, *, patch_active, np);
+    ALLOCATE_DEVICE_VIEW_UNINIT(rootr_patch, Array2DR8, np, NLEVGRND)
+    ALLOCATE_DEVICE_VIEW_UNINIT(qflx_tran_veg_patch, Array1DR8, np)
+    ALLOCATE_DEVICE_VIEW_UNINIT(patch_wtcol, Array1DR8, np)
+    ALLOCATE_DEVICE_VIEW_UNINIT(patch_active, Array1DI4, np)
 
     // ── Column inputs ──
-    ROOTWU_ALLOCATE_VIEW(double, *, qflx_tran_veg_col, nc);
+    ALLOCATE_DEVICE_VIEW_UNINIT(qflx_tran_veg_col, Array1DR8, nc)
 
     // ── Filter ──
-    ROOTWU_ALLOCATE_VIEW(int, *, filter_hydrologyc, nfc);
+    ALLOCATE_DEVICE_VIEW_UNINIT(filter_hydrologyc, Array1DI4, nfc)
 
     // ── Outputs ──
-    ROOTWU_ALLOCATE_VIEW(double, **, rootr_col, nc, NLEVGRND);
-    ROOTWU_ALLOCATE_VIEW(double, **, qflx_rootsoi, nc, NLEVGRND);
+    ALLOCATE_DEVICE_VIEW_UNINIT(rootr_col, Array2DR8, nc, NLEVGRND)
+    ALLOCATE_DEVICE_VIEW_UNINIT(qflx_rootsoi, Array2DR8, nc, NLEVGRND)
   }
 };
-
-#undef ROOTWU_DECLARE_VIEW
-#undef ROOTWU_ALLOCATE_VIEW
 
 } // namespace ELMXX
 

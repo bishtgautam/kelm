@@ -13,6 +13,7 @@
 
 #include "private/Constants.h"
 #include "private/DataTypes.h"
+#include "private/KokkosViewMacros.h"
 
 #include <Kokkos_Core.hpp>
 
@@ -21,18 +22,6 @@ namespace ELMXX {
 /// Total layers in the pentadiagonal system (snow + SSW + soil).
 constexpr int NLEVTOT_P1 = NLEVSNO + 1 + NLEVGRND; // 21
 
-// ── Kokkos view type aliases for Soil Temperature ──────────────────
-// Use MemLayout (from DataTypes.h) for consistency with the rest of the
-// codebase.  Previous code omitted the layout, which fell back to the
-// Kokkos default for the execution space (LayoutRight on CPU), causing
-// a mismatch with the LayoutLeft data sent through the C-API.
-
-#define SOILTEMP_DECLARE_DEVICE_VIEW(TYPE, DIM, NAME) \
-  Kokkos::View<TYPE DIM, MemLayout, Kokkos::DefaultExecutionSpace> NAME
-
-#define SOILTEMP_ALLOCATE_DEVICE_VIEW(TYPE, DIM, NAME, ...) \
-  NAME = Kokkos::View<TYPE DIM, MemLayout, Kokkos::DefaultExecutionSpace>( \
-      Kokkos::view_alloc(Kokkos::WithoutInitializing, #NAME), __VA_ARGS__)
 
 /// Column-level data for the SoilTemperature kernel (both natural and urban).
 struct SoilTemperatureData {
@@ -40,67 +29,67 @@ struct SoilTemperatureData {
   double dtime; ///< time step [s]
 
   // ── Geometry: (ncol, NLEVTOT_P1)  ────────────────────────────────
-  SOILTEMP_DECLARE_DEVICE_VIEW(double, **, dz);   // layer thickness [m]
-  SOILTEMP_DECLARE_DEVICE_VIEW(double, **, z);    // layer midpoint depth [m]
-  SOILTEMP_DECLARE_DEVICE_VIEW(double, **, zi);   // interface depth [m], (ncol, NLEVTOT_P1+1)
+  DECLARE_DEVICE_VIEW(2DR8, dz);   // layer thickness [m]
+  DECLARE_DEVICE_VIEW(2DR8, z);    // layer midpoint depth [m]
+  DECLARE_DEVICE_VIEW(2DR8, zi);   // interface depth [m], (ncol, NLEVTOT_P1+1)
 
   // ── Snow metadata ────────────────────────────────────────────────
-  SOILTEMP_DECLARE_DEVICE_VIEW(int, *, snl);      // snow layer count (≤0)
+  DECLARE_DEVICE_VIEW(1DI4, snl);      // snow layer count (≤0)
 
   // ── State: (ncol, NLEVTOT_P1) ───────────────────────────────────
-  SOILTEMP_DECLARE_DEVICE_VIEW(double, **, t_soisno);     // temperature [K]
-  SOILTEMP_DECLARE_DEVICE_VIEW(double, **, h2osoi_liq);   // liquid water [kg/m²]
-  SOILTEMP_DECLARE_DEVICE_VIEW(double, **, h2osoi_ice);   // ice [kg/m²]
-  SOILTEMP_DECLARE_DEVICE_VIEW(double, *, t_h2osfc);      // SSW temperature [K]
-  SOILTEMP_DECLARE_DEVICE_VIEW(double, *, h2osno);        // snow water equiv [mm]
+  DECLARE_DEVICE_VIEW(2DR8, t_soisno);     // temperature [K]
+  DECLARE_DEVICE_VIEW(2DR8, h2osoi_liq);   // liquid water [kg/m²]
+  DECLARE_DEVICE_VIEW(2DR8, h2osoi_ice);   // ice [kg/m²]
+  DECLARE_DEVICE_VIEW(1DR8, t_h2osfc);      // SSW temperature [K]
+  DECLARE_DEVICE_VIEW(1DR8, h2osno);        // snow water equiv [mm]
 
   // ── Fractions ────────────────────────────────────────────────────
-  SOILTEMP_DECLARE_DEVICE_VIEW(double, *, frac_sno_eff);  // effective snow fraction
-  SOILTEMP_DECLARE_DEVICE_VIEW(double, *, frac_h2osfc);   // surface water fraction
-  SOILTEMP_DECLARE_DEVICE_VIEW(double, *, h2osfc);        // standing water [mm]
-  SOILTEMP_DECLARE_DEVICE_VIEW(double, *, dz_h2osfc);     // SSW thickness [m]
+  DECLARE_DEVICE_VIEW(1DR8, frac_sno_eff);  // effective snow fraction
+  DECLARE_DEVICE_VIEW(1DR8, frac_h2osfc);   // surface water fraction
+  DECLARE_DEVICE_VIEW(1DR8, h2osfc);        // standing water [mm]
+  DECLARE_DEVICE_VIEW(1DR8, dz_h2osfc);     // SSW thickness [m]
 
   // ── Soil properties: (ncol, NLEVGRND) ───────────────────────────
-  SOILTEMP_DECLARE_DEVICE_VIEW(double, **, watsat);  // porosity
-  SOILTEMP_DECLARE_DEVICE_VIEW(double, **, tkmg);    // mineral TK [W/m/K]
-  SOILTEMP_DECLARE_DEVICE_VIEW(double, **, tkdry);   // dry TK [W/m/K]
-  SOILTEMP_DECLARE_DEVICE_VIEW(double, **, tksatu);  // saturated TK [W/m/K]
-  SOILTEMP_DECLARE_DEVICE_VIEW(double, **, csol);    // heat capacity solids [J/m³/K]
-  SOILTEMP_DECLARE_DEVICE_VIEW(double, **, sucsat);  // min soil suction [mm]
-  SOILTEMP_DECLARE_DEVICE_VIEW(double, **, bsw);     // Clapp-Hornberger "b"
-  SOILTEMP_DECLARE_DEVICE_VIEW(int, *, nlevbed);     // layers to bedrock
+  DECLARE_DEVICE_VIEW(2DR8, watsat);  // porosity
+  DECLARE_DEVICE_VIEW(2DR8, tkmg);    // mineral TK [W/m/K]
+  DECLARE_DEVICE_VIEW(2DR8, tkdry);   // dry TK [W/m/K]
+  DECLARE_DEVICE_VIEW(2DR8, tksatu);  // saturated TK [W/m/K]
+  DECLARE_DEVICE_VIEW(2DR8, csol);    // heat capacity solids [J/m³/K]
+  DECLARE_DEVICE_VIEW(2DR8, sucsat);  // min soil suction [mm]
+  DECLARE_DEVICE_VIEW(2DR8, bsw);     // Clapp-Hornberger "b"
+  DECLARE_DEVICE_VIEW(1DI4, nlevbed);     // layers to bedrock
 
   // ── Surface boundary conditions ─────────────────────────────────
-  SOILTEMP_DECLARE_DEVICE_VIEW(double, *, hs_soil);       // soil heat flux [W/m²]
-  SOILTEMP_DECLARE_DEVICE_VIEW(double, *, hs_top_snow);   // snow heat flux [W/m²]
-  SOILTEMP_DECLARE_DEVICE_VIEW(double, *, hs_h2osfc);     // SSW heat flux [W/m²]
-  SOILTEMP_DECLARE_DEVICE_VIEW(double, *, dhsdT);         // d(hs)/dT [W/m²/K]
-  SOILTEMP_DECLARE_DEVICE_VIEW(double, **, sabg_lyr);     // absorbed solar by layer [W/m²]
-  SOILTEMP_DECLARE_DEVICE_VIEW(double, *, eflx_bot);      // bottom heat flux [W/m²]
+  DECLARE_DEVICE_VIEW(1DR8, hs_soil);       // soil heat flux [W/m²]
+  DECLARE_DEVICE_VIEW(1DR8, hs_top_snow);   // snow heat flux [W/m²]
+  DECLARE_DEVICE_VIEW(1DR8, hs_h2osfc);     // SSW heat flux [W/m²]
+  DECLARE_DEVICE_VIEW(1DR8, dhsdT);         // d(hs)/dT [W/m²/K]
+  DECLARE_DEVICE_VIEW(2DR8, sabg_lyr);     // absorbed solar by layer [W/m²]
+  DECLARE_DEVICE_VIEW(1DR8, eflx_bot);      // bottom heat flux [W/m²]
 
   // ── Column type / landunit / flags ──────────────────────────────
-  SOILTEMP_DECLARE_DEVICE_VIEW(int, *, col_itype);        // column type code
-  SOILTEMP_DECLARE_DEVICE_VIEW(int, *, col_is_soil);      // bool
-  SOILTEMP_DECLARE_DEVICE_VIEW(int, *, col_is_crop);      // bool
-  SOILTEMP_DECLARE_DEVICE_VIEW(int, *, lun_itype);        // landunit type
+  DECLARE_DEVICE_VIEW(1DI4, col_itype);        // column type code
+  DECLARE_DEVICE_VIEW(1DI4, col_is_soil);      // bool
+  DECLARE_DEVICE_VIEW(1DI4, col_is_crop);      // bool
+  DECLARE_DEVICE_VIEW(1DI4, lun_itype);        // landunit type
 
   // ── Urban parameters ────────────────────────────────────────────
-  SOILTEMP_DECLARE_DEVICE_VIEW(double, *, t_building);           // building internal temp [K]
-  SOILTEMP_DECLARE_DEVICE_VIEW(double, **, thk_urban);           // (ncol, NLEVURB) prescribed within-layer conductivity
-  SOILTEMP_DECLARE_DEVICE_VIEW(double, **, cv_urban);            // (ncol, NLEVURB) prescribed heat capacity [J/m²]
+  DECLARE_DEVICE_VIEW(1DR8, t_building);           // building internal temp [K]
+  DECLARE_DEVICE_VIEW(2DR8, thk_urban);           // (ncol, NLEVURB) prescribed within-layer conductivity
+  DECLARE_DEVICE_VIEW(2DR8, cv_urban);            // (ncol, NLEVURB) prescribed heat capacity [J/m²]
 
   // ── Outputs: (ncol, NLEVTOT_P1) ────────────────────────────────
-  SOILTEMP_DECLARE_DEVICE_VIEW(double, **, t_soisno_out);     // updated T [K]
-  SOILTEMP_DECLARE_DEVICE_VIEW(double, *, t_h2osfc_out);      // updated SSW T [K]
-  SOILTEMP_DECLARE_DEVICE_VIEW(double, **, h2osoi_liq_out);   // updated liq [kg/m²]
-  SOILTEMP_DECLARE_DEVICE_VIEW(double, **, h2osoi_ice_out);   // updated ice [kg/m²]
-  SOILTEMP_DECLARE_DEVICE_VIEW(double, *, xmf);               // phase-change heat [W/m²]
-  SOILTEMP_DECLARE_DEVICE_VIEW(double, *, t_grnd_out);        // updated ground T [K]
-  SOILTEMP_DECLARE_DEVICE_VIEW(double, *, eflx_building_heat); // urban nonroad building flux [W/m²]
+  DECLARE_DEVICE_VIEW(2DR8, t_soisno_out);     // updated T [K]
+  DECLARE_DEVICE_VIEW(1DR8, t_h2osfc_out);      // updated SSW T [K]
+  DECLARE_DEVICE_VIEW(2DR8, h2osoi_liq_out);   // updated liq [kg/m²]
+  DECLARE_DEVICE_VIEW(2DR8, h2osoi_ice_out);   // updated ice [kg/m²]
+  DECLARE_DEVICE_VIEW(1DR8, xmf);               // phase-change heat [W/m²]
+  DECLARE_DEVICE_VIEW(1DR8, t_grnd_out);        // updated ground T [K]
+  DECLARE_DEVICE_VIEW(1DR8, eflx_building_heat); // urban nonroad building flux [W/m²]
 
   // ── Diagnostic intermediate: (ncol, NLEVTOT_P1) ────────────────
-  SOILTEMP_DECLARE_DEVICE_VIEW(double, **, fact_out);   // dtime/cv factor
-  SOILTEMP_DECLARE_DEVICE_VIEW(double, **, fn_out);     // heat flux [W/m²]
+  DECLARE_DEVICE_VIEW(2DR8, fact_out);   // dtime/cv factor
+  DECLARE_DEVICE_VIEW(2DR8, fn_out);     // heat flux [W/m²]
 
   // ── Constructor: allocate all views ─────────────────────────────
   SoilTemperatureData() : numCols(0), dtime(0.0) {}
@@ -112,72 +101,70 @@ struct SoilTemperatureData {
     const int ng = NLEVGRND;       // 15
 
     // Geometry
-    SOILTEMP_ALLOCATE_DEVICE_VIEW(double, **, dz, nc, N);
-    SOILTEMP_ALLOCATE_DEVICE_VIEW(double, **, z, nc, N);
-    SOILTEMP_ALLOCATE_DEVICE_VIEW(double, **, zi, nc, Np);
+    ALLOCATE_DEVICE_VIEW_UNINIT(dz, Array2DR8, nc, N)
+    ALLOCATE_DEVICE_VIEW_UNINIT(z, Array2DR8, nc, N)
+    ALLOCATE_DEVICE_VIEW_UNINIT(zi, Array2DR8, nc, Np)
 
     // Snow
-    SOILTEMP_ALLOCATE_DEVICE_VIEW(int, *, snl, nc);
+    ALLOCATE_DEVICE_VIEW_UNINIT(snl, Array1DI4, nc)
 
     // State
-    SOILTEMP_ALLOCATE_DEVICE_VIEW(double, **, t_soisno, nc, N);
-    SOILTEMP_ALLOCATE_DEVICE_VIEW(double, **, h2osoi_liq, nc, N);
-    SOILTEMP_ALLOCATE_DEVICE_VIEW(double, **, h2osoi_ice, nc, N);
-    SOILTEMP_ALLOCATE_DEVICE_VIEW(double, *, t_h2osfc, nc);
-    SOILTEMP_ALLOCATE_DEVICE_VIEW(double, *, h2osno, nc);
+    ALLOCATE_DEVICE_VIEW_UNINIT(t_soisno, Array2DR8, nc, N)
+    ALLOCATE_DEVICE_VIEW_UNINIT(h2osoi_liq, Array2DR8, nc, N)
+    ALLOCATE_DEVICE_VIEW_UNINIT(h2osoi_ice, Array2DR8, nc, N)
+    ALLOCATE_DEVICE_VIEW_UNINIT(t_h2osfc, Array1DR8, nc)
+    ALLOCATE_DEVICE_VIEW_UNINIT(h2osno, Array1DR8, nc)
 
     // Fractions
-    SOILTEMP_ALLOCATE_DEVICE_VIEW(double, *, frac_sno_eff, nc);
-    SOILTEMP_ALLOCATE_DEVICE_VIEW(double, *, frac_h2osfc, nc);
-    SOILTEMP_ALLOCATE_DEVICE_VIEW(double, *, h2osfc, nc);
-    SOILTEMP_ALLOCATE_DEVICE_VIEW(double, *, dz_h2osfc, nc);
+    ALLOCATE_DEVICE_VIEW_UNINIT(frac_sno_eff, Array1DR8, nc)
+    ALLOCATE_DEVICE_VIEW_UNINIT(frac_h2osfc, Array1DR8, nc)
+    ALLOCATE_DEVICE_VIEW_UNINIT(h2osfc, Array1DR8, nc)
+    ALLOCATE_DEVICE_VIEW_UNINIT(dz_h2osfc, Array1DR8, nc)
 
     // Soil properties
-    SOILTEMP_ALLOCATE_DEVICE_VIEW(double, **, watsat, nc, ng);
-    SOILTEMP_ALLOCATE_DEVICE_VIEW(double, **, tkmg, nc, ng);
-    SOILTEMP_ALLOCATE_DEVICE_VIEW(double, **, tkdry, nc, ng);
-    SOILTEMP_ALLOCATE_DEVICE_VIEW(double, **, tksatu, nc, ng);
-    SOILTEMP_ALLOCATE_DEVICE_VIEW(double, **, csol, nc, ng);
-    SOILTEMP_ALLOCATE_DEVICE_VIEW(double, **, sucsat, nc, ng);
-    SOILTEMP_ALLOCATE_DEVICE_VIEW(double, **, bsw, nc, ng);
-    SOILTEMP_ALLOCATE_DEVICE_VIEW(int, *, nlevbed, nc);
+    ALLOCATE_DEVICE_VIEW_UNINIT(watsat, Array2DR8, nc, ng)
+    ALLOCATE_DEVICE_VIEW_UNINIT(tkmg, Array2DR8, nc, ng)
+    ALLOCATE_DEVICE_VIEW_UNINIT(tkdry, Array2DR8, nc, ng)
+    ALLOCATE_DEVICE_VIEW_UNINIT(tksatu, Array2DR8, nc, ng)
+    ALLOCATE_DEVICE_VIEW_UNINIT(csol, Array2DR8, nc, ng)
+    ALLOCATE_DEVICE_VIEW_UNINIT(sucsat, Array2DR8, nc, ng)
+    ALLOCATE_DEVICE_VIEW_UNINIT(bsw, Array2DR8, nc, ng)
+    ALLOCATE_DEVICE_VIEW_UNINIT(nlevbed, Array1DI4, nc)
 
     // Surface BC
-    SOILTEMP_ALLOCATE_DEVICE_VIEW(double, *, hs_soil, nc);
-    SOILTEMP_ALLOCATE_DEVICE_VIEW(double, *, hs_top_snow, nc);
-    SOILTEMP_ALLOCATE_DEVICE_VIEW(double, *, hs_h2osfc, nc);
-    SOILTEMP_ALLOCATE_DEVICE_VIEW(double, *, dhsdT, nc);
-    SOILTEMP_ALLOCATE_DEVICE_VIEW(double, **, sabg_lyr, nc, N);
-    SOILTEMP_ALLOCATE_DEVICE_VIEW(double, *, eflx_bot, nc);
+    ALLOCATE_DEVICE_VIEW_UNINIT(hs_soil, Array1DR8, nc)
+    ALLOCATE_DEVICE_VIEW_UNINIT(hs_top_snow, Array1DR8, nc)
+    ALLOCATE_DEVICE_VIEW_UNINIT(hs_h2osfc, Array1DR8, nc)
+    ALLOCATE_DEVICE_VIEW_UNINIT(dhsdT, Array1DR8, nc)
+    ALLOCATE_DEVICE_VIEW_UNINIT(sabg_lyr, Array2DR8, nc, N)
+    ALLOCATE_DEVICE_VIEW_UNINIT(eflx_bot, Array1DR8, nc)
 
     // Column type / flags
-    SOILTEMP_ALLOCATE_DEVICE_VIEW(int, *, col_itype, nc);
-    SOILTEMP_ALLOCATE_DEVICE_VIEW(int, *, col_is_soil, nc);
-    SOILTEMP_ALLOCATE_DEVICE_VIEW(int, *, col_is_crop, nc);
-    SOILTEMP_ALLOCATE_DEVICE_VIEW(int, *, lun_itype, nc);
+    ALLOCATE_DEVICE_VIEW_UNINIT(col_itype, Array1DI4, nc)
+    ALLOCATE_DEVICE_VIEW_UNINIT(col_is_soil, Array1DI4, nc)
+    ALLOCATE_DEVICE_VIEW_UNINIT(col_is_crop, Array1DI4, nc)
+    ALLOCATE_DEVICE_VIEW_UNINIT(lun_itype, Array1DI4, nc)
 
     // Urban parameters
-    SOILTEMP_ALLOCATE_DEVICE_VIEW(double, *, t_building, nc);
-    SOILTEMP_ALLOCATE_DEVICE_VIEW(double, **, thk_urban, nc, NLEVURB);
-    SOILTEMP_ALLOCATE_DEVICE_VIEW(double, **, cv_urban, nc, NLEVURB);
+    ALLOCATE_DEVICE_VIEW_UNINIT(t_building, Array1DR8, nc)
+    ALLOCATE_DEVICE_VIEW_UNINIT(thk_urban, Array2DR8, nc, NLEVURB)
+    ALLOCATE_DEVICE_VIEW_UNINIT(cv_urban, Array2DR8, nc, NLEVURB)
 
     // Outputs
-    SOILTEMP_ALLOCATE_DEVICE_VIEW(double, **, t_soisno_out, nc, N);
-    SOILTEMP_ALLOCATE_DEVICE_VIEW(double, *, t_h2osfc_out, nc);
-    SOILTEMP_ALLOCATE_DEVICE_VIEW(double, **, h2osoi_liq_out, nc, N);
-    SOILTEMP_ALLOCATE_DEVICE_VIEW(double, **, h2osoi_ice_out, nc, N);
-    SOILTEMP_ALLOCATE_DEVICE_VIEW(double, *, xmf, nc);
-    SOILTEMP_ALLOCATE_DEVICE_VIEW(double, *, t_grnd_out, nc);
-    SOILTEMP_ALLOCATE_DEVICE_VIEW(double, *, eflx_building_heat, nc);
+    ALLOCATE_DEVICE_VIEW_UNINIT(t_soisno_out, Array2DR8, nc, N)
+    ALLOCATE_DEVICE_VIEW_UNINIT(t_h2osfc_out, Array1DR8, nc)
+    ALLOCATE_DEVICE_VIEW_UNINIT(h2osoi_liq_out, Array2DR8, nc, N)
+    ALLOCATE_DEVICE_VIEW_UNINIT(h2osoi_ice_out, Array2DR8, nc, N)
+    ALLOCATE_DEVICE_VIEW_UNINIT(xmf, Array1DR8, nc)
+    ALLOCATE_DEVICE_VIEW_UNINIT(t_grnd_out, Array1DR8, nc)
+    ALLOCATE_DEVICE_VIEW_UNINIT(eflx_building_heat, Array1DR8, nc)
 
     // Diagnostics
-    SOILTEMP_ALLOCATE_DEVICE_VIEW(double, **, fact_out, nc, N);
-    SOILTEMP_ALLOCATE_DEVICE_VIEW(double, **, fn_out, nc, N);
+    ALLOCATE_DEVICE_VIEW_UNINIT(fact_out, Array2DR8, nc, N)
+    ALLOCATE_DEVICE_VIEW_UNINIT(fn_out, Array2DR8, nc, N)
   }
 };
 
-#undef SOILTEMP_DECLARE_DEVICE_VIEW
-#undef SOILTEMP_ALLOCATE_DEVICE_VIEW
 
 } // namespace ELMXX
 

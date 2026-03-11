@@ -449,3 +449,4 @@ The production driver becomes ~100 lines (from 3,524). The time-stepping logic i
 6. **Item 5** — Data-header macros (mechanical, low risk).
 7. **Item 6** — Table-driven validation tests (largest total savings but touches many files; do after topology/reader are stable).
 8. **Items 7–10** — Low-hanging fruit, do opportunistically.
+9. **Item 12** — Wire up forcing/state setters in production driver (`driver/driver.cpp`). The timestep loop has placeholder TODO comments for `ELMxxSetForc*` calls; implement them so the driver is runnable end-to-end.

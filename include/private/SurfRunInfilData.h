@@ -17,22 +17,12 @@
 
 #include "private/Constants.h"
 #include "private/DataTypes.h"
+#include "private/KokkosViewMacros.h"
 
 #include <Kokkos_Core.hpp>
 
 namespace ELMXX {
 
-// ── Kokkos view type aliases for SurfRunInfil ───────────────────────
-// Use MemLayout (from DataTypes.h) for consistency with the rest of the
-// codebase.  Without it the views default to LayoutRight on CPU, which
-// mismatches the LayoutLeft data sent through the C-API.
-
-#define SURFRUNINFL_DECLARE_VIEW(TYPE, DIM, NAME) \
-  Kokkos::View<TYPE DIM, MemLayout, Kokkos::DefaultExecutionSpace> NAME
-
-#define SURFRUNINFL_ALLOCATE_VIEW(TYPE, DIM, NAME, ...) \
-  NAME = Kokkos::View<TYPE DIM, MemLayout, Kokkos::DefaultExecutionSpace>( \
-      Kokkos::view_alloc(Kokkos::WithoutInitializing, #NAME), __VA_ARGS__)
 
 /// Column-level data for the combined SurfaceRunoff + Infiltration kernel.
 struct SurfRunInfilData {
@@ -55,76 +45,76 @@ struct SurfRunInfilData {
   // Column metadata (nc)
   // ══════════════════════════════════════════════════════════════════
 
-  SURFRUNINFL_DECLARE_VIEW(int, *, ctype);          // column type code
-  SURFRUNINFL_DECLARE_VIEW(int, *, col_gridcell);   // column→gridcell (0-based)
-  SURFRUNINFL_DECLARE_VIEW(int, *, snl);            // minus number of snow layers
-  SURFRUNINFL_DECLARE_VIEW(int, *, nlevbed);        // layers to bedrock
-  SURFRUNINFL_DECLARE_VIEW(int, *, col_is_soil);    // 0/1
-  SURFRUNINFL_DECLARE_VIEW(int, *, col_is_crop);    // 0/1
+  DECLARE_DEVICE_VIEW(1DI4, ctype);          // column type code
+  DECLARE_DEVICE_VIEW(1DI4, col_gridcell);   // column→gridcell (0-based)
+  DECLARE_DEVICE_VIEW(1DI4, snl);            // minus number of snow layers
+  DECLARE_DEVICE_VIEW(1DI4, nlevbed);        // layers to bedrock
+  DECLARE_DEVICE_VIEW(1DI4, col_is_soil);    // 0/1
+  DECLARE_DEVICE_VIEW(1DI4, col_is_crop);    // 0/1
 
   // ══════════════════════════════════════════════════════════════════
   // Column 2D soil arrays (nc, NLEVGRND)
   // ══════════════════════════════════════════════════════════════════
 
-  SURFRUNINFL_DECLARE_VIEW(double, **, dz);          // layer thickness [m]
-  SURFRUNINFL_DECLARE_VIEW(double, **, watsat);       // porosity [-]
-  SURFRUNINFL_DECLARE_VIEW(double, **, hksat);        // saturated hydraulic conductivity [mm/s]
-  SURFRUNINFL_DECLARE_VIEW(double, **, h2osoi_liq);   // liquid water [kg/m²] — modified for urban
-  SURFRUNINFL_DECLARE_VIEW(double, **, h2osoi_ice);   // ice [kg/m²]
+  DECLARE_DEVICE_VIEW(2DR8, dz);          // layer thickness [m]
+  DECLARE_DEVICE_VIEW(2DR8, watsat);       // porosity [-]
+  DECLARE_DEVICE_VIEW(2DR8, hksat);        // saturated hydraulic conductivity [mm/s]
+  DECLARE_DEVICE_VIEW(2DR8, h2osoi_liq);   // liquid water [kg/m²] — modified for urban
+  DECLARE_DEVICE_VIEW(2DR8, h2osoi_ice);   // ice [kg/m²]
 
   // ══════════════════════════════════════════════════════════════════
   // Column 1D state (nc)
   // ══════════════════════════════════════════════════════════════════
 
-  SURFRUNINFL_DECLARE_VIEW(double, *, wtfact);         // max saturated fraction [-]
-  SURFRUNINFL_DECLARE_VIEW(double, *, zwt);            // water table depth [m]
-  SURFRUNINFL_DECLARE_VIEW(double, *, zwt_perched);    // perched water table depth [m]
-  SURFRUNINFL_DECLARE_VIEW(double, *, frost_table);    // frost table depth [m]
-  SURFRUNINFL_DECLARE_VIEW(double, *, h2osfc_thresh);  // h2osfc threshold [mm]
-  SURFRUNINFL_DECLARE_VIEW(double, *, topo_slope);     // topographic slope [degrees]
-  SURFRUNINFL_DECLARE_VIEW(double, *, h2osfc);         // surface water [mm] — in/out
-  SURFRUNINFL_DECLARE_VIEW(double, *, frac_h2osfc);    // fraction of h2osfc [-]
-  SURFRUNINFL_DECLARE_VIEW(double, *, frac_h2osfc_act);// actual fraction (pre-snow adj) [-]
-  SURFRUNINFL_DECLARE_VIEW(double, *, frac_sno_eff);   // effective snow fraction [-]
+  DECLARE_DEVICE_VIEW(1DR8, wtfact);         // max saturated fraction [-]
+  DECLARE_DEVICE_VIEW(1DR8, zwt);            // water table depth [m]
+  DECLARE_DEVICE_VIEW(1DR8, zwt_perched);    // perched water table depth [m]
+  DECLARE_DEVICE_VIEW(1DR8, frost_table);    // frost table depth [m]
+  DECLARE_DEVICE_VIEW(1DR8, h2osfc_thresh);  // h2osfc threshold [mm]
+  DECLARE_DEVICE_VIEW(1DR8, topo_slope);     // topographic slope [degrees]
+  DECLARE_DEVICE_VIEW(1DR8, h2osfc);         // surface water [mm] — in/out
+  DECLARE_DEVICE_VIEW(1DR8, frac_h2osfc);    // fraction of h2osfc [-]
+  DECLARE_DEVICE_VIEW(1DR8, frac_h2osfc_act);// actual fraction (pre-snow adj) [-]
+  DECLARE_DEVICE_VIEW(1DR8, frac_sno_eff);   // effective snow fraction [-]
 
   // ══════════════════════════════════════════════════════════════════
   // Flux inputs (nc)
   // ══════════════════════════════════════════════════════════════════
 
-  SURFRUNINFL_DECLARE_VIEW(double, *, qflx_top_soil);   // net water input [mm/s] — in/out
-  SURFRUNINFL_DECLARE_VIEW(double, *, qflx_evap_grnd);  // ground evaporation [mm/s]
-  SURFRUNINFL_DECLARE_VIEW(double, *, qflx_floodc);     // column flood flux [mm/s]
-  SURFRUNINFL_DECLARE_VIEW(double, *, qflx_snow_h2osfc); // snow→h2osfc flux [mm/s]
-  SURFRUNINFL_DECLARE_VIEW(double, *, qflx_ev_soil);    // soil evaporation [mm/s]
-  SURFRUNINFL_DECLARE_VIEW(double, *, qflx_ev_h2osfc);  // h2osfc evaporation [mm/s]
+  DECLARE_DEVICE_VIEW(1DR8, qflx_top_soil);   // net water input [mm/s] — in/out
+  DECLARE_DEVICE_VIEW(1DR8, qflx_evap_grnd);  // ground evaporation [mm/s]
+  DECLARE_DEVICE_VIEW(1DR8, qflx_floodc);     // column flood flux [mm/s]
+  DECLARE_DEVICE_VIEW(1DR8, qflx_snow_h2osfc); // snow→h2osfc flux [mm/s]
+  DECLARE_DEVICE_VIEW(1DR8, qflx_ev_soil);    // soil evaporation [mm/s]
+  DECLARE_DEVICE_VIEW(1DR8, qflx_ev_h2osfc);  // h2osfc evaporation [mm/s]
 
   // ══════════════════════════════════════════════════════════════════
   // Gridcell level (ng)
   // ══════════════════════════════════════════════════════════════════
 
-  SURFRUNINFL_DECLARE_VIEW(double, *, fover);  // [ng] decay factor for saturation fraction
+  DECLARE_DEVICE_VIEW(1DR8, fover);  // [ng] decay factor for saturation fraction
 
   // ══════════════════════════════════════════════════════════════════
   // Filters (variable length)
   // ══════════════════════════════════════════════════════════════════
 
-  SURFRUNINFL_DECLARE_VIEW(int, *, filter_hydrologyc);  // [nfc_h] 0-based
-  SURFRUNINFL_DECLARE_VIEW(int, *, filter_urbanc);      // [nfc_u] 0-based
+  DECLARE_DEVICE_VIEW(1DI4, filter_hydrologyc);  // [nfc_h] 0-based
+  DECLARE_DEVICE_VIEW(1DI4, filter_urbanc);      // [nfc_u] 0-based
 
   // ══════════════════════════════════════════════════════════════════
   // Outputs (nc unless noted)
   // ══════════════════════════════════════════════════════════════════
 
-  SURFRUNINFL_DECLARE_VIEW(double, *, qflx_surf);            // surface runoff [mm/s]
-  SURFRUNINFL_DECLARE_VIEW(double, *, fsat);                 // saturated fraction [-]
-  SURFRUNINFL_DECLARE_VIEW(double, *, fcov);                 // fractional impermeable area [-]
-  SURFRUNINFL_DECLARE_VIEW(double, **, fracice);             // [nc, NLEVGRND] frac impermeability [-]
-  SURFRUNINFL_DECLARE_VIEW(double, **, icefrac);             // [nc, NLEVGRND] ice fraction [-]
-  SURFRUNINFL_DECLARE_VIEW(double, **, eff_porosity);        // [nc, NLEVGRND] effective porosity [-]
-  SURFRUNINFL_DECLARE_VIEW(double, *, qflx_infl);           // infiltration [mm/s]
-  SURFRUNINFL_DECLARE_VIEW(double, *, qflx_h2osfc_surf);    // h2osfc surface runoff [mm/s]
-  SURFRUNINFL_DECLARE_VIEW(double, *, qflx_gross_infl_soil); // gross infiltration [mm/s]
-  SURFRUNINFL_DECLARE_VIEW(double, *, qflx_gross_evap_soil); // gross evaporation [mm/s]
+  DECLARE_DEVICE_VIEW(1DR8, qflx_surf);            // surface runoff [mm/s]
+  DECLARE_DEVICE_VIEW(1DR8, fsat);                 // saturated fraction [-]
+  DECLARE_DEVICE_VIEW(1DR8, fcov);                 // fractional impermeable area [-]
+  DECLARE_DEVICE_VIEW(2DR8, fracice);             // [nc, NLEVGRND] frac impermeability [-]
+  DECLARE_DEVICE_VIEW(2DR8, icefrac);             // [nc, NLEVGRND] ice fraction [-]
+  DECLARE_DEVICE_VIEW(2DR8, eff_porosity);        // [nc, NLEVGRND] effective porosity [-]
+  DECLARE_DEVICE_VIEW(1DR8, qflx_infl);           // infiltration [mm/s]
+  DECLARE_DEVICE_VIEW(1DR8, qflx_h2osfc_surf);    // h2osfc surface runoff [mm/s]
+  DECLARE_DEVICE_VIEW(1DR8, qflx_gross_infl_soil); // gross infiltration [mm/s]
+  DECLARE_DEVICE_VIEW(1DR8, qflx_gross_evap_soil); // gross evaporation [mm/s]
 
   // ══════════════════════════════════════════════════════════════════
   // Constructors
@@ -142,64 +132,62 @@ struct SurfRunInfilData {
         dtime(dt), pondmx_urban(10.0), use_modified_infil(true) {
 
     // ── Column metadata ──
-    SURFRUNINFL_ALLOCATE_VIEW(int, *, ctype, nc);
-    SURFRUNINFL_ALLOCATE_VIEW(int, *, col_gridcell, nc);
-    SURFRUNINFL_ALLOCATE_VIEW(int, *, snl, nc);
-    SURFRUNINFL_ALLOCATE_VIEW(int, *, nlevbed, nc);
-    SURFRUNINFL_ALLOCATE_VIEW(int, *, col_is_soil, nc);
-    SURFRUNINFL_ALLOCATE_VIEW(int, *, col_is_crop, nc);
+    ALLOCATE_DEVICE_VIEW_UNINIT(ctype, Array1DI4, nc)
+    ALLOCATE_DEVICE_VIEW_UNINIT(col_gridcell, Array1DI4, nc)
+    ALLOCATE_DEVICE_VIEW_UNINIT(snl, Array1DI4, nc)
+    ALLOCATE_DEVICE_VIEW_UNINIT(nlevbed, Array1DI4, nc)
+    ALLOCATE_DEVICE_VIEW_UNINIT(col_is_soil, Array1DI4, nc)
+    ALLOCATE_DEVICE_VIEW_UNINIT(col_is_crop, Array1DI4, nc)
 
     // ── 2D soil arrays ──
-    SURFRUNINFL_ALLOCATE_VIEW(double, **, dz, nc, NLEVGRND);
-    SURFRUNINFL_ALLOCATE_VIEW(double, **, watsat, nc, NLEVGRND);
-    SURFRUNINFL_ALLOCATE_VIEW(double, **, hksat, nc, NLEVGRND);
-    SURFRUNINFL_ALLOCATE_VIEW(double, **, h2osoi_liq, nc, NLEVGRND);
-    SURFRUNINFL_ALLOCATE_VIEW(double, **, h2osoi_ice, nc, NLEVGRND);
+    ALLOCATE_DEVICE_VIEW_UNINIT(dz, Array2DR8, nc, NLEVGRND)
+    ALLOCATE_DEVICE_VIEW_UNINIT(watsat, Array2DR8, nc, NLEVGRND)
+    ALLOCATE_DEVICE_VIEW_UNINIT(hksat, Array2DR8, nc, NLEVGRND)
+    ALLOCATE_DEVICE_VIEW_UNINIT(h2osoi_liq, Array2DR8, nc, NLEVGRND)
+    ALLOCATE_DEVICE_VIEW_UNINIT(h2osoi_ice, Array2DR8, nc, NLEVGRND)
 
     // ── 1D state ──
-    SURFRUNINFL_ALLOCATE_VIEW(double, *, wtfact, nc);
-    SURFRUNINFL_ALLOCATE_VIEW(double, *, zwt, nc);
-    SURFRUNINFL_ALLOCATE_VIEW(double, *, zwt_perched, nc);
-    SURFRUNINFL_ALLOCATE_VIEW(double, *, frost_table, nc);
-    SURFRUNINFL_ALLOCATE_VIEW(double, *, h2osfc_thresh, nc);
-    SURFRUNINFL_ALLOCATE_VIEW(double, *, topo_slope, nc);
-    SURFRUNINFL_ALLOCATE_VIEW(double, *, h2osfc, nc);
-    SURFRUNINFL_ALLOCATE_VIEW(double, *, frac_h2osfc, nc);
-    SURFRUNINFL_ALLOCATE_VIEW(double, *, frac_h2osfc_act, nc);
-    SURFRUNINFL_ALLOCATE_VIEW(double, *, frac_sno_eff, nc);
+    ALLOCATE_DEVICE_VIEW_UNINIT(wtfact, Array1DR8, nc)
+    ALLOCATE_DEVICE_VIEW_UNINIT(zwt, Array1DR8, nc)
+    ALLOCATE_DEVICE_VIEW_UNINIT(zwt_perched, Array1DR8, nc)
+    ALLOCATE_DEVICE_VIEW_UNINIT(frost_table, Array1DR8, nc)
+    ALLOCATE_DEVICE_VIEW_UNINIT(h2osfc_thresh, Array1DR8, nc)
+    ALLOCATE_DEVICE_VIEW_UNINIT(topo_slope, Array1DR8, nc)
+    ALLOCATE_DEVICE_VIEW_UNINIT(h2osfc, Array1DR8, nc)
+    ALLOCATE_DEVICE_VIEW_UNINIT(frac_h2osfc, Array1DR8, nc)
+    ALLOCATE_DEVICE_VIEW_UNINIT(frac_h2osfc_act, Array1DR8, nc)
+    ALLOCATE_DEVICE_VIEW_UNINIT(frac_sno_eff, Array1DR8, nc)
 
     // ── Flux inputs ──
-    SURFRUNINFL_ALLOCATE_VIEW(double, *, qflx_top_soil, nc);
-    SURFRUNINFL_ALLOCATE_VIEW(double, *, qflx_evap_grnd, nc);
-    SURFRUNINFL_ALLOCATE_VIEW(double, *, qflx_floodc, nc);
-    SURFRUNINFL_ALLOCATE_VIEW(double, *, qflx_snow_h2osfc, nc);
-    SURFRUNINFL_ALLOCATE_VIEW(double, *, qflx_ev_soil, nc);
-    SURFRUNINFL_ALLOCATE_VIEW(double, *, qflx_ev_h2osfc, nc);
+    ALLOCATE_DEVICE_VIEW_UNINIT(qflx_top_soil, Array1DR8, nc)
+    ALLOCATE_DEVICE_VIEW_UNINIT(qflx_evap_grnd, Array1DR8, nc)
+    ALLOCATE_DEVICE_VIEW_UNINIT(qflx_floodc, Array1DR8, nc)
+    ALLOCATE_DEVICE_VIEW_UNINIT(qflx_snow_h2osfc, Array1DR8, nc)
+    ALLOCATE_DEVICE_VIEW_UNINIT(qflx_ev_soil, Array1DR8, nc)
+    ALLOCATE_DEVICE_VIEW_UNINIT(qflx_ev_h2osfc, Array1DR8, nc)
 
     // ── Gridcell level ──
-    SURFRUNINFL_ALLOCATE_VIEW(double, *, fover, ng);
+    ALLOCATE_DEVICE_VIEW_UNINIT(fover, Array1DR8, ng)
 
     // ── Filters ──
-    SURFRUNINFL_ALLOCATE_VIEW(int, *, filter_hydrologyc, nfc_h);
+    ALLOCATE_DEVICE_VIEW_UNINIT(filter_hydrologyc, Array1DI4, nfc_h)
     if (nfc_u > 0)
-      SURFRUNINFL_ALLOCATE_VIEW(int, *, filter_urbanc, nfc_u);
+      ALLOCATE_DEVICE_VIEW_UNINIT(filter_urbanc, Array1DI4, nfc_u)
 
     // ── Outputs ──
-    SURFRUNINFL_ALLOCATE_VIEW(double, *, qflx_surf, nc);
-    SURFRUNINFL_ALLOCATE_VIEW(double, *, fsat, nc);
-    SURFRUNINFL_ALLOCATE_VIEW(double, *, fcov, nc);
-    SURFRUNINFL_ALLOCATE_VIEW(double, **, fracice, nc, NLEVGRND);
-    SURFRUNINFL_ALLOCATE_VIEW(double, **, icefrac, nc, NLEVGRND);
-    SURFRUNINFL_ALLOCATE_VIEW(double, **, eff_porosity, nc, NLEVGRND);
-    SURFRUNINFL_ALLOCATE_VIEW(double, *, qflx_infl, nc);
-    SURFRUNINFL_ALLOCATE_VIEW(double, *, qflx_h2osfc_surf, nc);
-    SURFRUNINFL_ALLOCATE_VIEW(double, *, qflx_gross_infl_soil, nc);
-    SURFRUNINFL_ALLOCATE_VIEW(double, *, qflx_gross_evap_soil, nc);
+    ALLOCATE_DEVICE_VIEW_UNINIT(qflx_surf, Array1DR8, nc)
+    ALLOCATE_DEVICE_VIEW_UNINIT(fsat, Array1DR8, nc)
+    ALLOCATE_DEVICE_VIEW_UNINIT(fcov, Array1DR8, nc)
+    ALLOCATE_DEVICE_VIEW_UNINIT(fracice, Array2DR8, nc, NLEVGRND)
+    ALLOCATE_DEVICE_VIEW_UNINIT(icefrac, Array2DR8, nc, NLEVGRND)
+    ALLOCATE_DEVICE_VIEW_UNINIT(eff_porosity, Array2DR8, nc, NLEVGRND)
+    ALLOCATE_DEVICE_VIEW_UNINIT(qflx_infl, Array1DR8, nc)
+    ALLOCATE_DEVICE_VIEW_UNINIT(qflx_h2osfc_surf, Array1DR8, nc)
+    ALLOCATE_DEVICE_VIEW_UNINIT(qflx_gross_infl_soil, Array1DR8, nc)
+    ALLOCATE_DEVICE_VIEW_UNINIT(qflx_gross_evap_soil, Array1DR8, nc)
   }
 };
 
-#undef SURFRUNINFL_DECLARE_VIEW
-#undef SURFRUNINFL_ALLOCATE_VIEW
 
 } // namespace ELMXX
 
