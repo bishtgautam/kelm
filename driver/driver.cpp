@@ -1352,17 +1352,12 @@ int main(int argc, char **argv) {
     ELMxxCall(ELMxxComputeCanopyFluxes(c.elm, DTIME, &c.ierr), &c.ierr);
     ELMxxCall(ELMxxComputeUrbanFluxes(c.elm, &c.ierr), &c.ierr);
 
-    // Shared-kernel phases (data load + compute)
-    if (loadSoilTemperatureData(c, ts))
-      ELMxxCall(ELMxxComputeSoilTemperatureNatural(c.elm, &c.ierr), &c.ierr);
-    if (loadSoilFluxesData(c, ts))
-      ELMxxCall(ELMxxComputeSoilFluxesNatural(c.elm, &c.ierr), &c.ierr);
-    if (loadSurfRunInfilData(c, ts))
-      ELMxxCall(ELMxxComputeSurfRunInfilNatural(c.elm, &c.ierr), &c.ierr);
-    if (loadRootWaterUpdateData(c, ts))
-      ELMxxCall(ELMxxComputeRootWaterUpdateNatural(c.elm, &c.ierr), &c.ierr);
-    if (loadHydrologyDrainageData(c, ts))
-      ELMxxCall(ELMxxComputeHydrologyDrainageNatural(c.elm, &c.ierr), &c.ierr);
+    // Shared-kernel phases (read from persistent state written above)
+    ELMxxCall(ELMxxComputeSoilTemperatureNatural(c.elm, &c.ierr), &c.ierr);
+    ELMxxCall(ELMxxComputeSoilFluxesNatural(c.elm, &c.ierr), &c.ierr);
+    ELMxxCall(ELMxxComputeSurfRunInfilNatural(c.elm, &c.ierr), &c.ierr);
+    ELMxxCall(ELMxxComputeRootWaterUpdateNatural(c.elm, &c.ierr), &c.ierr);
+    ELMxxCall(ELMxxComputeHydrologyDrainageNatural(c.elm, &c.ierr), &c.ierr);
 
     if (mpi_rank == 0 && (ts == ts_all.front() || ts == ts_all.back()))
       std::cout << "  Timestep " << ts << " complete\n";
