@@ -90,7 +90,11 @@ struct NaturalColumnData {
   DECLARE_DEVICE_VIEW(2DReal, h2osoi_liq)      // col_ws%h2osoi_liq — soil liquid water [kg/m²] (C, NLEVTOT)
   DECLARE_DEVICE_VIEW(2DReal, h2osoi_ice)      // col_ws%h2osoi_ice — soil ice water [kg/m²] (C, NLEVTOT)
   DECLARE_DEVICE_VIEW(2DReal, dz)              // col_pp%dz — layer thickness [m] (C, NLEVTOT)
+  DECLARE_DEVICE_VIEW(2DReal, h2osoi_liq_soi)  // hydrology soil-only liquid water [kg/m²] (C, NLEVGRND)
+  DECLARE_DEVICE_VIEW(2DReal, h2osoi_ice_soi)  // hydrology soil-only ice water [kg/m²] (C, NLEVGRND)
+  DECLARE_DEVICE_VIEW(2DReal, dz_soi)          // hydrology soil-only thickness [m] (C, NLEVGRND)
   DECLARE_DEVICE_VIEW(2DReal, watsat)          // col_pp%watsat — saturated vol water content (C, NLEVSOI)
+  DECLARE_DEVICE_VIEW(2DReal, watsat_soi)      // hydrology soil-only porosity [-] (C, NLEVGRND)
   DECLARE_DEVICE_VIEW(2DReal, watfc)           // col_pp%watfc — field capacity water content (C, NLEVSOI)
   DECLARE_DEVICE_VIEW(2DReal, sucsat)          // col_pp%sucsat — saturated matric potential [mm] (C, NLEVSOI)
   DECLARE_DEVICE_VIEW(2DReal, bsw)             // col_pp%bsw — Clapp-Hornberger "b" parameter (C, NLEVSOI)
@@ -129,7 +133,7 @@ struct NaturalColumnData {
 
   DECLARE_DEVICE_VIEW(1DReal, forc_lwrad_col)   // top_af%flds via column — downward LW radiation [W/m²]
 
-  // ── Column metadata (Tier-2: shared across SoilTemp/SoilFluxes/SRI/HD) ──
+  // ── Column metadata (Shared across SoilTemp/SoilFluxes/SRI/HD) ──
 
   DECLARE_DEVICE_VIEW(1DI4, col_itype)         // col_pp%itype — column type code
   DECLARE_DEVICE_VIEW(1DI4, col_is_soil)       // 0/1: soil column
@@ -143,20 +147,23 @@ struct NaturalColumnData {
   DECLARE_DEVICE_VIEW(1DI4, col_pfti)          // first patch index (0-based)
   DECLARE_DEVICE_VIEW(1DI4, nlevbed)           // layers to bedrock
 
-  // ── Geometry (Tier-2: SoilTemperature) ────────────────────────────────
+  // ── Geometry (SoilTemperature) ────────────────────────────────
 
   DECLARE_DEVICE_VIEW(2DReal, z)               // col_pp%z — layer midpoint depth [m] (C, NLEVTOT)
   DECLARE_DEVICE_VIEW(2DReal, zi)              // col_pp%zi — interface depth [m] (C, NLEVTOT+1)
+  DECLARE_DEVICE_VIEW(2DReal, z_p1)            // SoilTemperature midpoint depth [m] (C, NLEVTOT_P1)
+  DECLARE_DEVICE_VIEW(2DReal, zi_p1)           // SoilTemperature interface depth [m] (C, NLEVTOT_P1+1)
+  DECLARE_DEVICE_VIEW(2DReal, dz_p1)           // SoilTemperature layer thickness [m] (C, NLEVTOT_P1)
   DECLARE_DEVICE_VIEW(1DReal, dz_h2osfc)       // SSW thickness [m]
 
-  // ── Soil thermal properties (Tier-2: SoilTemperature) ────────────────
+  // ── Soil thermal properties (SoilTemperature) ────────────────
 
   DECLARE_DEVICE_VIEW(2DReal, tkmg)            // (C, NLEVGRND) mineral thermal conductivity [W/m/K]
   DECLARE_DEVICE_VIEW(2DReal, tkdry)           // (C, NLEVGRND) dry thermal conductivity
   DECLARE_DEVICE_VIEW(2DReal, tksatu)          // (C, NLEVGRND) saturated thermal conductivity
   DECLARE_DEVICE_VIEW(2DReal, csol)            // (C, NLEVGRND) heat capacity of solids [J/m³/K]
 
-  // ── Soil hydraulic properties (Tier-2: SurfRunInfil) ─────────────────
+  // ── Soil hydraulic properties (SurfRunInfil) ─────────────────
 
   DECLARE_DEVICE_VIEW(2DReal, hksat)           // (C, NLEVGRND) sat hydraulic conductivity [mm/s]
   DECLARE_DEVICE_VIEW(1DReal, wtfact)          // max saturated fraction [-]
@@ -167,7 +174,7 @@ struct NaturalColumnData {
   DECLARE_DEVICE_VIEW(1DReal, topo_slope)      // topographic slope [degrees]
   DECLARE_DEVICE_VIEW(1DReal, frac_h2osfc_act) // actual h2osfc fraction [-]
 
-  // ── Surface boundary conditions (Tier-2: SoilTemperature) ────────────
+  // ── Surface boundary conditions (SoilTemperature) ────────────
 
   DECLARE_DEVICE_VIEW(1DReal, hs_soil)         // soil surface heat flux [W/m²]
   DECLARE_DEVICE_VIEW(1DReal, hs_top_snow)     // top-snow heat flux [W/m²]
@@ -176,7 +183,7 @@ struct NaturalColumnData {
   DECLARE_DEVICE_VIEW(2DReal, sabg_lyr_col)    // (C, NLEVTOT) absorbed solar by layer [W/m²]
   DECLARE_DEVICE_VIEW(1DReal, eflx_bot)        // bottom heat flux [W/m²]
 
-  // ── Urban thermal parameters (Tier-2: SoilTemperature) ────────────────
+  // ── Urban thermal parameters (SoilTemperature) ────────────────
 
   DECLARE_DEVICE_VIEW(1DReal, t_building)      // building internal temperature [K]
   DECLARE_DEVICE_VIEW(2DReal, thk_urban)       // (C, NLEVURB) urban conductivity [W/m/K]
@@ -187,12 +194,16 @@ struct NaturalColumnData {
   DECLARE_DEVICE_VIEW(1DReal, xmf)             // phase-change heat flux [W/m²]
   DECLARE_DEVICE_VIEW(1DReal, eflx_building_heat) // urban building heat [W/m²]
   DECLARE_DEVICE_VIEW(2DReal, fact)            // (C, NLEVTOT) dt/cv factor (used by SoilFluxes)
+  DECLARE_DEVICE_VIEW(2DReal, t_soisno_p1)     // SoilTemperature snow+SSW+soil temperature [K]
+  DECLARE_DEVICE_VIEW(2DReal, h2osoi_liq_p1)   // SoilTemperature liquid water [kg/m²]
+  DECLARE_DEVICE_VIEW(2DReal, h2osoi_ice_p1)   // SoilTemperature ice water [kg/m²]
 
   // ── SoilFluxes inputs/outputs ────────────────────────────────────────
 
   DECLARE_DEVICE_VIEW(1DReal, xmf_h2osfc)      // surface water melt flux [W/m²]
   DECLARE_DEVICE_VIEW(1DReal, c_h2osfc)        // surface water heat cap factor
   DECLARE_DEVICE_VIEW(1DReal, eflx_h2osfc_to_snow) // h2osfc→snow flux [W/m²]
+  DECLARE_DEVICE_VIEW(2DReal, tssbef)          // (C, NLEVTOT) previous soil/snow temperature [K]
   DECLARE_DEVICE_VIEW(1DReal, errsoi_col)      // column energy balance error [W/m²]
 
   // ── SurfRunInfil flux inputs ──────────────────────────────────────────
@@ -317,7 +328,11 @@ struct NaturalColumnData {
     ALLOCATE_DEVICE_VIEW(h2osoi_liq,     Array2DReal, numColumns, NLEVTOT)
     ALLOCATE_DEVICE_VIEW(h2osoi_ice,     Array2DReal, numColumns, NLEVTOT)
     ALLOCATE_DEVICE_VIEW(dz,             Array2DReal, numColumns, NLEVTOT)
+    ALLOCATE_DEVICE_VIEW(h2osoi_liq_soi, Array2DReal, numColumns, NLEVGRND)
+    ALLOCATE_DEVICE_VIEW(h2osoi_ice_soi, Array2DReal, numColumns, NLEVGRND)
+    ALLOCATE_DEVICE_VIEW(dz_soi,         Array2DReal, numColumns, NLEVGRND)
     ALLOCATE_DEVICE_VIEW(watsat,         Array2DReal, numColumns, NLEVGRND)
+    ALLOCATE_DEVICE_VIEW(watsat_soi,     Array2DReal, numColumns, NLEVGRND)
     ALLOCATE_DEVICE_VIEW(watfc,          Array2DReal, numColumns, NLEVGRND)
     ALLOCATE_DEVICE_VIEW(sucsat,         Array2DReal, numColumns, NLEVGRND)
     ALLOCATE_DEVICE_VIEW(bsw,            Array2DReal, numColumns, NLEVGRND)
@@ -353,7 +368,7 @@ struct NaturalColumnData {
     // CanopyFluxes column-level inputs
     ALLOCATE_DEVICE_VIEW(forc_lwrad_col, Array1DReal, numColumns)
 
-    // ── Tier-2 column metadata ──
+    // ── Column metadata (shared kernels) ──
     ALLOCATE_DEVICE_VIEW_INT(col_itype,     Array1DI4,   numColumns)
     ALLOCATE_DEVICE_VIEW_INT(col_is_soil,   Array1DI4,   numColumns)
     ALLOCATE_DEVICE_VIEW_INT(col_is_crop,   Array1DI4,   numColumns)
@@ -366,18 +381,21 @@ struct NaturalColumnData {
     ALLOCATE_DEVICE_VIEW_INT(col_pfti,      Array1DI4,   numColumns)
     ALLOCATE_DEVICE_VIEW_INT(nlevbed,       Array1DI4,   numColumns)
 
-    // ── Tier-2 geometry ──
+    // ── Geometry (shared kernels) ──
     ALLOCATE_DEVICE_VIEW(z,               Array2DReal, numColumns, NLEVTOT)
     ALLOCATE_DEVICE_VIEW(zi,              Array2DReal, numColumns, NLEVTOT + 1)
+    ALLOCATE_DEVICE_VIEW(z_p1,            Array2DReal, numColumns, NLEVTOT_P1)
+    ALLOCATE_DEVICE_VIEW(zi_p1,           Array2DReal, numColumns, NLEVTOT_P1 + 1)
+    ALLOCATE_DEVICE_VIEW(dz_p1,           Array2DReal, numColumns, NLEVTOT_P1)
     ALLOCATE_DEVICE_VIEW(dz_h2osfc,       Array1DReal, numColumns)
 
-    // ── Tier-2 soil thermal properties ──
+    // ── Soil thermal properties ──
     ALLOCATE_DEVICE_VIEW(tkmg,            Array2DReal, numColumns, NLEVGRND)
     ALLOCATE_DEVICE_VIEW(tkdry,           Array2DReal, numColumns, NLEVGRND)
     ALLOCATE_DEVICE_VIEW(tksatu,          Array2DReal, numColumns, NLEVGRND)
     ALLOCATE_DEVICE_VIEW(csol,            Array2DReal, numColumns, NLEVGRND)
 
-    // ── Tier-2 soil hydraulic properties ──
+    // ── Soil hydraulic properties ──
     ALLOCATE_DEVICE_VIEW(hksat,           Array2DReal, numColumns, NLEVGRND)
     ALLOCATE_DEVICE_VIEW(wtfact,          Array1DReal, numColumns)
     ALLOCATE_DEVICE_VIEW(zwt,             Array1DReal, numColumns)
@@ -387,7 +405,7 @@ struct NaturalColumnData {
     ALLOCATE_DEVICE_VIEW(topo_slope,      Array1DReal, numColumns)
     ALLOCATE_DEVICE_VIEW(frac_h2osfc_act, Array1DReal, numColumns)
 
-    // ── Tier-2 surface boundary conditions ──
+    // ── Surface boundary conditions ──
     ALLOCATE_DEVICE_VIEW(hs_soil,         Array1DReal, numColumns)
     ALLOCATE_DEVICE_VIEW(hs_top_snow,     Array1DReal, numColumns)
     ALLOCATE_DEVICE_VIEW(hs_h2osfc,       Array1DReal, numColumns)
@@ -395,23 +413,27 @@ struct NaturalColumnData {
     ALLOCATE_DEVICE_VIEW(sabg_lyr_col,    Array2DReal, numColumns, NLEVTOT)
     ALLOCATE_DEVICE_VIEW(eflx_bot,        Array1DReal, numColumns)
 
-    // ── Tier-2 urban thermal parameters ──
+    // ── Urban thermal parameters ──
     ALLOCATE_DEVICE_VIEW(t_building,      Array1DReal, numColumns)
     ALLOCATE_DEVICE_VIEW(thk_urban,       Array2DReal, numColumns, NLEVURB)
     ALLOCATE_DEVICE_VIEW(cv_urban,        Array2DReal, numColumns, NLEVURB)
 
-    // ── Tier-2 SoilTemperature outputs ──
+    // ── SoilTemperature outputs ──
     ALLOCATE_DEVICE_VIEW(xmf,             Array1DReal, numColumns)
     ALLOCATE_DEVICE_VIEW(eflx_building_heat, Array1DReal, numColumns)
     ALLOCATE_DEVICE_VIEW(fact,            Array2DReal, numColumns, NLEVTOT)
+    ALLOCATE_DEVICE_VIEW(t_soisno_p1,     Array2DReal, numColumns, NLEVTOT_P1)
+    ALLOCATE_DEVICE_VIEW(h2osoi_liq_p1,   Array2DReal, numColumns, NLEVTOT_P1)
+    ALLOCATE_DEVICE_VIEW(h2osoi_ice_p1,   Array2DReal, numColumns, NLEVTOT_P1)
 
-    // ── Tier-2 SoilFluxes ──
+    // ── SoilFluxes ──
     ALLOCATE_DEVICE_VIEW(xmf_h2osfc,      Array1DReal, numColumns)
     ALLOCATE_DEVICE_VIEW(c_h2osfc,        Array1DReal, numColumns)
     ALLOCATE_DEVICE_VIEW(eflx_h2osfc_to_snow, Array1DReal, numColumns)
+    ALLOCATE_DEVICE_VIEW(tssbef,          Array2DReal, numColumns, NLEVTOT)
     ALLOCATE_DEVICE_VIEW(errsoi_col,      Array1DReal, numColumns)
 
-    // ── Tier-2 SurfRunInfil flux inputs ──
+    // ── SurfRunInfil flux inputs ──
     ALLOCATE_DEVICE_VIEW(qflx_top_soil,   Array1DReal, numColumns)
     ALLOCATE_DEVICE_VIEW(qflx_evap_grnd_col, Array1DReal, numColumns)
     ALLOCATE_DEVICE_VIEW(qflx_floodc,     Array1DReal, numColumns)
@@ -419,7 +441,7 @@ struct NaturalColumnData {
     ALLOCATE_DEVICE_VIEW(qflx_ev_soil_col, Array1DReal, numColumns)
     ALLOCATE_DEVICE_VIEW(qflx_ev_h2osfc_col, Array1DReal, numColumns)
 
-    // ── Tier-2 SurfRunInfil outputs ──
+    // ── SurfRunInfil outputs ──
     ALLOCATE_DEVICE_VIEW(qflx_surf,       Array1DReal, numColumns)
     ALLOCATE_DEVICE_VIEW(fsat,            Array1DReal, numColumns)
     ALLOCATE_DEVICE_VIEW(fcov,            Array1DReal, numColumns)
@@ -431,12 +453,12 @@ struct NaturalColumnData {
     ALLOCATE_DEVICE_VIEW(qflx_gross_infl_soil, Array1DReal, numColumns)
     ALLOCATE_DEVICE_VIEW(qflx_gross_evap_soil, Array1DReal, numColumns)
 
-    // ── Tier-2 RootWaterUpdate ──
+    // ── RootWaterUpdate ──
     ALLOCATE_DEVICE_VIEW(qflx_tran_veg_col, Array1DReal, numColumns)
     ALLOCATE_DEVICE_VIEW(rootr_col,       Array2DReal, numColumns, NLEVGRND)
     ALLOCATE_DEVICE_VIEW(qflx_rootsoi,    Array2DReal, numColumns, NLEVGRND)
 
-    // ── Tier-2 HydrologyDrainage inputs ──
+    // ── HydrologyDrainage inputs ──
     ALLOCATE_DEVICE_VIEW(h2ocan_col,      Array1DReal, numColumns)
     ALLOCATE_DEVICE_VIEW(wa,              Array1DReal, numColumns)
     ALLOCATE_DEVICE_VIEW(begwb,           Array1DReal, numColumns)
@@ -456,7 +478,7 @@ struct NaturalColumnData {
     ALLOCATE_DEVICE_VIEW(qflx_irrig,      Array1DReal, numColumns)
     ALLOCATE_DEVICE_VIEW(f_surf_col,       Array1DReal, numColumns)
 
-    // ── Tier-2 HydrologyDrainage outputs ──
+    // ── HydrologyDrainage outputs ──
     ALLOCATE_DEVICE_VIEW(h2osoi_vol,      Array2DReal, numColumns, NLEVGRND)
     ALLOCATE_DEVICE_VIEW(endwb,           Array1DReal, numColumns)
     ALLOCATE_DEVICE_VIEW(qflx_drain,      Array1DReal, numColumns)

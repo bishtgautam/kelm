@@ -1553,7 +1553,7 @@ int main(int argc, char **argv) {
   //  Phase 9 — SoilTemperature  (routine: "soiltemp", snapshots:
   //            "soiltemp_therm", "soiltemp_mid")
   //
-  //  Uses Phase 4 Tier 2 standalone C-API (ELMxxInitST / SetST / ComputeST).
+  //  Uses shared-kernel C-API (ELMxxInitST / SetST / ComputeST).
   //  Processes non-urban columns only (ISTSOIL=1, ISTCROP=2, ISTWET=6).
   //  Binary stores 20-level arrays (NLEVTOT); the C-API handles the
   //  20→21 SSW mapping internally.
@@ -1694,8 +1694,11 @@ int main(int argc, char **argv) {
       for (int i = 0; i < stNC; ++i) zSsw[i] = 0.5 * dzH2osfc[i];
 
       stSetCol2D_exp("dz",       ELMxxSetST_Dz,       stinp, dzH2osfc);
+      stSetCol2D_exp("dz",       ELMxxSetDzP1,        stinp, dzH2osfc);
       stSetCol2D_exp("z",        ELMxxSetST_Z,        stinp, zSsw);
+      stSetCol2D_exp("z",        ELMxxSetZP1,         stinp, zSsw);
       stSetCol2D_exp("t_soisno", ELMxxSetST_TSoisno,  stinp, stTH2osfc);
+      stSetCol2D_exp("t_soisno", ELMxxSetTSoisnoP1,   stinp, stTH2osfc);
 
       // zi: 21→22 expansion
       {
@@ -1705,32 +1708,51 @@ int main(int argc, char **argv) {
           auto exp = expandZi21to22(stbuf2d, stNC);
           int sz[2] = {stNC, NLEVTOT + 2};
           ELMxxCall(ELMxxSetST_Zi(elm, exp.data(), sz, &ierr), &ierr);
+          ELMxxCall(ELMxxSetZiP1(elm, exp.data(), sz, &ierr), &ierr);
         }
       }
 
       // Compute DzH2osfc = h2osfc / 1000.0
       ELMxxCall(ELMxxSetST_DzH2osfc(elm, dzH2osfc.data(), stNC, &ierr), &ierr);
+      ELMxxCall(ELMxxSetDzH2osfc(elm, dzH2osfc.data(), stNC, &ierr), &ierr);
+
+      stSetCol1DI("snl",          ELMxxSetSnl, stinp);
+      stSetCol1D ("t_h2osfc",     ELMxxSetTH2osfc, stinp);
+      stSetCol1D ("frac_sno_eff", ELMxxSetFracSnoEff, stinp);
+      stSetCol1D ("frac_h2osfc",  ELMxxSetFracH2osfc, stinp);
+      stSetCol1D ("h2osfc",       ELMxxSetH2osfc, stinp);
+      stSetCol1D ("eflx_bot",     ELMxxSetEflxBot, stinp);
 
       // H2osno: hardcode 0.0 for tropical case (no thin snow)
       {
         stbuf1d.assign(stNC, 0.0);
         ELMxxCall(ELMxxSetST_H2osno(elm, stbuf1d.data(), stNC, &ierr), &ierr);
+        ELMxxCall(ELMxxSetH2osno(elm, stbuf1d.data(), stNC, &ierr), &ierr);
       }
 
       // From soiltemp_therm snapshots (h2osoi_liq: SSW = h2osfc, h2osoi_ice: SSW = 0)
       stSetCol2D_exp("h2osoi_liq", ELMxxSetST_H2osoiLiq, stsnap, stH2osfc);
+      stSetCol2D_exp("h2osoi_liq", ELMxxSetH2osoiLiqP1,  stsnap, stH2osfc);
       {
         std::vector<double> zeros(stNC, 0.0);
         stSetCol2D_exp("h2osoi_ice", ELMxxSetST_H2osoiIce, stsnap, zeros);
+        stSetCol2D_exp("h2osoi_ice", ELMxxSetH2osoiIceP1,  stsnap, zeros);
       }
       stSetCol2D("watsat",     NLEVGRND, ELMxxSetST_Watsat, stsnap);
       stSetCol2D("tkmg",       NLEVGRND, ELMxxSetST_Tkmg, stsnap);
       stSetCol2D("tkdry",      NLEVGRND, ELMxxSetST_Tkdry, stsnap);
       stSetCol2D("tksatu",     NLEVGRND, ELMxxSetST_Tksatu, stsnap);
       stSetCol2D("csol",       NLEVGRND, ELMxxSetST_Csol, stsnap);
+      stSetCol2D("watsat",     NLEVGRND, ELMxxSetWatsat, stsnap);
+      stSetCol2D("tkmg",       NLEVGRND, ELMxxSetTkmg, stsnap);
+      stSetCol2D("tkdry",      NLEVGRND, ELMxxSetTkdry, stsnap);
+      stSetCol2D("tksatu",     NLEVGRND, ELMxxSetTksatu, stsnap);
+      stSetCol2D("csol",       NLEVGRND, ELMxxSetCsol, stsnap);
       stSetCol1DI("nlevbed",   ELMxxSetST_Nlevbed, stsnap);
+      stSetCol1DI("nlevbed",   ELMxxSetNlevbed, stsnap);
 
       stSetCol1DI("lun_itype", ELMxxSetST_LunItype, stsnap);
+      stSetCol1DI("lun_itype", ELMxxSetLunItype, stsnap);
 
       // Derive col_itype, col_is_soil, col_is_crop from lun_itype
       {
@@ -1746,6 +1768,9 @@ int main(int argc, char **argv) {
           ELMxxCall(ELMxxSetST_ColItype(elm, citype.data(), stNC, &ierr), &ierr);
           ELMxxCall(ELMxxSetST_ColIsSoil(elm, cissoil.data(), stNC, &ierr), &ierr);
           ELMxxCall(ELMxxSetST_ColIsCrop(elm, ciscrop.data(), stNC, &ierr), &ierr);
+          ELMxxCall(ELMxxSetColItype(elm, citype.data(), stNC, &ierr), &ierr);
+          ELMxxCall(ELMxxSetColIsSoil(elm, cissoil.data(), stNC, &ierr), &ierr);
+          ELMxxCall(ELMxxSetColIsCrop(elm, ciscrop.data(), stNC, &ierr), &ierr);
         }
       }
 
@@ -1754,11 +1779,14 @@ int main(int argc, char **argv) {
         stbuf2d.assign(stNC * NLEVGRND, 100.0);
         int sz[2] = {stNC, NLEVGRND};
         ELMxxCall(ELMxxSetST_Sucsat(elm, stbuf2d.data(), sz, &ierr), &ierr);
+        ELMxxCall(ELMxxSetSucsat(elm, stbuf2d.data(), sz, &ierr), &ierr);
         std::fill(stbuf2d.begin(), stbuf2d.end(), 5.0);
         ELMxxCall(ELMxxSetST_Bsw(elm, stbuf2d.data(), sz, &ierr), &ierr);
+        ELMxxCall(ELMxxSetBsw(elm, stbuf2d.data(), sz, &ierr), &ierr);
         stbuf2d.assign(stNC * (NLEVTOT + 1), 0.0);
         int sz2[2] = {stNC, NLEVTOT + 1};
         ELMxxCall(ELMxxSetST_SabgLyr(elm, stbuf2d.data(), sz2, &ierr), &ierr);
+        ELMxxCall(ELMxxSetSabgLyrCol(elm, stbuf2d.data(), sz2, &ierr), &ierr);
       }
 
       // From soiltemp_mid snapshots (surface fluxes)
@@ -1766,8 +1794,12 @@ int main(int argc, char **argv) {
       stSetCol1D("hs_top_snow", ELMxxSetST_HsTopSnow, stmid);
       stSetCol1D("hs_h2osfc",   ELMxxSetST_HsH2osfc, stmid);
       stSetCol1D("dhsdT",       ELMxxSetST_DhsdT, stmid);
+      stSetCol1D("hs_soil",     ELMxxSetHsSoil, stmid);
+      stSetCol1D("hs_top_snow", ELMxxSetHsTopSnow, stmid);
+      stSetCol1D("hs_h2osfc",   ELMxxSetHsH2osfc, stmid);
+      stSetCol1D("dhsdT",       ELMxxSetDhsdT, stmid);
 
-      ELMxxCall(ELMxxComputeSoilTemperature(elm, &ierr), &ierr);
+      ELMxxCall(ELMxxComputeSoilTemperatureNatural(elm, &ierr), &ierr);
 
       // ── Compare outputs ────────────────────────────────────────────
       bool timestepOK = true;
@@ -1793,18 +1825,13 @@ int main(int argc, char **argv) {
         }
       };
       auto stCmpCol2D = [&](const char *v, int d2_bin, auto getFn) {
-        // d2_bin = binary dimension (20 for NLEVTOT)
-        // getter returns d2_bin+1 elements (21) with SSW at position 5
-        // Both stbuf2d and computed are LayoutLeft: element (c,j) at j*nc+c
         auto it = stout.find(v); if (it == stout.end()) return;
         extract2D(it->second->data2d, stNonUrbanColIdx, it->second->n1, d2_bin, stbuf2d);
-        const int d2_int = d2_bin + 1;
-        std::vector<double> computed(stNC * d2_int);
-        int sz[2] = {stNC, d2_int};
+        std::vector<double> computed(stNC * d2_bin);
+        int sz[2] = {stNC, d2_bin};
         ELMxxCall(getFn(elm, computed.data(), sz, &ierr), &ierr);
         for (int c = 0; c < stNC; ++c) {
-          // Snow layers: computed[0..4] vs binary[0..4]
-          for (int j = 0; j < NLEVSNO; ++j) {
+          for (int j = 0; j < d2_bin; ++j) {
             double exp = stbuf2d[j * stNC + c];
             double cmp = computed[j * stNC + c];
             if (std::fabs(exp) >= SPVAL_THRESHOLD) continue;
@@ -1819,30 +1846,13 @@ int main(int argc, char **argv) {
               }
             }
           }
-          // Skip position NLEVSNO (SSW)
-          // Soil layers: computed[6..20] vs binary[5..19]
-          for (int j = 0; j < NLEVGRND; ++j) {
-            double exp = stbuf2d[(NLEVSNO + j) * stNC + c];
-            double cmp = computed[(NLEVSNO + 1 + j) * stNC + c];
-            if (std::fabs(exp) >= SPVAL_THRESHOLD) continue;
-            if (!relClose(cmp, exp, stRes.rtol)) {
-              timestepOK = false;
-              if (failDetails.size() < 800) {
-                std::ostringstream oss;
-                oss << std::scientific << std::setprecision(17);
-                oss << "  " << v << "[" << c << ",s" << j << "]: c=" << cmp
-                    << " e=" << exp << "\n";
-                failDetails += oss.str();
-              }
-            }
-          }
         }
       };
 
-      stCmpCol1D("t_h2osfc",   ELMxxGetST_TH2osfcOut);
-      stCmpCol1D("xmf",        ELMxxGetST_Xmf);
-      stCmpCol2D("t_soisno",  NLEVTOT, ELMxxGetST_TSoisnoOut);
-      stCmpCol2D("fact",       NLEVTOT, ELMxxGetST_FactOut);
+      stCmpCol1D("t_h2osfc",   ELMxxGetTH2osfc);
+      stCmpCol1D("xmf",        ELMxxGetXmf);
+      stCmpCol2D("t_soisno",   NLEVTOT, ELMxxGetTSoisno);
+      stCmpCol2D("fact",       NLEVTOT, ELMxxGetFact);
 
       stRes.record(ts, timestepOK, failDetails);
     }
@@ -1853,7 +1863,7 @@ int main(int argc, char **argv) {
   // ════════════════════════════════════════════════════════════════════
   //  Phase 10 — SoilFluxes  (routine: "soilflx")
   //
-  //  Uses Phase 4 Tier 2 standalone C-API (ELMxxInitSF / SetSF / ComputeSF).
+  //  Uses shared-kernel C-API (ELMxxInitSF / SetSF / ComputeSF).
   //  Full-grid column + patch level.  Filters: nolakec, nolakep.
   // ════════════════════════════════════════════════════════════════════
 
@@ -2091,7 +2101,7 @@ int main(int argc, char **argv) {
   // ════════════════════════════════════════════════════════════════════
   //  Phase 11a — SurfRunInfil  (routine: "surfrun")
   //
-  //  Uses Phase 4 Tier 2 standalone C-API (ELMxxInitSRI).
+  //  Uses shared-kernel C-API (ELMxxInitSRI).
   //  Reads static column metadata from "colmeta" snapshot at ts=1.
   //  Filters: filter_hydrologyc, filter_urbanc.
   // ════════════════════════════════════════════════════════════════════
@@ -2329,7 +2339,7 @@ int main(int argc, char **argv) {
   // ════════════════════════════════════════════════════════════════════
   //  Phase 11b — RootWaterUpdate  (routine: "rootwu")
   //
-  //  Uses Phase 4 Tier 2 (ELMxxInitRWU).  Patch→col aggregation.
+  //  Uses shared-kernel (ELMxxInitRWU).  Patch→col aggregation.
   // ════════════════════════════════════════════════════════════════════
 
   PhaseResult rwuRes("Root Water Update", 1.0e-7, mpi_rank);
@@ -2457,7 +2467,7 @@ int main(int argc, char **argv) {
   // ════════════════════════════════════════════════════════════════════
   //  Phase 12 — HydrologyDrainage  (routine: "hydrodrain")
   //
-  //  Uses Phase 4 Tier 2 (ELMxxInitHD).  Three-level indexing:
+  //  Uses shared-kernel (ELMxxInitHD).  Three-level indexing:
   //  column → topounit → gridcell.
   // ════════════════════════════════════════════════════════════════════
 

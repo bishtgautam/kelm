@@ -19,8 +19,7 @@
 
 namespace ELMXX {
 
-/// Total layers in the pentadiagonal system (snow + SSW + soil).
-constexpr int NLEVTOT_P1 = NLEVSNO + 1 + NLEVGRND; // 21
+// NLEVTOT_P1 is defined in Constants.h
 
 
 /// Column-level data for the SoilTemperature kernel (both natural and urban).

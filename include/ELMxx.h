@@ -850,6 +850,10 @@ ELMXX_EXTERN void ELMxxSetForcT(ELMxxType elm, const double *values,
 ELMXX_EXTERN void ELMxxSetWtcol(ELMxxType elm, const double *values,
                                 int length, ELMxxErrorCode *status);
 
+/// Set vegetation transpiration [mm/s] (P,).
+ELMXX_EXTERN void ELMxxSetQflxTranVeg(ELMxxType elm, const double *values,
+                                      int length, ELMxxErrorCode *status);
+
 /// Set PFT type index (P,) int.
 ELMXX_EXTERN void ELMxxSetPatchItype(ELMxxType elm, const int *values,
                                      int length, ELMxxErrorCode *status);
@@ -1031,6 +1035,10 @@ ELMXX_EXTERN void ELMxxComputeCanopySunShadeFractions(ELMxxType elm,
 ELMXX_EXTERN void ELMxxSetTH2osfc(ELMxxType elm, const double *values,
                                   int length, ELMxxErrorCode *status);
 
+/// Set saved surface water temperature [K] (C,).
+ELMXX_EXTERN void ELMxxSetTH2osfcBef(ELMxxType elm, const double *values,
+                                     int length, ELMxxErrorCode *status);
+
 /// Set soil/snow temperature [K] (C, NLEVTOT=20).
 ELMXX_EXTERN void ELMxxSetTSoisno(ELMxxType elm, const double *values,
                                   const int size[2], ELMxxErrorCode *status);
@@ -1039,17 +1047,33 @@ ELMXX_EXTERN void ELMxxSetTSoisno(ELMxxType elm, const double *values,
 ELMXX_EXTERN void ELMxxSetH2osoiLiq(ELMxxType elm, const double *values,
                                     const int size[2], ELMxxErrorCode *status);
 
+/// Set soil-only liquid water for shared hydrology kernels (C, NLEVGRND=15).
+ELMXX_EXTERN void ELMxxSetH2osoiLiqSoi(ELMxxType elm, const double *values,
+                                       const int size[2], ELMxxErrorCode *status);
+
 /// Set soil ice water [kg/m²] (C, NLEVTOT=20).
 ELMXX_EXTERN void ELMxxSetH2osoiIce(ELMxxType elm, const double *values,
                                     const int size[2], ELMxxErrorCode *status);
+
+/// Set soil-only ice water for shared hydrology kernels (C, NLEVGRND=15).
+ELMXX_EXTERN void ELMxxSetH2osoiIceSoi(ELMxxType elm, const double *values,
+                                       const int size[2], ELMxxErrorCode *status);
 
 /// Set layer thickness [m] (C, NLEVTOT=20).
 ELMXX_EXTERN void ELMxxSetDz(ELMxxType elm, const double *values,
                              const int size[2], ELMxxErrorCode *status);
 
+/// Set soil-only layer thickness for shared hydrology kernels (C, NLEVGRND=15).
+ELMXX_EXTERN void ELMxxSetDzSoi(ELMxxType elm, const double *values,
+                                const int size[2], ELMxxErrorCode *status);
+
 /// Set saturated volumetric water content (C, NLEVSOI=10).
 ELMXX_EXTERN void ELMxxSetWatsat(ELMxxType elm, const double *values,
                                  const int size[2], ELMxxErrorCode *status);
+
+/// Set soil-only saturated volumetric water content for shared hydrology kernels.
+ELMXX_EXTERN void ELMxxSetWatsatSoi(ELMxxType elm, const double *values,
+                                    const int size[2], ELMxxErrorCode *status);
 
 /// Set field capacity water content (C, NLEVSOI=10).
 ELMXX_EXTERN void ELMxxSetWatfc(ELMxxType elm, const double *values,
@@ -1114,6 +1138,22 @@ ELMXX_EXTERN void ELMxxSetDisplarPft(ELMxxType elm, const double *values,
 /// Get ground temperature [K] (C,).
 ELMXX_EXTERN void ELMxxGetTGrnd(ELMxxType elm, double *values,
                                 int length, ELMxxErrorCode *status);
+
+/// Get surface water temperature [K] (C,).
+ELMXX_EXTERN void ELMxxGetTH2osfc(ELMxxType elm, double *values,
+                                  int length, ELMxxErrorCode *status);
+
+/// Get phase-change heat flux [W/m^2] (C,).
+ELMXX_EXTERN void ELMxxGetXmf(ELMxxType elm, double *values,
+                              int length, ELMxxErrorCode *status);
+
+/// Get soil/snow temperature (C, NLEVTOT=20).
+ELMXX_EXTERN void ELMxxGetTSoisno(ELMxxType elm, double *values,
+                                  const int size[2], ELMxxErrorCode *status);
+
+/// Get dt/cv factor (C, NLEVTOT=20).
+ELMXX_EXTERN void ELMxxGetFact(ELMxxType elm, double *values,
+                               const int size[2], ELMxxErrorCode *status);
 
 /// Get ground emissivity [-] (C,).
 ELMXX_EXTERN void ELMxxGetEmg(ELMxxType elm, double *values,
@@ -1551,14 +1591,14 @@ ELMXX_EXTERN void ELMxxComputeCanopyFluxes(ELMxxType elm, double dtime,
                                            ELMxxErrorCode *status);
 
 /* ===================================================================
- *  Tier-2 shared-workspace setup
+ *  Persistent-state setup
  *
  *  These functions set fields in the shared naturalCol / naturalPatch
- *  workspace so that Tier-2 Compute functions can read from them.
+ *  workspace so that shared-kernel Compute functions can read from them.
  * =================================================================== */
 
 /* ===================================================================
- *  Setters — Tier-2 column-level metadata (int 1D)
+ *  Setters — column-level metadata (int 1D)
  * =================================================================== */
 
 ELMXX_EXTERN void ELMxxSetColItype(ELMxxType elm, const int *values, int length, ELMxxErrorCode *status);
@@ -1574,15 +1614,18 @@ ELMXX_EXTERN void ELMxxSetColPfti(ELMxxType elm, const int *values, int length, 
 ELMXX_EXTERN void ELMxxSetNlevbed(ELMxxType elm, const int *values, int length, ELMxxErrorCode *status);
 
 /* ===================================================================
- *  Setters — Tier-2 column geometry (2D)
+ *  Setters — column geometry (2D)
  * =================================================================== */
 
 ELMXX_EXTERN void ELMxxSetZ(ELMxxType elm, const double *values, const int size[2], ELMxxErrorCode *status);
 ELMXX_EXTERN void ELMxxSetZi(ELMxxType elm, const double *values, const int size[2], ELMxxErrorCode *status);
+ELMXX_EXTERN void ELMxxSetZP1(ELMxxType elm, const double *values, const int size[2], ELMxxErrorCode *status);
+ELMXX_EXTERN void ELMxxSetZiP1(ELMxxType elm, const double *values, const int size[2], ELMxxErrorCode *status);
+ELMXX_EXTERN void ELMxxSetDzP1(ELMxxType elm, const double *values, const int size[2], ELMxxErrorCode *status);
 ELMXX_EXTERN void ELMxxSetDzH2osfc(ELMxxType elm, const double *values, int length, ELMxxErrorCode *status);
 
 /* ===================================================================
- *  Setters — Tier-2 soil thermal properties (2D)
+ *  Setters — soil thermal properties (2D)
  * =================================================================== */
 
 ELMXX_EXTERN void ELMxxSetTkmg(ELMxxType elm, const double *values, const int size[2], ELMxxErrorCode *status);
@@ -1591,7 +1634,7 @@ ELMXX_EXTERN void ELMxxSetTksatu(ELMxxType elm, const double *values, const int 
 ELMXX_EXTERN void ELMxxSetCsol(ELMxxType elm, const double *values, const int size[2], ELMxxErrorCode *status);
 
 /* ===================================================================
- *  Setters — Tier-2 soil hydraulic properties
+ *  Setters — soil hydraulic properties
  * =================================================================== */
 
 ELMXX_EXTERN void ELMxxSetHksat(ELMxxType elm, const double *values, const int size[2], ELMxxErrorCode *status);
@@ -1604,7 +1647,7 @@ ELMXX_EXTERN void ELMxxSetTopoSlope(ELMxxType elm, const double *values, int len
 ELMXX_EXTERN void ELMxxSetFracH2osfcAct(ELMxxType elm, const double *values, int length, ELMxxErrorCode *status);
 
 /* ===================================================================
- *  Setters — Tier-2 surface boundary conditions
+ *  Setters — surface boundary conditions
  * =================================================================== */
 
 ELMXX_EXTERN void ELMxxSetHsSoil(ELMxxType elm, const double *values, int length, ELMxxErrorCode *status);
@@ -1615,7 +1658,7 @@ ELMXX_EXTERN void ELMxxSetSabgLyrCol(ELMxxType elm, const double *values, const 
 ELMXX_EXTERN void ELMxxSetEflxBot(ELMxxType elm, const double *values, int length, ELMxxErrorCode *status);
 
 /* ===================================================================
- *  Setters — Tier-2 urban thermal
+ *  Setters — urban thermal
  * =================================================================== */
 
 ELMXX_EXTERN void ELMxxSetTBuilding(ELMxxType elm, const double *values, int length, ELMxxErrorCode *status);
@@ -1623,15 +1666,19 @@ ELMXX_EXTERN void ELMxxSetThkUrban(ELMxxType elm, const double *values, const in
 ELMXX_EXTERN void ELMxxSetCvUrban(ELMxxType elm, const double *values, const int size[2], ELMxxErrorCode *status);
 
 /* ===================================================================
- *  Setters — Tier-2 SoilTemperature outputs (intermediate)
+ *  Setters — SoilTemperature outputs (intermediate)
  * =================================================================== */
 
 ELMXX_EXTERN void ELMxxSetXmf(ELMxxType elm, const double *values, int length, ELMxxErrorCode *status);
 ELMXX_EXTERN void ELMxxSetEflxBuildingHeat(ELMxxType elm, const double *values, int length, ELMxxErrorCode *status);
 ELMXX_EXTERN void ELMxxSetFact(ELMxxType elm, const double *values, const int size[2], ELMxxErrorCode *status);
+ELMXX_EXTERN void ELMxxSetTssbef(ELMxxType elm, const double *values, const int size[2], ELMxxErrorCode *status);
+ELMXX_EXTERN void ELMxxSetTSoisnoP1(ELMxxType elm, const double *values, const int size[2], ELMxxErrorCode *status);
+ELMXX_EXTERN void ELMxxSetH2osoiLiqP1(ELMxxType elm, const double *values, const int size[2], ELMxxErrorCode *status);
+ELMXX_EXTERN void ELMxxSetH2osoiIceP1(ELMxxType elm, const double *values, const int size[2], ELMxxErrorCode *status);
 
 /* ===================================================================
- *  Setters — Tier-2 SoilFluxes column-level
+ *  Setters — SoilFluxes column-level
  * =================================================================== */
 
 ELMXX_EXTERN void ELMxxSetXmfH2osfc(ELMxxType elm, const double *values, int length, ELMxxErrorCode *status);
@@ -1640,7 +1687,7 @@ ELMXX_EXTERN void ELMxxSetEflxH2osfcToSnow(ELMxxType elm, const double *values, 
 ELMXX_EXTERN void ELMxxSetErrseiCol(ELMxxType elm, const double *values, int length, ELMxxErrorCode *status);
 
 /* ===================================================================
- *  Setters — Tier-2 SurfRunInfil inputs
+ *  Setters — SurfRunInfil inputs
  * =================================================================== */
 
 ELMXX_EXTERN void ELMxxSetQflxTopSoil(ELMxxType elm, const double *values, int length, ELMxxErrorCode *status);
@@ -1651,7 +1698,7 @@ ELMXX_EXTERN void ELMxxSetQflxEvSoilCol(ELMxxType elm, const double *values, int
 ELMXX_EXTERN void ELMxxSetQflxEvH2osfcCol(ELMxxType elm, const double *values, int length, ELMxxErrorCode *status);
 
 /* ===================================================================
- *  Setters — Tier-2 SurfRunInfil outputs (also intermediate)
+ *  Setters — SurfRunInfil outputs (also intermediate)
  * =================================================================== */
 
 ELMXX_EXTERN void ELMxxSetQflxSurf(ELMxxType elm, const double *values, int length, ELMxxErrorCode *status);
@@ -1666,7 +1713,7 @@ ELMXX_EXTERN void ELMxxSetQflxGrossInflSoil(ELMxxType elm, const double *values,
 ELMXX_EXTERN void ELMxxSetQflxGrossEvapSoil(ELMxxType elm, const double *values, int length, ELMxxErrorCode *status);
 
 /* ===================================================================
- *  Setters — Tier-2 RootWaterUpdate
+ *  Setters — RootWaterUpdate
  * =================================================================== */
 
 ELMXX_EXTERN void ELMxxSetQflxTranVegCol(ELMxxType elm, const double *values, int length, ELMxxErrorCode *status);
@@ -1674,7 +1721,7 @@ ELMXX_EXTERN void ELMxxSetRootrCol(ELMxxType elm, const double *values, const in
 ELMXX_EXTERN void ELMxxSetQflxRootsoi(ELMxxType elm, const double *values, const int size[2], ELMxxErrorCode *status);
 
 /* ===================================================================
- *  Setters — Tier-2 HydrologyDrainage inputs
+ *  Setters — HydrologyDrainage inputs
  * =================================================================== */
 
 ELMXX_EXTERN void ELMxxSetH2ocanCol(ELMxxType elm, const double *values, int length, ELMxxErrorCode *status);
@@ -1698,7 +1745,7 @@ ELMXX_EXTERN void ELMxxSetFSurfCol(ELMxxType elm, const double *values, int leng
 ELMXX_EXTERN void ELMxxSetH2osoiVol(ELMxxType elm, const double *values, const int size[2], ELMxxErrorCode *status);
 
 /* ===================================================================
- *  Setters — Tier-2 HydrologyDrainage outputs (intermediate)
+ *  Setters — HydrologyDrainage outputs (intermediate)
  * =================================================================== */
 
 ELMXX_EXTERN void ELMxxSetEndwb(ELMxxType elm, const double *values, int length, ELMxxErrorCode *status);
@@ -1715,7 +1762,7 @@ ELMXX_EXTERN void ELMxxSetQflxGlciceFrz(ELMxxType elm, const double *values, int
 ELMXX_EXTERN void ELMxxSetQflxIrrDemand(ELMxxType elm, const double *values, int length, ELMxxErrorCode *status);
 
 /* ===================================================================
- *  Setters — Tier-2 patch metadata (int 1D)
+ *  Setters — patch metadata (int 1D)
  * =================================================================== */
 
 ELMXX_EXTERN void ELMxxSetPatchLandunit(ELMxxType elm, const int *values, int length, ELMxxErrorCode *status);
@@ -1724,12 +1771,25 @@ ELMXX_EXTERN void ELMxxSetIsOnSoilCol(ELMxxType elm, const int *values, int leng
 ELMXX_EXTERN void ELMxxSetIsOnCropCol(ELMxxType elm, const int *values, int length, ELMxxErrorCode *status);
 
 /* ===================================================================
- *  Setters — Tier-2 patch SoilFluxes in/out and outputs
+ *  Setters — patch SoilFluxes in/out and outputs
  * =================================================================== */
 
+ELMXX_EXTERN void ELMxxSetSabgSoil(ELMxxType elm, const double *values, int length, ELMxxErrorCode *status);
+ELMXX_EXTERN void ELMxxSetSabgSnow(ELMxxType elm, const double *values, int length, ELMxxErrorCode *status);
+ELMXX_EXTERN void ELMxxSetDlrad(ELMxxType elm, const double *values, int length, ELMxxErrorCode *status);
+ELMXX_EXTERN void ELMxxSetUlrad(ELMxxType elm, const double *values, int length, ELMxxErrorCode *status);
+ELMXX_EXTERN void ELMxxSetCgrnds(ELMxxType elm, const double *values, int length, ELMxxErrorCode *status);
+ELMXX_EXTERN void ELMxxSetCgrndl(ELMxxType elm, const double *values, int length, ELMxxErrorCode *status);
+ELMXX_EXTERN void ELMxxSetEflxShVeg(ELMxxType elm, const double *values, int length, ELMxxErrorCode *status);
+ELMXX_EXTERN void ELMxxSetQflxEvapVeg(ELMxxType elm, const double *values, int length, ELMxxErrorCode *status);
 ELMXX_EXTERN void ELMxxSetEflxWasteheat(ELMxxType elm, const double *values, int length, ELMxxErrorCode *status);
 ELMXX_EXTERN void ELMxxSetEflxHeatFromAc(ELMxxType elm, const double *values, int length, ELMxxErrorCode *status);
 ELMXX_EXTERN void ELMxxSetEflxTraffic(ELMxxType elm, const double *values, int length, ELMxxErrorCode *status);
+ELMXX_EXTERN void ELMxxSetEflxShGrnd(ELMxxType elm, const double *values, int length, ELMxxErrorCode *status);
+ELMXX_EXTERN void ELMxxSetQflxEvapSoi(ELMxxType elm, const double *values, int length, ELMxxErrorCode *status);
+ELMXX_EXTERN void ELMxxSetQflxEvSnow(ELMxxType elm, const double *values, int length, ELMxxErrorCode *status);
+ELMXX_EXTERN void ELMxxSetQflxEvSoil(ELMxxType elm, const double *values, int length, ELMxxErrorCode *status);
+ELMXX_EXTERN void ELMxxSetQflxEvH2osfc(ELMxxType elm, const double *values, int length, ELMxxErrorCode *status);
 ELMXX_EXTERN void ELMxxSetEflxLwradOut(ELMxxType elm, const double *values, int length, ELMxxErrorCode *status);
 ELMXX_EXTERN void ELMxxSetEflxLwradNet(ELMxxType elm, const double *values, int length, ELMxxErrorCode *status);
 ELMXX_EXTERN void ELMxxSetEflxLwradNetU(ELMxxType elm, const double *values, int length, ELMxxErrorCode *status);
@@ -1737,8 +1797,32 @@ ELMXX_EXTERN void ELMxxSetQflxSnwcpLiq(ELMxxType elm, const double *values, int 
 ELMXX_EXTERN void ELMxxSetQflxSnwcpIce(ELMxxType elm, const double *values, int length, ELMxxErrorCode *status);
 ELMXX_EXTERN void ELMxxSetRootrPatch(ELMxxType elm, const double *values, const int size[2], ELMxxErrorCode *status);
 
+// ── Shared-kernel metadata setters ─────────────────────────────────
+//
+// These write to elm->shared (SharedKernelMetadata).  Call
+// ELMxxInitSharedMetadata once during setup to allocate the views,
+// then use these setters each timestep to populate filter / forcing data.
+
+/// Allocate shared-kernel metadata views (filters, forcing, temporaries).
+/// Must be called before the shared-metadata setters below.
+ELMXX_EXTERN void ELMxxInitSharedMetadata(ELMxxType elm,
+    int numTopounits, int numGridcells,
+    int numFilterNoLakeC, int numFilterNoLakeP,
+    int numFilterHydrologyC, int numFilterUrbanC,
+    double dtime, ELMxxErrorCode *status);
+
+ELMXX_EXTERN void ELMxxSetSharedUrbpoi(ELMxxType elm, const int *values, int length, ELMxxErrorCode *status);
+ELMXX_EXTERN void ELMxxSetSharedFilterNolakec(ELMxxType elm, const int *values, int length, ELMxxErrorCode *status);
+ELMXX_EXTERN void ELMxxSetSharedFilterNolakep(ELMxxType elm, const int *values, int length, ELMxxErrorCode *status);
+ELMXX_EXTERN void ELMxxSetSharedFilterHydrologyc(ELMxxType elm, const int *values, int length, ELMxxErrorCode *status);
+ELMXX_EXTERN void ELMxxSetSharedFilterUrbanc(ELMxxType elm, const int *values, int length, ELMxxErrorCode *status);
+ELMXX_EXTERN void ELMxxSetSharedFover(ELMxxType elm, const double *values, int length, ELMxxErrorCode *status);
+ELMXX_EXTERN void ELMxxSetSharedForcRain(ELMxxType elm, const double *values, int length, ELMxxErrorCode *status);
+ELMXX_EXTERN void ELMxxSetSharedForcSnow(ELMxxType elm, const double *values, int length, ELMxxErrorCode *status);
+ELMXX_EXTERN void ELMxxSetSharedQflxFloodg(ELMxxType elm, const double *values, int length, ELMxxErrorCode *status);
+
 /* ╔═══════════════════════════════════════════════════════════════════╗
- * ║  Phase 4 Tier 2 — Standalone Kernel C API                       ║
+ * ║  Shared-Kernel C API                       ║
  * ║                                                                   ║
  * ║  Each kernel has:                                                 ║
  * ║    ELMxxInit<K>     — allocate the kernel data struct             ║

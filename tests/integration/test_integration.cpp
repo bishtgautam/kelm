@@ -2301,7 +2301,7 @@ protected:
       kv::bulk_int(d.filter_nolakec, v); }
 
     // ── Run ──
-    HydrologyDrainage(d);
+    HydrologyDrainageNatural(d);
     // ── Validate at filtered column indices ──
     auto filter_0 = filter_vec;
     for (auto &x : filter_0) x -= 1;

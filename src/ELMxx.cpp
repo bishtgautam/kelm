@@ -1129,6 +1129,12 @@ void ELMxxSetWtcol(ELMxxType elm, const double *values, int length,
   ELMXX::SetView1D(elm->naturalPatch.wtcol, values, length, status);
 }
 
+void ELMxxSetQflxTranVeg(ELMxxType elm, const double *values, int length,
+                        ELMxxErrorCode *status) {
+  if (!ELMXX::ValidateInputsWithData(elm, values, status)) return;
+  ELMXX::SetView1D(elm->naturalPatch.qflx_tran_veg, values, length, status);
+}
+
 void ELMxxSetPatchItype(ELMxxType elm, const int *values, int length,
                         ELMxxErrorCode *status) {
   if (!ELMXX::ValidateInputsWithData(elm, values, status)) return;
@@ -1385,6 +1391,12 @@ void ELMxxSetTH2osfc(ELMxxType elm, const double *values, int length,
   ELMXX::SetView1D(elm->naturalCol.t_h2osfc, values, length, status);
 }
 
+void ELMxxSetTH2osfcBef(ELMxxType elm, const double *values, int length,
+                        ELMxxErrorCode *status) {
+  if (!ELMXX::ValidateInputsWithData(elm, values, status)) return;
+  ELMXX::SetView1D(elm->naturalCol.t_h2osfc_bef, values, length, status);
+}
+
 void ELMxxSetTSoisno(ELMxxType elm, const double *values, const int size[2],
                      ELMxxErrorCode *status) {
   if (!ELMXX::ValidateInputsWithData(elm, values, status)) return;
@@ -1503,6 +1515,30 @@ void ELMxxGetTGrnd(ELMxxType elm, double *values, int length,
                    ELMxxErrorCode *status) {
   if (!ELMXX::ValidateInputsWithData(elm, values, status)) return;
   ELMXX::GetView1D(elm->naturalCol.t_grnd, values, length, status);
+}
+
+void ELMxxGetTH2osfc(ELMxxType elm, double *values, int length,
+                     ELMxxErrorCode *status) {
+  if (!ELMXX::ValidateInputsWithData(elm, values, status)) return;
+  ELMXX::GetView1D(elm->naturalCol.t_h2osfc, values, length, status);
+}
+
+void ELMxxGetXmf(ELMxxType elm, double *values, int length,
+                 ELMxxErrorCode *status) {
+  if (!ELMXX::ValidateInputsWithData(elm, values, status)) return;
+  ELMXX::GetView1D(elm->naturalCol.xmf, values, length, status);
+}
+
+void ELMxxGetTSoisno(ELMxxType elm, double *values, const int size[2],
+                     ELMxxErrorCode *status) {
+  if (!ELMXX::ValidateInputsWithData(elm, values, status)) return;
+  ELMXX::GetView2D(elm->naturalCol.t_soisno, values, size, status);
+}
+
+void ELMxxGetFact(ELMxxType elm, double *values, const int size[2],
+                  ELMxxErrorCode *status) {
+  if (!ELMXX::ValidateInputsWithData(elm, values, status)) return;
+  ELMXX::GetView2D(elm->naturalCol.fact, values, size, status);
 }
 
 void ELMxxGetEmg(ELMxxType elm, double *values, int length,

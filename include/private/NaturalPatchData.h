@@ -214,20 +214,20 @@ struct NaturalPatchData {
   DECLARE_DEVICE_VIEW(1DReal, fsds_nir_d)   // solarabs_vars%fsds_nir_d_patch [W/m²]
   DECLARE_DEVICE_VIEW(1DReal, fsds_nir_i)   // solarabs_vars%fsds_nir_i_patch [W/m²]
 
-  // ── Tier-2 patch metadata ────────────────────────────────────────────
+  // ── Patch metadata (shared kernels) ────────────────────────────────────────────
 
   DECLARE_DEVICE_VIEW(1DI4,   patch_landunit) // veg_pp%landunit — patch → landunit (0-based)
   DECLARE_DEVICE_VIEW(1DI4,   patch_active)   // veg_pp%active — patch active flag
   DECLARE_DEVICE_VIEW(1DI4,   is_on_soil_col) // patch on natural soil column
   DECLARE_DEVICE_VIEW(1DI4,   is_on_crop_col) // patch on crop column
 
-  // ── Tier-2 urban flux inputs ─────────────────────────────────────────
+  // ── Urban flux inputs ─────────────────────────────────────────
 
   DECLARE_DEVICE_VIEW(1DReal, eflx_wasteheat)    // energyflux_vars%eflx_wasteheat [W/m²]
   DECLARE_DEVICE_VIEW(1DReal, eflx_heat_from_ac) // energyflux_vars%eflx_heat_from_ac [W/m²]
   DECLARE_DEVICE_VIEW(1DReal, eflx_traffic)      // energyflux_vars%eflx_traffic [W/m²]
 
-  // ── Tier-2 SoilFluxes in/out ─────────────────────────────────────────
+  // ── SoilFluxes in/out ─────────────────────────────────────────
 
   DECLARE_DEVICE_VIEW(1DReal, eflx_lwrad_out)    // energyflux_vars%eflx_lwrad_out [W/m²]
   DECLARE_DEVICE_VIEW(1DReal, eflx_lwrad_net)    // energyflux_vars%eflx_lwrad_net [W/m²]
@@ -235,7 +235,7 @@ struct NaturalPatchData {
   DECLARE_DEVICE_VIEW(1DReal, qflx_snwcp_liq)    // waterflux_vars%qflx_snwcp_liq [mm/s]
   DECLARE_DEVICE_VIEW(1DReal, qflx_snwcp_ice)    // waterflux_vars%qflx_snwcp_ice [mm/s]
 
-  // ── Tier-2 SoilFluxes outputs ────────────────────────────────────────
+  // ── SoilFluxes outputs ────────────────────────────────────────
 
   DECLARE_DEVICE_VIEW(1DReal, eflx_sh_tot_r)     // energyflux_vars%eflx_sh_tot_r [W/m²]
   DECLARE_DEVICE_VIEW(1DReal, eflx_sh_tot_u)     // energyflux_vars%eflx_sh_tot_u [W/m²]
@@ -257,7 +257,7 @@ struct NaturalPatchData {
   DECLARE_DEVICE_VIEW(1DReal, qflx_dew_grnd)     // waterflux_vars%qflx_dew_grnd [mm/s]
   DECLARE_DEVICE_VIEW(1DReal, errsoi_patch)      // energyflux_vars%errsoi_patch [W/m²]
 
-  // ── Tier-2 RootWaterUpdate ───────────────────────────────────────────
+  // ── RootWaterUpdate ───────────────────────────────────────────
 
   DECLARE_DEVICE_VIEW(2DReal, rootr_patch)       // soilstate_vars%rootr_patch (P, NLEVGRND) [-]
 
@@ -413,25 +413,25 @@ struct NaturalPatchData {
     ALLOCATE_DEVICE_VIEW(fsds_nir_d, Array1DReal, numPatches)
     ALLOCATE_DEVICE_VIEW(fsds_nir_i, Array1DReal, numPatches)
 
-    // ── Tier-2 patch metadata ──
+    // ── Patch metadata (shared kernels) ──
     ALLOCATE_DEVICE_VIEW_INT(patch_landunit, Array1DI4,   numPatches)
     ALLOCATE_DEVICE_VIEW_INT(patch_active,   Array1DI4,   numPatches)
     ALLOCATE_DEVICE_VIEW_INT(is_on_soil_col, Array1DI4,   numPatches)
     ALLOCATE_DEVICE_VIEW_INT(is_on_crop_col, Array1DI4,   numPatches)
 
-    // ── Tier-2 urban flux inputs ──
+    // ── Urban flux inputs ──
     ALLOCATE_DEVICE_VIEW(eflx_wasteheat,    Array1DReal, numPatches)
     ALLOCATE_DEVICE_VIEW(eflx_heat_from_ac, Array1DReal, numPatches)
     ALLOCATE_DEVICE_VIEW(eflx_traffic,      Array1DReal, numPatches)
 
-    // ── Tier-2 SoilFluxes in/out ──
+    // ── SoilFluxes in/out ──
     ALLOCATE_DEVICE_VIEW(eflx_lwrad_out,    Array1DReal, numPatches)
     ALLOCATE_DEVICE_VIEW(eflx_lwrad_net,    Array1DReal, numPatches)
     ALLOCATE_DEVICE_VIEW(eflx_lwrad_net_u,  Array1DReal, numPatches)
     ALLOCATE_DEVICE_VIEW(qflx_snwcp_liq,    Array1DReal, numPatches)
     ALLOCATE_DEVICE_VIEW(qflx_snwcp_ice,    Array1DReal, numPatches)
 
-    // ── Tier-2 SoilFluxes outputs ──
+    // ── SoilFluxes outputs ──
     ALLOCATE_DEVICE_VIEW(eflx_sh_tot_r,     Array1DReal, numPatches)
     ALLOCATE_DEVICE_VIEW(eflx_sh_tot_u,     Array1DReal, numPatches)
     ALLOCATE_DEVICE_VIEW(eflx_lh_tot_r,     Array1DReal, numPatches)
@@ -452,7 +452,7 @@ struct NaturalPatchData {
     ALLOCATE_DEVICE_VIEW(qflx_dew_grnd,     Array1DReal, numPatches)
     ALLOCATE_DEVICE_VIEW(errsoi_patch,      Array1DReal, numPatches)
 
-    // ── Tier-2 RootWaterUpdate ──
+    // ── RootWaterUpdate ──
     ALLOCATE_DEVICE_VIEW(rootr_patch,       Array2DReal, numPatches, NLEVGRND)
   }
 };

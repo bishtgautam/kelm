@@ -9489,7 +9489,7 @@ contains
     call ELMxxGetSubSurfAbsSW_C(elm%ptr, c_loc(values), length, status)
   end subroutine ELMxxGetSubSurfAbsSW
 
-  ! --- Tier 2: Standalone kernel wrappers ---
+  ! --- Shared-kernel wrappers ---
 
   subroutine ELMxxInitST(elm, numCols, dtime, status)
     type(ELMxxType), intent(in) :: elm

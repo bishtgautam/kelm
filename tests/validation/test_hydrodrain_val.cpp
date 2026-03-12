@@ -243,7 +243,7 @@ protected:
     // Run the kernel
     // ═══════════════════════════════════════════════════════════════════
 
-    HydrologyDrainage(d);
+    HydrologyDrainageNatural(d);
 
     // ═══════════════════════════════════════════════════════════════════
     // Compare outputs — only at filtered column indices

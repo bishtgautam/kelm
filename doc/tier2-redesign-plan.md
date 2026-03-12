@@ -1,4 +1,4 @@
-# Tier-2 Redesign Plan — Separate Surfaces, Common Kernels
+# shared-kernel Redesign Plan — Separate Surfaces, Common Kernels
 
 ## Design Principles
 
@@ -14,17 +14,17 @@
 ### Remove from `ELMImpl.h`
 - Filter arrays: `filter_nolakec`, `filter_nolakep`, `filter_hydrologyc`, `filter_urbanc`
 - Filter counts: `numFilterNolakeC`, `numFilterNolakeP`, `numFilterHydrologyC`, `numFilterUrbanC`
-- `initTier2Filters()` method
+- `initSharedKernelFilters()` method
 - Multi-level arrays: `landunit_urbpoi`, `gridcell_fover`, `gridcell_qflx_floodg`, `topo_forc_rain`, `topo_forc_snow`
-- `initTier2MultiLevel()` method, `numLandunits`
+- `initSharedKernelMultiLevel()` method, `numLandunits`
 
 ### Remove from `ELMxx.h`
-- `ELMxxInitTier2Filters`, `ELMxxInitTier2MultiLevel` declarations
+- `ELMxxInitSharedKernelFilters`, `ELMxxInitSharedKernelMultiLevel` declarations
 - 4 filter setter declarations (`ELMxxSetFilterNolakec`, etc.)
 - 5 multi-level setter declarations (`ELMxxSetGridcellFover`, etc.)
 
-### Remove from `ELMxxSettersTier2.cpp`
-- `ELMxxInitTier2Filters`, `ELMxxInitTier2MultiLevel` implementations
+### Remove from `ELMxxSetters.cpp`
+- `ELMxxInitSharedKernelFilters`, `ELMxxInitSharedKernelMultiLevel` implementations
 - 4 filter setter implementations
 - 5 multi-level setter implementations
 
@@ -51,7 +51,7 @@ Remove urban-specific branching from kernel implementations:
 | HydrologyDrainage | Inline urban branches (wall/roof, water balance) | Moderate — extract urban logic |
 
 - Urban-specific physics moves to urban entry point (pre/post common kernel)
-- Existing Tier-2 data structs become the common scratch struct (unchanged kernel interface)
+- Existing shared-kernel data structs become the common scratch struct (unchanged kernel interface)
 
 ## Phase 2: New surface-specific C-API entry points
 

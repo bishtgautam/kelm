@@ -6,9 +6,14 @@
 #include "private/KokkosViewMacros.h"
 #include "private/NaturalColumnData.h"
 #include "private/NaturalPatchData.h"
+#include "private/SharedKernelMetadata.h"
 #include "private/UrbanData.h"
+#include "private/UrbanColumnData.h"
+#include "private/UrbanPatchData.h"
 
-// Standalone kernel data structs (Phase 4 Tier 2)
+// Standalone kernel data structs kept for legacy standalone validation tests.
+// Shared kernels now operate on persistent surface-specific storage via
+// Build*NaturalView / Build*UrbanView functions.
 #include "private/SoilTemperatureData.h"
 #include "private/SoilFluxesData.h"
 #include "private/SurfRunInfilData.h"
@@ -18,12 +23,14 @@
 #include "private/LakeTemperatureData.h"
 #include "private/LakeHydrologyData.h"
 
+#include <Kokkos_Core.hpp>
+
 namespace ELMXX {
 
 /// Top-level ELMxx implementation struct.
 ///
-/// This is the whole ELM model: state, parameters, scratch memory,
-/// and configuration.  Each sub-struct owns its own Kokkos::View arrays
+/// This is the whole ELM model: state, parameters, shared metadata,
+/// and configuration. Each sub-struct owns its own Kokkos::View arrays
 /// indexed 0:N for that surface type, rather than a single flat begc:endc
 /// allocation spanning all column types.
 struct _p_ELMxx {
@@ -32,6 +39,8 @@ struct _p_ELMxx {
   int numNaturalColumns;
   int numNaturalPatches;
   int numUrbanLandunits;
+  int numUrbanColumns   = 0;
+  int numUrbanPatches   = 0;
   int numLakeColumns   = 0;
   int numLakePatches   = 0;
   int numTopounits     = 0;
@@ -40,10 +49,16 @@ struct _p_ELMxx {
   // --- Per-surface-type data ---
   NaturalColumnData naturalCol;   // column-level views for natural vegetation
   NaturalPatchData  naturalPatch; // patch-level views for natural vegetation
-  UrbanData         urban;        // urban landunit views (5 surface types)
+  UrbanData         urban;        // urban-only landunit views (5 surface types)
+  UrbanColumnData   urbanCol;     // shared-kernel urban column state
+  UrbanPatchData    urbanPatch;   // shared-kernel urban patch state
+  SharedKernelMetadata shared;    // filters and cross-level forcing for common kernels
 
-  // --- Standalone kernel data structs (Phase 4 Tier 2) ---
-  // These are allocated lazily by ELMxxInit* functions.
+  // --- Config scalars for shared kernels ---
+  double dtime            = 1800.0; // model timestep [s]
+  int    numLandunits     = 0;      // number of landunits (for urbpoi)
+
+  // --- Legacy standalone kernel data structs (for standalone validation) ---
   SoilTemperatureData  soilTemp;
   SoilFluxesData       soilFluxes;
   SurfRunInfilData     surfRunInfil;
@@ -57,7 +72,7 @@ struct _p_ELMxx {
   Array1DReal z0mr_pft;           // (NUMPFT+1,) ratio roughness / htop
   Array1DReal displar_pft;        // (NUMPFT+1,) ratio displacement / htop
 
-  // --- Config scalars (Tier-2 physics) ---
+  // --- Config scalars for SurfRunInfil ---
   int    origflag         = 1;    // SoilTemperature: phase-change algorithm
   int    h2osfcflag       = 1;    // SurfRunInfil: h2osfc scheme flag
   int    use_modified_infil = 1;  // SurfRunInfil: modified infiltration
@@ -78,6 +93,52 @@ struct _p_ELMxx {
     const int nPFT = NUMPFT + 1;
     ALLOCATE_DEVICE_VIEW(z0mr_pft,    Array1DReal, nPFT)
     ALLOCATE_DEVICE_VIEW(displar_pft, Array1DReal, nPFT)
+  }
+
+  /// Allocate cross-level forcing and active filters for shared kernels.
+  void AllocateSharedMetadata(int numTopos, int numGrid,
+                              int numNoLakeC, int numNoLakeP,
+                              int numHydrologyC, int numUrbanC) {
+    numTopounits = numTopos;
+    numGridcells = numGrid;
+    shared = SharedKernelMetadata(numTopos, numGrid, numNoLakeC, numNoLakeP,
+                                  numHydrologyC, numUrbanC);
+  }
+
+  /// Grow shared metadata storage as shared-kernel init routines discover
+  /// filters and cross-level forcing dimensions.
+  void EnsureSharedMetadata(int numTopos, int numGrid,
+                            int numNoLakeC, int numNoLakeP,
+                            int numHydrologyC, int numUrbanC) {
+    const int newTopos = numTopos > numTopounits ? numTopos : numTopounits;
+    const int newGrid = numGrid > numGridcells ? numGrid : numGridcells;
+    const int newNoLakeC = numNoLakeC > shared.numFilterNoLakeC
+                               ? numNoLakeC : shared.numFilterNoLakeC;
+    const int newNoLakeP = numNoLakeP > shared.numFilterNoLakeP
+                               ? numNoLakeP : shared.numFilterNoLakeP;
+    const int newHydrologyC = numHydrologyC > shared.numFilterHydrologyC
+                                  ? numHydrologyC : shared.numFilterHydrologyC;
+    const int newUrbanC = numUrbanC > shared.numFilterUrbanC
+                              ? numUrbanC : shared.numFilterUrbanC;
+
+    const bool changed = newTopos != numTopounits ||
+                         newGrid != numGridcells ||
+                         newNoLakeC != shared.numFilterNoLakeC ||
+                         newNoLakeP != shared.numFilterNoLakeP ||
+                         newHydrologyC != shared.numFilterHydrologyC ||
+                         newUrbanC != shared.numFilterUrbanC;
+    if (!changed) return;
+
+    AllocateSharedMetadata(newTopos, newGrid, newNoLakeC, newNoLakeP,
+                           newHydrologyC, newUrbanC);
+  }
+
+  /// Allocate persistent urban column/patch state for shared kernels.
+  void AllocateUrbanSharedState(int numUrbCols, int numUrbPatches) {
+    numUrbanColumns = numUrbCols;
+    numUrbanPatches = numUrbPatches;
+    urbanCol = UrbanColumnData(numUrbCols);
+    urbanPatch = UrbanPatchData(numUrbPatches, numUrbanLandunits);
   }
 };
 

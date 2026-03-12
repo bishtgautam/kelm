@@ -341,7 +341,7 @@ the `elmxx` reader should be retired or refactored to match.
 
 ### R4 — Unify data-header view macros  *(MEDIUM)*
 
-Five Tier-2 data headers each define their own private view macros
+Five shared-kernel data headers each define their own private view macros
 (`SOILTEMP_DECLARE_DEVICE_VIEW`, `SURFRUNINFL_DECLARE_VIEW`, etc.) that
 duplicate `KokkosViewMacros.h` but add `MemLayout`.  These should either:
 - be folded into `KokkosViewMacros.h` (adding `MemLayout` centrally), or

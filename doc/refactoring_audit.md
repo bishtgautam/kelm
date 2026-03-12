@@ -159,16 +159,16 @@ There are two macro families for declaring and allocating Kokkos views in data h
 
 | Pattern | Headers | Macro source |
 |---|---|---|
-| **Tier 1** — shared macros | `NaturalColumnData.h`, `NaturalPatchData.h`, `LakeData.h`, `LakeHydrologyData.h`, `LakeTemperatureData.h`, `UrbanData.h` | `KokkosViewMacros.h` (`DECLARE_DEVICE_VIEW`, `ALLOCATE_DEVICE_VIEW`) |
-| **Tier 2** — per-header private macros | `SoilTemperatureData.h`, `SoilFluxesData.h`, `SurfRunInfilData.h`, `RootWaterUpdateData.h`, `HydrologyDrainageData.h` | Each file defines its own `*_DECLARE_VIEW` / `*_ALLOCATE_VIEW` with explicit `MemLayout` |
+| **persistent** — shared macros | `NaturalColumnData.h`, `NaturalPatchData.h`, `LakeData.h`, `LakeHydrologyData.h`, `LakeTemperatureData.h`, `UrbanData.h` | `KokkosViewMacros.h` (`DECLARE_DEVICE_VIEW`, `ALLOCATE_DEVICE_VIEW`) |
+| **shared-kernel** — per-header private macros | `SoilTemperatureData.h`, `SoilFluxesData.h`, `SurfRunInfilData.h`, `RootWaterUpdateData.h`, `HydrologyDrainageData.h` | Each file defines its own `*_DECLARE_VIEW` / `*_ALLOCATE_VIEW` with explicit `MemLayout` |
 
-Both expand to the same thing—`Kokkos::View<T*, MemLayout, Kokkos::DefaultExecutionSpace::memory_space>`. The Tier-2 macros were introduced as a quick MemLayout fix but now duplicate `KokkosViewMacros.h`.
+Both expand to the same thing—`Kokkos::View<T*, MemLayout, Kokkos::DefaultExecutionSpace::memory_space>`. The shared-kernel macros were introduced as a quick MemLayout fix but now duplicate `KokkosViewMacros.h`.
 
 ### Where
-5 Tier-2 files in `include/private/`.
+5 shared-kernel files in `include/private/`.
 
 ### Refactored Design
-Migrate Tier-2 headers to use `KokkosViewMacros.h`:
+Migrate shared-kernel headers to use `KokkosViewMacros.h`:
 
 ```cpp
 // Before (SoilFluxesData.h)
@@ -415,7 +415,7 @@ The production driver becomes ~100 lines (from 3,524). The time-stepping logic i
 | 2 | Shared topology discovery | **HIGH** | ~400 | driver.cpp, ValidationFixture.h, UrbanValidationFixture.h, new Topology.h |
 | 3 | Consolidate DiagnosticReader | **HIGH** | ~240 | driver/DiagnosticReader.h (delete), include/private/DiagnosticReader.h, driver.cpp, test_integration.cpp |
 | 4 | UrbanValidationFixture dedup | **MEDIUM** | ~120 | UrbanValidationFixture.h, (optionally) new TestUtils.h |
-| 5 | Data-header macro unification | **MEDIUM** | ~150 | 5 Tier-2 Data.h files, KokkosViewMacros.h |
+| 5 | Data-header macro unification | **MEDIUM** | ~150 | 5 shared-kernel Data.h files, KokkosViewMacros.h |
 | 6 | Validation test table-driven inputs/outputs | **MEDIUM** ✅ | ~1 100 saved | 6 *_val.cpp files, VarSpec.h, ValidationFixture.h |
 | 7 | `kv::` namespace extraction | **MEDIUM** ✅ | ~80 | test_integration.cpp, KokkosViewHelpers.h |
 | 8 | Shared `relClose`/`extract`/`to_layout_left` | **LOW** ✅ | ~60 | TestUtils.h (relClose), `to_layout_left` already shared |
