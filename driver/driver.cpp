@@ -1,9 +1,11 @@
 /// @file driver.cpp
-/// Minimal ELMxx production driver.
+/// ELMxx production driver â reads atmospheric forcing from an ELM
+/// diagnostic binary and runs the full physics sequence per timestep.
 ///
-/// Reads an ELM ELMDIAG1 diagnostic binary, discovers topology, sets initial
-/// state + forcing per timestep, runs the full physics sequence, and reports
-/// summary statistics.
+/// Architecture:
+///   setupInitialState()     â one-time properties, state, upstream data
+///   setAtmosphericForcing() â per-timestep atmospheric forcing only
+///   main()                  â clean timestep loop calling all physics
 ///
 /// Usage:  mpirun -n 1 elmxx_driver /path/to/elm_diagnostics.bin
 
@@ -12,10 +14,523 @@
 #include <ELMxx.h>
 #include <ELMxxMacros.h>
 #include <Kokkos_Core.hpp>
+#include <algorithm>
+#include <cmath>
 #include <iostream>
+#include <map>
+#include <memory>
 #include <mpi.h>
 #include <string>
 #include <vector>
+
+// ââ Constants ââââââââââââââââââââââââââââââââââââââââââââââââââââââââââââ
+static constexpr int NUMRAD   = 2;
+static constexpr int NLEVSNO  = 5;
+static constexpr int NLYR     = NLEVSNO + 1;
+static constexpr int NLEVGRND = 15;
+static constexpr int NLEVSOI  = 10;
+static constexpr int NLEVTOT  = NLEVSNO + NLEVGRND;
+static constexpr int ITMAX    = 41;
+static constexpr double DTIME = 1800.0;
+static constexpr double PONDMX_URBAN = 1.0;
+
+using InputMap = std::map<std::string, const elmxx::DiagRecord *>;
+
+// ââ Extraction helpers ââââââââââââââââââââââââââââââââââââââââââââââââââââââ
+
+static void extract1D(const std::vector<double> &src,
+                      const std::vector<int> &idx,
+                      std::vector<double> &out) {
+  const int n = static_cast<int>(idx.size());
+  out.resize(n);
+  for (int i = 0; i < n; ++i) out[i] = src[idx[i]];
+}
+
+static void extractInt1D(const std::vector<int> &src,
+                         const std::vector<int> &idx,
+                         std::vector<int> &out) {
+  const int n = static_cast<int>(idx.size());
+  out.resize(n);
+  for (int i = 0; i < n; ++i) out[i] = src[idx[i]];
+}
+
+static void extract2D(const std::vector<double> &src,
+                      const std::vector<int> &idx, int /*n1*/, int d2,
+                      std::vector<double> &out) {
+  const int n = static_cast<int>(idx.size());
+  out.resize(n * d2);
+  for (int j = 0; j < d2; ++j)
+    for (int i = 0; i < n; ++i)
+      out[j * n + i] = src[idx[i] * d2 + j];
+}
+
+// ââ NatIO: natural-subset setter helper ââââââââââââââââââââââââââââââââââââââââââââââ
+
+struct NatIO {
+  ELMxxType elm;
+  ELMxxErrorCode &ierr;
+  const std::vector<int> &colIdx, &patchIdx;
+  int nC, nP;
+  std::vector<double> b1, b2;
+  std::vector<int> bi;
+
+  NatIO(ELMxxType e, ELMxxErrorCode &err,
+        const std::vector<int> &ci, const std::vector<int> &pi,
+        int nc, int np)
+      : elm(e), ierr(err), colIdx(ci), patchIdx(pi), nC(nc), nP(np) {}
+
+  template <typename Fn> void setC1D(const InputMap &m, const char *v, Fn fn) {
+    auto it = m.find(v); if (it == m.end()) return;
+    extract1D(it->second->data1d, colIdx, b1);
+    ELMxxCall(fn(elm, b1.data(), nC, &ierr), &ierr);
+  }
+  template <typename Fn> void setC1DI(const InputMap &m, const char *v, Fn fn) {
+    auto it = m.find(v); if (it == m.end()) return;
+    extractInt1D(it->second->idata, colIdx, bi);
+    ELMxxCall(fn(elm, bi.data(), nC, &ierr), &ierr);
+  }
+  template <typename Fn> void setC2D(const InputMap &m, const char *v, int d2, Fn fn) {
+    auto it = m.find(v); if (it == m.end()) return;
+    extract2D(it->second->data2d, colIdx, it->second->n1, d2, b2);
+    int sz[2] = {nC, d2};
+    ELMxxCall(fn(elm, b2.data(), sz, &ierr), &ierr);
+  }
+  template <typename Fn> void setP1D(const InputMap &m, const char *v, Fn fn) {
+    auto it = m.find(v); if (it == m.end()) return;
+    extract1D(it->second->data1d, patchIdx, b1);
+    ELMxxCall(fn(elm, b1.data(), nP, &ierr), &ierr);
+  }
+  template <typename Fn> void setP1DI(const InputMap &m, const char *v, Fn fn) {
+    auto it = m.find(v); if (it == m.end()) return;
+    extractInt1D(it->second->idata, patchIdx, bi);
+    ELMxxCall(fn(elm, bi.data(), nP, &ierr), &ierr);
+  }
+  template <typename Fn> void setP2D(const InputMap &m, const char *v, int d2, Fn fn) {
+    auto it = m.find(v); if (it == m.end()) return;
+    extract2D(it->second->data2d, patchIdx, it->second->n1, d2, b2);
+    int sz[2] = {nP, d2};
+    ELMxxCall(fn(elm, b2.data(), sz, &ierr), &ierr);
+  }
+};
+
+// -- Driver context -------------------------------------------------------
+
+struct Ctx {
+  ELMxxType elm = nullptr;
+  ELMxxErrorCode ierr{};
+  elmxx::DiagnosticReader *reader = nullptr;
+
+  // Natural topology
+  int nC = 0, nP = 0;
+  std::vector<int> colIdx, patchIdx, patchCol, fullColToNat;
+
+  // Urban topology
+  int nUL = 0;
+  std::vector<int> urbLunIdx, urbColBySurf, urbPatchBySurf, lunRepPatch;
+
+  // Forcing scatter mappings (built once from first timestep)
+  std::vector<int> colTopo;     // nC: natural col -> topounit (0-based)
+  std::vector<int> patchTopo;   // nP: natural patch -> topounit (0-based)
+  std::vector<int> colGC;       // nC: natural col -> gridcell (0-based)
+  std::vector<int> lunGC;       // nUL: urban lun -> gridcell (0-based)
+
+  std::unique_ptr<NatIO> io;
+  void initIO() {
+    io = std::make_unique<NatIO>(elm, ierr, colIdx, patchIdx, nC, nP);
+  }
+};
+
+// =================================================================
+//  INITIAL STATE
+// =================================================================
+
+static void setupInitialState(Ctx &c) {
+  auto ts0 = c.reader->timesteps()[0];
+  auto sr  = c.reader->get_inputs("surfrad",   ts0);
+  auto ch  = c.reader->get_inputs("canhydro",  ts0);
+  auto ct  = c.reader->get_inputs("cantemp",   ts0);
+  auto cf  = c.reader->get_inputs("canflx",    ts0);
+  auto ss  = c.reader->get_inputs("sunshade",  ts0);
+  auto ur  = c.reader->get_inputs("urbanrad",  ts0);
+  auto uf  = c.reader->get_inputs("urbanflux", ts0);
+  auto &io = *c.io;
+
+  // -- Forcing scatter topology (col/patch -> topounit/gridcell) --
+  {
+    auto itCT = ct.find("col_topounit");
+    if (itCT != ct.end()) {
+      c.colTopo.resize(c.nC);
+      for (int i = 0; i < c.nC; ++i)
+        c.colTopo[i] = itCT->second->idata[c.colIdx[i]] - 1;
+    }
+    auto itPT = ct.find("patch_topounit");
+    if (itPT != ct.end()) {
+      c.patchTopo.resize(c.nP);
+      for (int i = 0; i < c.nP; ++i)
+        c.patchTopo[i] = itPT->second->idata[c.patchIdx[i]] - 1;
+    }
+    c.colGC.resize(c.nC, -1);
+    auto itPC = cf.find("patch_column");
+    auto itPG = cf.find("patch_gridcell");
+    if (itPC != cf.end() && itPG != cf.end())
+      for (int i = 0; i < c.nP; ++i) {
+        int fp = c.patchIdx[i];
+        int nc = c.fullColToNat[itPC->second->idata[fp] - 1];
+        if (nc >= 0 && c.colGC[nc] < 0)
+          c.colGC[nc] = itPG->second->idata[fp] - 1;
+      }
+    if (c.nUL > 0) {
+      c.lunGC.resize(c.nUL, 0);
+      auto itLG = uf.find("lun_gridcell");
+      if (itLG != uf.end())
+        for (int l = 0; l < c.nUL; ++l)
+          c.lunGC[l] = itLG->second->idata[c.urbLunIdx[l]] - 1;
+    }
+  }
+
+  // -- PFT parameters --
+  {
+    auto it0 = ct.find("z0mr");
+    auto it1 = ct.find("displar");
+    if (it0 != ct.end())
+      ELMxxCall(ELMxxSetZ0mrPft(c.elm, it0->second->data1d.data(),
+                it0->second->n1, &c.ierr), &c.ierr);
+    if (it1 != ct.end())
+      ELMxxCall(ELMxxSetDisplarPft(c.elm, it1->second->data1d.data(),
+                it1->second->n1, &c.ierr), &c.ierr);
+  }
+
+  // -- Soil properties --
+  io.setC1D (ct, "smpmin",      ELMxxSetSmpmin);
+  io.setC1D (ch, "micro_sigma", ELMxxSetMicroSigma);
+  io.setC2D (ct, "watsat", NLEVSOI, ELMxxSetWatsat);
+  io.setC2D (ct, "watfc",  NLEVSOI, ELMxxSetWatfc);
+  io.setC2D (ct, "sucsat", NLEVSOI, ELMxxSetSucsat);
+  io.setC2D (ct, "bsw",    NLEVSOI, ELMxxSetBsw);
+  io.setC2D (ct, "dz",     NLEVTOT, ELMxxSetDz);
+
+  // -- Vegetation properties --
+  io.setP1D (ch, "dewmx",       ELMxxSetDewmx);
+  io.setP1D (ch, "wtcol",       ELMxxSetWtcol);
+  io.setP1DI(ch, "patch_itype", ELMxxSetPatchItype);
+  io.setP1D (ct, "htop",        ELMxxSetHtop);
+  io.setP1D (cf, "dleaf_patch", ELMxxSetDleaf);
+
+  // -- Initial snow/water state --
+  io.setC1DI(ch, "snl",        ELMxxSetSnl);
+  io.setC1D (ch, "snow_depth", ELMxxSetSnowDepth);
+  io.setC1D (ch, "frac_sno",   ELMxxSetFracSno);
+  io.setC1D (ch, "h2osno",     ELMxxSetH2osno);
+  io.setC1D (ch, "int_snow",   ELMxxSetIntSnow);
+  io.setC1D (ch, "h2osfc",     ELMxxSetH2osfc);
+  io.setC1D (ch, "t_grnd",     ELMxxSetTGrnd);
+  io.setC1D (ct, "t_h2osfc",   ELMxxSetTH2osfc);
+  io.setC2D (ct, "t_soisno",    NLEVTOT, ELMxxSetTSoisno);
+  io.setC2D (ct, "h2osoi_liq",  NLEVTOT, ELMxxSetH2osoiLiq);
+  io.setC2D (ct, "h2osoi_ice",  NLEVTOT, ELMxxSetH2osoiIce);
+
+  // -- Initial vegetation state --
+  io.setP1D (ch, "h2ocan", ELMxxSetH2ocan);
+  io.setP1D (cf, "t_veg",  ELMxxSetTVeg);
+  io.setP1D (cf, "btran",  ELMxxSetBtran);
+
+  // -- Canopy state from unported phases (Phenology, SnowMelt) --
+  io.setP1D (ch, "elai",           ELMxxSetElai);
+  io.setP1D (ch, "esai",           ELMxxSetEsai);
+  io.setP1DI(ch, "frac_veg_nosno", ELMxxSetFracVegNosno);
+  io.setC1D (ch, "n_melt",         ELMxxSetNMelt);
+  io.setC1D (ch, "qflx_snow_melt", ELMxxSetQflxSnowMelt);
+  io.setC1DI(ch, "do_capsnow",     ELMxxSetDoCapsnow);
+
+  // -- Radiation state from unported phases (SNICAR, SurfaceAlbedo) --
+  io.setC2D (sr, "albgrd",     NUMRAD, ELMxxSetAlbgrd);
+  io.setC2D (sr, "albgri",     NUMRAD, ELMxxSetAlbgri);
+  io.setC2D (sr, "albsod",     NUMRAD, ELMxxSetAlbsod);
+  io.setC2D (sr, "albsoi",     NUMRAD, ELMxxSetAlbsoi);
+  io.setC2D (sr, "albsnd_hst", NUMRAD, ELMxxSetAlbsndHst);
+  io.setC2D (sr, "albsni_hst", NUMRAD, ELMxxSetAlbsniHst);
+  io.setC2D (sr, "flx_absdv",  NLYR,   ELMxxSetFlxAbsdv);
+  io.setC2D (sr, "flx_absdn",  NLYR,   ELMxxSetFlxAbsdn);
+  io.setC2D (sr, "flx_absiv",  NLYR,   ELMxxSetFlxAbsiv);
+  io.setC2D (sr, "flx_absin",  NLYR,   ELMxxSetFlxAbsin);
+  io.setP2D (sr, "albd",  NUMRAD, ELMxxSetAlbd);
+  io.setP2D (sr, "albi",  NUMRAD, ELMxxSetAlbi);
+  io.setP2D (sr, "fabd",  NUMRAD, ELMxxSetFabd);
+  io.setP2D (sr, "fabi",  NUMRAD, ELMxxSetFabi);
+  io.setP2D (sr, "ftdd",  NUMRAD, ELMxxSetFtdd);
+  io.setP2D (sr, "ftid",  NUMRAD, ELMxxSetFtid);
+  io.setP2D (sr, "ftii",  NUMRAD, ELMxxSetFtii);
+  io.setP1D (sr, "fsun",  ELMxxSetFsun);
+
+  // -- Sun/shade fractions from unported SurfaceAlbedo --
+  io.setP1D (ss, "tlai_z",     ELMxxSetTlaiZ);
+  io.setP1DI(ss, "nrad",       ELMxxSetNrad);
+  io.setP1D (ss, "fsun_z",     ELMxxSetFsunZ);
+  io.setP1D (ss, "fabd_sun_z", ELMxxSetFabdSunZ);
+  io.setP1D (ss, "fabd_sha_z", ELMxxSetFabdShaZ);
+  io.setP1D (ss, "fabi_sun_z", ELMxxSetFabiSunZ);
+  io.setP1D (ss, "fabi_sha_z", ELMxxSetFabiShaZ);
+
+  // -- Stomatal resistance from unported Photosynthesis --
+  {
+    auto cfiter = c.reader->get_snapshots("canflx_iter", ts0);
+    auto itRS = cfiter.find("rssun");
+    if (itRS != cfiter.end()) {
+      extract2D(itRS->second->data2d, c.patchIdx,
+                itRS->second->n1, ITMAX, io.b2);
+      int sz[2] = {c.nP, ITMAX};
+      ELMxxCall(ELMxxSetRssunIter(c.elm, io.b2.data(), sz, &c.ierr), &c.ierr);
+    }
+    auto itSH = cfiter.find("rssha");
+    if (itSH != cfiter.end()) {
+      extract2D(itSH->second->data2d, c.patchIdx,
+                itSH->second->n1, ITMAX, io.b2);
+      int sz[2] = {c.nP, ITMAX};
+      ELMxxCall(ELMxxSetRsshaIter(c.elm, io.b2.data(), sz, &c.ierr), &c.ierr);
+    }
+  }
+
+  // -- Urban geometry + initial state --
+  if (c.nUL > 0) {
+    std::vector<double> ubuf;
+
+    auto setLun1D = [&](const char *var, auto fn, const InputMap &src) {
+      auto it = src.find(var); if (it == src.end()) return;
+      extract1D(it->second->data1d, c.urbLunIdx, ubuf);
+      ELMxxCall(fn(c.elm, ubuf.data(), c.nUL, &c.ierr), &c.ierr);
+    };
+    auto setLun2D = [&](const char *var, int d2, auto fn,
+                        const InputMap &src) {
+      auto it = src.find(var); if (it == src.end()) return;
+      std::vector<double> buf2d;
+      extract2D(it->second->data2d, c.urbLunIdx, it->second->n1, d2, buf2d);
+      int sz[2] = {c.nUL, d2};
+      ELMxxCall(fn(c.elm, buf2d.data(), sz, &c.ierr), &c.ierr);
+    };
+    auto setColToSurf1D = [&](const char *var, int si, auto fn,
+                              const InputMap &src) {
+      auto it = src.find(var); if (it == src.end()) return;
+      ubuf.resize(c.nUL);
+      for (int l = 0; l < c.nUL; ++l)
+        ubuf[l] = it->second->data1d[c.urbColBySurf[l * elmxx::NUM_URBAN_SURF + si]];
+      ELMxxCall(fn(c.elm, ubuf.data(), c.nUL, &c.ierr), &c.ierr);
+    };
+
+    // UrbanRadiation geometry
+    setLun1D("canyon_hwr",   ELMxxSetUrbanCanyonHWR,   ur);
+    setLun1D("wtroad_perv",  ELMxxSetUrbanWtRoadPerv,  ur);
+    setLun1D("vf_sr",        ELMxxSetUrbanViewFactorSR, ur);
+    setLun1D("vf_sw",        ELMxxSetUrbanViewFactorSW, ur);
+    setLun1D("vf_wr",        ELMxxSetUrbanViewFactorWR, ur);
+    setLun1D("vf_rw",        ELMxxSetUrbanViewFactorRW, ur);
+    setLun1D("vf_ww",        ELMxxSetUrbanViewFactorWW, ur);
+    setLun1D("em_roof",      ELMxxSetUrbanEmissivityRoof,    ur);
+    setLun1D("em_wall",      ELMxxSetUrbanEmissivityWall,    ur);
+    setLun1D("em_improad",   ELMxxSetUrbanEmissivityImpRoad, ur);
+    setLun1D("em_perroad",   ELMxxSetUrbanEmissivityPerRoad, ur);
+
+    // UrbanFluxes geometry
+    setLun1D("z_0_town",       ELMxxSetUrbanZ0Town,        uf);
+    setLun1D("z_d_town",       ELMxxSetUrbanZDTown,        uf);
+    setLun1D("ht_roof",        ELMxxSetUrbanHtRoof,        uf);
+    setLun1D("wtlunit_roof",   ELMxxSetUrbanWtRoof,        uf);
+    setLun1D("wind_hgt_canyon", ELMxxSetUrbanWindHgtCanyon, uf);
+
+    // Initial canyon air state
+    setLun1D("taf", ELMxxSetUrbanTaf, uf);
+    setLun1D("qaf", ELMxxSetUrbanQaf, uf);
+
+    // Per-surface ground temperature + snow fraction
+    setColToSurf1D("t_grnd", elmxx::SURF_ROOF,      ELMxxSetUrbanTempRoof,      ur);
+    setColToSurf1D("t_grnd", elmxx::SURF_SUNWALL,   ELMxxSetUrbanTempSunWall,   ur);
+    setColToSurf1D("t_grnd", elmxx::SURF_SHADEWALL, ELMxxSetUrbanTempShadeWall, ur);
+    setColToSurf1D("t_grnd", elmxx::SURF_IMPROAD,   ELMxxSetUrbanTempImpRoad,   ur);
+    setColToSurf1D("t_grnd", elmxx::SURF_PERROAD,   ELMxxSetUrbanTempPerRoad,   ur);
+    setColToSurf1D("frac_sno", elmxx::SURF_ROOF,    ELMxxSetUrbanFracSnoRoof,    ur);
+    setColToSurf1D("frac_sno", elmxx::SURF_IMPROAD, ELMxxSetUrbanFracSnoImpRoad, ur);
+    setColToSurf1D("frac_sno", elmxx::SURF_PERROAD, ELMxxSetUrbanFracSnoPerRoad, ur);
+
+    // Absorbed solar from unported UrbanAlbedo
+    setLun2D("sabs_roof_dir",      NUMRAD, ELMxxSetUrbanSabsDirRoof,      ur);
+    setLun2D("sabs_roof_dif",      NUMRAD, ELMxxSetUrbanSabsDifRoof,      ur);
+    setLun2D("sabs_sunwall_dir",   NUMRAD, ELMxxSetUrbanSabsDirSunWall,   ur);
+    setLun2D("sabs_sunwall_dif",   NUMRAD, ELMxxSetUrbanSabsDifSunWall,   ur);
+    setLun2D("sabs_shadewall_dir", NUMRAD, ELMxxSetUrbanSabsDirShadeWall, ur);
+    setLun2D("sabs_shadewall_dif", NUMRAD, ELMxxSetUrbanSabsDifShadeWall, ur);
+    setLun2D("sabs_improad_dir",   NUMRAD, ELMxxSetUrbanSabsDirImpRoad,   ur);
+    setLun2D("sabs_improad_dif",   NUMRAD, ELMxxSetUrbanSabsDifImpRoad,   ur);
+    setLun2D("sabs_perroad_dir",   NUMRAD, ELMxxSetUrbanSabsDirPerRoad,   ur);
+    setLun2D("sabs_perroad_dif",   NUMRAD, ELMxxSetUrbanSabsDifPerRoad,   ur);
+
+    // Wet fractions from unported surface water calculation
+    auto itSD  = uf.find("snow_depth");
+    auto itLiq = uf.find("h2osoi_liq1");
+    auto itIce = uf.find("h2osoi_ice1");
+    if (itSD != uf.end() && itLiq != uf.end() && itIce != uf.end()) {
+      auto fwet = [&](int si, auto fn) {
+        ubuf.resize(c.nUL);
+        for (int l = 0; l < c.nUL; ++l) {
+          int ci = c.urbColBySurf[l * elmxx::NUM_URBAN_SURF + si];
+          double sd  = itSD->second->data1d[ci];
+          double h2o = itLiq->second->data1d[ci] + itIce->second->data1d[ci];
+          if (sd > 0.0)
+            ubuf[l] = std::min(sd / 0.05, 1.0);
+          else
+            ubuf[l] = std::min(std::pow(std::max(0.0, h2o), 2.0/3.0) /
+                               std::pow(PONDMX_URBAN, 2.0/3.0), 1.0);
+        }
+        ELMxxCall(fn(c.elm, ubuf.data(), c.nUL, &c.ierr), &c.ierr);
+      };
+      fwet(elmxx::SURF_ROOF,    ELMxxSetUrbanFwetRoof);
+      fwet(elmxx::SURF_IMPROAD, ELMxxSetUrbanFwetImproad);
+    }
+  }
+}
+
+// =================================================================
+//  ATMOSPHERIC FORCING
+// =================================================================
+
+static void setAtmosphericForcing(Ctx &c, int ts) {
+  auto &io = *c.io;
+
+  // -- Solar radiation (patch-level, 2 bands) --
+  {
+    auto sr = c.reader->get_inputs("surfrad", ts);
+    io.setP2D(sr, "forc_solad", NUMRAD, ELMxxSetForcSolad);
+    io.setP2D(sr, "forc_solai", NUMRAD, ELMxxSetForcSolai);
+  }
+
+  // -- Temperature + precipitation (column-level, topo-adjusted) --
+  {
+    auto ch = c.reader->get_inputs("canhydro", ts);
+    io.setC1D(ch, "forc_t_topo", ELMxxSetForcTCol);
+    auto scatterC2P = [&](const char *var, auto fn) {
+      auto it = ch.find(var); if (it == ch.end()) return;
+      io.b1.resize(c.nP);
+      for (int i = 0; i < c.nP; ++i)
+        io.b1[i] = it->second->data1d[c.colIdx[c.patchCol[i]]];
+      ELMxxCall(fn(c.elm, io.b1.data(), c.nP, &c.ierr), &c.ierr);
+    };
+    scatterC2P("forc_rain_topo", ELMxxSetForcRain);
+    scatterC2P("forc_snow_topo", ELMxxSetForcSnow);
+    scatterC2P("forc_t_topo",    ELMxxSetForcT);
+  }
+
+  // -- Pressure, humidity, potential temperature (topounit -> column) --
+  {
+    auto ct = c.reader->get_inputs("cantemp", ts);
+    auto scatterT2C = [&](const char *v, auto fn) {
+      auto it = ct.find(v); if (it == ct.end()) return;
+      io.b1.resize(c.nC);
+      for (int i = 0; i < c.nC; ++i)
+        io.b1[i] = it->second->data1d[c.colTopo[i]];
+      ELMxxCall(fn(c.elm, io.b1.data(), c.nC, &c.ierr), &c.ierr);
+    };
+    scatterT2C("forc_pbot", ELMxxSetForcPbotCol);
+    scatterT2C("forc_q",    ELMxxSetForcQCol);
+    scatterT2C("forc_th",   ELMxxSetForcThCol);
+
+    // Forcing height (topounit -> patch)
+    {
+      auto it = ct.find("forc_hgt");
+      if (it != ct.end()) {
+        io.b1.resize(c.nP);
+        for (int i = 0; i < c.nP; ++i)
+          io.b1[i] = it->second->data1d[c.patchTopo[i]];
+        ELMxxCall(ELMxxSetForcHgtPatch(c.elm, io.b1.data(), c.nP, &c.ierr),
+                  &c.ierr);
+      }
+    }
+  }
+
+  // -- Wind, air density, gustiness (topounit -> column) --
+  {
+    auto bg = c.reader->get_inputs("bgflux", ts);
+    auto scatterT2C = [&](const char *v, auto fn) {
+      auto it = bg.find(v); if (it == bg.end()) return;
+      io.b1.resize(c.nC);
+      for (int i = 0; i < c.nC; ++i)
+        io.b1[i] = it->second->data1d[c.colTopo[i]];
+      ELMxxCall(fn(c.elm, io.b1.data(), c.nC, &c.ierr), &c.ierr);
+    };
+    scatterT2C("forc_u",   ELMxxSetForcUCol);
+    scatterT2C("forc_v",   ELMxxSetForcVCol);
+    scatterT2C("forc_rho", ELMxxSetForcRhoCol);
+    scatterT2C("ugust",    ELMxxSetUgustCol);
+  }
+
+  // -- Longwave radiation (gridcell -> column broadcast) --
+  {
+    auto cf = c.reader->get_inputs("canflx", ts);
+    auto it = cf.find("forc_lwrad");
+    if (it != cf.end()) {
+      io.b1.resize(c.nC);
+      for (int i = 0; i < c.nC; ++i)
+        io.b1[i] = it->second->data1d[c.colGC[i]];
+      ELMxxCall(ELMxxSetForcLwradCol(c.elm, io.b1.data(), c.nC, &c.ierr),
+                &c.ierr);
+    }
+  }
+
+  // -- Urban atmospheric forcing --
+  if (c.nUL > 0) {
+    std::vector<double> ubuf, ubuf2d;
+
+    // Atmosphere state (gridcell -> landunit broadcast)
+    auto uf = c.reader->get_inputs("urbanflux", ts);
+    if (!uf.empty()) {
+      auto gcBcast = [&](const char *v, auto fn) {
+        auto it = uf.find(v); if (it == uf.end()) return;
+        ubuf.resize(c.nUL);
+        for (int l = 0; l < c.nUL; ++l)
+          ubuf[l] = it->second->data1d[c.lunGC[l]];
+        ELMxxCall(fn(c.elm, ubuf.data(), c.nUL, &c.ierr), &c.ierr);
+      };
+      gcBcast("forc_t",    ELMxxSetUrbanForcT);
+      gcBcast("forc_th",   ELMxxSetUrbanForcTh);
+      gcBcast("forc_q",    ELMxxSetUrbanForcQ);
+      gcBcast("forc_pbot", ELMxxSetUrbanForcPbot);
+      gcBcast("forc_rho",  ELMxxSetUrbanForcRho);
+      gcBcast("forc_u",    ELMxxSetUrbanForcU);
+      gcBcast("forc_v",    ELMxxSetUrbanForcV);
+
+      // Forcing heights (from roof representative patch)
+      auto setHgt = [&](const char *v, auto fn) {
+        auto it = uf.find(v); if (it == uf.end()) return;
+        ubuf.resize(c.nUL);
+        for (int l = 0; l < c.nUL; ++l)
+          ubuf[l] = it->second->data1d[c.lunRepPatch[l]];
+        ELMxxCall(fn(c.elm, ubuf.data(), c.nUL, &c.ierr), &c.ierr);
+      };
+      setHgt("forc_hgt_u_patch", ELMxxSetUrbanForcHgtU);
+      setHgt("forc_hgt_t_patch", ELMxxSetUrbanForcHgtT);
+    }
+
+    // Solar + longwave (from urbanrad, via roof representative patch)
+    auto ur = c.reader->get_inputs("urbanrad", ts);
+    if (!ur.empty()) {
+      auto setPL1D = [&](const char *var, auto fn) {
+        auto it = ur.find(var); if (it == ur.end()) return;
+        extract1D(it->second->data1d, c.lunRepPatch, ubuf);
+        ELMxxCall(fn(c.elm, ubuf.data(), c.nUL, &c.ierr), &c.ierr);
+      };
+      auto setPL2D = [&](const char *var, int d2, auto fn) {
+        auto it = ur.find(var); if (it == ur.end()) return;
+        extract2D(it->second->data2d, c.lunRepPatch, it->second->n1, d2, ubuf2d);
+        int sz[2] = {c.nUL, d2};
+        ELMxxCall(fn(c.elm, ubuf2d.data(), sz, &c.ierr), &c.ierr);
+      };
+      setPL1D("forc_lwrad", ELMxxSetUrbanForcLwDown);
+      setPL2D("forc_solad", NUMRAD, ELMxxSetUrbanForcSolad);
+      setPL2D("forc_solai", NUMRAD, ELMxxSetUrbanForcSolai);
+    }
+  }
+}
+
+// =================================================================
+//  MAIN
+// =================================================================
 
 int main(int argc, char **argv) {
   MPI_Init(&argc, &argv);
@@ -31,65 +546,69 @@ int main(int argc, char **argv) {
     return 1;
   }
 
-  // ── Read binary + discover topology ──
+  // -- Read binary + discover topology --
   elmxx::DiagnosticReader reader(argv[1]);
   auto ts_all = reader.timesteps();
 
-  using elmxx::NaturalTopology, elmxx::UrbanTopology;
-  auto nat = NaturalTopology::discover(reader, ts_all[0]);
-  auto urb = UrbanTopology::discover(reader, ts_all[0]);
-
-  if (mpi_rank == 0) {
-    std::cout << "ELMxx driver: " << nat.numColumns << " natural cols, "
-              << nat.numPatches << " patches, "
-              << urb.numLandunits << " urban LUs, "
-              << reader.num_timesteps() << " timesteps\n";
+  Ctx c;
+  c.reader = &reader;
+  {
+    auto nat = elmxx::NaturalTopology::discover(reader, ts_all[0]);
+    auto urb = elmxx::UrbanTopology::discover(reader, ts_all[0]);
+    c.nC = nat.numColumns;   c.nP = nat.numPatches;  c.nUL = urb.numLandunits;
+    c.colIdx        = std::move(nat.colIdx);
+    c.patchIdx      = std::move(nat.patchIdx);
+    c.patchCol      = std::move(nat.patchColumn);
+    c.fullColToNat  = std::move(nat.fullColToNat);
+    c.urbLunIdx     = std::move(urb.lunIdx);
+    c.urbColBySurf  = std::move(urb.colBySurf);
+    c.urbPatchBySurf = std::move(urb.patchBySurf);
+    c.lunRepPatch.resize(c.nUL);
+    for (int l = 0; l < c.nUL; ++l)
+      c.lunRepPatch[l] = c.urbPatchBySurf[l * elmxx::NUM_URBAN_SURF + elmxx::SURF_ROOF];
   }
 
-  // ── Create model ──
-  ELMxxType elm = nullptr;
-  ELMxxErrorCode ierr;
-  ELMxxCall(ELMxxCreate(nat.numColumns, nat.numPatches,
-                        urb.numLandunits, &elm, &ierr), &ierr);
-  ELMxxCall(ELMxxSetPatchColumn(elm, nat.patchColumn.data(),
-                                nat.numPatches, &ierr), &ierr);
+  // -- Create model --
+  ELMxxCall(ELMxxCreate(c.nC, c.nP, c.nUL, &c.elm, &c.ierr), &c.ierr);
+  ELMxxCall(ELMxxSetPatchColumn(c.elm, c.patchCol.data(), c.nP, &c.ierr),
+            &c.ierr);
+  c.initIO();
 
-  // ── Timestep loop ──
-  const double dtime = 1800.0; // 30 minutes
+  if (mpi_rank == 0)
+    std::cout << "ELMxx driver: " << c.nC << " natural cols, "
+              << c.nP << " patches, " << c.nUL << " urban LUs, "
+              << reader.num_timesteps() << " timesteps\n";
+
+  setupInitialState(c);
+
+  // -- Timestep loop --
   for (int ts : ts_all) {
-    // TODO: set forcing and initial state from external data source
-    //   ELMxxSetForcSolad(elm, ..., &ierr);
-    //   ELMxxSetForcSolai(elm, ..., &ierr);
-    //   ELMxxSetForcT(elm, ..., &ierr);
-    //   ELMxxSetForcRain(elm, ..., &ierr);
-    //   ELMxxSetForcSnow(elm, ..., &ierr);
-    //   ELMxxSetForcLwradCol(elm, ..., &ierr);
+    setAtmosphericForcing(c, ts);
 
-    // ── Physics sequence ──
-    ELMxxCall(ELMxxComputeSurfaceRadiation(elm, &ierr), &ierr);
-    ELMxxCall(ELMxxComputeUrbanRadiation(elm, &ierr), &ierr);
-    ELMxxCall(ELMxxComputeCanopyHydrology(elm, dtime, &ierr), &ierr);
-    ELMxxCall(ELMxxComputeCanopySunShadeFractions(elm, &ierr), &ierr);
-    ELMxxCall(ELMxxComputeCanopyTemperature(elm, &ierr), &ierr);
-    ELMxxCall(ELMxxComputeBareGroundFluxes(elm, &ierr), &ierr);
-    ELMxxCall(ELMxxComputeCanopyFluxes(elm, dtime, &ierr), &ierr);
-    ELMxxCall(ELMxxComputeUrbanFluxes(elm, &ierr), &ierr);
-    ELMxxCall(ELMxxComputeSoilTemperature(elm, &ierr), &ierr);
-    ELMxxCall(ELMxxComputeSoilFluxes(elm, &ierr), &ierr);
-    ELMxxCall(ELMxxComputeSurfRunInfil(elm, &ierr), &ierr);
-    ELMxxCall(ELMxxComputeRootWaterUpdate(elm, &ierr), &ierr);
-    ELMxxCall(ELMxxComputeHydrologyDrainage(elm, &ierr), &ierr);
+    // Tier-1 phases (shared natural column/patch state)
+    ELMxxCall(ELMxxComputeSurfaceRadiation(c.elm, &c.ierr), &c.ierr);
+    ELMxxCall(ELMxxComputeUrbanRadiation(c.elm, &c.ierr), &c.ierr);
+    ELMxxCall(ELMxxComputeCanopyHydrology(c.elm, DTIME, &c.ierr), &c.ierr);
+    ELMxxCall(ELMxxComputeCanopySunShadeFractions(c.elm, &c.ierr), &c.ierr);
+    ELMxxCall(ELMxxComputeCanopyTemperature(c.elm, &c.ierr), &c.ierr);
+    ELMxxCall(ELMxxComputeBareGroundFluxes(c.elm, &c.ierr), &c.ierr);
+    ELMxxCall(ELMxxComputeCanopyFluxes(c.elm, DTIME, &c.ierr), &c.ierr);
+    ELMxxCall(ELMxxComputeUrbanFluxes(c.elm, &c.ierr), &c.ierr);
+
+    // TODO: Tier-2 phases (SoilTemperature, SoilFluxes, SurfRunInfil,
+    //       RootWaterUpdate, HydrologyDrainage) require Tier-1 -> Tier-2
+    //       state propagation that is not yet implemented in the C-API.
+    //       The integration test (test_integration.cpp) exercises these
+    //       phases with per-phase replay from the diagnostic binary.
 
     if (mpi_rank == 0 && (ts == ts_all.front() || ts == ts_all.back()))
       std::cout << "  Timestep " << ts << " complete\n";
   }
 
-  // ── Cleanup ──
-  ELMxxCall(ELMxxDestroy(&elm, &ierr), &ierr);
+  // -- Cleanup --
+  ELMxxCall(ELMxxDestroy(&c.elm, &c.ierr), &c.ierr);
   ELMxxKokkosFinalize();
   MPI_Finalize();
-
-  if (mpi_rank == 0)
-    std::cout << "Done (" << ts_all.size() << " timesteps)\n";
+  if (mpi_rank == 0) std::cout << "Done (" << ts_all.size() << " timesteps)\n";
   return 0;
 }
