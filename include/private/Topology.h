@@ -165,6 +165,104 @@ struct UrbanTopology {
   }
 };
 
+// ── LakeTopology ─────────────────────────────────────────────────
+
+/// Indices describing the lake column/patch/topounit/gridcell subset.
+struct LakeTopology {
+  int numColumns   = 0;
+  int numPatches   = 0;
+  int numTopounits = 0;
+  int numGridcells = 0;
+
+  std::vector<int> colIdx;       ///< 0-based full-grid lake column indices
+  std::vector<int> patchIdx;     ///< 0-based full-grid lake patch indices
+  std::vector<int> topoIdx;      ///< 0-based full-grid topounit indices (unique)
+  std::vector<int> gcIdx;        ///< 0-based full-grid gridcell indices (unique)
+
+  std::vector<int> patchColumn;  ///< dense: lake patch i → dense lake column index
+  std::vector<int> patchTopo;    ///< dense: lake patch i → dense topounit index
+  std::vector<int> colGridcell;  ///< dense: lake col i → dense gridcell index
+
+  /// Discover lake topology from the diagnostic reader at a given timestep.
+  /// Reads lakeflux inputs: filter_lakec, filter_lakep, patch_column,
+  /// patch_topounit, col_gridcell.
+  static LakeTopology discover(const DiagnosticReader &reader, int timestep) {
+    LakeTopology t;
+    auto inp = reader.get_inputs("lakeflux", timestep);
+    if (inp.empty()) return t;
+
+    // filter_lakec: 1-based Fortran column indices
+    auto flc = inp.find("filter_lakec");
+    if (flc == inp.end() || flc->second->idata.empty()) return t;
+    t.numColumns = static_cast<int>(flc->second->idata.size());
+    t.colIdx.resize(t.numColumns);
+    for (int i = 0; i < t.numColumns; ++i)
+      t.colIdx[i] = flc->second->idata[i] - 1;
+
+    // filter_lakep: 1-based Fortran patch indices
+    auto flp = inp.find("filter_lakep");
+    if (flp == inp.end() || flp->second->idata.empty()) return t;
+    t.numPatches = static_cast<int>(flp->second->idata.size());
+    t.patchIdx.resize(t.numPatches);
+    for (int i = 0; i < t.numPatches; ++i)
+      t.patchIdx[i] = flp->second->idata[i] - 1;
+
+    // patch_column: 1-based, build dense patch→column mapping
+    const auto *pcRec = inp.at("patch_column");
+    {
+      // Build full col → dense lake col map
+      std::map<int,int> fullToLake;
+      for (int i = 0; i < t.numColumns; ++i)
+        fullToLake[t.colIdx[i]] = i;
+      t.patchColumn.resize(t.numPatches);
+      for (int i = 0; i < t.numPatches; ++i) {
+        int fullCol = pcRec->idata[t.patchIdx[i]] - 1;
+        t.patchColumn[i] = fullToLake.at(fullCol);
+      }
+    }
+
+    // patch_topounit: 1-based, discover unique topounits
+    auto ptIt = inp.find("patch_topounit");
+    if (ptIt != inp.end()) {
+      std::set<int> topoSet;
+      for (int i = 0; i < t.numPatches; ++i)
+        topoSet.insert(ptIt->second->idata[t.patchIdx[i]] - 1);
+      t.topoIdx.assign(topoSet.begin(), topoSet.end());
+      t.numTopounits = static_cast<int>(t.topoIdx.size());
+
+      std::map<int,int> fullToTopo;
+      for (int i = 0; i < t.numTopounits; ++i)
+        fullToTopo[t.topoIdx[i]] = i;
+      t.patchTopo.resize(t.numPatches);
+      for (int i = 0; i < t.numPatches; ++i) {
+        int ft = ptIt->second->idata[t.patchIdx[i]] - 1;
+        t.patchTopo[i] = fullToTopo.at(ft);
+      }
+    }
+
+    // col_gridcell: 1-based, discover unique gridcells
+    auto cgIt = inp.find("col_gridcell");
+    if (cgIt != inp.end()) {
+      std::set<int> gcSet;
+      for (int i = 0; i < t.numColumns; ++i)
+        gcSet.insert(cgIt->second->idata[t.colIdx[i]] - 1);
+      t.gcIdx.assign(gcSet.begin(), gcSet.end());
+      t.numGridcells = static_cast<int>(t.gcIdx.size());
+
+      std::map<int,int> fullToGC;
+      for (int i = 0; i < t.numGridcells; ++i)
+        fullToGC[t.gcIdx[i]] = i;
+      t.colGridcell.resize(t.numColumns);
+      for (int i = 0; i < t.numColumns; ++i) {
+        int fg = cgIt->second->idata[t.colIdx[i]] - 1;
+        t.colGridcell[i] = fullToGC.at(fg);
+      }
+    }
+
+    return t;
+  }
+};
+
 } // namespace elmxx
 
 #endif // ELMXX_TOPOLOGY_H
