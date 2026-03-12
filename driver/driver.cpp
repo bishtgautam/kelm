@@ -744,12 +744,12 @@ static void initSharedKernels(Ctx &c) {
 //  SoilTemperature  (non-urban columns, SSW 20→21 expansion)
 // =================================================================
 
-static void runSoilTemperature(Ctx &c, int ts) {
-  if (c.stNC == 0) return;
+static bool loadSoilTemperatureData(Ctx &c, int ts) {
+  if (c.stNC == 0) return false;
   auto stinp  = c.reader->get_inputs("soiltemp", ts);
   auto stsnap = c.reader->get_snapshots("soiltemp_therm", ts);
   auto stmid  = c.reader->get_snapshots("soiltemp_mid", ts);
-  if (stinp.empty()) return;
+  if (stinp.empty()) return false;
 
   std::vector<double> buf1d;
   std::vector<int>    bufi;
@@ -901,18 +901,17 @@ static void runSoilTemperature(Ctx &c, int ts) {
   set1D("hs_top_snow", ELMxxSetHsTopSnow, stmid);
   set1D("hs_h2osfc",   ELMxxSetHsH2osfc, stmid);
   set1D("dhsdT",       ELMxxSetDhsdT, stmid);
-
-  ELMxxCall(ELMxxComputeSoilTemperatureNatural(c.elm, &c.ierr), &c.ierr);
+  return true;
 }
 
 // =================================================================
 //  SoilFluxes  (full-domain column + patch)
 // =================================================================
 
-static void runSoilFluxes(Ctx &c, int ts) {
-  if (c.sfNC == 0 || c.sfNP == 0) return;
+static bool loadSoilFluxesData(Ctx &c, int ts) {
+  if (c.sfNC == 0 || c.sfNP == 0) return false;
   auto inp = c.reader->get_inputs("soilflx", ts);
-  if (inp.empty()) return;
+  if (inp.empty()) return false;
 
   std::vector<int> bi;
 
@@ -1027,19 +1026,19 @@ static void runSoilFluxes(Ctx &c, int ts) {
     }
   }
 
-  ELMxxCall(ELMxxComputeSoilFluxesNatural(c.elm, &c.ierr), &c.ierr);
+  return true;
 }
 
 // =================================================================
 //  SurfRunInfil
 // =================================================================
 
-static void runSurfRunInfil(Ctx &c, int ts) {
-  if (c.sriNC == 0) return;
+static bool loadSurfRunInfilData(Ctx &c, int ts) {
+  if (c.sriNC == 0) return false;
   auto srinp   = c.reader->get_inputs("surfrun", ts);
   auto hydrinp = c.reader->get_inputs("hydro", ts);
   auto hydSnap = c.reader->get_snapshots("hydro_after_snow", ts);
-  if (srinp.empty()) return;
+  if (srinp.empty()) return false;
 
   std::vector<int> bi;
 
@@ -1127,17 +1126,17 @@ static void runSurfRunInfil(Ctx &c, int ts) {
     }
   }
 
-  ELMxxCall(ELMxxComputeSurfRunInfilNatural(c.elm, &c.ierr), &c.ierr);
+  return true;
 }
 
 // =================================================================
 //  RootWaterUpdate
 // =================================================================
 
-static void runRootWaterUpdate(Ctx &c, int ts) {
-  if (c.rwuNC == 0 || c.rwuNP == 0) return;
+static bool loadRootWaterUpdateData(Ctx &c, int ts) {
+  if (c.rwuNC == 0 || c.rwuNP == 0) return false;
   auto inp = c.reader->get_inputs("rootwu", ts);
-  if (inp.empty()) return;
+  if (inp.empty()) return false;
 
   std::vector<int> bi;
 
@@ -1204,17 +1203,17 @@ static void runRootWaterUpdate(Ctx &c, int ts) {
     }
   }
 
-  ELMxxCall(ELMxxComputeRootWaterUpdateNatural(c.elm, &c.ierr), &c.ierr);
+  return true;
 }
 
 // =================================================================
 //  HydrologyDrainage
 // =================================================================
 
-static void runHydrologyDrainage(Ctx &c, int ts) {
-  if (c.hdNC == 0) return;
+static bool loadHydrologyDrainageData(Ctx &c, int ts) {
+  if (c.hdNC == 0) return false;
   auto inp = c.reader->get_inputs("hydrodrain", ts);
-  if (inp.empty()) return;
+  if (inp.empty()) return false;
 
   auto set1D = [&](const char *v, auto fn) {
     auto it = inp.find(v); if (it == inp.end()) return;
@@ -1276,7 +1275,7 @@ static void runHydrologyDrainage(Ctx &c, int ts) {
   set1D("forc_snow",    ELMxxSetSharedForcSnow);
   set1D("qflx_floodg",  ELMxxSetSharedQflxFloodg);
 
-  ELMxxCall(ELMxxComputeHydrologyDrainageNatural(c.elm, &c.ierr), &c.ierr);
+  return true;
 }
 
 // =================================================================
@@ -1353,12 +1352,17 @@ int main(int argc, char **argv) {
     ELMxxCall(ELMxxComputeCanopyFluxes(c.elm, DTIME, &c.ierr), &c.ierr);
     ELMxxCall(ELMxxComputeUrbanFluxes(c.elm, &c.ierr), &c.ierr);
 
-    // Shared-kernel phases
-    runSoilTemperature(c, ts);
-    runSoilFluxes(c, ts);
-    runSurfRunInfil(c, ts);
-    runRootWaterUpdate(c, ts);
-    runHydrologyDrainage(c, ts);
+    // Shared-kernel phases (data load + compute)
+    if (loadSoilTemperatureData(c, ts))
+      ELMxxCall(ELMxxComputeSoilTemperatureNatural(c.elm, &c.ierr), &c.ierr);
+    if (loadSoilFluxesData(c, ts))
+      ELMxxCall(ELMxxComputeSoilFluxesNatural(c.elm, &c.ierr), &c.ierr);
+    if (loadSurfRunInfilData(c, ts))
+      ELMxxCall(ELMxxComputeSurfRunInfilNatural(c.elm, &c.ierr), &c.ierr);
+    if (loadRootWaterUpdateData(c, ts))
+      ELMxxCall(ELMxxComputeRootWaterUpdateNatural(c.elm, &c.ierr), &c.ierr);
+    if (loadHydrologyDrainageData(c, ts))
+      ELMxxCall(ELMxxComputeHydrologyDrainageNatural(c.elm, &c.ierr), &c.ierr);
 
     if (mpi_rank == 0 && (ts == ts_all.front() || ts == ts_all.back()))
       std::cout << "  Timestep " << ts << " complete\n";
