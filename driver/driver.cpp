@@ -581,8 +581,6 @@ static void initSharedKernels(Ctx &c) {
       }
     }
     c.stNC = static_cast<int>(c.stNonUrbanColIdx.size());
-    if (c.stNC > 0)
-      ELMxxCall(ELMxxInitST(c.elm, c.stNC, DTIME, &c.ierr), &c.ierr);
   }
 
   // ── SoilFluxes: full-domain dimensions ──
@@ -600,9 +598,6 @@ static void initSharedKernels(Ctx &c) {
       auto it5 = inp.find("nolakep");
       if (it5 != inp.end()) c.sfNFP = it5->second->n1;
     }
-    if (c.sfNC > 0 && c.sfNP > 0)
-      ELMxxCall(ELMxxInitSF(c.elm, c.sfNC, c.sfNP, c.sfNL, c.sfNFC, c.sfNFP,
-                             DTIME, &c.ierr), &c.ierr);
   }
 
   // ── SurfRunInfil ──
@@ -618,45 +613,6 @@ static void initSharedKernels(Ctx &c) {
       auto it4 = inp.find("filter_urbanc");
       if (it4 != inp.end()) c.sriNFU = it4->second->n1;
     }
-    if (c.sriNC > 0) {
-      ELMxxCall(ELMxxInitSRI(c.elm, c.sriNC, c.sriNG, c.sriNFH, c.sriNFU,
-                              DTIME, &c.ierr), &c.ierr);
-      // Static column metadata (set once)
-      auto cm = c.reader->get_snapshots("colmeta", ts0);
-      auto itCT = cm.find("itype");
-      auto itGC = cm.find("gridcell");
-      auto itLT = cm.find("lunit_itype");
-      if (itCT != cm.end()) {
-        ELMxxCall(ELMxxSetSRI_Ctype(c.elm, itCT->second->idata.data(),
-                                    c.sriNC, &c.ierr), &c.ierr);
-        ELMxxCall(ELMxxSetColItype(c.elm, itCT->second->idata.data(), c.sriNC,
-                                   &c.ierr), &c.ierr);
-      }
-      if (itGC != cm.end()) {
-        std::vector<int> gc0 = itGC->second->idata;
-        for (auto &x : gc0) x -= 1;
-        ELMxxCall(ELMxxSetSRI_ColGridcell(c.elm, gc0.data(), c.sriNC,
-                                          &c.ierr), &c.ierr);
-        ELMxxCall(ELMxxSetColGridcell(c.elm, gc0.data(), c.sriNC, &c.ierr),
-                  &c.ierr);
-      }
-      if (itLT != cm.end()) {
-        std::vector<int> isSoil(c.sriNC, 0), isCrop(c.sriNC, 0);
-        for (int i = 0; i < c.sriNC; ++i) {
-          int lt = itLT->second->idata[i];
-          if (lt == ISTSOIL) isSoil[i] = 1;
-          if (lt == ISTCROP) isCrop[i] = 1;
-        }
-        ELMxxCall(ELMxxSetSRI_ColIsSoil(c.elm, isSoil.data(), c.sriNC,
-                                        &c.ierr), &c.ierr);
-        ELMxxCall(ELMxxSetSRI_ColIsCrop(c.elm, isCrop.data(), c.sriNC,
-                                        &c.ierr), &c.ierr);
-        ELMxxCall(ELMxxSetColIsSoil(c.elm, isSoil.data(), c.sriNC, &c.ierr),
-            &c.ierr);
-        ELMxxCall(ELMxxSetColIsCrop(c.elm, isCrop.data(), c.sriNC, &c.ierr),
-            &c.ierr);
-      }
-    }
   }
 
   // ── RootWaterUpdate ──
@@ -671,9 +627,6 @@ static void initSharedKernels(Ctx &c) {
       auto it3 = sri0.find("filter_hydrologyc");
       if (it3 != sri0.end()) c.rwuNFC = it3->second->n1;
     }
-    if (c.rwuNC > 0 && c.rwuNP > 0)
-      ELMxxCall(ELMxxInitRWU(c.elm, c.rwuNC, c.rwuNP, c.rwuNFC, &c.ierr),
-                &c.ierr);
   }
 
   // ── HydrologyDrainage ──
@@ -689,66 +642,99 @@ static void initSharedKernels(Ctx &c) {
       auto it4 = inp.find("filter_nolakec");
       if (it4 != inp.end()) c.hdNFC = it4->second->n1;
     }
-    if (c.hdNC > 0) {
-      ELMxxCall(ELMxxInitHD(c.elm, c.hdNC, c.hdNT, c.hdNG, c.hdNFC, DTIME,
-                             &c.ierr), &c.ierr);
+  }
 
-      // Static column metadata (set once, constant across timesteps)
-      auto inp0 = c.reader->get_inputs("hydrodrain", ts0);
-      std::vector<int> bi;
-      auto set1DI = [&](const char *v, auto fn) {
-        auto jt = inp0.find(v); if (jt == inp0.end()) return;
-        ELMxxCall(fn(c.elm, jt->second->idata.data(), jt->second->n1, &c.ierr),
-                  &c.ierr);
-      };
-      auto set1DI_0b = [&](const char *v, auto fn) {
-        auto jt = inp0.find(v); if (jt == inp0.end()) return;
+  // ── Allocate shared metadata (filters, forcing, temporaries) ──
+  {
+    int numTopos = c.hdNT;
+    int numGrid  = std::max(c.sriNG, c.hdNG);
+    int numNLC   = std::max(c.sfNFC, c.hdNFC);
+    int numNLP   = c.sfNFP;
+    int numHC    = std::max(c.sriNFH, c.rwuNFC);
+    int numUC    = c.sriNFU;
+    ELMxxCall(ELMxxInitSharedMetadata(c.elm, numTopos, numGrid,
+                                       numNLC, numNLP, numHC, numUC,
+                                       DTIME, &c.ierr), &c.ierr);
+  }
+
+  // ── Static column metadata (set once from SRI colmeta + HD inputs) ──
+  if (c.sriNC > 0) {
+    auto cm = c.reader->get_snapshots("colmeta", ts0);
+    std::vector<int> bi;
+    auto itCT = cm.find("itype");
+    auto itGC = cm.find("gridcell");
+    auto itLT = cm.find("lunit_itype");
+    if (itCT != cm.end())
+      ELMxxCall(ELMxxSetColItype(c.elm, itCT->second->idata.data(), c.sriNC,
+                                 &c.ierr), &c.ierr);
+    if (itGC != cm.end()) {
+      bi = itGC->second->idata;
+      for (auto &x : bi) x -= 1;
+      ELMxxCall(ELMxxSetColGridcell(c.elm, bi.data(), c.sriNC, &c.ierr),
+                &c.ierr);
+    }
+    if (itLT != cm.end()) {
+      std::vector<int> isSoil(c.sriNC, 0), isCrop(c.sriNC, 0);
+      for (int i = 0; i < c.sriNC; ++i) {
+        int lt = itLT->second->idata[i];
+        if (lt == ISTSOIL) isSoil[i] = 1;
+        if (lt == ISTCROP) isCrop[i] = 1;
+      }
+      ELMxxCall(ELMxxSetColIsSoil(c.elm, isSoil.data(), c.sriNC, &c.ierr),
+          &c.ierr);
+      ELMxxCall(ELMxxSetColIsCrop(c.elm, isCrop.data(), c.sriNC, &c.ierr),
+          &c.ierr);
+    }
+  }
+
+  if (c.hdNC > 0) {
+    auto inp0 = c.reader->get_inputs("hydrodrain", ts0);
+    std::vector<int> bi;
+    auto set1DI = [&](const char *v, auto fn) {
+      auto jt = inp0.find(v); if (jt == inp0.end()) return;
+      ELMxxCall(fn(c.elm, jt->second->idata.data(), jt->second->n1, &c.ierr),
+                &c.ierr);
+    };
+    auto set1DI_0b = [&](const char *v, auto fn) {
+      auto jt = inp0.find(v); if (jt == inp0.end()) return;
+      bi = jt->second->idata;
+      for (auto &x : bi) x -= 1;
+      ELMxxCall(fn(c.elm, bi.data(), jt->second->n1, &c.ierr), &c.ierr);
+    };
+    auto set2D_soil = [&](const char *v, auto fn) {
+      auto jt = inp0.find(v); if (jt == inp0.end()) return;
+      int d2 = jt->second->n2;
+      if (d2 > NLEVGRND) {
+        int nsnow = d2 - NLEVGRND;
+        int sz[2] = {jt->second->n1, NLEVGRND};
+        auto cm = extractSoilColMajor(jt->second->data2d, jt->second->n1, d2,
+                                      nsnow, NLEVGRND);
+        ELMxxCall(fn(c.elm, cm.data(), sz, &c.ierr), &c.ierr);
+      } else {
+        int sz[2] = {jt->second->n1, d2};
+        auto cm = toColMajor(jt->second->data2d, jt->second->n1, d2);
+        ELMxxCall(fn(c.elm, cm.data(), sz, &c.ierr), &c.ierr);
+      }
+    };
+
+    set1DI("ctype",       ELMxxSetColItype);
+    set1DI("lun_itype",   ELMxxSetLunItype);
+    set1DI("lun_urbpoi",  ELMxxSetLunUrbpoi);
+    set1DI("col_is_soil", ELMxxSetColIsSoil);
+    set1DI("col_is_crop", ELMxxSetColIsCrop);
+    set1DI("col_active",  ELMxxSetColActive);
+    set1DI_0b("col_topounit", ELMxxSetColTopounit);
+    set1DI_0b("col_gridcell", ELMxxSetColGridcell);
+    set2D_soil("dz", ELMxxSetDzSoi);
+
+    // Static filter (1-based → 0-based)
+    {
+      auto jt = inp0.find("filter_nolakec");
+      if (jt != inp0.end()) {
         bi = jt->second->idata;
         for (auto &x : bi) x -= 1;
-        ELMxxCall(fn(c.elm, bi.data(), jt->second->n1, &c.ierr), &c.ierr);
-      };
-      auto set2D = [&](const char *v, auto fn) {
-        auto jt = inp0.find(v); if (jt == inp0.end()) return;
-        int sz[2] = {jt->second->n1, jt->second->n2};
-        auto cm = toColMajor(jt->second->data2d, jt->second->n1, jt->second->n2);
-        ELMxxCall(fn(c.elm, cm.data(), sz, &c.ierr), &c.ierr);
-      };
-      auto set2D_soil = [&](const char *v, auto fn) {
-        auto jt = inp0.find(v); if (jt == inp0.end()) return;
-        int d2 = jt->second->n2;
-        if (d2 > NLEVGRND) {
-          int nsnow = d2 - NLEVGRND;
-          int sz[2] = {jt->second->n1, NLEVGRND};
-          auto cm = extractSoilColMajor(jt->second->data2d, jt->second->n1, d2,
-                                        nsnow, NLEVGRND);
-          ELMxxCall(fn(c.elm, cm.data(), sz, &c.ierr), &c.ierr);
-        } else {
-          int sz[2] = {jt->second->n1, d2};
-          auto cm = toColMajor(jt->second->data2d, jt->second->n1, d2);
-          ELMxxCall(fn(c.elm, cm.data(), sz, &c.ierr), &c.ierr);
-        }
-      };
-
-      set1DI("ctype",       ELMxxSetColItype);
-      set1DI("lun_itype",   ELMxxSetLunItype);
-      set1DI("lun_urbpoi",  ELMxxSetLunUrbpoi);
-      set1DI("col_is_soil", ELMxxSetColIsSoil);
-      set1DI("col_is_crop", ELMxxSetColIsCrop);
-      set1DI("col_active",  ELMxxSetColActive);
-      set1DI_0b("col_topounit", ELMxxSetColTopounit);
-      set1DI_0b("col_gridcell", ELMxxSetColGridcell);
-        set2D_soil("dz", ELMxxSetHD_Dz);
-        set2D_soil("dz", ELMxxSetDzSoi);
-
-      // Static filter (1-based → 0-based)
-      {
-        auto jt = inp0.find("filter_nolakec");
-        if (jt != inp0.end()) {
-          bi = jt->second->idata;
-          for (auto &x : bi) x -= 1;
-          ELMxxCall(ELMxxSetHD_FilterNolakec(c.elm, bi.data(), c.hdNFC,
-                                              &c.ierr), &c.ierr);
-        }
+        ELMxxCall(ELMxxSetSharedFilterNolakec(c.elm, bi.data(), c.hdNFC,
+                                                &c.ierr), &c.ierr);
       }
     }
   }
@@ -812,12 +798,12 @@ static void runSoilTemperature(Ctx &c, int ts) {
   };
 
   // 1D inputs from soiltemp
-  set1DI("snl",          ELMxxSetST_Snl, stinp);
-  set1D ("t_h2osfc",     ELMxxSetST_T_h2osfc, stinp);
-  set1D ("frac_sno_eff", ELMxxSetST_FracSnoEff, stinp);
-  set1D ("frac_h2osfc",  ELMxxSetST_FracH2osfc, stinp);
-  set1D ("h2osfc",       ELMxxSetST_H2osfc, stinp);
-  set1D ("eflx_bot",     ELMxxSetST_EflxBot, stinp);
+  set1DI("snl",          ELMxxSetSnl, stinp);
+  set1D ("t_h2osfc",     ELMxxSetTH2osfc, stinp);
+  set1D ("frac_sno_eff", ELMxxSetFracSnoEff, stinp);
+  set1D ("frac_h2osfc",  ELMxxSetFracH2osfc, stinp);
+  set1D ("h2osfc",       ELMxxSetH2osfc, stinp);
+  set1D ("eflx_bot",     ELMxxSetEflxBot, stinp);
 
   // Extract h2osfc / t_h2osfc for SSW fill values
   std::vector<double> stH2osfc(nc, 0.0), stTH2osfc(nc, 0.0);
@@ -832,22 +818,16 @@ static void runSoilTemperature(Ctx &c, int ts) {
     dzH2osfc[i] = stH2osfc[i] / 1000.0;
     zSsw[i]     = 0.5 * dzH2osfc[i];
   }
-  ELMxxCall(ELMxxSetST_DzH2osfc(c.elm, dzH2osfc.data(), nc, &c.ierr),
-            &c.ierr);
   ELMxxCall(ELMxxSetDzH2osfc(c.elm, dzH2osfc.data(), nc, &c.ierr),
             &c.ierr);
   {
     buf1d.assign(nc, 0.0); // h2osno = 0 for tropical case
-    ELMxxCall(ELMxxSetST_H2osno(c.elm, buf1d.data(), nc, &c.ierr), &c.ierr);
     ELMxxCall(ELMxxSetH2osno(c.elm, buf1d.data(), nc, &c.ierr), &c.ierr);
   }
 
   // 2D inputs with 20→21 expansion
-  set2D_exp("dz",       ELMxxSetST_Dz,      stinp, dzH2osfc);
   set2D_exp("dz",       ELMxxSetDzP1,       stinp, dzH2osfc);
-  set2D_exp("z",        ELMxxSetST_Z,       stinp, zSsw);
   set2D_exp("z",        ELMxxSetZP1,        stinp, zSsw);
-  set2D_exp("t_soisno", ELMxxSetST_TSoisno, stinp, stTH2osfc);
   set2D_exp("t_soisno", ELMxxSetTSoisnoP1,  stinp, stTH2osfc);
 
   // zi: 21→22 expansion (duplicate ground surface for SSW bottom)
@@ -864,39 +844,23 @@ static void runSoilTemperature(Ctx &c, int ts) {
           dst[(j + 1) * nc + ci] = buf2d[j * nc + ci];
       }
       int sz[2] = {nc, NLEVTOT + 2};
-      ELMxxCall(ELMxxSetST_Zi(c.elm, dst.data(), sz, &c.ierr), &c.ierr);
       ELMxxCall(ELMxxSetZiP1(c.elm, dst.data(), sz, &c.ierr), &c.ierr);
     }
   }
 
   // Therm snapshots with SSW expansion
-  set2D_exp("h2osoi_liq", ELMxxSetST_H2osoiLiq, stsnap, stH2osfc);
   set2D_exp("h2osoi_liq", ELMxxSetH2osoiLiqP1, stsnap, stH2osfc);
-  { std::vector<double> zeros(nc, 0.0);
-    set2D_exp("h2osoi_ice", ELMxxSetST_H2osoiIce, stsnap, zeros); }
   { std::vector<double> zeros(nc, 0.0);
     set2D_exp("h2osoi_ice", ELMxxSetH2osoiIceP1, stsnap, zeros); }
 
-  set1DI("snl",          ELMxxSetSnl, stinp);
-  set1D ("t_h2osfc",     ELMxxSetTH2osfc, stinp);
-  set1D ("frac_sno_eff", ELMxxSetFracSnoEff, stinp);
-  set1D ("frac_h2osfc",  ELMxxSetFracH2osfc, stinp);
-  set1D ("h2osfc",       ELMxxSetH2osfc, stinp);
-  set1D ("eflx_bot",     ELMxxSetEflxBot, stinp);
+  // (persistent setters already set above via set1DI/set1D)
 
   // Soil properties (NLEVGRND)
-  set2D("watsat", NLEVGRND, ELMxxSetST_Watsat, stsnap);
-  set2D("tkmg",   NLEVGRND, ELMxxSetST_Tkmg,   stsnap);
-  set2D("tkdry",  NLEVGRND, ELMxxSetST_Tkdry,  stsnap);
-  set2D("tksatu", NLEVGRND, ELMxxSetST_Tksatu, stsnap);
-  set2D("csol",   NLEVGRND, ELMxxSetST_Csol,   stsnap);
   set2D("watsat", NLEVGRND, ELMxxSetWatsat,    stsnap);
   set2D("tkmg",   NLEVGRND, ELMxxSetTkmg,      stsnap);
   set2D("tkdry",  NLEVGRND, ELMxxSetTkdry,     stsnap);
   set2D("tksatu", NLEVGRND, ELMxxSetTksatu,    stsnap);
   set2D("csol",   NLEVGRND, ELMxxSetCsol,      stsnap);
-  set1DI("nlevbed",   ELMxxSetST_Nlevbed,  stsnap);
-  set1DI("lun_itype", ELMxxSetST_LunItype, stsnap);
   set1DI("nlevbed",   ELMxxSetNlevbed,     stsnap);
   set1DI("lun_itype", ELMxxSetLunItype,    stsnap);
 
@@ -911,12 +875,6 @@ static void runSoilTemperature(Ctx &c, int ts) {
         cissoil[i] = (lt == ISTSOIL) ? 1 : 0;
         ciscrop[i] = (lt == ISTCROP) ? 1 : 0;
       }
-      ELMxxCall(ELMxxSetST_ColItype(c.elm, citype.data(), nc, &c.ierr),
-                &c.ierr);
-      ELMxxCall(ELMxxSetST_ColIsSoil(c.elm, cissoil.data(), nc, &c.ierr),
-                &c.ierr);
-      ELMxxCall(ELMxxSetST_ColIsCrop(c.elm, ciscrop.data(), nc, &c.ierr),
-                &c.ierr);
       ELMxxCall(ELMxxSetColItype(c.elm, citype.data(), nc, &c.ierr),
                 &c.ierr);
       ELMxxCall(ELMxxSetColIsSoil(c.elm, cissoil.data(), nc, &c.ierr),
@@ -930,22 +888,15 @@ static void runSoilTemperature(Ctx &c, int ts) {
   {
     buf2d.assign(nc * NLEVGRND, 100.0);
     int sz[2] = {nc, NLEVGRND};
-    ELMxxCall(ELMxxSetST_Sucsat(c.elm, buf2d.data(), sz, &c.ierr), &c.ierr);
     ELMxxCall(ELMxxSetSucsat(c.elm, buf2d.data(), sz, &c.ierr), &c.ierr);
     std::fill(buf2d.begin(), buf2d.end(), 5.0);
-    ELMxxCall(ELMxxSetST_Bsw(c.elm, buf2d.data(), sz, &c.ierr), &c.ierr);
     ELMxxCall(ELMxxSetBsw(c.elm, buf2d.data(), sz, &c.ierr), &c.ierr);
     buf2d.assign(nc * NLEVTOT_P1, 0.0);
     int sz2[2] = {nc, NLEVTOT_P1};
-    ELMxxCall(ELMxxSetST_SabgLyr(c.elm, buf2d.data(), sz2, &c.ierr), &c.ierr);
     ELMxxCall(ELMxxSetSabgLyrCol(c.elm, buf2d.data(), sz2, &c.ierr), &c.ierr);
   }
 
   // Surface fluxes from soiltemp_mid
-  set1D("hs_soil",     ELMxxSetST_HsSoil, stmid);
-  set1D("hs_top_snow", ELMxxSetST_HsTopSnow, stmid);
-  set1D("hs_h2osfc",   ELMxxSetST_HsH2osfc, stmid);
-  set1D("dhsdT",       ELMxxSetST_DhsdT, stmid);
   set1D("hs_soil",     ELMxxSetHsSoil, stmid);
   set1D("hs_top_snow", ELMxxSetHsTopSnow, stmid);
   set1D("hs_h2osfc",   ELMxxSetHsH2osfc, stmid);
@@ -989,135 +940,80 @@ static void runSoilFluxes(Ctx &c, int ts) {
   };
 
   // Column int
-  set1DI("snl",        ELMxxSetSF_Snl);
   set1DI("snl",        ELMxxSetSnl);
-  set1DI("col_itype",  ELMxxSetSF_ColItype);
   set1DI("col_itype",  ELMxxSetColItype);
-  set1DI("do_capsnow", ELMxxSetSF_DoCapsnow);
   set1DI("do_capsnow", ELMxxSetDoCapsnow);
-  set1DI("col_npfts",  ELMxxSetSF_ColNpfts);
   set1DI("col_npfts",  ELMxxSetColNpfts);
-  set1DI_0b("col_pfti", ELMxxSetSF_ColPfti);
   set1DI_0b("col_pfti", ELMxxSetColPfti);
 
   // Column double
-  set1D("frac_sno_eff",       ELMxxSetSF_FracSnoEff);
   set1D("frac_sno_eff",       ELMxxSetFracSnoEff);
-  set1D("frac_sno",           ELMxxSetSF_FracSno);
   set1D("frac_sno",           ELMxxSetFracSno);
-  set1D("frac_h2osfc",        ELMxxSetSF_FracH2osfc);
   set1D("frac_h2osfc",        ELMxxSetFracH2osfc);
-  set1D("h2osfc",             ELMxxSetSF_H2osfc);
   set1D("h2osfc",             ELMxxSetH2osfc);
-  set1D("t_grnd",             ELMxxSetSF_TGrnd);
   set1D("t_grnd",             ELMxxSetTGrnd);
-  set1D("t_h2osfc",           ELMxxSetSF_TH2osfc);
   set1D("t_h2osfc",           ELMxxSetTH2osfc);
-  set1D("t_h2osfc_bef",       ELMxxSetSF_TH2osfcBef);
   set1D("t_h2osfc_bef",       ELMxxSetTH2osfcBef);
-  set1D("emg",                ELMxxSetSF_Emg);
   set1D("emg",                ELMxxSetEmg);
-  set1D("htvp",               ELMxxSetSF_Htvp);
   set1D("htvp",               ELMxxSetHtvp);
-  set1D("xmf",                ELMxxSetSF_Xmf);
   set1D("xmf",                ELMxxSetXmf);
-  set1D("xmf_h2osfc",         ELMxxSetSF_XmfH2osfc);
   set1D("xmf_h2osfc",         ELMxxSetXmfH2osfc);
-  set1D("c_h2osfc",           ELMxxSetSF_CH2osfc);
   set1D("c_h2osfc",           ELMxxSetCH2osfc);
-  set1D("eflx_building_heat", ELMxxSetSF_EflxBuildingHeat);
   set1D("eflx_building_heat", ELMxxSetEflxBuildingHeat);
-  set1D("eflx_h2osfc_to_snow", ELMxxSetSF_EflxH2osfcToSnow);
   set1D("eflx_h2osfc_to_snow", ELMxxSetEflxH2osfcToSnow);
-  set1D("forc_lwrad",         ELMxxSetSF_ForcLwrad);
   set1D("forc_lwrad",         ELMxxSetForcLwradCol);
 
   // Column 2D
-  set2D("h2osoi_ice", ELMxxSetSF_H2osoiIce);
   set2D("h2osoi_ice", ELMxxSetH2osoiIce);
-  set2D("h2osoi_liq", ELMxxSetSF_H2osoiLiq);
   set2D("h2osoi_liq", ELMxxSetH2osoiLiq);
-  set2D("tssbef",     ELMxxSetSF_Tssbef);
   set2D("tssbef",     ELMxxSetTssbef);
-  set2D("t_soisno",   ELMxxSetSF_TSoisno);
   set2D("t_soisno",   ELMxxSetTSoisno);
-  set2D("fact",       ELMxxSetSF_Fact);
   set2D("fact",       ELMxxSetFact);
 
   // Patch int
-  set1DI_0b("patch_column",   ELMxxSetSF_PatchColumn);
   set1DI_0b("patch_column",   ELMxxSetPatchColumn);
-  set1DI_0b("patch_landunit", ELMxxSetSF_PatchLandunit);
   set1DI_0b("patch_landunit", ELMxxSetPatchLandunit);
-  set1DI("frac_veg_nosno",    ELMxxSetSF_FracVegNosno);
   set1DI("frac_veg_nosno",    ELMxxSetFracVegNosno);
-  set1DI("patch_active",      ELMxxSetSF_PatchActive);
   set1DI("patch_active",      ELMxxSetPatchActive);
-  set1DI("is_on_soil_col",    ELMxxSetSF_IsOnSoilCol);
   set1DI("is_on_soil_col",    ELMxxSetIsOnSoilCol);
-  set1DI("is_on_crop_col",    ELMxxSetSF_IsOnCropCol);
   set1DI("is_on_crop_col",    ELMxxSetIsOnCropCol);
 
   // Patch double
-  set1D("wtcol",            ELMxxSetSF_Wtcol);
   set1D("wtcol",            ELMxxSetWtcol);
-  set1D("sabg_soil",        ELMxxSetSF_SabgSoil);
   set1D("sabg_soil",        ELMxxSetSabgSoil);
-  set1D("sabg_snow",        ELMxxSetSF_SabgSnow);
   set1D("sabg_snow",        ELMxxSetSabgSnow);
-  set1D("sabg",             ELMxxSetSF_Sabg);
-  set1D("dlrad",            ELMxxSetSF_Dlrad);
+  set1D("sabg",             ELMxxSetSabg);
   set1D("dlrad",            ELMxxSetDlrad);
-  set1D("ulrad",            ELMxxSetSF_Ulrad);
   set1D("ulrad",            ELMxxSetUlrad);
-  set1D("cgrnds",           ELMxxSetSF_Cgrnds);
   set1D("cgrnds",           ELMxxSetCgrnds);
-  set1D("cgrndl",           ELMxxSetSF_Cgrndl);
   set1D("cgrndl",           ELMxxSetCgrndl);
-  set1D("eflx_sh_veg",      ELMxxSetSF_EflxShVeg);
   set1D("eflx_sh_veg",      ELMxxSetEflxShVeg);
-  set1D("qflx_evap_veg",    ELMxxSetSF_QflxEvapVeg);
   set1D("qflx_evap_veg",    ELMxxSetQflxEvapVeg);
-  set1D("qflx_tran_veg",    ELMxxSetSF_QflxTranVeg);
   set1D("qflx_tran_veg",    ELMxxSetQflxTranVeg);
-  set1D("eflx_wasteheat",   ELMxxSetSF_EflxWasteheat);
   set1D("eflx_wasteheat",   ELMxxSetEflxWasteheat);
-  set1D("eflx_heat_from_ac", ELMxxSetSF_EflxHeatFromAc);
   set1D("eflx_heat_from_ac", ELMxxSetEflxHeatFromAc);
-  set1D("eflx_traffic",     ELMxxSetSF_EflxTraffic);
   set1D("eflx_traffic",     ELMxxSetEflxTraffic);
 
   // Patch in/out
-  set1D("eflx_sh_grnd",     ELMxxSetSF_EflxShGrnd);
   set1D("eflx_sh_grnd",     ELMxxSetEflxShGrnd);
-  set1D("qflx_evap_soi",    ELMxxSetSF_QflxEvapSoi);
   set1D("qflx_evap_soi",    ELMxxSetQflxEvapSoi);
-  set1D("qflx_ev_snow",     ELMxxSetSF_QflxEvSnow);
   set1D("qflx_ev_snow",     ELMxxSetQflxEvSnow);
-  set1D("qflx_ev_soil",     ELMxxSetSF_QflxEvSoil);
   set1D("qflx_ev_soil",     ELMxxSetQflxEvSoil);
-  set1D("qflx_ev_h2osfc",   ELMxxSetSF_QflxEvH2osfc);
   set1D("qflx_ev_h2osfc",   ELMxxSetQflxEvH2osfc);
-  set1D("eflx_lwrad_out",   ELMxxSetSF_EflxLwradOut);
   set1D("eflx_lwrad_out",   ELMxxSetEflxLwradOut);
-  set1D("eflx_lwrad_net",   ELMxxSetSF_EflxLwradNet);
   set1D("eflx_lwrad_net",   ELMxxSetEflxLwradNet);
-  set1D("eflx_lwrad_net_u", ELMxxSetSF_EflxLwradNetU);
   set1D("eflx_lwrad_net_u", ELMxxSetEflxLwradNetU);
-  set1D("qflx_snwcp_liq",   ELMxxSetSF_QflxSnwcpLiq);
   set1D("qflx_snwcp_liq",   ELMxxSetQflxSnwcpLiq);
-  set1D("qflx_snwcp_ice",   ELMxxSetSF_QflxSnwcpIce);
   set1D("qflx_snwcp_ice",   ELMxxSetQflxSnwcpIce);
 
   // Landunit + filters
-  set1DI("urbpoi", ELMxxSetSF_Urbpoi);
   set1DI("urbpoi", ELMxxSetSharedUrbpoi);
   {
     auto it = inp.find("nolakec");
     if (it != inp.end()) {
       bi = it->second->idata;
       for (auto &x : bi) x -= 1;
-      ELMxxCall(ELMxxSetSF_FilterNolakec(c.elm, bi.data(), c.sfNFC, &c.ierr),
+      ELMxxCall(ELMxxSetSharedFilterNolakec(c.elm, bi.data(), c.sfNFC, &c.ierr),
                 &c.ierr);
     }
   }
@@ -1126,7 +1022,7 @@ static void runSoilFluxes(Ctx &c, int ts) {
     if (it != inp.end()) {
       bi = it->second->idata;
       for (auto &x : bi) x -= 1;
-      ELMxxCall(ELMxxSetSF_FilterNolakep(c.elm, bi.data(), c.sfNFP, &c.ierr),
+      ELMxxCall(ELMxxSetSharedFilterNolakep(c.elm, bi.data(), c.sfNFP, &c.ierr),
                 &c.ierr);
     }
   }
@@ -1186,53 +1082,30 @@ static void runSurfRunInfil(Ctx &c, int ts) {
     }
   };
 
-  set1DI("snl",     ELMxxSetSRI_Snl);
   set1DI("snl",     ELMxxSetSnl);
-  set1DI("nlevbed", ELMxxSetSRI_Nlevbed);
   set1DI("nlevbed", ELMxxSetNlevbed);
-  set2D_soil("dz",          ELMxxSetSRI_Dz);
   set2D_soil("dz",          ELMxxSetDzSoi);
-  set2D("watsat",           ELMxxSetSRI_Watsat);
   set2D("watsat",           ELMxxSetWatsatSoi);
-  set2D("hksat",            ELMxxSetSRI_Hksat);
   set2D("hksat",            ELMxxSetHksat);
-  set2D_soil("h2osoi_liq",  ELMxxSetSRI_H2osoiLiq);
   set2D_soil("h2osoi_liq",  ELMxxSetH2osoiLiqSoi);
-  set2D_soil("h2osoi_ice",  ELMxxSetSRI_H2osoiIce);
   set2D_soil("h2osoi_ice",  ELMxxSetH2osoiIceSoi);
-  set1D("wtfact",           ELMxxSetSRI_Wtfact);
   set1D("wtfact",           ELMxxSetWtfact);
-  set1D("zwt",              ELMxxSetSRI_Zwt);
   set1D("zwt",              ELMxxSetZwt);
-  set1D("zwt_perched",      ELMxxSetSRI_ZwtPerched);
   set1D("zwt_perched",      ELMxxSetZwtPerched);
-  set1D("frost_table",      ELMxxSetSRI_FrostTable);
   set1D("frost_table",      ELMxxSetFrostTable);
-  set1D("h2osfc_thresh",    ELMxxSetSRI_H2osfcThresh);
   set1D("h2osfc_thresh",    ELMxxSetH2osfcThresh);
-  set1D("topo_slope",       ELMxxSetSRI_TopoSlope);
   set1D("topo_slope",       ELMxxSetTopoSlope);
-  set1D("h2osfc",           ELMxxSetSRI_H2osfc);
   set1D("h2osfc",           ELMxxSetH2osfc);
-  set1D("frac_h2osfc",      ELMxxSetSRI_FracH2osfc);
   set1D("frac_h2osfc",      ELMxxSetFracH2osfc);
-  set1D("frac_h2osfc_act",  ELMxxSetSRI_FracH2osfcAct);
   set1D("frac_h2osfc_act",  ELMxxSetFracH2osfcAct);
-  set1D("frac_sno_eff",     ELMxxSetSRI_FracSnoEff);
   set1D("frac_sno_eff",     ELMxxSetFracSnoEff);
-  set1D("qflx_top_soil",    ELMxxSetSRI_QflxTopSoil);
   set1D("qflx_top_soil",    ELMxxSetQflxTopSoil);
-  set1D("qflx_evap_grnd",   ELMxxSetSRI_QflxEvapGrnd);
   set1D("qflx_evap_grnd",   ELMxxSetQflxEvapGrndCol);
-  set1D("qflx_floodc",      ELMxxSetSRI_QflxFloodc);
   set1D("qflx_floodc",      ELMxxSetQflxFloodc);
-  set1D("qflx_snow_h2osfc", ELMxxSetSRI_QflxSnowH2osfc);
   set1D("qflx_snow_h2osfc", ELMxxSetQflxSnowH2osfc);
-  set1D("qflx_ev_soil",     ELMxxSetSRI_QflxEvSoil);
   set1D("qflx_ev_soil",     ELMxxSetQflxEvSoilCol);
-  set1D("qflx_ev_h2osfc",   ELMxxSetSRI_QflxEvH2osfc);
   set1D("qflx_ev_h2osfc",   ELMxxSetQflxEvH2osfcCol);
-  set1D("fover",             ELMxxSetSRI_Fover);
+  set1D("fover",             ELMxxSetSharedFover);
 
   // Filters (1-based → 0-based)
   {
@@ -1240,8 +1113,8 @@ static void runSurfRunInfil(Ctx &c, int ts) {
     if (it != srinp.end()) {
       bi = it->second->idata;
       for (auto &x : bi) x -= 1;
-      ELMxxCall(ELMxxSetSRI_FilterHydrologyc(c.elm, bi.data(), c.sriNFH,
-                                              &c.ierr), &c.ierr);
+      ELMxxCall(ELMxxSetSharedFilterHydrologyc(c.elm, bi.data(), c.sriNFH,
+                                               &c.ierr), &c.ierr);
     }
   }
   {
@@ -1249,7 +1122,7 @@ static void runSurfRunInfil(Ctx &c, int ts) {
     if (it != srinp.end()) {
       bi = it->second->idata;
       for (auto &x : bi) x -= 1;
-      ELMxxCall(ELMxxSetSRI_FilterUrbanc(c.elm, bi.data(), c.sriNFU, &c.ierr),
+      ELMxxCall(ELMxxSetSharedFilterUrbanc(c.elm, bi.data(), c.sriNFU, &c.ierr),
                 &c.ierr);
     }
   }
@@ -1296,39 +1169,27 @@ static void runRootWaterUpdate(Ctx &c, int ts) {
     auto sri = c.reader->get_inputs("surfrun", ts);
     auto it = sri.find("nlevbed");
     if (it != sri.end()) {
-      ELMxxCall(ELMxxSetRWU_Nlevbed(c.elm, it->second->idata.data(),
-                                    it->second->n1, &c.ierr), &c.ierr);
       ELMxxCall(ELMxxSetNlevbed(c.elm, it->second->idata.data(),
                                 it->second->n1, &c.ierr), &c.ierr);
     }
   }
-  set1DI("npfts",    ELMxxSetRWU_Npfts);
   set1DI("npfts",    ELMxxSetColNpfts);
-  set1DI_0b("pfti",  ELMxxSetRWU_Pfti);
   set1DI_0b("pfti",  ELMxxSetColPfti);
-  set2D("rootr_patch",          ELMxxSetRWU_RootrPatch);
   set2D("rootr_patch",          ELMxxSetRootrPatch);
-  set1D("qflx_tran_veg_patch",  ELMxxSetRWU_QflxTranVegPatch);
   set1D("qflx_tran_veg_patch",  ELMxxSetQflxTranVeg);
-  set1D("patch_wtcol",          ELMxxSetRWU_PatchWtcol);
   set1D("patch_wtcol",          ELMxxSetWtcol);
   {
     auto it = inp.find("patch_active");
     if (it != inp.end()) {
-      ELMxxCall(ELMxxSetRWU_PatchActive(c.elm, it->second->idata.data(),
-                                        c.rwuNP, &c.ierr), &c.ierr);
       ELMxxCall(ELMxxSetPatchActive(c.elm, it->second->idata.data(),
                                     c.rwuNP, &c.ierr), &c.ierr);
     }
     else {
       std::vector<int> allActive(c.rwuNP, 1);
-      ELMxxCall(ELMxxSetRWU_PatchActive(c.elm, allActive.data(), c.rwuNP,
-                                        &c.ierr), &c.ierr);
       ELMxxCall(ELMxxSetPatchActive(c.elm, allActive.data(), c.rwuNP,
                                     &c.ierr), &c.ierr);
     }
   }
-  set1D("qflx_tran_veg_col", ELMxxSetRWU_QflxTranVegCol);
   set1D("qflx_tran_veg_col", ELMxxSetQflxTranVegCol);
 
   // filter_hydrologyc is in surfrun_in
@@ -1338,10 +1199,8 @@ static void runRootWaterUpdate(Ctx &c, int ts) {
     if (it != sri.end()) {
       bi = it->second->idata;
       for (auto &x : bi) x -= 1;
-      ELMxxCall(ELMxxSetRWU_FilterHydrologyc(c.elm, bi.data(), c.rwuNFC,
-                                              &c.ierr), &c.ierr);
-      ELMxxCall(ELMxxSetSRI_FilterHydrologyc(c.elm, bi.data(), c.rwuNFC,
-                                            &c.ierr), &c.ierr);
+      ELMxxCall(ELMxxSetSharedFilterHydrologyc(c.elm, bi.data(), c.rwuNFC,
+                                               &c.ierr), &c.ierr);
     }
   }
 
@@ -1395,9 +1254,7 @@ static void runHydrologyDrainage(Ctx &c, int ts) {
   set1D("h2osoi_ice_depth_intg",  ELMxxSetH2osoiIceDepthIntg);
 
   // Soil water (dynamic per timestep)
-  set2D_soil("h2osoi_liq",  ELMxxSetHD_H2osoiLiq);
   set2D_soil("h2osoi_liq",  ELMxxSetH2osoiLiqSoi);
-  set2D_soil("h2osoi_ice",  ELMxxSetHD_H2osoiIce);
   set2D_soil("h2osoi_ice",  ELMxxSetH2osoiIceSoi);
 
   // Flux inputs (dynamic per timestep)
@@ -1415,9 +1272,9 @@ static void runHydrologyDrainage(Ctx &c, int ts) {
   set1D("f_surf_col",         ELMxxSetFSurfCol);
 
   // Forcing (dynamic per timestep)
-  set1D("forc_rain",    ELMxxSetHD_ForcRain);
-  set1D("forc_snow",    ELMxxSetHD_ForcSnow);
-  set1D("qflx_floodg",  ELMxxSetHD_QflxFloodg);
+  set1D("forc_rain",    ELMxxSetSharedForcRain);
+  set1D("forc_snow",    ELMxxSetSharedForcSnow);
+  set1D("qflx_floodg",  ELMxxSetSharedQflxFloodg);
 
   ELMxxCall(ELMxxComputeHydrologyDrainageNatural(c.elm, &c.ierr), &c.ierr);
 }

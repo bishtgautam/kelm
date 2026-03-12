@@ -1776,6 +1776,7 @@ ELMXX_EXTERN void ELMxxSetIsOnCropCol(ELMxxType elm, const int *values, int leng
 
 ELMXX_EXTERN void ELMxxSetSabgSoil(ELMxxType elm, const double *values, int length, ELMxxErrorCode *status);
 ELMXX_EXTERN void ELMxxSetSabgSnow(ELMxxType elm, const double *values, int length, ELMxxErrorCode *status);
+ELMXX_EXTERN void ELMxxSetSabg(ELMxxType elm, const double *values, int length, ELMxxErrorCode *status);
 ELMXX_EXTERN void ELMxxSetDlrad(ELMxxType elm, const double *values, int length, ELMxxErrorCode *status);
 ELMXX_EXTERN void ELMxxSetUlrad(ELMxxType elm, const double *values, int length, ELMxxErrorCode *status);
 ELMXX_EXTERN void ELMxxSetCgrnds(ELMxxType elm, const double *values, int length, ELMxxErrorCode *status);

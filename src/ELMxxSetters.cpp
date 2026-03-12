@@ -403,6 +403,9 @@ void ELMxxSetSabgSoil(ELMxxType elm, const double *v, int n, ELMxxErrorCode *s)
 void ELMxxSetSabgSnow(ELMxxType elm, const double *v, int n, ELMxxErrorCode *s)
 { ELMXX::SetView1D(elm->naturalPatch.sabg_snow, v, n, s); }
 
+void ELMxxSetSabg(ELMxxType elm, const double *v, int n, ELMxxErrorCode *s)
+{ ELMXX::SetView1D(elm->naturalPatch.sabg, v, n, s); }
+
 void ELMxxSetDlrad(ELMxxType elm, const double *v, int n, ELMxxErrorCode *s)
 { ELMXX::SetView1D(elm->naturalPatch.dlrad, v, n, s); }
 
