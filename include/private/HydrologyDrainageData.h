@@ -53,8 +53,6 @@ struct HydrologyDrainageData {
   DECLARE_DEVICE_VIEW(1DR8, wa);                   // aquifer water [mm]
   DECLARE_DEVICE_VIEW(1DR8, begwb);                // beginning water balance [mm]
   DECLARE_DEVICE_VIEW(1DR8, total_plant_stored_h2o); // plant water [mm]
-  DECLARE_DEVICE_VIEW(1DR8, h2osoi_liq_depth_intg_in); // initial depth-intg liq [kg/m²]
-  DECLARE_DEVICE_VIEW(1DR8, h2osoi_ice_depth_intg_in); // initial depth-intg ice [kg/m²]
 
   // ══════════════════════════════════════════════════════════════════
   // Column-level 2D soil arrays (nc, NLEVGRND)
@@ -65,19 +63,10 @@ struct HydrologyDrainageData {
   DECLARE_DEVICE_VIEW(2DR8, h2osoi_ice);  // ice [kg/m²]
 
   // ══════════════════════════════════════════════════════════════════
-  // Flux inputs from Drainage (nc)
+  // Flux inputs (nc) — read-only in kernel
   // ══════════════════════════════════════════════════════════════════
 
-  DECLARE_DEVICE_VIEW(1DR8, qflx_drain_in);
-  DECLARE_DEVICE_VIEW(1DR8, qflx_drain_perched_in);
-  DECLARE_DEVICE_VIEW(1DR8, qflx_surf_in);
-  DECLARE_DEVICE_VIEW(1DR8, qflx_h2osfc_surf_in);
-  DECLARE_DEVICE_VIEW(1DR8, qflx_infl_in);
-  DECLARE_DEVICE_VIEW(1DR8, qflx_rsub_sat_in);
-  DECLARE_DEVICE_VIEW(1DR8, qflx_lnd2ocn_in);
-  DECLARE_DEVICE_VIEW(1DR8, qflx_qrgwl_in);
   DECLARE_DEVICE_VIEW(1DR8, qflx_evap_tot);
-  DECLARE_DEVICE_VIEW(1DR8, qflx_snwcp_ice_in);
   DECLARE_DEVICE_VIEW(1DR8, qflx_irrig);
   DECLARE_DEVICE_VIEW(1DR8, f_surf_col);
 
@@ -101,11 +90,9 @@ struct HydrologyDrainageData {
   DECLARE_DEVICE_VIEW(1DI4, filter_nolakec);  // [nfc] 0-based column filter
 
   // ══════════════════════════════════════════════════════════════════
-  // Outputs (nc)
+  // In/out fluxes (nc) — set as input, modified in-place by kernel
   // ══════════════════════════════════════════════════════════════════
 
-  DECLARE_DEVICE_VIEW(2DR8, h2osoi_vol);          // [nc, NLEVGRND] vol. water
-  DECLARE_DEVICE_VIEW(1DR8, endwb);                // end water balance [mm]
   DECLARE_DEVICE_VIEW(1DR8, h2osoi_liq_depth_intg); // depth-intg liq [kg/m²]
   DECLARE_DEVICE_VIEW(1DR8, h2osoi_ice_depth_intg); // depth-intg ice [kg/m²]
   DECLARE_DEVICE_VIEW(1DR8, qflx_drain);
@@ -116,10 +103,17 @@ struct HydrologyDrainageData {
   DECLARE_DEVICE_VIEW(1DR8, qflx_rsub_sat);
   DECLARE_DEVICE_VIEW(1DR8, qflx_lnd2ocn);
   DECLARE_DEVICE_VIEW(1DR8, qflx_qrgwl);
+  DECLARE_DEVICE_VIEW(1DR8, qflx_snwcp_ice);
+
+  // ══════════════════════════════════════════════════════════════════
+  // Outputs (nc) — pure outputs, zeroed/computed by kernel
+  // ══════════════════════════════════════════════════════════════════
+
+  DECLARE_DEVICE_VIEW(2DR8, h2osoi_vol);          // [nc, NLEVGRND] vol. water
+  DECLARE_DEVICE_VIEW(1DR8, endwb);                // end water balance [mm]
   DECLARE_DEVICE_VIEW(1DR8, qflx_runoff);
   DECLARE_DEVICE_VIEW(1DR8, qflx_runoff_u);
   DECLARE_DEVICE_VIEW(1DR8, qflx_runoff_r);
-  DECLARE_DEVICE_VIEW(1DR8, qflx_snwcp_ice);
   DECLARE_DEVICE_VIEW(1DR8, qflx_glcice_frz);
   DECLARE_DEVICE_VIEW(1DR8, qflx_irr_demand);
 
@@ -152,8 +146,6 @@ struct HydrologyDrainageData {
     ALLOCATE_DEVICE_VIEW_UNINIT(wa, Array1DR8, nc)
     ALLOCATE_DEVICE_VIEW_UNINIT(begwb, Array1DR8, nc)
     ALLOCATE_DEVICE_VIEW_UNINIT(total_plant_stored_h2o, Array1DR8, nc)
-    ALLOCATE_DEVICE_VIEW_UNINIT(h2osoi_liq_depth_intg_in, Array1DR8, nc)
-    ALLOCATE_DEVICE_VIEW_UNINIT(h2osoi_ice_depth_intg_in, Array1DR8, nc)
 
     // ── 2D soil arrays ──
     ALLOCATE_DEVICE_VIEW_UNINIT(dz, Array2DR8, nc, NLEVGRND)
@@ -161,16 +153,7 @@ struct HydrologyDrainageData {
     ALLOCATE_DEVICE_VIEW_UNINIT(h2osoi_ice, Array2DR8, nc, NLEVGRND)
 
     // ── Flux inputs ──
-    ALLOCATE_DEVICE_VIEW_UNINIT(qflx_drain_in, Array1DR8, nc)
-    ALLOCATE_DEVICE_VIEW_UNINIT(qflx_drain_perched_in, Array1DR8, nc)
-    ALLOCATE_DEVICE_VIEW_UNINIT(qflx_surf_in, Array1DR8, nc)
-    ALLOCATE_DEVICE_VIEW_UNINIT(qflx_h2osfc_surf_in, Array1DR8, nc)
-    ALLOCATE_DEVICE_VIEW_UNINIT(qflx_infl_in, Array1DR8, nc)
-    ALLOCATE_DEVICE_VIEW_UNINIT(qflx_rsub_sat_in, Array1DR8, nc)
-    ALLOCATE_DEVICE_VIEW_UNINIT(qflx_lnd2ocn_in, Array1DR8, nc)
-    ALLOCATE_DEVICE_VIEW_UNINIT(qflx_qrgwl_in, Array1DR8, nc)
     ALLOCATE_DEVICE_VIEW_UNINIT(qflx_evap_tot, Array1DR8, nc)
-    ALLOCATE_DEVICE_VIEW_UNINIT(qflx_snwcp_ice_in, Array1DR8, nc)
     ALLOCATE_DEVICE_VIEW_UNINIT(qflx_irrig, Array1DR8, nc)
     ALLOCATE_DEVICE_VIEW_UNINIT(f_surf_col, Array1DR8, nc)
 
@@ -184,9 +167,7 @@ struct HydrologyDrainageData {
     // ── Filter ──
     ALLOCATE_DEVICE_VIEW_UNINIT(filter_nolakec, Array1DI4, nfc)
 
-    // ── Outputs ──
-    ALLOCATE_DEVICE_VIEW_UNINIT(h2osoi_vol, Array2DR8, nc, NLEVGRND)
-    ALLOCATE_DEVICE_VIEW_UNINIT(endwb, Array1DR8, nc)
+    // ── In/out fluxes ──
     ALLOCATE_DEVICE_VIEW_UNINIT(h2osoi_liq_depth_intg, Array1DR8, nc)
     ALLOCATE_DEVICE_VIEW_UNINIT(h2osoi_ice_depth_intg, Array1DR8, nc)
     ALLOCATE_DEVICE_VIEW_UNINIT(qflx_drain, Array1DR8, nc)
@@ -197,10 +178,14 @@ struct HydrologyDrainageData {
     ALLOCATE_DEVICE_VIEW_UNINIT(qflx_rsub_sat, Array1DR8, nc)
     ALLOCATE_DEVICE_VIEW_UNINIT(qflx_lnd2ocn, Array1DR8, nc)
     ALLOCATE_DEVICE_VIEW_UNINIT(qflx_qrgwl, Array1DR8, nc)
+    ALLOCATE_DEVICE_VIEW_UNINIT(qflx_snwcp_ice, Array1DR8, nc)
+
+    // ── Pure outputs ──
+    ALLOCATE_DEVICE_VIEW_UNINIT(h2osoi_vol, Array2DR8, nc, NLEVGRND)
+    ALLOCATE_DEVICE_VIEW_UNINIT(endwb, Array1DR8, nc)
     ALLOCATE_DEVICE_VIEW_UNINIT(qflx_runoff, Array1DR8, nc)
     ALLOCATE_DEVICE_VIEW_UNINIT(qflx_runoff_u, Array1DR8, nc)
     ALLOCATE_DEVICE_VIEW_UNINIT(qflx_runoff_r, Array1DR8, nc)
-    ALLOCATE_DEVICE_VIEW_UNINIT(qflx_snwcp_ice, Array1DR8, nc)
     ALLOCATE_DEVICE_VIEW_UNINIT(qflx_glcice_frz, Array1DR8, nc)
     ALLOCATE_DEVICE_VIEW_UNINIT(qflx_irr_demand, Array1DR8, nc)
   }

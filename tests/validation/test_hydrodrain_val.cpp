@@ -194,20 +194,20 @@ protected:
     set_1d_bulk(d.wa, get_1d_vec(inputs, "wa"));
     set_1d_bulk(d.begwb, get_1d_vec(inputs, "begwb"));
     set_1d_bulk(d.total_plant_stored_h2o, get_1d_vec(inputs, "total_plant_stored_h2o"));
-    set_1d_bulk(d.h2osoi_liq_depth_intg_in, get_1d_vec(inputs, "h2osoi_liq_depth_intg"));
-    set_1d_bulk(d.h2osoi_ice_depth_intg_in, get_1d_vec(inputs, "h2osoi_ice_depth_intg"));
+    set_1d_bulk(d.h2osoi_liq_depth_intg, get_1d_vec(inputs, "h2osoi_liq_depth_intg"));
+    set_1d_bulk(d.h2osoi_ice_depth_intg, get_1d_vec(inputs, "h2osoi_ice_depth_intg"));
 
     // ── Load column-level flux inputs ──
-    set_1d_bulk(d.qflx_drain_in, get_1d_vec(inputs, "qflx_drain"));
-    set_1d_bulk(d.qflx_drain_perched_in, get_1d_vec(inputs, "qflx_drain_perched"));
-    set_1d_bulk(d.qflx_surf_in, get_1d_vec(inputs, "qflx_surf"));
-    set_1d_bulk(d.qflx_h2osfc_surf_in, get_1d_vec(inputs, "qflx_h2osfc_surf"));
-    set_1d_bulk(d.qflx_infl_in, get_1d_vec(inputs, "qflx_infl"));
-    set_1d_bulk(d.qflx_rsub_sat_in, get_1d_vec(inputs, "qflx_rsub_sat"));
-    set_1d_bulk(d.qflx_lnd2ocn_in, get_1d_vec(inputs, "qflx_lnd2ocn"));
-    set_1d_bulk(d.qflx_qrgwl_in, get_1d_vec(inputs, "qflx_qrgwl"));
+    set_1d_bulk(d.qflx_drain, get_1d_vec(inputs, "qflx_drain"));
+    set_1d_bulk(d.qflx_drain_perched, get_1d_vec(inputs, "qflx_drain_perched"));
+    set_1d_bulk(d.qflx_surf, get_1d_vec(inputs, "qflx_surf"));
+    set_1d_bulk(d.qflx_h2osfc_surf, get_1d_vec(inputs, "qflx_h2osfc_surf"));
+    set_1d_bulk(d.qflx_infl, get_1d_vec(inputs, "qflx_infl"));
+    set_1d_bulk(d.qflx_rsub_sat, get_1d_vec(inputs, "qflx_rsub_sat"));
+    set_1d_bulk(d.qflx_lnd2ocn, get_1d_vec(inputs, "qflx_lnd2ocn"));
+    set_1d_bulk(d.qflx_qrgwl, get_1d_vec(inputs, "qflx_qrgwl"));
     set_1d_bulk(d.qflx_evap_tot, get_1d_vec(inputs, "qflx_evap_tot"));
-    set_1d_bulk(d.qflx_snwcp_ice_in, get_1d_vec(inputs, "qflx_snwcp_ice"));
+    set_1d_bulk(d.qflx_snwcp_ice, get_1d_vec(inputs, "qflx_snwcp_ice"));
     set_1d_bulk(d.qflx_irrig, get_1d_vec(inputs, "qflx_irrig"));
     set_1d_bulk(d.f_surf_col, get_1d_vec(inputs, "f_surf_col"));
 

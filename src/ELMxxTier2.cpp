@@ -148,6 +148,23 @@ void ELMxxComputeSoilTemperature(ELMxxType elm, ELMxxErrorCode *status) {
   } catch (...) { *status = ELMXX_ERR_INTERNAL; }
 }
 
+void ELMxxComputeSoilTemperatureNatural(ELMxxType elm, ELMxxErrorCode *status) {
+  if (elm == nullptr || status == nullptr) {
+    if (status) *status = ELMXX_ERR_INVALID_ARGUMENT;
+    return;
+  }
+  try {
+    const int nc = elm->soilTemp.numCols;
+    auto &d = elm->soilTemp;
+    Kokkos::parallel_for("SoilTemperatureNatural", nc,
+        KOKKOS_LAMBDA(const int c) {
+          ELMXX::SoilTemperatureNonUrban(c, d);
+        });
+    Kokkos::fence();
+    *status = ELMXX_SUCCESS;
+  } catch (...) { *status = ELMXX_ERR_INTERNAL; }
+}
+
 /* ╔═══════════════════════════════════════════════════════════════════╗
  * ║  SoilFluxes (SF)                                                 ║
  * ╚═══════════════════════════════════════════════════════════════════╝ */
@@ -312,6 +329,28 @@ void ELMxxComputeSoilFluxes(ELMxxType elm, ELMxxErrorCode *status) {
   } catch (...) { *status = ELMXX_ERR_INTERNAL; }
 }
 
+void ELMxxComputeSoilFluxesNatural(ELMxxType elm, ELMxxErrorCode *status) {
+  if (elm == nullptr || status == nullptr) {
+    if (status) *status = ELMXX_ERR_INVALID_ARGUMENT;
+    return;
+  }
+  try {
+    ELMXX::SoilFluxesNatural(elm->soilFluxes);
+    *status = ELMXX_SUCCESS;
+  } catch (...) { *status = ELMXX_ERR_INTERNAL; }
+}
+
+void ELMxxComputeSoilFluxesUrban(ELMxxType elm, ELMxxErrorCode *status) {
+  if (elm == nullptr || status == nullptr) {
+    if (status) *status = ELMXX_ERR_INVALID_ARGUMENT;
+    return;
+  }
+  try {
+    ELMXX::SoilFluxesUrban(elm->soilFluxes);
+    *status = ELMXX_SUCCESS;
+  } catch (...) { *status = ELMXX_ERR_INTERNAL; }
+}
+
 /* ╔═══════════════════════════════════════════════════════════════════╗
  * ║  SurfRunInfil (SRI)                                              ║
  * ╚═══════════════════════════════════════════════════════════════════╝ */
@@ -429,6 +468,28 @@ void ELMxxComputeSurfRunInfil(ELMxxType elm, ELMxxErrorCode *status) {
   } catch (...) { *status = ELMXX_ERR_INTERNAL; }
 }
 
+void ELMxxComputeSurfRunInfilNatural(ELMxxType elm, ELMxxErrorCode *status) {
+  if (elm == nullptr || status == nullptr) {
+    if (status) *status = ELMXX_ERR_INVALID_ARGUMENT;
+    return;
+  }
+  try {
+    ELMXX::SurfRunInfilNatural(elm->surfRunInfil);
+    *status = ELMXX_SUCCESS;
+  } catch (...) { *status = ELMXX_ERR_INTERNAL; }
+}
+
+void ELMxxComputeSurfRunInfilUrban(ELMxxType elm, ELMxxErrorCode *status) {
+  if (elm == nullptr || status == nullptr) {
+    if (status) *status = ELMXX_ERR_INVALID_ARGUMENT;
+    return;
+  }
+  try {
+    ELMXX::SurfRunInfilUrban(elm->surfRunInfil);
+    *status = ELMXX_SUCCESS;
+  } catch (...) { *status = ELMXX_ERR_INTERNAL; }
+}
+
 /* ╔═══════════════════════════════════════════════════════════════════╗
  * ║  RootWaterUpdate (RWU)                                           ║
  * ╚═══════════════════════════════════════════════════════════════════╝ */
@@ -489,6 +550,17 @@ RWU_GET2D(ELMxxGetRWU_QflxRootsoi,           qflx_rootsoi)
 #undef RWU_GET2D
 
 void ELMxxComputeRootWaterUpdate(ELMxxType elm, ELMxxErrorCode *status) {
+  if (elm == nullptr || status == nullptr) {
+    if (status) *status = ELMXX_ERR_INVALID_ARGUMENT;
+    return;
+  }
+  try {
+    ELMXX::RootWaterUpdate(elm->rootWaterUpdate);
+    *status = ELMXX_SUCCESS;
+  } catch (...) { *status = ELMXX_ERR_INTERNAL; }
+}
+
+void ELMxxComputeRootWaterUpdateNatural(ELMxxType elm, ELMxxErrorCode *status) {
   if (elm == nullptr || status == nullptr) {
     if (status) *status = ELMXX_ERR_INVALID_ARGUMENT;
     return;
@@ -564,8 +636,8 @@ HD_SET1D(ELMxxSetHD_H2osfc,                 h2osfc)
 HD_SET1D(ELMxxSetHD_Wa,                     wa)
 HD_SET1D(ELMxxSetHD_Begwb,                  begwb)
 HD_SET1D(ELMxxSetHD_TotalPlantStoredH2o,    total_plant_stored_h2o)
-HD_SET1D(ELMxxSetHD_H2osoiLiqDepthIntgIn,   h2osoi_liq_depth_intg_in)
-HD_SET1D(ELMxxSetHD_H2osoiIceDepthIntgIn,   h2osoi_ice_depth_intg_in)
+HD_SET1D(ELMxxSetHD_H2osoiLiqDepthIntg,   h2osoi_liq_depth_intg)
+HD_SET1D(ELMxxSetHD_H2osoiIceDepthIntg,   h2osoi_ice_depth_intg)
 
 // Column 2D
 HD_SET2D(ELMxxSetHD_Dz,                     dz)
@@ -573,16 +645,16 @@ HD_SET2D(ELMxxSetHD_H2osoiLiq,              h2osoi_liq)
 HD_SET2D(ELMxxSetHD_H2osoiIce,              h2osoi_ice)
 
 // Flux inputs
-HD_SET1D(ELMxxSetHD_QflxDrainIn,            qflx_drain_in)
-HD_SET1D(ELMxxSetHD_QflxDrainPerchedIn,     qflx_drain_perched_in)
-HD_SET1D(ELMxxSetHD_QflxSurfIn,             qflx_surf_in)
-HD_SET1D(ELMxxSetHD_QflxH2osfcSurfIn,       qflx_h2osfc_surf_in)
-HD_SET1D(ELMxxSetHD_QflxInflIn,             qflx_infl_in)
-HD_SET1D(ELMxxSetHD_QflxRsubSatIn,          qflx_rsub_sat_in)
-HD_SET1D(ELMxxSetHD_QflxLnd2ocnIn,          qflx_lnd2ocn_in)
-HD_SET1D(ELMxxSetHD_QflxQrgwlIn,            qflx_qrgwl_in)
+HD_SET1D(ELMxxSetHD_QflxDrain,            qflx_drain)
+HD_SET1D(ELMxxSetHD_QflxDrainPerched,     qflx_drain_perched)
+HD_SET1D(ELMxxSetHD_QflxSurf,             qflx_surf)
+HD_SET1D(ELMxxSetHD_QflxH2osfcSurf,       qflx_h2osfc_surf)
+HD_SET1D(ELMxxSetHD_QflxInfl,             qflx_infl)
+HD_SET1D(ELMxxSetHD_QflxRsubSat,          qflx_rsub_sat)
+HD_SET1D(ELMxxSetHD_QflxLnd2ocn,          qflx_lnd2ocn)
+HD_SET1D(ELMxxSetHD_QflxQrgwl,            qflx_qrgwl)
 HD_SET1D(ELMxxSetHD_QflxEvapTot,            qflx_evap_tot)
-HD_SET1D(ELMxxSetHD_QflxSnwcpIceIn,         qflx_snwcp_ice_in)
+HD_SET1D(ELMxxSetHD_QflxSnwcpIce,         qflx_snwcp_ice)
 HD_SET1D(ELMxxSetHD_QflxIrrig,              qflx_irrig)
 HD_SET1D(ELMxxSetHD_FSurfCol,               f_surf_col)
 
@@ -625,6 +697,28 @@ void ELMxxComputeHydrologyDrainage(ELMxxType elm, ELMxxErrorCode *status) {
   }
   try {
     ELMXX::HydrologyDrainage(elm->hydrologyDrainage);
+    *status = ELMXX_SUCCESS;
+  } catch (...) { *status = ELMXX_ERR_INTERNAL; }
+}
+
+void ELMxxComputeHydrologyDrainageNatural(ELMxxType elm, ELMxxErrorCode *status) {
+  if (elm == nullptr || status == nullptr) {
+    if (status) *status = ELMXX_ERR_INVALID_ARGUMENT;
+    return;
+  }
+  try {
+    ELMXX::HydrologyDrainageNatural(elm->hydrologyDrainage);
+    *status = ELMXX_SUCCESS;
+  } catch (...) { *status = ELMXX_ERR_INTERNAL; }
+}
+
+void ELMxxComputeHydrologyDrainageUrban(ELMxxType elm, ELMxxErrorCode *status) {
+  if (elm == nullptr || status == nullptr) {
+    if (status) *status = ELMXX_ERR_INVALID_ARGUMENT;
+    return;
+  }
+  try {
+    ELMXX::HydrologyDrainageUrban(elm->hydrologyDrainage);
     *status = ELMXX_SUCCESS;
   } catch (...) { *status = ELMXX_ERR_INTERNAL; }
 }

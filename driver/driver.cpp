@@ -680,9 +680,52 @@ static void initTier2(Ctx &c) {
       auto it4 = inp.find("filter_nolakec");
       if (it4 != inp.end()) c.hdNFC = it4->second->n1;
     }
-    if (c.hdNC > 0)
+    if (c.hdNC > 0) {
       ELMxxCall(ELMxxInitHD(c.elm, c.hdNC, c.hdNT, c.hdNG, c.hdNFC, DTIME,
                              &c.ierr), &c.ierr);
+
+      // Static column metadata (set once, constant across timesteps)
+      auto inp0 = c.reader->get_inputs("hydrodrain", ts0);
+      std::vector<int> bi;
+      auto set1DI = [&](const char *v, auto fn) {
+        auto jt = inp0.find(v); if (jt == inp0.end()) return;
+        ELMxxCall(fn(c.elm, jt->second->idata.data(), jt->second->n1, &c.ierr),
+                  &c.ierr);
+      };
+      auto set1DI_0b = [&](const char *v, auto fn) {
+        auto jt = inp0.find(v); if (jt == inp0.end()) return;
+        bi = jt->second->idata;
+        for (auto &x : bi) x -= 1;
+        ELMxxCall(fn(c.elm, bi.data(), jt->second->n1, &c.ierr), &c.ierr);
+      };
+      auto set2D = [&](const char *v, auto fn) {
+        auto jt = inp0.find(v); if (jt == inp0.end()) return;
+        int sz[2] = {jt->second->n1, jt->second->n2};
+        auto cm = toColMajor(jt->second->data2d, jt->second->n1, jt->second->n2);
+        ELMxxCall(fn(c.elm, cm.data(), sz, &c.ierr), &c.ierr);
+      };
+
+      set1DI("ctype",       ELMxxSetHD_Ctype);
+      set1DI("lun_itype",   ELMxxSetHD_LunItype);
+      set1DI("lun_urbpoi",  ELMxxSetHD_LunUrbpoi);
+      set1DI("col_is_soil", ELMxxSetHD_ColIsSoil);
+      set1DI("col_is_crop", ELMxxSetHD_ColIsCrop);
+      set1DI("col_active",  ELMxxSetHD_ColActive);
+      set1DI_0b("col_topounit", ELMxxSetHD_ColTopounit);
+      set1DI_0b("col_gridcell", ELMxxSetHD_ColGridcell);
+      set2D("dz", ELMxxSetHD_Dz);
+
+      // Static filter (1-based → 0-based)
+      {
+        auto jt = inp0.find("filter_nolakec");
+        if (jt != inp0.end()) {
+          bi = jt->second->idata;
+          for (auto &x : bi) x -= 1;
+          ELMxxCall(ELMxxSetHD_FilterNolakec(c.elm, bi.data(), c.hdNFC,
+                                              &c.ierr), &c.ierr);
+        }
+      }
+    }
   }
 }
 
@@ -846,7 +889,7 @@ static void runSoilTemperature(Ctx &c, int ts) {
   set1D("hs_h2osfc",   ELMxxSetST_HsH2osfc, stmid);
   set1D("dhsdT",       ELMxxSetST_DhsdT, stmid);
 
-  ELMxxCall(ELMxxComputeSoilTemperature(c.elm, &c.ierr), &c.ierr);
+  ELMxxCall(ELMxxComputeSoilTemperatureNatural(c.elm, &c.ierr), &c.ierr);
 }
 
 // =================================================================
@@ -1146,7 +1189,7 @@ static void runRootWaterUpdate(Ctx &c, int ts) {
     }
   }
 
-  ELMxxCall(ELMxxComputeRootWaterUpdate(c.elm, &c.ierr), &c.ierr);
+  ELMxxCall(ELMxxComputeRootWaterUpdateNatural(c.elm, &c.ierr), &c.ierr);
 }
 
 // =================================================================
@@ -1158,23 +1201,10 @@ static void runHydrologyDrainage(Ctx &c, int ts) {
   auto inp = c.reader->get_inputs("hydrodrain", ts);
   if (inp.empty()) return;
 
-  std::vector<int> bi;
-
   auto set1D = [&](const char *v, auto fn) {
     auto it = inp.find(v); if (it == inp.end()) return;
     ELMxxCall(fn(c.elm, it->second->data1d.data(), it->second->n1, &c.ierr),
               &c.ierr);
-  };
-  auto set1DI = [&](const char *v, auto fn) {
-    auto it = inp.find(v); if (it == inp.end()) return;
-    ELMxxCall(fn(c.elm, it->second->idata.data(), it->second->n1, &c.ierr),
-              &c.ierr);
-  };
-  auto set1DI_0b = [&](const char *v, auto fn) {
-    auto it = inp.find(v); if (it == inp.end()) return;
-    bi = it->second->idata;
-    for (auto &x : bi) x -= 1;
-    ELMxxCall(fn(c.elm, bi.data(), it->second->n1, &c.ierr), &c.ierr);
   };
   auto set2D = [&](const char *v, auto fn) {
     auto it = inp.find(v); if (it == inp.end()) return;
@@ -1183,58 +1213,38 @@ static void runHydrologyDrainage(Ctx &c, int ts) {
     ELMxxCall(fn(c.elm, cm.data(), sz, &c.ierr), &c.ierr);
   };
 
-  // Column int metadata
-  set1DI("ctype",      ELMxxSetHD_Ctype);
-  set1DI("lun_itype",  ELMxxSetHD_LunItype);
-  set1DI("lun_urbpoi", ELMxxSetHD_LunUrbpoi);
-  set1DI("col_is_soil", ELMxxSetHD_ColIsSoil);
-  set1DI("col_is_crop", ELMxxSetHD_ColIsCrop);
-  set1DI("col_active", ELMxxSetHD_ColActive);
-  set1DI_0b("col_topounit", ELMxxSetHD_ColTopounit);
-  set1DI_0b("col_gridcell", ELMxxSetHD_ColGridcell);
-
-  // Column state
+  // Column state (dynamic per timestep)
   set1D("h2ocan",                 ELMxxSetHD_H2ocan);
   set1D("h2osno",                 ELMxxSetHD_H2osno);
   set1D("h2osfc",                 ELMxxSetHD_H2osfc);
   set1D("wa",                     ELMxxSetHD_Wa);
   set1D("begwb",                  ELMxxSetHD_Begwb);
   set1D("total_plant_stored_h2o", ELMxxSetHD_TotalPlantStoredH2o);
-  set1D("h2osoi_liq_depth_intg",  ELMxxSetHD_H2osoiLiqDepthIntgIn);
-  set1D("h2osoi_ice_depth_intg",  ELMxxSetHD_H2osoiIceDepthIntgIn);
+  set1D("h2osoi_liq_depth_intg",  ELMxxSetHD_H2osoiLiqDepthIntg);
+  set1D("h2osoi_ice_depth_intg",  ELMxxSetHD_H2osoiIceDepthIntg);
 
-  // Column 2D
-  set2D("dz",          ELMxxSetHD_Dz);
+  // Soil water (dynamic per timestep)
   set2D("h2osoi_liq",  ELMxxSetHD_H2osoiLiq);
   set2D("h2osoi_ice",  ELMxxSetHD_H2osoiIce);
 
-  // Flux inputs
-  set1D("qflx_drain",         ELMxxSetHD_QflxDrainIn);
-  set1D("qflx_drain_perched", ELMxxSetHD_QflxDrainPerchedIn);
-  set1D("qflx_surf",          ELMxxSetHD_QflxSurfIn);
-  set1D("qflx_h2osfc_surf",   ELMxxSetHD_QflxH2osfcSurfIn);
-  set1D("qflx_infl",          ELMxxSetHD_QflxInflIn);
-  set1D("qflx_rsub_sat",      ELMxxSetHD_QflxRsubSatIn);
-  set1D("qflx_lnd2ocn",       ELMxxSetHD_QflxLnd2ocnIn);
-  set1D("qflx_qrgwl",         ELMxxSetHD_QflxQrgwlIn);
+  // Flux inputs (dynamic per timestep)
+  set1D("qflx_drain",         ELMxxSetHD_QflxDrain);
+  set1D("qflx_drain_perched", ELMxxSetHD_QflxDrainPerched);
+  set1D("qflx_surf",          ELMxxSetHD_QflxSurf);
+  set1D("qflx_h2osfc_surf",   ELMxxSetHD_QflxH2osfcSurf);
+  set1D("qflx_infl",          ELMxxSetHD_QflxInfl);
+  set1D("qflx_rsub_sat",      ELMxxSetHD_QflxRsubSat);
+  set1D("qflx_lnd2ocn",       ELMxxSetHD_QflxLnd2ocn);
+  set1D("qflx_qrgwl",         ELMxxSetHD_QflxQrgwl);
   set1D("qflx_evap_tot",      ELMxxSetHD_QflxEvapTot);
-  set1D("qflx_snwcp_ice",     ELMxxSetHD_QflxSnwcpIceIn);
+  set1D("qflx_snwcp_ice",     ELMxxSetHD_QflxSnwcpIce);
   set1D("qflx_irrig",         ELMxxSetHD_QflxIrrig);
   set1D("f_surf_col",         ELMxxSetHD_FSurfCol);
 
-  // Topounit + gridcell + filter
+  // Forcing (dynamic per timestep)
   set1D("forc_rain",    ELMxxSetHD_ForcRain);
   set1D("forc_snow",    ELMxxSetHD_ForcSnow);
   set1D("qflx_floodg",  ELMxxSetHD_QflxFloodg);
-  {
-    auto it = inp.find("filter_nolakec");
-    if (it != inp.end()) {
-      bi = it->second->idata;
-      for (auto &x : bi) x -= 1;
-      ELMxxCall(ELMxxSetHD_FilterNolakec(c.elm, bi.data(), c.hdNFC, &c.ierr),
-                &c.ierr);
-    }
-  }
 
   ELMxxCall(ELMxxComputeHydrologyDrainage(c.elm, &c.ierr), &c.ierr);
 }

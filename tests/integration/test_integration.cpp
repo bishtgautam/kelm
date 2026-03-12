@@ -2238,22 +2238,22 @@ protected:
     kv::bulk(d.begwb, get_1d(inputs, "begwb"));
     kv::bulk(d.total_plant_stored_h2o,
              get_1d(inputs, "total_plant_stored_h2o"));
-    kv::bulk(d.h2osoi_liq_depth_intg_in,
+    kv::bulk(d.h2osoi_liq_depth_intg,
              get_1d(inputs, "h2osoi_liq_depth_intg"));
-    kv::bulk(d.h2osoi_ice_depth_intg_in,
+    kv::bulk(d.h2osoi_ice_depth_intg,
              get_1d(inputs, "h2osoi_ice_depth_intg"));
 
     // ── Flux inputs ──
-    kv::bulk(d.qflx_drain_in, get_1d(inputs, "qflx_drain"));
-    kv::bulk(d.qflx_drain_perched_in, get_1d(inputs, "qflx_drain_perched"));
-    kv::bulk(d.qflx_surf_in, get_1d(inputs, "qflx_surf"));
-    kv::bulk(d.qflx_h2osfc_surf_in, get_1d(inputs, "qflx_h2osfc_surf"));
-    kv::bulk(d.qflx_infl_in, get_1d(inputs, "qflx_infl"));
-    kv::bulk(d.qflx_rsub_sat_in, get_1d(inputs, "qflx_rsub_sat"));
-    kv::bulk(d.qflx_lnd2ocn_in, get_1d(inputs, "qflx_lnd2ocn"));
-    kv::bulk(d.qflx_qrgwl_in, get_1d(inputs, "qflx_qrgwl"));
+    kv::bulk(d.qflx_drain, get_1d(inputs, "qflx_drain"));
+    kv::bulk(d.qflx_drain_perched, get_1d(inputs, "qflx_drain_perched"));
+    kv::bulk(d.qflx_surf, get_1d(inputs, "qflx_surf"));
+    kv::bulk(d.qflx_h2osfc_surf, get_1d(inputs, "qflx_h2osfc_surf"));
+    kv::bulk(d.qflx_infl, get_1d(inputs, "qflx_infl"));
+    kv::bulk(d.qflx_rsub_sat, get_1d(inputs, "qflx_rsub_sat"));
+    kv::bulk(d.qflx_lnd2ocn, get_1d(inputs, "qflx_lnd2ocn"));
+    kv::bulk(d.qflx_qrgwl, get_1d(inputs, "qflx_qrgwl"));
     kv::bulk(d.qflx_evap_tot, get_1d(inputs, "qflx_evap_tot"));
-    kv::bulk(d.qflx_snwcp_ice_in, get_1d(inputs, "qflx_snwcp_ice"));
+    kv::bulk(d.qflx_snwcp_ice, get_1d(inputs, "qflx_snwcp_ice"));
     kv::bulk(d.qflx_irrig, get_1d(inputs, "qflx_irrig"));
     kv::bulk(d.f_surf_col, get_1d(inputs, "f_surf_col"));
 
@@ -2275,9 +2275,9 @@ protected:
     // SurfRunInfil outputs (full-domain column vectors) — skip if unavailable
     if (srf.ncols == nc) {
       for (int c = 0; c < nc; ++c) {
-        kv::set(d.qflx_surf_in, c, srf.qflx_surf[c]);
-        kv::set(d.qflx_infl_in, c, srf.qflx_infl[c]);
-        kv::set(d.qflx_h2osfc_surf_in, c, srf.qflx_h2osfc_surf[c]);
+        kv::set(d.qflx_surf, c, srf.qflx_surf[c]);
+        kv::set(d.qflx_infl, c, srf.qflx_infl[c]);
+        kv::set(d.qflx_h2osfc_surf, c, srf.qflx_h2osfc_surf[c]);
         kv::set(d.h2osfc, c, srf.h2osfc[c]);
       }
     }
@@ -2285,7 +2285,7 @@ protected:
     if (sff.ncols == nc) {
       for (int c = 0; c < nc; ++c) {
         kv::set(d.qflx_evap_tot, c, sff.qflx_evap_tot_col[c]);
-        kv::set(d.qflx_snwcp_ice_in, c, sff.qflx_snwcp_ice_col[c]);
+        kv::set(d.qflx_snwcp_ice, c, sff.qflx_snwcp_ice_col[c]);
       }
     }
     // C-API column-level: h2osno

@@ -4793,23 +4793,23 @@ module elmxx_mod
       integer(c_int)        :: status
     end subroutine ELMxxSetHD_TotalPlantStoredH2o_C
 
-    subroutine ELMxxSetHD_H2osoiLiqDepthIntgIn_C(elm, values, length, status) &
-        bind(C, name="ELMxxSetHD_H2osoiLiqDepthIntgIn")
+    subroutine ELMxxSetHD_H2osoiLiqDepthIntg_C(elm, values, length, status) &
+        bind(C, name="ELMxxSetHD_H2osoiLiqDepthIntg")
       import :: c_int, c_ptr
       type(c_ptr), value    :: elm
       type(c_ptr), value    :: values
       integer(c_int), value :: length
       integer(c_int)        :: status
-    end subroutine ELMxxSetHD_H2osoiLiqDepthIntgIn_C
+    end subroutine ELMxxSetHD_H2osoiLiqDepthIntg_C
 
-    subroutine ELMxxSetHD_H2osoiIceDepthIntgIn_C(elm, values, length, status) &
-        bind(C, name="ELMxxSetHD_H2osoiIceDepthIntgIn")
+    subroutine ELMxxSetHD_H2osoiIceDepthIntg_C(elm, values, length, status) &
+        bind(C, name="ELMxxSetHD_H2osoiIceDepthIntg")
       import :: c_int, c_ptr
       type(c_ptr), value    :: elm
       type(c_ptr), value    :: values
       integer(c_int), value :: length
       integer(c_int)        :: status
-    end subroutine ELMxxSetHD_H2osoiIceDepthIntgIn_C
+    end subroutine ELMxxSetHD_H2osoiIceDepthIntg_C
 
     subroutine ELMxxSetHD_Dz_C(elm, values, sz, status) &
         bind(C, name="ELMxxSetHD_Dz")
@@ -4838,77 +4838,77 @@ module elmxx_mod
       integer(c_int)        :: status
     end subroutine ELMxxSetHD_H2osoiIce_C
 
-    subroutine ELMxxSetHD_QflxDrainIn_C(elm, values, length, status) &
-        bind(C, name="ELMxxSetHD_QflxDrainIn")
+    subroutine ELMxxSetHD_QflxDrain_C(elm, values, length, status) &
+        bind(C, name="ELMxxSetHD_QflxDrain")
       import :: c_int, c_ptr
       type(c_ptr), value    :: elm
       type(c_ptr), value    :: values
       integer(c_int), value :: length
       integer(c_int)        :: status
-    end subroutine ELMxxSetHD_QflxDrainIn_C
+    end subroutine ELMxxSetHD_QflxDrain_C
 
-    subroutine ELMxxSetHD_QflxDrainPerchedIn_C(elm, values, length, status) &
-        bind(C, name="ELMxxSetHD_QflxDrainPerchedIn")
+    subroutine ELMxxSetHD_QflxDrainPerched_C(elm, values, length, status) &
+        bind(C, name="ELMxxSetHD_QflxDrainPerched")
       import :: c_int, c_ptr
       type(c_ptr), value    :: elm
       type(c_ptr), value    :: values
       integer(c_int), value :: length
       integer(c_int)        :: status
-    end subroutine ELMxxSetHD_QflxDrainPerchedIn_C
+    end subroutine ELMxxSetHD_QflxDrainPerched_C
 
-    subroutine ELMxxSetHD_QflxSurfIn_C(elm, values, length, status) &
-        bind(C, name="ELMxxSetHD_QflxSurfIn")
+    subroutine ELMxxSetHD_QflxSurf_C(elm, values, length, status) &
+        bind(C, name="ELMxxSetHD_QflxSurf")
       import :: c_int, c_ptr
       type(c_ptr), value    :: elm
       type(c_ptr), value    :: values
       integer(c_int), value :: length
       integer(c_int)        :: status
-    end subroutine ELMxxSetHD_QflxSurfIn_C
+    end subroutine ELMxxSetHD_QflxSurf_C
 
-    subroutine ELMxxSetHD_QflxH2osfcSurfIn_C(elm, values, length, status) &
-        bind(C, name="ELMxxSetHD_QflxH2osfcSurfIn")
+    subroutine ELMxxSetHD_QflxH2osfcSurf_C(elm, values, length, status) &
+        bind(C, name="ELMxxSetHD_QflxH2osfcSurf")
       import :: c_int, c_ptr
       type(c_ptr), value    :: elm
       type(c_ptr), value    :: values
       integer(c_int), value :: length
       integer(c_int)        :: status
-    end subroutine ELMxxSetHD_QflxH2osfcSurfIn_C
+    end subroutine ELMxxSetHD_QflxH2osfcSurf_C
 
-    subroutine ELMxxSetHD_QflxInflIn_C(elm, values, length, status) &
-        bind(C, name="ELMxxSetHD_QflxInflIn")
+    subroutine ELMxxSetHD_QflxInfl_C(elm, values, length, status) &
+        bind(C, name="ELMxxSetHD_QflxInfl")
       import :: c_int, c_ptr
       type(c_ptr), value    :: elm
       type(c_ptr), value    :: values
       integer(c_int), value :: length
       integer(c_int)        :: status
-    end subroutine ELMxxSetHD_QflxInflIn_C
+    end subroutine ELMxxSetHD_QflxInfl_C
 
-    subroutine ELMxxSetHD_QflxRsubSatIn_C(elm, values, length, status) &
-        bind(C, name="ELMxxSetHD_QflxRsubSatIn")
+    subroutine ELMxxSetHD_QflxRsubSat_C(elm, values, length, status) &
+        bind(C, name="ELMxxSetHD_QflxRsubSat")
       import :: c_int, c_ptr
       type(c_ptr), value    :: elm
       type(c_ptr), value    :: values
       integer(c_int), value :: length
       integer(c_int)        :: status
-    end subroutine ELMxxSetHD_QflxRsubSatIn_C
+    end subroutine ELMxxSetHD_QflxRsubSat_C
 
-    subroutine ELMxxSetHD_QflxLnd2ocnIn_C(elm, values, length, status) &
-        bind(C, name="ELMxxSetHD_QflxLnd2ocnIn")
+    subroutine ELMxxSetHD_QflxLnd2ocn_C(elm, values, length, status) &
+        bind(C, name="ELMxxSetHD_QflxLnd2ocn")
       import :: c_int, c_ptr
       type(c_ptr), value    :: elm
       type(c_ptr), value    :: values
       integer(c_int), value :: length
       integer(c_int)        :: status
-    end subroutine ELMxxSetHD_QflxLnd2ocnIn_C
+    end subroutine ELMxxSetHD_QflxLnd2ocn_C
 
-    subroutine ELMxxSetHD_QflxQrgwlIn_C(elm, values, length, status) &
-        bind(C, name="ELMxxSetHD_QflxQrgwlIn")
+    subroutine ELMxxSetHD_QflxQrgwl_C(elm, values, length, status) &
+        bind(C, name="ELMxxSetHD_QflxQrgwl")
       import :: c_int, c_ptr
       type(c_ptr), value    :: elm
       type(c_ptr), value    :: values
       integer(c_int), value :: length
       integer(c_int)        :: status
-    end subroutine ELMxxSetHD_QflxQrgwlIn_C
+    end subroutine ELMxxSetHD_QflxQrgwl_C
 
     subroutine ELMxxSetHD_QflxEvapTot_C(elm, values, length, status) &
         bind(C, name="ELMxxSetHD_QflxEvapTot")
@@ -4919,14 +4919,14 @@ module elmxx_mod
       integer(c_int)        :: status
     end subroutine ELMxxSetHD_QflxEvapTot_C
 
-    subroutine ELMxxSetHD_QflxSnwcpIceIn_C(elm, values, length, status) &
-        bind(C, name="ELMxxSetHD_QflxSnwcpIceIn")
+    subroutine ELMxxSetHD_QflxSnwcpIce_C(elm, values, length, status) &
+        bind(C, name="ELMxxSetHD_QflxSnwcpIce")
       import :: c_int, c_ptr
       type(c_ptr), value    :: elm
       type(c_ptr), value    :: values
       integer(c_int), value :: length
       integer(c_int)        :: status
-    end subroutine ELMxxSetHD_QflxSnwcpIceIn_C
+    end subroutine ELMxxSetHD_QflxSnwcpIce_C
 
     subroutine ELMxxSetHD_QflxIrrig_C(elm, values, length, status) &
         bind(C, name="ELMxxSetHD_QflxIrrig")
@@ -11161,21 +11161,21 @@ contains
     call ELMxxSetHD_TotalPlantStoredH2o_C(elm%ptr, c_loc(values), length, status)
   end subroutine ELMxxSetHD_TotalPlantStoredH2o
 
-  subroutine ELMxxSetHD_H2osoiLiqDepthIntgIn(elm, values, length, status)
+  subroutine ELMxxSetHD_H2osoiLiqDepthIntg(elm, values, length, status)
     type(ELMxxType), intent(in) :: elm
     real(c_double), target, intent(in) :: values(*)
     integer(c_int), intent(in) :: length
     integer(c_int), intent(out) :: status
-    call ELMxxSetHD_H2osoiLiqDepthIntgIn_C(elm%ptr, c_loc(values), length, status)
-  end subroutine ELMxxSetHD_H2osoiLiqDepthIntgIn
+    call ELMxxSetHD_H2osoiLiqDepthIntg_C(elm%ptr, c_loc(values), length, status)
+  end subroutine ELMxxSetHD_H2osoiLiqDepthIntg
 
-  subroutine ELMxxSetHD_H2osoiIceDepthIntgIn(elm, values, length, status)
+  subroutine ELMxxSetHD_H2osoiIceDepthIntg(elm, values, length, status)
     type(ELMxxType), intent(in) :: elm
     real(c_double), target, intent(in) :: values(*)
     integer(c_int), intent(in) :: length
     integer(c_int), intent(out) :: status
-    call ELMxxSetHD_H2osoiIceDepthIntgIn_C(elm%ptr, c_loc(values), length, status)
-  end subroutine ELMxxSetHD_H2osoiIceDepthIntgIn
+    call ELMxxSetHD_H2osoiIceDepthIntg_C(elm%ptr, c_loc(values), length, status)
+  end subroutine ELMxxSetHD_H2osoiIceDepthIntg
 
   subroutine ELMxxSetHD_Dz(elm, values, sz, status)
     type(ELMxxType), intent(in) :: elm
@@ -11201,69 +11201,69 @@ contains
     call ELMxxSetHD_H2osoiIce_C(elm%ptr, c_loc(values), sz, status)
   end subroutine ELMxxSetHD_H2osoiIce
 
-  subroutine ELMxxSetHD_QflxDrainIn(elm, values, length, status)
+  subroutine ELMxxSetHD_QflxDrain(elm, values, length, status)
     type(ELMxxType), intent(in) :: elm
     real(c_double), target, intent(in) :: values(*)
     integer(c_int), intent(in) :: length
     integer(c_int), intent(out) :: status
-    call ELMxxSetHD_QflxDrainIn_C(elm%ptr, c_loc(values), length, status)
-  end subroutine ELMxxSetHD_QflxDrainIn
+    call ELMxxSetHD_QflxDrain_C(elm%ptr, c_loc(values), length, status)
+  end subroutine ELMxxSetHD_QflxDrain
 
-  subroutine ELMxxSetHD_QflxDrainPerchedIn(elm, values, length, status)
+  subroutine ELMxxSetHD_QflxDrainPerched(elm, values, length, status)
     type(ELMxxType), intent(in) :: elm
     real(c_double), target, intent(in) :: values(*)
     integer(c_int), intent(in) :: length
     integer(c_int), intent(out) :: status
-    call ELMxxSetHD_QflxDrainPerchedIn_C(elm%ptr, c_loc(values), length, status)
-  end subroutine ELMxxSetHD_QflxDrainPerchedIn
+    call ELMxxSetHD_QflxDrainPerched_C(elm%ptr, c_loc(values), length, status)
+  end subroutine ELMxxSetHD_QflxDrainPerched
 
-  subroutine ELMxxSetHD_QflxSurfIn(elm, values, length, status)
+  subroutine ELMxxSetHD_QflxSurf(elm, values, length, status)
     type(ELMxxType), intent(in) :: elm
     real(c_double), target, intent(in) :: values(*)
     integer(c_int), intent(in) :: length
     integer(c_int), intent(out) :: status
-    call ELMxxSetHD_QflxSurfIn_C(elm%ptr, c_loc(values), length, status)
-  end subroutine ELMxxSetHD_QflxSurfIn
+    call ELMxxSetHD_QflxSurf_C(elm%ptr, c_loc(values), length, status)
+  end subroutine ELMxxSetHD_QflxSurf
 
-  subroutine ELMxxSetHD_QflxH2osfcSurfIn(elm, values, length, status)
+  subroutine ELMxxSetHD_QflxH2osfcSurf(elm, values, length, status)
     type(ELMxxType), intent(in) :: elm
     real(c_double), target, intent(in) :: values(*)
     integer(c_int), intent(in) :: length
     integer(c_int), intent(out) :: status
-    call ELMxxSetHD_QflxH2osfcSurfIn_C(elm%ptr, c_loc(values), length, status)
-  end subroutine ELMxxSetHD_QflxH2osfcSurfIn
+    call ELMxxSetHD_QflxH2osfcSurf_C(elm%ptr, c_loc(values), length, status)
+  end subroutine ELMxxSetHD_QflxH2osfcSurf
 
-  subroutine ELMxxSetHD_QflxInflIn(elm, values, length, status)
+  subroutine ELMxxSetHD_QflxInfl(elm, values, length, status)
     type(ELMxxType), intent(in) :: elm
     real(c_double), target, intent(in) :: values(*)
     integer(c_int), intent(in) :: length
     integer(c_int), intent(out) :: status
-    call ELMxxSetHD_QflxInflIn_C(elm%ptr, c_loc(values), length, status)
-  end subroutine ELMxxSetHD_QflxInflIn
+    call ELMxxSetHD_QflxInfl_C(elm%ptr, c_loc(values), length, status)
+  end subroutine ELMxxSetHD_QflxInfl
 
-  subroutine ELMxxSetHD_QflxRsubSatIn(elm, values, length, status)
+  subroutine ELMxxSetHD_QflxRsubSat(elm, values, length, status)
     type(ELMxxType), intent(in) :: elm
     real(c_double), target, intent(in) :: values(*)
     integer(c_int), intent(in) :: length
     integer(c_int), intent(out) :: status
-    call ELMxxSetHD_QflxRsubSatIn_C(elm%ptr, c_loc(values), length, status)
-  end subroutine ELMxxSetHD_QflxRsubSatIn
+    call ELMxxSetHD_QflxRsubSat_C(elm%ptr, c_loc(values), length, status)
+  end subroutine ELMxxSetHD_QflxRsubSat
 
-  subroutine ELMxxSetHD_QflxLnd2ocnIn(elm, values, length, status)
+  subroutine ELMxxSetHD_QflxLnd2ocn(elm, values, length, status)
     type(ELMxxType), intent(in) :: elm
     real(c_double), target, intent(in) :: values(*)
     integer(c_int), intent(in) :: length
     integer(c_int), intent(out) :: status
-    call ELMxxSetHD_QflxLnd2ocnIn_C(elm%ptr, c_loc(values), length, status)
-  end subroutine ELMxxSetHD_QflxLnd2ocnIn
+    call ELMxxSetHD_QflxLnd2ocn_C(elm%ptr, c_loc(values), length, status)
+  end subroutine ELMxxSetHD_QflxLnd2ocn
 
-  subroutine ELMxxSetHD_QflxQrgwlIn(elm, values, length, status)
+  subroutine ELMxxSetHD_QflxQrgwl(elm, values, length, status)
     type(ELMxxType), intent(in) :: elm
     real(c_double), target, intent(in) :: values(*)
     integer(c_int), intent(in) :: length
     integer(c_int), intent(out) :: status
-    call ELMxxSetHD_QflxQrgwlIn_C(elm%ptr, c_loc(values), length, status)
-  end subroutine ELMxxSetHD_QflxQrgwlIn
+    call ELMxxSetHD_QflxQrgwl_C(elm%ptr, c_loc(values), length, status)
+  end subroutine ELMxxSetHD_QflxQrgwl
 
   subroutine ELMxxSetHD_QflxEvapTot(elm, values, length, status)
     type(ELMxxType), intent(in) :: elm
@@ -11273,13 +11273,13 @@ contains
     call ELMxxSetHD_QflxEvapTot_C(elm%ptr, c_loc(values), length, status)
   end subroutine ELMxxSetHD_QflxEvapTot
 
-  subroutine ELMxxSetHD_QflxSnwcpIceIn(elm, values, length, status)
+  subroutine ELMxxSetHD_QflxSnwcpIce(elm, values, length, status)
     type(ELMxxType), intent(in) :: elm
     real(c_double), target, intent(in) :: values(*)
     integer(c_int), intent(in) :: length
     integer(c_int), intent(out) :: status
-    call ELMxxSetHD_QflxSnwcpIceIn_C(elm%ptr, c_loc(values), length, status)
-  end subroutine ELMxxSetHD_QflxSnwcpIceIn
+    call ELMxxSetHD_QflxSnwcpIce_C(elm%ptr, c_loc(values), length, status)
+  end subroutine ELMxxSetHD_QflxSnwcpIce
 
   subroutine ELMxxSetHD_QflxIrrig(elm, values, length, status)
     type(ELMxxType), intent(in) :: elm

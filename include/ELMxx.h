@@ -1811,6 +1811,8 @@ ELMXX_EXTERN void ELMxxGetST_FnOut(ELMxxType elm, double *values, const int size
 
 /// Run SoilTemperature (non-urban) over all initialized columns.
 ELMXX_EXTERN void ELMxxComputeSoilTemperature(ELMxxType elm, ELMxxErrorCode *status);
+/// Run SoilTemperature for natural columns only.
+ELMXX_EXTERN void ELMxxComputeSoilTemperatureNatural(ELMxxType elm, ELMxxErrorCode *status);
 
 /* ===================================================================
  *  SoilFluxes (SF)
@@ -1928,6 +1930,10 @@ ELMXX_EXTERN void ELMxxGetSF_QflxSnwcpIce(ELMxxType elm, double *values, int len
 
 /// Run SoilFluxes.
 ELMXX_EXTERN void ELMxxComputeSoilFluxes(ELMxxType elm, ELMxxErrorCode *status);
+/// Run SoilFluxes for natural columns only.
+ELMXX_EXTERN void ELMxxComputeSoilFluxesNatural(ELMxxType elm, ELMxxErrorCode *status);
+/// Run SoilFluxes for urban columns only.
+ELMXX_EXTERN void ELMxxComputeSoilFluxesUrban(ELMxxType elm, ELMxxErrorCode *status);
 
 /* ===================================================================
  *  SurfRunInfil (SRI)
@@ -1992,6 +1998,10 @@ ELMXX_EXTERN void ELMxxGetSRI_QflxGrossEvapSoil(ELMxxType elm, double *values, i
 
 /// Run SurfRunInfil.
 ELMXX_EXTERN void ELMxxComputeSurfRunInfil(ELMxxType elm, ELMxxErrorCode *status);
+/// Run SurfRunInfil for natural columns only.
+ELMXX_EXTERN void ELMxxComputeSurfRunInfilNatural(ELMxxType elm, ELMxxErrorCode *status);
+/// Run SurfRunInfil for urban columns only.
+ELMXX_EXTERN void ELMxxComputeSurfRunInfilUrban(ELMxxType elm, ELMxxErrorCode *status);
 
 /* ===================================================================
  *  RootWaterUpdate (RWU)
@@ -2018,6 +2028,8 @@ ELMXX_EXTERN void ELMxxGetRWU_QflxRootsoi(ELMxxType elm, double *values, const i
 
 /// Run RootWaterUpdate.
 ELMXX_EXTERN void ELMxxComputeRootWaterUpdate(ELMxxType elm, ELMxxErrorCode *status);
+/// Run RootWaterUpdate for natural columns only.
+ELMXX_EXTERN void ELMxxComputeRootWaterUpdateNatural(ELMxxType elm, ELMxxErrorCode *status);
 
 /* ===================================================================
  *  HydrologyDrainage (HD)
@@ -2045,8 +2057,8 @@ ELMXX_EXTERN void ELMxxSetHD_H2osfc(ELMxxType elm, const double *values, int len
 ELMXX_EXTERN void ELMxxSetHD_Wa(ELMxxType elm, const double *values, int length, ELMxxErrorCode *status);
 ELMXX_EXTERN void ELMxxSetHD_Begwb(ELMxxType elm, const double *values, int length, ELMxxErrorCode *status);
 ELMXX_EXTERN void ELMxxSetHD_TotalPlantStoredH2o(ELMxxType elm, const double *values, int length, ELMxxErrorCode *status);
-ELMXX_EXTERN void ELMxxSetHD_H2osoiLiqDepthIntgIn(ELMxxType elm, const double *values, int length, ELMxxErrorCode *status);
-ELMXX_EXTERN void ELMxxSetHD_H2osoiIceDepthIntgIn(ELMxxType elm, const double *values, int length, ELMxxErrorCode *status);
+ELMXX_EXTERN void ELMxxSetHD_H2osoiLiqDepthIntg(ELMxxType elm, const double *values, int length, ELMxxErrorCode *status);
+ELMXX_EXTERN void ELMxxSetHD_H2osoiIceDepthIntg(ELMxxType elm, const double *values, int length, ELMxxErrorCode *status);
 
 // --- HD setters (column 2D) ---
 ELMXX_EXTERN void ELMxxSetHD_Dz(ELMxxType elm, const double *values, const int size[2], ELMxxErrorCode *status);
@@ -2054,16 +2066,16 @@ ELMXX_EXTERN void ELMxxSetHD_H2osoiLiq(ELMxxType elm, const double *values, cons
 ELMXX_EXTERN void ELMxxSetHD_H2osoiIce(ELMxxType elm, const double *values, const int size[2], ELMxxErrorCode *status);
 
 // --- HD setters (flux inputs, double 1D) ---
-ELMXX_EXTERN void ELMxxSetHD_QflxDrainIn(ELMxxType elm, const double *values, int length, ELMxxErrorCode *status);
-ELMXX_EXTERN void ELMxxSetHD_QflxDrainPerchedIn(ELMxxType elm, const double *values, int length, ELMxxErrorCode *status);
-ELMXX_EXTERN void ELMxxSetHD_QflxSurfIn(ELMxxType elm, const double *values, int length, ELMxxErrorCode *status);
-ELMXX_EXTERN void ELMxxSetHD_QflxH2osfcSurfIn(ELMxxType elm, const double *values, int length, ELMxxErrorCode *status);
-ELMXX_EXTERN void ELMxxSetHD_QflxInflIn(ELMxxType elm, const double *values, int length, ELMxxErrorCode *status);
-ELMXX_EXTERN void ELMxxSetHD_QflxRsubSatIn(ELMxxType elm, const double *values, int length, ELMxxErrorCode *status);
-ELMXX_EXTERN void ELMxxSetHD_QflxLnd2ocnIn(ELMxxType elm, const double *values, int length, ELMxxErrorCode *status);
-ELMXX_EXTERN void ELMxxSetHD_QflxQrgwlIn(ELMxxType elm, const double *values, int length, ELMxxErrorCode *status);
+ELMXX_EXTERN void ELMxxSetHD_QflxDrain(ELMxxType elm, const double *values, int length, ELMxxErrorCode *status);
+ELMXX_EXTERN void ELMxxSetHD_QflxDrainPerched(ELMxxType elm, const double *values, int length, ELMxxErrorCode *status);
+ELMXX_EXTERN void ELMxxSetHD_QflxSurf(ELMxxType elm, const double *values, int length, ELMxxErrorCode *status);
+ELMXX_EXTERN void ELMxxSetHD_QflxH2osfcSurf(ELMxxType elm, const double *values, int length, ELMxxErrorCode *status);
+ELMXX_EXTERN void ELMxxSetHD_QflxInfl(ELMxxType elm, const double *values, int length, ELMxxErrorCode *status);
+ELMXX_EXTERN void ELMxxSetHD_QflxRsubSat(ELMxxType elm, const double *values, int length, ELMxxErrorCode *status);
+ELMXX_EXTERN void ELMxxSetHD_QflxLnd2ocn(ELMxxType elm, const double *values, int length, ELMxxErrorCode *status);
+ELMXX_EXTERN void ELMxxSetHD_QflxQrgwl(ELMxxType elm, const double *values, int length, ELMxxErrorCode *status);
 ELMXX_EXTERN void ELMxxSetHD_QflxEvapTot(ELMxxType elm, const double *values, int length, ELMxxErrorCode *status);
-ELMXX_EXTERN void ELMxxSetHD_QflxSnwcpIceIn(ELMxxType elm, const double *values, int length, ELMxxErrorCode *status);
+ELMXX_EXTERN void ELMxxSetHD_QflxSnwcpIce(ELMxxType elm, const double *values, int length, ELMxxErrorCode *status);
 ELMXX_EXTERN void ELMxxSetHD_QflxIrrig(ELMxxType elm, const double *values, int length, ELMxxErrorCode *status);
 ELMXX_EXTERN void ELMxxSetHD_FSurfCol(ELMxxType elm, const double *values, int length, ELMxxErrorCode *status);
 
@@ -2095,6 +2107,10 @@ ELMXX_EXTERN void ELMxxGetHD_QflxIrrDemand(ELMxxType elm, double *values, int le
 
 /// Run HydrologyDrainage.
 ELMXX_EXTERN void ELMxxComputeHydrologyDrainage(ELMxxType elm, ELMxxErrorCode *status);
+/// Run HydrologyDrainage for natural columns only.
+ELMXX_EXTERN void ELMxxComputeHydrologyDrainageNatural(ELMxxType elm, ELMxxErrorCode *status);
+/// Run HydrologyDrainage for urban columns only.
+ELMXX_EXTERN void ELMxxComputeHydrologyDrainageUrban(ELMxxType elm, ELMxxErrorCode *status);
 
 /* ===================================================================
  *  LakeFluxes (LF)

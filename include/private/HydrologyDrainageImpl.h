@@ -91,11 +91,10 @@ static void HydrologyDrainage(HydrologyDrainageData &d) {
           wb = d.h2ocan(c) + d.h2osno(c) + d.h2osfc(c) + d.wa(c);
         }
 
-        // Initialize depth integrals from input values
-        double liq_intg = d.h2osoi_liq_depth_intg_in(c);
-        double ice_intg = d.h2osoi_ice_depth_intg_in(c);
+        // Accumulate depth integrals and soil water
+        double liq_intg = d.h2osoi_liq_depth_intg(c);
+        double ice_intg = d.h2osoi_ice_depth_intg(c);
 
-        // Accumulate soil water
         const bool is_wall_roof = (ct == ICOL_SUNWALL ||
                                    ct == ICOL_SHADEWALL ||
                                    ct == ICOL_ROOF);
@@ -116,9 +115,8 @@ static void HydrologyDrainage(HydrologyDrainageData &d) {
   Kokkos::fence();
 
   // ════════════════════════════════════════════════════════════════════
-  // Pass 3: Glacier SMB — zero qflx_glcice_frz for all columns.
-  // Zero output fluxes that will be selectively set in Pass 4.
-  // Copy input fluxes → output fluxes (modified in Pass 4).
+  // Pass 3: Zero pure-output fluxes that will be selectively set.
+  // In/out fluxes are modified in-place (no deep_copy needed).
   // ════════════════════════════════════════════════════════════════════
 
   Kokkos::deep_copy(d.qflx_glcice_frz, 0.0);
@@ -126,17 +124,6 @@ static void HydrologyDrainage(HydrologyDrainageData &d) {
   Kokkos::deep_copy(d.qflx_runoff_u, 0.0);
   Kokkos::deep_copy(d.qflx_runoff_r, 0.0);
   Kokkos::deep_copy(d.qflx_irr_demand, 0.0);
-
-  // Copy input fluxes to output (will be modified conditionally)
-  Kokkos::deep_copy(d.qflx_drain, d.qflx_drain_in);
-  Kokkos::deep_copy(d.qflx_drain_perched, d.qflx_drain_perched_in);
-  Kokkos::deep_copy(d.qflx_surf, d.qflx_surf_in);
-  Kokkos::deep_copy(d.qflx_h2osfc_surf, d.qflx_h2osfc_surf_in);
-  Kokkos::deep_copy(d.qflx_infl, d.qflx_infl_in);
-  Kokkos::deep_copy(d.qflx_rsub_sat, d.qflx_rsub_sat_in);
-  Kokkos::deep_copy(d.qflx_lnd2ocn, d.qflx_lnd2ocn_in);
-  Kokkos::deep_copy(d.qflx_qrgwl, d.qflx_qrgwl_in);
-  Kokkos::deep_copy(d.qflx_snwcp_ice, d.qflx_snwcp_ice_in);
 
   Kokkos::fence();
 
@@ -166,8 +153,6 @@ static void HydrologyDrainage(HydrologyDrainageData &d) {
                            + d.qflx_floodg(g0)
                            - d.qflx_evap_tot(c) - d.qflx_snwcp_ice(c)
                            - (d.endwb(c) - d.begwb(c)) / dt;
-          // glc_dyn_runoff_routing adjustments for istice_mec
-          // not translated — no glacier columns in 1×1 Brazil test case
 
         } else if (d.lun_urbpoi(c) && ct != ICOL_ROAD_PERV) {
           // ── Urban non-pervious ──
@@ -175,8 +160,6 @@ static void HydrologyDrainage(HydrologyDrainageData &d) {
           d.qflx_h2osfc_surf(c)   = 0.0;
           d.qflx_rsub_sat(c)      = SPVAL;
         }
-
-        // use_IM2_hillslope_hydrology is false — skip
 
         // ── Total runoff ──
         d.qflx_runoff(c) = d.qflx_drain(c) + d.qflx_surf(c)
@@ -242,8 +225,8 @@ static void HydrologyDrainageNatural(HydrologyDrainageData &d) {
         // Natural: always includes h2osfc + wa
         double wb = d.h2ocan(c) + d.h2osno(c) + d.h2osfc(c) + d.wa(c);
 
-        double liq_intg = d.h2osoi_liq_depth_intg_in(c);
-        double ice_intg = d.h2osoi_ice_depth_intg_in(c);
+        double liq_intg = d.h2osoi_liq_depth_intg(c);
+        double ice_intg = d.h2osoi_ice_depth_intg(c);
 
         for (int j = 0; j < NLEVGRND; ++j) {
           wb += d.h2osoi_ice(c, j) + d.h2osoi_liq(c, j);
@@ -260,7 +243,7 @@ static void HydrologyDrainageNatural(HydrologyDrainageData &d) {
   Kokkos::fence();
 
   // ════════════════════════════════════════════════════════════════════
-  // Pass 3: Initialize output fluxes
+  // Pass 3: Zero pure-output fluxes
   // ════════════════════════════════════════════════════════════════════
 
   Kokkos::deep_copy(d.qflx_glcice_frz, 0.0);
@@ -268,16 +251,6 @@ static void HydrologyDrainageNatural(HydrologyDrainageData &d) {
   Kokkos::deep_copy(d.qflx_runoff_u, 0.0);
   Kokkos::deep_copy(d.qflx_runoff_r, 0.0);
   Kokkos::deep_copy(d.qflx_irr_demand, 0.0);
-
-  Kokkos::deep_copy(d.qflx_drain, d.qflx_drain_in);
-  Kokkos::deep_copy(d.qflx_drain_perched, d.qflx_drain_perched_in);
-  Kokkos::deep_copy(d.qflx_surf, d.qflx_surf_in);
-  Kokkos::deep_copy(d.qflx_h2osfc_surf, d.qflx_h2osfc_surf_in);
-  Kokkos::deep_copy(d.qflx_infl, d.qflx_infl_in);
-  Kokkos::deep_copy(d.qflx_rsub_sat, d.qflx_rsub_sat_in);
-  Kokkos::deep_copy(d.qflx_lnd2ocn, d.qflx_lnd2ocn_in);
-  Kokkos::deep_copy(d.qflx_qrgwl, d.qflx_qrgwl_in);
-  Kokkos::deep_copy(d.qflx_snwcp_ice, d.qflx_snwcp_ice_in);
 
   Kokkos::fence();
 
@@ -379,8 +352,8 @@ static void HydrologyDrainageUrban(HydrologyDrainageData &d) {
           wb = d.h2ocan(c) + d.h2osno(c) + d.h2osfc(c) + d.wa(c);
         }
 
-        double liq_intg = d.h2osoi_liq_depth_intg_in(c);
-        double ice_intg = d.h2osoi_ice_depth_intg_in(c);
+        double liq_intg = d.h2osoi_liq_depth_intg(c);
+        double ice_intg = d.h2osoi_ice_depth_intg(c);
 
         const bool is_wall_roof = (ct == ICOL_SUNWALL ||
                                    ct == ICOL_SHADEWALL ||
@@ -401,7 +374,7 @@ static void HydrologyDrainageUrban(HydrologyDrainageData &d) {
   Kokkos::fence();
 
   // ════════════════════════════════════════════════════════════════════
-  // Pass 3: Initialize output fluxes
+  // Pass 3: Zero pure-output fluxes
   // ════════════════════════════════════════════════════════════════════
 
   Kokkos::deep_copy(d.qflx_glcice_frz, 0.0);
@@ -409,16 +382,6 @@ static void HydrologyDrainageUrban(HydrologyDrainageData &d) {
   Kokkos::deep_copy(d.qflx_runoff_u, 0.0);
   Kokkos::deep_copy(d.qflx_runoff_r, 0.0);
   Kokkos::deep_copy(d.qflx_irr_demand, 0.0);
-
-  Kokkos::deep_copy(d.qflx_drain, d.qflx_drain_in);
-  Kokkos::deep_copy(d.qflx_drain_perched, d.qflx_drain_perched_in);
-  Kokkos::deep_copy(d.qflx_surf, d.qflx_surf_in);
-  Kokkos::deep_copy(d.qflx_h2osfc_surf, d.qflx_h2osfc_surf_in);
-  Kokkos::deep_copy(d.qflx_infl, d.qflx_infl_in);
-  Kokkos::deep_copy(d.qflx_rsub_sat, d.qflx_rsub_sat_in);
-  Kokkos::deep_copy(d.qflx_lnd2ocn, d.qflx_lnd2ocn_in);
-  Kokkos::deep_copy(d.qflx_qrgwl, d.qflx_qrgwl_in);
-  Kokkos::deep_copy(d.qflx_snwcp_ice, d.qflx_snwcp_ice_in);
 
   Kokkos::fence();
 

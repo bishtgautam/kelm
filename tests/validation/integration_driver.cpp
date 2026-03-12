@@ -2526,8 +2526,8 @@ int main(int argc, char **argv) {
       hdSet1D("wa",                     ELMxxSetHD_Wa);
       hdSet1D("begwb",                  ELMxxSetHD_Begwb);
       hdSet1D("total_plant_stored_h2o", ELMxxSetHD_TotalPlantStoredH2o);
-      hdSet1D("h2osoi_liq_depth_intg",  ELMxxSetHD_H2osoiLiqDepthIntgIn);
-      hdSet1D("h2osoi_ice_depth_intg",  ELMxxSetHD_H2osoiIceDepthIntgIn);
+      hdSet1D("h2osoi_liq_depth_intg",  ELMxxSetHD_H2osoiLiqDepthIntg);
+      hdSet1D("h2osoi_ice_depth_intg",  ELMxxSetHD_H2osoiIceDepthIntg);
 
       // Column 2D
       hdSet2D("dz",          ELMxxSetHD_Dz);
@@ -2535,16 +2535,16 @@ int main(int argc, char **argv) {
       hdSet2D("h2osoi_ice",  ELMxxSetHD_H2osoiIce);
 
       // Flux inputs
-      hdSet1D("qflx_drain",         ELMxxSetHD_QflxDrainIn);
-      hdSet1D("qflx_drain_perched", ELMxxSetHD_QflxDrainPerchedIn);
-      hdSet1D("qflx_surf",          ELMxxSetHD_QflxSurfIn);
-      hdSet1D("qflx_h2osfc_surf",   ELMxxSetHD_QflxH2osfcSurfIn);
-      hdSet1D("qflx_infl",          ELMxxSetHD_QflxInflIn);
-      hdSet1D("qflx_rsub_sat",      ELMxxSetHD_QflxRsubSatIn);
-      hdSet1D("qflx_lnd2ocn",       ELMxxSetHD_QflxLnd2ocnIn);
-      hdSet1D("qflx_qrgwl",         ELMxxSetHD_QflxQrgwlIn);
+      hdSet1D("qflx_drain",         ELMxxSetHD_QflxDrain);
+      hdSet1D("qflx_drain_perched", ELMxxSetHD_QflxDrainPerched);
+      hdSet1D("qflx_surf",          ELMxxSetHD_QflxSurf);
+      hdSet1D("qflx_h2osfc_surf",   ELMxxSetHD_QflxH2osfcSurf);
+      hdSet1D("qflx_infl",          ELMxxSetHD_QflxInfl);
+      hdSet1D("qflx_rsub_sat",      ELMxxSetHD_QflxRsubSat);
+      hdSet1D("qflx_lnd2ocn",       ELMxxSetHD_QflxLnd2ocn);
+      hdSet1D("qflx_qrgwl",         ELMxxSetHD_QflxQrgwl);
       hdSet1D("qflx_evap_tot",      ELMxxSetHD_QflxEvapTot);
-      hdSet1D("qflx_snwcp_ice",     ELMxxSetHD_QflxSnwcpIceIn);
+      hdSet1D("qflx_snwcp_ice",     ELMxxSetHD_QflxSnwcpIce);
       hdSet1D("qflx_irrig",         ELMxxSetHD_QflxIrrig);
       hdSet1D("f_surf_col",         ELMxxSetHD_FSurfCol);
 
