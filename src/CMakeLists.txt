@@ -1,6 +1,7 @@
 set(ELMXX_SOURCES
     ELMxx.cpp
     ELMxxTier2.cpp
+    ELMxxSettersTier2.cpp
     KokkosWrappers.cpp
     SurfaceRadiation.cpp
     UrbanRadiation.cpp

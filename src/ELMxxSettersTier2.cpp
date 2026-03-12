@@ -1,0 +1,391 @@
+/// @file ELMxxSettersTier2.cpp
+/// Implementations of Tier-2 shared-workspace setter functions.
+///
+/// These set fields in naturalCol / naturalPatch / top-level _p_ELMxx
+/// so that Tier-2 Compute functions can read from the shared workspace.
+
+#include "ELMxx.h"
+#include "private/ELMImpl.h"
+#include "private/SetViewHelpers.h"
+
+// Complete the opaque handle type (same bridge as ELMxx.cpp).
+struct _p_ELMxx : public ELMXX::_p_ELMxx {
+  using ELMXX::_p_ELMxx::_p_ELMxx;
+};
+
+// =====================================================================
+//  Column-level metadata (int 1D → naturalCol)
+// =====================================================================
+
+void ELMxxSetColItype(ELMxxType elm, const int *v, int n, ELMxxErrorCode *s)
+{ ELMXX::SetView1D(elm->naturalCol.col_itype, v, n, s); }
+
+void ELMxxSetColIsSoil(ELMxxType elm, const int *v, int n, ELMxxErrorCode *s)
+{ ELMXX::SetView1D(elm->naturalCol.col_is_soil, v, n, s); }
+
+void ELMxxSetColIsCrop(ELMxxType elm, const int *v, int n, ELMxxErrorCode *s)
+{ ELMXX::SetView1D(elm->naturalCol.col_is_crop, v, n, s); }
+
+void ELMxxSetColActive(ELMxxType elm, const int *v, int n, ELMxxErrorCode *s)
+{ ELMXX::SetView1D(elm->naturalCol.col_active, v, n, s); }
+
+void ELMxxSetLunItype(ELMxxType elm, const int *v, int n, ELMxxErrorCode *s)
+{ ELMXX::SetView1D(elm->naturalCol.lun_itype, v, n, s); }
+
+void ELMxxSetLunUrbpoi(ELMxxType elm, const int *v, int n, ELMxxErrorCode *s)
+{ ELMXX::SetView1D(elm->naturalCol.lun_urbpoi, v, n, s); }
+
+void ELMxxSetColTopounit(ELMxxType elm, const int *v, int n, ELMxxErrorCode *s)
+{ ELMXX::SetView1D(elm->naturalCol.col_topounit, v, n, s); }
+
+void ELMxxSetColGridcell(ELMxxType elm, const int *v, int n, ELMxxErrorCode *s)
+{ ELMXX::SetView1D(elm->naturalCol.col_gridcell, v, n, s); }
+
+void ELMxxSetColNpfts(ELMxxType elm, const int *v, int n, ELMxxErrorCode *s)
+{ ELMXX::SetView1D(elm->naturalCol.col_npfts, v, n, s); }
+
+void ELMxxSetColPfti(ELMxxType elm, const int *v, int n, ELMxxErrorCode *s)
+{ ELMXX::SetView1D(elm->naturalCol.col_pfti, v, n, s); }
+
+void ELMxxSetNlevbed(ELMxxType elm, const int *v, int n, ELMxxErrorCode *s)
+{ ELMXX::SetView1D(elm->naturalCol.nlevbed, v, n, s); }
+
+// =====================================================================
+//  Column geometry (2D / 1D → naturalCol)
+// =====================================================================
+
+void ELMxxSetZ(ELMxxType elm, const double *v, const int sz[2], ELMxxErrorCode *s)
+{ ELMXX::SetView2D(elm->naturalCol.z, v, sz, s); }
+
+void ELMxxSetZi(ELMxxType elm, const double *v, const int sz[2], ELMxxErrorCode *s)
+{ ELMXX::SetView2D(elm->naturalCol.zi, v, sz, s); }
+
+void ELMxxSetDzH2osfc(ELMxxType elm, const double *v, int n, ELMxxErrorCode *s)
+{ ELMXX::SetView1D(elm->naturalCol.dz_h2osfc, v, n, s); }
+
+// =====================================================================
+//  Soil thermal properties (2D → naturalCol)
+// =====================================================================
+
+void ELMxxSetTkmg(ELMxxType elm, const double *v, const int sz[2], ELMxxErrorCode *s)
+{ ELMXX::SetView2D(elm->naturalCol.tkmg, v, sz, s); }
+
+void ELMxxSetTkdry(ELMxxType elm, const double *v, const int sz[2], ELMxxErrorCode *s)
+{ ELMXX::SetView2D(elm->naturalCol.tkdry, v, sz, s); }
+
+void ELMxxSetTksatu(ELMxxType elm, const double *v, const int sz[2], ELMxxErrorCode *s)
+{ ELMXX::SetView2D(elm->naturalCol.tksatu, v, sz, s); }
+
+void ELMxxSetCsol(ELMxxType elm, const double *v, const int sz[2], ELMxxErrorCode *s)
+{ ELMXX::SetView2D(elm->naturalCol.csol, v, sz, s); }
+
+// =====================================================================
+//  Soil hydraulic properties
+// =====================================================================
+
+void ELMxxSetHksat(ELMxxType elm, const double *v, const int sz[2], ELMxxErrorCode *s)
+{ ELMXX::SetView2D(elm->naturalCol.hksat, v, sz, s); }
+
+void ELMxxSetWtfact(ELMxxType elm, const double *v, int n, ELMxxErrorCode *s)
+{ ELMXX::SetView1D(elm->naturalCol.wtfact, v, n, s); }
+
+void ELMxxSetZwt(ELMxxType elm, const double *v, int n, ELMxxErrorCode *s)
+{ ELMXX::SetView1D(elm->naturalCol.zwt, v, n, s); }
+
+void ELMxxSetZwtPerched(ELMxxType elm, const double *v, int n, ELMxxErrorCode *s)
+{ ELMXX::SetView1D(elm->naturalCol.zwt_perched, v, n, s); }
+
+void ELMxxSetFrostTable(ELMxxType elm, const double *v, int n, ELMxxErrorCode *s)
+{ ELMXX::SetView1D(elm->naturalCol.frost_table, v, n, s); }
+
+void ELMxxSetH2osfcThresh(ELMxxType elm, const double *v, int n, ELMxxErrorCode *s)
+{ ELMXX::SetView1D(elm->naturalCol.h2osfc_thresh, v, n, s); }
+
+void ELMxxSetTopoSlope(ELMxxType elm, const double *v, int n, ELMxxErrorCode *s)
+{ ELMXX::SetView1D(elm->naturalCol.topo_slope, v, n, s); }
+
+void ELMxxSetFracH2osfcAct(ELMxxType elm, const double *v, int n, ELMxxErrorCode *s)
+{ ELMXX::SetView1D(elm->naturalCol.frac_h2osfc_act, v, n, s); }
+
+// =====================================================================
+//  Surface boundary conditions
+// =====================================================================
+
+void ELMxxSetHsSoil(ELMxxType elm, const double *v, int n, ELMxxErrorCode *s)
+{ ELMXX::SetView1D(elm->naturalCol.hs_soil, v, n, s); }
+
+void ELMxxSetHsTopSnow(ELMxxType elm, const double *v, int n, ELMxxErrorCode *s)
+{ ELMXX::SetView1D(elm->naturalCol.hs_top_snow, v, n, s); }
+
+void ELMxxSetHsH2osfc(ELMxxType elm, const double *v, int n, ELMxxErrorCode *s)
+{ ELMXX::SetView1D(elm->naturalCol.hs_h2osfc, v, n, s); }
+
+void ELMxxSetDhsdT(ELMxxType elm, const double *v, int n, ELMxxErrorCode *s)
+{ ELMXX::SetView1D(elm->naturalCol.dhsdT, v, n, s); }
+
+void ELMxxSetSabgLyrCol(ELMxxType elm, const double *v, const int sz[2], ELMxxErrorCode *s)
+{ ELMXX::SetView2D(elm->naturalCol.sabg_lyr_col, v, sz, s); }
+
+void ELMxxSetEflxBot(ELMxxType elm, const double *v, int n, ELMxxErrorCode *s)
+{ ELMXX::SetView1D(elm->naturalCol.eflx_bot, v, n, s); }
+
+// =====================================================================
+//  Urban thermal
+// =====================================================================
+
+void ELMxxSetTBuilding(ELMxxType elm, const double *v, int n, ELMxxErrorCode *s)
+{ ELMXX::SetView1D(elm->naturalCol.t_building, v, n, s); }
+
+void ELMxxSetThkUrban(ELMxxType elm, const double *v, const int sz[2], ELMxxErrorCode *s)
+{ ELMXX::SetView2D(elm->naturalCol.thk_urban, v, sz, s); }
+
+void ELMxxSetCvUrban(ELMxxType elm, const double *v, const int sz[2], ELMxxErrorCode *s)
+{ ELMXX::SetView2D(elm->naturalCol.cv_urban, v, sz, s); }
+
+// =====================================================================
+//  SoilTemperature outputs (intermediate)
+// =====================================================================
+
+void ELMxxSetXmf(ELMxxType elm, const double *v, int n, ELMxxErrorCode *s)
+{ ELMXX::SetView1D(elm->naturalCol.xmf, v, n, s); }
+
+void ELMxxSetEflxBuildingHeat(ELMxxType elm, const double *v, int n, ELMxxErrorCode *s)
+{ ELMXX::SetView1D(elm->naturalCol.eflx_building_heat, v, n, s); }
+
+void ELMxxSetFact(ELMxxType elm, const double *v, const int sz[2], ELMxxErrorCode *s)
+{ ELMXX::SetView2D(elm->naturalCol.fact, v, sz, s); }
+
+// =====================================================================
+//  SoilFluxes column-level
+// =====================================================================
+
+void ELMxxSetXmfH2osfc(ELMxxType elm, const double *v, int n, ELMxxErrorCode *s)
+{ ELMXX::SetView1D(elm->naturalCol.xmf_h2osfc, v, n, s); }
+
+void ELMxxSetCH2osfc(ELMxxType elm, const double *v, int n, ELMxxErrorCode *s)
+{ ELMXX::SetView1D(elm->naturalCol.c_h2osfc, v, n, s); }
+
+void ELMxxSetEflxH2osfcToSnow(ELMxxType elm, const double *v, int n, ELMxxErrorCode *s)
+{ ELMXX::SetView1D(elm->naturalCol.eflx_h2osfc_to_snow, v, n, s); }
+
+void ELMxxSetErrseiCol(ELMxxType elm, const double *v, int n, ELMxxErrorCode *s)
+{ ELMXX::SetView1D(elm->naturalCol.errsoi_col, v, n, s); }
+
+// =====================================================================
+//  SurfRunInfil flux inputs
+// =====================================================================
+
+void ELMxxSetQflxTopSoil(ELMxxType elm, const double *v, int n, ELMxxErrorCode *s)
+{ ELMXX::SetView1D(elm->naturalCol.qflx_top_soil, v, n, s); }
+
+void ELMxxSetQflxEvapGrndCol(ELMxxType elm, const double *v, int n, ELMxxErrorCode *s)
+{ ELMXX::SetView1D(elm->naturalCol.qflx_evap_grnd_col, v, n, s); }
+
+void ELMxxSetQflxFloodc(ELMxxType elm, const double *v, int n, ELMxxErrorCode *s)
+{ ELMXX::SetView1D(elm->naturalCol.qflx_floodc, v, n, s); }
+
+void ELMxxSetQflxSnowH2osfc(ELMxxType elm, const double *v, int n, ELMxxErrorCode *s)
+{ ELMXX::SetView1D(elm->naturalCol.qflx_snow_h2osfc, v, n, s); }
+
+void ELMxxSetQflxEvSoilCol(ELMxxType elm, const double *v, int n, ELMxxErrorCode *s)
+{ ELMXX::SetView1D(elm->naturalCol.qflx_ev_soil_col, v, n, s); }
+
+void ELMxxSetQflxEvH2osfcCol(ELMxxType elm, const double *v, int n, ELMxxErrorCode *s)
+{ ELMXX::SetView1D(elm->naturalCol.qflx_ev_h2osfc_col, v, n, s); }
+
+// =====================================================================
+//  SurfRunInfil outputs (intermediate)
+// =====================================================================
+
+void ELMxxSetQflxSurf(ELMxxType elm, const double *v, int n, ELMxxErrorCode *s)
+{ ELMXX::SetView1D(elm->naturalCol.qflx_surf, v, n, s); }
+
+void ELMxxSetFsat(ELMxxType elm, const double *v, int n, ELMxxErrorCode *s)
+{ ELMXX::SetView1D(elm->naturalCol.fsat, v, n, s); }
+
+void ELMxxSetFcov(ELMxxType elm, const double *v, int n, ELMxxErrorCode *s)
+{ ELMXX::SetView1D(elm->naturalCol.fcov, v, n, s); }
+
+void ELMxxSetFracice(ELMxxType elm, const double *v, const int sz[2], ELMxxErrorCode *s)
+{ ELMXX::SetView2D(elm->naturalCol.fracice, v, sz, s); }
+
+void ELMxxSetIcefrac(ELMxxType elm, const double *v, const int sz[2], ELMxxErrorCode *s)
+{ ELMXX::SetView2D(elm->naturalCol.icefrac, v, sz, s); }
+
+void ELMxxSetEffPorosity(ELMxxType elm, const double *v, const int sz[2], ELMxxErrorCode *s)
+{ ELMXX::SetView2D(elm->naturalCol.eff_porosity, v, sz, s); }
+
+void ELMxxSetQflxInfl(ELMxxType elm, const double *v, int n, ELMxxErrorCode *s)
+{ ELMXX::SetView1D(elm->naturalCol.qflx_infl, v, n, s); }
+
+void ELMxxSetQflxH2osfcSurf(ELMxxType elm, const double *v, int n, ELMxxErrorCode *s)
+{ ELMXX::SetView1D(elm->naturalCol.qflx_h2osfc_surf, v, n, s); }
+
+void ELMxxSetQflxGrossInflSoil(ELMxxType elm, const double *v, int n, ELMxxErrorCode *s)
+{ ELMXX::SetView1D(elm->naturalCol.qflx_gross_infl_soil, v, n, s); }
+
+void ELMxxSetQflxGrossEvapSoil(ELMxxType elm, const double *v, int n, ELMxxErrorCode *s)
+{ ELMXX::SetView1D(elm->naturalCol.qflx_gross_evap_soil, v, n, s); }
+
+// =====================================================================
+//  RootWaterUpdate
+// =====================================================================
+
+void ELMxxSetQflxTranVegCol(ELMxxType elm, const double *v, int n, ELMxxErrorCode *s)
+{ ELMXX::SetView1D(elm->naturalCol.qflx_tran_veg_col, v, n, s); }
+
+void ELMxxSetRootrCol(ELMxxType elm, const double *v, const int sz[2], ELMxxErrorCode *s)
+{ ELMXX::SetView2D(elm->naturalCol.rootr_col, v, sz, s); }
+
+void ELMxxSetQflxRootsoi(ELMxxType elm, const double *v, const int sz[2], ELMxxErrorCode *s)
+{ ELMXX::SetView2D(elm->naturalCol.qflx_rootsoi, v, sz, s); }
+
+// =====================================================================
+//  HydrologyDrainage inputs
+// =====================================================================
+
+void ELMxxSetH2ocanCol(ELMxxType elm, const double *v, int n, ELMxxErrorCode *s)
+{ ELMXX::SetView1D(elm->naturalCol.h2ocan_col, v, n, s); }
+
+void ELMxxSetWa(ELMxxType elm, const double *v, int n, ELMxxErrorCode *s)
+{ ELMXX::SetView1D(elm->naturalCol.wa, v, n, s); }
+
+void ELMxxSetBegwb(ELMxxType elm, const double *v, int n, ELMxxErrorCode *s)
+{ ELMXX::SetView1D(elm->naturalCol.begwb, v, n, s); }
+
+void ELMxxSetTotalPlantStoredH2o(ELMxxType elm, const double *v, int n, ELMxxErrorCode *s)
+{ ELMXX::SetView1D(elm->naturalCol.total_plant_stored_h2o, v, n, s); }
+
+void ELMxxSetH2osoiLiqDepthIntg(ELMxxType elm, const double *v, int n, ELMxxErrorCode *s)
+{ ELMXX::SetView1D(elm->naturalCol.h2osoi_liq_depth_intg, v, n, s); }
+
+void ELMxxSetH2osoiIceDepthIntg(ELMxxType elm, const double *v, int n, ELMxxErrorCode *s)
+{ ELMXX::SetView1D(elm->naturalCol.h2osoi_ice_depth_intg, v, n, s); }
+
+void ELMxxSetQflxDrainIn(ELMxxType elm, const double *v, int n, ELMxxErrorCode *s)
+{ ELMXX::SetView1D(elm->naturalCol.qflx_drain_in, v, n, s); }
+
+void ELMxxSetQflxDrainPerchedIn(ELMxxType elm, const double *v, int n, ELMxxErrorCode *s)
+{ ELMXX::SetView1D(elm->naturalCol.qflx_drain_perched_in, v, n, s); }
+
+void ELMxxSetQflxSurfIn(ELMxxType elm, const double *v, int n, ELMxxErrorCode *s)
+{ ELMXX::SetView1D(elm->naturalCol.qflx_surf_in, v, n, s); }
+
+void ELMxxSetQflxH2osfcSurfIn(ELMxxType elm, const double *v, int n, ELMxxErrorCode *s)
+{ ELMXX::SetView1D(elm->naturalCol.qflx_h2osfc_surf_in, v, n, s); }
+
+void ELMxxSetQflxInflIn(ELMxxType elm, const double *v, int n, ELMxxErrorCode *s)
+{ ELMXX::SetView1D(elm->naturalCol.qflx_infl_in, v, n, s); }
+
+void ELMxxSetQflxRsubSatIn(ELMxxType elm, const double *v, int n, ELMxxErrorCode *s)
+{ ELMXX::SetView1D(elm->naturalCol.qflx_rsub_sat_in, v, n, s); }
+
+void ELMxxSetQflxLnd2ocnIn(ELMxxType elm, const double *v, int n, ELMxxErrorCode *s)
+{ ELMXX::SetView1D(elm->naturalCol.qflx_lnd2ocn_in, v, n, s); }
+
+void ELMxxSetQflxQrgwlIn(ELMxxType elm, const double *v, int n, ELMxxErrorCode *s)
+{ ELMXX::SetView1D(elm->naturalCol.qflx_qrgwl_in, v, n, s); }
+
+void ELMxxSetQflxEvapTotCol(ELMxxType elm, const double *v, int n, ELMxxErrorCode *s)
+{ ELMXX::SetView1D(elm->naturalCol.qflx_evap_tot_col, v, n, s); }
+
+void ELMxxSetQflxSnwcpIceCol(ELMxxType elm, const double *v, int n, ELMxxErrorCode *s)
+{ ELMXX::SetView1D(elm->naturalCol.qflx_snwcp_ice_col, v, n, s); }
+
+void ELMxxSetQflxIrrig(ELMxxType elm, const double *v, int n, ELMxxErrorCode *s)
+{ ELMXX::SetView1D(elm->naturalCol.qflx_irrig, v, n, s); }
+
+void ELMxxSetFSurfCol(ELMxxType elm, const double *v, int n, ELMxxErrorCode *s)
+{ ELMXX::SetView1D(elm->naturalCol.f_surf_col, v, n, s); }
+
+void ELMxxSetH2osoiVol(ELMxxType elm, const double *v, const int sz[2], ELMxxErrorCode *s)
+{ ELMXX::SetView2D(elm->naturalCol.h2osoi_vol, v, sz, s); }
+
+// =====================================================================
+//  HydrologyDrainage outputs (intermediate)
+// =====================================================================
+
+void ELMxxSetEndwb(ELMxxType elm, const double *v, int n, ELMxxErrorCode *s)
+{ ELMXX::SetView1D(elm->naturalCol.endwb, v, n, s); }
+
+void ELMxxSetQflxDrain(ELMxxType elm, const double *v, int n, ELMxxErrorCode *s)
+{ ELMXX::SetView1D(elm->naturalCol.qflx_drain, v, n, s); }
+
+void ELMxxSetQflxDrainPerched(ELMxxType elm, const double *v, int n, ELMxxErrorCode *s)
+{ ELMXX::SetView1D(elm->naturalCol.qflx_drain_perched, v, n, s); }
+
+void ELMxxSetQflxRsubSat(ELMxxType elm, const double *v, int n, ELMxxErrorCode *s)
+{ ELMXX::SetView1D(elm->naturalCol.qflx_rsub_sat, v, n, s); }
+
+void ELMxxSetQflxLnd2ocn(ELMxxType elm, const double *v, int n, ELMxxErrorCode *s)
+{ ELMXX::SetView1D(elm->naturalCol.qflx_lnd2ocn, v, n, s); }
+
+void ELMxxSetQflxQrgwl(ELMxxType elm, const double *v, int n, ELMxxErrorCode *s)
+{ ELMXX::SetView1D(elm->naturalCol.qflx_qrgwl, v, n, s); }
+
+void ELMxxSetQflxRunoff(ELMxxType elm, const double *v, int n, ELMxxErrorCode *s)
+{ ELMXX::SetView1D(elm->naturalCol.qflx_runoff, v, n, s); }
+
+void ELMxxSetQflxRunoffU(ELMxxType elm, const double *v, int n, ELMxxErrorCode *s)
+{ ELMXX::SetView1D(elm->naturalCol.qflx_runoff_u, v, n, s); }
+
+void ELMxxSetQflxRunoffR(ELMxxType elm, const double *v, int n, ELMxxErrorCode *s)
+{ ELMXX::SetView1D(elm->naturalCol.qflx_runoff_r, v, n, s); }
+
+void ELMxxSetQflxSnwcpIceOut(ELMxxType elm, const double *v, int n, ELMxxErrorCode *s)
+{ ELMXX::SetView1D(elm->naturalCol.qflx_snwcp_ice_out, v, n, s); }
+
+void ELMxxSetQflxGlciceFrz(ELMxxType elm, const double *v, int n, ELMxxErrorCode *s)
+{ ELMXX::SetView1D(elm->naturalCol.qflx_glcice_frz, v, n, s); }
+
+void ELMxxSetQflxIrrDemand(ELMxxType elm, const double *v, int n, ELMxxErrorCode *s)
+{ ELMXX::SetView1D(elm->naturalCol.qflx_irr_demand, v, n, s); }
+
+// =====================================================================
+//  Patch-level metadata (int 1D → naturalPatch)
+// =====================================================================
+
+void ELMxxSetPatchLandunit(ELMxxType elm, const int *v, int n, ELMxxErrorCode *s)
+{ ELMXX::SetView1D(elm->naturalPatch.patch_landunit, v, n, s); }
+
+void ELMxxSetPatchActive(ELMxxType elm, const int *v, int n, ELMxxErrorCode *s)
+{ ELMXX::SetView1D(elm->naturalPatch.patch_active, v, n, s); }
+
+void ELMxxSetIsOnSoilCol(ELMxxType elm, const int *v, int n, ELMxxErrorCode *s)
+{ ELMXX::SetView1D(elm->naturalPatch.is_on_soil_col, v, n, s); }
+
+void ELMxxSetIsOnCropCol(ELMxxType elm, const int *v, int n, ELMxxErrorCode *s)
+{ ELMXX::SetView1D(elm->naturalPatch.is_on_crop_col, v, n, s); }
+
+// =====================================================================
+//  Patch-level SoilFluxes in/out and outputs
+// =====================================================================
+
+void ELMxxSetEflxWasteheat(ELMxxType elm, const double *v, int n, ELMxxErrorCode *s)
+{ ELMXX::SetView1D(elm->naturalPatch.eflx_wasteheat, v, n, s); }
+
+void ELMxxSetEflxHeatFromAc(ELMxxType elm, const double *v, int n, ELMxxErrorCode *s)
+{ ELMXX::SetView1D(elm->naturalPatch.eflx_heat_from_ac, v, n, s); }
+
+void ELMxxSetEflxTraffic(ELMxxType elm, const double *v, int n, ELMxxErrorCode *s)
+{ ELMXX::SetView1D(elm->naturalPatch.eflx_traffic, v, n, s); }
+
+void ELMxxSetEflxLwradOut(ELMxxType elm, const double *v, int n, ELMxxErrorCode *s)
+{ ELMXX::SetView1D(elm->naturalPatch.eflx_lwrad_out, v, n, s); }
+
+void ELMxxSetEflxLwradNet(ELMxxType elm, const double *v, int n, ELMxxErrorCode *s)
+{ ELMXX::SetView1D(elm->naturalPatch.eflx_lwrad_net, v, n, s); }
+
+void ELMxxSetEflxLwradNetU(ELMxxType elm, const double *v, int n, ELMxxErrorCode *s)
+{ ELMXX::SetView1D(elm->naturalPatch.eflx_lwrad_net_u, v, n, s); }
+
+void ELMxxSetQflxSnwcpLiq(ELMxxType elm, const double *v, int n, ELMxxErrorCode *s)
+{ ELMXX::SetView1D(elm->naturalPatch.qflx_snwcp_liq, v, n, s); }
+
+void ELMxxSetQflxSnwcpIce(ELMxxType elm, const double *v, int n, ELMxxErrorCode *s)
+{ ELMXX::SetView1D(elm->naturalPatch.qflx_snwcp_ice, v, n, s); }
+
+void ELMxxSetRootrPatch(ELMxxType elm, const double *v, const int sz[2], ELMxxErrorCode *s)
+{ ELMXX::SetView2D(elm->naturalPatch.rootr_patch, v, sz, s); }
+
+

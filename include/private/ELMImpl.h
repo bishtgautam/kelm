@@ -57,6 +57,15 @@ struct _p_ELMxx {
   Array1DReal z0mr_pft;           // (NUMPFT+1,) ratio roughness / htop
   Array1DReal displar_pft;        // (NUMPFT+1,) ratio displacement / htop
 
+  // --- Config scalars (Tier-2 physics) ---
+  int    origflag         = 1;    // SoilTemperature: phase-change algorithm
+  int    h2osfcflag       = 1;    // SurfRunInfil: h2osfc scheme flag
+  int    use_modified_infil = 1;  // SurfRunInfil: modified infiltration
+  double e_ice            = 6.0;  // Ice impedance exponent
+  double pc               = 0.5;  // SurfRunInfil: ponding threshold
+  double mu               = 0.5;  // SurfRunInfil: h2osfc outflow exponent
+  double pondmx_urban     = 10.0; // SurfRunInfil: urban max ponding [mm]
+
   /// Constructor: stores dimensions and allocates per-surface-type views.
   _p_ELMxx(int numNatCols, int numNatPatches, int numUrbLandunits = 0)
       : numNaturalColumns(numNatCols),
