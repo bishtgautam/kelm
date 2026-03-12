@@ -31,134 +31,6 @@ struct _p_ELMxx : public ELMXX::_p_ELMxx {
 
 extern "C" {
 
-static ELMXX::HydrologyDrainageData BuildHydrologyDrainageUrbanView(
-    ELMxxType elm) {
-  ELMXX::HydrologyDrainageData d;
-
-  d.numCols = elm->numUrbanColumns;
-  d.numTopounits = elm->shared.numTopounits;
-  d.numGridcells = elm->shared.numGridcells;
-  d.numFilterC = elm->shared.numFilterNoLakeC;
-  d.dtime = elm->dtime;
-
-  d.ctype = elm->urbanCol.ctype;
-  d.lun_itype = elm->urbanCol.lun_itype;
-  d.lun_urbpoi = elm->urbanCol.lun_urbpoi;
-  d.col_is_soil = elm->urbanCol.col_is_soil;
-  d.col_is_crop = elm->urbanCol.col_is_crop;
-  d.col_active = elm->urbanCol.col_active;
-  d.col_topounit = elm->urbanCol.col_topounit;
-  d.col_gridcell = elm->urbanCol.col_gridcell;
-
-  d.h2ocan = elm->urbanCol.h2ocan;
-  d.h2osno = elm->urbanCol.h2osno;
-  d.h2osfc = elm->urbanCol.h2osfc;
-  d.wa = elm->urbanCol.wa;
-  d.begwb = elm->urbanCol.begwb;
-  d.total_plant_stored_h2o = elm->urbanCol.total_plant_stored_h2o;
-
-  d.dz = elm->urbanCol.dz_soi;
-  d.h2osoi_liq = elm->urbanCol.h2osoi_liq_soi;
-  d.h2osoi_ice = elm->urbanCol.h2osoi_ice_soi;
-
-  d.qflx_evap_tot = elm->urbanCol.qflx_evap_tot;
-  d.qflx_irrig = elm->urbanCol.qflx_irrig;
-  d.f_surf_col = elm->urbanCol.f_surf_col;
-
-  d.forc_rain = elm->shared.forc_rain;
-  d.forc_snow = elm->shared.forc_snow;
-  d.qflx_floodg = elm->shared.qflx_floodg;
-  d.filter_nolakec = elm->shared.filter_nolakec;
-
-  d.h2osoi_liq_depth_intg = elm->urbanCol.h2osoi_liq_depth_intg;
-  d.h2osoi_ice_depth_intg = elm->urbanCol.h2osoi_ice_depth_intg;
-  d.qflx_drain = elm->urbanCol.qflx_drain;
-  d.qflx_drain_perched = elm->urbanCol.qflx_drain_perched;
-  d.qflx_surf = elm->urbanCol.qflx_surf;
-  d.qflx_h2osfc_surf = elm->urbanCol.qflx_h2osfc_surf;
-  d.qflx_infl = elm->urbanCol.qflx_infl;
-  d.qflx_rsub_sat = elm->urbanCol.qflx_rsub_sat;
-  d.qflx_lnd2ocn = elm->urbanCol.qflx_lnd2ocn;
-  d.qflx_qrgwl = elm->urbanCol.qflx_qrgwl;
-  d.qflx_snwcp_ice = elm->urbanCol.qflx_snwcp_ice;
-
-  d.h2osoi_vol = elm->urbanCol.h2osoi_vol;
-  d.endwb = elm->urbanCol.endwb;
-  d.qflx_runoff = elm->urbanCol.qflx_runoff;
-  d.qflx_runoff_u = elm->urbanCol.qflx_runoff_u;
-  d.qflx_runoff_r = elm->urbanCol.qflx_runoff_r;
-  d.qflx_glcice_frz = elm->urbanCol.qflx_glcice_frz;
-  d.qflx_irr_demand = elm->urbanCol.qflx_irr_demand;
-
-  return d;
-}
-
-static ELMXX::SurfRunInfilData BuildSurfRunInfilUrbanView(ELMxxType elm) {
-  ELMXX::SurfRunInfilData d;
-
-  d.numCols = elm->numUrbanColumns;
-  d.numGridcells = elm->shared.numGridcells;
-  d.numFilterHydro = elm->shared.numFilterHydrologyC;
-  d.numFilterUrban = elm->shared.numFilterUrbanC;
-
-  d.origflag = elm->origflag;
-  d.h2osfcflag = elm->h2osfcflag;
-  d.e_ice = elm->e_ice;
-  d.pc = elm->pc;
-  d.mu = elm->mu;
-  d.dtime = elm->dtime;
-  d.pondmx_urban = elm->pondmx_urban;
-  d.use_modified_infil = elm->use_modified_infil;
-
-  d.ctype = elm->urbanCol.ctype;
-  d.col_gridcell = elm->urbanCol.col_gridcell;
-  d.snl = elm->urbanCol.snl;
-  d.nlevbed = elm->urbanCol.nlevbed;
-  d.col_is_soil = elm->urbanCol.col_is_soil;
-  d.col_is_crop = elm->urbanCol.col_is_crop;
-
-  d.dz = elm->urbanCol.dz_soi;
-  d.watsat = elm->urbanCol.watsat_soi;
-  d.hksat = elm->urbanCol.hksat;
-  d.h2osoi_liq = elm->urbanCol.h2osoi_liq_soi;
-  d.h2osoi_ice = elm->urbanCol.h2osoi_ice_soi;
-
-  d.wtfact = elm->urbanCol.wtfact;
-  d.zwt = elm->urbanCol.zwt;
-  d.zwt_perched = elm->urbanCol.zwt_perched;
-  d.frost_table = elm->urbanCol.frost_table;
-  d.h2osfc_thresh = elm->urbanCol.h2osfc_thresh;
-  d.topo_slope = elm->urbanCol.topo_slope;
-  d.h2osfc = elm->urbanCol.h2osfc;
-  d.frac_h2osfc = elm->urbanCol.frac_h2osfc;
-  d.frac_h2osfc_act = elm->urbanCol.frac_h2osfc_act;
-  d.frac_sno_eff = elm->urbanCol.frac_sno_eff;
-
-  d.qflx_top_soil = elm->urbanCol.qflx_top_soil;
-  d.qflx_evap_grnd = elm->urbanCol.qflx_evap_grnd;
-  d.qflx_floodc = elm->urbanCol.qflx_floodc;
-  d.qflx_snow_h2osfc = elm->urbanCol.qflx_snow_h2osfc;
-  d.qflx_ev_soil = elm->urbanCol.qflx_ev_soil;
-  d.qflx_ev_h2osfc = elm->urbanCol.qflx_ev_h2osfc;
-
-  d.fover = elm->shared.fover;
-  d.filter_hydrologyc = elm->shared.filter_hydrologyc;
-  d.filter_urbanc = elm->shared.filter_urbanc;
-
-  d.qflx_surf = elm->urbanCol.qflx_surf;
-  d.fsat = elm->urbanCol.fsat;
-  d.fcov = elm->urbanCol.fcov;
-  d.fracice = elm->urbanCol.fracice;
-  d.icefrac = elm->urbanCol.icefrac;
-  d.eff_porosity = elm->urbanCol.eff_porosity;
-  d.qflx_infl = elm->urbanCol.qflx_infl;
-  d.qflx_h2osfc_surf = elm->urbanCol.qflx_h2osfc_surf;
-  d.qflx_gross_infl_soil = elm->urbanCol.qflx_gross_infl_soil;
-  d.qflx_gross_evap_soil = elm->urbanCol.qflx_gross_evap_soil;
-
-  return d;
-}
-
 /* ╔═══════════════════════════════════════════════════════════════════╗
  * ║  SoilTemperature (ST)                                            ║
  * ╚═══════════════════════════════════════════════════════════════════╝ */
@@ -456,17 +328,6 @@ void ELMxxComputeSoilFluxes(ELMxxType elm, ELMxxErrorCode *status) {
   } catch (...) { *status = ELMXX_ERR_INTERNAL; }
 }
 
-void ELMxxComputeSoilFluxesUrban(ELMxxType elm, ELMxxErrorCode *status) {
-  if (elm == nullptr || status == nullptr) {
-    if (status) *status = ELMXX_ERR_INVALID_ARGUMENT;
-    return;
-  }
-  try {
-    ELMXX::SoilFluxesUrban(elm->soilFluxes);
-    *status = ELMXX_SUCCESS;
-  } catch (...) { *status = ELMXX_ERR_INTERNAL; }
-}
-
 /* ╔═══════════════════════════════════════════════════════════════════╗
  * ║  SurfRunInfil (SRI)                                              ║
  * ╚═══════════════════════════════════════════════════════════════════╝ */
@@ -602,19 +463,6 @@ void ELMxxComputeSurfRunInfil(ELMxxType elm, ELMxxErrorCode *status) {
   }
   try {
     ELMXX::SurfRunInfil(elm->surfRunInfil);
-    *status = ELMXX_SUCCESS;
-  } catch (...) { *status = ELMXX_ERR_INTERNAL; }
-}
-
-void ELMxxComputeSurfRunInfilUrban(ELMxxType elm, ELMxxErrorCode *status) {
-  if (elm == nullptr || status == nullptr) {
-    if (status) *status = ELMXX_ERR_INVALID_ARGUMENT;
-    return;
-  }
-  try {
-    if (elm->numUrbanColumns <= 0) { *status = ELMXX_SUCCESS; return; }
-    auto d = BuildSurfRunInfilUrbanView(elm);
-    ELMXX::SurfRunInfilUrban(d);
     *status = ELMXX_SUCCESS;
   } catch (...) { *status = ELMXX_ERR_INTERNAL; }
 }
@@ -844,19 +692,6 @@ void ELMxxComputeHydrologyDrainage(ELMxxType elm, ELMxxErrorCode *status) {
   }
   try {
     ELMXX::HydrologyDrainageCommon(elm->hydrologyDrainage);
-    *status = ELMXX_SUCCESS;
-  } catch (...) { *status = ELMXX_ERR_INTERNAL; }
-}
-
-void ELMxxComputeHydrologyDrainageUrban(ELMxxType elm, ELMxxErrorCode *status) {
-  if (elm == nullptr || status == nullptr) {
-    if (status) *status = ELMXX_ERR_INVALID_ARGUMENT;
-    return;
-  }
-  try {
-    if (elm->numUrbanColumns <= 0) { *status = ELMXX_SUCCESS; return; }
-    auto d = BuildHydrologyDrainageUrbanView(elm);
-    ELMXX::HydrologyDrainageUrban(d);
     *status = ELMXX_SUCCESS;
   } catch (...) { *status = ELMXX_ERR_INTERNAL; }
 }

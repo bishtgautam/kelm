@@ -261,7 +261,9 @@ It is acceptable to get the natural path structurally correct first, even if urb
 
 ## Proposed Refactor Sequence
 
-## Phase A: establish the persistent architecture for natural columns
+## Phase A: establish the persistent architecture for natural columns  ✅ DONE
+
+Completed in commits up through `c8fbaf0` (A1–A6).
 
 This phase is intentionally allowed to break urban and possibly lake while the architecture is simplified.
 
@@ -323,7 +325,19 @@ Once the natural path no longer depends on scratch structs, move the relevant co
 
 At this point `ELMxxSharedKernels.cpp` should shrink drastically or disappear for the natural path.
 
-## Phase B: restore and refactor urban
+## Phase B: restore and refactor urban  ✅ DONE
+
+Completed in the commit immediately after Phase A.
+
+Key changes:
+- `UrbanColumnData` expanded with SoilFluxes column fields (`do_capsnow`, `col_npfts`, `col_pfti`, thermal 1D state, `t_soisno`/`tssbef`/`fact` 2D NLEVTOT arrays, `errsoi_col`)
+- `h2osoi_liq`, `h2osoi_ice`, `dz` changed from NLEVGRND to NLEVTOT in `UrbanColumnData` (the `_soi` variants remain NLEVGRND for SurfRunInfil / HydrologyDrainage)
+- `UrbanPatchData` was already complete for SoilFluxes — no changes needed
+- New `BuildSoilFluxesUrbanView` created in `ELMxx.cpp` mapping urbanCol + urbanPatch → `SoilFluxesData`
+- `ELMxxComputeSoilFluxesUrban` rewritten to use persistent urban storage via `BuildSoilFluxesUrbanView` instead of legacy `elm->soilFluxes` scratch
+- `BuildSurfRunInfilUrbanView` and `BuildHydrologyDrainageUrbanView` moved from `ELMxxSharedKernels.cpp` to `ELMxx.cpp`
+- `ELMxxComputeSurfRunInfilUrban` and `ELMxxComputeHydrologyDrainageUrban` moved from `ELMxxSharedKernels.cpp` to `ELMxx.cpp`
+- All three urban shared kernels (SoilFluxes, SurfRunInfil, HydrologyDrainage) now use the same Build*View + persistent pattern as natural
 
 After natural is direct and stable:
 - introduce `UrbanColumnData` as the persistent home for urban column-shaped shared physics state
@@ -349,7 +363,7 @@ Important note:
   - separate surface-specific wrapper entry points
   - one common internal implementation
 
-## Phase C: restore and refactor lake
+## Phase C: restore and refactor lake  ⬜ NEXT
 
 Lake is already architecturally more self-contained.
 The main work here is consistency, not necessarily forcing lake into the exact same storage model as natural.
