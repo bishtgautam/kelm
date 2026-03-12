@@ -378,6 +378,374 @@ static void SurfRunInfil(SurfRunInfilData &d) {
   }
 }
 
+// ======================================================================
+// Surface-specific orchestrators (Phase 1 refactoring)
+// ======================================================================
+
+/// Natural-only SurfaceRunoff + Infiltration (soil/crop columns).
+///
+/// All columns in the workspace are natural (ISTSOIL, ISTCROP, ISTWET).
+/// No urban branching.  Uses hydrologyc filter to iterate over columns.
+/// Equivalent to Pass 1 + Pass 3 (soil/crop path) of the mixed function.
+static void SurfRunInfilNatural(SurfRunInfilData &d) {
+  const int nfc_h   = d.numFilterHydro;
+  const double dt   = d.dtime;
+  const int origfl  = d.origflag;
+  const double eice = d.e_ice;
+
+  // Zero output arrays
+  Kokkos::deep_copy(d.qflx_surf, 0.0);
+  Kokkos::deep_copy(d.fsat, 0.0);
+  Kokkos::deep_copy(d.fcov, 0.0);
+  Kokkos::deep_copy(d.fracice, 0.0);
+  Kokkos::deep_copy(d.icefrac, 0.0);
+  Kokkos::deep_copy(d.eff_porosity, 0.0);
+  Kokkos::deep_copy(d.qflx_infl, 0.0);
+  Kokkos::deep_copy(d.qflx_h2osfc_surf, 0.0);
+  Kokkos::deep_copy(d.qflx_gross_infl_soil, 0.0);
+  Kokkos::deep_copy(d.qflx_gross_evap_soil, 0.0);
+  Kokkos::fence();
+
+  // ════════════════════════════════════════════════════════════════════
+  // Pass 1: SurfaceRunoff — ice fraction, saturated fraction, runoff
+  // ════════════════════════════════════════════════════════════════════
+
+  Kokkos::parallel_for("SurfRunNat_Pass1", nfc_h,
+      KOKKOS_LAMBDA(const int fc) {
+        const int c = d.filter_hydrologyc(fc);
+        const int nlbed = d.nlevbed(c);
+        const int g = d.col_gridcell(c);
+
+        // Ice fraction & impermeability per layer
+        for (int j = 0; j < nlbed; ++j) {
+          const double vol_ice = Kokkos::fmin(d.watsat(c, j),
+              d.h2osoi_ice(c, j) / (d.dz(c, j) * DENICE));
+
+          double icf;
+          if (origfl == 1) {
+            const double denom = d.h2osoi_ice(c, j) + d.h2osoi_liq(c, j);
+            icf = (denom > 0.0) ? Kokkos::fmin(1.0, d.h2osoi_ice(c, j) / denom) : 0.0;
+          } else {
+            icf = (d.watsat(c, j) > 0.0) ? Kokkos::fmin(1.0, vol_ice / d.watsat(c, j)) : 0.0;
+          }
+          d.icefrac(c, j) = icf;
+
+          const double eterm = Kokkos::exp(-3.0 * (1.0 - icf));
+          const double exp_neg3 = Kokkos::exp(-3.0);
+          d.fracice(c, j) = Kokkos::fmax(0.0,
+              (eterm - exp_neg3) / (1.0 - exp_neg3));
+        }
+
+        // Saturated fraction
+        const double fff = d.fover(g);
+        double fsat_c = d.wtfact(c) * Kokkos::exp(-0.5 * fff * d.zwt(c));
+
+        if (d.frost_table(c) <= d.zwt(c)) {
+          if (d.frost_table(c) > d.zwt_perched(c)) {
+            fsat_c = d.wtfact(c) * Kokkos::exp(-0.5 * fff * d.zwt_perched(c));
+          }
+        }
+        d.fsat(c) = fsat_c;
+
+        double fcov_c;
+        if (origfl == 1) {
+          fcov_c = (1.0 - d.fracice(c, 0)) * fsat_c + d.fracice(c, 0);
+        } else {
+          fcov_c = fsat_c;
+        }
+        d.fcov(c) = fcov_c;
+
+        // Surface runoff
+        if (origfl == 1) {
+          d.qflx_surf(c) = fcov_c * d.qflx_top_soil(c);
+        } else {
+          d.qflx_surf(c) = fsat_c * d.qflx_top_soil(c);
+        }
+      });
+  Kokkos::fence();
+
+  // ════════════════════════════════════════════════════════════════════
+  // Pass 2: Infiltration — soil/crop columns only
+  // ════════════════════════════════════════════════════════════════════
+
+  Kokkos::parallel_for("SurfRunNat_Infil", nfc_h,
+      KOKKOS_LAMBDA(const int fc) {
+        const int c = d.filter_hydrologyc(fc);
+        const int nlbed = d.nlevbed(c);
+
+        // Update qflx_top_soil
+        d.qflx_top_soil(c) = d.qflx_top_soil(c)
+                            + d.qflx_snow_h2osfc(c)
+                            + d.qflx_floodc(c);
+
+        // Recompute eff_porosity and icefrac
+        for (int j = 0; j < nlbed; ++j) {
+          const double vol_ice = Kokkos::fmin(d.watsat(c, j),
+              d.h2osoi_ice(c, j) / (d.dz(c, j) * DENICE));
+          d.eff_porosity(c, j) = Kokkos::fmax(0.01, d.watsat(c, j) - vol_ice);
+          d.icefrac(c, j) = (d.watsat(c, j) > 0.0)
+              ? Kokkos::fmin(1.0, vol_ice / d.watsat(c, j)) : 0.0;
+        }
+
+        // Soil/crop infiltration (always true for natural columns)
+        double fsno, qflx_evap;
+        if (d.snl(c) >= 0) {
+          fsno = 0.0;
+          qflx_evap = d.qflx_evap_grnd(c);
+        } else {
+          fsno = d.frac_sno_eff(c);
+          qflx_evap = d.qflx_ev_soil(c);
+        }
+
+        // 1. Partition surface inputs
+        const double qts_minus_surf = d.qflx_top_soil(c) - d.qflx_surf(c);
+        double qflx_in_soil    = (1.0 - d.frac_h2osfc(c)) * qts_minus_surf;
+        double qflx_in_h2osfc  = d.frac_h2osfc(c) * qts_minus_surf;
+        d.qflx_gross_infl_soil(c) = (1.0 - d.frac_h2osfc(c)) * qts_minus_surf;
+
+        // 2. Remove evaporation
+        qflx_in_soil   -= (1.0 - fsno - d.frac_h2osfc(c)) * qflx_evap;
+        qflx_in_h2osfc -= d.frac_h2osfc(c) * d.qflx_ev_h2osfc(c);
+
+        if (qflx_evap > 0.0) {
+          d.qflx_gross_evap_soil(c) = (1.0 - fsno - d.frac_h2osfc(c)) * qflx_evap;
+        } else {
+          d.qflx_gross_evap_soil(c) = 0.0;
+          d.qflx_gross_infl_soil(c) += -(1.0 - fsno - d.frac_h2osfc(c)) * qflx_evap;
+        }
+
+        // 3. Maximum infiltration rate
+        double qinmax = 1.0e30;
+        const int nlayers_qinmax = (nlbed < 3) ? nlbed : 3;
+        for (int j = 0; j < nlayers_qinmax; ++j) {
+          const double hk_imp = d.hksat(c, j)
+              * Kokkos::pow(10.0, -eice * d.icefrac(c, j));
+          qinmax = Kokkos::fmin(qinmax, hk_imp);
+        }
+
+        // 4. Infiltration excess
+        double qflx_infl_excess;
+        if (d.use_modified_infil) {
+          if (d.frac_h2osfc(c) >= d.fsat(c)) {
+            qflx_infl_excess = Kokkos::fmax(0.0,
+                qflx_in_soil - (1.0 - d.frac_h2osfc(c)) * qinmax);
+          } else {
+            qflx_infl_excess = Kokkos::fmax(0.0,
+                qflx_in_soil - (1.0 - d.fsat(c)) * qinmax);
+          }
+        } else {
+          qflx_infl_excess = Kokkos::fmax(0.0,
+              qflx_in_soil - (1.0 - d.frac_h2osfc(c)) * qinmax);
+        }
+
+        // 5. Soil infiltration and h2osfc run-on
+        d.qflx_infl(c) = qflx_in_soil - qflx_infl_excess;
+        qflx_in_h2osfc += qflx_infl_excess;
+        d.qflx_gross_infl_soil(c) -= qflx_infl_excess;
+
+        // 6. Surface runoff from h2osfc (h2osfcflag == 1)
+        if (d.h2osfcflag == 1) {
+          double frac_infclust;
+          if (d.use_modified_infil) {
+            if (d.frac_h2osfc_act(c) <= d.pc && d.frac_h2osfc(c) <= d.pc) {
+              frac_infclust = 0.0;
+            } else {
+              if (d.frac_h2osfc(c) <= d.pc) {
+                frac_infclust = Kokkos::pow(d.frac_h2osfc_act(c) - d.pc, d.mu);
+              } else {
+                frac_infclust = Kokkos::pow(d.frac_h2osfc(c) - d.pc, d.mu);
+              }
+            }
+          } else {
+            if (d.frac_h2osfc(c) <= d.pc) {
+              frac_infclust = 0.0;
+            } else {
+              frac_infclust = Kokkos::pow(d.frac_h2osfc(c) - d.pc, d.mu);
+            }
+          }
+
+          if (d.h2osfc(c) >= d.h2osfc_thresh(c) && d.h2osfcflag != 0) {
+            const double k_wet = 1.0 * Kokkos::sin(
+                (RPI / 180.0) * d.topo_slope(c));
+            d.qflx_h2osfc_surf(c) = k_wet * frac_infclust
+                * (d.h2osfc(c) - d.h2osfc_thresh(c));
+            d.qflx_h2osfc_surf(c) = Kokkos::fmin(d.qflx_h2osfc_surf(c),
+                (d.h2osfc(c) - d.h2osfc_thresh(c)) / dt);
+          } else {
+            d.qflx_h2osfc_surf(c) = 0.0;
+          }
+
+          if (d.qflx_h2osfc_surf(c) < 1.0e-8) {
+            d.qflx_h2osfc_surf(c) = 0.0;
+          }
+        }
+
+        // h2osfcflag == 0 path
+        if (d.h2osfcflag == 0) {
+          d.qflx_h2osfc_surf(c) = 0.0;
+          qflx_in_h2osfc -= qflx_infl_excess;
+          d.qflx_surf(c) += qflx_infl_excess;
+          qflx_infl_excess = 0.0;
+        }
+
+        qflx_in_h2osfc -= d.qflx_h2osfc_surf(c);
+
+        // 7. Update h2osfc
+        d.h2osfc(c) = d.h2osfc(c) + qflx_in_h2osfc * dt;
+
+        // 8. Bottom drainage from h2osfc
+        double qflx_h2osfc_drain;
+        if (d.h2osfc(c) < 0.0) {
+          d.qflx_infl(c) += d.h2osfc(c) / dt;
+          d.qflx_gross_evap_soil(c) -= d.h2osfc(c) / dt;
+          d.h2osfc(c) = 0.0;
+          qflx_h2osfc_drain = 0.0;
+        } else {
+          if (d.use_modified_infil) {
+            if (d.frac_h2osfc(c) <= d.fsat(c)) {
+              qflx_h2osfc_drain = 0.0;
+            } else {
+              qflx_h2osfc_drain = Kokkos::fmin(
+                  (d.frac_h2osfc(c) - d.fsat(c)) * qinmax,
+                  d.h2osfc(c) / dt);
+            }
+          } else {
+            qflx_h2osfc_drain = Kokkos::fmin(
+                d.frac_h2osfc(c) * qinmax,
+                d.h2osfc(c) / dt);
+          }
+        }
+
+        if (d.h2osfcflag == 0) {
+          qflx_h2osfc_drain = Kokkos::fmax(0.0, d.h2osfc(c) / dt);
+        }
+
+        // 9. Remove drainage from h2osfc, add to infiltration
+        d.h2osfc(c) -= qflx_h2osfc_drain * dt;
+        d.qflx_infl(c) += qflx_h2osfc_drain;
+        d.qflx_gross_infl_soil(c) += qflx_h2osfc_drain;
+      });
+  Kokkos::fence();
+}
+
+/// Urban-only SurfaceRunoff + Infiltration.
+///
+/// All columns in the workspace are urban (5 column types:
+/// ICOL_ROOF, ICOL_SUNWALL, ICOL_SHADEWALL, ICOL_ROAD_IMPERV,
+/// ICOL_ROAD_PERV).  Uses urbanc filter for runoff and qflx_infl
+/// zeroing; uses hydrologyc filter for road_perv infiltration.
+/// Equivalent to Pass 2 + Pass 3 (road_perv path) + Pass 4.
+static void SurfRunInfilUrban(SurfRunInfilData &d) {
+  const int nfc_h   = d.numFilterHydro;  // road_perv subset
+  const int nfc_u   = d.numFilterUrban;
+  const double dt   = d.dtime;
+
+  // Zero output arrays
+  Kokkos::deep_copy(d.qflx_surf, 0.0);
+  Kokkos::deep_copy(d.fsat, 0.0);
+  Kokkos::deep_copy(d.fcov, 0.0);
+  Kokkos::deep_copy(d.fracice, 0.0);
+  Kokkos::deep_copy(d.icefrac, 0.0);
+  Kokkos::deep_copy(d.eff_porosity, 0.0);
+  Kokkos::deep_copy(d.qflx_infl, 0.0);
+  Kokkos::deep_copy(d.qflx_h2osfc_surf, 0.0);
+  Kokkos::deep_copy(d.qflx_gross_infl_soil, 0.0);
+  Kokkos::deep_copy(d.qflx_gross_evap_soil, 0.0);
+  Kokkos::fence();
+
+  // ════════════════════════════════════════════════════════════════════
+  // Pass 1: Urban SurfaceRunoff — roof/imperv/wall/road logic
+  // ════════════════════════════════════════════════════════════════════
+
+  if (nfc_u > 0) {
+    Kokkos::parallel_for("SurfRunUrb_Runoff", nfc_u,
+        KOKKOS_LAMBDA(const int fc) {
+          const int c = d.filter_urbanc(fc);
+          const int ct = d.ctype(c);
+
+          if (ct == ICOL_ROOF || ct == ICOL_ROAD_IMPERV) {
+            if (d.snl(c) < 0) {
+              d.qflx_surf(c) = Kokkos::fmax(0.0, d.qflx_top_soil(c));
+            } else {
+              const double xs = Kokkos::fmax(0.0,
+                  d.h2osoi_liq(c, 0) / dt + d.qflx_top_soil(c)
+                  - d.qflx_evap_grnd(c) - d.pondmx_urban / dt);
+              if (xs > 0.0) {
+                d.h2osoi_liq(c, 0) = d.pondmx_urban;
+              } else {
+                d.h2osoi_liq(c, 0) = Kokkos::fmax(0.0,
+                    d.h2osoi_liq(c, 0) +
+                    (d.qflx_top_soil(c) - d.qflx_evap_grnd(c)) * dt);
+              }
+              d.qflx_surf(c) = xs;
+            }
+          } else if (ct == ICOL_SUNWALL || ct == ICOL_SHADEWALL) {
+            d.qflx_surf(c) = 0.0;
+          }
+
+          // All urban: add flood water flux
+          d.qflx_surf(c) = d.qflx_surf(c) + d.qflx_floodc(c);
+        });
+    Kokkos::fence();
+  }
+
+  // ════════════════════════════════════════════════════════════════════
+  // Pass 2: Road-pervious infiltration (via hydrologyc filter)
+  // ════════════════════════════════════════════════════════════════════
+
+  if (nfc_h > 0) {
+    Kokkos::parallel_for("SurfRunUrb_Infil", nfc_h,
+        KOKKOS_LAMBDA(const int fc) {
+          const int c = d.filter_hydrologyc(fc);
+
+          // Update qflx_top_soil
+          d.qflx_top_soil(c) = d.qflx_top_soil(c)
+                              + d.qflx_snow_h2osfc(c)
+                              + d.qflx_floodc(c);
+
+          // Recompute eff_porosity and icefrac
+          const int nlbed = d.nlevbed(c);
+          for (int j = 0; j < nlbed; ++j) {
+            const double vol_ice = Kokkos::fmin(d.watsat(c, j),
+                d.h2osoi_ice(c, j) / (d.dz(c, j) * DENICE));
+            d.eff_porosity(c, j) = Kokkos::fmax(0.01, d.watsat(c, j) - vol_ice);
+            d.icefrac(c, j) = (d.watsat(c, j) > 0.0)
+                ? Kokkos::fmin(1.0, vol_ice / d.watsat(c, j)) : 0.0;
+          }
+
+          // Road-pervious infiltration (original CLM4 code)
+          if (d.snl(c) >= 0) {
+            d.qflx_infl(c) = d.qflx_top_soil(c) - d.qflx_surf(c)
+                            - d.qflx_evap_grnd(c);
+            d.qflx_gross_infl_soil(c) = d.qflx_top_soil(c) - d.qflx_surf(c);
+            d.qflx_gross_evap_soil(c) = d.qflx_evap_grnd(c);
+          } else {
+            d.qflx_infl(c) = d.qflx_top_soil(c) - d.qflx_surf(c)
+                - (1.0 - d.frac_sno_eff(c)) * d.qflx_ev_soil(c);
+            d.qflx_gross_infl_soil(c) = d.qflx_top_soil(c) - d.qflx_surf(c);
+            d.qflx_gross_evap_soil(c) = (1.0 - d.frac_sno_eff(c)) * d.qflx_ev_soil(c);
+          }
+          d.qflx_h2osfc_surf(c) = 0.0;
+        });
+    Kokkos::fence();
+  }
+
+  // ════════════════════════════════════════════════════════════════════
+  // Pass 3: Zero qflx_infl for non-pervious urban columns
+  // ════════════════════════════════════════════════════════════════════
+
+  if (nfc_u > 0) {
+    Kokkos::parallel_for("SurfRunUrb_ZeroInfil", nfc_u,
+        KOKKOS_LAMBDA(const int fc) {
+          const int c = d.filter_urbanc(fc);
+          if (d.ctype(c) != ICOL_ROAD_PERV) {
+            d.qflx_infl(c) = 0.0;
+          }
+        });
+    Kokkos::fence();
+  }
+}
+
 } // namespace ELMXX
 
 #endif // ELMXX_SURFRUNINFL_IMPL_H

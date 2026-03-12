@@ -198,6 +198,257 @@ static void HydrologyDrainage(HydrologyDrainageData &d) {
   Kokkos::fence();
 }
 
+// ======================================================================
+// Surface-specific orchestrators (Phase 1 refactoring)
+// ======================================================================
+
+/// Natural-only HydrologyDrainage (soil/crop/wetland columns).
+///
+/// All columns in the workspace are natural.  No urban wall/roof layer
+/// limits, no urban non-pervious exclusions.
+static void HydrologyDrainageNatural(HydrologyDrainageData &d) {
+  const int nfc    = d.numFilterC;
+  const int nc     = d.numCols;
+  const double dt  = d.dtime;
+
+  // ════════════════════════════════════════════════════════════════════
+  // Pass 1: h2osoi_vol — volumetric soil water content
+  // ════════════════════════════════════════════════════════════════════
+
+  Kokkos::deep_copy(d.h2osoi_vol, 0.0);
+
+  Kokkos::parallel_for("HydroDrainNat_Vol", nfc,
+      KOKKOS_LAMBDA(const int fc) {
+        const int c = d.filter_nolakec(fc);
+        for (int j = 0; j < NLEVGRND; ++j) {
+          d.h2osoi_vol(c, j) = d.h2osoi_liq(c, j) / (d.dz(c, j) * DENH2O)
+                              + d.h2osoi_ice(c, j) / (d.dz(c, j) * DENICE);
+        }
+      });
+  Kokkos::fence();
+
+  // ════════════════════════════════════════════════════════════════════
+  // Pass 2: endwb — end-of-timestep water balance
+  // ════════════════════════════════════════════════════════════════════
+
+  Kokkos::deep_copy(d.endwb, 0.0);
+  Kokkos::deep_copy(d.h2osoi_liq_depth_intg, 0.0);
+  Kokkos::deep_copy(d.h2osoi_ice_depth_intg, 0.0);
+
+  Kokkos::parallel_for("HydroDrainNat_EndWB", nfc,
+      KOKKOS_LAMBDA(const int fc) {
+        const int c = d.filter_nolakec(fc);
+
+        // Natural: always includes h2osfc + wa
+        double wb = d.h2ocan(c) + d.h2osno(c) + d.h2osfc(c) + d.wa(c);
+
+        double liq_intg = d.h2osoi_liq_depth_intg_in(c);
+        double ice_intg = d.h2osoi_ice_depth_intg_in(c);
+
+        for (int j = 0; j < NLEVGRND; ++j) {
+          wb += d.h2osoi_ice(c, j) + d.h2osoi_liq(c, j);
+          liq_intg += d.h2osoi_liq(c, j);
+          ice_intg += d.h2osoi_ice(c, j);
+        }
+
+        wb += d.total_plant_stored_h2o(c);
+
+        d.endwb(c) = wb;
+        d.h2osoi_liq_depth_intg(c) = liq_intg;
+        d.h2osoi_ice_depth_intg(c) = ice_intg;
+      });
+  Kokkos::fence();
+
+  // ════════════════════════════════════════════════════════════════════
+  // Pass 3: Initialize output fluxes
+  // ════════════════════════════════════════════════════════════════════
+
+  Kokkos::deep_copy(d.qflx_glcice_frz, 0.0);
+  Kokkos::deep_copy(d.qflx_runoff, 0.0);
+  Kokkos::deep_copy(d.qflx_runoff_u, 0.0);
+  Kokkos::deep_copy(d.qflx_runoff_r, 0.0);
+  Kokkos::deep_copy(d.qflx_irr_demand, 0.0);
+
+  Kokkos::deep_copy(d.qflx_drain, d.qflx_drain_in);
+  Kokkos::deep_copy(d.qflx_drain_perched, d.qflx_drain_perched_in);
+  Kokkos::deep_copy(d.qflx_surf, d.qflx_surf_in);
+  Kokkos::deep_copy(d.qflx_h2osfc_surf, d.qflx_h2osfc_surf_in);
+  Kokkos::deep_copy(d.qflx_infl, d.qflx_infl_in);
+  Kokkos::deep_copy(d.qflx_rsub_sat, d.qflx_rsub_sat_in);
+  Kokkos::deep_copy(d.qflx_lnd2ocn, d.qflx_lnd2ocn_in);
+  Kokkos::deep_copy(d.qflx_qrgwl, d.qflx_qrgwl_in);
+  Kokkos::deep_copy(d.qflx_snwcp_ice, d.qflx_snwcp_ice_in);
+
+  Kokkos::fence();
+
+  // ════════════════════════════════════════════════════════════════════
+  // Pass 4: Flux adjustments, runoff, irrigation demand
+  // ════════════════════════════════════════════════════════════════════
+
+  Kokkos::parallel_for("HydroDrainNat_FluxAdj", nfc,
+      KOKKOS_LAMBDA(const int fc) {
+        const int c  = d.filter_nolakec(fc);
+        const int lt = d.lun_itype(c);
+        const int t0 = d.col_topounit(c);
+        const int g0 = d.col_gridcell(c);
+
+        // Wetland / ice adjustments
+        if (lt == ISTWET || lt == ISTICE || lt == ISTICE_MEC) {
+          d.qflx_drain(c)         = 0.0;
+          d.qflx_drain_perched(c) = 0.0;
+          d.qflx_h2osfc_surf(c)   = 0.0;
+          d.qflx_surf(c)          = 0.0;
+          d.qflx_infl(c)          = 0.0;
+          d.qflx_lnd2ocn(c)       = 0.0;
+          d.qflx_qrgwl(c) = d.forc_rain(t0) + d.forc_snow(t0)
+                           + d.qflx_floodg(g0)
+                           - d.qflx_evap_tot(c) - d.qflx_snwcp_ice(c)
+                           - (d.endwb(c) - d.begwb(c)) / dt;
+        }
+
+        // Total runoff
+        d.qflx_runoff(c) = d.qflx_drain(c) + d.qflx_surf(c)
+                          + d.qflx_h2osfc_surf(c) + d.qflx_qrgwl(c)
+                          + d.qflx_drain_perched(c);
+
+        // Irrigation demand
+        if ((d.col_is_soil(c) || d.col_is_crop(c)) && d.col_active(c)) {
+          d.qflx_irr_demand(c) = -1.0 * d.f_surf_col(c) * d.qflx_irrig(c);
+        }
+
+        // Rural runoff
+        if (d.col_is_soil(c) || d.col_is_crop(c)) {
+          d.qflx_runoff_r(c) = d.qflx_runoff(c);
+        }
+      });
+  Kokkos::fence();
+}
+
+/// Urban-only HydrologyDrainage.
+///
+/// All columns in the workspace are urban (5 column types).
+/// Uses NLEVURB layer limit for walls/roof.
+static void HydrologyDrainageUrban(HydrologyDrainageData &d) {
+  const int nfc    = d.numFilterC;
+  const int nc     = d.numCols;
+  const double dt  = d.dtime;
+
+  // ════════════════════════════════════════════════════════════════════
+  // Pass 1: h2osoi_vol — with NLEVURB limit for walls/roof
+  // ════════════════════════════════════════════════════════════════════
+
+  Kokkos::deep_copy(d.h2osoi_vol, 0.0);
+
+  Kokkos::parallel_for("HydroDrainUrb_Vol", nfc,
+      KOKKOS_LAMBDA(const int fc) {
+        const int c = d.filter_nolakec(fc);
+        const int ct = d.ctype(c);
+        const bool is_wall_roof = (ct == ICOL_SUNWALL ||
+                                   ct == ICOL_SHADEWALL ||
+                                   ct == ICOL_ROOF);
+        const int jmax = is_wall_roof ? NLEVURB : NLEVGRND;
+        for (int j = 0; j < jmax; ++j) {
+          d.h2osoi_vol(c, j) = d.h2osoi_liq(c, j) / (d.dz(c, j) * DENH2O)
+                              + d.h2osoi_ice(c, j) / (d.dz(c, j) * DENICE);
+        }
+      });
+  Kokkos::fence();
+
+  // ════════════════════════════════════════════════════════════════════
+  // Pass 2: endwb — urban non-pervious excludes h2osfc + wa
+  // ════════════════════════════════════════════════════════════════════
+
+  Kokkos::deep_copy(d.endwb, 0.0);
+  Kokkos::deep_copy(d.h2osoi_liq_depth_intg, 0.0);
+  Kokkos::deep_copy(d.h2osoi_ice_depth_intg, 0.0);
+
+  Kokkos::parallel_for("HydroDrainUrb_EndWB", nfc,
+      KOKKOS_LAMBDA(const int fc) {
+        const int c = d.filter_nolakec(fc);
+        const int ct = d.ctype(c);
+
+        const bool is_urban_no_perv =
+            (ct == ICOL_ROOF || ct == ICOL_SUNWALL ||
+             ct == ICOL_SHADEWALL || ct == ICOL_ROAD_IMPERV);
+
+        double wb;
+        if (is_urban_no_perv) {
+          wb = d.h2ocan(c) + d.h2osno(c);
+        } else {
+          // road_perv
+          wb = d.h2ocan(c) + d.h2osno(c) + d.h2osfc(c) + d.wa(c);
+        }
+
+        double liq_intg = d.h2osoi_liq_depth_intg_in(c);
+        double ice_intg = d.h2osoi_ice_depth_intg_in(c);
+
+        const bool is_wall_roof = (ct == ICOL_SUNWALL ||
+                                   ct == ICOL_SHADEWALL ||
+                                   ct == ICOL_ROOF);
+        const int jmax = is_wall_roof ? NLEVURB : NLEVGRND;
+        for (int j = 0; j < jmax; ++j) {
+          wb += d.h2osoi_ice(c, j) + d.h2osoi_liq(c, j);
+          liq_intg += d.h2osoi_liq(c, j);
+          ice_intg += d.h2osoi_ice(c, j);
+        }
+
+        wb += d.total_plant_stored_h2o(c);
+
+        d.endwb(c) = wb;
+        d.h2osoi_liq_depth_intg(c) = liq_intg;
+        d.h2osoi_ice_depth_intg(c) = ice_intg;
+      });
+  Kokkos::fence();
+
+  // ════════════════════════════════════════════════════════════════════
+  // Pass 3: Initialize output fluxes
+  // ════════════════════════════════════════════════════════════════════
+
+  Kokkos::deep_copy(d.qflx_glcice_frz, 0.0);
+  Kokkos::deep_copy(d.qflx_runoff, 0.0);
+  Kokkos::deep_copy(d.qflx_runoff_u, 0.0);
+  Kokkos::deep_copy(d.qflx_runoff_r, 0.0);
+  Kokkos::deep_copy(d.qflx_irr_demand, 0.0);
+
+  Kokkos::deep_copy(d.qflx_drain, d.qflx_drain_in);
+  Kokkos::deep_copy(d.qflx_drain_perched, d.qflx_drain_perched_in);
+  Kokkos::deep_copy(d.qflx_surf, d.qflx_surf_in);
+  Kokkos::deep_copy(d.qflx_h2osfc_surf, d.qflx_h2osfc_surf_in);
+  Kokkos::deep_copy(d.qflx_infl, d.qflx_infl_in);
+  Kokkos::deep_copy(d.qflx_rsub_sat, d.qflx_rsub_sat_in);
+  Kokkos::deep_copy(d.qflx_lnd2ocn, d.qflx_lnd2ocn_in);
+  Kokkos::deep_copy(d.qflx_qrgwl, d.qflx_qrgwl_in);
+  Kokkos::deep_copy(d.qflx_snwcp_ice, d.qflx_snwcp_ice_in);
+
+  Kokkos::fence();
+
+  // ════════════════════════════════════════════════════════════════════
+  // Pass 4: Urban flux adjustments and runoff
+  // ════════════════════════════════════════════════════════════════════
+
+  Kokkos::parallel_for("HydroDrainUrb_FluxAdj", nfc,
+      KOKKOS_LAMBDA(const int fc) {
+        const int c  = d.filter_nolakec(fc);
+        const int ct = d.ctype(c);
+
+        // Urban non-pervious adjustments
+        if (ct != ICOL_ROAD_PERV) {
+          d.qflx_drain_perched(c) = 0.0;
+          d.qflx_h2osfc_surf(c)   = 0.0;
+          d.qflx_rsub_sat(c)      = SPVAL;
+        }
+
+        // Total runoff
+        d.qflx_runoff(c) = d.qflx_drain(c) + d.qflx_surf(c)
+                          + d.qflx_h2osfc_surf(c) + d.qflx_qrgwl(c)
+                          + d.qflx_drain_perched(c);
+
+        // Urban runoff
+        d.qflx_runoff_u(c) = d.qflx_runoff(c);
+      });
+  Kokkos::fence();
+}
+
 } // namespace ELMXX
 
 #endif // ELMXX_HYDROLOGY_DRAINAGE_IMPL_H
