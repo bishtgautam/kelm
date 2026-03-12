@@ -3080,15 +3080,6 @@ module elmxx_mod
       integer(c_int)        :: status
     end subroutine ELMxxSetST_LunItype_C
 
-    subroutine ELMxxSetST_TBuilding_C(elm, values, length, status) &
-        bind(C, name="ELMxxSetST_TBuilding")
-      import :: c_int, c_ptr
-      type(c_ptr), value    :: elm
-      type(c_ptr), value    :: values
-      integer(c_int), value :: length
-      integer(c_int)        :: status
-    end subroutine ELMxxSetST_TBuilding_C
-
     subroutine ELMxxSetST_Dz_C(elm, values, sz, status) &
         bind(C, name="ELMxxSetST_Dz")
       import :: c_int, c_ptr
@@ -3214,24 +3205,6 @@ module elmxx_mod
       integer(c_int)        :: sz(2)
       integer(c_int)        :: status
     end subroutine ELMxxSetST_SabgLyr_C
-
-    subroutine ELMxxSetST_ThkUrban_C(elm, values, sz, status) &
-        bind(C, name="ELMxxSetST_ThkUrban")
-      import :: c_int, c_ptr
-      type(c_ptr), value    :: elm
-      type(c_ptr), value    :: values
-      integer(c_int)        :: sz(2)
-      integer(c_int)        :: status
-    end subroutine ELMxxSetST_ThkUrban_C
-
-    subroutine ELMxxSetST_CvUrban_C(elm, values, sz, status) &
-        bind(C, name="ELMxxSetST_CvUrban")
-      import :: c_int, c_ptr
-      type(c_ptr), value    :: elm
-      type(c_ptr), value    :: values
-      integer(c_int)        :: sz(2)
-      integer(c_int)        :: status
-    end subroutine ELMxxSetST_CvUrban_C
 
     subroutine ELMxxGetST_TSoisnoOut_C(elm, values, sz, status) &
         bind(C, name="ELMxxGetST_TSoisnoOut")
@@ -9635,14 +9608,6 @@ contains
     call ELMxxSetST_LunItype_C(elm%ptr, c_loc(values), length, status)
   end subroutine ELMxxSetST_LunItype
 
-  subroutine ELMxxSetST_TBuilding(elm, values, length, status)
-    type(ELMxxType), intent(in) :: elm
-    real(c_double), target, intent(in) :: values(*)
-    integer(c_int), intent(in) :: length
-    integer(c_int), intent(out) :: status
-    call ELMxxSetST_TBuilding_C(elm%ptr, c_loc(values), length, status)
-  end subroutine ELMxxSetST_TBuilding
-
   subroutine ELMxxSetST_Dz(elm, values, sz, status)
     type(ELMxxType), intent(in) :: elm
     real(c_double), target, intent(in) :: values(*)
@@ -9754,22 +9719,6 @@ contains
     integer(c_int), intent(out) :: status
     call ELMxxSetST_SabgLyr_C(elm%ptr, c_loc(values), sz, status)
   end subroutine ELMxxSetST_SabgLyr
-
-  subroutine ELMxxSetST_ThkUrban(elm, values, sz, status)
-    type(ELMxxType), intent(in) :: elm
-    real(c_double), target, intent(in) :: values(*)
-    integer(c_int), intent(in) :: sz(2)
-    integer(c_int), intent(out) :: status
-    call ELMxxSetST_ThkUrban_C(elm%ptr, c_loc(values), sz, status)
-  end subroutine ELMxxSetST_ThkUrban
-
-  subroutine ELMxxSetST_CvUrban(elm, values, sz, status)
-    type(ELMxxType), intent(in) :: elm
-    real(c_double), target, intent(in) :: values(*)
-    integer(c_int), intent(in) :: sz(2)
-    integer(c_int), intent(out) :: status
-    call ELMxxSetST_CvUrban_C(elm%ptr, c_loc(values), sz, status)
-  end subroutine ELMxxSetST_CvUrban
 
   subroutine ELMxxGetST_TSoisnoOut(elm, values, sz, status)
     type(ELMxxType), intent(in) :: elm

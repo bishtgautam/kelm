@@ -92,7 +92,6 @@ ST_SET1D_INT(ELMxxSetST_ColItype,    col_itype)
 ST_SET1D_INT(ELMxxSetST_ColIsSoil,   col_is_soil)
 ST_SET1D_INT(ELMxxSetST_ColIsCrop,   col_is_crop)
 ST_SET1D_INT(ELMxxSetST_LunItype,    lun_itype)
-ST_SET1D(ELMxxSetST_TBuilding,       t_building)
 
 // --- ST setters (2D) ---
 ST_SET2D(ELMxxSetST_Dz,              dz)
@@ -109,8 +108,6 @@ ST_SET2D(ELMxxSetST_Csol,            csol)
 ST_SET2D(ELMxxSetST_Sucsat,          sucsat)
 ST_SET2D(ELMxxSetST_Bsw,             bsw)
 ST_SET2D(ELMxxSetST_SabgLyr,         sabg_lyr)
-ST_SET2D(ELMxxSetST_ThkUrban,        thk_urban)
-ST_SET2D(ELMxxSetST_CvUrban,         cv_urban)
 
 // --- ST getters ---
 ST_GET2D(ELMxxGetST_TSoisnoOut,       t_soisno_out)

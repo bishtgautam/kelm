@@ -1863,7 +1863,6 @@ ELMXX_EXTERN void ELMxxSetST_ColItype(ELMxxType elm, const int *values, int leng
 ELMXX_EXTERN void ELMxxSetST_ColIsSoil(ELMxxType elm, const int *values, int length, ELMxxErrorCode *status);
 ELMXX_EXTERN void ELMxxSetST_ColIsCrop(ELMxxType elm, const int *values, int length, ELMxxErrorCode *status);
 ELMXX_EXTERN void ELMxxSetST_LunItype(ELMxxType elm, const int *values, int length, ELMxxErrorCode *status);
-ELMXX_EXTERN void ELMxxSetST_TBuilding(ELMxxType elm, const double *values, int length, ELMxxErrorCode *status);
 
 // --- ST setters (column-level 2D) ---
 ELMXX_EXTERN void ELMxxSetST_Dz(ELMxxType elm, const double *values, const int size[2], ELMxxErrorCode *status);
@@ -1880,8 +1879,6 @@ ELMXX_EXTERN void ELMxxSetST_Csol(ELMxxType elm, const double *values, const int
 ELMXX_EXTERN void ELMxxSetST_Sucsat(ELMxxType elm, const double *values, const int size[2], ELMxxErrorCode *status);
 ELMXX_EXTERN void ELMxxSetST_Bsw(ELMxxType elm, const double *values, const int size[2], ELMxxErrorCode *status);
 ELMXX_EXTERN void ELMxxSetST_SabgLyr(ELMxxType elm, const double *values, const int size[2], ELMxxErrorCode *status);
-ELMXX_EXTERN void ELMxxSetST_ThkUrban(ELMxxType elm, const double *values, const int size[2], ELMxxErrorCode *status);
-ELMXX_EXTERN void ELMxxSetST_CvUrban(ELMxxType elm, const double *values, const int size[2], ELMxxErrorCode *status);
 
 // --- ST getters ---
 ELMXX_EXTERN void ELMxxGetST_TSoisnoOut(ELMxxType elm, double *values, const int size[2], ELMxxErrorCode *status);
