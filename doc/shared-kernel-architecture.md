@@ -363,12 +363,18 @@ Important note:
   - separate surface-specific wrapper entry points
   - one common internal implementation
 
-## Phase C: restore and refactor lake  ⬜ NEXT
+## Phase C: restore and refactor lake  ✅ DONE
 
 Lake is already architecturally more self-contained.
 The main work here is consistency, not necessarily forcing lake into the exact same storage model as natural.
 
 The question for lake is not whether it needs to match natural one-for-one, but whether its compute ownership and API boundaries are consistent with the no-scratch model.
+
+**Completed:**
+- Moved `ELMxxComputeLakeFluxes`, `ELMxxComputeLakeTemperature`, and `ELMxxComputeLakeHydrology` from `ELMxxSharedKernels.cpp` to `ELMxx.cpp`, consistent with natural and urban compute entry points.
+- Removed lake Impl includes (`LakeFluxesImpl.h`, `LakeTemperatureImpl.h`, `LakeHydrologyImpl.h`) from `ELMxxSharedKernels.cpp` — no longer needed since only Data constructors (available via `ELMImpl.h`) are used in the remaining Init functions.
+- Lake Init/Set/Get APIs remain in `ELMxxSharedKernels.cpp` for standalone validation tests.
+- Lake persistent data structs (`LakeData`, `LakeTemperatureData`, `LakeHydrologyData`) were already members of `_p_ELMxx` — no scratch removal needed.
 
 ## Concrete Common-Struct Targets
 

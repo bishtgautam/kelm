@@ -8,12 +8,15 @@
 #include "private/SetViewHelpers.h"
 #include "private/Validation.h"
 
-// Kernel implementations for natural shared-kernel compute
+// Kernel implementations
 #include "private/SoilTemperatureImpl.h"
 #include "private/SoilFluxesImpl.h"
 #include "private/SurfRunInfilImpl.h"
 #include "private/RootWaterUpdateImpl.h"
 #include "private/HydrologyDrainageImpl.h"
+#include "private/LakeFluxesImpl.h"
+#include "private/LakeTemperatureImpl.h"
+#include "private/LakeHydrologyImpl.h"
 
 // Forward declarations — implemented in SurfaceRadiation.cpp / UrbanRadiation.cpp / CanopyHydrology.cpp / CanopySunShadeFractions.cpp / CanopyTemperature.cpp / CanopyFluxes.cpp
 namespace ELMXX {
@@ -2880,6 +2883,52 @@ void ELMxxComputeHydrologyDrainageUrban(ELMxxType elm, ELMxxErrorCode *status) {
     if (elm->numUrbanColumns <= 0) { *status = ELMXX_SUCCESS; return; }
     auto d = BuildHydrologyDrainageUrbanView(elm);
     ELMXX::HydrologyDrainageUrban(d);
+    *status = ELMXX_SUCCESS;
+  } catch (...) { *status = ELMXX_ERR_INTERNAL; }
+}
+
+void ELMxxComputeLakeFluxes(ELMxxType elm, ELMxxErrorCode *status) {
+  if (elm == nullptr || status == nullptr) {
+    if (status) *status = ELMXX_ERR_INVALID_ARGUMENT;
+    return;
+  }
+  try {
+    const int np = elm->lakeFluxes.numPatches;
+    auto &lake = elm->lakeFluxes;
+    Kokkos::parallel_for("LakeFluxes", np,
+        KOKKOS_LAMBDA(const int p) {
+          ELMXX::LakeFluxesPatch(p, lake);
+        });
+    Kokkos::fence();
+    *status = ELMXX_SUCCESS;
+  } catch (...) { *status = ELMXX_ERR_INTERNAL; }
+}
+
+void ELMxxComputeLakeTemperature(ELMxxType elm, ELMxxErrorCode *status) {
+  if (elm == nullptr || status == nullptr) {
+    if (status) *status = ELMXX_ERR_INVALID_ARGUMENT;
+    return;
+  }
+  try {
+    const int nc = elm->lakeTemperature.numCols;
+    auto &d = elm->lakeTemperature;
+    Kokkos::parallel_for("LakeTemperature", nc,
+        KOKKOS_LAMBDA(const int c) {
+          const int p = d.patchColumn(c) >= 0 ? c : c; // 1:1 for lakes
+          ELMXX::LakeTemperatureColumn(c, p, d);
+        });
+    Kokkos::fence();
+    *status = ELMXX_SUCCESS;
+  } catch (...) { *status = ELMXX_ERR_INTERNAL; }
+}
+
+void ELMxxComputeLakeHydrology(ELMxxType elm, ELMxxErrorCode *status) {
+  if (elm == nullptr || status == nullptr) {
+    if (status) *status = ELMXX_ERR_INVALID_ARGUMENT;
+    return;
+  }
+  try {
+    ELMXX::LakeHydrology(elm->lakeHydrology);
     *status = ELMXX_SUCCESS;
   } catch (...) { *status = ELMXX_ERR_INTERNAL; }
 }

@@ -13,15 +13,12 @@
 #include "private/SetViewHelpers.h"
 #include "private/Validation.h"
 
-// Kernel implementations
+// Kernel implementations (legacy unified Compute functions)
 #include "private/SoilTemperatureImpl.h"
 #include "private/SoilFluxesImpl.h"
 #include "private/SurfRunInfilImpl.h"
 #include "private/RootWaterUpdateImpl.h"
 #include "private/HydrologyDrainageImpl.h"
-#include "private/LakeFluxesImpl.h"
-#include "private/LakeTemperatureImpl.h"
-#include "private/LakeHydrologyImpl.h"
 
 // The public opaque handle points to the internal implementation struct.
 // This forward-declaration matches the one in ELMxx.cpp.
@@ -826,23 +823,6 @@ LF_GET1D(ELMxxGetLF_SabgChk,             sabg_chk)
 #undef LF_SET2D
 #undef LF_GET1D
 
-void ELMxxComputeLakeFluxes(ELMxxType elm, ELMxxErrorCode *status) {
-  if (elm == nullptr || status == nullptr) {
-    if (status) *status = ELMXX_ERR_INVALID_ARGUMENT;
-    return;
-  }
-  try {
-    const int np = elm->lakeFluxes.numPatches;
-    auto &lake = elm->lakeFluxes;
-    Kokkos::parallel_for("LakeFluxes", np,
-        KOKKOS_LAMBDA(const int p) {
-          ELMXX::LakeFluxesPatch(p, lake);
-        });
-    Kokkos::fence();
-    *status = ELMXX_SUCCESS;
-  } catch (...) { *status = ELMXX_ERR_INTERNAL; }
-}
-
 /* ╔═══════════════════════════════════════════════════════════════════╗
  * ║  LakeTemperature (LT)                                           ║
  * ╚═══════════════════════════════════════════════════════════════════╝ */
@@ -969,26 +949,6 @@ LT_GET1D(ELMxxGetLT_EflxGnetOut,         eflx_gnet_out)
 #undef LT_SET2D
 #undef LT_GET1D
 #undef LT_GET2D
-
-void ELMxxComputeLakeTemperature(ELMxxType elm, ELMxxErrorCode *status) {
-  if (elm == nullptr || status == nullptr) {
-    if (status) *status = ELMXX_ERR_INVALID_ARGUMENT;
-    return;
-  }
-  try {
-    const int nc = elm->lakeTemperature.numCols;
-    auto &d = elm->lakeTemperature;
-    // LakeTemperatureColumn takes (column_index, patch_index, data)
-    // With 1:1 col:patch mapping (typical for lakes)
-    Kokkos::parallel_for("LakeTemperature", nc,
-        KOKKOS_LAMBDA(const int c) {
-          const int p = d.patchColumn(c) >= 0 ? c : c; // 1:1 for lakes
-          ELMXX::LakeTemperatureColumn(c, p, d);
-        });
-    Kokkos::fence();
-    *status = ELMXX_SUCCESS;
-  } catch (...) { *status = ELMXX_ERR_INTERNAL; }
-}
 
 /* ╔═══════════════════════════════════════════════════════════════════╗
  * ║  LakeHydrology (LH)                                             ║
@@ -1138,16 +1098,5 @@ LH_GET1D(ELMxxGetLH_EflxGrndLake,            eflx_grnd_lake)
 #undef LH_SET2D_INT
 #undef LH_GET1D
 #undef LH_GET2D
-
-void ELMxxComputeLakeHydrology(ELMxxType elm, ELMxxErrorCode *status) {
-  if (elm == nullptr || status == nullptr) {
-    if (status) *status = ELMXX_ERR_INVALID_ARGUMENT;
-    return;
-  }
-  try {
-    ELMXX::LakeHydrology(elm->lakeHydrology);
-    *status = ELMXX_SUCCESS;
-  } catch (...) { *status = ELMXX_ERR_INTERNAL; }
-}
 
 } // extern "C"
