@@ -22,6 +22,7 @@
 #include "private/LakeData.h"
 #include "private/LakeTemperatureData.h"
 #include "private/LakeHydrologyData.h"
+#include "private/LakePersistentData.h"
 
 #include <Kokkos_Core.hpp>
 
@@ -67,6 +68,7 @@ struct _p_ELMxx {
   LakeData             lakeFluxes;
   LakeTemperatureData  lakeTemperature;
   LakeHydrologyData    lakeHydrology;
+  LakePersistentData   lakeState;  // persistent state aliased into each lake kernel
 
   // --- PFT parameters ---
   Array1DReal z0mr_pft;           // (NUMPFT+1,) ratio roughness / htop
@@ -139,6 +141,15 @@ struct _p_ELMxx {
     numUrbanPatches = numUrbPatches;
     urbanCol = UrbanColumnData(numUrbCols);
     urbanPatch = UrbanPatchData(numUrbPatches, numUrbanLandunits);
+  }
+
+  /// Allocate persistent lake column/patch state.
+  /// Call once after the grid is known; initial values are written via
+  /// ELMxxSetupLakeInitialState (Step 3 of the persistent-state refactor).
+  void AllocateLakeState(int nCols, int nPatches) {
+    numLakeColumns = nCols;
+    numLakePatches = nPatches;
+    lakeState = LakePersistentData(nCols, nPatches);
   }
 };
 
