@@ -2893,6 +2893,29 @@ void ELMxxComputeLakeFluxes(ELMxxType elm, ELMxxErrorCode *status) {
     return;
   }
   try {
+    // When persistent state is available, alias its Views into the kernel
+    // data struct so that outputs update lakeState in-place and carry over
+    // to the next timestep without any host capture/re-set roundtrip.
+    if (elm->lakeState.numCols > 0) {
+      auto &lake = elm->lakeFluxes;
+      auto &s    = elm->lakeState;
+      lake.snl            = s.snl;
+      lake.t_grnd_in      = s.t_grnd;
+      lake.t_grnd_out     = s.t_grnd;
+      lake.t_lake         = s.t_lake;
+      lake.t_soisno       = s.t_soisno;
+      lake.h2osoi_liq     = s.h2osoi_liq;
+      lake.h2osoi_ice     = s.h2osoi_ice;
+      lake.ks             = s.ks;
+      lake.ws             = s.ws;
+      lake.lake_raw       = s.lake_raw;
+      lake.eflx_sh_grnd   = s.eflx_sh_grnd;
+      lake.eflx_sh_tot    = s.eflx_sh_tot;
+      lake.eflx_gnet      = s.eflx_gnet;
+      lake.eflx_soil_grnd = s.eflx_soil_grnd;
+      lake.qflx_evap_soi  = s.qflx_evap_soi;
+      lake.qflx_evap_tot  = s.qflx_evap_tot;
+    }
     const int np = elm->lakeFluxes.numPatches;
     auto &lake = elm->lakeFluxes;
     Kokkos::parallel_for("LakeFluxes", np,
@@ -2910,6 +2933,42 @@ void ELMxxComputeLakeTemperature(ELMxxType elm, ELMxxErrorCode *status) {
     return;
   }
   try {
+    if (elm->lakeState.numCols > 0) {
+      auto &d = elm->lakeTemperature;
+      auto &s = elm->lakeState;
+      d.snl                = s.snl;
+      d.ks                 = s.ks;
+      d.ws                 = s.ws;
+      d.lake_raw           = s.lake_raw;
+      d.t_grnd             = s.t_grnd;
+      d.h2osno_in          = s.h2osno;
+      d.snow_depth_in      = s.snow_depth;
+      d.t_lake_in          = s.t_lake;
+      d.t_soisno_in        = s.t_soisno;
+      d.lake_icefrac_in    = s.lake_icefrac;
+      d.h2osoi_liq_in      = s.h2osoi_liq;
+      d.h2osoi_ice_in      = s.h2osoi_ice;
+      d.eflx_gnet_in       = s.eflx_gnet;
+      d.eflx_sh_tot_in     = s.eflx_sh_tot;
+      d.eflx_sh_grnd_in    = s.eflx_sh_grnd;
+      d.eflx_soil_grnd_in  = s.eflx_soil_grnd;
+      // outputs alias the same Views: kernel writes update lakeState in-place
+      d.h2osno_out         = s.h2osno;
+      d.snow_depth_out     = s.snow_depth;
+      d.t_lake_out         = s.t_lake;
+      d.t_soisno_out       = s.t_soisno;
+      d.lake_icefrac_out   = s.lake_icefrac;
+      d.h2osoi_liq_out     = s.h2osoi_liq;
+      d.h2osoi_ice_out     = s.h2osoi_ice;
+      d.frac_iceold        = s.frac_iceold;
+      d.qflx_snomelt       = s.qflx_snomelt;
+      d.qflx_snow_melt     = s.qflx_snow_melt;
+      d.eflx_snomelt       = s.eflx_snomelt;
+      d.eflx_sh_tot_out    = s.eflx_sh_tot;
+      d.eflx_sh_grnd_out   = s.eflx_sh_grnd;
+      d.eflx_soil_grnd_out = s.eflx_soil_grnd;
+      d.eflx_gnet_out      = s.eflx_gnet;
+    }
     const int nc = elm->lakeTemperature.numCols;
     auto &d = elm->lakeTemperature;
     Kokkos::parallel_for("LakeTemperature", nc,
@@ -2928,6 +2987,29 @@ void ELMxxComputeLakeHydrology(ELMxxType elm, ELMxxErrorCode *status) {
     return;
   }
   try {
+    if (elm->lakeState.numCols > 0) {
+      auto &d = elm->lakeHydrology;
+      auto &s = elm->lakeState;
+      d.snl            = s.snl;
+      d.h2osno         = s.h2osno;
+      d.snow_depth     = s.snow_depth;
+      d.t_grnd         = s.t_grnd;
+      d.qflx_snomelt   = s.qflx_snomelt;
+      d.qflx_snow_melt = s.qflx_snow_melt;
+      d.eflx_snomelt   = s.eflx_snomelt;
+      d.h2osoi_liq     = s.h2osoi_liq;
+      d.h2osoi_ice     = s.h2osoi_ice;
+      d.t_soisno       = s.t_soisno;
+      d.frac_iceold    = s.frac_iceold;
+      d.t_lake         = s.t_lake;
+      d.lake_icefrac   = s.lake_icefrac;
+      d.qflx_evap_soi  = s.qflx_evap_soi;
+      d.qflx_evap_tot  = s.qflx_evap_tot;
+      d.eflx_sh_tot    = s.eflx_sh_tot;
+      d.eflx_sh_grnd   = s.eflx_sh_grnd;
+      d.eflx_soil_grnd = s.eflx_soil_grnd;
+      d.eflx_gnet      = s.eflx_gnet;
+    }
     ELMXX::LakeHydrology(elm->lakeHydrology);
     *status = ELMXX_SUCCESS;
   } catch (...) { *status = ELMXX_ERR_INTERNAL; }
