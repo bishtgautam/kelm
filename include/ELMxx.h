@@ -2195,6 +2195,26 @@ ELMXX_EXTERN void ELMxxComputeHydrologyDrainageNatural(ELMxxType elm, ELMxxError
 ELMXX_EXTERN void ELMxxComputeHydrologyDrainageUrban(ELMxxType elm, ELMxxErrorCode *status);
 
 /* ===================================================================
+ *  Lake persistent state
+ * =================================================================== */
+
+/// Allocate persistent lake state and wire all prognostic / inter-kernel
+/// flow Views into LakeFluxes, LakeTemperature, and LakeHydrology data
+/// structs.
+///
+/// Call AFTER ELMxxInitLF, ELMxxInitLT, and ELMxxInitLH.  Once called,
+/// the existing per-kernel setters (ELMxxSetLF_*, ELMxxSetLT_*,
+/// ELMxxSetLH_*) that target prognostic or flow fields write directly
+/// into persistent storage, so their values carry over across timesteps
+/// without any host capture/re-set roundtrip.
+///
+/// Static geometry and soil-property fields (dz, lakedepth, watsat, …)
+/// are NOT aliased and must still be set once via the per-kernel setters.
+ELMXX_EXTERN void ELMxxAllocateLakeState(ELMxxType elm,
+                                         int numCols, int numPatches,
+                                         ELMxxErrorCode *status);
+
+/* ===================================================================
  *  LakeFluxes (LF)
  * =================================================================== */
 
