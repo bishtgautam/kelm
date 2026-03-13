@@ -99,6 +99,204 @@ int ELMxxDiagGetPatch2D (ELMxxDiagReader_t dr, int ts,
                           const char *routine, const char *varname,
                           int direction, double *buf, int nrows, int ncols);
 
+/// Integer 1-D patch variable (buf length = numNatPatches).
+int ELMxxDiagGetPatch1DInt(ELMxxDiagReader_t dr, int ts,
+                            const char *routine, const char *varname,
+                            int direction, int *buf, int n);
+
+// ============================================================================
+//  Scatter-mapping query (natural-col/patch → topounit/gridcell)
+// ============================================================================
+
+/// Fill buf[0..n-1] with the 0-based full-grid topounit index for each
+/// natural column.  n must equal numNatCols.
+void ELMxxDiagGetColTopounit(ELMxxDiagReader_t dr, int *buf, int n);
+
+/// Fill buf[0..n-1] with the 0-based full-grid topounit index for each
+/// natural patch.  n must equal numNatPatches.
+void ELMxxDiagGetPatchTopounit(ELMxxDiagReader_t dr, int *buf, int n);
+
+/// Fill buf[0..n-1] with the 0-based full-grid gridcell index for each
+/// natural column.  n must equal numNatCols.
+void ELMxxDiagGetColGridcell(ELMxxDiagReader_t dr, int *buf, int n);
+
+// Per-timestep scatter: topounit-indexed variable → natural-column buffer.
+// buf[i] = data1d[ colTopo[i] ]  for i = 0..numNatCols-1
+int ELMxxDiagGetTopo1D (ELMxxDiagReader_t dr, int ts,
+                         const char *routine, const char *varname,
+                         int direction, double *buf, int n);
+
+// Per-timestep scatter: topounit-indexed variable → natural-patch buffer.
+// buf[i] = data1d[ patchTopo[i] ]  for i = 0..numNatPatches-1
+int ELMxxDiagGetTopoP1D(ELMxxDiagReader_t dr, int ts,
+                          const char *routine, const char *varname,
+                          int direction, double *buf, int n);
+
+// Per-timestep scatter: gridcell-indexed variable → natural-column buffer.
+// buf[i] = data1d[ colGC[i] ]  for i = 0..numNatCols-1
+int ELMxxDiagGetGC1D   (ELMxxDiagReader_t dr, int ts,
+                          const char *routine, const char *varname,
+                          int direction, double *buf, int n);
+
+// Per-timestep scatter: col-level variable → patch buffer via patchColumn map.
+// buf[i] = data1d[ natColFullIdx[ patchColumn[i] ] ]  for i = 0..numNatPatches-1
+int ELMxxDiagGetPatchFromCol1D(ELMxxDiagReader_t dr, int ts,
+                                const char *routine, const char *varname,
+                                int direction, double *buf, int n);
+
+// ============================================================================
+//  Urban topology
+// ============================================================================
+
+/// Number of urban landunits discovered in the binary.
+int  ELMxxDiagNumUrbanLuns(ELMxxDiagReader_t dr);
+
+/// Fill buf[0..n-1] with 0-based gridcell index per urban landunit.
+void ELMxxDiagGetUrbanLunGC(ELMxxDiagReader_t dr, int *buf, int n);
+
+/// Fill buf[0..n-1] with 0-based full-grid patch index of the roof
+/// representative patch per urban landunit.
+void ELMxxDiagGetUrbanLunRepPatch(ELMxxDiagReader_t dr, int *buf, int n);
+
+/// Fill buf[0..n*5-1] with 0-based full-grid column indices per urban
+/// landunit per surface type.  buf[l*5 + surf] = col index for landunit l
+/// and surface surf (SURF_ROOF=0 .. SURF_PERROAD=4).
+void ELMxxDiagGetUrbanColBySurf(ELMxxDiagReader_t dr, int *buf, int n);
+
+// Per-timestep urban getters (all n = numUrbanLuns):
+
+/// By landunit index: buf[l] = data1d[ urbLunIdx[l] ]
+int ELMxxDiagGetLun1D(ELMxxDiagReader_t dr, int ts,
+                       const char *routine, const char *varname,
+                       int direction, double *buf, int n);
+
+/// By landunit index (2-D): buf[j*n+l] = data2d[ urbLunIdx[l] * d2 + j ]
+int ELMxxDiagGetLun2D(ELMxxDiagReader_t dr, int ts,
+                       const char *routine, const char *varname,
+                       int direction, double *buf, int nrows, int ncols);
+
+/// By gridcell scatter: buf[l] = data1d[ lunGC[l] ]
+int ELMxxDiagGetGCUrban1D(ELMxxDiagReader_t dr, int ts,
+                            const char *routine, const char *varname,
+                            int direction, double *buf, int n);
+
+/// By roof representative patch: buf[l] = data1d[ lunRepPatch[l] ]
+int ELMxxDiagGetRepPatch1D(ELMxxDiagReader_t dr, int ts,
+                             const char *routine, const char *varname,
+                             int direction, double *buf, int n);
+
+/// By roof representative patch (2-D): buf[j*n+l] = data2d[ lunRepPatch[l]*d2+j ]
+int ELMxxDiagGetRepPatch2D(ELMxxDiagReader_t dr, int ts,
+                             const char *routine, const char *varname,
+                             int direction, double *buf, int nrows, int ncols);
+
+/// By per-surface column: buf[l] = data1d[ colBySurf[l*5 + surf] ]
+int ELMxxDiagGetColSurf1D(ELMxxDiagReader_t dr, int ts,
+                            const char *routine, const char *varname,
+                            int direction, int surf, double *buf, int n);
+
+// ============================================================================
+//  Lake topology
+// ============================================================================
+
+int  ELMxxDiagNumLakeCols(ELMxxDiagReader_t dr);
+int  ELMxxDiagNumLakePatches(ELMxxDiagReader_t dr);
+int  ELMxxDiagNumLakeTopo(ELMxxDiagReader_t dr);
+int  ELMxxDiagNumLakeGC(ELMxxDiagReader_t dr);
+
+/// Dense 0-based lake patch → lake column mapping (length numLakePatches).
+void ELMxxDiagGetLakePatchColumn(ELMxxDiagReader_t dr, int *buf, int n);
+
+/// Dense 0-based lake patch → lake topounit mapping (length numLakePatches).
+void ELMxxDiagGetLakePatchTopo(ELMxxDiagReader_t dr, int *buf, int n);
+
+/// Dense 0-based lake column → lake gridcell mapping (length numLakeCols).
+void ELMxxDiagGetLakeColGC(ELMxxDiagReader_t dr, int *buf, int n);
+
+// Per-timestep lake getters (n = numLake{Cols,Patches,Topo,GC}):
+
+int ELMxxDiagGetLakeCol1DInt(ELMxxDiagReader_t dr, int ts,
+                               const char *routine, const char *varname,
+                               int direction, int *buf, int n);
+
+int ELMxxDiagGetLakeCol1D(ELMxxDiagReader_t dr, int ts,
+                            const char *routine, const char *varname,
+                            int direction, double *buf, int n);
+
+int ELMxxDiagGetLakeCol2D(ELMxxDiagReader_t dr, int ts,
+                            const char *routine, const char *varname,
+                            int direction, double *buf, int nrows, int ncols);
+
+/// Lake column 2-D variable cast to integer (for imelt etc.).
+int ELMxxDiagGetLakeCol2DAsInt(ELMxxDiagReader_t dr, int ts,
+                                 const char *routine, const char *varname,
+                                 int direction, int *buf, int nrows, int ncols);
+
+int ELMxxDiagGetLakePatch1D(ELMxxDiagReader_t dr, int ts,
+                              const char *routine, const char *varname,
+                              int direction, double *buf, int n);
+
+int ELMxxDiagGetLakePatch2D(ELMxxDiagReader_t dr, int ts,
+                              const char *routine, const char *varname,
+                              int direction, double *buf, int nrows, int ncols);
+
+/// Topounit scatter for lake: subset by lakeTopoFullIdx, n = numLakeTopo.
+int ELMxxDiagGetLakeTopo1D(ELMxxDiagReader_t dr, int ts,
+                             const char *routine, const char *varname,
+                             int direction, double *buf, int n);
+
+/// Gridcell scatter for lake: subset by lakeGCFullIdx, n = numLakeGC.
+int ELMxxDiagGetLakeGC1D(ELMxxDiagReader_t dr, int ts,
+                           const char *routine, const char *varname,
+                           int direction, double *buf, int n);
+
+// ============================================================================
+//  Full-domain getters (no subsetting)
+// ============================================================================
+
+/// Return n1 of the named variable (for dimension discovery). -1 if not found.
+int ELMxxDiagGetFullDim1(ELMxxDiagReader_t dr, int ts,
+                          const char *routine, const char *varname,
+                          int direction);
+
+int ELMxxDiagGetFull1DInt(ELMxxDiagReader_t dr, int ts,
+                            const char *routine, const char *varname,
+                            int direction, int *buf, int n);
+
+int ELMxxDiagGetFull1D(ELMxxDiagReader_t dr, int ts,
+                         const char *routine, const char *varname,
+                         int direction, double *buf, int n);
+
+/// Full-domain 2-D, column-major: buf[j*nrows + i].
+int ELMxxDiagGetFull2D(ELMxxDiagReader_t dr, int ts,
+                         const char *routine, const char *varname,
+                         int direction, double *buf, int nrows, int ncols);
+
+/// Full-domain 2-D, skipping the first nskip elements of dim2 (soil subset).
+/// Reads ncols elements starting at offset nskip.  buf[j*nrows+i] =
+/// data2d[ i*(nskip+ncols) + nskip + j ].
+int ELMxxDiagGetFull2DSkip(ELMxxDiagReader_t dr, int ts,
+                             const char *routine, const char *varname,
+                             int direction, int nskip,
+                             double *buf, int nrows, int ncols);
+
+// ============================================================================
+//  Snapshot getters (direction = "snapshot")
+// ============================================================================
+
+int ELMxxDiagGetSnapFull1DInt(ELMxxDiagReader_t dr, int ts,
+                                const char *routine, const char *varname,
+                                int *buf, int n);
+
+int ELMxxDiagGetSnapFull1D(ELMxxDiagReader_t dr, int ts,
+                             const char *routine, const char *varname,
+                             double *buf, int n);
+
+/// Snapshot 2-D, natural-patch subset, column-major.
+int ELMxxDiagGetSnapPatch2D(ELMxxDiagReader_t dr, int ts,
+                              const char *routine, const char *varname,
+                              double *buf, int nrows, int ncols);
+
 #ifdef __cplusplus
 }
 #endif

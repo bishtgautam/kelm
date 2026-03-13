@@ -6878,6 +6878,175 @@ module elmxx_mod
       type(c_ptr), value    :: elm
       integer(c_int)        :: status
     end subroutine ELMxxComputeLakeHydrology_C
+
+    ! ── Shared-metadata + global col/lun setters ─────────────────────────────
+
+    subroutine ELMxxInitSharedMetadata_C(elm, numTopounits, numGridcells, &
+        numNolakec, numNolakep, numHydrologyCols, numUrbanCols, dtime, status) &
+        bind(C, name="ELMxxInitSharedMetadata")
+      import :: c_double, c_int, c_ptr
+      type(c_ptr), value    :: elm
+      integer(c_int), value :: numTopounits, numGridcells
+      integer(c_int), value :: numNolakec, numNolakep
+      integer(c_int), value :: numHydrologyCols, numUrbanCols
+      real(c_double), value :: dtime
+      integer(c_int)        :: status
+    end subroutine ELMxxInitSharedMetadata_C
+
+    subroutine ELMxxSetColItype_C(elm, values, length, status) &
+        bind(C, name="ELMxxSetColItype")
+      import :: c_int, c_ptr
+      type(c_ptr), value    :: elm
+      type(c_ptr), value    :: values
+      integer(c_int), value :: length
+      integer(c_int)        :: status
+    end subroutine ELMxxSetColItype_C
+
+    subroutine ELMxxSetColIsSoil_C(elm, values, length, status) &
+        bind(C, name="ELMxxSetColIsSoil")
+      import :: c_int, c_ptr
+      type(c_ptr), value    :: elm
+      type(c_ptr), value    :: values
+      integer(c_int), value :: length
+      integer(c_int)        :: status
+    end subroutine ELMxxSetColIsSoil_C
+
+    subroutine ELMxxSetColIsCrop_C(elm, values, length, status) &
+        bind(C, name="ELMxxSetColIsCrop")
+      import :: c_int, c_ptr
+      type(c_ptr), value    :: elm
+      type(c_ptr), value    :: values
+      integer(c_int), value :: length
+      integer(c_int)        :: status
+    end subroutine ELMxxSetColIsCrop_C
+
+    subroutine ELMxxSetColActive_C(elm, values, length, status) &
+        bind(C, name="ELMxxSetColActive")
+      import :: c_int, c_ptr
+      type(c_ptr), value    :: elm
+      type(c_ptr), value    :: values
+      integer(c_int), value :: length
+      integer(c_int)        :: status
+    end subroutine ELMxxSetColActive_C
+
+    subroutine ELMxxSetLunItype_C(elm, values, length, status) &
+        bind(C, name="ELMxxSetLunItype")
+      import :: c_int, c_ptr
+      type(c_ptr), value    :: elm
+      type(c_ptr), value    :: values
+      integer(c_int), value :: length
+      integer(c_int)        :: status
+    end subroutine ELMxxSetLunItype_C
+
+    subroutine ELMxxSetLunUrbpoi_C(elm, values, length, status) &
+        bind(C, name="ELMxxSetLunUrbpoi")
+      import :: c_int, c_ptr
+      type(c_ptr), value    :: elm
+      type(c_ptr), value    :: values
+      integer(c_int), value :: length
+      integer(c_int)        :: status
+    end subroutine ELMxxSetLunUrbpoi_C
+
+    subroutine ELMxxSetColTopounit_C(elm, values, length, status) &
+        bind(C, name="ELMxxSetColTopounit")
+      import :: c_int, c_ptr
+      type(c_ptr), value    :: elm
+      type(c_ptr), value    :: values
+      integer(c_int), value :: length
+      integer(c_int)        :: status
+    end subroutine ELMxxSetColTopounit_C
+
+    subroutine ELMxxSetColGridcell_C(elm, values, length, status) &
+        bind(C, name="ELMxxSetColGridcell")
+      import :: c_int, c_ptr
+      type(c_ptr), value    :: elm
+      type(c_ptr), value    :: values
+      integer(c_int), value :: length
+      integer(c_int)        :: status
+    end subroutine ELMxxSetColGridcell_C
+
+    subroutine ELMxxSetDzSoi_C(elm, values, sz, status) &
+        bind(C, name="ELMxxSetDzSoi")
+      import :: c_double, c_int, c_ptr
+      type(c_ptr), value    :: elm
+      type(c_ptr), value    :: values
+      integer(c_int), intent(in) :: sz(2)
+      integer(c_int)        :: status
+    end subroutine ELMxxSetDzSoi_C
+
+    subroutine ELMxxSetSharedFilterNolakec_C(elm, values, length, status) &
+        bind(C, name="ELMxxSetSharedFilterNolakec")
+      import :: c_int, c_ptr
+      type(c_ptr), value    :: elm
+      type(c_ptr), value    :: values
+      integer(c_int), value :: length
+      integer(c_int)        :: status
+    end subroutine ELMxxSetSharedFilterNolakec_C
+
+    subroutine ELMxxSetSharedFilterNolakep_C(elm, values, length, status) &
+        bind(C, name="ELMxxSetSharedFilterNolakep")
+      import :: c_int, c_ptr
+      type(c_ptr), value    :: elm
+      type(c_ptr), value    :: values
+      integer(c_int), value :: length
+      integer(c_int)        :: status
+    end subroutine ELMxxSetSharedFilterNolakep_C
+
+    subroutine ELMxxSetSharedFilterHydrologyc_C(elm, values, length, status) &
+        bind(C, name="ELMxxSetSharedFilterHydrologyc")
+      import :: c_int, c_ptr
+      type(c_ptr), value    :: elm
+      type(c_ptr), value    :: values
+      integer(c_int), value :: length
+      integer(c_int)        :: status
+    end subroutine ELMxxSetSharedFilterHydrologyc_C
+
+    subroutine ELMxxSetSharedFilterUrbanc_C(elm, values, length, status) &
+        bind(C, name="ELMxxSetSharedFilterUrbanc")
+      import :: c_int, c_ptr
+      type(c_ptr), value    :: elm
+      type(c_ptr), value    :: values
+      integer(c_int), value :: length
+      integer(c_int)        :: status
+    end subroutine ELMxxSetSharedFilterUrbanc_C
+
+    ! ── Natural-domain compute wrappers ────────────────────────────────────────
+
+    subroutine ELMxxComputeSoilTemperatureNatural_C(elm, status) &
+        bind(C, name="ELMxxComputeSoilTemperatureNatural")
+      import :: c_int, c_ptr
+      type(c_ptr), value :: elm
+      integer(c_int)     :: status
+    end subroutine ELMxxComputeSoilTemperatureNatural_C
+
+    subroutine ELMxxComputeSoilFluxesNatural_C(elm, status) &
+        bind(C, name="ELMxxComputeSoilFluxesNatural")
+      import :: c_int, c_ptr
+      type(c_ptr), value :: elm
+      integer(c_int)     :: status
+    end subroutine ELMxxComputeSoilFluxesNatural_C
+
+    subroutine ELMxxComputeSurfRunInfilNatural_C(elm, status) &
+        bind(C, name="ELMxxComputeSurfRunInfilNatural")
+      import :: c_int, c_ptr
+      type(c_ptr), value :: elm
+      integer(c_int)     :: status
+    end subroutine ELMxxComputeSurfRunInfilNatural_C
+
+    subroutine ELMxxComputeRootWaterUpdateNatural_C(elm, status) &
+        bind(C, name="ELMxxComputeRootWaterUpdateNatural")
+      import :: c_int, c_ptr
+      type(c_ptr), value :: elm
+      integer(c_int)     :: status
+    end subroutine ELMxxComputeRootWaterUpdateNatural_C
+
+    subroutine ELMxxComputeHydrologyDrainageNatural_C(elm, status) &
+        bind(C, name="ELMxxComputeHydrologyDrainageNatural")
+      import :: c_int, c_ptr
+      type(c_ptr), value :: elm
+      integer(c_int)     :: status
+    end subroutine ELMxxComputeHydrologyDrainageNatural_C
+
   end interface
 
   ! ----------------------------------------------------------------
@@ -12987,4 +13156,155 @@ contains
     integer(c_int), intent(out) :: status
     call ELMxxComputeLakeHydrology_C(elm%ptr, status)
   end subroutine ELMxxComputeLakeHydrology
+
+  ! ── Shared-metadata + global col/lun setters ───────────────────────────────
+
+  subroutine ELMxxInitSharedMetadata(elm, numTopounits, numGridcells, &
+      numNolakec, numNolakep, numHydrologyCols, numUrbanCols, dtime, status)
+    type(ELMxxType), intent(in)  :: elm
+    integer(c_int),  intent(in)  :: numTopounits, numGridcells
+    integer(c_int),  intent(in)  :: numNolakec, numNolakep
+    integer(c_int),  intent(in)  :: numHydrologyCols, numUrbanCols
+    real(c_double),  intent(in)  :: dtime
+    integer(c_int),  intent(out) :: status
+    call ELMxxInitSharedMetadata_C(elm%ptr, numTopounits, numGridcells, &
+        numNolakec, numNolakep, numHydrologyCols, numUrbanCols, dtime, status)
+  end subroutine ELMxxInitSharedMetadata
+
+  subroutine ELMxxSetColItype(elm, values, length, status)
+    type(ELMxxType),       intent(in)  :: elm
+    integer(c_int), target, intent(in) :: values(*)
+    integer(c_int),        intent(in)  :: length
+    integer(c_int),        intent(out) :: status
+    call ELMxxSetColItype_C(elm%ptr, c_loc(values), length, status)
+  end subroutine ELMxxSetColItype
+
+  subroutine ELMxxSetColIsSoil(elm, values, length, status)
+    type(ELMxxType),       intent(in)  :: elm
+    integer(c_int), target, intent(in) :: values(*)
+    integer(c_int),        intent(in)  :: length
+    integer(c_int),        intent(out) :: status
+    call ELMxxSetColIsSoil_C(elm%ptr, c_loc(values), length, status)
+  end subroutine ELMxxSetColIsSoil
+
+  subroutine ELMxxSetColIsCrop(elm, values, length, status)
+    type(ELMxxType),       intent(in)  :: elm
+    integer(c_int), target, intent(in) :: values(*)
+    integer(c_int),        intent(in)  :: length
+    integer(c_int),        intent(out) :: status
+    call ELMxxSetColIsCrop_C(elm%ptr, c_loc(values), length, status)
+  end subroutine ELMxxSetColIsCrop
+
+  subroutine ELMxxSetColActive(elm, values, length, status)
+    type(ELMxxType),       intent(in)  :: elm
+    integer(c_int), target, intent(in) :: values(*)
+    integer(c_int),        intent(in)  :: length
+    integer(c_int),        intent(out) :: status
+    call ELMxxSetColActive_C(elm%ptr, c_loc(values), length, status)
+  end subroutine ELMxxSetColActive
+
+  subroutine ELMxxSetLunItype(elm, values, length, status)
+    type(ELMxxType),       intent(in)  :: elm
+    integer(c_int), target, intent(in) :: values(*)
+    integer(c_int),        intent(in)  :: length
+    integer(c_int),        intent(out) :: status
+    call ELMxxSetLunItype_C(elm%ptr, c_loc(values), length, status)
+  end subroutine ELMxxSetLunItype
+
+  subroutine ELMxxSetLunUrbpoi(elm, values, length, status)
+    type(ELMxxType),       intent(in)  :: elm
+    integer(c_int), target, intent(in) :: values(*)
+    integer(c_int),        intent(in)  :: length
+    integer(c_int),        intent(out) :: status
+    call ELMxxSetLunUrbpoi_C(elm%ptr, c_loc(values), length, status)
+  end subroutine ELMxxSetLunUrbpoi
+
+  subroutine ELMxxSetColTopounit(elm, values, length, status)
+    type(ELMxxType),       intent(in)  :: elm
+    integer(c_int), target, intent(in) :: values(*)
+    integer(c_int),        intent(in)  :: length
+    integer(c_int),        intent(out) :: status
+    call ELMxxSetColTopounit_C(elm%ptr, c_loc(values), length, status)
+  end subroutine ELMxxSetColTopounit
+
+  subroutine ELMxxSetColGridcell(elm, values, length, status)
+    type(ELMxxType),       intent(in)  :: elm
+    integer(c_int), target, intent(in) :: values(*)
+    integer(c_int),        intent(in)  :: length
+    integer(c_int),        intent(out) :: status
+    call ELMxxSetColGridcell_C(elm%ptr, c_loc(values), length, status)
+  end subroutine ELMxxSetColGridcell
+
+  subroutine ELMxxSetDzSoi(elm, values, sz, status)
+    type(ELMxxType),        intent(in)  :: elm
+    real(c_double), target, intent(in)  :: values(*)
+    integer(c_int),         intent(in)  :: sz(2)
+    integer(c_int),         intent(out) :: status
+    call ELMxxSetDzSoi_C(elm%ptr, c_loc(values), sz, status)
+  end subroutine ELMxxSetDzSoi
+
+  subroutine ELMxxSetSharedFilterNolakec(elm, values, length, status)
+    type(ELMxxType),       intent(in)  :: elm
+    integer(c_int), target, intent(in) :: values(*)
+    integer(c_int),        intent(in)  :: length
+    integer(c_int),        intent(out) :: status
+    call ELMxxSetSharedFilterNolakec_C(elm%ptr, c_loc(values), length, status)
+  end subroutine ELMxxSetSharedFilterNolakec
+
+  subroutine ELMxxSetSharedFilterNolakep(elm, values, length, status)
+    type(ELMxxType),       intent(in)  :: elm
+    integer(c_int), target, intent(in) :: values(*)
+    integer(c_int),        intent(in)  :: length
+    integer(c_int),        intent(out) :: status
+    call ELMxxSetSharedFilterNolakep_C(elm%ptr, c_loc(values), length, status)
+  end subroutine ELMxxSetSharedFilterNolakep
+
+  subroutine ELMxxSetSharedFilterHydrologyc(elm, values, length, status)
+    type(ELMxxType),       intent(in)  :: elm
+    integer(c_int), target, intent(in) :: values(*)
+    integer(c_int),        intent(in)  :: length
+    integer(c_int),        intent(out) :: status
+    call ELMxxSetSharedFilterHydrologyc_C(elm%ptr, c_loc(values), length, status)
+  end subroutine ELMxxSetSharedFilterHydrologyc
+
+  subroutine ELMxxSetSharedFilterUrbanc(elm, values, length, status)
+    type(ELMxxType),       intent(in)  :: elm
+    integer(c_int), target, intent(in) :: values(*)
+    integer(c_int),        intent(in)  :: length
+    integer(c_int),        intent(out) :: status
+    call ELMxxSetSharedFilterUrbanc_C(elm%ptr, c_loc(values), length, status)
+  end subroutine ELMxxSetSharedFilterUrbanc
+
+  ! ── Natural-domain compute wrappers ──────────────────────────────────────────
+
+  subroutine ELMxxComputeSoilTemperatureNatural(elm, status)
+    type(ELMxxType), intent(in)  :: elm
+    integer(c_int),  intent(out) :: status
+    call ELMxxComputeSoilTemperatureNatural_C(elm%ptr, status)
+  end subroutine ELMxxComputeSoilTemperatureNatural
+
+  subroutine ELMxxComputeSoilFluxesNatural(elm, status)
+    type(ELMxxType), intent(in)  :: elm
+    integer(c_int),  intent(out) :: status
+    call ELMxxComputeSoilFluxesNatural_C(elm%ptr, status)
+  end subroutine ELMxxComputeSoilFluxesNatural
+
+  subroutine ELMxxComputeSurfRunInfilNatural(elm, status)
+    type(ELMxxType), intent(in)  :: elm
+    integer(c_int),  intent(out) :: status
+    call ELMxxComputeSurfRunInfilNatural_C(elm%ptr, status)
+  end subroutine ELMxxComputeSurfRunInfilNatural
+
+  subroutine ELMxxComputeRootWaterUpdateNatural(elm, status)
+    type(ELMxxType), intent(in)  :: elm
+    integer(c_int),  intent(out) :: status
+    call ELMxxComputeRootWaterUpdateNatural_C(elm%ptr, status)
+  end subroutine ELMxxComputeRootWaterUpdateNatural
+
+  subroutine ELMxxComputeHydrologyDrainageNatural(elm, status)
+    type(ELMxxType), intent(in)  :: elm
+    integer(c_int),  intent(out) :: status
+    call ELMxxComputeHydrologyDrainageNatural_C(elm%ptr, status)
+  end subroutine ELMxxComputeHydrologyDrainageNatural
+
 end module elmxx_mod
