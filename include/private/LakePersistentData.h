@@ -42,6 +42,8 @@ struct LakePersistentData {
   DECLARE_DEVICE_VIEW(1DReal, t_grnd)       // ground surface temperature [K]
   DECLARE_DEVICE_VIEW(1DReal, h2osno)       // snow water equivalent [mm]
   DECLARE_DEVICE_VIEW(1DReal, snow_depth)   // snow depth [m]
+  DECLARE_DEVICE_VIEW(1DReal, savedtke1)    // TKE top lake layer (LF output→input) [m²/s²]
+  DECLARE_DEVICE_VIEW(1DReal, ust_lake)     // lake friction velocity (LF output→input) [m/s]
 
   DECLARE_DEVICE_VIEW(2DReal, t_lake)       // (numCols, NLEVLAK) [K]
   DECLARE_DEVICE_VIEW(2DReal, t_soisno)     // (numCols, NLEVTOT) [K]
@@ -82,6 +84,8 @@ struct LakePersistentData {
     ALLOCATE_DEVICE_VIEW(t_grnd,          Array1DReal, nCols)
     ALLOCATE_DEVICE_VIEW(h2osno,          Array1DReal, nCols)
     ALLOCATE_DEVICE_VIEW(snow_depth,      Array1DReal, nCols)
+    ALLOCATE_DEVICE_VIEW(savedtke1,       Array1DReal, nCols)
+    ALLOCATE_DEVICE_VIEW(ust_lake,        Array1DReal, nCols)
 
     ALLOCATE_DEVICE_VIEW(t_lake,          Array2DReal, nCols, NLEVLAK)
     ALLOCATE_DEVICE_VIEW(t_soisno,        Array2DReal, nCols, NLEVTOT)

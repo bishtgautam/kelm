@@ -1927,6 +1927,14 @@ contains
         't_grnd'//c_null_char, 0_c_int, bufLC, lakeNC) == 0) &
       ELMxxCallA(ELMxxSetLF_TGrndIn(elm, bufLC, lakeNC, status))
 
+    if (ELMxxDiagGetLakeCol1D(diagReader, ts0, 'lakeflux'//c_null_char, &
+        'savedtke1'//c_null_char, 0_c_int, bufLC, lakeNC) == 0) &
+      ELMxxCallA(ELMxxSetLF_Savedtke1(elm, bufLC, lakeNC, status))
+
+    if (ELMxxDiagGetLakeCol1D(diagReader, ts0, 'lakeflux'//c_null_char, &
+        'ust_lake'//c_null_char, 0_c_int, bufLC, lakeNC) == 0) &
+      ELMxxCallA(ELMxxSetLF_UstLakeIn(elm, bufLC, lakeNC, status))
+
     ! Column 2D
     sz2 = [lakeNC, NLEVLAK]
     if (ELMxxDiagGetLakeCol2D(diagReader, ts0, 'lakeflux'//c_null_char, &
@@ -2064,20 +2072,15 @@ contains
   !
   !  Per-timestep replay-mode overrides for LakeFluxes.  Static geometry is
   !  set once in setup_lake_initial_state; atmospheric forcing is set by
-  !  set_atmospheric_forcing.  Mirrors setLakeFluxInputs() in driver.cpp.
+  !  set_atmospheric_forcing; savedtke1 and ust_lake are persistent (seeded
+  !  at t=0, evolved by LakeFluxes).  Only z0mg_col (produced by
+  !  BareGroundFluxes outside the lake kernels) still requires a per-timestep
+  !  override.  Mirrors setLakeFluxInputs() in driver.cpp.
   ! ==========================================================================
   subroutine set_lake_flux_inputs(ts)
     integer(c_int), intent(in) :: ts
 
     ! Replay-mode overrides (computed outside lake kernels in full ELM)
-    if (ELMxxDiagGetLakeCol1D(diagReader, ts, 'lakeflux'//c_null_char, &
-        'savedtke1'//c_null_char, 0_c_int, bufLC, lakeNC) == 0) &
-      ELMxxCallA(ELMxxSetLF_Savedtke1(elm, bufLC, lakeNC, status))
-
-    if (ELMxxDiagGetLakeCol1D(diagReader, ts, 'lakeflux'//c_null_char, &
-        'ust_lake'//c_null_char, 0_c_int, bufLC, lakeNC) == 0) &
-      ELMxxCallA(ELMxxSetLF_UstLakeIn(elm, bufLC, lakeNC, status))
-
     if (ELMxxDiagGetLakeCol1D(diagReader, ts, 'lakeflux'//c_null_char, &
         'z0mg_col'//c_null_char, 0_c_int, bufLC, lakeNC) == 0) &
       ELMxxCallA(ELMxxSetLF_Z0mgColIn(elm, bufLC, lakeNC, status))

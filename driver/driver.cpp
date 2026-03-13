@@ -719,6 +719,8 @@ static void setupLakeInitialState(Ctx &c) {
   // Prognostic column 1D state
   io.setC1DI(lf, "snl",         ELMxxSetLF_Snl);
   io.setC1D (lf, "t_grnd",      ELMxxSetLF_TGrndIn);
+  io.setC1D (lf, "savedtke1",   ELMxxSetLF_Savedtke1);
+  io.setC1D (lf, "ust_lake",    ELMxxSetLF_UstLakeIn);
 
   // Prognostic column 2D state
   io.setC2D(lf, "t_lake",      NLEVLAK, ELMxxSetLF_TLake);
@@ -762,14 +764,15 @@ static void setupLakeInitialState(Ctx &c) {
 
 /// Set LakeFluxes replay-mode overrides for a given timestep.
 /// Static geometry is set once in setupLakeInitialState; atmospheric
-/// forcing is set by setAtmosphericForcing.
+/// forcing is set by setAtmosphericForcing; savedtke1 and ust_lake are
+/// persistent (seeded at t=0, evolved by LakeFluxes).  Only z0mg_col
+/// (produced by BareGroundFluxes outside the lake kernels) still requires
+/// a per-timestep override.
 static void setLakeFluxInputs(Ctx &c, int ts) {
   auto lf = c.reader->get_inputs("lakeflux", ts);
   auto &io = *c.lakeIO;
 
   // Replay-mode overrides (computed outside lake kernels in full ELM)
-  io.setC1D(lf, "savedtke1", ELMxxSetLF_Savedtke1);
-  io.setC1D(lf, "ust_lake",  ELMxxSetLF_UstLakeIn);
   io.setC1D(lf, "z0mg_col",  ELMxxSetLF_Z0mgColIn);
 }
 

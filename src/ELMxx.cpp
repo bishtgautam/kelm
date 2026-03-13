@@ -2903,6 +2903,9 @@ void ELMxxAllocateLakeState(ELMxxType elm, int numCols, int numPatches,
       lake.snl            = s.snl;
       lake.t_grnd_in      = s.t_grnd;
       lake.t_grnd_out     = s.t_grnd;
+      lake.savedtke1      = s.savedtke1;  // in-place: output writes back to same View
+      lake.ust_lake_in    = s.ust_lake;
+      lake.ust_lake_out   = s.ust_lake;
       lake.t_lake         = s.t_lake;
       lake.t_soisno       = s.t_soisno;
       lake.h2osoi_liq     = s.h2osoi_liq;
