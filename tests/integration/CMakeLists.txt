@@ -48,3 +48,30 @@ target_compile_definitions(test_lake_integration PRIVATE
     "ELMXX_LAKE_DIAG_BINARY_PATH=\"${ELMXX_LAKE_DIAG_BINARY_PATH}\""
 )
 add_test(NAME test_lake_integration COMMAND test_lake_integration)
+
+# ── Fortran integration test ──
+# Validates nat/urban and lake physics in Fortran against the diagnostic binary.
+# Supports both ELMXX_DIAG_BINARY_PATH (nat/urban) and ELMXX_LAKE_DIAG_BINARY_PATH (lake).
+add_executable(test_integration_f test_integration_f.F90)
+target_link_libraries(test_integration_f
+    PRIVATE
+    elmxx_diagreader_c
+    elmxx_fortran
+    elmxx
+    Kokkos::kokkos
+    MPI::MPI_Fortran
+    MPI::MPI_CXX
+)
+target_include_directories(test_integration_f
+    PRIVATE
+    ${CMAKE_BINARY_DIR}/mod
+    ${CMAKE_SOURCE_DIR}/include/finclude
+)
+if(ELMXX_DIAG_BINARY_PATH)
+    add_test(NAME test_integration_f
+             COMMAND test_integration_f ${ELMXX_DIAG_BINARY_PATH})
+endif()
+if(ELMXX_LAKE_DIAG_BINARY_PATH)
+    add_test(NAME test_lake_integration_f
+             COMMAND test_integration_f ${ELMXX_LAKE_DIAG_BINARY_PATH})
+endif()

@@ -561,10 +561,6 @@ program elmxx_driver_f
   integer(c_int), allocatable :: ibufF(:)          ! int   full-dom-1D
   real(c_double), allocatable :: bufF(:)           ! real  full-dom-1D
   real(c_double), allocatable :: buf2dF(:)         ! real  full-dom-2D
-  ! output comparison buffers (Phase 2 validation)
-  real(c_double), allocatable :: got_p1d(:), exp_p1d(:)
-  real(c_double), allocatable :: got_p2d(:), exp_p2d(:)
-  real(c_double), allocatable :: got_c1d(:), exp_c1d(:)
   ! 2D size descriptor arrays used by ELMxx setters
   integer(c_int) :: sz2(2)
   ! loop / counter variables
@@ -591,12 +587,7 @@ program elmxx_driver_f
   real(c_double), parameter :: PONDMX_URBAN = 1.0d0
   ! Phase 1 constants (backward-compat)
   integer, parameter :: NLYR_OLD = NLYR
-  real(c_double), parameter :: RTOL  = 1.0d-12
-  real(c_double), parameter :: SPVAL = 1.0d35
 
-  ! Phase 2 scan/compare counters (used only with binary file argument)
-  integer :: numPassTs, numFailTs, firstFailTs
-  logical :: tsOK
 
   ! Initialize MPI
   call MPI_Init(ierr)
@@ -612,198 +603,25 @@ program elmxx_driver_f
     call ELMxxKokkosPrintConfiguration()
   end if
 
-  ! -----------------------------------------------------------
-  !  Bare-ground scenario: 1 column, 1 patch, no snow, no veg
-  !  Incoming: VIS_d=200, VIS_i=50, NIR_d=300, NIR_i=100
-  !  Ground albedo (direct/diffuse): VIS 0.10, NIR 0.20
-  !  Expected: sabg = fsa = 545,  fsr = 105
-  ! -----------------------------------------------------------
-  numNaturalColumns = 1
-  numNaturalPatches = 1
-  ELMxxCallA(ELMxxCreate(numNaturalColumns, numNaturalPatches, 0, elm, status))
+  ! ── Read required binary-path argument ───────────────────────────────────
+  if (command_argument_count() < 1) then
+    if (mpi_rank == 0) write(*,*) 'Usage: elmxx_driver_f <elm_diagnostics.bin>'
+    call ELMxxKokkosFinalize()
+    call MPI_Finalize(ierr)
+    stop 1
+  end if
+  call get_command_argument(1, binPath)
 
   if (mpi_rank == 0) then
-    write(*,*) 'Created ELMxx model (1 column, 1 patch)'
+    write(*,*) 'Reading: ', trim(binPath)
   end if
 
-  ! ---- Column-level setters ----
-  block
-    integer(c_int) :: snl_v(1)
-    real(c_double) :: snow_depth_v(1), frac_sno_v(1)
-    real(c_double) :: albgrd_v(2), albgri_v(2)
-    real(c_double) :: albsod_v(2), albsoi_v(2)
-    real(c_double) :: albsnd_v(2), albsni_v(2)
-    real(c_double) :: flx_absdv_v(6), flx_absdn_v(6)
-    real(c_double) :: flx_absiv_v(6), flx_absin_v(6)
-    integer(c_int) :: sz1d(2), sz2d(2)
-
-    ! Patch mapping + 1-D fields
-    integer(c_int) :: p_col(1)
-    real(c_double) :: forc_solad_v(2), forc_solai_v(2)
-    real(c_double) :: albd_v(2), albi_v(2)
-    real(c_double) :: fabd_v(2), fabi_v(2)
-    real(c_double) :: ftdd_v(2), ftid_v(2), ftii_v(2)
-    real(c_double) :: elai_v(1), fsun_v(1)
-    integer(c_int) :: szp(2)
-
-    ! Getters
-    real(c_double) :: fsa(1), fsr(1), sabv(1), sabg(1), parveg(1)
-    real(c_double) :: tol
-
-    ! snl = 0 (no snow layers)
-    snl_v(1) = 0
-    ELMxxCallA(ELMxxSetSnl(elm, snl_v, 1, status))
-
-    snow_depth_v(1) = 0.0d0
-    ELMxxCallA(ELMxxSetSnowDepth(elm, snow_depth_v, 1, status))
-
-    frac_sno_v(1) = 0.0d0
-    ELMxxCallA(ELMxxSetFracSno(elm, frac_sno_v, 1, status))
-
-    ! Ground albedo: VIS=0.10, NIR=0.20 (direct)
-    sz1d = [1, 2]
-    albgrd_v = [0.10d0, 0.20d0]
-    ELMxxCallA(ELMxxSetAlbgrd(elm, albgrd_v, sz1d, status))
-
-    ! Ground albedo diffuse: same
-    albgri_v = [0.10d0, 0.20d0]
-    ELMxxCallA(ELMxxSetAlbgri(elm, albgri_v, sz1d, status))
-
-    ! Soil albedos (same as ground for no-snow)
-    albsod_v = [0.10d0, 0.20d0]
-    ELMxxCallA(ELMxxSetAlbsod(elm, albsod_v, sz1d, status))
-
-    albsoi_v = [0.10d0, 0.20d0]
-    ELMxxCallA(ELMxxSetAlbsoi(elm, albsoi_v, sz1d, status))
-
-    ! Snow albedos (match C++ driver)
-    albsnd_v = [0.80d0, 0.40d0]
-    ELMxxCallA(ELMxxSetAlbsndHst(elm, albsnd_v, sz1d, status))
-
-    albsni_v = [0.80d0, 0.40d0]
-    ELMxxCallA(ELMxxSetAlbsniHst(elm, albsni_v, sz1d, status))
-
-    ! SNICAR flux arrays (nLevSno+1 = 6 per column)
-    sz2d = [1, 6]
-    flx_absdv_v = [0.0d0, 0.0d0, 0.0d0, 0.0d0, 0.0d0, 0.0d0]
-    ELMxxCallA(ELMxxSetFlxAbsdv(elm, flx_absdv_v, sz2d, status))
-
-    flx_absdn_v = [0.0d0, 0.0d0, 0.0d0, 0.0d0, 0.0d0, 0.0d0]
-    ELMxxCallA(ELMxxSetFlxAbsdn(elm, flx_absdn_v, sz2d, status))
-
-    flx_absiv_v = [0.0d0, 0.0d0, 0.0d0, 0.0d0, 0.0d0, 0.0d0]
-    ELMxxCallA(ELMxxSetFlxAbsiv(elm, flx_absiv_v, sz2d, status))
-
-    flx_absin_v = [0.0d0, 0.0d0, 0.0d0, 0.0d0, 0.0d0, 0.0d0]
-    ELMxxCallA(ELMxxSetFlxAbsin(elm, flx_absin_v, sz2d, status))
-
-    ! ---- Patch-level setters ----
-
-    p_col(1) = 0   ! patch 0 -> column 0
-    ELMxxCallA(ELMxxSetPatchColumn(elm, p_col, 1, status))
-
-    ! Incoming SW: VIS_d=200, VIS_i=50, NIR_d=300, NIR_i=100
-    szp = [1, 2]
-    forc_solad_v = [200.0d0, 300.0d0]
-    ELMxxCallA(ELMxxSetForcSolad(elm, forc_solad_v, szp, status))
-
-    forc_solai_v = [50.0d0, 100.0d0]
-    ELMxxCallA(ELMxxSetForcSolai(elm, forc_solai_v, szp, status))
-
-    ! Surface albedos (bare ground → same as ground albedo)
-    albd_v = [0.10d0, 0.20d0]
-    ELMxxCallA(ELMxxSetAlbd(elm, albd_v, szp, status))
-
-    albi_v = [0.10d0, 0.20d0]
-    ELMxxCallA(ELMxxSetAlbi(elm, albi_v, szp, status))
-
-    ! No canopy absorption (bare ground)
-    fabd_v = [0.0d0, 0.0d0]
-    ELMxxCallA(ELMxxSetFabd(elm, fabd_v, szp, status))
-
-    fabi_v = [0.0d0, 0.0d0]
-    ELMxxCallA(ELMxxSetFabi(elm, fabi_v, szp, status))
-
-    ! Full transmission (bare ground)
-    ftdd_v = [1.0d0, 1.0d0]
-    ELMxxCallA(ELMxxSetFtdd(elm, ftdd_v, szp, status))
-
-    ftid_v = [0.0d0, 0.0d0]
-    ELMxxCallA(ELMxxSetFtid(elm, ftid_v, szp, status))
-
-    ftii_v = [1.0d0, 1.0d0]
-    ELMxxCallA(ELMxxSetFtii(elm, ftii_v, szp, status))
-
-    elai_v(1) = 0.0d0
-    ELMxxCallA(ELMxxSetElai(elm, elai_v, 1, status))
-
-    fsun_v(1) = 0.0d0
-    ELMxxCallA(ELMxxSetFsun(elm, fsun_v, 1, status))
-
-    ! ---- Compute surface radiation ----
-    ELMxxCallA(ELMxxComputeSurfaceRadiation(elm, status))
-
-    ! ---- Get results ----
-    ELMxxCallA(ELMxxGetFsa(elm, fsa, 1, status))
-    ELMxxCallA(ELMxxGetFsr(elm, fsr, 1, status))
-    ELMxxCallA(ELMxxGetSabv(elm, sabv, 1, status))
-    ELMxxCallA(ELMxxGetSabg(elm, sabg, 1, status))
-    ELMxxCallA(ELMxxGetParveg(elm, parveg, 1, status))
-
-    if (mpi_rank == 0) then
-      tol = 1.0d-6
-      write(*,*) ''
-      write(*,*) '--- SurfaceRadiation results (bare ground) ---'
-      write(*,'(A,F12.4,A,F12.4)') '  fsa    = ', fsa(1),    '  expected = ', 545.0d0
-      write(*,'(A,F12.4,A,F12.4)') '  fsr    = ', fsr(1),    '  expected = ', 105.0d0
-      write(*,'(A,F12.4,A,F12.4)') '  sabv   = ', sabv(1),   '  expected = ',   0.0d0
-      write(*,'(A,F12.4,A,F12.4)') '  sabg   = ', sabg(1),   '  expected = ', 545.0d0
-      write(*,'(A,F12.4,A,F12.4)') '  parveg = ', parveg(1), '  expected = ',   0.0d0
-
-      if (abs(fsa(1) - 545.0d0) > tol .or. &
-          abs(fsr(1) - 105.0d0) > tol .or. &
-          abs(sabg(1) - 545.0d0) > tol) then
-        write(*,*) 'FAIL: values do not match expected!'
-      else
-        write(*,*) 'PASS: all values match expected.'
-      end if
-    end if
-  end block
-
-  ! Destroy Phase 0 ELMxx model
-  ELMxxCallA(ELMxxDestroy(elm, status))
-
-  if (mpi_rank == 0) then
-    write(*,*) 'Destroyed Phase 0 ELMxx model'
+  ! ── Open reader and discover topology ────────────────────────────────
+  call ELMxxDiagCreate(trim(binPath)//c_null_char, diagReader, rc)
+  if (rc /= 0) then
+    if (mpi_rank == 0) write(*,*) 'ERROR: Failed to open: ', trim(binPath)
+    go to 999
   end if
-
-  ! ───────────────────────────────────────────────────────────────────────────
-  !  Phase 2: Full-physics data-driven integration
-  !
-  !  Activated when a binary diagnostic file path is supplied as the first
-  !  command-line argument.
-  !
-  !  Reads topology and per-timestep inputs from an ELM ELMDIAG1 binary,
-  !  runs the complete 16-phase physics sequence (matching driver.cpp) for
-  !  every recorded timestep, and compares the SurfaceRadiation outputs
-  !  against the Fortran reference.
-  ! ───────────────────────────────────────────────────────────────────────────
-  if (command_argument_count() >= 1) then
-    call get_command_argument(1, binPath)
-
-    if (mpi_rank == 0) then
-      write(*,*) ''
-      write(*,*) '=== Phase 2: Full-physics data-driven integration ==='
-      write(*,*) 'Reading: ', trim(binPath)
-    end if
-
-    ! ── Open reader and discover topology ────────────────────────────────
-    call ELMxxDiagCreate(trim(binPath)//c_null_char, diagReader, rc)
-    if (rc /= 0) then
-      if (mpi_rank == 0) write(*,*) 'ERROR: Failed to open: ', trim(binPath)
-      go to 999
-    end if
-
     numTs = ELMxxDiagNumTimesteps(diagReader)
     nC    = ELMxxDiagNumNatCols(diagReader)
     nP    = ELMxxDiagNumNatPatches(diagReader)
@@ -870,10 +688,6 @@ program elmxx_driver_f
     allocate(ibufF(max(nC, nP, nUL, 1)), bufF(max(nC, nP, nUL, 1)))
     allocate(buf2dF(max(nC, nP, 1) * max(NLEVTOT, NLEVSOI, 1)))
 
-    ! ── Allocate comparison buffers ───────────────────────────────────────
-    allocate(got_p1d(nP), exp_p1d(nP))
-    allocate(got_p2d(nP * NLYR), exp_p2d(nP * NLYR))
-    allocate(got_c1d(nC), exp_c1d(nC))
 
     ! ── Create ELMxx model and set patch→column mapping ───────────────────
     ELMxxCallA(ELMxxCreate(nC, nP, nUL, elm, status))
@@ -890,11 +704,9 @@ program elmxx_driver_f
     end if
 
     ! ── Timestep loop ──────────────────────────────────────────────────────
-    numPassTs = 0;  numFailTs = 0;  firstFailTs = -1
 
     do ts_i = 1, numTs
       ts_val = tsArr(ts_i)
-      tsOK   = .true.
 
       ! ── Atmospheric forcing (all persistent + shared kernels) ────────────
       call set_atmospheric_forcing(ts_val)
@@ -934,51 +746,8 @@ program elmxx_driver_f
       end if
 
       ! ── Compare SurfaceRadiation outputs against Fortran reference ────────
-      ELMxxCallA(ELMxxGetFsa(elm, got_p1d, nP, status))
-      rc = ELMxxDiagGetPatch1D(diagReader, ts_val, 'surfrad'//c_null_char, &
-           'fsa'//c_null_char, 1_c_int, exp_p1d, nP)
-      if (rc == 0) call cmp1d('fsa', got_p1d, exp_p1d, int(nP), RTOL, SPVAL, ts_val, mpi_rank, tsOK)
-
-      ELMxxCallA(ELMxxGetFsr(elm, got_p1d, nP, status))
-      rc = ELMxxDiagGetPatch1D(diagReader, ts_val, 'surfrad'//c_null_char, &
-           'fsr'//c_null_char, 1_c_int, exp_p1d, nP)
-      if (rc == 0) call cmp1d('fsr', got_p1d, exp_p1d, int(nP), RTOL, SPVAL, ts_val, mpi_rank, tsOK)
-
-      ELMxxCallA(ELMxxGetSabg(elm, got_p1d, nP, status))
-      rc = ELMxxDiagGetPatch1D(diagReader, ts_val, 'surfrad'//c_null_char, &
-           'sabg'//c_null_char, 1_c_int, exp_p1d, nP)
-      if (rc == 0) call cmp1d('sabg', got_p1d, exp_p1d, int(nP), RTOL, SPVAL, ts_val, mpi_rank, tsOK)
-
-      ! ── Tally timestep pass/fail ──────────────────────────────────────────
-      if (tsOK) then
-        numPassTs = numPassTs + 1
-      else
-        numFailTs = numFailTs + 1
-        if (firstFailTs < 0) firstFailTs = ts_val
-      end if
-
-      if (mpi_rank == 0 .and. &
-          (ts_i == 1 .or. ts_i == numTs)) &
         write(*,'(A,I0,A)') '  Timestep ', ts_val, ' complete'
     end do  ! ts_i
-
-    ! ── Phase 2 summary ───────────────────────────────────────────────────
-    if (mpi_rank == 0) then
-      write(*,*)
-      write(*,'(A)') '  ════════════════════════════════════════════'
-      write(*,'(A)') '  Full-physics integration (Phase 2)'
-      write(*,'(A,I0)') '  Timesteps tested : ', numPassTs + numFailTs
-      write(*,'(A,I0,A,I0)') '  PASS: ', numPassTs, '  FAIL: ', numFailTs
-      write(*,'(A,ES9.2)') '  Tolerance (rtol) : ', RTOL
-      if (numFailTs > 0) &
-        write(*,'(A,I0)') '  First failure at timestep: ', firstFailTs
-      write(*,'(A)') '  ════════════════════════════════════════════'
-      if (numFailTs == 0) then
-        write(*,*) '** PASS: All timesteps match Fortran reference **'
-      else
-        write(*,'(A,I0,A)') '** FAIL: ', numFailTs, ' timestep(s) differ **'
-      end if
-    end if
 
     ! ── Cleanup Phase 2 ──────────────────────────────────────────────────
     ELMxxCallA(ELMxxDestroy(elm, status))
@@ -987,7 +756,6 @@ program elmxx_driver_f
     deallocate(tsArr, patchCol, colTopo, patchTopoArr, colGCArr)
     deallocate(ibufC, bufC, buf2dC, ibufP, bufP, buf2dP)
     deallocate(ibufF, bufF, buf2dF)
-    deallocate(got_p1d, exp_p1d, got_p2d, exp_p2d, got_c1d, exp_c1d)
     if (allocated(lunGCArr))      deallocate(lunGCArr)
     if (allocated(urbColBySurf))  deallocate(urbColBySurf)
     if (allocated(bufUL))         deallocate(bufUL, buf2dUL)
@@ -1002,8 +770,6 @@ program elmxx_driver_f
       lt_qflx_snomelt, lt_qflx_snow_melt, lt_eflx_snomelt, &
       lt_eflx_sh_tot, lt_eflx_sh_grnd, lt_eflx_soil_grnd, lt_eflx_gnet, &
       lt_t_lake, lt_lake_icefrac, lt_t_soisno, lt_h2osoi_liq, lt_h2osoi_ice, lt_frac_iceold)
-  end if  ! command_argument_count() >= 1
-
 999 continue
 
   ! ── Finalize ──────────────────────────────────────────────────────────────
@@ -2489,33 +2255,6 @@ contains
     ELMxxCallA(ELMxxSetLH_EflxSoilGrnd(elm, lt_eflx_soil_grnd, lakeNP, status))
     ELMxxCallA(ELMxxSetLH_EflxGnet(elm, lt_eflx_gnet, lakeNP, status))
   end subroutine set_lake_hydro_inputs
-
-  ! ── Element-wise relative-error comparison ────────────────────────────────
-  !
-  ! Compares two flat arrays element by element (handles 1D and flattened 2D).
-  ! Elements with |exp| >= spval are treated as missing and skipped.
-  ! On mismatch: sets tsOK=.false. and prints details on rank 0.
-
-  subroutine cmp1d(varname, got, exp, n, rtol, spval, ts, rank, tsOK)
-    character(len=*), intent(in)    :: varname
-    real(c_double),   intent(in)    :: got(*), exp(*)
-    integer,          intent(in)    :: n, ts, rank
-    real(c_double),   intent(in)    :: rtol, spval
-    logical,          intent(inout) :: tsOK
-    integer      :: i
-    real(c_double) :: rdiff
-    do i = 1, n
-      if (abs(exp(i)) >= spval) cycle
-      rdiff = abs(got(i) - exp(i)) / max(abs(exp(i)), 1.0d-30)
-      if (rdiff > rtol) then
-        tsOK = .false.
-        if (rank == 0) &
-          write(*,'(2X,A,A,A,I0,A,ES15.8,A,ES15.8,A,ES10.3)') &
-            'FAIL ', trim(varname), '[', i-1, ']: got=', got(i), &
-            ' exp=', exp(i), ' rdiff=', rdiff
-      end if
-    end do
-  end subroutine cmp1d
 
   ! ── ELMxx error handler (used by ELMxxCallA macro) ────────────────────────
   subroutine ELMxxError(mpi_rank, line, status)
