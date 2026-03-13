@@ -628,6 +628,54 @@ static void setAtmosphericForcing(Ctx &c, int ts) {
       setPL2D("forc_solai", NUMRAD, ELMxxSetUrbanForcSolai);
     }
   }
+
+  // -- Lake atmospheric forcing --
+  if (c.lakeNC > 0) {
+    auto lf  = c.reader->get_inputs("lakeflux",  ts);
+    auto lt  = c.reader->get_inputs("laketemp",  ts);
+    auto lh  = c.reader->get_inputs("lakehydro", ts);
+    auto &lio = *c.lakeIO;
+
+    // LakeFluxes: topo atmospheric forcing
+    lio.setT1D(lf, "forc_t",     ELMxxSetLF_ForcT);
+    lio.setT1D(lf, "forc_th",    ELMxxSetLF_ForcTh);
+    lio.setT1D(lf, "forc_q",     ELMxxSetLF_ForcQ);
+    lio.setT1D(lf, "forc_pbot",  ELMxxSetLF_ForcPbot);
+    lio.setT1D(lf, "forc_rho",   ELMxxSetLF_ForcRho);
+    lio.setT1D(lf, "forc_u",     ELMxxSetLF_ForcU);
+    lio.setT1D(lf, "forc_v",     ELMxxSetLF_ForcV);
+    lio.setT1D(lf, "forc_lwrad", ELMxxSetLF_ForcLwrad);
+    lio.setT1D(lf, "forc_rain",  ELMxxSetLF_ForcRain);
+    lio.setT1D(lf, "forc_snow",  ELMxxSetLF_ForcSnow);
+
+    // LakeFluxes: gridcell
+    lio.setG1D(lf, "lat", ELMxxSetLF_Lat);
+
+    // LakeFluxes: patch-level radiation + forcing heights
+    lio.setP1D(lf, "sabg",             ELMxxSetLF_Sabg);
+    lio.setP1D(lf, "forc_hgt_u_patch", ELMxxSetLF_ForcHgtUPatch);
+    lio.setP1D(lf, "forc_hgt_t_patch", ELMxxSetLF_ForcHgtTPatch);
+    lio.setP1D(lf, "forc_hgt_q_patch", ELMxxSetLF_ForcHgtQPatch);
+    lio.setP1D(lf, "fsds_nir_d",       ELMxxSetLF_FsdsNirD);
+    lio.setP1D(lf, "fsds_nir_i",       ELMxxSetLF_FsdsNirI);
+    lio.setP1D(lf, "fsr_nir_d",        ELMxxSetLF_FsrNirD);
+    lio.setP1D(lf, "fsr_nir_i",        ELMxxSetLF_FsrNirI);
+    lio.setP2D(lf, "sabg_lyr", NLYR,   ELMxxSetLF_SabgLyr);
+
+    // LakeTemperature: patch-level radiation
+    lio.setP1D(lt, "sabg",       ELMxxSetLT_Sabg);
+    lio.setP1D(lt, "fsds_nir_d", ELMxxSetLT_FsdsNirD);
+    lio.setP1D(lt, "fsds_nir_i", ELMxxSetLT_FsdsNirI);
+    lio.setP1D(lt, "fsr_nir_d",  ELMxxSetLT_FsrNirD);
+    lio.setP1D(lt, "fsr_nir_i",  ELMxxSetLT_FsrNirI);
+    lio.setP2D(lt, "sabg_lyr", NLYR, ELMxxSetLT_SabgLyr);
+
+    // LakeHydrology: topo forcing + gridcell flood
+    lio.setT1D(lh, "forc_rain",   ELMxxSetLH_ForcRain);
+    lio.setT1D(lh, "forc_snow",   ELMxxSetLH_ForcSnow);
+    lio.setT1D(lh, "forc_t",      ELMxxSetLH_ForcT);
+    lio.setG1D(lh, "qflx_floodg", ELMxxSetLH_QflxFloodg);
+  }
 }
 
 // =================================================================
@@ -665,6 +713,7 @@ static void setupLakeInitialState(Ctx &c) {
   auto ts0  = c.reader->timesteps()[0];
   auto lf   = c.reader->get_inputs("lakeflux",  ts0);
   auto lt   = c.reader->get_inputs("laketemp",  ts0);
+  auto lh   = c.reader->get_inputs("lakehydro", ts0);
   auto &io  = *c.lakeIO;
 
   // Prognostic column 1D state
@@ -682,112 +731,62 @@ static void setupLakeInitialState(Ctx &c) {
   io.setC1D(lt, "snow_depth",   ELMxxSetLT_SnowDepthIn);
   io.setC2D(lt, "lake_icefrac", NLEVLAK, ELMxxSetLT_LakeIcefracIn);
   // frac_iceold is left zero; LakeTemperature computes it on the first timestep.
+
+  // Static column geometry (LakeFluxes)
+  io.setC1D(lf, "lakedepth", ELMxxSetLF_Lakedepth);
+  io.setC1D(lf, "lakefetch", ELMxxSetLF_Lakefetch);
+  io.setC2D(lf, "dz",        NLEVTOT, ELMxxSetLF_Dz);
+  io.setC2D(lf, "dz_lake",   NLEVLAK, ELMxxSetLF_DzLake);
+
+  // Static column geometry + soil properties (LakeTemperature)
+  io.setC1D(lt, "lakedepth", ELMxxSetLT_Lakedepth);
+  io.setC1D(lt, "etal",      ELMxxSetLT_Etal);
+  io.setC2D(lt, "dz_lake",   NLEVLAK, ELMxxSetLT_DzLake);
+  io.setC2D(lt, "z_lake",    NLEVLAK, ELMxxSetLT_ZLake);
+  io.setC2D(lt, "dz",        NLEVTOT, ELMxxSetLT_Dz);
+  io.setC2D(lt, "z",         NLEVTOT, ELMxxSetLT_Z);
+  io.setC2D(lt, "zi",        NLEVTOT, ELMxxSetLT_Zi);
+  io.setC2D(lt, "watsat",    NLEVGRND, ELMxxSetLT_Watsat);
+  io.setC2D(lt, "tksatu",    NLEVGRND, ELMxxSetLT_Tksatu);
+  io.setC2D(lt, "tkmg",      NLEVGRND, ELMxxSetLT_Tkmg);
+  io.setC2D(lt, "tkdry",     NLEVGRND, ELMxxSetLT_Tkdry);
+  io.setC2D(lt, "csol",      NLEVGRND, ELMxxSetLT_Csol);
+
+  // Static column geometry (LakeHydrology)
+  io.setC2D(lh, "dz",      NLEVTOT,     ELMxxSetLH_Dz);
+  io.setC2D(lh, "z",       NLEVTOT,     ELMxxSetLH_Z);
+  io.setC2D(lh, "zi",      NLEVTOT + 1, ELMxxSetLH_Zi);
+  io.setC2D(lh, "watsat",  NLEVGRND,    ELMxxSetLH_Watsat);
+  io.setC2D(lh, "dz_lake", NLEVLAK,     ELMxxSetLH_DzLake);
 }
 
-/// Set LakeFluxes inputs for a given timestep (atmospheric forcing +
-/// static geometry only — prognostic state lives in lakeState).
+/// Set LakeFluxes replay-mode overrides for a given timestep.
+/// Static geometry is set once in setupLakeInitialState; atmospheric
+/// forcing is set by setAtmosphericForcing.
 static void setLakeFluxInputs(Ctx &c, int ts) {
   auto lf = c.reader->get_inputs("lakeflux", ts);
   auto &io = *c.lakeIO;
 
-  // Column 1D geometry / params (not prognostic state)
-  io.setC1D(lf, "lakedepth", ELMxxSetLF_Lakedepth);
-  io.setC1D(lf, "lakefetch", ELMxxSetLF_Lakefetch);
+  // Replay-mode overrides (computed outside lake kernels in full ELM)
   io.setC1D(lf, "savedtke1", ELMxxSetLF_Savedtke1);
   io.setC1D(lf, "ust_lake",  ELMxxSetLF_UstLakeIn);
   io.setC1D(lf, "z0mg_col",  ELMxxSetLF_Z0mgColIn);
-
-  // Column 2D geometry
-  io.setC2D(lf, "dz",      NLEVTOT, ELMxxSetLF_Dz);
-  io.setC2D(lf, "dz_lake", NLEVLAK, ELMxxSetLF_DzLake);
-
-  // Patch 1D
-  io.setP1D(lf, "sabg",             ELMxxSetLF_Sabg);
-  io.setP1D(lf, "forc_hgt_u_patch", ELMxxSetLF_ForcHgtUPatch);
-  io.setP1D(lf, "forc_hgt_t_patch", ELMxxSetLF_ForcHgtTPatch);
-  io.setP1D(lf, "forc_hgt_q_patch", ELMxxSetLF_ForcHgtQPatch);
-  io.setP1D(lf, "fsds_nir_d",       ELMxxSetLF_FsdsNirD);
-  io.setP1D(lf, "fsds_nir_i",       ELMxxSetLF_FsdsNirI);
-  io.setP1D(lf, "fsr_nir_d",        ELMxxSetLF_FsrNirD);
-  io.setP1D(lf, "fsr_nir_i",        ELMxxSetLF_FsrNirI);
-
-  // Patch 2D (sabg_lyr)
-  io.setP2D(lf, "sabg_lyr", NLYR, ELMxxSetLF_SabgLyr);
-
-  // Topounit atmospheric forcing
-  io.setT1D(lf, "forc_t",     ELMxxSetLF_ForcT);
-  io.setT1D(lf, "forc_th",    ELMxxSetLF_ForcTh);
-  io.setT1D(lf, "forc_q",     ELMxxSetLF_ForcQ);
-  io.setT1D(lf, "forc_pbot",  ELMxxSetLF_ForcPbot);
-  io.setT1D(lf, "forc_rho",   ELMxxSetLF_ForcRho);
-  io.setT1D(lf, "forc_u",     ELMxxSetLF_ForcU);
-  io.setT1D(lf, "forc_v",     ELMxxSetLF_ForcV);
-  io.setT1D(lf, "forc_lwrad", ELMxxSetLF_ForcLwrad);
-  io.setT1D(lf, "forc_rain",  ELMxxSetLF_ForcRain);
-  io.setT1D(lf, "forc_snow",  ELMxxSetLF_ForcSnow);
-
-  // Gridcell
-  io.setG1D(lf, "lat", ELMxxSetLF_Lat);
 }
 
 /// Capture LakeFluxes outputs — REMOVED: Views are aliased into lakeState;
 /// inter-kernel flow propagates automatically without host capture.
 
-/// Set LakeTemperature inputs for a given timestep: static geometry +
-/// soil properties + radiation forcing only.  Prognostic state and
-/// inter-kernel flows come from lakeState.
-static void setLakeTempInputs(Ctx &c, int ts) {
-  auto lt = c.reader->get_inputs("laketemp", ts);
-  auto &io = *c.lakeIO;
-
-  // Column 1D params (not prognostic state or inter-kernel flows)
-  io.setC1D(lt, "lakedepth", ELMxxSetLT_Lakedepth);
-  io.setC1D(lt, "etal",      ELMxxSetLT_Etal);
-
-  // Column 2D geometry
-  io.setC2D(lt, "dz_lake", NLEVLAK, ELMxxSetLT_DzLake);
-  io.setC2D(lt, "z_lake",  NLEVLAK, ELMxxSetLT_ZLake);
-  io.setC2D(lt, "dz",      NLEVTOT, ELMxxSetLT_Dz);
-  io.setC2D(lt, "z",       NLEVTOT, ELMxxSetLT_Z);
-  io.setC2D(lt, "zi",      NLEVTOT, ELMxxSetLT_Zi);
-
-  // Soil properties
-  io.setC2D(lt, "watsat", NLEVGRND, ELMxxSetLT_Watsat);
-  io.setC2D(lt, "tksatu", NLEVGRND, ELMxxSetLT_Tksatu);
-  io.setC2D(lt, "tkmg",   NLEVGRND, ELMxxSetLT_Tkmg);
-  io.setC2D(lt, "tkdry",  NLEVGRND, ELMxxSetLT_Tkdry);
-  io.setC2D(lt, "csol",   NLEVGRND, ELMxxSetLT_Csol);
-
-  // Patch 1D solar radiation forcing
-  io.setP1D(lt, "sabg",       ELMxxSetLT_Sabg);
-  io.setP1D(lt, "fsds_nir_d", ELMxxSetLT_FsdsNirD);
-  io.setP1D(lt, "fsds_nir_i", ELMxxSetLT_FsdsNirI);
-  io.setP1D(lt, "fsr_nir_d",  ELMxxSetLT_FsrNirD);
-  io.setP1D(lt, "fsr_nir_i",  ELMxxSetLT_FsrNirI);
-
-  // Patch 2D
-  io.setP2D(lt, "sabg_lyr", NLYR, ELMxxSetLT_SabgLyr);
-}
-
 /// Capture LakeTemperature outputs — REMOVED: Views are aliased into lakeState;
 /// inter-kernel flow propagates automatically without host capture.
 
-/// Set LakeHydrology inputs for a given timestep: atmospheric forcing +
-/// static geometry + water-balance diagnostics only.  All prognostic
-/// state and inter-kernel flows come from lakeState.
+/// Set LakeHydrology replay-mode overrides for a given timestep.
+/// Static geometry is set once in setupLakeInitialState; atmospheric
+/// forcing is set by setAtmosphericForcing.
 static void setLakeHydroInputs(Ctx &c, int ts) {
   auto lh = c.reader->get_inputs("lakehydro", ts);
   auto &io = *c.lakeIO;
 
-  // Topounit atmospheric forcing
-  io.setT1D(lh, "forc_rain", ELMxxSetLH_ForcRain);
-  io.setT1D(lh, "forc_snow", ELMxxSetLH_ForcSnow);
-  io.setT1D(lh, "forc_t",    ELMxxSetLH_ForcT);
-
-  // Gridcell
-  io.setG1D(lh, "qflx_floodg", ELMxxSetLH_QflxFloodg);
-
-  // Column 1D int (do_capsnow is derived per-timestep, not persistent)
+  // Column 1D int (derived per-timestep, not persistent)
   io.setC1DI(lh, "do_capsnow", ELMxxSetLH_DoCapsnow);
 
   // Column 1D water-balance diagnostics (reset each timestep)
@@ -795,13 +794,8 @@ static void setLakeHydroInputs(Ctx &c, int ts) {
   io.setC1D(lh, "h2osoi_liq_depth_intg",   ELMxxSetLH_H2osoiLiqDepthIntg);
   io.setC1D(lh, "h2osoi_ice_depth_intg",   ELMxxSetLH_H2osoiIceDepthIntg);
 
-  // Column 2D geometry / static properties
-  io.setC2D(lh, "dz",      NLEVTOT,       ELMxxSetLH_Dz);
-  io.setC2D(lh, "z",       NLEVTOT,       ELMxxSetLH_Z);
-  io.setC2D(lh, "zi",      NLEVTOT + 1,   ELMxxSetLH_Zi);
-  io.setC2D(lh, "snw_rds", NLEVSNO,       ELMxxSetLH_SnwRds);
-  io.setC2D(lh, "watsat",  NLEVGRND,      ELMxxSetLH_Watsat);
-  io.setC2D(lh, "dz_lake", NLEVLAK,       ELMxxSetLH_DzLake);
+  // Replay-mode overrides (computed outside lake kernels in full ELM)
+  io.setC2D(lh, "snw_rds", NLEVSNO, ELMxxSetLH_SnwRds);
 
   // imelt: 2D int via double binary → int conversion
   {
@@ -1096,7 +1090,6 @@ int main(int argc, char **argv) {
       setLakeFluxInputs(c, ts);
       ELMxxCall(ELMxxComputeLakeFluxes(c.elm, &c.ierr), &c.ierr);
 
-      setLakeTempInputs(c, ts);
       ELMxxCall(ELMxxComputeLakeTemperature(c.elm, &c.ierr), &c.ierr);
     }
 

@@ -713,7 +713,6 @@ program elmxx_driver_f
         call set_lake_flux_inputs(ts_val)
         ELMxxCallA(ELMxxComputeLakeFluxes(elm, status))
 
-        call set_lake_temp_inputs(ts_val)
         ELMxxCallA(ELMxxComputeLakeTemperature(elm, status))
       end if
 
@@ -1774,6 +1773,136 @@ contains
           'forc_solai'//c_null_char, 0_c_int, buf2dUL, nUL, NUMRAD) == 0) &
         ELMxxCallA(ELMxxSetUrbanForcSolai(elm, buf2dUL, sz2, status))
     end if  ! nUL > 0
+
+    ! -- Lake atmospheric forcing --
+    if (lakeNC > 0) then
+      ! LakeFluxes: topo atmospheric forcing
+      if (ELMxxDiagGetLakeTopo1D(diagReader, ts, 'lakeflux'//c_null_char, &
+          'forc_t'//c_null_char, 0_c_int, bufLT, lakeNT) == 0) &
+        ELMxxCallA(ELMxxSetLF_ForcT(elm, bufLT, lakeNT, status))
+
+      if (ELMxxDiagGetLakeTopo1D(diagReader, ts, 'lakeflux'//c_null_char, &
+          'forc_th'//c_null_char, 0_c_int, bufLT, lakeNT) == 0) &
+        ELMxxCallA(ELMxxSetLF_ForcTh(elm, bufLT, lakeNT, status))
+
+      if (ELMxxDiagGetLakeTopo1D(diagReader, ts, 'lakeflux'//c_null_char, &
+          'forc_q'//c_null_char, 0_c_int, bufLT, lakeNT) == 0) &
+        ELMxxCallA(ELMxxSetLF_ForcQ(elm, bufLT, lakeNT, status))
+
+      if (ELMxxDiagGetLakeTopo1D(diagReader, ts, 'lakeflux'//c_null_char, &
+          'forc_pbot'//c_null_char, 0_c_int, bufLT, lakeNT) == 0) &
+        ELMxxCallA(ELMxxSetLF_ForcPbot(elm, bufLT, lakeNT, status))
+
+      if (ELMxxDiagGetLakeTopo1D(diagReader, ts, 'lakeflux'//c_null_char, &
+          'forc_rho'//c_null_char, 0_c_int, bufLT, lakeNT) == 0) &
+        ELMxxCallA(ELMxxSetLF_ForcRho(elm, bufLT, lakeNT, status))
+
+      if (ELMxxDiagGetLakeTopo1D(diagReader, ts, 'lakeflux'//c_null_char, &
+          'forc_u'//c_null_char, 0_c_int, bufLT, lakeNT) == 0) &
+        ELMxxCallA(ELMxxSetLF_ForcU(elm, bufLT, lakeNT, status))
+
+      if (ELMxxDiagGetLakeTopo1D(diagReader, ts, 'lakeflux'//c_null_char, &
+          'forc_v'//c_null_char, 0_c_int, bufLT, lakeNT) == 0) &
+        ELMxxCallA(ELMxxSetLF_ForcV(elm, bufLT, lakeNT, status))
+
+      if (ELMxxDiagGetLakeTopo1D(diagReader, ts, 'lakeflux'//c_null_char, &
+          'forc_lwrad'//c_null_char, 0_c_int, bufLT, lakeNT) == 0) &
+        ELMxxCallA(ELMxxSetLF_ForcLwrad(elm, bufLT, lakeNT, status))
+
+      if (ELMxxDiagGetLakeTopo1D(diagReader, ts, 'lakeflux'//c_null_char, &
+          'forc_rain'//c_null_char, 0_c_int, bufLT, lakeNT) == 0) &
+        ELMxxCallA(ELMxxSetLF_ForcRain(elm, bufLT, lakeNT, status))
+
+      if (ELMxxDiagGetLakeTopo1D(diagReader, ts, 'lakeflux'//c_null_char, &
+          'forc_snow'//c_null_char, 0_c_int, bufLT, lakeNT) == 0) &
+        ELMxxCallA(ELMxxSetLF_ForcSnow(elm, bufLT, lakeNT, status))
+
+      ! LakeFluxes: gridcell
+      if (ELMxxDiagGetLakeGC1D(diagReader, ts, 'lakeflux'//c_null_char, &
+          'lat'//c_null_char, 0_c_int, bufLG, lakeNG) == 0) &
+        ELMxxCallA(ELMxxSetLF_Lat(elm, bufLG, lakeNG, status))
+
+      ! LakeFluxes: patch-level radiation + forcing heights
+      if (ELMxxDiagGetLakePatch1D(diagReader, ts, 'lakeflux'//c_null_char, &
+          'sabg'//c_null_char, 0_c_int, bufLP, lakeNP) == 0) &
+        ELMxxCallA(ELMxxSetLF_Sabg(elm, bufLP, lakeNP, status))
+
+      if (ELMxxDiagGetLakePatch1D(diagReader, ts, 'lakeflux'//c_null_char, &
+          'forc_hgt_u_patch'//c_null_char, 0_c_int, bufLP, lakeNP) == 0) &
+        ELMxxCallA(ELMxxSetLF_ForcHgtUPatch(elm, bufLP, lakeNP, status))
+
+      if (ELMxxDiagGetLakePatch1D(diagReader, ts, 'lakeflux'//c_null_char, &
+          'forc_hgt_t_patch'//c_null_char, 0_c_int, bufLP, lakeNP) == 0) &
+        ELMxxCallA(ELMxxSetLF_ForcHgtTPatch(elm, bufLP, lakeNP, status))
+
+      if (ELMxxDiagGetLakePatch1D(diagReader, ts, 'lakeflux'//c_null_char, &
+          'forc_hgt_q_patch'//c_null_char, 0_c_int, bufLP, lakeNP) == 0) &
+        ELMxxCallA(ELMxxSetLF_ForcHgtQPatch(elm, bufLP, lakeNP, status))
+
+      if (ELMxxDiagGetLakePatch1D(diagReader, ts, 'lakeflux'//c_null_char, &
+          'fsds_nir_d'//c_null_char, 0_c_int, bufLP, lakeNP) == 0) &
+        ELMxxCallA(ELMxxSetLF_FsdsNirD(elm, bufLP, lakeNP, status))
+
+      if (ELMxxDiagGetLakePatch1D(diagReader, ts, 'lakeflux'//c_null_char, &
+          'fsds_nir_i'//c_null_char, 0_c_int, bufLP, lakeNP) == 0) &
+        ELMxxCallA(ELMxxSetLF_FsdsNirI(elm, bufLP, lakeNP, status))
+
+      if (ELMxxDiagGetLakePatch1D(diagReader, ts, 'lakeflux'//c_null_char, &
+          'fsr_nir_d'//c_null_char, 0_c_int, bufLP, lakeNP) == 0) &
+        ELMxxCallA(ELMxxSetLF_FsrNirD(elm, bufLP, lakeNP, status))
+
+      if (ELMxxDiagGetLakePatch1D(diagReader, ts, 'lakeflux'//c_null_char, &
+          'fsr_nir_i'//c_null_char, 0_c_int, bufLP, lakeNP) == 0) &
+        ELMxxCallA(ELMxxSetLF_FsrNirI(elm, bufLP, lakeNP, status))
+
+      sz2 = [lakeNP, NLYR]
+      if (ELMxxDiagGetLakePatch2D(diagReader, ts, 'lakeflux'//c_null_char, &
+          'sabg_lyr'//c_null_char, 0_c_int, buf2dLP, lakeNP, NLYR) == 0) &
+        ELMxxCallA(ELMxxSetLF_SabgLyr(elm, buf2dLP, sz2, status))
+
+      ! LakeTemperature: patch-level radiation
+      if (ELMxxDiagGetLakePatch1D(diagReader, ts, 'laketemp'//c_null_char, &
+          'sabg'//c_null_char, 0_c_int, bufLP, lakeNP) == 0) &
+        ELMxxCallA(ELMxxSetLT_Sabg(elm, bufLP, lakeNP, status))
+
+      if (ELMxxDiagGetLakePatch1D(diagReader, ts, 'laketemp'//c_null_char, &
+          'fsds_nir_d'//c_null_char, 0_c_int, bufLP, lakeNP) == 0) &
+        ELMxxCallA(ELMxxSetLT_FsdsNirD(elm, bufLP, lakeNP, status))
+
+      if (ELMxxDiagGetLakePatch1D(diagReader, ts, 'laketemp'//c_null_char, &
+          'fsds_nir_i'//c_null_char, 0_c_int, bufLP, lakeNP) == 0) &
+        ELMxxCallA(ELMxxSetLT_FsdsNirI(elm, bufLP, lakeNP, status))
+
+      if (ELMxxDiagGetLakePatch1D(diagReader, ts, 'laketemp'//c_null_char, &
+          'fsr_nir_d'//c_null_char, 0_c_int, bufLP, lakeNP) == 0) &
+        ELMxxCallA(ELMxxSetLT_FsrNirD(elm, bufLP, lakeNP, status))
+
+      if (ELMxxDiagGetLakePatch1D(diagReader, ts, 'laketemp'//c_null_char, &
+          'fsr_nir_i'//c_null_char, 0_c_int, bufLP, lakeNP) == 0) &
+        ELMxxCallA(ELMxxSetLT_FsrNirI(elm, bufLP, lakeNP, status))
+
+      sz2 = [lakeNP, NLYR]
+      if (ELMxxDiagGetLakePatch2D(diagReader, ts, 'laketemp'//c_null_char, &
+          'sabg_lyr'//c_null_char, 0_c_int, buf2dLP, lakeNP, NLYR) == 0) &
+        ELMxxCallA(ELMxxSetLT_SabgLyr(elm, buf2dLP, sz2, status))
+
+      ! LakeHydrology: topo forcing + gridcell flood
+      if (ELMxxDiagGetLakeTopo1D(diagReader, ts, 'lakehydro'//c_null_char, &
+          'forc_rain'//c_null_char, 0_c_int, bufLT, lakeNT) == 0) &
+        ELMxxCallA(ELMxxSetLH_ForcRain(elm, bufLT, lakeNT, status))
+
+      if (ELMxxDiagGetLakeTopo1D(diagReader, ts, 'lakehydro'//c_null_char, &
+          'forc_snow'//c_null_char, 0_c_int, bufLT, lakeNT) == 0) &
+        ELMxxCallA(ELMxxSetLH_ForcSnow(elm, bufLT, lakeNT, status))
+
+      if (ELMxxDiagGetLakeTopo1D(diagReader, ts, 'lakehydro'//c_null_char, &
+          'forc_t'//c_null_char, 0_c_int, bufLT, lakeNT) == 0) &
+        ELMxxCallA(ELMxxSetLH_ForcT(elm, bufLT, lakeNT, status))
+
+      if (ELMxxDiagGetLakeGC1D(diagReader, ts, 'lakehydro'//c_null_char, &
+          'qflx_floodg'//c_null_char, 0_c_int, bufLG, lakeNG) == 0) &
+        ELMxxCallA(ELMxxSetLH_QflxFloodg(elm, bufLG, lakeNG, status))
+    end if  ! lakeNC > 0
   end subroutine set_atmospheric_forcing
 
   ! ==========================================================================
@@ -1831,26 +1960,116 @@ contains
         'lake_icefrac'//c_null_char, 0_c_int, buf2dLC, lakeNC, NLEVLAK) == 0) &
       ELMxxCallA(ELMxxSetLT_LakeIcefracIn(elm, buf2dLC, sz2, status))
     ! frac_iceold is left zero; LakeTemperature computes it on the first timestep.
+
+    ! Static column geometry (LakeFluxes)
+    if (ELMxxDiagGetLakeCol1D(diagReader, ts0, 'lakeflux'//c_null_char, &
+        'lakedepth'//c_null_char, 0_c_int, bufLC, lakeNC) == 0) &
+      ELMxxCallA(ELMxxSetLF_Lakedepth(elm, bufLC, lakeNC, status))
+
+    if (ELMxxDiagGetLakeCol1D(diagReader, ts0, 'lakeflux'//c_null_char, &
+        'lakefetch'//c_null_char, 0_c_int, bufLC, lakeNC) == 0) &
+      ELMxxCallA(ELMxxSetLF_Lakefetch(elm, bufLC, lakeNC, status))
+
+    sz2 = [lakeNC, NLEVTOT]
+    if (ELMxxDiagGetLakeCol2D(diagReader, ts0, 'lakeflux'//c_null_char, &
+        'dz'//c_null_char, 0_c_int, buf2dLC, lakeNC, NLEVTOT) == 0) &
+      ELMxxCallA(ELMxxSetLF_Dz(elm, buf2dLC, sz2, status))
+
+    sz2 = [lakeNC, NLEVLAK]
+    if (ELMxxDiagGetLakeCol2D(diagReader, ts0, 'lakeflux'//c_null_char, &
+        'dz_lake'//c_null_char, 0_c_int, buf2dLC, lakeNC, NLEVLAK) == 0) &
+      ELMxxCallA(ELMxxSetLF_DzLake(elm, buf2dLC, sz2, status))
+
+    ! Static column geometry + soil properties (LakeTemperature)
+    if (ELMxxDiagGetLakeCol1D(diagReader, ts0, 'laketemp'//c_null_char, &
+        'lakedepth'//c_null_char, 0_c_int, bufLC, lakeNC) == 0) &
+      ELMxxCallA(ELMxxSetLT_Lakedepth(elm, bufLC, lakeNC, status))
+
+    if (ELMxxDiagGetLakeCol1D(diagReader, ts0, 'laketemp'//c_null_char, &
+        'etal'//c_null_char, 0_c_int, bufLC, lakeNC) == 0) &
+      ELMxxCallA(ELMxxSetLT_Etal(elm, bufLC, lakeNC, status))
+
+    sz2 = [lakeNC, NLEVLAK]
+    if (ELMxxDiagGetLakeCol2D(diagReader, ts0, 'laketemp'//c_null_char, &
+        'dz_lake'//c_null_char, 0_c_int, buf2dLC, lakeNC, NLEVLAK) == 0) &
+      ELMxxCallA(ELMxxSetLT_DzLake(elm, buf2dLC, sz2, status))
+
+    if (ELMxxDiagGetLakeCol2D(diagReader, ts0, 'laketemp'//c_null_char, &
+        'z_lake'//c_null_char, 0_c_int, buf2dLC, lakeNC, NLEVLAK) == 0) &
+      ELMxxCallA(ELMxxSetLT_ZLake(elm, buf2dLC, sz2, status))
+
+    sz2 = [lakeNC, NLEVTOT]
+    if (ELMxxDiagGetLakeCol2D(diagReader, ts0, 'laketemp'//c_null_char, &
+        'dz'//c_null_char, 0_c_int, buf2dLC, lakeNC, NLEVTOT) == 0) &
+      ELMxxCallA(ELMxxSetLT_Dz(elm, buf2dLC, sz2, status))
+
+    if (ELMxxDiagGetLakeCol2D(diagReader, ts0, 'laketemp'//c_null_char, &
+        'z'//c_null_char, 0_c_int, buf2dLC, lakeNC, NLEVTOT) == 0) &
+      ELMxxCallA(ELMxxSetLT_Z(elm, buf2dLC, sz2, status))
+
+    if (ELMxxDiagGetLakeCol2D(diagReader, ts0, 'laketemp'//c_null_char, &
+        'zi'//c_null_char, 0_c_int, buf2dLC, lakeNC, NLEVTOT) == 0) &
+      ELMxxCallA(ELMxxSetLT_Zi(elm, buf2dLC, sz2, status))
+
+    sz2 = [lakeNC, NLEVGRND]
+    if (ELMxxDiagGetLakeCol2D(diagReader, ts0, 'laketemp'//c_null_char, &
+        'watsat'//c_null_char, 0_c_int, buf2dLC, lakeNC, NLEVGRND) == 0) &
+      ELMxxCallA(ELMxxSetLT_Watsat(elm, buf2dLC, sz2, status))
+
+    if (ELMxxDiagGetLakeCol2D(diagReader, ts0, 'laketemp'//c_null_char, &
+        'tksatu'//c_null_char, 0_c_int, buf2dLC, lakeNC, NLEVGRND) == 0) &
+      ELMxxCallA(ELMxxSetLT_Tksatu(elm, buf2dLC, sz2, status))
+
+    if (ELMxxDiagGetLakeCol2D(diagReader, ts0, 'laketemp'//c_null_char, &
+        'tkmg'//c_null_char, 0_c_int, buf2dLC, lakeNC, NLEVGRND) == 0) &
+      ELMxxCallA(ELMxxSetLT_Tkmg(elm, buf2dLC, sz2, status))
+
+    if (ELMxxDiagGetLakeCol2D(diagReader, ts0, 'laketemp'//c_null_char, &
+        'tkdry'//c_null_char, 0_c_int, buf2dLC, lakeNC, NLEVGRND) == 0) &
+      ELMxxCallA(ELMxxSetLT_Tkdry(elm, buf2dLC, sz2, status))
+
+    if (ELMxxDiagGetLakeCol2D(diagReader, ts0, 'laketemp'//c_null_char, &
+        'csol'//c_null_char, 0_c_int, buf2dLC, lakeNC, NLEVGRND) == 0) &
+      ELMxxCallA(ELMxxSetLT_Csol(elm, buf2dLC, sz2, status))
+
+    ! Static column geometry (LakeHydrology)
+    sz2 = [lakeNC, NLEVTOT]
+    if (ELMxxDiagGetLakeCol2D(diagReader, ts0, 'lakehydro'//c_null_char, &
+        'dz'//c_null_char, 0_c_int, buf2dLC, lakeNC, NLEVTOT) == 0) &
+      ELMxxCallA(ELMxxSetLH_Dz(elm, buf2dLC, sz2, status))
+
+    if (ELMxxDiagGetLakeCol2D(diagReader, ts0, 'lakehydro'//c_null_char, &
+        'z'//c_null_char, 0_c_int, buf2dLC, lakeNC, NLEVTOT) == 0) &
+      ELMxxCallA(ELMxxSetLH_Z(elm, buf2dLC, sz2, status))
+
+    if (ELMxxDiagGetLakeCol2D(diagReader, ts0, 'lakehydro'//c_null_char, &
+        'zi'//c_null_char, 0_c_int, buf2dLC, lakeNC, NLEVTOT + 1) == 0) then
+      sz2 = [lakeNC, NLEVTOT + 1]
+      ELMxxCallA(ELMxxSetLH_Zi(elm, buf2dLC, sz2, status))
+    end if
+
+    sz2 = [lakeNC, NLEVGRND]
+    if (ELMxxDiagGetLakeCol2D(diagReader, ts0, 'lakehydro'//c_null_char, &
+        'watsat'//c_null_char, 0_c_int, buf2dLC, lakeNC, NLEVGRND) == 0) &
+      ELMxxCallA(ELMxxSetLH_Watsat(elm, buf2dLC, sz2, status))
+
+    sz2 = [lakeNC, NLEVLAK]
+    if (ELMxxDiagGetLakeCol2D(diagReader, ts0, 'lakehydro'//c_null_char, &
+        'dz_lake'//c_null_char, 0_c_int, buf2dLC, lakeNC, NLEVLAK) == 0) &
+      ELMxxCallA(ELMxxSetLH_DzLake(elm, buf2dLC, sz2, status))
   end subroutine setup_lake_initial_state
 
   ! ==========================================================================
   !  set_lake_flux_inputs(ts)
   !
-  !  Per-timestep inputs for LakeFluxes: atmospheric forcing + static geometry
-  !  only.  Prognostic state lives in lakeState.  Mirrors setLakeFluxInputs().
+  !  Per-timestep replay-mode overrides for LakeFluxes.  Static geometry is
+  !  set once in setup_lake_initial_state; atmospheric forcing is set by
+  !  set_atmospheric_forcing.  Mirrors setLakeFluxInputs() in driver.cpp.
   ! ==========================================================================
   subroutine set_lake_flux_inputs(ts)
     integer(c_int), intent(in) :: ts
 
-    ! Column 1D double
-    if (ELMxxDiagGetLakeCol1D(diagReader, ts, 'lakeflux'//c_null_char, &
-        'lakedepth'//c_null_char, 0_c_int, bufLC, lakeNC) == 0) &
-      ELMxxCallA(ELMxxSetLF_Lakedepth(elm, bufLC, lakeNC, status))
-
-    if (ELMxxDiagGetLakeCol1D(diagReader, ts, 'lakeflux'//c_null_char, &
-        'lakefetch'//c_null_char, 0_c_int, bufLC, lakeNC) == 0) &
-      ELMxxCallA(ELMxxSetLF_Lakefetch(elm, bufLC, lakeNC, status))
-
+    ! Replay-mode overrides (computed outside lake kernels in full ELM)
     if (ELMxxDiagGetLakeCol1D(diagReader, ts, 'lakeflux'//c_null_char, &
         'savedtke1'//c_null_char, 0_c_int, bufLC, lakeNC) == 0) &
       ELMxxCallA(ELMxxSetLF_Savedtke1(elm, bufLC, lakeNC, status))
@@ -1862,227 +2081,21 @@ contains
     if (ELMxxDiagGetLakeCol1D(diagReader, ts, 'lakeflux'//c_null_char, &
         'z0mg_col'//c_null_char, 0_c_int, bufLC, lakeNC) == 0) &
       ELMxxCallA(ELMxxSetLF_Z0mgColIn(elm, bufLC, lakeNC, status))
-
-    ! Column 2D
-    sz2 = [lakeNC, NLEVTOT]
-    if (ELMxxDiagGetLakeCol2D(diagReader, ts, 'lakeflux'//c_null_char, &
-        'dz'//c_null_char, 0_c_int, buf2dLC, lakeNC, NLEVTOT) == 0) &
-      ELMxxCallA(ELMxxSetLF_Dz(elm, buf2dLC, sz2, status))
-
-    sz2 = [lakeNC, NLEVLAK]
-    if (ELMxxDiagGetLakeCol2D(diagReader, ts, 'lakeflux'//c_null_char, &
-        'dz_lake'//c_null_char, 0_c_int, buf2dLC, lakeNC, NLEVLAK) == 0) &
-      ELMxxCallA(ELMxxSetLF_DzLake(elm, buf2dLC, sz2, status))
-
-    ! Patch 1D
-    if (ELMxxDiagGetLakePatch1D(diagReader, ts, 'lakeflux'//c_null_char, &
-        'sabg'//c_null_char, 0_c_int, bufLP, lakeNP) == 0) &
-      ELMxxCallA(ELMxxSetLF_Sabg(elm, bufLP, lakeNP, status))
-
-    if (ELMxxDiagGetLakePatch1D(diagReader, ts, 'lakeflux'//c_null_char, &
-        'forc_hgt_u_patch'//c_null_char, 0_c_int, bufLP, lakeNP) == 0) &
-      ELMxxCallA(ELMxxSetLF_ForcHgtUPatch(elm, bufLP, lakeNP, status))
-
-    if (ELMxxDiagGetLakePatch1D(diagReader, ts, 'lakeflux'//c_null_char, &
-        'forc_hgt_t_patch'//c_null_char, 0_c_int, bufLP, lakeNP) == 0) &
-      ELMxxCallA(ELMxxSetLF_ForcHgtTPatch(elm, bufLP, lakeNP, status))
-
-    if (ELMxxDiagGetLakePatch1D(diagReader, ts, 'lakeflux'//c_null_char, &
-        'forc_hgt_q_patch'//c_null_char, 0_c_int, bufLP, lakeNP) == 0) &
-      ELMxxCallA(ELMxxSetLF_ForcHgtQPatch(elm, bufLP, lakeNP, status))
-
-    if (ELMxxDiagGetLakePatch1D(diagReader, ts, 'lakeflux'//c_null_char, &
-        'fsds_nir_d'//c_null_char, 0_c_int, bufLP, lakeNP) == 0) &
-      ELMxxCallA(ELMxxSetLF_FsdsNirD(elm, bufLP, lakeNP, status))
-
-    if (ELMxxDiagGetLakePatch1D(diagReader, ts, 'lakeflux'//c_null_char, &
-        'fsds_nir_i'//c_null_char, 0_c_int, bufLP, lakeNP) == 0) &
-      ELMxxCallA(ELMxxSetLF_FsdsNirI(elm, bufLP, lakeNP, status))
-
-    if (ELMxxDiagGetLakePatch1D(diagReader, ts, 'lakeflux'//c_null_char, &
-        'fsr_nir_d'//c_null_char, 0_c_int, bufLP, lakeNP) == 0) &
-      ELMxxCallA(ELMxxSetLF_FsrNirD(elm, bufLP, lakeNP, status))
-
-    if (ELMxxDiagGetLakePatch1D(diagReader, ts, 'lakeflux'//c_null_char, &
-        'fsr_nir_i'//c_null_char, 0_c_int, bufLP, lakeNP) == 0) &
-      ELMxxCallA(ELMxxSetLF_FsrNirI(elm, bufLP, lakeNP, status))
-
-    ! Patch 2D: sabg_lyr
-    sz2 = [lakeNP, NLYR]
-    if (ELMxxDiagGetLakePatch2D(diagReader, ts, 'lakeflux'//c_null_char, &
-        'sabg_lyr'//c_null_char, 0_c_int, buf2dLP, lakeNP, NLYR) == 0) &
-      ELMxxCallA(ELMxxSetLF_SabgLyr(elm, buf2dLP, sz2, status))
-
-    ! Topounit forcing
-    if (ELMxxDiagGetLakeTopo1D(diagReader, ts, 'lakeflux'//c_null_char, &
-        'forc_t'//c_null_char, 0_c_int, bufLT, lakeNT) == 0) &
-      ELMxxCallA(ELMxxSetLF_ForcT(elm, bufLT, lakeNT, status))
-
-    if (ELMxxDiagGetLakeTopo1D(diagReader, ts, 'lakeflux'//c_null_char, &
-        'forc_th'//c_null_char, 0_c_int, bufLT, lakeNT) == 0) &
-      ELMxxCallA(ELMxxSetLF_ForcTh(elm, bufLT, lakeNT, status))
-
-    if (ELMxxDiagGetLakeTopo1D(diagReader, ts, 'lakeflux'//c_null_char, &
-        'forc_q'//c_null_char, 0_c_int, bufLT, lakeNT) == 0) &
-      ELMxxCallA(ELMxxSetLF_ForcQ(elm, bufLT, lakeNT, status))
-
-    if (ELMxxDiagGetLakeTopo1D(diagReader, ts, 'lakeflux'//c_null_char, &
-        'forc_pbot'//c_null_char, 0_c_int, bufLT, lakeNT) == 0) &
-      ELMxxCallA(ELMxxSetLF_ForcPbot(elm, bufLT, lakeNT, status))
-
-    if (ELMxxDiagGetLakeTopo1D(diagReader, ts, 'lakeflux'//c_null_char, &
-        'forc_rho'//c_null_char, 0_c_int, bufLT, lakeNT) == 0) &
-      ELMxxCallA(ELMxxSetLF_ForcRho(elm, bufLT, lakeNT, status))
-
-    if (ELMxxDiagGetLakeTopo1D(diagReader, ts, 'lakeflux'//c_null_char, &
-        'forc_u'//c_null_char, 0_c_int, bufLT, lakeNT) == 0) &
-      ELMxxCallA(ELMxxSetLF_ForcU(elm, bufLT, lakeNT, status))
-
-    if (ELMxxDiagGetLakeTopo1D(diagReader, ts, 'lakeflux'//c_null_char, &
-        'forc_v'//c_null_char, 0_c_int, bufLT, lakeNT) == 0) &
-      ELMxxCallA(ELMxxSetLF_ForcV(elm, bufLT, lakeNT, status))
-
-    if (ELMxxDiagGetLakeTopo1D(diagReader, ts, 'lakeflux'//c_null_char, &
-        'forc_lwrad'//c_null_char, 0_c_int, bufLT, lakeNT) == 0) &
-      ELMxxCallA(ELMxxSetLF_ForcLwrad(elm, bufLT, lakeNT, status))
-
-    if (ELMxxDiagGetLakeTopo1D(diagReader, ts, 'lakeflux'//c_null_char, &
-        'forc_rain'//c_null_char, 0_c_int, bufLT, lakeNT) == 0) &
-      ELMxxCallA(ELMxxSetLF_ForcRain(elm, bufLT, lakeNT, status))
-
-    if (ELMxxDiagGetLakeTopo1D(diagReader, ts, 'lakeflux'//c_null_char, &
-        'forc_snow'//c_null_char, 0_c_int, bufLT, lakeNT) == 0) &
-      ELMxxCallA(ELMxxSetLF_ForcSnow(elm, bufLT, lakeNT, status))
-
-    ! Gridcell
-    if (ELMxxDiagGetLakeGC1D(diagReader, ts, 'lakeflux'//c_null_char, &
-        'lat'//c_null_char, 0_c_int, bufLG, lakeNG) == 0) &
-      ELMxxCallA(ELMxxSetLF_Lat(elm, bufLG, lakeNG, status))
   end subroutine set_lake_flux_inputs
-
-  ! ==========================================================================
-  !  set_lake_temp_inputs(ts)
-  !
-  !  Per-timestep inputs for LakeTemperature: static geometry + soil properties
-  !  + radiation forcing only.  Prognostic state and inter-kernel flows come
-  !  from lakeState.  Mirrors setLakeTempInputs() in driver.cpp.
-  ! ==========================================================================
-  subroutine set_lake_temp_inputs(ts)
-    integer(c_int), intent(in) :: ts
-
-    ! Column 1D double
-    if (ELMxxDiagGetLakeCol1D(diagReader, ts, 'laketemp'//c_null_char, &
-        'lakedepth'//c_null_char, 0_c_int, bufLC, lakeNC) == 0) &
-      ELMxxCallA(ELMxxSetLT_Lakedepth(elm, bufLC, lakeNC, status))
-
-    if (ELMxxDiagGetLakeCol1D(diagReader, ts, 'laketemp'//c_null_char, &
-        'etal'//c_null_char, 0_c_int, bufLC, lakeNC) == 0) &
-      ELMxxCallA(ELMxxSetLT_Etal(elm, bufLC, lakeNC, status))
-
-    ! Column 2D
-    sz2 = [lakeNC, NLEVLAK]
-    if (ELMxxDiagGetLakeCol2D(diagReader, ts, 'laketemp'//c_null_char, &
-        'dz_lake'//c_null_char, 0_c_int, buf2dLC, lakeNC, NLEVLAK) == 0) &
-      ELMxxCallA(ELMxxSetLT_DzLake(elm, buf2dLC, sz2, status))
-
-    if (ELMxxDiagGetLakeCol2D(diagReader, ts, 'laketemp'//c_null_char, &
-        'z_lake'//c_null_char, 0_c_int, buf2dLC, lakeNC, NLEVLAK) == 0) &
-      ELMxxCallA(ELMxxSetLT_ZLake(elm, buf2dLC, sz2, status))
-
-    sz2 = [lakeNC, NLEVTOT]
-    if (ELMxxDiagGetLakeCol2D(diagReader, ts, 'laketemp'//c_null_char, &
-        'dz'//c_null_char, 0_c_int, buf2dLC, lakeNC, NLEVTOT) == 0) &
-      ELMxxCallA(ELMxxSetLT_Dz(elm, buf2dLC, sz2, status))
-
-    if (ELMxxDiagGetLakeCol2D(diagReader, ts, 'laketemp'//c_null_char, &
-        'z'//c_null_char, 0_c_int, buf2dLC, lakeNC, NLEVTOT) == 0) &
-      ELMxxCallA(ELMxxSetLT_Z(elm, buf2dLC, sz2, status))
-
-    if (ELMxxDiagGetLakeCol2D(diagReader, ts, 'laketemp'//c_null_char, &
-        'zi'//c_null_char, 0_c_int, buf2dLC, lakeNC, NLEVTOT) == 0) &
-      ELMxxCallA(ELMxxSetLT_Zi(elm, buf2dLC, sz2, status))
-
-    ! Soil properties
-    sz2 = [lakeNC, NLEVGRND]
-    if (ELMxxDiagGetLakeCol2D(diagReader, ts, 'laketemp'//c_null_char, &
-        'watsat'//c_null_char, 0_c_int, buf2dLC, lakeNC, NLEVGRND) == 0) &
-      ELMxxCallA(ELMxxSetLT_Watsat(elm, buf2dLC, sz2, status))
-
-    if (ELMxxDiagGetLakeCol2D(diagReader, ts, 'laketemp'//c_null_char, &
-        'tksatu'//c_null_char, 0_c_int, buf2dLC, lakeNC, NLEVGRND) == 0) &
-      ELMxxCallA(ELMxxSetLT_Tksatu(elm, buf2dLC, sz2, status))
-
-    if (ELMxxDiagGetLakeCol2D(diagReader, ts, 'laketemp'//c_null_char, &
-        'tkmg'//c_null_char, 0_c_int, buf2dLC, lakeNC, NLEVGRND) == 0) &
-      ELMxxCallA(ELMxxSetLT_Tkmg(elm, buf2dLC, sz2, status))
-
-    if (ELMxxDiagGetLakeCol2D(diagReader, ts, 'laketemp'//c_null_char, &
-        'tkdry'//c_null_char, 0_c_int, buf2dLC, lakeNC, NLEVGRND) == 0) &
-      ELMxxCallA(ELMxxSetLT_Tkdry(elm, buf2dLC, sz2, status))
-
-    if (ELMxxDiagGetLakeCol2D(diagReader, ts, 'laketemp'//c_null_char, &
-        'csol'//c_null_char, 0_c_int, buf2dLC, lakeNC, NLEVGRND) == 0) &
-      ELMxxCallA(ELMxxSetLT_Csol(elm, buf2dLC, sz2, status))
-
-    ! Patch 1D
-    if (ELMxxDiagGetLakePatch1D(diagReader, ts, 'laketemp'//c_null_char, &
-        'sabg'//c_null_char, 0_c_int, bufLP, lakeNP) == 0) &
-      ELMxxCallA(ELMxxSetLT_Sabg(elm, bufLP, lakeNP, status))
-
-    if (ELMxxDiagGetLakePatch1D(diagReader, ts, 'laketemp'//c_null_char, &
-        'fsds_nir_d'//c_null_char, 0_c_int, bufLP, lakeNP) == 0) &
-      ELMxxCallA(ELMxxSetLT_FsdsNirD(elm, bufLP, lakeNP, status))
-
-    if (ELMxxDiagGetLakePatch1D(diagReader, ts, 'laketemp'//c_null_char, &
-        'fsds_nir_i'//c_null_char, 0_c_int, bufLP, lakeNP) == 0) &
-      ELMxxCallA(ELMxxSetLT_FsdsNirI(elm, bufLP, lakeNP, status))
-
-    if (ELMxxDiagGetLakePatch1D(diagReader, ts, 'laketemp'//c_null_char, &
-        'fsr_nir_d'//c_null_char, 0_c_int, bufLP, lakeNP) == 0) &
-      ELMxxCallA(ELMxxSetLT_FsrNirD(elm, bufLP, lakeNP, status))
-
-    if (ELMxxDiagGetLakePatch1D(diagReader, ts, 'laketemp'//c_null_char, &
-        'fsr_nir_i'//c_null_char, 0_c_int, bufLP, lakeNP) == 0) &
-      ELMxxCallA(ELMxxSetLT_FsrNirI(elm, bufLP, lakeNP, status))
-
-    ! Patch 2D
-    sz2 = [lakeNP, NLYR]
-    if (ELMxxDiagGetLakePatch2D(diagReader, ts, 'laketemp'//c_null_char, &
-        'sabg_lyr'//c_null_char, 0_c_int, buf2dLP, lakeNP, NLYR) == 0) &
-      ELMxxCallA(ELMxxSetLT_SabgLyr(elm, buf2dLP, sz2, status))
-  end subroutine set_lake_temp_inputs
 
   ! ==========================================================================
   !  set_lake_hydro_inputs(ts)
   !
-  !  Per-timestep inputs for LakeHydrology: atmospheric forcing + static
-  !  geometry + water-balance diagnostics only.  All prognostic state and
-  !  inter-kernel flows come from lakeState.  Mirrors setLakeHydroInputs().
+  !  Per-timestep replay-mode overrides for LakeHydrology.  Static geometry
+  !  is set once in setup_lake_initial_state; atmospheric forcing is set by
+  !  set_atmospheric_forcing.  Mirrors setLakeHydroInputs() in driver.cpp.
   ! ==========================================================================
   subroutine set_lake_hydro_inputs(ts)
     integer(c_int), intent(in) :: ts
     integer(c_int) :: sz_tot(2)
     sz_tot = [lakeNC, NLEVTOT]
 
-    ! Topounit forcing
-    if (ELMxxDiagGetLakeTopo1D(diagReader, ts, 'lakehydro'//c_null_char, &
-        'forc_rain'//c_null_char, 0_c_int, bufLT, lakeNT) == 0) &
-      ELMxxCallA(ELMxxSetLH_ForcRain(elm, bufLT, lakeNT, status))
-
-    if (ELMxxDiagGetLakeTopo1D(diagReader, ts, 'lakehydro'//c_null_char, &
-        'forc_snow'//c_null_char, 0_c_int, bufLT, lakeNT) == 0) &
-      ELMxxCallA(ELMxxSetLH_ForcSnow(elm, bufLT, lakeNT, status))
-
-    if (ELMxxDiagGetLakeTopo1D(diagReader, ts, 'lakehydro'//c_null_char, &
-        'forc_t'//c_null_char, 0_c_int, bufLT, lakeNT) == 0) &
-      ELMxxCallA(ELMxxSetLH_ForcT(elm, bufLT, lakeNT, status))
-
-    ! Gridcell
-    if (ELMxxDiagGetLakeGC1D(diagReader, ts, 'lakehydro'//c_null_char, &
-        'qflx_floodg'//c_null_char, 0_c_int, bufLG, lakeNG) == 0) &
-      ELMxxCallA(ELMxxSetLH_QflxFloodg(elm, bufLG, lakeNG, status))
-
-    ! Column 1D int (do_capsnow is derived per-timestep, not persistent)
+    ! Column 1D int (derived per-timestep, not persistent)
     if (ELMxxDiagGetLakeCol1DInt(diagReader, ts, 'lakehydro'//c_null_char, &
         'do_capsnow'//c_null_char, 0_c_int, ibufLC, lakeNC) == 0) &
       ELMxxCallA(ELMxxSetLH_DoCapsnow(elm, ibufLC, lakeNC, status))
@@ -2100,35 +2113,11 @@ contains
         'h2osoi_ice_depth_intg'//c_null_char, 0_c_int, bufLC, lakeNC) == 0) &
       ELMxxCallA(ELMxxSetLH_H2osoiIceDepthIntg(elm, bufLC, lakeNC, status))
 
-    ! Column 2D geometry / static properties
-    if (ELMxxDiagGetLakeCol2D(diagReader, ts, 'lakehydro'//c_null_char, &
-        'dz'//c_null_char, 0_c_int, buf2dLC, lakeNC, NLEVTOT) == 0) &
-      ELMxxCallA(ELMxxSetLH_Dz(elm, buf2dLC, sz_tot, status))
-
-    if (ELMxxDiagGetLakeCol2D(diagReader, ts, 'lakehydro'//c_null_char, &
-        'z'//c_null_char, 0_c_int, buf2dLC, lakeNC, NLEVTOT) == 0) &
-      ELMxxCallA(ELMxxSetLH_Z(elm, buf2dLC, sz_tot, status))
-
-    if (ELMxxDiagGetLakeCol2D(diagReader, ts, 'lakehydro'//c_null_char, &
-        'zi'//c_null_char, 0_c_int, buf2dLC, lakeNC, NLEVTOT + 1) == 0) then
-      sz2 = [lakeNC, NLEVTOT + 1]
-      ELMxxCallA(ELMxxSetLH_Zi(elm, buf2dLC, sz2, status))
-    end if
-
+    ! Replay-mode overrides (computed outside lake kernels in full ELM)
     sz2 = [lakeNC, NLEVSNO]
     if (ELMxxDiagGetLakeCol2D(diagReader, ts, 'lakehydro'//c_null_char, &
         'snw_rds'//c_null_char, 0_c_int, buf2dLC, lakeNC, NLEVSNO) == 0) &
       ELMxxCallA(ELMxxSetLH_SnwRds(elm, buf2dLC, sz2, status))
-
-    sz2 = [lakeNC, NLEVGRND]
-    if (ELMxxDiagGetLakeCol2D(diagReader, ts, 'lakehydro'//c_null_char, &
-        'watsat'//c_null_char, 0_c_int, buf2dLC, lakeNC, NLEVGRND) == 0) &
-      ELMxxCallA(ELMxxSetLH_Watsat(elm, buf2dLC, sz2, status))
-
-    sz2 = [lakeNC, NLEVLAK]
-    if (ELMxxDiagGetLakeCol2D(diagReader, ts, 'lakehydro'//c_null_char, &
-        'dz_lake'//c_null_char, 0_c_int, buf2dLC, lakeNC, NLEVLAK) == 0) &
-      ELMxxCallA(ELMxxSetLH_DzLake(elm, buf2dLC, sz2, status))
 
     ! imelt: 2D int via 2DAsInt conversion
     rc = ELMxxDiagGetLakeCol2DAsInt(diagReader, ts, 'lakehydro'//c_null_char, &
