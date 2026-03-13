@@ -841,6 +841,7 @@ program elmxx_driver_f
     end if
 
     if (lakeNC > 0) then
+      allocate(lakePatchCol(lakeNP))
       call ELMxxDiagGetLakePatchColumn(diagReader, lakePatchCol, lakeNP)
       allocate(lakePatchTopoArr(lakeNP))
       call ELMxxDiagGetLakePatchTopo(diagReader, lakePatchTopoArr, lakeNP)
