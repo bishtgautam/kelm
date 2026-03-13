@@ -6278,6 +6278,15 @@ module elmxx_mod
       integer(c_int)        :: status
     end subroutine ELMxxInitLH_C
 
+    subroutine ELMxxAllocateLakeState_C(elm, numCols, numPatches, status) &
+        bind(C, name="ELMxxAllocateLakeState")
+      import :: c_int, c_ptr
+      type(c_ptr), value    :: elm
+      integer(c_int), value :: numCols
+      integer(c_int), value :: numPatches
+      integer(c_int)        :: status
+    end subroutine ELMxxAllocateLakeState_C
+
     subroutine ELMxxSetLH_PatchColumn_C(elm, values, length, status) &
         bind(C, name="ELMxxSetLH_PatchColumn")
       import :: c_int, c_ptr
@@ -12622,6 +12631,14 @@ contains
     integer(c_int), intent(out) :: status
     call ELMxxInitLH_C(elm%ptr, numCols, numPatches, numTopounits, numGridcells, dtime, status)
   end subroutine ELMxxInitLH
+
+  subroutine ELMxxAllocateLakeState(elm, numCols, numPatches, status)
+    type(ELMxxType), intent(in) :: elm
+    integer(c_int), intent(in) :: numCols
+    integer(c_int), intent(in) :: numPatches
+    integer(c_int), intent(out) :: status
+    call ELMxxAllocateLakeState_C(elm%ptr, numCols, numPatches, status)
+  end subroutine ELMxxAllocateLakeState
 
   subroutine ELMxxSetLH_PatchColumn(elm, values, length, status)
     type(ELMxxType), intent(in) :: elm
