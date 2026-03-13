@@ -230,14 +230,6 @@ struct Ctx {
   std::vector<int> lakeColIdx, lakePatchIdx, lakeTopoIdx, lakeGCIdx;
   std::vector<int> lakePatchCol, lakePatchTopo, lakeColGC;
 
-  // Lake flowing state between phases
-  std::vector<double> lf_ks, lf_ws, lf_lake_raw, lf_t_grnd;
-  std::vector<double> lf_eflx_gnet, lf_eflx_sh_tot, lf_eflx_sh_grnd, lf_eflx_soil_grnd;
-  std::vector<double> lf_qflx_evap_soi, lf_qflx_evap_tot;
-  std::vector<double> lt_h2osno, lt_snow_depth, lt_qflx_snomelt, lt_qflx_snow_melt, lt_eflx_snomelt;
-  std::vector<double> lt_eflx_sh_tot, lt_eflx_sh_grnd, lt_eflx_soil_grnd, lt_eflx_gnet;
-  std::vector<double> lt_t_lake, lt_lake_icefrac, lt_t_soisno, lt_h2osoi_liq, lt_h2osoi_ice, lt_frac_iceold;
-
   std::unique_ptr<NatIO> io;
   std::unique_ptr<LakeIO> lakeIO;
   void initIO() {
@@ -643,14 +635,14 @@ static void setAtmosphericForcing(Ctx &c, int ts) {
 // =================================================================
 
 /// One-time lake kernel init: allocates internal data, sets mappings
-/// and static properties.
+/// and static properties, then allocates persistent lake state.
 static void initLakeKernels(Ctx &c) {
   // Init all three lake phases
   ELMxxCall(ELMxxInitLF(c.elm, c.lakeNC, c.lakeNP, c.lakeNT, c.lakeNG, &c.ierr), &c.ierr);
   ELMxxCall(ELMxxInitLT(c.elm, c.lakeNC, c.lakeNP, DTIME, &c.ierr), &c.ierr);
   ELMxxCall(ELMxxInitLH(c.elm, c.lakeNC, c.lakeNP, c.lakeNT, c.lakeNG, DTIME, &c.ierr), &c.ierr);
 
-  // Set dense mappings (lake-subset → lake-dense index)
+  // Set dense mappings
   ELMxxCall(ELMxxSetLF_PatchColumn(c.elm, c.lakePatchCol.data(), c.lakeNP, &c.ierr), &c.ierr);
   ELMxxCall(ELMxxSetLF_PatchTopounit(c.elm, c.lakePatchTopo.data(), c.lakeNP, &c.ierr), &c.ierr);
   ELMxxCall(ELMxxSetLF_ColGridcell(c.elm, c.lakeColGC.data(), c.lakeNC, &c.ierr), &c.ierr);
@@ -660,219 +652,156 @@ static void initLakeKernels(Ctx &c) {
   ELMxxCall(ELMxxSetLH_ColTopounit(c.elm, c.lakeColGC.data(), c.lakeNC, &c.ierr), &c.ierr);
   ELMxxCall(ELMxxSetLH_ColGridcell(c.elm, c.lakeColGC.data(), c.lakeNC, &c.ierr), &c.ierr);
 
-  // Allocate flowing-state buffers
-  c.lf_ks.resize(c.lakeNC);  c.lf_ws.resize(c.lakeNC);
-  c.lf_lake_raw.resize(c.lakeNC);  c.lf_t_grnd.resize(c.lakeNC);
-  c.lf_eflx_gnet.resize(c.lakeNP);  c.lf_eflx_sh_tot.resize(c.lakeNP);
-  c.lf_eflx_sh_grnd.resize(c.lakeNP);  c.lf_eflx_soil_grnd.resize(c.lakeNP);
-  c.lf_qflx_evap_soi.resize(c.lakeNP);  c.lf_qflx_evap_tot.resize(c.lakeNP);
-  c.lt_h2osno.resize(c.lakeNC);  c.lt_snow_depth.resize(c.lakeNC);
-  c.lt_qflx_snomelt.resize(c.lakeNC);  c.lt_qflx_snow_melt.resize(c.lakeNC);
-  c.lt_eflx_snomelt.resize(c.lakeNC);
-  c.lt_eflx_sh_tot.resize(c.lakeNP);  c.lt_eflx_sh_grnd.resize(c.lakeNP);
-  c.lt_eflx_soil_grnd.resize(c.lakeNP);  c.lt_eflx_gnet.resize(c.lakeNP);
-  c.lt_t_lake.resize(c.lakeNC * NLEVLAK);
-  c.lt_lake_icefrac.resize(c.lakeNC * NLEVLAK);
-  c.lt_t_soisno.resize(c.lakeNC * NLEVTOT);
-  c.lt_h2osoi_liq.resize(c.lakeNC * NLEVTOT);
-  c.lt_h2osoi_ice.resize(c.lakeNC * NLEVTOT);
-  c.lt_frac_iceold.resize(c.lakeNC * NLEVTOT);
+  // Allocate persistent lake state and wire Views once
+  ELMxxCall(ELMxxAllocateLakeState(c.elm, c.lakeNC, c.lakeNP, &c.ierr), &c.ierr);
 }
 
-/// Set LakeFluxes inputs for a given timestep.
+/// Set initial lake prognostic state from binary at t=0.
+/// Called once after initLakeKernels.  Reads snl, t_grnd, h2osno,
+/// snow_depth, t_lake, t_soisno, h2osoi_liq/ice, and lake_icefrac.
+/// All fields write into lakeState Views via the existing setters
+/// because ELMxxAllocateLakeState has already wired them.
+static void setupLakeInitialState(Ctx &c) {
+  auto ts0  = c.reader->timesteps()[0];
+  auto lf   = c.reader->get_inputs("lakeflux",  ts0);
+  auto lt   = c.reader->get_inputs("laketemp",  ts0);
+  auto &io  = *c.lakeIO;
+
+  // Prognostic column 1D state
+  io.setC1DI(lf, "snl",         ELMxxSetLF_Snl);
+  io.setC1D (lf, "t_grnd",      ELMxxSetLF_TGrndIn);
+
+  // Prognostic column 2D state
+  io.setC2D(lf, "t_lake",      NLEVLAK, ELMxxSetLF_TLake);
+  io.setC2D(lf, "t_soisno",    NLEVTOT, ELMxxSetLF_TSoisno);
+  io.setC2D(lf, "h2osoi_liq",  NLEVTOT, ELMxxSetLF_H2osoiLiq);
+  io.setC2D(lf, "h2osoi_ice",  NLEVTOT, ELMxxSetLF_H2osoiIce);
+
+  // Additional prognostic state from laketemp binary
+  io.setC1D(lt, "h2osno",       ELMxxSetLT_H2osnoIn);
+  io.setC1D(lt, "snow_depth",   ELMxxSetLT_SnowDepthIn);
+  io.setC2D(lt, "lake_icefrac", NLEVLAK, ELMxxSetLT_LakeIcefracIn);
+  // frac_iceold is left zero; LakeTemperature computes it on the first timestep.
+}
+
+/// Set LakeFluxes inputs for a given timestep (atmospheric forcing +
+/// static geometry only — prognostic state lives in lakeState).
 static void setLakeFluxInputs(Ctx &c, int ts) {
   auto lf = c.reader->get_inputs("lakeflux", ts);
   auto &io = *c.lakeIO;
 
-  // Column 1D
-  io.setC1DI(lf, "snl", ELMxxSetLF_Snl);
-  io.setC1D(lf, "t_grnd", ELMxxSetLF_TGrndIn);
+  // Column 1D geometry / params (not prognostic state)
   io.setC1D(lf, "lakedepth", ELMxxSetLF_Lakedepth);
   io.setC1D(lf, "lakefetch", ELMxxSetLF_Lakefetch);
   io.setC1D(lf, "savedtke1", ELMxxSetLF_Savedtke1);
-  io.setC1D(lf, "ust_lake", ELMxxSetLF_UstLakeIn);
-  io.setC1D(lf, "z0mg_col", ELMxxSetLF_Z0mgColIn);
+  io.setC1D(lf, "ust_lake",  ELMxxSetLF_UstLakeIn);
+  io.setC1D(lf, "z0mg_col",  ELMxxSetLF_Z0mgColIn);
 
-  // Column 2D
-  io.setC2D(lf, "dz", NLEVTOT, ELMxxSetLF_Dz);
+  // Column 2D geometry
+  io.setC2D(lf, "dz",      NLEVTOT, ELMxxSetLF_Dz);
   io.setC2D(lf, "dz_lake", NLEVLAK, ELMxxSetLF_DzLake);
-  io.setC2D(lf, "t_lake", NLEVLAK, ELMxxSetLF_TLake);
-  io.setC2D(lf, "t_soisno", NLEVTOT, ELMxxSetLF_TSoisno);
-  io.setC2D(lf, "h2osoi_liq", NLEVTOT, ELMxxSetLF_H2osoiLiq);
-  io.setC2D(lf, "h2osoi_ice", NLEVTOT, ELMxxSetLF_H2osoiIce);
 
   // Patch 1D
-  io.setP1D(lf, "sabg", ELMxxSetLF_Sabg);
+  io.setP1D(lf, "sabg",             ELMxxSetLF_Sabg);
   io.setP1D(lf, "forc_hgt_u_patch", ELMxxSetLF_ForcHgtUPatch);
   io.setP1D(lf, "forc_hgt_t_patch", ELMxxSetLF_ForcHgtTPatch);
   io.setP1D(lf, "forc_hgt_q_patch", ELMxxSetLF_ForcHgtQPatch);
-  io.setP1D(lf, "fsds_nir_d", ELMxxSetLF_FsdsNirD);
-  io.setP1D(lf, "fsds_nir_i", ELMxxSetLF_FsdsNirI);
-  io.setP1D(lf, "fsr_nir_d", ELMxxSetLF_FsrNirD);
-  io.setP1D(lf, "fsr_nir_i", ELMxxSetLF_FsrNirI);
+  io.setP1D(lf, "fsds_nir_d",       ELMxxSetLF_FsdsNirD);
+  io.setP1D(lf, "fsds_nir_i",       ELMxxSetLF_FsdsNirI);
+  io.setP1D(lf, "fsr_nir_d",        ELMxxSetLF_FsrNirD);
+  io.setP1D(lf, "fsr_nir_i",        ELMxxSetLF_FsrNirI);
 
   // Patch 2D (sabg_lyr)
   io.setP2D(lf, "sabg_lyr", NLYR, ELMxxSetLF_SabgLyr);
 
-  // Topounit forcing
-  io.setT1D(lf, "forc_t", ELMxxSetLF_ForcT);
-  io.setT1D(lf, "forc_th", ELMxxSetLF_ForcTh);
-  io.setT1D(lf, "forc_q", ELMxxSetLF_ForcQ);
-  io.setT1D(lf, "forc_pbot", ELMxxSetLF_ForcPbot);
-  io.setT1D(lf, "forc_rho", ELMxxSetLF_ForcRho);
-  io.setT1D(lf, "forc_u", ELMxxSetLF_ForcU);
-  io.setT1D(lf, "forc_v", ELMxxSetLF_ForcV);
+  // Topounit atmospheric forcing
+  io.setT1D(lf, "forc_t",     ELMxxSetLF_ForcT);
+  io.setT1D(lf, "forc_th",    ELMxxSetLF_ForcTh);
+  io.setT1D(lf, "forc_q",     ELMxxSetLF_ForcQ);
+  io.setT1D(lf, "forc_pbot",  ELMxxSetLF_ForcPbot);
+  io.setT1D(lf, "forc_rho",   ELMxxSetLF_ForcRho);
+  io.setT1D(lf, "forc_u",     ELMxxSetLF_ForcU);
+  io.setT1D(lf, "forc_v",     ELMxxSetLF_ForcV);
   io.setT1D(lf, "forc_lwrad", ELMxxSetLF_ForcLwrad);
-  io.setT1D(lf, "forc_rain", ELMxxSetLF_ForcRain);
-  io.setT1D(lf, "forc_snow", ELMxxSetLF_ForcSnow);
+  io.setT1D(lf, "forc_rain",  ELMxxSetLF_ForcRain);
+  io.setT1D(lf, "forc_snow",  ELMxxSetLF_ForcSnow);
 
   // Gridcell
   io.setG1D(lf, "lat", ELMxxSetLF_Lat);
 }
 
-/// Capture LakeFluxes outputs for flowing into LakeTemperature/LakeHydrology.
-static void captureLakeFluxOutputs(Ctx &c) {
-  ELMxxCall(ELMxxGetLF_Ks(c.elm, c.lf_ks.data(), c.lakeNC, &c.ierr), &c.ierr);
-  ELMxxCall(ELMxxGetLF_Ws(c.elm, c.lf_ws.data(), c.lakeNC, &c.ierr), &c.ierr);
-  ELMxxCall(ELMxxGetLF_LakeRaw(c.elm, c.lf_lake_raw.data(), c.lakeNC, &c.ierr), &c.ierr);
-  ELMxxCall(ELMxxGetLF_TGrndOut(c.elm, c.lf_t_grnd.data(), c.lakeNC, &c.ierr), &c.ierr);
-  ELMxxCall(ELMxxGetLF_EflxGnet(c.elm, c.lf_eflx_gnet.data(), c.lakeNP, &c.ierr), &c.ierr);
-  ELMxxCall(ELMxxGetLF_EflxShTot(c.elm, c.lf_eflx_sh_tot.data(), c.lakeNP, &c.ierr), &c.ierr);
-  ELMxxCall(ELMxxGetLF_EflxShGrnd(c.elm, c.lf_eflx_sh_grnd.data(), c.lakeNP, &c.ierr), &c.ierr);
-  ELMxxCall(ELMxxGetLF_EflxSoilGrnd(c.elm, c.lf_eflx_soil_grnd.data(), c.lakeNP, &c.ierr), &c.ierr);
-  ELMxxCall(ELMxxGetLF_QflxEvapSoi(c.elm, c.lf_qflx_evap_soi.data(), c.lakeNP, &c.ierr), &c.ierr);
-  ELMxxCall(ELMxxGetLF_QflxEvapTot(c.elm, c.lf_qflx_evap_tot.data(), c.lakeNP, &c.ierr), &c.ierr);
-}
+/// Capture LakeFluxes outputs — REMOVED: Views are aliased into lakeState;
+/// inter-kernel flow propagates automatically without host capture.
 
-/// Set LakeTemperature inputs for a given timestep, including flowing
-/// state from LakeFluxes.
+/// Set LakeTemperature inputs for a given timestep: static geometry +
+/// soil properties + radiation forcing only.  Prognostic state and
+/// inter-kernel flows come from lakeState.
 static void setLakeTempInputs(Ctx &c, int ts) {
   auto lt = c.reader->get_inputs("laketemp", ts);
   auto &io = *c.lakeIO;
 
-  // Column 1D from binary
-  io.setC1DI(lt, "snl", ELMxxSetLT_Snl);
+  // Column 1D params (not prognostic state or inter-kernel flows)
   io.setC1D(lt, "lakedepth", ELMxxSetLT_Lakedepth);
-  io.setC1D(lt, "etal", ELMxxSetLT_Etal);
-  io.setC1D(lt, "h2osno", ELMxxSetLT_H2osnoIn);
-  io.setC1D(lt, "snow_depth", ELMxxSetLT_SnowDepthIn);
+  io.setC1D(lt, "etal",      ELMxxSetLT_Etal);
 
-  // Flowing column 1D from LakeFluxes
-  ELMxxCall(ELMxxSetLT_Ks(c.elm, c.lf_ks.data(), c.lakeNC, &c.ierr), &c.ierr);
-  ELMxxCall(ELMxxSetLT_Ws(c.elm, c.lf_ws.data(), c.lakeNC, &c.ierr), &c.ierr);
-  ELMxxCall(ELMxxSetLT_LakeRaw(c.elm, c.lf_lake_raw.data(), c.lakeNC, &c.ierr), &c.ierr);
-  ELMxxCall(ELMxxSetLT_TGrnd(c.elm, c.lf_t_grnd.data(), c.lakeNC, &c.ierr), &c.ierr);
-
-  // Column 2D
+  // Column 2D geometry
   io.setC2D(lt, "dz_lake", NLEVLAK, ELMxxSetLT_DzLake);
-  io.setC2D(lt, "z_lake", NLEVLAK, ELMxxSetLT_ZLake);
-  io.setC2D(lt, "dz", NLEVTOT, ELMxxSetLT_Dz);
-  io.setC2D(lt, "z", NLEVTOT, ELMxxSetLT_Z);
-  io.setC2D(lt, "zi", NLEVTOT, ELMxxSetLT_Zi);
-  io.setC2D(lt, "t_lake", NLEVLAK, ELMxxSetLT_TLakeIn);
-  io.setC2D(lt, "t_soisno", NLEVTOT, ELMxxSetLT_TSoisnoIn);
-  io.setC2D(lt, "lake_icefrac", NLEVLAK, ELMxxSetLT_LakeIcefracIn);
-  io.setC2D(lt, "h2osoi_liq", NLEVTOT, ELMxxSetLT_H2osoiLiqIn);
-  io.setC2D(lt, "h2osoi_ice", NLEVTOT, ELMxxSetLT_H2osoiIceIn);
+  io.setC2D(lt, "z_lake",  NLEVLAK, ELMxxSetLT_ZLake);
+  io.setC2D(lt, "dz",      NLEVTOT, ELMxxSetLT_Dz);
+  io.setC2D(lt, "z",       NLEVTOT, ELMxxSetLT_Z);
+  io.setC2D(lt, "zi",      NLEVTOT, ELMxxSetLT_Zi);
 
   // Soil properties
   io.setC2D(lt, "watsat", NLEVGRND, ELMxxSetLT_Watsat);
   io.setC2D(lt, "tksatu", NLEVGRND, ELMxxSetLT_Tksatu);
-  io.setC2D(lt, "tkmg", NLEVGRND, ELMxxSetLT_Tkmg);
-  io.setC2D(lt, "tkdry", NLEVGRND, ELMxxSetLT_Tkdry);
-  io.setC2D(lt, "csol", NLEVGRND, ELMxxSetLT_Csol);
+  io.setC2D(lt, "tkmg",   NLEVGRND, ELMxxSetLT_Tkmg);
+  io.setC2D(lt, "tkdry",  NLEVGRND, ELMxxSetLT_Tkdry);
+  io.setC2D(lt, "csol",   NLEVGRND, ELMxxSetLT_Csol);
 
-  // Patch 1D from binary
-  io.setP1D(lt, "sabg", ELMxxSetLT_Sabg);
+  // Patch 1D solar radiation forcing
+  io.setP1D(lt, "sabg",       ELMxxSetLT_Sabg);
   io.setP1D(lt, "fsds_nir_d", ELMxxSetLT_FsdsNirD);
   io.setP1D(lt, "fsds_nir_i", ELMxxSetLT_FsdsNirI);
-  io.setP1D(lt, "fsr_nir_d", ELMxxSetLT_FsrNirD);
-  io.setP1D(lt, "fsr_nir_i", ELMxxSetLT_FsrNirI);
-
-  // Flowing patch 1D from LakeFluxes
-  ELMxxCall(ELMxxSetLT_EflxGnetIn(c.elm, c.lf_eflx_gnet.data(), c.lakeNP, &c.ierr), &c.ierr);
-  ELMxxCall(ELMxxSetLT_EflxShTotIn(c.elm, c.lf_eflx_sh_tot.data(), c.lakeNP, &c.ierr), &c.ierr);
-  ELMxxCall(ELMxxSetLT_EflxShGrndIn(c.elm, c.lf_eflx_sh_grnd.data(), c.lakeNP, &c.ierr), &c.ierr);
-  ELMxxCall(ELMxxSetLT_EflxSoilGrndIn(c.elm, c.lf_eflx_soil_grnd.data(), c.lakeNP, &c.ierr), &c.ierr);
+  io.setP1D(lt, "fsr_nir_d",  ELMxxSetLT_FsrNirD);
+  io.setP1D(lt, "fsr_nir_i",  ELMxxSetLT_FsrNirI);
 
   // Patch 2D
   io.setP2D(lt, "sabg_lyr", NLYR, ELMxxSetLT_SabgLyr);
 }
 
-/// Capture LakeTemperature outputs for flowing into LakeHydrology.
-static void captureLakeTempOutputs(Ctx &c) {
-  ELMxxCall(ELMxxGetLT_H2osnoOut(c.elm, c.lt_h2osno.data(), c.lakeNC, &c.ierr), &c.ierr);
-  ELMxxCall(ELMxxGetLT_SnowDepthOut(c.elm, c.lt_snow_depth.data(), c.lakeNC, &c.ierr), &c.ierr);
-  ELMxxCall(ELMxxGetLT_QflxSnomelt(c.elm, c.lt_qflx_snomelt.data(), c.lakeNC, &c.ierr), &c.ierr);
-  ELMxxCall(ELMxxGetLT_QflxSnowMelt(c.elm, c.lt_qflx_snow_melt.data(), c.lakeNC, &c.ierr), &c.ierr);
-  ELMxxCall(ELMxxGetLT_EflxSnomelt(c.elm, c.lt_eflx_snomelt.data(), c.lakeNC, &c.ierr), &c.ierr);
-  ELMxxCall(ELMxxGetLT_EflxShTotOut(c.elm, c.lt_eflx_sh_tot.data(), c.lakeNP, &c.ierr), &c.ierr);
-  ELMxxCall(ELMxxGetLT_EflxShGrndOut(c.elm, c.lt_eflx_sh_grnd.data(), c.lakeNP, &c.ierr), &c.ierr);
-  ELMxxCall(ELMxxGetLT_EflxSoilGrndOut(c.elm, c.lt_eflx_soil_grnd.data(), c.lakeNP, &c.ierr), &c.ierr);
-  ELMxxCall(ELMxxGetLT_EflxGnetOut(c.elm, c.lt_eflx_gnet.data(), c.lakeNP, &c.ierr), &c.ierr);
+/// Capture LakeTemperature outputs — REMOVED: Views are aliased into lakeState;
+/// inter-kernel flow propagates automatically without host capture.
 
-  int sz_lak[2] = {c.lakeNC, NLEVLAK};
-  int sz_tot[2] = {c.lakeNC, NLEVTOT};
-  ELMxxCall(ELMxxGetLT_TLakeOut(c.elm, c.lt_t_lake.data(), sz_lak, &c.ierr), &c.ierr);
-  ELMxxCall(ELMxxGetLT_LakeIcefracOut(c.elm, c.lt_lake_icefrac.data(), sz_lak, &c.ierr), &c.ierr);
-  ELMxxCall(ELMxxGetLT_TSoisnoOut(c.elm, c.lt_t_soisno.data(), sz_tot, &c.ierr), &c.ierr);
-  ELMxxCall(ELMxxGetLT_H2osoiLiqOut(c.elm, c.lt_h2osoi_liq.data(), sz_tot, &c.ierr), &c.ierr);
-  ELMxxCall(ELMxxGetLT_H2osoiIceOut(c.elm, c.lt_h2osoi_ice.data(), sz_tot, &c.ierr), &c.ierr);
-  ELMxxCall(ELMxxGetLT_FracIceold(c.elm, c.lt_frac_iceold.data(), sz_tot, &c.ierr), &c.ierr);
-}
-
-/// Set LakeHydrology inputs for a given timestep, including flowing
-/// state from LakeFluxes and LakeTemperature.
+/// Set LakeHydrology inputs for a given timestep: atmospheric forcing +
+/// static geometry + water-balance diagnostics only.  All prognostic
+/// state and inter-kernel flows come from lakeState.
 static void setLakeHydroInputs(Ctx &c, int ts) {
   auto lh = c.reader->get_inputs("lakehydro", ts);
   auto &io = *c.lakeIO;
 
-  // Topounit forcing
+  // Topounit atmospheric forcing
   io.setT1D(lh, "forc_rain", ELMxxSetLH_ForcRain);
   io.setT1D(lh, "forc_snow", ELMxxSetLH_ForcSnow);
-  io.setT1D(lh, "forc_t", ELMxxSetLH_ForcT);
+  io.setT1D(lh, "forc_t",    ELMxxSetLH_ForcT);
 
   // Gridcell
   io.setG1D(lh, "qflx_floodg", ELMxxSetLH_QflxFloodg);
 
-  // Column 1D int
-  io.setC1DI(lh, "snl", ELMxxSetLH_Snl);
+  // Column 1D int (do_capsnow is derived per-timestep, not persistent)
   io.setC1DI(lh, "do_capsnow", ELMxxSetLH_DoCapsnow);
 
-  // Flowing column 1D from LakeTemperature
-  ELMxxCall(ELMxxSetLH_H2osno(c.elm, c.lt_h2osno.data(), c.lakeNC, &c.ierr), &c.ierr);
-  ELMxxCall(ELMxxSetLH_SnowDepth(c.elm, c.lt_snow_depth.data(), c.lakeNC, &c.ierr), &c.ierr);
-  ELMxxCall(ELMxxSetLH_QflxSnomelt(c.elm, c.lt_qflx_snomelt.data(), c.lakeNC, &c.ierr), &c.ierr);
-  ELMxxCall(ELMxxSetLH_QflxSnowMelt(c.elm, c.lt_qflx_snow_melt.data(), c.lakeNC, &c.ierr), &c.ierr);
-  ELMxxCall(ELMxxSetLH_EflxSnomelt(c.elm, c.lt_eflx_snomelt.data(), c.lakeNC, &c.ierr), &c.ierr);
+  // Column 1D water-balance diagnostics (reset each timestep)
+  io.setC1D(lh, "begwb",                   ELMxxSetLH_Begwb);
+  io.setC1D(lh, "h2osoi_liq_depth_intg",   ELMxxSetLH_H2osoiLiqDepthIntg);
+  io.setC1D(lh, "h2osoi_ice_depth_intg",   ELMxxSetLH_H2osoiIceDepthIntg);
 
-  // Column 1D from binary (non-flowing)
-  io.setC1D(lh, "t_grnd", ELMxxSetLH_TGrnd);
-  io.setC1D(lh, "begwb", ELMxxSetLH_Begwb);
-  io.setC1D(lh, "h2osoi_liq_depth_intg", ELMxxSetLH_H2osoiLiqDepthIntg);
-  io.setC1D(lh, "h2osoi_ice_depth_intg", ELMxxSetLH_H2osoiIceDepthIntg);
-
-  // Column 2D from binary
-  io.setC2D(lh, "dz", NLEVTOT, ELMxxSetLH_Dz);
-  io.setC2D(lh, "z", NLEVTOT, ELMxxSetLH_Z);
-  io.setC2D(lh, "zi", NLEVTOT + 1, ELMxxSetLH_Zi);
-
-  // Flowing 2D from LakeTemperature
-  {
-    int sz_tot[2] = {c.lakeNC, NLEVTOT};
-    int sz_lak[2] = {c.lakeNC, NLEVLAK};
-    ELMxxCall(ELMxxSetLH_H2osoiLiq(c.elm, c.lt_h2osoi_liq.data(), sz_tot, &c.ierr), &c.ierr);
-    ELMxxCall(ELMxxSetLH_H2osoiIce(c.elm, c.lt_h2osoi_ice.data(), sz_tot, &c.ierr), &c.ierr);
-    ELMxxCall(ELMxxSetLH_TSoisno(c.elm, c.lt_t_soisno.data(), sz_tot, &c.ierr), &c.ierr);
-    ELMxxCall(ELMxxSetLH_FracIceold(c.elm, c.lt_frac_iceold.data(), sz_tot, &c.ierr), &c.ierr);
-    ELMxxCall(ELMxxSetLH_TLake(c.elm, c.lt_t_lake.data(), sz_lak, &c.ierr), &c.ierr);
-    ELMxxCall(ELMxxSetLH_LakeIcefrac(c.elm, c.lt_lake_icefrac.data(), sz_lak, &c.ierr), &c.ierr);
-  }
-
-  // Column 2D from binary (non-flowing)
-  io.setC2D(lh, "snw_rds", NLEVSNO, ELMxxSetLH_SnwRds);
-  io.setC2D(lh, "watsat", NLEVGRND, ELMxxSetLH_Watsat);
-  io.setC2D(lh, "dz_lake", NLEVLAK, ELMxxSetLH_DzLake);
+  // Column 2D geometry / static properties
+  io.setC2D(lh, "dz",      NLEVTOT,       ELMxxSetLH_Dz);
+  io.setC2D(lh, "z",       NLEVTOT,       ELMxxSetLH_Z);
+  io.setC2D(lh, "zi",      NLEVTOT + 1,   ELMxxSetLH_Zi);
+  io.setC2D(lh, "snw_rds", NLEVSNO,       ELMxxSetLH_SnwRds);
+  io.setC2D(lh, "watsat",  NLEVGRND,      ELMxxSetLH_Watsat);
+  io.setC2D(lh, "dz_lake", NLEVLAK,       ELMxxSetLH_DzLake);
 
   // imelt: 2D int via double binary → int conversion
   {
@@ -889,14 +818,6 @@ static void setLakeHydroInputs(Ctx &c, int ts) {
       ELMxxCall(ELMxxSetLH_Imelt(c.elm, imelt_cm.data(), sz, &c.ierr), &c.ierr);
     }
   }
-
-  // Flowing patch 1D from LakeFluxes + LakeTemperature
-  ELMxxCall(ELMxxSetLH_QflxEvapSoi(c.elm, c.lf_qflx_evap_soi.data(), c.lakeNP, &c.ierr), &c.ierr);
-  ELMxxCall(ELMxxSetLH_QflxEvapTot(c.elm, c.lf_qflx_evap_tot.data(), c.lakeNP, &c.ierr), &c.ierr);
-  ELMxxCall(ELMxxSetLH_EflxShTot(c.elm, c.lt_eflx_sh_tot.data(), c.lakeNP, &c.ierr), &c.ierr);
-  ELMxxCall(ELMxxSetLH_EflxShGrnd(c.elm, c.lt_eflx_sh_grnd.data(), c.lakeNP, &c.ierr), &c.ierr);
-  ELMxxCall(ELMxxSetLH_EflxSoilGrnd(c.elm, c.lt_eflx_soil_grnd.data(), c.lakeNP, &c.ierr), &c.ierr);
-  ELMxxCall(ELMxxSetLH_EflxGnet(c.elm, c.lt_eflx_gnet.data(), c.lakeNP, &c.ierr), &c.ierr);
 }
 
 // =================================================================
@@ -1145,7 +1066,10 @@ int main(int argc, char **argv) {
 
   setupInitialState(c);
   initSharedKernels(c);
-  if (c.lakeNC > 0) initLakeKernels(c);
+  if (c.lakeNC > 0) {
+    initLakeKernels(c);
+    setupLakeInitialState(c);
+  }
 
   if (mpi_rank == 0)
     std::cout << "  Shared: ST=" << c.stNC << " SF=" << c.sfNC
@@ -1167,15 +1091,13 @@ int main(int argc, char **argv) {
     ELMxxCall(ELMxxComputeCanopyFluxes(c.elm, DTIME, &c.ierr), &c.ierr);
     ELMxxCall(ELMxxComputeUrbanFluxes(c.elm, &c.ierr), &c.ierr);
 
-    // Lake phases (set from binary + flowing state between phases)
+    // Lake phases (persistent state; only forcing + geometry set per timestep)
     if (c.lakeNC > 0) {
       setLakeFluxInputs(c, ts);
       ELMxxCall(ELMxxComputeLakeFluxes(c.elm, &c.ierr), &c.ierr);
-      captureLakeFluxOutputs(c);
 
       setLakeTempInputs(c, ts);
       ELMxxCall(ELMxxComputeLakeTemperature(c.elm, &c.ierr), &c.ierr);
-      captureLakeTempOutputs(c);
     }
 
     // Shared-kernel phases (read from persistent state written above)
