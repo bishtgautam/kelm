@@ -77,9 +77,11 @@ cmake -B build -S . -DENABLE_HIP=ON -DENABLE_OPENMP=OFF
 ## Running the C++ driver
 
 The C++ driver (`elmxx_driver`) reads a pre-recorded ELM diagnostic binary
-produced by a Fortran ELM run, exercises the SurfaceRadiation and
-UrbanRadiation kernels for every timestep, and compares the C++ results
-against the Fortran reference values.
+produced by a Fortran ELM run and executes the full ELM physics sequence
+(SurfaceRadiation → UrbanRadiation → CanopyHydrology → CanopySunShadeFractions
+→ CanopyTemperature → BareGroundFluxes → CanopyFluxes → UrbanFluxes →
+LakeFluxes → LakeTemperature → SoilTemperature → SoilFluxes → SurfRunInfil
+→ RootWaterUpdate → HydrologyDrainage → LakeHydrology) for every timestep.
 
 ```bash
 # Usage
@@ -90,66 +92,71 @@ The diagnostic binary is produced by a standard ELM simulation when the
 `ELMDIAG1` history stream is active.  The path recorded in `CMakeCache.txt`
 during the configure step is used by the CTest validation tests.
 
-**Expected output (truncated example):**
+**Expected output (example — numbers depend on the binary):**
 
 ```
-=== ELMxx Driver ===
-TimeSeries: 48 timesteps, 2 columns (1 natural, 1 urban)
-[ts  0] SurfRad  max_err = 0.0000e+00   UrbanRad max_err = 0.0000e+00
-...
-PASS: all timesteps within tolerance.
+ELMxx driver: 2 natural cols, 3 patches, 2 urban LUs, 1 lake cols, 48 timesteps
+  Timestep 0 complete
+  Timestep 47 complete
+Done (48 timesteps)
 ```
 
 ---
 
 ## Running the Fortran driver
 
-The Fortran driver (`elmxx_driver_f`) runs a hard-coded bare-ground
-SurfaceRadiation scenario (1 column, 1 patch, no snow, no vegetation),
-prints the computed and expected values, and reports PASS/FAIL.
+The Fortran driver (`elmxx_driver_f`) mirrors the C++ driver exactly: it reads
+the same ELM diagnostic binary and runs the identical full physics sequence
+through the Fortran-language C API bindings.
 
 ```bash
 # Usage
-mpirun -n 1 build/driver/elmxx_driver_f
+mpirun -n 1 build/driver/elmxx_driver_f /path/to/elm_diagnostics.bin
 ```
 
-No input files are needed.
-
-**Expected output:**
+**Expected output (example — numbers depend on the binary):**
 
 ```
-=== ELMxx Fortran Driver ===
-MPI Size:  1
-Created ELMxx model (1 column, 1 patch)
-
---- SurfaceRadiation results (bare ground) ---
-  fsa    =     545.0000  expected =     545.0000
-  fsr    =     105.0000  expected =     105.0000
-  sabv   =       0.0000  expected =       0.0000
-  sabg   =     545.0000  expected =     545.0000
-  parveg =       0.0000  expected =       0.0000
-PASS: all values match expected.
-Destroyed ELMxx model
+ === ELMxx Fortran Driver ===
+ MPI Size:  1
+ Reading: /path/to/elm_diagnostics.bin
+  Timesteps: 48  NatCols: 2  NatPatches: 3  UrbanLuns: 2
+  LakeCols: 1  LakePatches: 1  LakeTopo: 1  LakeGC: 1
+  Timestep 0 complete
+  Timestep 47 complete
 ```
-
-The scenario uses:
-- Incoming SW: VIS direct = 200 W/m², VIS diffuse = 50 W/m²,
-  NIR direct = 300 W/m², NIR diffuse = 100 W/m²
-- Ground albedo: VIS = 0.10, NIR = 0.20
-- Expected absorbed = 650 × (1 − weighted albedo) = 545 W/m²
 
 ---
 
 ## Running the tests
 
-The CTest suite contains 28 validation tests covering all implemented kernels:
+The CTest suite contains 28 tests (10 unit + 17 data-driven validation + 1
+end-to-end integration) covering all implemented kernels:
 
 ```bash
 cd build
 ctest --output-on-failure        # run all tests
 ctest -R soiltemp                # run only tests matching "soiltemp"
+ctest -R lake                    # run only lake tests
 ctest -j4 --output-on-failure    # run in parallel
 ```
+
+**Unit tests** (googletest, no external data required):
+
+| Test name | Coverage |
+|-----------|----------|
+| `ELMxxBasicTests` | ELMxxCreate / ELMxxDestroy / error codes |
+| `SurfaceRadiationTests` | SurfaceRadiation |
+| `UrbanRadiationTests` | UrbanRadiation |
+| `CanopyHydrologyTests` | CanopyHydrology |
+| `CanopySunShadeFractionsTests` | CanopySunShadeFractions |
+| `CanopyTemperatureTests` | CanopyTemperature |
+| `MoninObukhovTests` | Monin-Obukhov similarity |
+| `BareGroundFluxesTests` | BareGroundFluxes |
+| `CanopyFluxesTests` | CanopyFluxes |
+| `UrbanFluxesTests` | UrbanFluxes |
+
+**Data-driven validation tests** (compare against Fortran ELM reference binary):
 
 | Test name | Kernel validated |
 |-----------|-----------------|
@@ -170,7 +177,7 @@ ctest -j4 --output-on-failure    # run in parallel
 | `test_lakeflux_val` | LakeFluxes |
 | `test_laketemp_val` | LakeTemperature |
 | `test_lakehydro_val` | LakeHydrology |
-| `test_integration` | End-to-end integration |
+| `test_integration` | End-to-end (all kernels chained) |
 
 ---
 
