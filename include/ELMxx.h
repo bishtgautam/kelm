@@ -2081,7 +2081,7 @@ ELMXX_EXTERN void ELMxxGetSRI_QflxGrossEvapSoil(ELMxxType elm, double *values, i
 /// Run SurfRunInfil.
 ELMXX_EXTERN void ELMxxComputeSurfRunInfil(ELMxxType elm, ELMxxErrorCode *status);
 /// Run SurfRunInfil for natural columns only.
-ELMXX_EXTERN void ELMxxComputeSurfRunInfilNatural(ELMxxType elm, ELMxxErrorCode *status);
+ELMXX_EXTERN void ELMxxComputeSurfRunInfilHydroActive(ELMxxType elm, ELMxxErrorCode *status);
 /// Run SurfRunInfil for urban columns only.
 ELMXX_EXTERN void ELMxxComputeSurfRunInfilUrban(ELMxxType elm, ELMxxErrorCode *status);
 

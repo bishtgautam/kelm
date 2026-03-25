@@ -7035,12 +7035,12 @@ module elmxx_mod
       integer(c_int)     :: status
     end subroutine ELMxxComputeSoilFluxesNatural_C
 
-    subroutine ELMxxComputeSurfRunInfilNatural_C(elm, status) &
-        bind(C, name="ELMxxComputeSurfRunInfilNatural")
+    subroutine ELMxxComputeSurfRunInfilHydroActive_C(elm, status) &
+        bind(C, name="ELMxxComputeSurfRunInfilHydroActive")
       import :: c_int, c_ptr
       type(c_ptr), value :: elm
       integer(c_int)     :: status
-    end subroutine ELMxxComputeSurfRunInfilNatural_C
+    end subroutine ELMxxComputeSurfRunInfilHydroActive_C
 
     subroutine ELMxxComputeRootWaterUpdateNatural_C(elm, status) &
         bind(C, name="ELMxxComputeRootWaterUpdateNatural")
@@ -13306,10 +13306,10 @@ contains
     call ELMxxComputeSoilFluxesNatural_C(elm%ptr, status)
   end subroutine ELMxxComputeSoilFluxesNatural
 
-  subroutine ELMxxComputeSurfRunInfilNatural(elm, status)
+  subroutine ELMxxComputeSurfRunInfilHydroActive(elm, status)
     type(ELMxxType), intent(in)  :: elm
     integer(c_int),  intent(out) :: status
-    call ELMxxComputeSurfRunInfilNatural_C(elm%ptr, status)
+    call ELMxxComputeSurfRunInfilHydroActive_C(elm%ptr, status)
   end subroutine ELMxxComputeSurfRunInfilNatural
 
   subroutine ELMxxComputeRootWaterUpdateNatural(elm, status)

@@ -387,7 +387,7 @@ static void SurfRunInfil(SurfRunInfilData &d) {
 /// All columns in the workspace are natural (ISTSOIL, ISTCROP, ISTWET).
 /// No urban branching.  Uses hydrologyc filter to iterate over columns.
 /// Equivalent to Pass 1 + Pass 3 (soil/crop path) of the mixed function.
-static void SurfRunInfilNatural(SurfRunInfilData &d) {
+static void SurfRunInfilHydroActive(SurfRunInfilData &d) {
   const int nfc_h   = d.numFilterHydro;
   const double dt   = d.dtime;
   const int origfl  = d.origflag;

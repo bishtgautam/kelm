@@ -1099,7 +1099,7 @@ int main(int argc, char **argv) {
     // Shared-kernel phases (read from persistent state written above)
     ELMxxCall(ELMxxComputeSoilTemperatureNatural(c.elm, &c.ierr), &c.ierr);
     ELMxxCall(ELMxxComputeSoilFluxesNatural(c.elm, &c.ierr), &c.ierr);
-    ELMxxCall(ELMxxComputeSurfRunInfilNatural(c.elm, &c.ierr), &c.ierr);
+    ELMxxCall(ELMxxComputeSurfRunInfilHydroActive(c.elm, &c.ierr), &c.ierr);
     ELMxxCall(ELMxxComputeRootWaterUpdateNatural(c.elm, &c.ierr), &c.ierr);
     ELMxxCall(ELMxxComputeHydrologyDrainageNatural(c.elm, &c.ierr), &c.ierr);
 

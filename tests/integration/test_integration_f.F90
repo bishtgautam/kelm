@@ -928,7 +928,7 @@ program test_integration_f
       ! ── Shared-kernel phases ──────────────────────────────────────────────
       ELMxxCallA(ELMxxComputeSoilTemperatureNatural(elm, status))
       ELMxxCallA(ELMxxComputeSoilFluxesNatural(elm, status))
-      ELMxxCallA(ELMxxComputeSurfRunInfilNatural(elm, status))
+      ELMxxCallA(ELMxxComputeSurfRunInfilHydroActive(elm, status))
       ELMxxCallA(ELMxxComputeRootWaterUpdateNatural(elm, status))
       ELMxxCallA(ELMxxComputeHydrologyDrainageNatural(elm, status))
 

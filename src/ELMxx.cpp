@@ -2381,7 +2381,7 @@ static ELMXX::SoilFluxesData BuildSoilFluxesNaturalView(ELMxxType elm) {
   return d;
 }
 
-static ELMXX::SurfRunInfilData BuildSurfRunInfilNaturalView(ELMxxType elm) {
+static ELMXX::SurfRunInfilData BuildSurfRunInfilHydroActiveView(ELMxxType elm) {
   ELMXX::SurfRunInfilData d;
 
   d.numCols = elm->numNaturalColumns;
@@ -2811,14 +2811,14 @@ void ELMxxComputeSoilFluxesNatural(ELMxxType elm, ELMxxErrorCode *status) {
   } catch (...) { *status = ELMXX_ERR_INTERNAL; }
 }
 
-void ELMxxComputeSurfRunInfilNatural(ELMxxType elm, ELMxxErrorCode *status) {
+void ELMxxComputeSurfRunInfilHydroActive(ELMxxType elm, ELMxxErrorCode *status) {
   if (elm == nullptr || status == nullptr) {
     if (status) *status = ELMXX_ERR_INVALID_ARGUMENT;
     return;
   }
   try {
-    auto d = BuildSurfRunInfilNaturalView(elm);
-    ELMXX::SurfRunInfilNatural(d);
+    auto d = BuildSurfRunInfilHydroActiveView(elm);
+    ELMXX::SurfRunInfilHydroActive(d);
     *status = ELMXX_SUCCESS;
   } catch (...) { *status = ELMXX_ERR_INTERNAL; }
 }
