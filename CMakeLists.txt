@@ -7,8 +7,16 @@ set(CMAKE_CXX_STANDARD_REQUIRED ON)
 set(CMAKE_CXX_EXTENSIONS OFF)
 
 # Prevent CMake from adding SDK include paths that conflict with compiler's
-# standard library on macOS when using non-Apple compilers
-if(APPLE)
+# standard library on macOS when using non-Apple compilers.
+#
+# This must NOT be done for AppleClang. Clearing the implicit-include list stops
+# CMake recognising the SDK's usr/include as implicit, so anything that adds it
+# as an include directory (Kokkos's libdl TPL check finds dlfcn.h there) leaks
+# through as an explicit -isystem. That places the C headers ahead of libc++'s
+# and every <cstdio>/<cstddef>/<cctype> include then fails with "tried including
+# <stdio.h> but didn't find libc++'s <stdio.h> header". AppleClang already
+# resolves the SDK correctly on its own.
+if(APPLE AND NOT CMAKE_CXX_COMPILER_ID STREQUAL "AppleClang")
     set(CMAKE_CXX_IMPLICIT_INCLUDE_DIRECTORIES "")
     set(CMAKE_C_IMPLICIT_INCLUDE_DIRECTORIES "")
 
