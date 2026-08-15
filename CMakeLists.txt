@@ -11,6 +11,7 @@ set(CMAKE_CXX_EXTENSIONS OFF)
 if(APPLE)
     set(CMAKE_CXX_IMPLICIT_INCLUDE_DIRECTORIES "")
     set(CMAKE_C_IMPLICIT_INCLUDE_DIRECTORIES "")
+
 endif()
 
 # Options for Kokkos backends
@@ -26,18 +27,41 @@ option(LAYOUT_LEFT "Use LayoutLeft" ON)
 # Find MPI
 find_package(MPI REQUIRED)
 
-# Add Kokkos as a subdirectory
-set(Kokkos_ENABLE_SERIAL ${ENABLE_SERIAL} CACHE BOOL "Enable Serial backend")
-set(Kokkos_ENABLE_OPENMP ${ENABLE_OPENMP} CACHE BOOL "Enable OpenMP backend")
-set(Kokkos_ENABLE_CUDA ${ENABLE_CUDA} CACHE BOOL "Enable CUDA backend")
-set(Kokkos_ENABLE_HIP ${ENABLE_HIP} CACHE BOOL "Enable HIP backend")
-set(Kokkos_ENABLE_SYCL ${ENABLE_SYCL} CACHE BOOL "Enable SYCL backend")
+# ---------------------------------------------------------------------------
+# Kokkos: either provided by a parent build (E3SM, via EKAT) or built here
+# from the bundled submodule for standalone use.
+#
+# ELMXX_STANDALONE gates everything that only makes sense outside E3SM: the
+# bundled Kokkos, the example drivers, and the test suite (whose googletest
+# lives inside the Kokkos submodule at externals/kokkos/tpls/gtest and is
+# therefore unavailable when Kokkos comes from elsewhere).
+#
+# ELMxx's bundled Kokkos and EKAT's are the same E3SM-Project/kokkos fork at
+# version 4.5.1, two commits apart, so either satisfies ELMxx identically.
+# ---------------------------------------------------------------------------
+if (TARGET Kokkos::kokkos)
+    set(ELMXX_STANDALONE FALSE)
+    message(STATUS "ELMxx: using Kokkos provided by the parent build")
+else()
+    set(ELMXX_STANDALONE TRUE)
+    message(STATUS "ELMxx: building bundled Kokkos from externals/kokkos")
 
-add_subdirectory(externals/kokkos)
+    set(Kokkos_ENABLE_SERIAL ${ENABLE_SERIAL} CACHE BOOL "Enable Serial backend")
+    set(Kokkos_ENABLE_OPENMP ${ENABLE_OPENMP} CACHE BOOL "Enable OpenMP backend")
+    set(Kokkos_ENABLE_CUDA ${ENABLE_CUDA} CACHE BOOL "Enable CUDA backend")
+    set(Kokkos_ENABLE_HIP ${ENABLE_HIP} CACHE BOOL "Enable HIP backend")
+    set(Kokkos_ENABLE_SYCL ${ENABLE_SYCL} CACHE BOOL "Enable SYCL backend")
+
+    add_subdirectory(externals/kokkos)
+endif()
 
 # Include directories
-include_directories(${CMAKE_SOURCE_DIR}/include)
-include_directories(${CMAKE_SOURCE_DIR}/externals/kokkos/core/src)
+include_directories(${PROJECT_SOURCE_DIR}/include)
+if (ELMXX_STANDALONE)
+    # When Kokkos is provided by the parent build, the Kokkos::kokkos target
+    # carries its own usage requirements and this path does not exist.
+    include_directories(${PROJECT_SOURCE_DIR}/externals/kokkos/core/src)
+endif()
 
 # Add compile definitions based on options
 if(ENABLE_CUDA)
@@ -67,12 +91,17 @@ endif()
 # Add src subdirectory to build libelmxx.a
 add_subdirectory(src)
 
-# Add driver subdirectory
-add_subdirectory(driver)
+# Example drivers and the test suite are standalone-only: E3SM needs just
+# libelmxx.a, and the tests depend on googletest vendored inside the Kokkos
+# submodule (externals/kokkos/tpls/gtest).
+if (ELMXX_STANDALONE)
+    # Add driver subdirectory
+    add_subdirectory(driver)
 
-# Add tests (optional, controlled by BUILD_TESTING)
-option(BUILD_TESTING "Build tests" ON)
-if(BUILD_TESTING)
-    enable_testing()
-    add_subdirectory(tests)
+    # Add tests (optional, controlled by BUILD_TESTING)
+    option(BUILD_TESTING "Build tests" ON)
+    if(BUILD_TESTING)
+        enable_testing()
+        add_subdirectory(tests)
+    endif()
 endif()
