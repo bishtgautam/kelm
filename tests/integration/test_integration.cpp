@@ -112,6 +112,10 @@ protected:
   struct SurfRunFlow {
     int ncols = 0;
     std::vector<double> qflx_surf, qflx_infl, qflx_h2osfc_surf, h2osfc;
+    /// Columns SurfRunInfil actually computed (filter_hydrologyc, 0-based).
+    /// Outside these the kernel leaves its views at their zero init, so those
+    /// entries carry no meaning and must not be overlaid downstream.
+    std::vector<int32_t> cols;
   };
 
   // ─── Overlay helpers ───────────────────────────────────────────
@@ -2091,6 +2095,7 @@ protected:
 
       // ── Capture outputs for HydrologyDrainage ──
       srf.ncols = nc;
+      srf.cols = filt_hydro;
       srf.qflx_surf = to_host_vec(sd.qflx_surf, nc);
       srf.qflx_infl = to_host_vec(sd.qflx_infl, nc);
       srf.qflx_h2osfc_surf = to_host_vec(sd.qflx_h2osfc_surf, nc);
@@ -2281,8 +2286,14 @@ protected:
 
     // ── Overlay flowing values from SurfRunInfil + SoilFluxes + C-API ──
     // SurfRunInfil outputs (full-domain column vectors) — skip if unavailable
+    // Only the columns SurfRunInfil computed. Overlaying the whole domain
+    // would push its zero-initialised views over columns outside
+    // filter_hydrologyc, where the values loaded from the binary above are the
+    // correct ones -- ELM produces those elsewhere in the timestep.
     if (srf.ncols == nc) {
-      for (int c = 0; c < nc; ++c) {
+      for (int fc = 0; fc < static_cast<int>(srf.cols.size()); ++fc) {
+        const int c = srf.cols[fc];
+        if (c < 0 || c >= nc) continue;
         kv::set(d.qflx_surf, c, srf.qflx_surf[c]);
         kv::set(d.qflx_infl, c, srf.qflx_infl[c]);
         kv::set(d.qflx_h2osfc_surf, c, srf.qflx_h2osfc_surf[c]);

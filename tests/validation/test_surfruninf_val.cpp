@@ -318,9 +318,20 @@ protected:
       auto h = Kokkos::create_mirror_view(view);
       Kokkos::deep_copy(h, view);
 
+      // Compare only the layers the kernel actually computes. Both ELM
+      // (SoilHydrologyMod, "do j = 1,nlevbed") and ELMxx recompute these
+      // per-layer quantities over 1..nlevbed only. Below the bedrock the two
+      // legitimately differ: ELM's column arrays still carry values written by
+      // earlier routines in the timestep, whereas a standalone kernel run
+      // starts from a zeroed view and has no such history. Those layers are not
+      // this kernel's output, so comparing them tests nothing.
+      auto nlevbed_vec = get_int_vec(inputs, "nlevbed");
       for (int fc = 0; fc < static_cast<int>(filter_0.size()); ++fc) {
         int c = filter_0[fc];
-        for (int j = 0; j < NLEVGRND; ++j) {
+        const int nlev = (c < static_cast<int>(nlevbed_vec.size()))
+                             ? std::min(nlevbed_vec[c], NLEVGRND)
+                             : NLEVGRND;
+        for (int j = 0; j < nlev; ++j) {
           double ref = rec->data2d[c * rec->n2 + j];
           expect_near(h(c, j), ref,
                       "ts=" + std::to_string(ts) + ":" + varname +
