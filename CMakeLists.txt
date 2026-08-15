@@ -12,6 +12,21 @@ if(APPLE)
     set(CMAKE_CXX_IMPLICIT_INCLUDE_DIRECTORIES "")
     set(CMAKE_C_IMPLICIT_INCLUDE_DIRECTORIES "")
 
+    # macOS SDK 26 headers (mach/port.h) define
+    #     xnu_static_assert_struct_size(...) -> _Static_assert(...)
+    # and mach/message.h uses it at file scope. _Static_assert is C11; clang
+    # accepts it in C++ as an extension, GCC's C++ frontend does not, so any C++
+    # translation unit that reaches a mach header fails to parse. In this project
+    # that is googletest (gtest-all.cc includes mach/mach_init.h for timing),
+    # which otherwise makes the whole test suite unbuildable with Homebrew GCC.
+    #
+    # static_assert(expr, msg) is the exact C++ spelling of the same construct,
+    # so the mapping is faithful. C is untouched -- _Static_assert is standard
+    # there and redefining it would be wrong.
+    if(CMAKE_CXX_COMPILER_ID STREQUAL "GNU")
+        add_compile_definitions(
+            $<$<COMPILE_LANGUAGE:CXX>:_Static_assert=static_assert>)
+    endif()
 endif()
 
 # Options for Kokkos backends
