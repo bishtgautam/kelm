@@ -11,7 +11,7 @@ target_link_libraries(elmxx_driver
 )
 target_include_directories(elmxx_driver
     PRIVATE
-    ${CMAKE_SOURCE_DIR}/include
+    ${PROJECT_SOURCE_DIR}/include
 )
 set_source_files_properties(driver.cpp PROPERTIES LANGUAGE CXX)
 install(TARGETS elmxx_driver DESTINATION bin)
@@ -21,7 +21,7 @@ add_library(elmxx_diagreader_c STATIC DiagReaderC.cpp)
 target_include_directories(elmxx_diagreader_c
     PUBLIC
     ${CMAKE_CURRENT_SOURCE_DIR}   # DiagnosticReader.h, DiagReaderC.h
-    ${CMAKE_SOURCE_DIR}/include
+    ${PROJECT_SOURCE_DIR}/include
 )
 target_link_libraries(elmxx_diagreader_c
     PRIVATE
@@ -42,7 +42,7 @@ target_link_libraries(elmxx_driver_f
 )
 target_include_directories(elmxx_driver_f
     PRIVATE
-    ${CMAKE_BINARY_DIR}/mod
-    ${CMAKE_SOURCE_DIR}/include/finclude
+    ${PROJECT_BINARY_DIR}/mod
+    ${PROJECT_SOURCE_DIR}/include/finclude
 )
 install(TARGETS elmxx_driver_f DESTINATION bin)

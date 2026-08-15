@@ -2,7 +2,7 @@
 cmake_minimum_required(VERSION 3.16)
 
 # Google Test is included with Kokkos
-include_directories(${CMAKE_SOURCE_DIR}/externals/kokkos/tpls/gtest)
+include_directories(${PROJECT_SOURCE_DIR}/externals/kokkos/tpls/gtest)
 
 # Add unit tests subdirectory
 add_subdirectory(unit)

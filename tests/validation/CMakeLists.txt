@@ -26,9 +26,9 @@ if(ELMXX_LAKE_DIAG_BINARY_PATH)
 endif()
 
 # Include paths
-include_directories(${CMAKE_SOURCE_DIR}/include)
-include_directories(${CMAKE_SOURCE_DIR}/include/private)
-include_directories(${CMAKE_SOURCE_DIR}/externals/kokkos/tpls/gtest/gtest)
+include_directories(${PROJECT_SOURCE_DIR}/include)
+include_directories(${PROJECT_SOURCE_DIR}/include/private)
+include_directories(${PROJECT_SOURCE_DIR}/externals/kokkos/tpls/gtest/gtest)
 
 set(VAL_TESTS
     test_surfrad_val
@@ -52,8 +52,8 @@ foreach(test ${VAL_TESTS})
         add_executable(${test} ${test}.cpp)
         target_link_libraries(${test} PRIVATE elmxx kokkoscore gtest)
         target_include_directories(${test} PRIVATE
-            ${CMAKE_SOURCE_DIR}/include
-            ${CMAKE_SOURCE_DIR}/include/private
+            ${PROJECT_SOURCE_DIR}/include
+            ${PROJECT_SOURCE_DIR}/include/private
             ${CMAKE_CURRENT_SOURCE_DIR}
         )
         target_compile_definitions(${test} PRIVATE
@@ -74,8 +74,8 @@ target_link_libraries(integration_driver
 )
 target_include_directories(integration_driver
     PRIVATE
-    ${CMAKE_SOURCE_DIR}/include
-    ${CMAKE_SOURCE_DIR}/include/private
+    ${PROJECT_SOURCE_DIR}/include
+    ${PROJECT_SOURCE_DIR}/include/private
 )
 set_source_files_properties(integration_driver.cpp PROPERTIES LANGUAGE CXX)
 
@@ -91,8 +91,8 @@ foreach(test ${LAKE_VAL_TESTS})
         add_executable(${test} ${test}.cpp)
         target_link_libraries(${test} PRIVATE elmxx kokkoscore gtest)
         target_include_directories(${test} PRIVATE
-            ${CMAKE_SOURCE_DIR}/include
-            ${CMAKE_SOURCE_DIR}/include/private
+            ${PROJECT_SOURCE_DIR}/include
+            ${PROJECT_SOURCE_DIR}/include/private
             ${CMAKE_CURRENT_SOURCE_DIR}
         )
         target_compile_definitions(${test} PRIVATE
