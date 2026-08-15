@@ -95,7 +95,7 @@ struct NaturalColumnData {
   DECLARE_DEVICE_VIEW(2DReal, dz_soi)          // hydrology soil-only thickness [m] (C, NLEVGRND)
   DECLARE_DEVICE_VIEW(2DReal, watsat)          // col_pp%watsat — saturated vol water content (C, NLEVSOI)
   DECLARE_DEVICE_VIEW(2DReal, watsat_soi)      // hydrology soil-only porosity [-] (C, NLEVGRND)
-  DECLARE_DEVICE_VIEW(2DReal, watfc)           // col_pp%watfc — field capacity water content (C, NLEVSOI)
+  DECLARE_DEVICE_VIEW(2DReal, watfc)           // col_pp%watfc — field capacity water content (C, NLEVGRND)
   DECLARE_DEVICE_VIEW(2DReal, sucsat)          // col_pp%sucsat — saturated matric potential [mm] (C, NLEVSOI)
   DECLARE_DEVICE_VIEW(2DReal, bsw)             // col_pp%bsw — Clapp-Hornberger "b" parameter (C, NLEVSOI)
   DECLARE_DEVICE_VIEW(1DReal, smpmin)          // col_pp%smpmin — minimum allowed matric potential [mm]

@@ -1049,22 +1049,24 @@ protected:
     set_col_2d("h2osoi_ice", ELMxxSetH2osoiIce);
     set_col_2d("dz", ELMxxSetDz);
 
-    // 2D soil properties: binary stores (C, NLEVGRND=15), truncate to NLEVSOI=10
-    auto set_col_2d_trunc = [&](const char *var, auto setter) {
+    // 2D soil properties: the binary stores (C, NLEVGRND=15) and the views are
+    // NLEVGRND too, so set them whole. Do not truncate to NLEVSOI --
+    // SoilTemperature indexes watsat/sucsat/bsw over 0..NLEVGRND-1 for its
+    // supercooling term, so layers 10-14 must carry real values.
+    auto set_col_2d_soil = [&](const char *var, auto setter) {
       int n1, n2;
       auto full = get_2d(inputs, var, n1, n2);
       if (full.empty()) return;
       auto nat = extract_natural_columns_2d(full, n1, n2);
-      auto trunc = truncate_2d(nat, numNatCol_, n2, NLEVSOI);
-      auto cm = to_layout_left(trunc, numNatCol_, NLEVSOI);
-      int sz[2] = {numNatCol_, NLEVSOI};
+      auto cm = to_layout_left(nat, numNatCol_, n2);
+      int sz[2] = {numNatCol_, n2};
       setter(elm, cm.data(), sz, &ierr);
       ASSERT_EQ(ierr, ELMXX_SUCCESS);
     };
-    set_col_2d_trunc("watsat", ELMxxSetWatsat);
-    set_col_2d_trunc("watfc", ELMxxSetWatfc);
-    set_col_2d_trunc("sucsat", ELMxxSetSucsat);
-    set_col_2d_trunc("bsw", ELMxxSetBsw);
+    set_col_2d_soil("watsat", ELMxxSetWatsat);
+    set_col_2d_soil("watfc", ELMxxSetWatfc);
+    set_col_2d_soil("sucsat", ELMxxSetSucsat);
+    set_col_2d_soil("bsw", ELMxxSetBsw);
 
     // ── Column 1D: fresh scalar fields ──
     {

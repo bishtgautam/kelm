@@ -9,8 +9,10 @@
 /// PFT parameters (z0mr_pft, displar_pft) are set directly (size 17).
 ///
 /// Dimension note: The Fortran binary stores soil properties (watsat, watfc,
-/// sucsat, bsw) with nlevgrnd=15 layers, but C++ views use NLEVSOI=10.
-/// We truncate to the first 10 layers before setting.
+/// sucsat, bsw) with nlevgrnd=15 layers, and the C++ views are NLEVGRND=15 too,
+/// so they are set whole. They must not be truncated to NLEVSOI: SoilTemperature
+/// indexes watsat/sucsat/bsw over the full 0..NLEVGRND-1 range (its supercooling
+/// term), so layers 10-14 have to carry real values.
 
 #include "DiagnosticReader.h"
 #include "ELMxx.h"
@@ -61,7 +63,7 @@ protected:
                 {"dz", ELMxxSetDz}});
 
     // Soil properties: truncate from nlevgrnd=15 to NLEVSOI=10
-    set_col_2d_trunc(elm, inputs, NLEVSOI,
+    set_col_2d(elm, inputs,
                      {{"watsat", ELMxxSetWatsat},
                       {"watfc", ELMxxSetWatfc},
                       {"sucsat", ELMxxSetSucsat},

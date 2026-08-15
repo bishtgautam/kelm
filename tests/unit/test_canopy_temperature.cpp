@@ -122,14 +122,17 @@ protected:
     ELMxxSetDz(elm, dz_arr, sz20, &ierr);
 
     // Soil property arrays: 2D (1 column, 10 levels)
-    double watsat[NLEVSOI], watfc[NLEVSOI], sucsat[NLEVSOI], bsw[NLEVSOI];
-    for (int j = 0; j < NLEVSOI; ++j) {
+    // Soil property views are (C, NLEVGRND) -- see ELMxx.h. Sizing these
+    // NLEVSOI made every setter return ELMXX_ERR_SIZE_MISMATCH and silently
+    // leave the views zeroed, which drove soilbeta to 1 via wx >= watfc==0.
+    double watsat[NLEVGRND], watfc[NLEVGRND], sucsat[NLEVGRND], bsw[NLEVGRND];
+    for (int j = 0; j < NLEVGRND; ++j) {
       watsat[j] = watsat0;
       watfc[j]  = watfc0;
       sucsat[j] = sucsat0;
       bsw[j]    = bsw0;
     }
-    int sz10[2] = {NC, NLEVSOI};
+    int sz10[2] = {NC, NLEVGRND};
     ELMxxSetWatsat(elm, watsat, sz10, &ierr);
     ELMxxSetWatfc(elm, watfc, sz10, &ierr);
     ELMxxSetSucsat(elm, sucsat, sz10, &ierr);

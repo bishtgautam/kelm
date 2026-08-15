@@ -1067,7 +1067,7 @@ ELMXX_EXTERN void ELMxxSetDz(ELMxxType elm, const double *values,
 ELMXX_EXTERN void ELMxxSetDzSoi(ELMxxType elm, const double *values,
                                 const int size[2], ELMxxErrorCode *status);
 
-/// Set saturated volumetric water content (C, NLEVSOI=10).
+/// Set saturated volumetric water content (C, NLEVGRND=15).
 ELMXX_EXTERN void ELMxxSetWatsat(ELMxxType elm, const double *values,
                                  const int size[2], ELMxxErrorCode *status);
 
@@ -1075,15 +1075,15 @@ ELMXX_EXTERN void ELMxxSetWatsat(ELMxxType elm, const double *values,
 ELMXX_EXTERN void ELMxxSetWatsatSoi(ELMxxType elm, const double *values,
                                     const int size[2], ELMxxErrorCode *status);
 
-/// Set field capacity water content (C, NLEVSOI=10).
+/// Set field capacity water content (C, NLEVGRND=15).
 ELMXX_EXTERN void ELMxxSetWatfc(ELMxxType elm, const double *values,
                                 const int size[2], ELMxxErrorCode *status);
 
-/// Set saturated matric potential [mm] (C, NLEVSOI=10).
+/// Set saturated matric potential [mm] (C, NLEVGRND=15).
 ELMXX_EXTERN void ELMxxSetSucsat(ELMxxType elm, const double *values,
                                  const int size[2], ELMxxErrorCode *status);
 
-/// Set Clapp-Hornberger "b" parameter (C, NLEVSOI=10).
+/// Set Clapp-Hornberger "b" parameter (C, NLEVGRND=15).
 ELMXX_EXTERN void ELMxxSetBsw(ELMxxType elm, const double *values,
                               const int size[2], ELMxxErrorCode *status);
 

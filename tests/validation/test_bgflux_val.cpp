@@ -41,7 +41,7 @@ protected:
       {"t_soisno", ELMxxSetTSoisno}, {"h2osoi_liq", ELMxxSetH2osoiLiq},
       {"h2osoi_ice", ELMxxSetH2osoiIce}, {"dz", ELMxxSetDz},
     });
-    set_col_2d_trunc(elm, inputs, NLEVSOI, {{"watsat", ELMxxSetWatsat}});
+    set_col_2d(elm, inputs, {{"watsat", ELMxxSetWatsat}});
 
     // ── Gridcell → column broadcast ──
     set_gc_to_col(elm, inputs, {
