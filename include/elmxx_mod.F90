@@ -13310,7 +13310,7 @@ contains
     type(ELMxxType), intent(in)  :: elm
     integer(c_int),  intent(out) :: status
     call ELMxxComputeSurfRunInfilHydroActive_C(elm%ptr, status)
-  end subroutine ELMxxComputeSurfRunInfilNatural
+  end subroutine ELMxxComputeSurfRunInfilHydroActive
 
   subroutine ELMxxComputeRootWaterUpdateNatural(elm, status)
     type(ELMxxType), intent(in)  :: elm
