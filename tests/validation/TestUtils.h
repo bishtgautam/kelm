@@ -59,6 +59,13 @@ get_1d(const std::map<std::string, const DiagRecord *> &records,
   auto it = records.find(varname);
   if (it == records.end())
     return {};
+  // Config scalars (dtime, origflag, e_ice, ...) are written by ELM with
+  // diag_snapshot_scalar, i.e. ndims == 0, which populates `scalar` and leaves
+  // `data1d` empty. Surface them as a one-element vector so callers can treat
+  // scalar and 1-D records alike; otherwise they read as "not found" and
+  // callers with a default silently use the wrong value.
+  if (it->second->ndims == 0)
+    return {it->second->scalar};
   return it->second->data1d;
 }
 

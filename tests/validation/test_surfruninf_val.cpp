@@ -102,6 +102,9 @@ protected:
       const std::string &key) {
     auto it = m.find(key);
     if (it == m.end()) return {};
+    // Scalars (ndims == 0) surface as a one-element vector -- see get_1d() in
+    // TestUtils.h, which this mirrors.
+    if (it->second->ndims == 0) return {it->second->scalar};
     return it->second->data1d;
   }
 
