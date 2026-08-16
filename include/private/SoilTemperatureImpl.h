@@ -208,7 +208,12 @@ void HeatDiffusionFluxAndFactor(
 
   // Top-layer CAPR correction
   {
-    const int jn = j_top + 1;
+    // The layer below the top one. For a SINGLE snow layer the top layer is
+    // also the bottom snow layer, so its neighbour is the first soil layer --
+    // two slots down, past the standing-water node. With two or more snow
+    // layers the neighbour is genuine snow and j_top+1 happens to be right,
+    // which is why this only ever showed up at snl == -1.
+    const int jn = below(j_top);
     const double dz_top = d.dz(c, j_top);
     const double z_top = d.z(c, j_top);
     const double zi_prev = d.zi(c, j_top); // zi at index j_top (zi has size N21+1)
