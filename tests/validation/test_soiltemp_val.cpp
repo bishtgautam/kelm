@@ -185,9 +185,16 @@ protected:
       set_1d(d.frac_h2osfc, 0, get_1d_at(inputs, "frac_h2osfc", ci));
       set_1d(d.eflx_bot, 0, get_1d_at(inputs, "eflx_bot", ci));
 
-      // h2osno: not in soiltemp_in; set to 0 for tropical case
-      // (only used when snl==0 && h2osno>0 for thin snow handling)
-      set_1d(d.h2osno, 0, 0.0);
+      // h2osno from canhydro_out, which is the value SoilTemperature sees:
+      // CanopyHydrology runs earlier in the step and nothing between them
+      // changes snow mass.
+      //
+      // This used to be hardcoded to 0 "for tropical case". That was true of
+      // the brazil twins and false the moment a case with snow was used --
+      // snl = -4 with h2osno = 0 is snow layers carrying no mass, which is
+      // not a small error, it is a singular heat capacity. It produced
+      // temperatures of -2e39 K.
+      set_1d(d.h2osno, 0, snap_1d(ts, "canhydro_out:h2osno", ci));
 
       // ── 2D inputs from soiltemp_in (20-element → 21-element) ──
       row = get_2d_row_ptr(inputs, "dz", ci, n2);
@@ -232,18 +239,18 @@ protected:
       const int nlevbed_val = snap_int(ts, "soiltemp_therm:nlevbed", ci);
       set_1d(d.nlevbed, 0, nlevbed_val);
 
-      // sucsat and bsw: not in diagnostics; set safe defaults.
-      // Only used in PhaseChangeBeta for supercooled water when T < TFRZ.
-      // For tropical Brazil, soil temperatures are well above freezing.
-      {
-        double sucsat_default[NLEVGRND], bsw_default[NLEVGRND];
-        for (int j = 0; j < NLEVGRND; ++j) {
-          sucsat_default[j] = 100.0;
-          bsw_default[j] = 5.0;
-        }
-        set_2d_row(d.sucsat, 0, sucsat_default, NLEVGRND);
-        set_2d_row(d.bsw, 0, bsw_default, NLEVGRND);
-      }
+      // sucsat and bsw, from cantemp_in.
+      //
+      // These feed PhaseChangeBeta's supercooled-water term, which only
+      // activates below freezing. They used to be hardcoded to 100 and 5 with
+      // the note "for tropical Brazil, soil temperatures are well above
+      // freezing" -- true there, and false in any case that actually freezes,
+      // which is exactly the case that exercises the code they feed.
+      row = snap_2d_row(ts, "cantemp_in:sucsat", ci, n2);
+      if (row) set_2d_row(d.sucsat, 0, row, NLEVGRND);
+
+      row = snap_2d_row(ts, "cantemp_in:bsw", ci, n2);
+      if (row) set_2d_row(d.bsw, 0, row, NLEVGRND);
 
       // Column type and flags: derive from lun_itype
       const int lun_itype_val = snap_int(ts, "soiltemp_therm:lun_itype", ci);
@@ -257,12 +264,36 @@ protected:
       set_1d(d.hs_h2osfc, 0, snap_1d(ts, "soiltemp_mid:hs_h2osfc", ci));
       set_1d(d.dhsdT, 0, snap_1d(ts, "soiltemp_mid:dhsdT", ci));
 
-      // sabg_lyr: not in soiltemp diagnostics; set to 0.
-      // Only matters for snow layers (Brazil case: no snow → no effect).
+      // sabg_lyr, the per-layer absorbed solar the snowpack needs.
+      //
+      // SoilTemperature reads the COLUMN-mean sabg_lyr_col, which ELM does not
+      // record; only the patch-level surfrad_out:sabg_lyr is in the binary. So
+      // it is rebuilt here by the same weighted reduction the ground heat flux
+      // port does (and which is validated to 5.7e-14):
+      //     sabg_lyr_col(j) = sum_p sabg_lyr(p,j) * wtcol(p)
+      //
+      // This used to be hardcoded to 0, correct only while there was no snow.
+      // With a snowpack it is the entire radiative heating of the pack.
       {
-        double sabg_zero[NLEVTOT_P1];
-        for (int j = 0; j < NLEVTOT_P1; ++j) sabg_zero[j] = 0.0;
-        set_2d_row(d.sabg_lyr, 0, sabg_zero, NLEVTOT_P1);
+        double sabg_col[NLEVTOT_P1];
+        for (int j = 0; j < NLEVTOT_P1; ++j) sabg_col[j] = 0.0;
+
+        const auto &sl = reader_->get(ts, "surfrad_out:sabg_lyr");
+        const auto &wt = reader_->get(ts, "soilflx_in:wtcol").data1d;
+        const auto &pfti = reader_->get(ts, "soilflx_in:col_pfti").idata;
+        const auto &npft = reader_->get(ts, "soilflx_in:col_npfts").idata;
+
+        const int nsnw = sl.n2;                 // 6 = -nlevsno+1 .. 1
+        for (int k = 0; k < npft[ci]; ++k) {
+          const int pp = pfti[ci] - 1 + k;      // pfti is 1-based
+          for (int j = 0; j < nsnw; ++j) {
+            // record index j is ELM layer j-nlevsno+1; snow layers map to
+            // slots 0..4 and soil layer 1 to slot 6, past the SSW node.
+            const int slot = (j < NLEVSNO) ? j : (NLEVSNO + 1);
+            sabg_col[slot] += sl.data2d[pp * nsnw + j] * wt[pp];
+          }
+        }
+        set_2d_row(d.sabg_lyr, 0, sabg_col, NLEVTOT_P1);
       }
 
       // ── Run the kernel ──
@@ -380,6 +411,17 @@ TEST_F(SoilTempValidation, SweepAllTimesteps) {
   // and round-off accumulates where it is not.
   double by_layer[NLEVSNO + NLEVGRND] = {0.0};
   double moved_by_layer[NLEVSNO + NLEVGRND] = {0.0};
+  // Worst error grouped by snow-layer count. If the solve is fine without
+  // snow and diverges with it, that separates a snow-path bug from anything
+  // else in one number per group.
+  double by_snl[6] = {0.0};
+  int    n_snl[6]  = {0};
+  // Split by whether anything froze this step. The brazil twins never freeze,
+  // so PhaseChange has never been exercised; if the error lives entirely in
+  // the freezing steps, that is the branch at fault.
+  double worst_frozen = 0.0, worst_unfrozen = 0.0;
+  int    n_frozen = 0, n_unfrozen = 0;
+  int    first_bad_ts = -1, first_bad_snl = 0;
   double worst_ref = 0.0, worst_got = 0.0;
   int compared = 0;
 
@@ -391,6 +433,15 @@ TEST_F(SoilTempValidation, SweepAllTimesteps) {
     if (!ref) continue;                       // step without a full record set
 
     for (int ci : nourban_col_indices_) {
+      const int snl_here = -reader_->get(ts, "soiltemp_in:snl").idata[ci];
+      bool froze = false;
+      {
+        const auto &tin = reader_->get(ts, "soiltemp_in:t_soisno");
+        for (int j = 0; j < tin.n2; ++j) {
+          const double tv = tin.data2d[ci * tin.n2 + j];
+          if (std::fabs(tv) < 1.0e35 && tv < 273.15) { froze = true; break; }
+        }
+      }
       SoilTemperatureData d = run_column(ts, ci);
 
       double actual21[NLEVTOT_P1];
@@ -406,6 +457,15 @@ TEST_F(SoilTempValidation, SweepAllTimesteps) {
         const int slot = (j < NLEVSNO) ? j : j + 1;
         const double diff = std::fabs(actual21[slot] - ref[j]);
         const double moved = std::fabs(ref[j] - before[j]);
+        if (froze) { worst_frozen = std::max(worst_frozen, diff); ++n_frozen; }
+        else        { worst_unfrozen = std::max(worst_unfrozen, diff); ++n_unfrozen; }
+        if (snl_here >= 0 && snl_here < 6) {
+          by_snl[snl_here] = std::max(by_snl[snl_here], diff);
+          ++n_snl[snl_here];
+        }
+        if (diff > 1.0e-6 && first_bad_ts < 0) {
+          first_bad_ts = ts; first_bad_snl = snl_here;
+        }
         if (diff > worst_t) {
           worst_t = diff;
           worst_step = ts; worst_col = ci; worst_layer = j;
@@ -438,6 +498,18 @@ TEST_F(SoilTempValidation, SweepAllTimesteps) {
             << worst_frac << "  at step " << frac_step << " col " << frac_col
             << " layer " << frac_layer << " (layer moved " << frac_moved
             << " K, disagreement " << frac_diff << " K)\n"
+            << "  worst |dT| FROZEN steps   " << worst_frozen
+            << "  (" << n_frozen << " comparisons)\n"
+            << "  worst |dT| UNFROZEN steps " << worst_unfrozen
+            << "  (" << n_unfrozen << " comparisons)\n"
+            << "  worst |dT| by SNOW LAYER COUNT:\n";
+  for (int k = 0; k < 6; ++k) {
+    if (n_snl[k] == 0) continue;
+    std::cout << "    snl = -" << k << "   worst dT " << by_snl[k]
+              << "   (" << n_snl[k] << " comparisons)\n";
+  }
+  std::cout << "  first |dT| > 1e-6 at step " << first_bad_ts
+            << " with " << first_bad_snl << " snow layers\n"
             << "  worst |dT| by layer (K), and how far that layer moved:\n";
   for (int j = 0; j < NLEVSNO + NLEVGRND; ++j) {
     if (moved_by_layer[j] == 0.0 && by_layer[j] == 0.0) continue;
