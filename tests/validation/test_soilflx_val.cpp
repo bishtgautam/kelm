@@ -18,6 +18,7 @@
 
 #include <Kokkos_Core.hpp>
 #include <gtest/gtest.h>
+#include <iostream>
 
 #include <algorithm>
 #include <cmath>
@@ -34,6 +35,26 @@ using namespace ELMXX;
 
 // Relative tolerance for floating-point comparison.
 static constexpr double RTOL = 1.0e-7;
+
+/// ABSOLUTE tolerance for errsoi_patch / errsoi_col [W/m2].
+///
+/// These are energy-budget leftovers and they span ten orders of magnitude
+/// within a single timestep: errsoi_patch reaches -5.5 W/m2 on some patches
+/// while errsoi_col sits at ~3e-10. A RELATIVE criterion cannot serve both
+/// ends -- at 1e-7 it permits 5.5e-7 W/m2 of real disagreement on the large
+/// values while simultaneously demanding that two independent summation
+/// orders reproduce each other's round-off on the small ones, which is what
+/// made this test fail. The quantity at 3e-10 has no significant digits.
+///
+/// Absolute is the criterion that means the same thing at both ends. The
+/// measured worst disagreement across all four timesteps is 7.8e-14 W/m2 --
+/// the suite prints it on every run -- so 1e-12 leaves a factor of ~13, and is
+/// still six orders tighter than what the relative check allowed on the large
+/// values.
+///
+/// For scale: ELM's own balance check warns above 1e-5 W/m2
+/// (BalanceCheckMod.F90:760) and aborts above 1e-4 (:771).
+static constexpr double ERRSOI_ATOL = 1.0e-12;
 
 // ── Kokkos view helpers ──────────────────────────────────────────────
 
@@ -101,7 +122,14 @@ protected:
     reader_ = std::make_unique<DiagnosticReader>(path);
   }
 
-  static void TearDownTestSuite() { reader_.reset(); }
+  /// Also reports the measured worst errsoi disagreement, so the tolerance
+  /// above stays honest: a bound nobody re-measures drifts into one nobody
+  /// trusts.
+  static void TearDownTestSuite() {
+    std::cout << "  worst |errsoi| disagreement across all timesteps: "
+              << worst_errsoi_ << " W/m2  (tolerance " << ERRSOI_ATOL << ")\n";
+    reader_.reset();
+  }
 
   void SetUp() override {
     if (!reader_) {
@@ -123,6 +151,19 @@ protected:
         << name << ": actual=" << actual << " expected=" << expected
         << " relerr=" << relerr;
   }
+
+  /// Compare an energy-budget residual on an ABSOLUTE criterion. See
+  /// ERRSOI_ATOL for why relative cannot work for this quantity.
+  void expect_near_abs(double actual, double expected, const std::string &name) {
+    if (std::fabs(expected) >= 1.0e+35) return; // skip sentinel
+    const double diff = std::fabs(actual - expected);
+    worst_errsoi_ = std::max(worst_errsoi_, diff);
+    EXPECT_LT(diff, ERRSOI_ATOL)
+        << name << ": actual=" << actual << " expected=" << expected
+        << " absdiff=" << diff;
+  }
+
+  static inline double worst_errsoi_ = 0.0;
 
   /// Helper: get a 1D double record, or return empty vector.
   static std::vector<double> get_1d_vec(
@@ -352,10 +393,12 @@ protected:
       auto h = Kokkos::create_mirror_view(view);
       Kokkos::deep_copy(h, view);
 
+      const bool is_residual = (varname == "errsoi_patch");
       for (int p = 0; p < static_cast<int>(ref_vec.size()); ++p) {
-        expect_near(h(p), ref_vec[p],
-                    "ts=" + std::to_string(ts) + ":" + varname +
-                    "[" + std::to_string(p) + "]");
+        const std::string tag = "ts=" + std::to_string(ts) + ":" + varname +
+                                "[" + std::to_string(p) + "]";
+        if (is_residual) expect_near_abs(h(p), ref_vec[p], tag);
+        else             expect_near(h(p), ref_vec[p], tag);
       }
     };
 
@@ -400,9 +443,9 @@ protected:
         auto h = Kokkos::create_mirror_view(d.errsoi_col);
         Kokkos::deep_copy(h, d.errsoi_col);
         for (int c = 0; c < static_cast<int>(ref_vec.size()); ++c) {
-          expect_near(h(c), ref_vec[c],
-                      "ts=" + std::to_string(ts) + ":errsoi_col[" +
-                      std::to_string(c) + "]");
+          expect_near_abs(h(c), ref_vec[c],
+                          "ts=" + std::to_string(ts) + ":errsoi_col[" +
+                          std::to_string(c) + "]");
         }
       }
     }
