@@ -45,10 +45,17 @@ namespace ELMXX {
 
 /// Photosynthesis constants that ELM hardcodes in the routine body.
 namespace PhotoCon {
-/// ELM's rgas, from elm_varcon [J/K/kmol]. Not in ELMxx's Constants.h, and
-/// deliberately not added there: this is the only consumer, and every use
-/// below is ELM's rgas*1e-3 idiom.
-constexpr double RGAS       = 8314.4598;
+/// ELM's rgas [J/K/kmol]. DERIVED, not transcribed: elm_varcon takes it from
+/// SHR_CONST_RGAS = SHR_CONST_AVOGAD * SHR_CONST_BOLTZ, which is
+/// 8314.467591..., NOT the textbook 8314.4598. Writing the literal cost a
+/// 9.4e-7 relative error that showed up as ~1.2e-6 on stomatal resistance --
+/// small enough to pass for convergence noise, which is exactly why the
+/// constant has to come from the same construction the model uses. The
+/// Stefan-Boltzmann constant caused the identical problem earlier in this
+/// work; see STATUS section J.5.
+constexpr double AVOGAD     = 6.02214e26;   ///< molecules/kmol, shr_const_mod
+constexpr double BOLTZ      = 1.38065e-23;  ///< J/K/molecule, shr_const_mod
+constexpr double RGAS       = AVOGAD * BOLTZ;
 /// TFRZ is NOT redefined here -- ELMXX::TFRZ already exists in Constants.h at
 /// the same 273.15, and a second copy of a physical constant is how a checker
 /// and its subject quietly disagree.

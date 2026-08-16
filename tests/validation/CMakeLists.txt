@@ -45,6 +45,7 @@ set(VAL_TESTS
     test_hydrodrain_val
     test_surfruninf_val
     test_rootwu_val
+    test_photosyn_val
 )
 
 foreach(test ${VAL_TESTS})
