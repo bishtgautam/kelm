@@ -160,9 +160,18 @@ void FracWetPatch(
     const Real vegt = elai + esai;
     if (h2ocan > 0.0 && vegt > 0.0 && dewmx > 0.0) {
       const Real dewmxi = 1.0 / dewmx;
-      // fwet = min(1, (dewmxi/vegt * h2ocan)^(2/3))
+      // fwet = min(1, (dewmxi/vegt * h2ocan)^0.666666666666)
+      //
+      // THE EXPONENT IS ELM'S LITERAL, NOT 2/3. CanopyHydrologyMod:762 writes
+      // 0.666666666666_r8 -- twelve sixes, truncated -- which differs from the
+      // nearest double to 2/3 by 1.0e-12 relative. Through x^a that lands as
+      // 1.1-1.5e-12 on fwet, just over the 1e-12 the suite compares at.
+      // Writing 2.0/3.0 here is arguably more accurate and is still wrong for
+      // this purpose: the port exists to reproduce ELM, and a gratuitous
+      // difference costs the tolerance that would otherwise catch a real one.
+      // If the truncation is ever worth fixing, fix it in both.
       const Real arg = (dewmxi / vegt) * h2ocan;
-      fwet = Kokkos::fmin(Kokkos::pow(arg, 2.0 / 3.0), 1.0);
+      fwet = Kokkos::fmin(Kokkos::pow(arg, 0.666666666666), 1.0);
     }
     if (vegt > 0.0) {
       fdry = (1.0 - fwet) * elai / vegt;

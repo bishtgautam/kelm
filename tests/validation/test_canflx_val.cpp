@@ -102,6 +102,16 @@ protected:
   /// this makes it compute its own, from ELM's inputs, inside the Newton loop
   /// -- which is where the coupling lives and where a per-iteration error
   /// would compound rather than cancel.
+  /// True if this binary carries the Photosynthesis input records.
+  ///
+  /// They were added to ELM's instrumentation after some binaries were
+  /// written -- 1x1_glc's predates them. Without this the photosynthesis-mode
+  /// tests throw out of DiagnosticReader::get and report as physics failures.
+  bool have_photosyn_records(int ts) {
+    try { (void)reader().get(ts, "photosun_in:vcmaxcint"); return true; }
+    catch (const std::exception &) { return false; }
+  }
+
   void enable_photosynthesis(ELMxxType elm, int ts) {
     ELMxxErrorCode ierr;
     RecordMap sun, sha;
@@ -209,6 +219,12 @@ protected:
     });
 
     if (photo) {
+      if (!have_photosyn_records(ts)) {
+        std::cout << "  photosun records absent at ts " << ts
+                  << " -- photosynthesis mode NOT graded on this binary\n";
+        ELMxxDestroy(&elm, &ierr);
+        return;
+      }
       enable_photosynthesis(elm, ts);
     } else {
       set_stomatal_resistance(elm, ts);

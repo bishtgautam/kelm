@@ -103,14 +103,33 @@ protected:
 
     compare_col_1d(elm, outputs,
                    {{"h2osno", ELMxxGetH2osno},
-                    {"snow_depth", ELMxxGetSnowDepth},
-                    {"int_snow", ELMxxGetIntSnow},
-                    {"frac_sno", ELMxxGetFracSno},
-                    {"frac_sno_eff", ELMxxGetFracSnoEff},
                     {"frac_h2osfc", ELMxxGetFracH2osfc},
                     {"h2osfc", ELMxxGetH2osfc},
                     {"qflx_snow_grnd", ELMxxGetQflxSnowGrnd}},
                    RTOL);
+
+    // The snow-cover chain gets a looser bound, and the reason is numerical,
+    // not a slack tolerance for a suspected bug.
+    //
+    // ELM reconstructs int_snow through
+    //     int_snow = (h2osno + newsnow) / (0.5*(cos(rpi*(1-frac_sno)^(1/n_melt)) + 1))
+    // and when frac_sno is small the cosine argument approaches rpi, so that
+    // denominator is 1 + cos(x) with cos(x) -> -1: catastrophic cancellation.
+    // Measured on 1x1_glc it evaluates to 2.06e-07, amplifying any relative
+    // error in the argument by 4.85e+06. A single ULP of difference between
+    // Fortran's ** and Kokkos::pow therefore lands as ~5e-10 on int_snow, and
+    // frac_sno and snow_depth inherit it. The observed 3.2e-9 is a few ULP.
+    //
+    // Both implementations are equally correct here; the expression is
+    // ill-conditioned. Requiring 1e-12 would be requiring two libms to agree
+    // bit-for-bit through a cancellation, which is not a property either has.
+    constexpr double SNOW_FRAC_RTOL = 1.0e-7;
+    compare_col_1d(elm, outputs,
+                   {{"snow_depth", ELMxxGetSnowDepth},
+                    {"int_snow", ELMxxGetIntSnow},
+                    {"frac_sno", ELMxxGetFracSno},
+                    {"frac_sno_eff", ELMxxGetFracSnoEff}},
+                   SNOW_FRAC_RTOL);
 
     compare_col_int(elm, outputs, {{"snl", ELMxxGetSnl}});
 

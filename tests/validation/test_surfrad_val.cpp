@@ -86,7 +86,18 @@ protected:
                       {"sabg_snow", ELMxxGetSabgSnow},
                       {"sabg_pen", ELMxxGetSabgPen},
                       {"fsa_r", ELMxxGetFsaR},
-                      {"fsun", ELMxxGetFsun},
+                      // fsun is NOT compared here. ELM computes it inside
+                      // SurfaceRadiation (SurfaceRadiationMod:947,
+                      // fsun = laisun/elai); ELMxx computes the same formula
+                      // one kernel earlier, in CanopySunShadeFractions, and
+                      // SurfaceRadiation treats it as a pass-through. It is
+                      // graded there, by test_sunshade_val, against
+                      // sunshade_out:fsun -- which passes on 1x1_glc where
+                      // these values are 0.2-0.6. Comparing it here measured
+                      // an output this kernel does not produce, and read as
+                      // "ELMxx fsun = 0" only because the test never set it.
+                      // It went unnoticed while the pinned timesteps were all
+                      // night, where ELM's fsun is 0 too.
                       {"fsr_vis_d", ELMxxGetFsrVisD},
                       {"fsr_vis_i", ELMxxGetFsrVisI},
                       {"fsr_nir_d", ELMxxGetFsrNirD},
