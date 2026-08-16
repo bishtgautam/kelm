@@ -34,6 +34,19 @@ namespace SoilTempCon {
   constexpr int J_SSW      = NLEVSNO;        // SSW slot (5)
   constexpr int N21        = NLEVSNO + 1 + NLEVGRND; // 21
   constexpr int MAXN       = N21;             // max system size
+
+  /// The layer physically below slot j.
+  ///
+  /// This layout inserts a standing-surface-water node at slot NLEVSNO,
+  /// between the snow and the soil. ELM's conductivity and flux chains have no
+  /// such node -- they couple snow j = 0 straight to soil j = 1 and carry
+  /// standing water separately in tk_h2osfc -- so taking j+1 blindly at the
+  /// bottom snow layer pairs it with the SSW slot and the snow/soil interface
+  /// is never formed at all.
+  KOKKOS_INLINE_FUNCTION
+  constexpr int below(int j) {
+    return (j == NLEVSNO - 1) ? FIRST_SOIL : (j + 1);
+  }
 } // namespace SoilTempCon
 
 // ═══════════════════════════════════════════════════════════════════════
@@ -131,12 +144,7 @@ void SoilThermalProperties(
 
     for (int j = j_start; j <= j_end; ++j) {
       if (j < j_end) {
-        const int jn = j + 1;
-        // Skip SSW slot in harmonic mean (snow→soil coupling goes through SSW slot separately)
-        // For the j = NLEVSNO-1 → j+1 = NLEVSNO = SSW slot; we still
-        // compute for j = nlevsno-1 with jn = nlevsno (which may have thk=0);
-        // but the actual cross-SSW coupling is handled by the 2nd-off-diagonal
-        // in the matrix. The interface tk at jn=SSW is handled below.
+        const int jn = below(j);   // skips the SSW node; see SoilTempCon::below
         const double dz_span = d.z(c, jn) - d.z(c, j);
         if (dz_span > 1.0e-10) {
           const double dz_lower = d.zi(c, j + 1) - d.z(c, j);
@@ -212,11 +220,14 @@ void HeatDiffusionFluxAndFactor(
     }
   }
 
-  // fn = tk * (T[j+1] - T[j]) / (z[j+1] - z[j])  for non-bottom layers
+  // fn = tk * (T[below] - T[j]) / (z[below] - z[j]) for non-bottom layers.
+  // Uses the same neighbour rule as tk: at the bottom snow layer the layer
+  // below is the first SOIL layer, not the standing-water node between them.
   for (int j = j_top; j < j_bot; ++j) {
-    const double dz_iface = d.z(c, j + 1) - d.z(c, j);
+    const int jn = below(j);
+    const double dz_iface = d.z(c, jn) - d.z(c, j);
     if (dz_iface > 1.0e-10) {
-      fn[j] = tk[j] * (d.t_soisno(c, j + 1) - d.t_soisno(c, j)) / dz_iface;
+      fn[j] = tk[j] * (d.t_soisno(c, jn) - d.t_soisno(c, j)) / dz_iface;
     }
   }
 

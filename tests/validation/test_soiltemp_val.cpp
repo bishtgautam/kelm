@@ -451,7 +451,8 @@ TEST_F(SoilTempValidation, SweepAllTimesteps) {
     if (!ref) continue;                       // step without a full record set
 
     for (int ci : nourban_col_indices_) {
-      const int snl_here = -reader_->get(ts, "soiltemp_in:snl").idata[ci];
+      const int snl_here_signed = reader_->get(ts, "soiltemp_in:snl").idata[ci];
+      const int snl_here = -snl_here_signed;
       const double h2osno_here = reader_->get(ts, "canhydro_out:h2osno").data1d[ci];
       bool froze = false;
       {
@@ -467,7 +468,12 @@ TEST_F(SoilTempValidation, SweepAllTimesteps) {
         double fn21[NLEVTOT_P1];
         get_2d_row(d.fn_out, 0, fn21, NLEVTOT_P1);
         const auto &fr = reader_->get(ts, "soiltemp_mid:fn");
-        for (int j = 0; j < fr.n2 && j < NLEVSNO + NLEVGRND; ++j) {
+        // Only ACTIVE layers. ELM recomputes tk and fn for j >= snl+1 and
+        // leaves everything above untouched, so an inactive snow slot holds a
+        // stale value from whenever that layer last existed -- 0.86 W/m2 at a
+        // step with no snow layers at all. ELMxx zeroes them each call, so
+        // comparing them measures ELM's bookkeeping, not the port.
+        for (int j = NLEVSNO + snl_here_signed; j < fr.n2 && j < NLEVSNO + NLEVGRND; ++j) {
           const double r = fr.data2d[ci * fr.n2 + j];
           if (std::fabs(r) >= 1.0e35) continue;
           const int slot = (j < NLEVSNO) ? j : j + 1;
@@ -488,7 +494,8 @@ TEST_F(SoilTempValidation, SweepAllTimesteps) {
       const double *before = get_2d_row_ptr(inputs, "t_soisno", ci, n2);
       if (!ref || !before) continue;
 
-      for (int j = 0; j < NLEVSNO + NLEVGRND; ++j) {
+      // Active layers only; see the note on stale inactive slots above.
+      for (int j = NLEVSNO + snl_here_signed; j < NLEVSNO + NLEVGRND; ++j) {
         if (std::fabs(ref[j]) >= 1.0e+35) continue;
         // Binary slot j maps to solved slot j for snow, j+1 for soil: the
         // solved vector carries the standing-surface-water node between them.
