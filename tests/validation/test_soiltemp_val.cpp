@@ -425,6 +425,18 @@ TEST_F(SoilTempValidation, SweepAllTimesteps) {
   // carried as h2osno on a layerless column, and ELM handles it with a
   // separate thin-snow branch (SoilTemperatureImpl:107, :613, :656). Lumping
   // those steps in with bare ground hides which branch is at fault.
+  // fn is the pre-solve heat flux. It is 20-wide, the same layout as
+  // t_soisno, so it maps to the 21-wide solved layout unambiguously -- unlike
+  // rvector and t_soisno_solved, whose node ordering differs between the two
+  // models and must be established from ELM's assembly before comparing.
+  double worst_fn = 0.0;
+  int    fn_ts = -1, fn_layer = -1;
+  double fn_ref = 0.0, fn_got = 0.0;
+  // Same, restricted to columns with no snow of any kind. That is the minimal
+  // reproduction: if fn is exact there, the pre-solve fluxes are right and the
+  // fault is downstream in the matrix, the solve, or phase change.
+  double fn_bare = 0.0; int fn_bare_layer = -1, fn_bare_ts = -1;
+  double fn_bare_ref = 0.0, fn_bare_got = 0.0;
   double worst_thin = 0.0, worst_bare = 0.0;
   int    n_thin = 0, n_bare = 0;
   int    first_bad_ts = -1, first_bad_snl = 0;
@@ -450,6 +462,25 @@ TEST_F(SoilTempValidation, SweepAllTimesteps) {
         }
       }
       SoilTemperatureData d = run_column(ts, ci);
+
+      {
+        double fn21[NLEVTOT_P1];
+        get_2d_row(d.fn_out, 0, fn21, NLEVTOT_P1);
+        const auto &fr = reader_->get(ts, "soiltemp_mid:fn");
+        for (int j = 0; j < fr.n2 && j < NLEVSNO + NLEVGRND; ++j) {
+          const double r = fr.data2d[ci * fr.n2 + j];
+          if (std::fabs(r) >= 1.0e35) continue;
+          const int slot = (j < NLEVSNO) ? j : j + 1;
+          const double dfn = std::fabs(fn21[slot] - r);
+          if (dfn > worst_fn) {
+            worst_fn = dfn; fn_ts = ts; fn_layer = j; fn_ref = r; fn_got = fn21[slot];
+          }
+          if (snl_here == 0 && h2osno_here == 0.0 && dfn > fn_bare) {
+            fn_bare = dfn; fn_bare_ts = ts; fn_bare_layer = j;
+            fn_bare_ref = r; fn_bare_got = fn21[slot];
+          }
+        }
+      }
 
       double actual21[NLEVTOT_P1];
       get_2d_row(d.t_soisno_out, 0, actual21, NLEVTOT_P1);
@@ -513,6 +544,12 @@ TEST_F(SoilTempValidation, SweepAllTimesteps) {
             << "  (" << n_frozen << " comparisons)\n"
             << "  worst |dT| UNFROZEN steps " << worst_unfrozen
             << "  (" << n_unfrozen << " comparisons)\n"
+            << "  worst |d fn| (pre-solve heat flux) " << worst_fn
+            << "  at step " << fn_ts << " layer " << fn_layer
+            << " (ELM " << fn_ref << ", ELMxx " << fn_got << ")\n"
+            << "  worst |d fn| BARE (no snow at all) " << fn_bare
+            << "  at step " << fn_bare_ts << " layer " << fn_bare_layer
+            << " (ELM " << fn_bare_ref << ", ELMxx " << fn_bare_got << ")\n"
             << "  snl == 0, THIN snow (h2osno > 0): " << worst_thin
             << "  (" << n_thin << " comparisons)\n"
             << "  snl == 0, BARE  (h2osno == 0):     " << worst_bare

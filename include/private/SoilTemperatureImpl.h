@@ -590,20 +590,33 @@ void PhaseChangeBetaEx(
 
     // Determine phase-change direction
     int imelt_j = 0;
+    // Supercooled-water limit for this layer, set in the soil branch below and
+    // reused by the ice update. Carried rather than recomputed; see there.
+    double supercool_j = 0.0;
     if (is_snow) {
       if (wice0 > 0.0 && t_old > TFRZ) imelt_j = 1; // melt
       else if (wliq0 > 0.0 && t_old < TFRZ) imelt_j = 2; // freeze
     } else {
       // Soil layer
       const int js = j_abs - FIRST_SOIL;
-      // Supercooled water limit
-      double supercool = 0.0;
+      // Supercooled water limit, from Zhao (1997) and Koren (1999).
+      //
+      // COMPUTED ONCE, FROM THE UNCLAMPED TEMPERATURE, and reused by the ice
+      // update below. ELM does the same (SoilTemperatureMod:1553-1559): it
+      // evaluates supercool in the identification block and then reads the
+      // stored value. Recomputing it later is not equivalent, because by then
+      // t has been clamped to TFRZ -- and with t == TFRZ, smp goes to zero
+      // while the exponent -1/bsw is negative, so (smp/sucsat)^(-1/bsw)
+      // diverges and supercool becomes enormous. Every layer then satisfies
+      // wmass0 < supercool, all the ice melts, and xmf comes out at +2141 W/m2
+      // where ELM has -7.6.
+      supercool_j = 0.0;
       if (can_supercool && t_old < TFRZ) {
-        const double safe_t = Kokkos::fmin(t_old, TFRZ - 1.0e-12);
-        const double smp = HFUS * (TFRZ - safe_t) / (GRAV * safe_t) * 1000.0;
-        supercool = d.watsat(c, js) * Kokkos::pow(smp / d.sucsat(c, js), -1.0 / d.bsw(c, js))
-                  * d.dz(c, j_abs) * 1000.0;
+        const double smp = HFUS * (TFRZ - t_old) / (GRAV * t_old) * 1000.0;
+        supercool_j = d.watsat(c, js) * Kokkos::pow(smp / d.sucsat(c, js), -1.0 / d.bsw(c, js))
+                    * d.dz(c, j_abs) * 1000.0;
       }
+      const double supercool = supercool_j;
       if (wice0 > 0.0 && t_old > TFRZ) {
         imelt_j = 1;
       } else if (wliq0 > supercool && t_old < TFRZ) {
@@ -676,14 +689,9 @@ void PhaseChangeBetaEx(
       if (is_snow) {
         ice[j_abs] = Kokkos::fmin(wmass0, wice0 - xm);
       } else {
-        const int js = j_abs - FIRST_SOIL;
-        double supercool = 0.0;
-        if (can_supercool) {
-          const double safe_t = Kokkos::fmin(t[j_abs], TFRZ - 1.0e-12);
-          const double smp = HFUS * (TFRZ - safe_t) / (GRAV * safe_t) * 1000.0;
-          supercool = d.watsat(c, js) * Kokkos::pow(smp / d.sucsat(c, js), -1.0 / d.bsw(c, js))
-                    * d.dz(c, j_abs) * 1000.0;
-        }
+        // The value from the identification block above, NOT a fresh one:
+        // t has been clamped to TFRZ by now. See the note there.
+        const double supercool = supercool_j;
         if (wmass0 < supercool) {
           ice[j_abs] = 0.0;
         } else {
