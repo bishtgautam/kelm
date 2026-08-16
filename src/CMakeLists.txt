@@ -6,6 +6,7 @@ set(ELMXX_SOURCES
     SurfaceRadiation.cpp
     UrbanRadiation.cpp
     CanopyHydrology.cpp
+    SnowHydrology.cpp
     CanopySunShadeFractions.cpp
     CanopyTemperature.cpp
     BareGroundFluxes.cpp

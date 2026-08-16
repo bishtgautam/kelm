@@ -810,6 +810,14 @@ ELMXX_EXTERN void ELMxxSetDoCapsnow(ELMxxType elm, const int *values,
 ELMXX_EXTERN void ELMxxSetQflxSnowMelt(ELMxxType elm, const double *values,
                                        int length, ELMxxErrorCode *status);
 
+/// Set thermal snowmelt from the phase-change calculation [mm/s] (C,).
+ELMXX_EXTERN void ELMxxSetQflxSnomelt(ELMxxType elm, const double *values,
+                                      int length, ELMxxErrorCode *status);
+
+/// Set rain reaching the ground after canopy interception [mm/s] (C,).
+ELMXX_EXTERN void ELMxxSetQflxRainGrnd(ELMxxType elm, const double *values,
+                                       int length, ELMxxErrorCode *status);
+
 /// Set column-level atmospheric forcing temperature [K] (C,).
 ELMXX_EXTERN void ELMxxSetForcTCol(ELMxxType elm, const double *values,
                                    int length, ELMxxErrorCode *status);
@@ -952,6 +960,10 @@ ELMXX_EXTERN void ELMxxGetFdry(ELMxxType elm, double *values, int length,
 ELMXX_EXTERN void ELMxxComputeCanopyHydrology(ELMxxType elm, double dtime,
                                                ELMxxErrorCode *status);
 
+/// Run SnowWater: phase-change flux routing and liquid percolation in snow.
+ELMXX_EXTERN void ELMxxComputeSnowWater(ELMxxType elm, double dtime,
+                                        ELMxxErrorCode *status);
+
 /* ===================================================================
  *  Setters — CanopySunShadeFractions patch-level inputs (natural veg)
  * =================================================================== */
@@ -1066,6 +1078,26 @@ ELMXX_EXTERN void ELMxxSetH2osoiIceSoi(ELMxxType elm, const double *values,
 /// Set layer thickness [m] (C, NLEVTOT=20).
 ELMXX_EXTERN void ELMxxSetDz(ELMxxType elm, const double *values,
                              const int size[2], ELMxxErrorCode *status);
+
+/// Get combined snow/soil liquid water [kg/m²] (C, NLEVTOT=20).
+ELMXX_EXTERN void ELMxxGetH2osoiLiq(ELMxxType elm, double *values,
+                                    const int size[2], ELMxxErrorCode *status);
+
+/// Get combined snow/soil ice water [kg/m²] (C, NLEVTOT=20).
+ELMXX_EXTERN void ELMxxGetH2osoiIce(ELMxxType elm, double *values,
+                                    const int size[2], ELMxxErrorCode *status);
+
+/// Get combined snow/soil layer thickness [m] (C, NLEVTOT=20).
+ELMXX_EXTERN void ELMxxGetDz(ELMxxType elm, double *values,
+                             const int size[2], ELMxxErrorCode *status);
+
+/// Get total snow drainage [mm/s] (C,).
+ELMXX_EXTERN void ELMxxGetQflxSnowMelt(ELMxxType elm, double *values,
+                                       int length, ELMxxErrorCode *status);
+
+/// Get water input to the soil [mm/s] (C,).
+ELMXX_EXTERN void ELMxxGetQflxTopSoil(ELMxxType elm, double *values,
+                                      int length, ELMxxErrorCode *status);
 
 /// Set soil-only layer thickness for shared hydrology kernels (C, NLEVGRND=15).
 ELMXX_EXTERN void ELMxxSetDzSoi(ELMxxType elm, const double *values,
@@ -1850,6 +1882,10 @@ ELMXX_EXTERN void ELMxxSetEflxHeatFromAc(ELMxxType elm, const double *values, in
 ELMXX_EXTERN void ELMxxSetEflxTraffic(ELMxxType elm, const double *values, int length, ELMxxErrorCode *status);
 ELMXX_EXTERN void ELMxxSetEflxShGrnd(ELMxxType elm, const double *values, int length, ELMxxErrorCode *status);
 ELMXX_EXTERN void ELMxxSetQflxEvapSoi(ELMxxType elm, const double *values, int length, ELMxxErrorCode *status);
+ELMXX_EXTERN void ELMxxSetQflxEvapGrnd(ELMxxType elm, const double *values, int length, ELMxxErrorCode *status);
+ELMXX_EXTERN void ELMxxSetQflxSubSnow(ELMxxType elm, const double *values, int length, ELMxxErrorCode *status);
+ELMXX_EXTERN void ELMxxSetQflxDewSnow(ELMxxType elm, const double *values, int length, ELMxxErrorCode *status);
+ELMXX_EXTERN void ELMxxSetQflxDewGrnd(ELMxxType elm, const double *values, int length, ELMxxErrorCode *status);
 ELMXX_EXTERN void ELMxxSetQflxEvSnow(ELMxxType elm, const double *values, int length, ELMxxErrorCode *status);
 ELMXX_EXTERN void ELMxxSetQflxEvSoil(ELMxxType elm, const double *values, int length, ELMxxErrorCode *status);
 ELMXX_EXTERN void ELMxxSetQflxEvH2osfc(ELMxxType elm, const double *values, int length, ELMxxErrorCode *status);

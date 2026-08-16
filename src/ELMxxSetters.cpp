@@ -442,6 +442,18 @@ void ELMxxSetEflxShGrnd(ELMxxType elm, const double *v, int n, ELMxxErrorCode *s
 void ELMxxSetQflxEvapSoi(ELMxxType elm, const double *v, int n, ELMxxErrorCode *s)
 { ELMXX::SetView1D(elm->naturalPatch.qflx_evap_soi, v, n, s); }
 
+void ELMxxSetQflxEvapGrnd(ELMxxType elm, const double *v, int n, ELMxxErrorCode *s)
+{ ELMXX::SetView1D(elm->naturalPatch.qflx_evap_grnd, v, n, s); }
+
+void ELMxxSetQflxSubSnow(ELMxxType elm, const double *v, int n, ELMxxErrorCode *s)
+{ ELMXX::SetView1D(elm->naturalPatch.qflx_sub_snow, v, n, s); }
+
+void ELMxxSetQflxDewSnow(ELMxxType elm, const double *v, int n, ELMxxErrorCode *s)
+{ ELMXX::SetView1D(elm->naturalPatch.qflx_dew_snow, v, n, s); }
+
+void ELMxxSetQflxDewGrnd(ELMxxType elm, const double *v, int n, ELMxxErrorCode *s)
+{ ELMXX::SetView1D(elm->naturalPatch.qflx_dew_grnd, v, n, s); }
+
 void ELMxxSetQflxEvSnow(ELMxxType elm, const double *v, int n, ELMxxErrorCode *s)
 { ELMXX::SetView1D(elm->naturalPatch.qflx_ev_snow, v, n, s); }
 
@@ -517,5 +529,4 @@ void ELMxxSetSharedForcSnow(ELMxxType elm, const double *v, int n, ELMxxErrorCod
 
 void ELMxxSetSharedQflxFloodg(ELMxxType elm, const double *v, int n, ELMxxErrorCode *s)
 { ELMXX::SetView1D(elm->shared.qflx_floodg, v, n, s); }
-
 

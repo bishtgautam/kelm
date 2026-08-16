@@ -73,6 +73,7 @@ struct NaturalColumnData {
   DECLARE_DEVICE_VIEW(1DReal, n_melt)          // col_pp%n_melt — SCA shape parameter
   DECLARE_DEVICE_VIEW(1DReal, t_grnd)          // col_es%t_grnd — ground temperature [K]
   DECLARE_DEVICE_VIEW(1DI4,   do_capsnow)      // col_ws%do_capsnow — cap-snow flag (0/1)
+  DECLARE_DEVICE_VIEW(1DReal, qflx_snomelt)    // col_wf%qflx_snomelt — thermal snow melt [mm/s]
   DECLARE_DEVICE_VIEW(1DReal, qflx_snow_melt)  // col_wf%qflx_snow_melt — snowmelt [mm/s]
   DECLARE_DEVICE_VIEW(1DReal, forc_t_col)      // top_as%tbot via column — atm temp [K] (for bifall)
 
@@ -82,6 +83,15 @@ struct NaturalColumnData {
   DECLARE_DEVICE_VIEW(1DReal, frac_h2osfc)     // col_ws%frac_h2osfc — surface water fraction
   DECLARE_DEVICE_VIEW(1DReal, qflx_rain_grnd)  // col_wf%qflx_rain_grnd — rain on ground (col) [mm/s]
   DECLARE_DEVICE_VIEW(1DReal, qflx_snow_grnd)  // col_wf%qflx_snow_grnd — snow on ground (col) [mm/s]
+  DECLARE_DEVICE_VIEW(1DReal, qflx_sub_snow)   // col_wf%qflx_sub_snow — snow sublimation [mm/s]
+  DECLARE_DEVICE_VIEW(1DReal, qflx_dew_snow)   // col_wf%qflx_dew_snow — snow dew [mm/s]
+  DECLARE_DEVICE_VIEW(1DReal, qflx_dew_grnd)   // col_wf%qflx_dew_grnd — ground dew [mm/s]
+
+  // ── SnowHydrology state ─────────────────────────────────────────────
+
+  DECLARE_DEVICE_VIEW(2DReal, frac_iceold)     // previous ice fraction (C, NLEVTOT)
+  DECLARE_DEVICE_VIEW(2DI4,   imelt)           // melt flag (C, NLEVTOT)
+  DECLARE_DEVICE_VIEW(2DReal, snw_rds)         // snow grain radius (C, NLEVSNO) [µm]
 
   // ── CanopyTemperature inputs ─────────────────────────────────────────
 
@@ -331,6 +341,7 @@ struct NaturalColumnData {
     ALLOCATE_DEVICE_VIEW(n_melt,         Array1DReal, numColumns)
     ALLOCATE_DEVICE_VIEW(t_grnd,         Array1DReal, numColumns)
     ALLOCATE_DEVICE_VIEW_INT(do_capsnow, Array1DI4,   numColumns)
+    ALLOCATE_DEVICE_VIEW(qflx_snomelt,  Array1DReal, numColumns)
     ALLOCATE_DEVICE_VIEW(qflx_snow_melt, Array1DReal, numColumns)
     ALLOCATE_DEVICE_VIEW(forc_t_col,     Array1DReal, numColumns)
 
@@ -339,6 +350,12 @@ struct NaturalColumnData {
     ALLOCATE_DEVICE_VIEW(frac_h2osfc,    Array1DReal, numColumns)
     ALLOCATE_DEVICE_VIEW(qflx_rain_grnd, Array1DReal, numColumns)
     ALLOCATE_DEVICE_VIEW(qflx_snow_grnd, Array1DReal, numColumns)
+    ALLOCATE_DEVICE_VIEW(qflx_sub_snow,  Array1DReal, numColumns)
+    ALLOCATE_DEVICE_VIEW(qflx_dew_snow,  Array1DReal, numColumns)
+    ALLOCATE_DEVICE_VIEW(qflx_dew_grnd,  Array1DReal, numColumns)
+    ALLOCATE_DEVICE_VIEW(frac_iceold,    Array2DReal, numColumns, NLEVTOT)
+    ALLOCATE_DEVICE_VIEW_INT(imelt,      Array2DI4,   numColumns, NLEVTOT)
+    ALLOCATE_DEVICE_VIEW(snw_rds,        Array2DReal, numColumns, NLEVSNO)
 
     // CanopyTemperature inputs
     ALLOCATE_DEVICE_VIEW(t_h2osfc,       Array1DReal, numColumns)

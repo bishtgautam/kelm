@@ -25,6 +25,7 @@ void ComputeSurfaceRadiation(_p_ELMxx &elm);
 void ComputeUrbanRadiation(_p_ELMxx &elm);
 void ComputeUrbanFluxes(_p_ELMxx &elm);
 void ComputeCanopyHydrology(_p_ELMxx &elm, const Real dtime);
+void ComputeSnowWater(_p_ELMxx &elm, const Real dtime);
 void ComputeCanopySunShadeFractions(_p_ELMxx &elm);
 void ComputeCanopyTemperature(_p_ELMxx &elm);
 void ComputeBareGroundFluxes(_p_ELMxx &elm);
@@ -1082,6 +1083,18 @@ void ELMxxSetQflxSnowMelt(ELMxxType elm, const double *values, int length,
   ELMXX::SetView1D(elm->naturalCol.qflx_snow_melt, values, length, status);
 }
 
+void ELMxxSetQflxSnomelt(ELMxxType elm, const double *values, int length,
+                         ELMxxErrorCode *status) {
+  if (!ELMXX::ValidateInputsWithData(elm, values, status)) return;
+  ELMXX::SetView1D(elm->naturalCol.qflx_snomelt, values, length, status);
+}
+
+void ELMxxSetQflxRainGrnd(ELMxxType elm, const double *values, int length,
+                          ELMxxErrorCode *status) {
+  if (!ELMXX::ValidateInputsWithData(elm, values, status)) return;
+  ELMXX::SetView1D(elm->naturalCol.qflx_rain_grnd, values, length, status);
+}
+
 void ELMxxSetForcTCol(ELMxxType elm, const double *values, int length,
                       ELMxxErrorCode *status) {
   if (!ELMXX::ValidateInputsWithData(elm, values, status)) return;
@@ -1287,6 +1300,20 @@ void ELMxxComputeCanopyHydrology(ELMxxType elm, double dtime,
   }
 }
 
+void ELMxxComputeSnowWater(ELMxxType elm, double dtime,
+                            ELMxxErrorCode *status) {
+  if (elm == nullptr || status == nullptr || dtime <= 0.0) {
+    if (status) *status = ELMXX_ERR_INVALID_ARGUMENT;
+    return;
+  }
+  try {
+    ELMXX::ComputeSnowWater(*elm, dtime);
+    *status = ELMXX_SUCCESS;
+  } catch (...) {
+    *status = ELMXX_ERR_INTERNAL;
+  }
+}
+
 /* ===================================================================
  *  Setters — CanopySunShadeFractions patch-level inputs
  * =================================================================== */
@@ -1430,6 +1457,36 @@ void ELMxxSetDz(ELMxxType elm, const double *values, const int size[2],
                 ELMxxErrorCode *status) {
   if (!ELMXX::ValidateInputsWithData(elm, values, status)) return;
   ELMXX::SetView2D(elm->naturalCol.dz, values, size, status);
+}
+
+void ELMxxGetH2osoiLiq(ELMxxType elm, double *values, const int size[2],
+                       ELMxxErrorCode *status) {
+  if (!ELMXX::ValidateInputsWithData(elm, values, status)) return;
+  ELMXX::GetView2D(elm->naturalCol.h2osoi_liq, values, size, status);
+}
+
+void ELMxxGetH2osoiIce(ELMxxType elm, double *values, const int size[2],
+                       ELMxxErrorCode *status) {
+  if (!ELMXX::ValidateInputsWithData(elm, values, status)) return;
+  ELMXX::GetView2D(elm->naturalCol.h2osoi_ice, values, size, status);
+}
+
+void ELMxxGetDz(ELMxxType elm, double *values, const int size[2],
+                ELMxxErrorCode *status) {
+  if (!ELMXX::ValidateInputsWithData(elm, values, status)) return;
+  ELMXX::GetView2D(elm->naturalCol.dz, values, size, status);
+}
+
+void ELMxxGetQflxSnowMelt(ELMxxType elm, double *values, int length,
+                           ELMxxErrorCode *status) {
+  if (!ELMXX::ValidateInputsWithData(elm, values, status)) return;
+  ELMXX::GetView1D(elm->naturalCol.qflx_snow_melt, values, length, status);
+}
+
+void ELMxxGetQflxTopSoil(ELMxxType elm, double *values, int length,
+                         ELMxxErrorCode *status) {
+  if (!ELMXX::ValidateInputsWithData(elm, values, status)) return;
+  ELMXX::GetView1D(elm->naturalCol.qflx_top_soil, values, length, status);
 }
 
 void ELMxxSetWatsat(ELMxxType elm, const double *values, const int size[2],
