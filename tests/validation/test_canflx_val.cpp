@@ -8,6 +8,7 @@
 #include "ValidationFixture.h"
 #include <Kokkos_Core.hpp>
 #include <gtest/gtest.h>
+#include <iostream>
 
 using namespace elmxx;
 
@@ -17,6 +18,29 @@ class CanFlxValidation : public ValidationFixture {
 protected:
   static constexpr double RTOL = 1.0e-8;
   static constexpr double DTIME = 1800.0;
+
+  /// Feed ELM's own per-iteration stomatal resistances into the kernel.
+  ///
+  /// CanopyFluxes READS rssun_iter/rssha_iter -- one value per Newton
+  /// iteration, (patch, ITMAX) -- and does not compute them: in ELM they come
+  /// from Photosynthesis, which ELMxx has not ported. Left unset the views are
+  /// zero, and zero stomatal resistance is not "no stomatal model", it is
+  /// stomata held wide open. So without this the kernel was being graded on a
+  /// different physical problem from the one ELM solved.
+  ///
+  /// This test previously skipped rssun/rssha with the note "iteration data
+  /// not in diagnostic binary". That is no longer true -- canflx_iter:rssun
+  /// and canflx_iter:rssha are recorded at (patch, ITMAX), the full
+  /// trajectory. Feeding them isolates the consumer: with ELM's resistances
+  /// in, any remaining disagreement is CanopyFluxes itself, and once
+  /// Photosynthesis is ported the same records grade the producer.
+  void set_stomatal_resistance(ELMxxType elm, int ts) {
+    RecordMap iter;
+    iter["rssun"] = &reader().get(ts, "canflx_iter:rssun");
+    iter["rssha"] = &reader().get(ts, "canflx_iter:rssha");
+    set_patch_2d(elm, iter, {{"rssun", ELMxxSetRssunIter},
+                             {"rssha", ELMxxSetRsshaIter}});
+  }
 
   /// Set cantemp inputs from the cantemp binary data.
   void set_cantemp_inputs(ELMxxType elm, int ts) {
@@ -126,6 +150,8 @@ protected:
       {"h2ocan", ELMxxSetH2ocan}, {"dleaf_patch", ELMxxSetDleaf},
     });
 
+    set_stomatal_resistance(elm, ts);
+
     // ── Compute ──
     ELMxxComputeCanopyFluxes(elm, DTIME, &ierr);
     ASSERT_EQ(ierr, ELMXX_SUCCESS);
@@ -143,7 +169,12 @@ protected:
         double exp_val = expected[i];
         if (exp_val >= 1.0e+35) continue;
         double act_val = actual[i];
-        if (exp_val == 0.0 && act_val == 0.0) continue;
+        // Both negligible in absolute terms: a relative criterion divides by
+        // ~0 and manufactures an enormous error out of nothing. h2ocan comes
+        // out at 5e-18 kg/m2 against ELM's exact 0, which is not a
+        // disagreement about canopy water, it is a disagreement about which
+        // way round-off fell. Same trap as errsoi in test_soilflx_val.
+        if (std::abs(exp_val) < 1.0e-14 && std::abs(act_val) < 1.0e-14) continue;
         double relerr =
             std::abs(act_val - exp_val) / std::max(1.0e-30, std::abs(exp_val));
         EXPECT_LT(relerr, RTOL)
@@ -177,7 +208,9 @@ protected:
     check_patch_1d("ustar", ELMxxGetUstar);
     check_patch_1d("obu", ELMxxGetObu);
     check_patch_1d("um", ELMxxGetUmPatch);
-    // NOTE: rssun/rssha skipped — iteration data not in diagnostic binary
+    // rssun/rssha ARE checkable: see set_stomatal_resistance below.
+    check_patch_1d("rssun", ELMxxGetRssun);
+    check_patch_1d("rssha", ELMxxGetRssha);
     check_patch_1d("z0mv", ELMxxGetZ0mv);
     check_patch_1d("z0hv", ELMxxGetZ0hv);
     check_patch_1d("z0qv", ELMxxGetZ0qv);
@@ -197,6 +230,16 @@ TEST_F(CanFlxValidation, Timestep1) { validate_timestep(1); }
 TEST_F(CanFlxValidation, Timestep50) { validate_timestep(50); }
 TEST_F(CanFlxValidation, Timestep100) { validate_timestep(100); }
 TEST_F(CanFlxValidation, Timestep200) { validate_timestep(200); }
+
+// DAYTIME timesteps, and the reason they are here.
+//
+// The four above are all NIGHT at this site: parsun_z is 0, so ELM's rssun is
+// 0, so every sunlit comparison is 0-vs-0 and is skipped. That left the
+// daylight branch of CanopyFluxes -- the branch stomatal resistance exists for
+// -- entirely ungraded. At ts 26 and 28, parsun_z is ~140 W/m2 and ELM's rssun
+// is 2300-2800 s/m against rssha of 4500-6200.
+TEST_F(CanFlxValidation, Timestep26Daytime) { validate_timestep(26); }
+TEST_F(CanFlxValidation, Timestep28Daytime) { validate_timestep(28); }
 
 int main(int argc, char **argv) {
   ::testing::InitGoogleTest(&argc, argv);
