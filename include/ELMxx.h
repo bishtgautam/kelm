@@ -1056,6 +1056,10 @@ ELMXX_EXTERN void ELMxxSetH2osoiIce(ELMxxType elm, const double *values,
                                     const int size[2], ELMxxErrorCode *status);
 
 /// Set soil-only ice water for shared hydrology kernels (C, NLEVGRND=15).
+/// Read back soil-layer liquid/ice on the naturalCol path (C, NLEVGRND).
+ELMXX_EXTERN void ELMxxGetH2osoiLiqSoi(ELMxxType elm, double *values, const int size[2], ELMxxErrorCode *status);
+ELMXX_EXTERN void ELMxxGetH2osoiIceSoi(ELMxxType elm, double *values, const int size[2], ELMxxErrorCode *status);
+
 ELMXX_EXTERN void ELMxxSetH2osoiIceSoi(ELMxxType elm, const double *values,
                                        const int size[2], ELMxxErrorCode *status);
 

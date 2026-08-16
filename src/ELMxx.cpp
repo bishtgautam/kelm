@@ -1539,6 +1539,26 @@ void ELMxxGetXmf(ELMxxType elm, double *values, int length,
   ELMXX::GetView1D(elm->naturalCol.xmf, values, length, status);
 }
 
+// --- Soil-moisture readback on the naturalCol path -------------------
+//
+// The integrated driver could push soil moisture in but had no way to read it
+// back: the only h2osoi getter was ELMxxGetST_H2osoiLiqOut, which reads the
+// STANDALONE SoilTemperature struct and is therefore empty when the
+// ...Natural kernel variants are used. Without these, a Fortran-side btran
+// keeps recomputing from its cold-start copy while the Kokkos column wets
+// underneath it, and the water cycle never closes.
+void ELMxxGetH2osoiLiqSoi(ELMxxType elm, double *values, const int size[2],
+                          ELMxxErrorCode *status) {
+  if (!ELMXX::ValidateInputsWithData(elm, values, status)) return;
+  ELMXX::GetView2D(elm->naturalCol.h2osoi_liq_soi, values, size, status);
+}
+
+void ELMxxGetH2osoiIceSoi(ELMxxType elm, double *values, const int size[2],
+                          ELMxxErrorCode *status) {
+  if (!ELMXX::ValidateInputsWithData(elm, values, status)) return;
+  ELMXX::GetView2D(elm->naturalCol.h2osoi_ice_soi, values, size, status);
+}
+
 void ELMxxGetTSoisno(ELMxxType elm, double *values, const int size[2],
                      ELMxxErrorCode *status) {
   if (!ELMXX::ValidateInputsWithData(elm, values, status)) return;

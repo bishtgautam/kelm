@@ -7493,6 +7493,22 @@ module elmxx_mod
       integer(c_int), value :: length
       integer(c_int)        :: status
     end subroutine ELMxxSetZwtPerched_C
+    subroutine ELMxxGetH2osoiLiqSoi_C(elm, values, sz, status) &
+        bind(C, name="ELMxxGetH2osoiLiqSoi")
+      import :: c_ptr, c_int
+      type(c_ptr), value :: elm
+      type(c_ptr), value :: values
+      integer(c_int)     :: sz(2)
+      integer(c_int)     :: status
+    end subroutine ELMxxGetH2osoiLiqSoi_C
+    subroutine ELMxxGetH2osoiIceSoi_C(elm, values, sz, status) &
+        bind(C, name="ELMxxGetH2osoiIceSoi")
+      import :: c_ptr, c_int
+      type(c_ptr), value :: elm
+      type(c_ptr), value :: values
+      integer(c_int)     :: sz(2)
+      integer(c_int)     :: status
+    end subroutine ELMxxGetH2osoiIceSoi_C
   end interface
 
   ! ----------------------------------------------------------------
@@ -14141,5 +14157,20 @@ contains
     integer(c_int), intent(out) :: status
     call ELMxxSetZwtPerched_C(elm%ptr, c_loc(values), length, status)
   end subroutine ELMxxSetZwtPerched
+
+  subroutine ELMxxGetH2osoiLiqSoi(elm, values, sz, status)
+    type(ELMxxType), intent(in) :: elm
+    real(c_double), target, intent(in) :: values(*)
+    integer(c_int), intent(in) :: sz(2)
+    integer(c_int), intent(out) :: status
+    call ELMxxGetH2osoiLiqSoi_C(elm%ptr, c_loc(values), sz, status)
+  end subroutine ELMxxGetH2osoiLiqSoi
+  subroutine ELMxxGetH2osoiIceSoi(elm, values, sz, status)
+    type(ELMxxType), intent(in) :: elm
+    real(c_double), target, intent(in) :: values(*)
+    integer(c_int), intent(in) :: sz(2)
+    integer(c_int), intent(out) :: status
+    call ELMxxGetH2osoiIceSoi_C(elm%ptr, c_loc(values), sz, status)
+  end subroutine ELMxxGetH2osoiIceSoi
 
 end module elmxx_mod
