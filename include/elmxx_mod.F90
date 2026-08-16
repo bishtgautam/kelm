@@ -2329,6 +2329,105 @@ module elmxx_mod
       integer(c_int)        :: status
     end subroutine ELMxxSetDleaf_C
 
+
+    subroutine ELMxxSetParsunZ_C(elm, values, length, status) &
+        bind(C, name="ELMxxSetParsunZ")
+      import :: c_ptr, c_int
+      type(c_ptr), value :: elm
+      type(c_ptr), value :: values
+      integer(c_int), value :: length
+      integer(c_int)     :: status
+    end subroutine ELMxxSetParsunZ_C
+
+    subroutine ELMxxSetParshaZ_C(elm, values, length, status) &
+        bind(C, name="ELMxxSetParshaZ")
+      import :: c_ptr, c_int
+      type(c_ptr), value :: elm
+      type(c_ptr), value :: values
+      integer(c_int), value :: length
+      integer(c_int)     :: status
+    end subroutine ELMxxSetParshaZ_C
+
+    subroutine ELMxxSetDaylFactor_C(elm, values, length, status) &
+        bind(C, name="ELMxxSetDaylFactor")
+      import :: c_ptr, c_int
+      type(c_ptr), value :: elm
+      type(c_ptr), value :: values
+      integer(c_int), value :: length
+      integer(c_int)     :: status
+    end subroutine ELMxxSetDaylFactor_C
+
+    subroutine ELMxxSetT10_C(elm, values, length, status) &
+        bind(C, name="ELMxxSetT10")
+      import :: c_ptr, c_int
+      type(c_ptr), value :: elm
+      type(c_ptr), value :: values
+      integer(c_int), value :: length
+      integer(c_int)     :: status
+    end subroutine ELMxxSetT10_C
+
+    subroutine ELMxxSetOair_C(elm, values, length, status) &
+        bind(C, name="ELMxxSetOair")
+      import :: c_ptr, c_int
+      type(c_ptr), value :: elm
+      type(c_ptr), value :: values
+      integer(c_int), value :: length
+      integer(c_int)     :: status
+    end subroutine ELMxxSetOair_C
+
+    subroutine ELMxxSetCair_C(elm, values, length, status) &
+        bind(C, name="ELMxxSetCair")
+      import :: c_ptr, c_int
+      type(c_ptr), value :: elm
+      type(c_ptr), value :: values
+      integer(c_int), value :: length
+      integer(c_int)     :: status
+    end subroutine ELMxxSetCair_C
+
+    subroutine ELMxxSetVcmaxcintSun_C(elm, values, length, status) &
+        bind(C, name="ELMxxSetVcmaxcintSun")
+      import :: c_ptr, c_int
+      type(c_ptr), value :: elm
+      type(c_ptr), value :: values
+      integer(c_int), value :: length
+      integer(c_int)     :: status
+    end subroutine ELMxxSetVcmaxcintSun_C
+
+    subroutine ELMxxSetVcmaxcintSha_C(elm, values, length, status) &
+        bind(C, name="ELMxxSetVcmaxcintSha")
+      import :: c_ptr, c_int
+      type(c_ptr), value :: elm
+      type(c_ptr), value :: values
+      integer(c_int), value :: length
+      integer(c_int)     :: status
+    end subroutine ELMxxSetVcmaxcintSha_C
+
+    subroutine ELMxxSetPhotoUniform_C(elm, values, length, status) &
+        bind(C, name="ELMxxSetPhotoUniform")
+      import :: c_ptr, c_int
+      type(c_ptr), value :: elm
+      type(c_ptr), value :: values
+      integer(c_int), value :: length
+      integer(c_int)     :: status
+    end subroutine ELMxxSetPhotoUniform_C
+
+    subroutine ELMxxSetPhotoPftParams_C(elm, values, sz, status) &
+        bind(C, name="ELMxxSetPhotoPftParams")
+      import :: c_ptr, c_int
+      type(c_ptr), value :: elm
+      type(c_ptr), value :: values
+      integer(c_int)     :: sz(2)
+      integer(c_int)     :: status
+    end subroutine ELMxxSetPhotoPftParams_C
+
+    subroutine ELMxxSetUsePhotosynthesis_C(elm, enable, status) &
+        bind(C, name="ELMxxSetUsePhotosynthesis")
+      import :: c_ptr, c_int
+      type(c_ptr), value :: elm
+      integer(c_int), value :: enable
+      integer(c_int)     :: status
+    end subroutine ELMxxSetUsePhotosynthesis_C
+
     subroutine ELMxxSetRssunIter_C(elm, values, sz, status) &
         bind(C, name="ELMxxSetRssunIter")
       import :: c_ptr, c_int
@@ -9593,6 +9692,94 @@ contains
     integer(c_int), intent(out) :: status
     call ELMxxSetDleaf_C(elm%ptr, c_loc(values), length, status)
   end subroutine ELMxxSetDleaf
+
+
+  subroutine ELMxxSetParsunZ(elm, values, length, status)
+    type(ELMxxType), intent(in) :: elm
+    real(c_double), target, intent(in) :: values(*)
+    integer(c_int), intent(in) :: length
+    integer(c_int), intent(out) :: status
+    call ELMxxSetParsunZ_C(elm%ptr, c_loc(values), length, status)
+  end subroutine ELMxxSetParsunZ
+
+  subroutine ELMxxSetParshaZ(elm, values, length, status)
+    type(ELMxxType), intent(in) :: elm
+    real(c_double), target, intent(in) :: values(*)
+    integer(c_int), intent(in) :: length
+    integer(c_int), intent(out) :: status
+    call ELMxxSetParshaZ_C(elm%ptr, c_loc(values), length, status)
+  end subroutine ELMxxSetParshaZ
+
+  subroutine ELMxxSetDaylFactor(elm, values, length, status)
+    type(ELMxxType), intent(in) :: elm
+    real(c_double), target, intent(in) :: values(*)
+    integer(c_int), intent(in) :: length
+    integer(c_int), intent(out) :: status
+    call ELMxxSetDaylFactor_C(elm%ptr, c_loc(values), length, status)
+  end subroutine ELMxxSetDaylFactor
+
+  subroutine ELMxxSetT10(elm, values, length, status)
+    type(ELMxxType), intent(in) :: elm
+    real(c_double), target, intent(in) :: values(*)
+    integer(c_int), intent(in) :: length
+    integer(c_int), intent(out) :: status
+    call ELMxxSetT10_C(elm%ptr, c_loc(values), length, status)
+  end subroutine ELMxxSetT10
+
+  subroutine ELMxxSetOair(elm, values, length, status)
+    type(ELMxxType), intent(in) :: elm
+    real(c_double), target, intent(in) :: values(*)
+    integer(c_int), intent(in) :: length
+    integer(c_int), intent(out) :: status
+    call ELMxxSetOair_C(elm%ptr, c_loc(values), length, status)
+  end subroutine ELMxxSetOair
+
+  subroutine ELMxxSetCair(elm, values, length, status)
+    type(ELMxxType), intent(in) :: elm
+    real(c_double), target, intent(in) :: values(*)
+    integer(c_int), intent(in) :: length
+    integer(c_int), intent(out) :: status
+    call ELMxxSetCair_C(elm%ptr, c_loc(values), length, status)
+  end subroutine ELMxxSetCair
+
+  subroutine ELMxxSetVcmaxcintSun(elm, values, length, status)
+    type(ELMxxType), intent(in) :: elm
+    real(c_double), target, intent(in) :: values(*)
+    integer(c_int), intent(in) :: length
+    integer(c_int), intent(out) :: status
+    call ELMxxSetVcmaxcintSun_C(elm%ptr, c_loc(values), length, status)
+  end subroutine ELMxxSetVcmaxcintSun
+
+  subroutine ELMxxSetVcmaxcintSha(elm, values, length, status)
+    type(ELMxxType), intent(in) :: elm
+    real(c_double), target, intent(in) :: values(*)
+    integer(c_int), intent(in) :: length
+    integer(c_int), intent(out) :: status
+    call ELMxxSetVcmaxcintSha_C(elm%ptr, c_loc(values), length, status)
+  end subroutine ELMxxSetVcmaxcintSha
+
+  subroutine ELMxxSetPhotoUniform(elm, values, length, status)
+    type(ELMxxType), intent(in) :: elm
+    real(c_double), target, intent(in) :: values(*)
+    integer(c_int), intent(in) :: length
+    integer(c_int), intent(out) :: status
+    call ELMxxSetPhotoUniform_C(elm%ptr, c_loc(values), length, status)
+  end subroutine ELMxxSetPhotoUniform
+
+  subroutine ELMxxSetPhotoPftParams(elm, values, sz, status)
+    type(ELMxxType), intent(in) :: elm
+    real(c_double), target, intent(in) :: values(*)
+    integer(c_int), intent(in) :: sz(2)
+    integer(c_int), intent(out) :: status
+    call ELMxxSetPhotoPftParams_C(elm%ptr, c_loc(values), sz, status)
+  end subroutine ELMxxSetPhotoPftParams
+
+  subroutine ELMxxSetUsePhotosynthesis(elm, enable, status)
+    type(ELMxxType), intent(in) :: elm
+    integer(c_int), intent(in) :: enable
+    integer(c_int), intent(out) :: status
+    call ELMxxSetUsePhotosynthesis_C(elm%ptr, enable, status)
+  end subroutine ELMxxSetUsePhotosynthesis
 
   subroutine ELMxxSetRssunIter(elm, values, sz, status)
     type(ELMxxType), intent(in) :: elm
