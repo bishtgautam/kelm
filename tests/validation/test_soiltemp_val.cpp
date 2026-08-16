@@ -25,6 +25,7 @@
 
 #include <cmath>
 #include <fstream>
+#include <iostream>
 #include <string>
 #include <vector>
 
@@ -153,13 +154,14 @@ protected:
 
   // ── Main validation ──
 
-  void validate_timestep(int ts) {
-    ASSERT_NE(reader_, nullptr);
-
+  /// Build one column's inputs from the recorded snapshots and run the kernel.
+  ///
+  /// Split out of validate_timestep so the sweep below can drive the SAME
+  /// setup without duplicating it -- two copies of a 120-line input mapping
+  /// would drift, and the one that drifted would be the one still passing.
+  SoilTemperatureData run_column(int ts, int ci) {
     auto inputs  = reader_->get_inputs("soiltemp", ts);
-    auto outputs = reader_->get_outputs("soiltemp", ts);
-
-    for (int ci : nourban_col_indices_) {
+    {
       // Create data for 1 column
       SoilTemperatureData d(1, 1800.0);
 
@@ -270,6 +272,22 @@ protected:
           });
       Kokkos::fence();
 
+      return d;
+    }
+  }
+
+  // ── Main validation ──
+
+  void validate_timestep(int ts) {
+    ASSERT_NE(reader_, nullptr);
+
+    auto outputs = reader_->get_outputs("soiltemp", ts);
+    int n2 = 0;
+    const double *row = nullptr;
+
+    for (int ci : nourban_col_indices_) {
+      SoilTemperatureData d = run_column(ts, ci);
+
       // ── COLUMN ID for error messages ──
       const std::string col_tag = "col=" + std::to_string(ci);
 
@@ -334,6 +352,110 @@ protected:
     }
   }
 };
+
+// ── Sweep over every recorded timestep ──
+//
+// WHY THIS EXISTS ALONGSIDE THE PINNED TIMESTEPS BELOW.
+//
+// 1. FOUR TIMESTEPS IS NOT A PROFILE. The pinned tests sample 10, 50, 100 and
+//    200. This sweeps every step the binary holds, which is where a drift that
+//    only shows after the wave has penetrated would appear.
+//
+// 2. RELATIVE ERROR AGAINST AN ABSOLUTE TEMPERATURE CANNOT FAIL WHERE IT
+//    MATTERS. A soil temperature is ~274 K, so RTOL = 1e-7 permits 2.7e-5 K of
+//    error -- while the deep layers this column actually resolves sit ~1e-6 K
+//    above their initial condition. Those layers could be entirely wrong and
+//    every relative check would still pass. So this reports, and asserts on,
+//    the ABSOLUTE error in kelvin, and separately reports the error as a
+//    fraction of how much the layer moved during the step, which is the signal.
+TEST_F(SoilTempValidation, SweepAllTimesteps) {
+  ASSERT_NE(reader_, nullptr);
+
+  double worst_t = 0.0, worst_h2osfc = 0.0, worst_frac = 0.0;
+  double frac_moved = 0.0, frac_diff = 0.0;
+  int frac_step = -1, frac_col = -1, frac_layer = -1;
+  int worst_step = -1, worst_col = -1, worst_layer = -1;
+  // Per layer, so the shape of the disagreement is visible rather than just
+  // its maximum: a solve that is wrong is wrong where the physics is active,
+  // and round-off accumulates where it is not.
+  double by_layer[NLEVSNO + NLEVGRND] = {0.0};
+  double moved_by_layer[NLEVSNO + NLEVGRND] = {0.0};
+  double worst_ref = 0.0, worst_got = 0.0;
+  int compared = 0;
+
+  for (int ts : reader_->timesteps()) {
+    auto outputs = reader_->get_outputs("soiltemp", ts);
+    auto inputs  = reader_->get_inputs("soiltemp", ts);
+    int n2 = 0;
+    const double *ref = get_2d_row_ptr(outputs, "t_soisno", nourban_col_indices_[0], n2);
+    if (!ref) continue;                       // step without a full record set
+
+    for (int ci : nourban_col_indices_) {
+      SoilTemperatureData d = run_column(ts, ci);
+
+      double actual21[NLEVTOT_P1];
+      get_2d_row(d.t_soisno_out, 0, actual21, NLEVTOT_P1);
+      ref = get_2d_row_ptr(outputs, "t_soisno", ci, n2);
+      const double *before = get_2d_row_ptr(inputs, "t_soisno", ci, n2);
+      if (!ref || !before) continue;
+
+      for (int j = 0; j < NLEVSNO + NLEVGRND; ++j) {
+        if (std::fabs(ref[j]) >= 1.0e+35) continue;
+        // Binary slot j maps to solved slot j for snow, j+1 for soil: the
+        // solved vector carries the standing-surface-water node between them.
+        const int slot = (j < NLEVSNO) ? j : j + 1;
+        const double diff = std::fabs(actual21[slot] - ref[j]);
+        const double moved = std::fabs(ref[j] - before[j]);
+        if (diff > worst_t) {
+          worst_t = diff;
+          worst_step = ts; worst_col = ci; worst_layer = j;
+          worst_ref = ref[j]; worst_got = actual21[slot];
+        }
+        by_layer[j] = std::max(by_layer[j], diff);
+        moved_by_layer[j] = std::max(moved_by_layer[j], moved);
+        // 1e-9 K, not 1e-12: a picokelvin of movement in a layer the thermal
+        // wave has not reached is round-off, and dividing by it manufactures
+        // a ratio of 1 that means nothing.
+        if (moved > 1.0e-9 && diff / moved > worst_frac) {
+          worst_frac = diff / moved;
+          frac_step = ts; frac_col = ci; frac_layer = j;
+          frac_moved = moved; frac_diff = diff;
+        }
+        ++compared;
+      }
+      worst_h2osfc = std::max(worst_h2osfc,
+          std::fabs(get_1d(d.t_h2osfc_out, 0) - get_1d_at(outputs, "t_h2osfc", ci)));
+    }
+  }
+
+  std::cout << "  swept " << reader_->num_timesteps() << " timesteps, "
+            << compared << " layer comparisons\n"
+            << "  worst |dT|        " << worst_t << " K   at step " << worst_step
+            << " col " << worst_col << " layer " << worst_layer
+            << " (ELM " << worst_ref << ", ELMxx " << worst_got << ")\n"
+            << "  worst |dT_h2osfc| " << worst_h2osfc << " K\n"
+            << "  worst |dT| as a fraction of that layer's change over the step: "
+            << worst_frac << "  at step " << frac_step << " col " << frac_col
+            << " layer " << frac_layer << " (layer moved " << frac_moved
+            << " K, disagreement " << frac_diff << " K)\n"
+            << "  worst |dT| by layer (K), and how far that layer moved:\n";
+  for (int j = 0; j < NLEVSNO + NLEVGRND; ++j) {
+    if (moved_by_layer[j] == 0.0 && by_layer[j] == 0.0) continue;
+    std::cout << "    " << (j < NLEVSNO ? "snow " : "soil ")
+              << (j < NLEVSNO ? j : j - NLEVSNO) << "  dT " << by_layer[j]
+              << "   moved " << moved_by_layer[j] << "\n";
+  }
+
+  // Absolute, in kelvin: this is what a temperature comparison means.
+  //
+  // 1e-11 K is set just above the measured 2.3e-13 and far below anything
+  // physical, so it is a REGRESSION bound, not a physics one. It was 6.1e-6
+  // before the nlevbed truncation in the solve was fixed -- the loose
+  // relative check could not see that, and a loose absolute one would not
+  // have either.
+  EXPECT_LT(worst_t, 1.0e-11) << "soil/snow temperature";
+  EXPECT_LT(worst_h2osfc, 1.0e-11) << "standing surface water temperature";
+}
 
 // ── Tests at multiple timesteps ──
 

@@ -334,7 +334,16 @@ void AssemblePentadiagonalMatrixEx(
   }
 }
 
-/// Convenience wrapper: reads nlevbed from the data struct.
+/// Convenience wrapper for the NON-URBAN column.
+///
+/// The bound is NLEVGRND, not nlevbed. ELM sets jbot = nlevgrnd for every
+/// non-urban column (SoilTemperatureMod.F90:335) and uses nlevbed only to
+/// swap in bedrock THERMAL PROPERTIES below it (thk_bedrock at :1012, and
+/// cv = csol*dz at :1138). Bounding the solve by nlevbed instead moves the
+/// zero-flux bottom boundary from ~42 m up to ~2.5 m and freezes the five
+/// bedrock layers at their initial values -- which is what this did, and
+/// which the validation sweep caught as layers 11-15 disagreeing by exactly
+/// the amount ELM moved them.
 KOKKOS_INLINE_FUNCTION
 void AssemblePentadiagonalMatrix(
     int c,
@@ -344,7 +353,7 @@ void AssemblePentadiagonalMatrix(
     double tk_h2osfc,
     double bmatrix[5][SoilTempCon::N21])
 {
-  AssemblePentadiagonalMatrixEx(c, d, tk, fact, tk_h2osfc, d.nlevbed(c), bmatrix);
+  AssemblePentadiagonalMatrixEx(c, d, tk, fact, tk_h2osfc, NLEVGRND, bmatrix);
 }
 
 // ═══════════════════════════════════════════════════════════════════════
@@ -439,7 +448,16 @@ void AssembleRHSVectorEx(
   }
 }
 
-/// Convenience wrapper: reads nlevbed from the data struct.
+/// Convenience wrapper for the NON-URBAN column.
+///
+/// The bound is NLEVGRND, not nlevbed. ELM sets jbot = nlevgrnd for every
+/// non-urban column (SoilTemperatureMod.F90:335) and uses nlevbed only to
+/// swap in bedrock THERMAL PROPERTIES below it (thk_bedrock at :1012, and
+/// cv = csol*dz at :1138). Bounding the solve by nlevbed instead moves the
+/// zero-flux bottom boundary from ~42 m up to ~2.5 m and freezes the five
+/// bedrock layers at their initial values -- which is what this did, and
+/// which the validation sweep caught as layers 11-15 disagreeing by exactly
+/// the amount ELM moved them.
 KOKKOS_INLINE_FUNCTION
 void AssembleRHSVector(
     int c,
@@ -450,7 +468,7 @@ void AssembleRHSVector(
     double c_h2osfc,
     double rvector[SoilTempCon::N21])
 {
-  AssembleRHSVectorEx(c, d, fn, fact, fn_h2osfc, c_h2osfc, d.nlevbed(c), rvector);
+  AssembleRHSVectorEx(c, d, fn, fact, fn_h2osfc, c_h2osfc, NLEVGRND, rvector);
 }
 
 // ═══════════════════════════════════════════════════════════════════════
@@ -793,7 +811,9 @@ void SoilTemperatureNonUrban(int c, const SoilTemperatureData &d)
   // ── Step 6: Solve ───────────────────────────────────────────────
   // jtop/jbot in 21-layer indexing
   const int jtop = (snl_val < 0) ? (NLEVSNO + snl_val) : FIRST_SOIL;
-  const int jbot = FIRST_SOIL + nlevbed_c - 1;
+  // ELM's jbot is nlevgrnd for a non-urban column, not nlevbed; see the
+  // wrapper note above. nlevbed still selects bedrock thermal properties.
+  const int jbot = FIRST_SOIL + NLEVGRND - 1;
 
   double t_new[N21];
   for (int j = 0; j < N21; ++j) t_new[j] = d.t_soisno(c, j);
