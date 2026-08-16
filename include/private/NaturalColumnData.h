@@ -93,6 +93,24 @@ struct NaturalColumnData {
   DECLARE_DEVICE_VIEW(2DReal, h2osoi_liq_soi)  // hydrology soil-only liquid water [kg/m²] (C, NLEVGRND)
   DECLARE_DEVICE_VIEW(2DReal, h2osoi_ice_soi)  // hydrology soil-only ice water [kg/m²] (C, NLEVGRND)
   DECLARE_DEVICE_VIEW(2DReal, dz_soi)          // hydrology soil-only thickness [m] (C, NLEVGRND)
+
+  // ── SoilWater (Richards solve) ───────────────────────────────────
+  // Soil-only geometry. dz_soi above is the thickness; these are the node
+  // and interface depths on the same indexing. Deliberately separate from
+  // z_p1/zi_p1, which carry a standing-water slot between snow and soil.
+  DECLARE_DEVICE_VIEW(2DReal, zc_soi)          // node depth [m] (C, NLEVGRND)
+  DECLARE_DEVICE_VIEW(2DReal, zi_soi)          // interface depth [m] (C, NLEVGRND+1)
+  DECLARE_DEVICE_VIEW(2DReal, hk)              // hydraulic conductivity [mm/s]
+  DECLARE_DEVICE_VIEW(2DReal, smp)             // matric potential [mm]
+  DECLARE_DEVICE_VIEW(1DI4,   jwt)             // layer holding the water table
+  DECLARE_DEVICE_VIEW(1DReal, qcharge)         // aquifer recharge [mm/s]
+  DECLARE_DEVICE_VIEW(1DReal, qflx_deficit)    // deficit to zero the column [mm]
+  // Tridiagonal scratch, kept on the column so the kernel needs no allocation.
+  DECLARE_DEVICE_VIEW(2DReal, sw_amx)
+  DECLARE_DEVICE_VIEW(2DReal, sw_bmx)
+  DECLARE_DEVICE_VIEW(2DReal, sw_cmx)
+  DECLARE_DEVICE_VIEW(2DReal, sw_rmx)
+  DECLARE_DEVICE_VIEW(2DReal, sw_dwat)
   DECLARE_DEVICE_VIEW(2DReal, watsat)          // col_pp%watsat — saturated vol water content (C, NLEVSOI)
   DECLARE_DEVICE_VIEW(2DReal, watsat_soi)      // hydrology soil-only porosity [-] (C, NLEVGRND)
   DECLARE_DEVICE_VIEW(2DReal, watfc)           // col_pp%watfc — field capacity water content (C, NLEVGRND)
@@ -331,6 +349,18 @@ struct NaturalColumnData {
     ALLOCATE_DEVICE_VIEW(h2osoi_liq_soi, Array2DReal, numColumns, NLEVGRND)
     ALLOCATE_DEVICE_VIEW(h2osoi_ice_soi, Array2DReal, numColumns, NLEVGRND)
     ALLOCATE_DEVICE_VIEW(dz_soi,         Array2DReal, numColumns, NLEVGRND)
+    ALLOCATE_DEVICE_VIEW(zc_soi,         Array2DReal, numColumns, NLEVGRND)
+    ALLOCATE_DEVICE_VIEW(zi_soi,         Array2DReal, numColumns, NLEVGRND + 1)
+    ALLOCATE_DEVICE_VIEW(hk,             Array2DReal, numColumns, NLEVGRND)
+    ALLOCATE_DEVICE_VIEW(smp,            Array2DReal, numColumns, NLEVGRND)
+    ALLOCATE_DEVICE_VIEW_INT(jwt,        Array1DI4,   numColumns)
+    ALLOCATE_DEVICE_VIEW(qcharge,        Array1DReal, numColumns)
+    ALLOCATE_DEVICE_VIEW(qflx_deficit,   Array1DReal, numColumns)
+    ALLOCATE_DEVICE_VIEW(sw_amx,         Array2DReal, numColumns, NLEVGRND)
+    ALLOCATE_DEVICE_VIEW(sw_bmx,         Array2DReal, numColumns, NLEVGRND)
+    ALLOCATE_DEVICE_VIEW(sw_cmx,         Array2DReal, numColumns, NLEVGRND)
+    ALLOCATE_DEVICE_VIEW(sw_rmx,         Array2DReal, numColumns, NLEVGRND)
+    ALLOCATE_DEVICE_VIEW(sw_dwat,        Array2DReal, numColumns, NLEVGRND)
     ALLOCATE_DEVICE_VIEW(watsat,         Array2DReal, numColumns, NLEVGRND)
     ALLOCATE_DEVICE_VIEW(watsat_soi,     Array2DReal, numColumns, NLEVGRND)
     ALLOCATE_DEVICE_VIEW(watfc,          Array2DReal, numColumns, NLEVGRND)

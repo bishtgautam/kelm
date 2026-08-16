@@ -1898,6 +1898,17 @@ ELMXX_EXTERN void ELMxxGetST_FnOut(ELMxxType elm, double *values, const int size
 /// Run SoilTemperature (non-urban) over all initialized columns.
 ELMXX_EXTERN void ELMxxComputeSoilTemperature(ELMxxType elm, ELMxxErrorCode *status);
 /// Run SoilTemperature for natural columns only.
+/// Soil water transport (Richards) on natural columns.
+/// Must run after SurfRunInfil (supplies qflx_infl) and RootWaterUpdate
+/// (supplies qflx_rootsoi), which is where ELM places SoilWater inside
+/// HydrologyNoDrainage.
+ELMXX_EXTERN void ELMxxComputeSoilWaterNatural(ELMxxType elm, double dtime, ELMxxErrorCode *status);
+
+/// Soil-only node and interface depths for the Richards solve.
+/// NOT the _p1 views: those carry a standing-water slot between snow and soil.
+ELMXX_EXTERN void ELMxxSetZcSoi(ELMxxType elm, const double *values, const int size[2], ELMxxErrorCode *status);
+ELMXX_EXTERN void ELMxxSetZiSoi(ELMxxType elm, const double *values, const int size[2], ELMxxErrorCode *status);
+
 ELMXX_EXTERN void ELMxxComputeSoilTemperatureNatural(ELMxxType elm, ELMxxErrorCode *status);
 
 /* ===================================================================

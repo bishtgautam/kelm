@@ -7509,6 +7509,32 @@ module elmxx_mod
       integer(c_int)     :: sz(2)
       integer(c_int)     :: status
     end subroutine ELMxxGetH2osoiIceSoi_C
+    subroutine ELMxxComputeSoilWaterNatural_C(elm, dtime, status) &
+        bind(C, name="ELMxxComputeSoilWaterNatural")
+      import :: c_ptr, c_int, c_double
+      type(c_ptr), value     :: elm
+      real(c_double), value  :: dtime
+      integer(c_int)         :: status
+    end subroutine ELMxxComputeSoilWaterNatural_C
+
+    subroutine ELMxxSetZcSoi_C(elm, values, sz, status) &
+        bind(C, name="ELMxxSetZcSoi")
+      import :: c_ptr, c_int
+      type(c_ptr), value :: elm
+      type(c_ptr), value :: values
+      integer(c_int)     :: sz(2)
+      integer(c_int)     :: status
+    end subroutine ELMxxSetZcSoi_C
+
+    subroutine ELMxxSetZiSoi_C(elm, values, sz, status) &
+        bind(C, name="ELMxxSetZiSoi")
+      import :: c_ptr, c_int
+      type(c_ptr), value :: elm
+      type(c_ptr), value :: values
+      integer(c_int)     :: sz(2)
+      integer(c_int)     :: status
+    end subroutine ELMxxSetZiSoi_C
+
   end interface
 
   ! ----------------------------------------------------------------
@@ -14172,5 +14198,28 @@ contains
     integer(c_int), intent(out) :: status
     call ELMxxGetH2osoiIceSoi_C(elm%ptr, c_loc(values), sz, status)
   end subroutine ELMxxGetH2osoiIceSoi
+
+  subroutine ELMxxComputeSoilWaterNatural(elm, dtime, status)
+    type(ELMxxType), intent(in) :: elm
+    real(c_double), intent(in) :: dtime
+    integer(c_int), intent(out) :: status
+    call ELMxxComputeSoilWaterNatural_C(elm%ptr, dtime, status)
+  end subroutine ELMxxComputeSoilWaterNatural
+
+  subroutine ELMxxSetZcSoi(elm, values, sz, status)
+    type(ELMxxType), intent(in) :: elm
+    real(c_double), target, intent(in) :: values(*)
+    integer(c_int), intent(in) :: sz(2)
+    integer(c_int), intent(out) :: status
+    call ELMxxSetZcSoi_C(elm%ptr, c_loc(values), sz, status)
+  end subroutine ELMxxSetZcSoi
+
+  subroutine ELMxxSetZiSoi(elm, values, sz, status)
+    type(ELMxxType), intent(in) :: elm
+    real(c_double), target, intent(in) :: values(*)
+    integer(c_int), intent(in) :: sz(2)
+    integer(c_int), intent(out) :: status
+    call ELMxxSetZiSoi_C(elm%ptr, c_loc(values), sz, status)
+  end subroutine ELMxxSetZiSoi
 
 end module elmxx_mod

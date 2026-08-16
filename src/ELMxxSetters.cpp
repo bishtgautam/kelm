@@ -147,6 +147,12 @@ void ELMxxSetEflxBot(ELMxxType elm, const double *v, int n, ELMxxErrorCode *s)
 void ELMxxSetH2osoiLiqSoi(ELMxxType elm, const double *v, const int sz[2], ELMxxErrorCode *s)
 { ELMXX::SetView2D(elm->naturalCol.h2osoi_liq_soi, v, sz, s); }
 
+void ELMxxSetZcSoi(ELMxxType elm, const double *v, const int sz[2], ELMxxErrorCode *s)
+{ ELMXX::SetView2D(elm->naturalCol.zc_soi, v, sz, s); }
+
+void ELMxxSetZiSoi(ELMxxType elm, const double *v, const int sz[2], ELMxxErrorCode *s)
+{ ELMXX::SetView2D(elm->naturalCol.zi_soi, v, sz, s); }
+
 void ELMxxSetH2osoiIceSoi(ELMxxType elm, const double *v, const int sz[2], ELMxxErrorCode *s)
 { ELMXX::SetView2D(elm->naturalCol.h2osoi_ice_soi, v, sz, s); }
 

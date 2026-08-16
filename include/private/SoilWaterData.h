@@ -1,0 +1,66 @@
+#ifndef ELMXX_SOIL_WATER_DATA_H
+#define ELMXX_SOIL_WATER_DATA_H
+
+/// @file SoilWaterData.h
+/// View bundle for the Richards solve, following SoilTemperatureData's
+/// pattern: the struct holds references to naturalCol views, assembled by
+/// BuildSoilWaterNaturalView, so the kernel never sees the ELMxx object.
+///
+/// SOIL-ONLY INDEXING, (ncol, NLEVGRND). These are deliberately NOT the _p1
+/// views: those carry a standing-water slot between the snow and the soil, so
+/// soil layer j sits one slot further down there. Using them here would shift
+/// the entire column with no error.
+
+#include "private/Constants.h"
+#include "private/DataTypes.h"
+#include "private/KokkosViewMacros.h"
+
+#include <Kokkos_Core.hpp>
+
+namespace ELMXX {
+
+struct SoilWaterData {
+  int numCols;   ///< number of natural columns
+
+  // -- Soil hydraulic properties, (ncol, NLEVGRND) --
+  DECLARE_DEVICE_VIEW(2DR8, watsat);
+  DECLARE_DEVICE_VIEW(2DR8, hksat);
+  DECLARE_DEVICE_VIEW(2DR8, bsw);
+  DECLARE_DEVICE_VIEW(2DR8, sucsat);
+
+  // -- Layer geometry --
+  DECLARE_DEVICE_VIEW(2DR8, dz);   // thickness [m], (ncol, NLEVGRND)
+  DECLARE_DEVICE_VIEW(2DR8, zc);   // node depth [m], (ncol, NLEVGRND)
+  DECLARE_DEVICE_VIEW(2DR8, zi);   // interfaces [m], (ncol, NLEVGRND+1)
+
+  // -- State, (ncol, NLEVGRND) --
+  DECLARE_DEVICE_VIEW(2DR8, h2osoi_liq);
+  DECLARE_DEVICE_VIEW(2DR8, h2osoi_ice);
+  DECLARE_DEVICE_VIEW(2DR8, h2osoi_vol);
+  DECLARE_DEVICE_VIEW(2DR8, eff_porosity);
+
+  // -- Derived inside the solve --
+  DECLARE_DEVICE_VIEW(2DR8, hk);    // hydraulic conductivity [mm/s]
+  DECLARE_DEVICE_VIEW(2DR8, smp);   // matric potential [mm]
+  DECLARE_DEVICE_VIEW(1DI4, jwt);   // layer holding the water table
+  DECLARE_DEVICE_VIEW(1DR8, zwt);   // water table depth [m]
+
+  // -- Inputs produced by earlier kernels --
+  DECLARE_DEVICE_VIEW(1DR8, qflx_infl);     // SurfRunInfil [mm/s]
+  DECLARE_DEVICE_VIEW(2DR8, qflx_rootsoi);  // RootWaterUpdate [mm/s]
+
+  // -- Outputs --
+  DECLARE_DEVICE_VIEW(1DR8, qcharge);       // aquifer recharge [mm/s]
+  DECLARE_DEVICE_VIEW(1DR8, qflx_deficit);  // deficit to zero the column [mm]
+
+  // -- Tridiagonal scratch, (ncol, NLEVGRND) --
+  DECLARE_DEVICE_VIEW(2DR8, amx);
+  DECLARE_DEVICE_VIEW(2DR8, bmx);
+  DECLARE_DEVICE_VIEW(2DR8, cmx);
+  DECLARE_DEVICE_VIEW(2DR8, rmx);
+  DECLARE_DEVICE_VIEW(2DR8, dwat);
+};
+
+} // namespace ELMXX
+
+#endif // ELMXX_SOIL_WATER_DATA_H

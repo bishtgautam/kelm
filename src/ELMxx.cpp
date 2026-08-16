@@ -9,6 +9,7 @@
 #include "private/Validation.h"
 
 // Kernel implementations
+#include "private/SoilWaterImpl.h"
 #include "private/SoilTemperatureImpl.h"
 #include "private/SoilFluxesImpl.h"
 #include "private/SurfRunInfilImpl.h"
@@ -2208,6 +2209,48 @@ void ELMxxComputeCanopyFluxes(ELMxxType elm, double dtime,
 
 } // extern "C" — close for C++ helpers
 
+static ELMXX::SoilWaterData BuildSoilWaterNaturalView(ELMxxType elm) {
+  ELMXX::SoilWaterData d;
+
+  d.numCols = elm->numNaturalColumns;
+
+  d.watsat = elm->naturalCol.watsat_soi;
+  d.hksat  = elm->naturalCol.hksat;
+  d.bsw    = elm->naturalCol.bsw;
+  d.sucsat = elm->naturalCol.sucsat;
+
+  // SOIL-ONLY geometry. Not dz_p1/z_p1/zi_p1: those carry a standing-water
+  // slot between the snow and the soil, so soil layer j sits one slot further
+  // down there. Mixing the two shifts the column with no error.
+  d.dz = elm->naturalCol.dz_soi;
+  d.zc = elm->naturalCol.zc_soi;
+  d.zi = elm->naturalCol.zi_soi;
+
+  d.h2osoi_liq   = elm->naturalCol.h2osoi_liq_soi;
+  d.h2osoi_ice   = elm->naturalCol.h2osoi_ice_soi;
+  d.h2osoi_vol   = elm->naturalCol.h2osoi_vol;
+  d.eff_porosity = elm->naturalCol.eff_porosity;
+
+  d.hk  = elm->naturalCol.hk;
+  d.smp = elm->naturalCol.smp;
+  d.jwt = elm->naturalCol.jwt;
+  d.zwt = elm->naturalCol.zwt;
+
+  d.qflx_infl    = elm->naturalCol.qflx_infl;
+  d.qflx_rootsoi = elm->naturalCol.qflx_rootsoi;
+
+  d.qcharge      = elm->naturalCol.qcharge;
+  d.qflx_deficit = elm->naturalCol.qflx_deficit;
+
+  d.amx  = elm->naturalCol.sw_amx;
+  d.bmx  = elm->naturalCol.sw_bmx;
+  d.cmx  = elm->naturalCol.sw_cmx;
+  d.rmx  = elm->naturalCol.sw_rmx;
+  d.dwat = elm->naturalCol.sw_dwat;
+
+  return d;
+}
+
 static ELMXX::SoilTemperatureData BuildSoilTemperatureNaturalView(ELMxxType elm) {
   ELMXX::SoilTemperatureData d;
 
@@ -2798,6 +2841,22 @@ static ELMXX::HydrologyDrainageData BuildHydrologyDrainageUrbanView(
  * =================================================================== */
 
 extern "C" {
+
+void ELMxxComputeSoilWaterNatural(ELMxxType elm, double dtime,
+                                  ELMxxErrorCode *status) {
+  if (elm == nullptr || status == nullptr) {
+    if (status) *status = ELMXX_ERR_INVALID_ARGUMENT;
+    return;
+  }
+  try {
+    auto d = BuildSoilWaterNaturalView(elm);
+    ELMXX::ComputeHydraulicProperties(d);
+    ELMXX::SetupHydrologyTridiagonal(d, dtime);
+    ELMXX::SolveHydrologyTridiagonal(d);
+    ELMXX::UpdateSoilWater(d, dtime);
+    *status = ELMXX_SUCCESS;
+  } catch (...) { *status = ELMXX_ERR_INTERNAL; }
+}
 
 void ELMxxComputeSoilTemperatureNatural(ELMxxType elm, ELMxxErrorCode *status) {
   if (elm == nullptr || status == nullptr) {
