@@ -421,6 +421,12 @@ TEST_F(SoilTempValidation, SweepAllTimesteps) {
   // the freezing steps, that is the branch at fault.
   double worst_frozen = 0.0, worst_unfrozen = 0.0;
   int    n_frozen = 0, n_unfrozen = 0;
+  // snl == 0 does NOT mean "no snow": a pack too thin to justify a layer is
+  // carried as h2osno on a layerless column, and ELM handles it with a
+  // separate thin-snow branch (SoilTemperatureImpl:107, :613, :656). Lumping
+  // those steps in with bare ground hides which branch is at fault.
+  double worst_thin = 0.0, worst_bare = 0.0;
+  int    n_thin = 0, n_bare = 0;
   int    first_bad_ts = -1, first_bad_snl = 0;
   double worst_ref = 0.0, worst_got = 0.0;
   int compared = 0;
@@ -434,6 +440,7 @@ TEST_F(SoilTempValidation, SweepAllTimesteps) {
 
     for (int ci : nourban_col_indices_) {
       const int snl_here = -reader_->get(ts, "soiltemp_in:snl").idata[ci];
+      const double h2osno_here = reader_->get(ts, "canhydro_out:h2osno").data1d[ci];
       bool froze = false;
       {
         const auto &tin = reader_->get(ts, "soiltemp_in:t_soisno");
@@ -457,6 +464,10 @@ TEST_F(SoilTempValidation, SweepAllTimesteps) {
         const int slot = (j < NLEVSNO) ? j : j + 1;
         const double diff = std::fabs(actual21[slot] - ref[j]);
         const double moved = std::fabs(ref[j] - before[j]);
+        if (snl_here == 0) {
+          if (h2osno_here > 0.0) { worst_thin = std::max(worst_thin, diff); ++n_thin; }
+          else                   { worst_bare = std::max(worst_bare, diff); ++n_bare; }
+        }
         if (froze) { worst_frozen = std::max(worst_frozen, diff); ++n_frozen; }
         else        { worst_unfrozen = std::max(worst_unfrozen, diff); ++n_unfrozen; }
         if (snl_here >= 0 && snl_here < 6) {
@@ -502,6 +513,10 @@ TEST_F(SoilTempValidation, SweepAllTimesteps) {
             << "  (" << n_frozen << " comparisons)\n"
             << "  worst |dT| UNFROZEN steps " << worst_unfrozen
             << "  (" << n_unfrozen << " comparisons)\n"
+            << "  snl == 0, THIN snow (h2osno > 0): " << worst_thin
+            << "  (" << n_thin << " comparisons)\n"
+            << "  snl == 0, BARE  (h2osno == 0):     " << worst_bare
+            << "  (" << n_bare << " comparisons)\n"
             << "  worst |dT| by SNOW LAYER COUNT:\n";
   for (int k = 0; k < 6; ++k) {
     if (n_snl[k] == 0) continue;
