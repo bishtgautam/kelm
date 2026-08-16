@@ -78,7 +78,10 @@ void CanopyFluxesPatch(int p,
   const double qg_val     = col.qg(c);
   const double dqgdT      = col.dqgdT(c);
   const double soilbeta   = col.soilbeta(c);
-  const double frac_sno   = col.frac_sno_eff(c);
+  // CanopyFluxes uses the physical snow fraction for the emitted-ground
+  // longwave mixture. frac_sno_eff is for the ground thermodynamics, and
+  // differs from frac_sno when snow is patchy.
+  const double frac_sno   = col.frac_sno(c);
   const double frac_h2osfc = col.frac_h2osfc(c);
   const double snow_depth = col.snow_depth(c);
   const double t_h2osfc   = col.t_h2osfc(c);

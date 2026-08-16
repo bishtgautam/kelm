@@ -25,6 +25,30 @@ void ComputeCanopyFluxes(_p_ELMxx &elm, const Real dtime) {
   const bool usePhoto = elm.usePhotosynthesis;
   const PhotoUniform photoUniform = elm.photoUniform;
 
+  // ELM reduces the canopy displacement and roughness for sparse canopies
+  // before starting the canopy-flux iteration.  These are persistent patch
+  // state variables, so do this once per timestep rather than per Newton
+  // iteration.  (CanopyFluxesMod.F90, "Modify aerodynamic parameters for
+  // sparse/dense canopy".)
+  constexpr Real tlsai_crit = 2.0;
+  constexpr Real alpha_aero = 1.0;
+  const Real aero_denominator = 1.0 - alpha_aero * Kokkos::exp(-tlsai_crit);
+  Kokkos::parallel_for(
+      "CanopyFluxesAerodynamicAdjustment", nPatches,
+      KOKKOS_LAMBDA(const int p) {
+        if (patch.frac_veg_nosno(p) != 0) {
+          const int c = patch.patch_column(p);
+          const Real lt = Kokkos::fmin(patch.elai(p) + patch.esai(p), tlsai_crit);
+          const Real egvf = (1.0 - alpha_aero * Kokkos::exp(-lt)) /
+                            aero_denominator;
+          patch.displa(p) *= egvf;
+          patch.z0mv(p) = Kokkos::exp(egvf * Kokkos::log(patch.z0mv(p)) +
+                                      (1.0 - egvf) * Kokkos::log(col.z0mg(c)));
+          patch.z0hv(p) = patch.z0mv(p);
+          patch.z0qv(p) = patch.z0mv(p);
+        }
+      });
+
   // Zero and compute outputs only for vegetated patches.
   // Bare-ground patches are left untouched (BareGroundFluxes handles them).
   Kokkos::parallel_for(

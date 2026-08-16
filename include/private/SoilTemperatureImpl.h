@@ -88,7 +88,8 @@ void SoilThermalProperties(
                             / Kokkos::fmax(dz_j * ws, 1.0e-30);
       const double satw = Kokkos::fmin(1.0, satw_raw);
 
-      if (satw > 1.0e-6) {
+      // ELM's `.1e-6_r8` is 1e-7, not 1e-6.
+      if (satw > 1.0e-7) {
         // Kersten number
         double dke;
         if (t_j >= TFRZ) {
@@ -951,7 +952,8 @@ void SoilThermalPropertiesUrban(
         const double satw_raw = (liq_j / DENH2O + ice_j / DENICE)
                               / Kokkos::fmax(dz_j * ws, 1.0e-30);
         const double satw = Kokkos::fmin(1.0, satw_raw);
-        if (satw > 1.0e-6) {
+        // Keep the road-column Johansen threshold consistent with ELM.
+        if (satw > 1.0e-7) {
           double dke;
           if (t_j >= TFRZ) {
             dke = Kokkos::fmax(0.0, Kokkos::log10(Kokkos::fmax(satw, 1.0e-30)) + 1.0);
