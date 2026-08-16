@@ -21,6 +21,9 @@ void ComputeCanopyFluxes(_p_ELMxx &elm, const Real dtime) {
   const int nPatches = elm.numNaturalPatches;
   const auto col   = elm.naturalCol;
   const auto patch = elm.naturalPatch;
+  // Captured by value: the lambda runs on device and cannot dereference elm.
+  const bool usePhoto = elm.usePhotosynthesis;
+  const PhotoUniform photoUniform = elm.photoUniform;
 
   // Zero and compute outputs only for vegetated patches.
   // Bare-ground patches are left untouched (BareGroundFluxes handles them).
@@ -62,7 +65,7 @@ void ComputeCanopyFluxes(_p_ELMxx &elm, const Real dtime) {
           patch.rssun(p)           = 0.0;
           patch.rssha(p)           = 0.0;
 
-          CanopyFluxesPatch(p, col, patch, dtime);
+          CanopyFluxesPatch(p, col, patch, dtime, usePhoto, photoUniform);
         }
       });
   Kokkos::fence();

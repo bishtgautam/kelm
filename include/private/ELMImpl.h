@@ -6,6 +6,7 @@
 #include "private/KokkosViewMacros.h"
 #include "private/NaturalColumnData.h"
 #include "private/NaturalPatchData.h"
+#include "private/PhotosynthesisImpl.h"
 #include "private/SharedKernelMetadata.h"
 #include "private/UrbanData.h"
 #include "private/UrbanColumnData.h"
@@ -58,6 +59,17 @@ struct _p_ELMxx {
   // --- Config scalars for shared kernels ---
   double dtime            = 1800.0; // model timestep [s]
   int    numLandunits     = 0;      // number of landunits (for urbpoi)
+
+  // --- Photosynthesis ---
+  // The fourteen PFT parameters that are uniform across every PFT on
+  // clm_params; the nine that vary are per-patch views on naturalPatch. The
+  // Fortran reader asserts the uniformity, so this is a checked simplification
+  // rather than an assumption.
+  PhotoUniform photoUniform{};
+  // OFF by default. With it false CanopyFluxes reads rssun_iter as before, so
+  // a run that has not been given photosynthesis parameters behaves exactly as
+  // it did. Turning it on is a deliberate act, like elmxx_do_albedo.
+  bool usePhotosynthesis = false;
 
   // --- Legacy standalone kernel data structs (for standalone validation) ---
   SoilTemperatureData  soilTemp;

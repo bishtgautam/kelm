@@ -12,6 +12,7 @@
 /// Per-iteration stomatal resistances (rssun, rssha) are read from
 /// pre-computed 2D lookup tables rather than calling inline photosynthesis.
 
+#include "private/PhotosynthesisImpl.h"
 #include "private/Constants.h"
 #include "private/DataTypes.h"
 #include "private/MoninObukhov.h"
@@ -36,7 +37,9 @@ KOKKOS_INLINE_FUNCTION
 void CanopyFluxesPatch(int p,
                        const NaturalColumnData &col,
                        const NaturalPatchData &patch,
-                       double dtime) {
+                       double dtime,
+                       bool usePhotosynthesis = false,
+                       const PhotoUniform &photoUniform = PhotoUniform{}) {
   using Kokkos::fmax;
   using Kokkos::fmin;
 
@@ -216,9 +219,59 @@ void CanopyFluxesPatch(int p,
     const double rah_below = 1.0 / (csoilcn * uaf);
     const double raw_below = rah_below;
 
-    // ── Per-iteration stomatal resistance from lookup table ──────────
-    rssun_val = patch.rssun_iter(p, it);
-    rssha_val = patch.rssha_iter(p, it);
+    // ── Stomatal resistance for this iterate ────────────────────────
+    //
+    // ELM recomputes this every iteration "to account for differences in eah,
+    // tv" (CanopyFluxesMod:973). t_veg and rb have both just changed, so a
+    // resistance from any earlier iterate is the wrong one.
+    //
+    // With photosynthesis off, the caller-supplied trajectory is read instead:
+    // that is what the validation harness feeds and what the rsmax0
+    // placeholder writes, so an existing caller is unaffected.
+    if (usePhotosynthesis) {
+      PhotoInput pin;
+      pin.t_veg       = t_veg;
+      pin.t10         = patch.t10(p);
+      pin.tgcm        = thm;
+      pin.forc_pbot   = forc_pbot;
+      pin.btran       = btran;
+      pin.rb          = rb_val;
+      pin.dayl_factor = patch.dayl_factor(p);
+      // esat at the current leaf temperature, and the canopy air vapour
+      // pressure: ELM's svpts and eah, formed at this same point in the loop.
+      pin.esat_tv     = es_l;
+      pin.eair        = forc_pbot * qaf / 0.622;
+      pin.oair        = patch.oair(p);
+      pin.cair        = patch.cair(p);
+      pin.tlai_z      = patch.tlai_z(p);
+
+      PhotoPftParams pft;
+      pft.c3psn    = patch.ps_c3psn(p);
+      pft.leafcn   = patch.ps_leafcn(p);
+      pft.flnr     = patch.ps_flnr(p);
+      pft.fnitr    = patch.ps_fnitr(p);
+      pft.slatop   = patch.ps_slatop(p);
+      pft.qe       = patch.ps_qe(p);
+      pft.theta_cj = patch.ps_theta_cj(p);
+      pft.bbbopt   = patch.ps_bbbopt(p);
+      pft.mbbopt   = patch.ps_mbbopt(p);
+
+      PhotoOutput pout{};
+      pin.par_z     = patch.parsun_z(p);
+      pin.lai_z     = laisun;
+      pin.vcmaxcint = patch.vcmaxcintsun(p);
+      PhotosynthesisPatch(pin, pft, photoUniform, pout);
+      rssun_val = pout.rs;
+
+      pin.par_z     = patch.parsha_z(p);
+      pin.lai_z     = laisha;
+      pin.vcmaxcint = patch.vcmaxcintsha(p);
+      PhotosynthesisPatch(pin, pft, photoUniform, pout);
+      rssha_val = pout.rs;
+    } else {
+      rssun_val = patch.rssun_iter(p, it);
+      rssha_val = patch.rssha_iter(p, it);
+    }
 
     // ── Sensible heat conductances ──────────────────────────────────
     const double wta  = 1.0 / rah_above;

@@ -1530,6 +1530,64 @@ ELMXX_EXTERN void ELMxxSetBtran(ELMxxType elm, const double *values,
 ELMXX_EXTERN void ELMxxSetDleaf(ELMxxType elm, const double *values,
                                 int length, ELMxxErrorCode *status);
 
+/// Enable the ported Photosynthesis model inside the CanopyFluxes iteration.
+///
+/// OFF by default. While off, CanopyFluxes reads the caller-supplied
+/// rssun_iter/rssha_iter exactly as before, so a caller that has not supplied
+/// photosynthesis parameters is unaffected. While on, those views are ignored
+/// and the stomatal resistances are computed each Newton iteration.
+ELMXX_EXTERN void ELMxxSetUsePhotosynthesis(ELMxxType elm, int enable,
+                                            ELMxxErrorCode *status);
+
+/// Set the fourteen PFT parameters that are uniform across all PFTs, in order:
+/// fnr, act25, kcha, koha, cpha, vcmaxha, jmaxha, tpuha, lmrha, vcmaxhd,
+/// jmaxhd, tpuhd, lmrhd, lmrse.
+ELMXX_EXTERN void ELMxxSetPhotoUniform(ELMxxType elm, const double *values,
+                                       int length, ELMxxErrorCode *status);
+
+/// Set the nine PFT-varying photosynthesis parameters, broadcast per patch
+/// (P, 9), in order: c3psn, leafcn, flnr, fnitr, slatop, qe, theta_cj,
+/// bbbopt, mbbopt.
+ELMXX_EXTERN void ELMxxSetPhotoPftParams(ELMxxType elm, const double *values,
+                                         const int size[2],
+                                         ELMxxErrorCode *status);
+
+/// Set absorbed PAR for the sunlit canopy layer [W/m2] (P,).
+///
+/// Normally produced by CanopySunShadeFractions; a setter exists so a
+/// standalone driver or validation test can supply it directly, as it can for
+/// the other kernel-produced inputs.
+ELMXX_EXTERN void ELMxxSetParsunZ(ELMxxType elm, const double *values,
+                                  int length, ELMxxErrorCode *status);
+
+/// Set absorbed PAR for the shaded canopy layer [W/m2] (P,).
+ELMXX_EXTERN void ELMxxSetParshaZ(ELMxxType elm, const double *values,
+                                  int length, ELMxxErrorCode *status);
+
+/// Set daylength scaling factor [0-1] (P,).
+ELMXX_EXTERN void ELMxxSetDaylFactor(ELMxxType elm, const double *values,
+                                     int length, ELMxxErrorCode *status);
+
+/// Set 10-day running mean 2 m air temperature [K] (P,).
+ELMXX_EXTERN void ELMxxSetT10(ELMxxType elm, const double *values,
+                              int length, ELMxxErrorCode *status);
+
+/// Set atmospheric O2 partial pressure [Pa] (P,).
+ELMXX_EXTERN void ELMxxSetOair(ELMxxType elm, const double *values,
+                               int length, ELMxxErrorCode *status);
+
+/// Set atmospheric CO2 partial pressure [Pa] (P,).
+ELMXX_EXTERN void ELMxxSetCair(ELMxxType elm, const double *values,
+                               int length, ELMxxErrorCode *status);
+
+/// Set sunlit leaf-to-canopy vcmax scaling coefficient [-] (P,).
+ELMXX_EXTERN void ELMxxSetVcmaxcintSun(ELMxxType elm, const double *values,
+                                       int length, ELMxxErrorCode *status);
+
+/// Set shaded leaf-to-canopy vcmax scaling coefficient [-] (P,).
+ELMXX_EXTERN void ELMxxSetVcmaxcintSha(ELMxxType elm, const double *values,
+                                       int length, ELMxxErrorCode *status);
+
 /// Set per-iteration sunlit stomatal resistance [s/m] (P, ITMAX).
 ELMXX_EXTERN void ELMxxSetRssunIter(ELMxxType elm, const double *values,
                                     const int size[2], ELMxxErrorCode *status);

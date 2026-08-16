@@ -148,6 +148,29 @@ struct NaturalPatchData {
 
   // Per-iteration stomatal resistance (from photosynthesis diagnostics)
   // Shape: (P, CANOPY_FLUX_ITMAX) where CANOPY_FLUX_ITMAX = 41
+  // ── Photosynthesis ──────────────────────────────────────────────
+  // PFT parameters, broadcast onto the patch rather than looked up by type,
+  // following the precedent dleaf set. Only these nine of the twenty-three
+  // ELM reads actually vary between PFTs; the other fourteen are uniform on
+  // clm_params and live in _p_ELMxx::photoUniform as scalars. The Fortran
+  // reader asserts that uniformity rather than assuming it.
+  DECLARE_DEVICE_VIEW(1DReal, ps_c3psn)      // 1 = C3, 0 = C4
+  DECLARE_DEVICE_VIEW(1DReal, ps_leafcn)     // leaf C:N [gC/gN]
+  DECLARE_DEVICE_VIEW(1DReal, ps_flnr)       // fraction of leaf N in Rubisco
+  DECLARE_DEVICE_VIEW(1DReal, ps_fnitr)      // foliage N limitation factor
+  DECLARE_DEVICE_VIEW(1DReal, ps_slatop)     // specific leaf area at top [m2/gC]
+  DECLARE_DEVICE_VIEW(1DReal, ps_qe)         // quantum efficiency, C4 only
+  DECLARE_DEVICE_VIEW(1DReal, ps_theta_cj)   // ac/aj co-limitation curvature
+  DECLARE_DEVICE_VIEW(1DReal, ps_bbbopt)     // Ball-Berry intercept, unstressed
+  DECLARE_DEVICE_VIEW(1DReal, ps_mbbopt)     // Ball-Berry slope, unstressed
+  // Per-step inputs the leaf model needs that no other kernel used.
+  DECLARE_DEVICE_VIEW(1DReal, dayl_factor)   // daylength scaling [0-1]
+  DECLARE_DEVICE_VIEW(1DReal, t10)           // 10-day mean 2 m temperature [K]
+  DECLARE_DEVICE_VIEW(1DReal, oair)          // atmospheric O2 partial pressure [Pa]
+  DECLARE_DEVICE_VIEW(1DReal, cair)          // atmospheric CO2 partial pressure [Pa]
+  DECLARE_DEVICE_VIEW(1DReal, vcmaxcintsun)  // sunlit leaf-to-canopy vcmax scaling
+  DECLARE_DEVICE_VIEW(1DReal, vcmaxcintsha)  // shaded leaf-to-canopy vcmax scaling
+
   DECLARE_DEVICE_VIEW(2DReal, rssun_iter)        // sunlit stomatal resistance per N-R iteration [s/m]
   DECLARE_DEVICE_VIEW(2DReal, rssha_iter)        // shaded stomatal resistance per N-R iteration [s/m]
 
@@ -358,6 +381,21 @@ struct NaturalPatchData {
     ALLOCATE_DEVICE_VIEW(t_veg,            Array1DReal, numPatches)
     ALLOCATE_DEVICE_VIEW(btran,            Array1DReal, numPatches)
     ALLOCATE_DEVICE_VIEW(dleaf,            Array1DReal, numPatches)
+    ALLOCATE_DEVICE_VIEW(ps_c3psn,         Array1DReal, numPatches)
+    ALLOCATE_DEVICE_VIEW(ps_leafcn,        Array1DReal, numPatches)
+    ALLOCATE_DEVICE_VIEW(ps_flnr,          Array1DReal, numPatches)
+    ALLOCATE_DEVICE_VIEW(ps_fnitr,         Array1DReal, numPatches)
+    ALLOCATE_DEVICE_VIEW(ps_slatop,        Array1DReal, numPatches)
+    ALLOCATE_DEVICE_VIEW(ps_qe,            Array1DReal, numPatches)
+    ALLOCATE_DEVICE_VIEW(ps_theta_cj,      Array1DReal, numPatches)
+    ALLOCATE_DEVICE_VIEW(ps_bbbopt,        Array1DReal, numPatches)
+    ALLOCATE_DEVICE_VIEW(ps_mbbopt,        Array1DReal, numPatches)
+    ALLOCATE_DEVICE_VIEW(dayl_factor,      Array1DReal, numPatches)
+    ALLOCATE_DEVICE_VIEW(t10,              Array1DReal, numPatches)
+    ALLOCATE_DEVICE_VIEW(oair,             Array1DReal, numPatches)
+    ALLOCATE_DEVICE_VIEW(cair,             Array1DReal, numPatches)
+    ALLOCATE_DEVICE_VIEW(vcmaxcintsun,     Array1DReal, numPatches)
+    ALLOCATE_DEVICE_VIEW(vcmaxcintsha,     Array1DReal, numPatches)
     ALLOCATE_DEVICE_VIEW(rssun_iter,       Array2DReal, numPatches, CANOPY_FLUX_ITMAX)
     ALLOCATE_DEVICE_VIEW(rssha_iter,       Array2DReal, numPatches, CANOPY_FLUX_ITMAX)
 

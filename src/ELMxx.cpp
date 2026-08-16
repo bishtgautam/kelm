@@ -2114,6 +2114,102 @@ void ELMxxSetDleaf(ELMxxType elm, const double *values, int length,
   ELMXX::SetView1D(elm->naturalPatch.dleaf, values, length, status);
 }
 
+void ELMxxSetUsePhotosynthesis(ELMxxType elm, int enable,
+                               ELMxxErrorCode *status) {
+  if (!ELMXX::ValidateInputs(elm, status)) return;
+  elm->usePhotosynthesis = (enable != 0);
+  *status = ELMXX_SUCCESS;
+}
+
+void ELMxxSetPhotoUniform(ELMxxType elm, const double *values, int length,
+                          ELMxxErrorCode *status) {
+  if (!ELMXX::ValidateInputsWithData(elm, values, status)) return;
+  if (length != 14) { *status = ELMXX_ERR_SIZE_MISMATCH; return; }
+  ELMXX::PhotoUniform &u = elm->photoUniform;
+  u.fnr = values[0];  u.act25 = values[1];  u.kcha = values[2];
+  u.koha = values[3]; u.cpha = values[4];   u.vcmaxha = values[5];
+  u.jmaxha = values[6]; u.tpuha = values[7]; u.lmrha = values[8];
+  u.vcmaxhd = values[9]; u.jmaxhd = values[10]; u.tpuhd = values[11];
+  u.lmrhd = values[12]; u.lmrse = values[13];
+  *status = ELMXX_SUCCESS;
+}
+
+void ELMxxSetPhotoPftParams(ELMxxType elm, const double *values,
+                            const int size[2], ELMxxErrorCode *status) {
+  if (!ELMXX::ValidateInputsWithSize(elm, values, size, status)) return;
+  if (size[1] != 9) { *status = ELMXX_ERR_SIZE_MISMATCH; return; }
+  const int np = size[0];
+  // LayoutLeft: parameter k for patch p is at values[k*np + p].
+  int one[1];
+  one[0] = np;
+  ELMXX::SetView1D(elm->naturalPatch.ps_c3psn,    values + 0 * np, np, status);
+  if (*status != ELMXX_SUCCESS) return;
+  ELMXX::SetView1D(elm->naturalPatch.ps_leafcn,   values + 1 * np, np, status);
+  if (*status != ELMXX_SUCCESS) return;
+  ELMXX::SetView1D(elm->naturalPatch.ps_flnr,     values + 2 * np, np, status);
+  if (*status != ELMXX_SUCCESS) return;
+  ELMXX::SetView1D(elm->naturalPatch.ps_fnitr,    values + 3 * np, np, status);
+  if (*status != ELMXX_SUCCESS) return;
+  ELMXX::SetView1D(elm->naturalPatch.ps_slatop,   values + 4 * np, np, status);
+  if (*status != ELMXX_SUCCESS) return;
+  ELMXX::SetView1D(elm->naturalPatch.ps_qe,       values + 5 * np, np, status);
+  if (*status != ELMXX_SUCCESS) return;
+  ELMXX::SetView1D(elm->naturalPatch.ps_theta_cj, values + 6 * np, np, status);
+  if (*status != ELMXX_SUCCESS) return;
+  ELMXX::SetView1D(elm->naturalPatch.ps_bbbopt,   values + 7 * np, np, status);
+  if (*status != ELMXX_SUCCESS) return;
+  ELMXX::SetView1D(elm->naturalPatch.ps_mbbopt,   values + 8 * np, np, status);
+  (void)one;
+}
+
+void ELMxxSetParsunZ(ELMxxType elm, const double *values, int length,
+                     ELMxxErrorCode *status) {
+  if (!ELMXX::ValidateInputsWithData(elm, values, status)) return;
+  ELMXX::SetView1D(elm->naturalPatch.parsun_z, values, length, status);
+}
+
+void ELMxxSetParshaZ(ELMxxType elm, const double *values, int length,
+                     ELMxxErrorCode *status) {
+  if (!ELMXX::ValidateInputsWithData(elm, values, status)) return;
+  ELMXX::SetView1D(elm->naturalPatch.parsha_z, values, length, status);
+}
+
+void ELMxxSetDaylFactor(ELMxxType elm, const double *values, int length,
+                        ELMxxErrorCode *status) {
+  if (!ELMXX::ValidateInputsWithData(elm, values, status)) return;
+  ELMXX::SetView1D(elm->naturalPatch.dayl_factor, values, length, status);
+}
+
+void ELMxxSetT10(ELMxxType elm, const double *values, int length,
+                 ELMxxErrorCode *status) {
+  if (!ELMXX::ValidateInputsWithData(elm, values, status)) return;
+  ELMXX::SetView1D(elm->naturalPatch.t10, values, length, status);
+}
+
+void ELMxxSetOair(ELMxxType elm, const double *values, int length,
+                  ELMxxErrorCode *status) {
+  if (!ELMXX::ValidateInputsWithData(elm, values, status)) return;
+  ELMXX::SetView1D(elm->naturalPatch.oair, values, length, status);
+}
+
+void ELMxxSetCair(ELMxxType elm, const double *values, int length,
+                  ELMxxErrorCode *status) {
+  if (!ELMXX::ValidateInputsWithData(elm, values, status)) return;
+  ELMXX::SetView1D(elm->naturalPatch.cair, values, length, status);
+}
+
+void ELMxxSetVcmaxcintSun(ELMxxType elm, const double *values, int length,
+                          ELMxxErrorCode *status) {
+  if (!ELMXX::ValidateInputsWithData(elm, values, status)) return;
+  ELMXX::SetView1D(elm->naturalPatch.vcmaxcintsun, values, length, status);
+}
+
+void ELMxxSetVcmaxcintSha(ELMxxType elm, const double *values, int length,
+                          ELMxxErrorCode *status) {
+  if (!ELMXX::ValidateInputsWithData(elm, values, status)) return;
+  ELMXX::SetView1D(elm->naturalPatch.vcmaxcintsha, values, length, status);
+}
+
 void ELMxxSetRssunIter(ELMxxType elm, const double *values, const int size[2],
                        ELMxxErrorCode *status) {
   if (!ELMXX::ValidateInputsWithSize(elm, values, size, status)) return;

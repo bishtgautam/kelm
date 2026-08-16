@@ -94,7 +94,65 @@ protected:
     });
   }
 
-  void validate_timestep(int ts) {
+  /// Configure the ported Photosynthesis instead of feeding a resistance
+  /// trajectory, and switch it on.
+  ///
+  /// This is the difference between grading the CONSUMER and grading the whole
+  /// chain. set_stomatal_resistance() hands CanopyFluxes ELM's answer;
+  /// this makes it compute its own, from ELM's inputs, inside the Newton loop
+  /// -- which is where the coupling lives and where a per-iteration error
+  /// would compound rather than cancel.
+  void enable_photosynthesis(ELMxxType elm, int ts) {
+    ELMxxErrorCode ierr;
+    RecordMap sun, sha;
+    const char *in1[] = {"dayl_factor", "t10", "oair", "cair"};
+    for (const char *v : in1) sun[v] = &reader().get(ts, std::string("photosun_in:") + v);
+    sun["vcmaxcintsun"] = &reader().get(ts, "photosun_in:vcmaxcint");
+    sun["parsun_z"]     = &reader().get(ts, "photosun_in:par_z");
+    sun["tlai_z"]       = &reader().get(ts, "photosun_in:tlai_z");
+    sha["vcmaxcintsha"] = &reader().get(ts, "photosha_in:vcmaxcint");
+    sha["parsha_z"]     = &reader().get(ts, "photosha_in:par_z");
+
+    set_patch_1d(elm, sun, {{"dayl_factor", ELMxxSetDaylFactor},
+                            {"t10", ELMxxSetT10},
+                            {"oair", ELMxxSetOair},
+                            {"cair", ELMxxSetCair},
+                            {"vcmaxcintsun", ELMxxSetVcmaxcintSun},
+                            {"parsun_z", ELMxxSetParsunZ},
+                            {"tlai_z", ELMxxSetTlaiZ}});
+    set_patch_1d(elm, sha, {{"vcmaxcintsha", ELMxxSetVcmaxcintSha},
+                            {"parsha_z", ELMxxSetParshaZ}});
+
+    // The nine PFT-varying parameters, packed (patch, 9) in LayoutLeft.
+    const char *pnames[9] = {"c3psn","leafcn","flnr","fnitr","slatop",
+                             "qe","theta_cj","bbbopt","mbbopt"};
+    std::vector<double> packed(static_cast<size_t>(numNatPatch_) * 9);
+    for (int k = 0; k < 9; ++k) {
+      const auto &full = reader().get(ts, std::string("photosun_par:") + pnames[k]).data1d;
+      auto nat = extract_natural_patches(full);
+      for (int i = 0; i < numNatPatch_; ++i)
+        packed[static_cast<size_t>(k) * numNatPatch_ + i] = nat[i];
+    }
+    int psz[2] = {numNatPatch_, 9};
+    ELMxxSetPhotoPftParams(elm, packed.data(), psz, &ierr);
+    ASSERT_EQ(ierr, ELMXX_SUCCESS);
+
+    // The fourteen uniform ones. Taking element 0 is licensed by
+    // test_photosyn_val, which asserts their spread across patches is zero.
+    const char *unames[14] = {"fnr","act25","kcha","koha","cpha","vcmaxha",
+                              "jmaxha","tpuha","lmrha","vcmaxhd","jmaxhd",
+                              "tpuhd","lmrhd","lmrse"};
+    double uni[14];
+    for (int k = 0; k < 14; ++k)
+      uni[k] = reader().get(ts, std::string("photosun_par:") + unames[k]).data1d[0];
+    ELMxxSetPhotoUniform(elm, uni, 14, &ierr);
+    ASSERT_EQ(ierr, ELMXX_SUCCESS);
+
+    ELMxxSetUsePhotosynthesis(elm, 1, &ierr);
+    ASSERT_EQ(ierr, ELMXX_SUCCESS);
+  }
+
+  void validate_timestep(int ts, bool photo = false) {
     auto inputs = reader().get_inputs("canflx", ts);
     auto outputs = reader().get_outputs("canflx", ts);
 
@@ -150,7 +208,11 @@ protected:
       {"h2ocan", ELMxxSetH2ocan}, {"dleaf_patch", ELMxxSetDleaf},
     });
 
-    set_stomatal_resistance(elm, ts);
+    if (photo) {
+      enable_photosynthesis(elm, ts);
+    } else {
+      set_stomatal_resistance(elm, ts);
+    }
 
     // ── Compute ──
     ELMxxComputeCanopyFluxes(elm, DTIME, &ierr);
@@ -240,6 +302,14 @@ TEST_F(CanFlxValidation, Timestep200) { validate_timestep(200); }
 // is 2300-2800 s/m against rssha of 4500-6200.
 TEST_F(CanFlxValidation, Timestep26Daytime) { validate_timestep(26); }
 TEST_F(CanFlxValidation, Timestep28Daytime) { validate_timestep(28); }
+
+// The same timesteps with the PORTED Photosynthesis computing the stomatal
+// resistances inside the Newton loop, instead of being handed ELM's. This is
+// the end-to-end check: an error in the leaf model, or in when it is called
+// within the iteration, compounds here rather than cancelling.
+TEST_F(CanFlxValidation, Timestep26Photosynthesis) { validate_timestep(26, true); }
+TEST_F(CanFlxValidation, Timestep28Photosynthesis) { validate_timestep(28, true); }
+TEST_F(CanFlxValidation, Timestep100Photosynthesis) { validate_timestep(100, true); }
 
 int main(int argc, char **argv) {
   ::testing::InitGoogleTest(&argc, argv);
