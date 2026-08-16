@@ -265,30 +265,39 @@ void AssemblePentadiagonalMatrixEx(
   if (snl_val < 0) {
     const int j_start = NLEVSNO + snl_val; // first active snow
     for (int j = j_start; j < NLEVSNO; ++j) {
-      const double dzp = d.z(c, j + 1) - d.z(c, j);
+      const int jn = below(j);            // skips the SSW node
+      const double dzp = d.z(c, jn) - d.z(c, j);
       const bool is_top = (j == j_start);
+      // The band holding the coupling to the layer below: the bottom snow
+      // layer reaches the first SOIL layer, which is TWO slots down because
+      // the SSW node sits between them -- that is what the second
+      // super-diagonal of this pentadiagonal system is for.
+      const int band_below = (jn == j + 1) ? 3 : 4;
 
       if (is_top) {
-        // Top snow layer: diagonal and sub-diagonal
         bmatrix[2][j] = 1.0 + (1.0 - CNFAC) * fact[j] * tk[j] / dzp
                        - fact[j] * dhsdT_c;
-        bmatrix[3][j] = -(1.0 - CNFAC) * fact[j] * tk[j] / dzp;
+        bmatrix[band_below][j] = -(1.0 - CNFAC) * fact[j] * tk[j] / dzp;
       } else {
-        // Interior snow
         const double dzm = d.z(c, j) - d.z(c, j - 1);
         const double tk_above = tk[j - 1];
         bmatrix[1][j] = -(1.0 - CNFAC) * fact[j] * tk_above / dzm;
         bmatrix[2][j] = 1.0 + (1.0 - CNFAC) * fact[j]
                        * (tk[j] / dzp + tk_above / dzm);
-        bmatrix[3][j] = -(1.0 - CNFAC) * fact[j] * tk[j] / dzp;
+        bmatrix[band_below][j] = -(1.0 - CNFAC) * fact[j] * tk[j] / dzp;
       }
     }
   }
 
   // ── SSW layer (slot J_SSW = 5) ──────────────────────────────────
-  if (frac_h2o > 0.0) {
-    bmatrix[2][J_SSW] = 1.0;
-  }
+  //
+  // ALWAYS 1.0, not only when there is standing water. The RHS already treats
+  // this slot as a passthrough when frac_h2osfc is zero, so leaving the
+  // diagonal at zero gives the system an ALL-ZERO ROW -- singular. With snow
+  // present the solve spans this slot, and the result was temperatures of
+  // 1e39. With no snow the slot is outside [jtop, jbot] and never mattered,
+  // which is why the brazil twins never saw it.
+  bmatrix[2][J_SSW] = 1.0;
 
   // ── Soil layers ─────────────────────────────────────────────────
   for (int js = 0; js < NLEVGRND; ++js) {
@@ -310,11 +319,13 @@ void AssemblePentadiagonalMatrixEx(
                                      + fact[j] * dhsdT_c);
       }
     } else if (jf == 1 && snl_val < 0) {
-      // Case B: snow-soil interface
+      // Case B: snow-soil interface. The layer above is the bottom SNOW
+      // layer, two slots up, not the SSW node directly above.
+      const int j_above = NLEVSNO - 1;
       const double dzp = d.z(c, j + 1) - d.z(c, j);
-      const double dzm = d.z(c, j) - d.z(c, j - 1);
-      const double tk_above = tk[j - 1];
-      bmatrix[1][j] = -(1.0 - CNFAC) * fact[j] * frac_sno * tk_above / dzm;
+      const double dzm = d.z(c, j) - d.z(c, j_above);
+      const double tk_above = tk[j_above];
+      bmatrix[0][j] = -(1.0 - CNFAC) * fact[j] * frac_sno * tk_above / dzm;
       bmatrix[2][j] = 1.0 + (1.0 - CNFAC) * fact[j]
                      * (tk[j] / dzp + frac_sno * tk_above / dzm)
                      - (1.0 - frac_sno) * fact[j] * dhsdT_c;
@@ -429,7 +440,10 @@ void AssembleRHSVectorEx(
     const int jlast = nlevbed_c;
     const int jf = js + 1;
     const double t_j = d.t_soisno(c, j);
-    const double fn_above = fn[j - 1]; // fn at upper face
+    // fn at the upper face. With snow present the face above the first soil
+    // layer belongs to the bottom snow layer, two slots up.
+    const double fn_above = (jf == 1 && snl_val < 0) ? fn[NLEVSNO - 1]
+                                                     : fn[j - 1];
 
     if (jf == 1 && snl_val == 0) {
       // Case A: top soil, no snow
