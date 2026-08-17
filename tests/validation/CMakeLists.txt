@@ -34,6 +34,7 @@ set(VAL_TESTS
     test_surfrad_val
     test_canhydro_val
     test_snowwater_val
+    test_snowcompaction_val
     test_sunshade_val
     test_cantemp_val
     test_bgflux_val

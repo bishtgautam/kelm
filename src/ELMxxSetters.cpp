@@ -69,6 +69,18 @@ void ELMxxSetZiP1(ELMxxType elm, const double *v, const int sz[2], ELMxxErrorCod
 void ELMxxSetDzP1(ELMxxType elm, const double *v, const int sz[2], ELMxxErrorCode *s)
 { ELMXX::SetView2D(elm->naturalCol.dz_p1, v, sz, s); }
 
+void ELMxxSetFracIceold(ELMxxType elm, const double *v, const int sz[2], ELMxxErrorCode *s)
+{ ELMXX::SetView2D(elm->naturalCol.frac_iceold, v, sz, s); }
+
+void ELMxxSetSweOld(ELMxxType elm, const double *v, const int sz[2], ELMxxErrorCode *s)
+{ ELMXX::SetView2D(elm->naturalCol.swe_old, v, sz, s); }
+
+void ELMxxSetImelt(ELMxxType elm, const int *v, const int sz[2], ELMxxErrorCode *s)
+{ ELMXX::SetView2D(elm->naturalCol.imelt, v, sz, s); }
+
+void ELMxxSetSnwRds(ELMxxType elm, const double *v, const int sz[2], ELMxxErrorCode *s)
+{ ELMXX::SetView2D(elm->naturalCol.snw_rds, v, sz, s); }
+
 void ELMxxSetDzSoi(ELMxxType elm, const double *v, const int sz[2], ELMxxErrorCode *s)
 { ELMXX::SetView2D(elm->naturalCol.dz_soi, v, sz, s); }
 
@@ -529,4 +541,3 @@ void ELMxxSetSharedForcSnow(ELMxxType elm, const double *v, int n, ELMxxErrorCod
 
 void ELMxxSetSharedQflxFloodg(ELMxxType elm, const double *v, int n, ELMxxErrorCode *s)
 { ELMXX::SetView1D(elm->shared.qflx_floodg, v, n, s); }
-

@@ -964,6 +964,10 @@ ELMXX_EXTERN void ELMxxComputeCanopyHydrology(ELMxxType elm, double dtime,
 ELMXX_EXTERN void ELMxxComputeSnowWater(ELMxxType elm, double dtime,
                                         ELMxxErrorCode *status);
 
+/// Run destructive, overburden, and melt snow compaction.
+ELMXX_EXTERN void ELMxxComputeSnowCompaction(ELMxxType elm, double dtime,
+                                             ELMxxErrorCode *status);
+
 /* ===================================================================
  *  Setters — CanopySunShadeFractions patch-level inputs (natural veg)
  * =================================================================== */
@@ -1078,6 +1082,22 @@ ELMXX_EXTERN void ELMxxSetH2osoiIceSoi(ELMxxType elm, const double *values,
 /// Set layer thickness [m] (C, NLEVTOT=20).
 ELMXX_EXTERN void ELMxxSetDz(ELMxxType elm, const double *values,
                              const int size[2], ELMxxErrorCode *status);
+
+/// Set pre-phase-change ice fraction (C, NLEVTOT=20).
+ELMXX_EXTERN void ELMxxSetFracIceold(ELMxxType elm, const double *values,
+                                     const int size[2], ELMxxErrorCode *status);
+
+/// Set start-of-timestep layer snow water equivalent (C, NLEVTOT=20).
+ELMXX_EXTERN void ELMxxSetSweOld(ELMxxType elm, const double *values,
+                                 const int size[2], ELMxxErrorCode *status);
+
+/// Set snow/soil melt flags (C, NLEVTOT=20).
+ELMXX_EXTERN void ELMxxSetImelt(ELMxxType elm, const int *values,
+                                 const int size[2], ELMxxErrorCode *status);
+
+/// Set snow effective grain radius [µm] (C, NLEVSNO=5).
+ELMXX_EXTERN void ELMxxSetSnwRds(ELMxxType elm, const double *values,
+                                 const int size[2], ELMxxErrorCode *status);
 
 /// Get combined snow/soil liquid water [kg/m²] (C, NLEVTOT=20).
 ELMXX_EXTERN void ELMxxGetH2osoiLiq(ELMxxType elm, double *values,

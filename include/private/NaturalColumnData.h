@@ -90,6 +90,7 @@ struct NaturalColumnData {
   // ── SnowHydrology state ─────────────────────────────────────────────
 
   DECLARE_DEVICE_VIEW(2DReal, frac_iceold)     // previous ice fraction (C, NLEVTOT)
+  DECLARE_DEVICE_VIEW(2DReal, swe_old)         // col_ws%swe_old — start-of-step layer SWE (C, NLEVTOT) [kg/m2]
   DECLARE_DEVICE_VIEW(2DI4,   imelt)           // melt flag (C, NLEVTOT)
   DECLARE_DEVICE_VIEW(2DReal, snw_rds)         // snow grain radius (C, NLEVSNO) [µm]
 
@@ -354,6 +355,7 @@ struct NaturalColumnData {
     ALLOCATE_DEVICE_VIEW(qflx_dew_snow,  Array1DReal, numColumns)
     ALLOCATE_DEVICE_VIEW(qflx_dew_grnd,  Array1DReal, numColumns)
     ALLOCATE_DEVICE_VIEW(frac_iceold,    Array2DReal, numColumns, NLEVTOT)
+    ALLOCATE_DEVICE_VIEW(swe_old,        Array2DReal, numColumns, NLEVTOT)
     ALLOCATE_DEVICE_VIEW_INT(imelt,      Array2DI4,   numColumns, NLEVTOT)
     ALLOCATE_DEVICE_VIEW(snw_rds,        Array2DReal, numColumns, NLEVSNO)
 

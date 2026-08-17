@@ -106,6 +106,57 @@ void SnowWaterColumn(const int c, const NaturalColumnData &col,
                    * (col.qflx_dew_snow(c) + col.qflx_dew_grnd(c)
                       + col.qflx_rain_grnd(c)) * dtime;
 }
+
+KOKKOS_INLINE_FUNCTION
+void SnowCompactionColumn(const int c, const NaturalColumnData &col,
+                          const double dtime) {
+  constexpr double c2 = 23.0e-3;
+  constexpr double c3 = 2.777e-6;
+  constexpr double c4 = 0.04;
+  constexpr double c5 = 2.0;
+  constexpr double dm = 100.0;
+  constexpr double eta0 = 9.0e5;
+  if (col.snl(c) >= 0) return;
+
+  const double fsno = Kokkos::fmax(col.frac_sno_eff(c), 1.0e-30);
+  double burden = 0.0;
+  for (int j = col.snl(c) + NLEVSNO; j < NLEVSNO; ++j) {
+    const double wx = col.h2osoi_ice(c, j) + col.h2osoi_liq(c, j);
+    const double dz = Kokkos::fmax(col.dz(c, j), 1.0e-30);
+    const double void_frac = 1.0 - (col.h2osoi_ice(c, j) / DENICE
+                                  + col.h2osoi_liq(c, j) / DENH2O) / (fsno * dz);
+    if (void_frac > 0.001 && col.h2osoi_ice(c, j) > 0.1) {
+      const double bi = col.h2osoi_ice(c, j) / (fsno * dz);
+      const double td = TFRZ - col.t_soisno(c, j);
+      double ddz1 = -c3 * Kokkos::exp(-c4 * td);
+      if (bi > dm) ddz1 *= Kokkos::exp(-46.0e-3 * (bi - dm));
+      if (col.h2osoi_liq(c, j) > 0.01 * dz * fsno) ddz1 *= c5;
+      const double ddz2 = -(burden + wx / 2.0)
+                        * Kokkos::exp(-0.08 * td - c2 * bi) / eta0;
+      // Compaction occurring during melt.  ELM runs subgridflag==1 and these
+      // are soil columns, so it takes the swe_old/int_snow branch — not the
+      // frac_iceold branch, which applies only to non-soil columns.
+      double ddz3 = 0.0;
+      if (col.imelt(c, j) == 1) {
+        ddz3 = Kokkos::fmax(0.0, Kokkos::fmin(1.0, (col.swe_old(c, j) - wx) / wx));
+        if ((col.swe_old(c, j) - wx) > 0.0) {
+          double wsum = 0.0;
+          for (int k = col.snl(c) + NLEVSNO; k < NLEVSNO; ++k)
+            wsum += col.h2osoi_liq(c, k) + col.h2osoi_ice(c, k);
+          const double smr = Kokkos::fmin(1.0, wsum / col.int_snow(c));
+          const double fsno_melt =
+              1.0 - Kokkos::pow(Kokkos::acos(2.0 * smr - 1.0) / RPI, col.n_melt(c));
+          ddz3 -= Kokkos::fmax(0.0, (fsno_melt - fsno) / fsno);
+        }
+        ddz3 = -ddz3 / dtime;
+      }
+      const double dzmin = (col.h2osoi_ice(c, j) / DENICE
+                          + col.h2osoi_liq(c, j) / DENH2O) / fsno;
+      col.dz(c, j) = Kokkos::fmax(dz * (1.0 + (ddz1 + ddz2 + ddz3) * dtime), dzmin);
+    }
+    burden += wx;
+  }
+}
 } // namespace ELMXX
 
 #endif

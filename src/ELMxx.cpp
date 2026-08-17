@@ -26,6 +26,7 @@ void ComputeUrbanRadiation(_p_ELMxx &elm);
 void ComputeUrbanFluxes(_p_ELMxx &elm);
 void ComputeCanopyHydrology(_p_ELMxx &elm, const Real dtime);
 void ComputeSnowWater(_p_ELMxx &elm, const Real dtime);
+void ComputeSnowCompaction(_p_ELMxx &elm, const Real dtime);
 void ComputeCanopySunShadeFractions(_p_ELMxx &elm);
 void ComputeCanopyTemperature(_p_ELMxx &elm);
 void ComputeBareGroundFluxes(_p_ELMxx &elm);
@@ -1308,6 +1309,20 @@ void ELMxxComputeSnowWater(ELMxxType elm, double dtime,
   }
   try {
     ELMXX::ComputeSnowWater(*elm, dtime);
+    *status = ELMXX_SUCCESS;
+  } catch (...) {
+    *status = ELMXX_ERR_INTERNAL;
+  }
+}
+
+void ELMxxComputeSnowCompaction(ELMxxType elm, double dtime,
+                                 ELMxxErrorCode *status) {
+  if (elm == nullptr || status == nullptr || dtime <= 0.0) {
+    if (status) *status = ELMXX_ERR_INVALID_ARGUMENT;
+    return;
+  }
+  try {
+    ELMXX::ComputeSnowCompaction(*elm, dtime);
     *status = ELMXX_SUCCESS;
   } catch (...) {
     *status = ELMXX_ERR_INTERNAL;
