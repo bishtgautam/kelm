@@ -1498,13 +1498,19 @@ protected:
       kv::set(d.nlevbed, 0,
               reader().get(ts, "soiltemp_therm:nlevbed").idata[ci]);
 
-      // sucsat, bsw: safe defaults for tropical case
+      // sucsat and bsw drive the supercooled-water term in PhaseChange, so on
+      // a freezing column they set xmf.  These were constants chosen for a
+      // tropical case; ELM records the real profiles under cantemp_in.
       {
-        double buf[NLEVGRND];
-        for (int j = 0; j < NLEVGRND; ++j) buf[j] = 100.0;
-        kv::set_row(d.sucsat, 0, buf, NLEVGRND);
-        for (int j = 0; j < NLEVGRND; ++j) buf[j] = 5.0;
-        kv::set_row(d.bsw, 0, buf, NLEVGRND);
+        auto load_from = [&](const char *label, auto view) {
+          const auto &rec = reader().get(ts, label);
+          double buf[NLEVGRND];
+          for (int j = 0; j < NLEVGRND; ++j)
+            buf[j] = rec.data2d[ci * rec.n2 + j];
+          kv::set_row(view, 0, buf, NLEVGRND);
+        };
+        load_from("cantemp_in:sucsat", d.sucsat);
+        load_from("cantemp_in:bsw", d.bsw);
       }
 
       // Column type / flags
@@ -1524,11 +1530,31 @@ protected:
       kv::set(d.hs_h2osfc, 0, snap("soiltemp_mid:hs_h2osfc"));
       kv::set(d.dhsdT, 0, snap("soiltemp_mid:dhsdT"));
 
-      // sabg_lyr: zeros for tropical (no snow)
+      // sabg_lyr, the per-layer absorbed solar the snowpack needs.  ELM records
+      // only the patch-level surfrad_out:sabg_lyr, so rebuild the column mean
+      // with the same weighted reduction test_soiltemp_val uses.  This was
+      // hardcoded to zero, which is correct only on a case with no snow.
       {
-        double zeros[NLEVTOT_P1] = {};
-        kv::set_row(d.sabg_lyr, 0, zeros, NLEVTOT_P1);
+        double sabg_col[NLEVTOT_P1];
+        for (int j = 0; j < NLEVTOT_P1; ++j) sabg_col[j] = 0.0;
+
+        const auto &sl   = reader().get(ts, "surfrad_out:sabg_lyr");
+        const auto &wt   = reader().get(ts, "soilflx_in:wtcol").data1d;
+        const auto &pfti = reader().get(ts, "soilflx_in:col_pfti").idata;
+        const auto &npft = reader().get(ts, "soilflx_in:col_npfts").idata;
+
+        const int nsnw = sl.n2;                 // 6 = -nlevsno+1 .. 1
+        for (int k = 0; k < npft[ci]; ++k) {
+          const int pp = pfti[ci] - 1 + k;      // pfti is 1-based
+          for (int j = 0; j < nsnw; ++j) {
+            // snow layers map to slots 0..4, soil layer 1 to slot 6 (past SSW)
+            const int slot = (j < NLEVSNO) ? j : (NLEVSNO + 1);
+            sabg_col[slot] += sl.data2d[pp * nsnw + j] * wt[pp];
+          }
+        }
+        kv::set_row(d.sabg_lyr, 0, sabg_col, NLEVTOT_P1);
       }
+
 
       // ── Run kernel ──
       Kokkos::parallel_for(
@@ -1538,6 +1564,19 @@ protected:
 
       // ── Capture outputs for downstream chaining ──
       stf.t_grnd[ci_idx] = kv::get(d.t_grnd_out, 0);
+
+      // Grade SoilTemperature's own outputs before they flow onward.  Without
+      // this the chain only notices a divergence here once SoilFluxes amplifies
+      // it, which points the blame at the wrong kernel.
+      // soiltemp_out:t_grnd is a pre-update snapshot — it equals soiltemp_in.
+      // The value SoilTemperature actually produces is what SoilFluxes reads
+      // next, so soilflx_in:t_grnd is the reference.
+      {
+        const auto &tg = reader().get(ts, "soilflx_in:t_grnd");
+        expect_near_val(stf.t_grnd[ci_idx], tg.data1d[ci],
+                        "ts=" + std::to_string(ts) + ":soiltemp_e2e:t_grnd["
+                        + std::to_string(ci) + "]");
+      }
       stf.t_h2osfc[ci_idx] = kv::get(d.t_h2osfc_out, 0);
       stf.xmf[ci_idx] = kv::get(d.xmf, 0);
       stf.eflx_building_heat[ci_idx] = kv::get(d.eflx_building_heat, 0);
@@ -2406,10 +2445,14 @@ protected:
     validate_surfrad_outputs(elm, ts);
 
     // ── Step 4: UrbanRadiation ──
-    load_urbanrad_inputs(elm, ts);
-    ELMxxComputeUrbanRadiation(elm, &ierr);
-    ASSERT_EQ(ierr, ELMXX_SUCCESS) << "UrbanRadiation failed at ts=" << ts;
-    validate_urbanrad_outputs(elm, ts);
+    // A case with no urban landunits (e.g. 1x1_glc) has no urban step to run;
+    // the setters would be handed zero-length arrays and fail.
+    if (numUrbanLandunits_ > 0) {
+      load_urbanrad_inputs(elm, ts);
+      ELMxxComputeUrbanRadiation(elm, &ierr);
+      ASSERT_EQ(ierr, ELMXX_SUCCESS) << "UrbanRadiation failed at ts=" << ts;
+      validate_urbanrad_outputs(elm, ts);
+    }
 
     // ── Step 5: CanopyTemperature ──
     load_cantemp_fresh_inputs(elm, ts);
@@ -2430,14 +2473,16 @@ protected:
     validate_canflx_outputs(elm, ts);
 
     // ── Step 8: UrbanFluxes ──
-    load_urbanflux_inputs(elm, ts);
-    ELMxxComputeUrbanFluxes(elm, &ierr);
-    ASSERT_EQ(ierr, ELMXX_SUCCESS) << "UrbanFluxes failed at ts=" << ts;
-    // Skip validation at ts=1: C++ uses QSat(T_grnd) for surface humidity
-    // while Fortran uses pre-computed qg; the two diverge during cold-start
-    // spin-up (ts 1-9) by up to ~30% on moisture-sensitive outputs.
-    if (ts >= 10) {
-      validate_urbanflux_outputs(elm, ts);
+    if (numUrbanLandunits_ > 0) {
+      load_urbanflux_inputs(elm, ts);
+      ELMxxComputeUrbanFluxes(elm, &ierr);
+      ASSERT_EQ(ierr, ELMXX_SUCCESS) << "UrbanFluxes failed at ts=" << ts;
+      // Skip validation at ts=1: C++ uses QSat(T_grnd) for surface humidity
+      // while Fortran uses pre-computed qg; the two diverge during cold-start
+      // spin-up (ts 1-9) by up to ~30% on moisture-sensitive outputs.
+      if (ts >= 10) {
+        validate_urbanflux_outputs(elm, ts);
+      }
     }
 
     // ── Step 9: SoilTemperature (e2e) ──

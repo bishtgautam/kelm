@@ -119,6 +119,12 @@ protected:
     if (!reader_) {
       GTEST_SKIP() << "Diagnostic binary not available";
     }
+    // A case with no urban landunits (e.g. 1x1_glc) has nothing urban to
+    // grade.  Without this the setters are handed a zero-length landunit
+    // array and fail, which reads as a physics failure but is not one.
+    if (numUrbanLU_ == 0) {
+      GTEST_SKIP() << "Case has no urban landunits";
+    }
   }
 
   // ── Extraction helpers ──
