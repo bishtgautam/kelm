@@ -94,6 +94,17 @@ struct NaturalColumnData {
   DECLARE_DEVICE_VIEW(2DI4,   imelt)           // melt flag (C, NLEVTOT)
   DECLARE_DEVICE_VIEW(2DReal, snw_rds)         // snow grain radius (C, NLEVSNO) [µm]
 
+  // Aerosol mass in snow, aerosol_vars%mss_*_col (C, NLEVSNO) [kg].
+  // Carried so SnowWater/Combine/Divide can transport them; SNICAR consumes them.
+  DECLARE_DEVICE_VIEW(2DReal, mss_bcphi)   // hydrophilic BC mass
+  DECLARE_DEVICE_VIEW(2DReal, mss_bcpho)   // hydrophobic BC mass
+  DECLARE_DEVICE_VIEW(2DReal, mss_ocphi)   // hydrophilic OC mass
+  DECLARE_DEVICE_VIEW(2DReal, mss_ocpho)   // hydrophobic OC mass
+  DECLARE_DEVICE_VIEW(2DReal, mss_dst1)    // dust species 1 mass
+  DECLARE_DEVICE_VIEW(2DReal, mss_dst2)    // dust species 2 mass
+  DECLARE_DEVICE_VIEW(2DReal, mss_dst3)    // dust species 3 mass
+  DECLARE_DEVICE_VIEW(2DReal, mss_dst4)    // dust species 4 mass
+
   // ── CanopyTemperature inputs ─────────────────────────────────────────
 
   DECLARE_DEVICE_VIEW(1DReal, t_h2osfc)        // col_es%t_h2osfc — surface water temperature [K]
@@ -358,6 +369,14 @@ struct NaturalColumnData {
     ALLOCATE_DEVICE_VIEW(swe_old,        Array2DReal, numColumns, NLEVTOT)
     ALLOCATE_DEVICE_VIEW_INT(imelt,      Array2DI4,   numColumns, NLEVTOT)
     ALLOCATE_DEVICE_VIEW(snw_rds,        Array2DReal, numColumns, NLEVSNO)
+    ALLOCATE_DEVICE_VIEW(mss_bcphi,      Array2DReal, numColumns, NLEVSNO)
+    ALLOCATE_DEVICE_VIEW(mss_bcpho,      Array2DReal, numColumns, NLEVSNO)
+    ALLOCATE_DEVICE_VIEW(mss_ocphi,      Array2DReal, numColumns, NLEVSNO)
+    ALLOCATE_DEVICE_VIEW(mss_ocpho,      Array2DReal, numColumns, NLEVSNO)
+    ALLOCATE_DEVICE_VIEW(mss_dst1,       Array2DReal, numColumns, NLEVSNO)
+    ALLOCATE_DEVICE_VIEW(mss_dst2,       Array2DReal, numColumns, NLEVSNO)
+    ALLOCATE_DEVICE_VIEW(mss_dst3,       Array2DReal, numColumns, NLEVSNO)
+    ALLOCATE_DEVICE_VIEW(mss_dst4,       Array2DReal, numColumns, NLEVSNO)
 
     // CanopyTemperature inputs
     ALLOCATE_DEVICE_VIEW(t_h2osfc,       Array1DReal, numColumns)

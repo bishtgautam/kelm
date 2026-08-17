@@ -40,6 +40,39 @@ protected:
     ASSERT_EQ(*ierr, ELMXX_SUCCESS) << name;
   }
 
+  /// Aerosol masses are stored on NLEVSNO layers, not the widened NLEVTOT grid.
+  void set_snow5(ELMxxType elm, const RecordMap &in, const char *name,
+                 Setter2D setter, ELMxxErrorCode *ierr) {
+    int n1, n2;
+    auto full = get_2d(in, name, n1, n2);
+    ASSERT_EQ(n2, ELMXX::NLEVSNO) << name;
+    auto nat = extract_natural_columns_2d(full, n1, n2);
+    auto cm = to_layout_left(nat, numNatCol_, ELMXX::NLEVSNO);
+    int size[2] = {numNatCol_, ELMXX::NLEVSNO};
+    setter(elm, cm.data(), size, ierr);
+    ASSERT_EQ(*ierr, ELMXX_SUCCESS) << name;
+  }
+
+  void compare_snow5(const char *label, Getter2D g, ELMxxType elm,
+                     const std::vector<double> &expected,
+                     const std::vector<int> &snl_out, int ts) {
+    ELMxxErrorCode ierr;
+    int size[2] = {numNatCol_, ELMXX::NLEVSNO};
+    std::vector<double> cm(numNatCol_ * ELMXX::NLEVSNO);
+    g(elm, cm.data(), size, &ierr);
+    auto actual = to_row_major(cm, numNatCol_, ELMXX::NLEVSNO);
+    for (int c = 0; c < numNatCol_; ++c)
+      for (int j = snl_out[c] + ELMXX::NLEVSNO; j < ELMXX::NLEVSNO; ++j) {
+        const double e = expected[c * ELMXX::NLEVSNO + j];
+        const double a = actual[c * ELMXX::NLEVSNO + j];
+        // Aerosol masses run from 1e-11 to 1e-7 kg, so the max(1.0, |e|) floor
+        // used for the water fields would exceed the values themselves and let
+        // a hardcoded zero pass.  Compare relative to the expected value.
+        EXPECT_NEAR(a, e, RTOL * std::fabs(e))
+            << "ts=" << ts << " " << label << "[" << c << "," << j << "]";
+      }
+  }
+
   void compare_snow(const char *label, const std::vector<double> &actual_full,
                     const std::vector<double> &expected_snow,
                     const std::vector<int> &snl_out, int ts) {
@@ -76,6 +109,15 @@ protected:
     set_snow_2d(elm, in, "t_soisno", ELMxxSetTSoisno, &ierr);
     set_snow_2d(elm, in, "h2osoi_liq", ELMxxSetH2osoiLiq, &ierr);
     set_snow_2d(elm, in, "h2osoi_ice", ELMxxSetH2osoiIce, &ierr);
+    // Aerosol load travels with the water through both routines.
+    set_snow5(elm, in, "mss_bcphi", ELMxxSetMssBcphi, &ierr);
+    set_snow5(elm, in, "mss_bcpho", ELMxxSetMssBcpho, &ierr);
+    set_snow5(elm, in, "mss_ocphi", ELMxxSetMssOcphi, &ierr);
+    set_snow5(elm, in, "mss_ocpho", ELMxxSetMssOcpho, &ierr);
+    set_snow5(elm, in, "mss_dst1", ELMxxSetMssDst1, &ierr);
+    set_snow5(elm, in, "mss_dst2", ELMxxSetMssDst2, &ierr);
+    set_snow5(elm, in, "mss_dst3", ELMxxSetMssDst3, &ierr);
+    set_snow5(elm, in, "mss_dst4", ELMxxSetMssDst4, &ierr);
 
     // zi spans -nlevsno..0, one entry more than the snow layers.
     {
@@ -122,6 +164,14 @@ protected:
     compare_snow("t_soisno", fetch(ELMxxGetTSoisno), exp2d("t_soisno"), snl_exp, ts);
     compare_snow("h2osoi_liq", fetch(ELMxxGetH2osoiLiq), exp2d("h2osoi_liq"), snl_exp, ts);
     compare_snow("h2osoi_ice", fetch(ELMxxGetH2osoiIce), exp2d("h2osoi_ice"), snl_exp, ts);
+    compare_snow5("mss_bcphi", ELMxxGetMssBcphi, elm, exp2d("mss_bcphi"), snl_exp, ts);
+    compare_snow5("mss_bcpho", ELMxxGetMssBcpho, elm, exp2d("mss_bcpho"), snl_exp, ts);
+    compare_snow5("mss_ocphi", ELMxxGetMssOcphi, elm, exp2d("mss_ocphi"), snl_exp, ts);
+    compare_snow5("mss_ocpho", ELMxxGetMssOcpho, elm, exp2d("mss_ocpho"), snl_exp, ts);
+    compare_snow5("mss_dst1", ELMxxGetMssDst1, elm, exp2d("mss_dst1"), snl_exp, ts);
+    compare_snow5("mss_dst2", ELMxxGetMssDst2, elm, exp2d("mss_dst2"), snl_exp, ts);
+    compare_snow5("mss_dst3", ELMxxGetMssDst3, elm, exp2d("mss_dst3"), snl_exp, ts);
+    compare_snow5("mss_dst4", ELMxxGetMssDst4, elm, exp2d("mss_dst4"), snl_exp, ts);
 
     // Column scalars
     std::vector<double> h2osno(numNatCol_), sdep(numNatCol_);
@@ -150,6 +200,9 @@ TEST_F(SnowLayersValidation, MeltEvent)        { validate_timestep(1313); }
 TEST_F(SnowLayersValidation, DivideToThree)    { validate_timestep(1219); }
 TEST_F(SnowLayersValidation, DivideToFour)     { validate_timestep(1272); }
 TEST_F(SnowLayersValidation, CascadeNoSplit)   { validate_timestep(1226); }
+// The run's only multi-layer collapse; without it the snl < -1 merge branch
+// of CombineSnowLayers is never executed.
+TEST_F(SnowLayersValidation, MultiLayerCollapse) { validate_timestep(1229); }
 
 int main(int argc, char **argv) {
   ::testing::InitGoogleTest(&argc, argv);

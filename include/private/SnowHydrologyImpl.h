@@ -11,6 +11,9 @@
 #include <Kokkos_MathematicalFunctions.hpp>
 
 namespace ELMXX {
+
+/// Number of aerosol species carried through the snowpack.
+constexpr int NAER = 8;
 namespace SnowHydroCon {
 constexpr double WIMP = 0.05;
 constexpr double SSI = 0.033;
@@ -206,6 +209,18 @@ void SnowLayerCombineColumn(const int c, const NaturalColumnData &col,
     col.h2osoi_liq(c, sbelow) += col.h2osoi_liq(c, sj);
     col.h2osoi_ice(c, sbelow) += col.h2osoi_ice(c, sj);
     if (j != 0) col.dz(c, sbelow) += col.dz(c, sj);
+    // ELM moves the aerosol load down with the water, but only when the layer
+    // below is another snow layer — at j == 0 it is the soil, which carries none.
+    if (j != 0) {
+      col.mss_bcphi(c, sbelow) += col.mss_bcphi(c, sj);
+      col.mss_bcpho(c, sbelow) += col.mss_bcpho(c, sj);
+      col.mss_ocphi(c, sbelow) += col.mss_ocphi(c, sj);
+      col.mss_ocpho(c, sbelow) += col.mss_ocpho(c, sj);
+      col.mss_dst1(c, sbelow) += col.mss_dst1(c, sj);
+      col.mss_dst2(c, sbelow) += col.mss_dst2(c, sj);
+      col.mss_dst3(c, sbelow) += col.mss_dst3(c, sj);
+      col.mss_dst4(c, sbelow) += col.mss_dst4(c, sj);
+    }
 
     // Shift everything above this layer down one slot.
     if (j > col.snl(c) + 1 && col.snl(c) < -1) {
@@ -216,6 +231,14 @@ void SnowLayerCombineColumn(const int c, const NaturalColumnData &col,
         col.h2osoi_ice(c, si) = col.h2osoi_ice(c, si - 1);
         col.snw_rds(c, si)    = col.snw_rds(c, si - 1);
         col.dz(c, si)         = col.dz(c, si - 1);
+        col.mss_bcphi(c, si) = col.mss_bcphi(c, si - 1);
+        col.mss_bcpho(c, si) = col.mss_bcpho(c, si - 1);
+        col.mss_ocphi(c, si) = col.mss_ocphi(c, si - 1);
+        col.mss_ocpho(c, si) = col.mss_ocpho(c, si - 1);
+        col.mss_dst1(c, si) = col.mss_dst1(c, si - 1);
+        col.mss_dst2(c, si) = col.mss_dst2(c, si - 1);
+        col.mss_dst3(c, si) = col.mss_dst3(c, si - 1);
+        col.mss_dst4(c, si) = col.mss_dst4(c, si - 1);
       }
     }
     col.snl(c) = col.snl(c) + 1;
@@ -241,6 +264,14 @@ void SnowLayerCombineColumn(const int c, const NaturalColumnData &col,
       col.h2osno(c) = h2osno;
       if (h2osno <= 0.0) { snow_depth = 0.0; col.snow_depth(c) = 0.0; }
       // Liquid ponds on the soil surface.
+      for (int q = 0; q < NLEVSNO; ++q) col.mss_bcphi(c, q) = 0.0;
+      for (int q = 0; q < NLEVSNO; ++q) col.mss_bcpho(c, q) = 0.0;
+      for (int q = 0; q < NLEVSNO; ++q) col.mss_ocphi(c, q) = 0.0;
+      for (int q = 0; q < NLEVSNO; ++q) col.mss_ocpho(c, q) = 0.0;
+      for (int q = 0; q < NLEVSNO; ++q) col.mss_dst1(c, q) = 0.0;
+      for (int q = 0; q < NLEVSNO; ++q) col.mss_dst2(c, q) = 0.0;
+      for (int q = 0; q < NLEVSNO; ++q) col.mss_dst3(c, q) = 0.0;
+      for (int q = 0; q < NLEVSNO; ++q) col.mss_dst4(c, q) = 0.0;
       col.h2osoi_liq(c, NLEVSNO - 1) = 0.0;
       col.h2osoi_liq(c, NLEVSNO) += zwliq;
     }
@@ -273,6 +304,15 @@ void SnowLayerCombineColumn(const int c, const NaturalColumnData &col,
         const int ll = (neibor > i) ? i : neibor;
         const int sjj = jj + NLEVSNO - 1, sll = ll + NLEVSNO - 1;
 
+        col.mss_bcphi(c, sjj) += col.mss_bcphi(c, sll);
+        col.mss_bcpho(c, sjj) += col.mss_bcpho(c, sll);
+        col.mss_ocphi(c, sjj) += col.mss_ocphi(c, sll);
+        col.mss_ocpho(c, sjj) += col.mss_ocpho(c, sll);
+        col.mss_dst1(c, sjj) += col.mss_dst1(c, sll);
+        col.mss_dst2(c, sjj) += col.mss_dst2(c, sll);
+        col.mss_dst3(c, sjj) += col.mss_dst3(c, sll);
+        col.mss_dst4(c, sjj) += col.mss_dst4(c, sll);
+
         const double mj = col.h2osoi_liq(c, sjj) + col.h2osoi_ice(c, sjj);
         const double ml = col.h2osoi_liq(c, sll) + col.h2osoi_ice(c, sll);
         col.snw_rds(c, sjj) =
@@ -294,6 +334,14 @@ void SnowLayerCombineColumn(const int c, const NaturalColumnData &col,
             col.h2osoi_liq(c, sk) = col.h2osoi_liq(c, sk - 1);
             col.snw_rds(c, sk)    = col.snw_rds(c, sk - 1);
             col.dz(c, sk)         = col.dz(c, sk - 1);
+            col.mss_bcphi(c, sk) = col.mss_bcphi(c, sk - 1);
+            col.mss_bcpho(c, sk) = col.mss_bcpho(c, sk - 1);
+            col.mss_ocphi(c, sk) = col.mss_ocphi(c, sk - 1);
+            col.mss_ocpho(c, sk) = col.mss_ocpho(c, sk - 1);
+            col.mss_dst1(c, sk) = col.mss_dst1(c, sk - 1);
+            col.mss_dst2(c, sk) = col.mss_dst2(c, sk - 1);
+            col.mss_dst3(c, sk) = col.mss_dst3(c, sk - 1);
+            col.mss_dst4(c, sk) = col.mss_dst4(c, sk - 1);
           }
         }
         col.snl(c) = col.snl(c) + 1;
@@ -316,6 +364,8 @@ void SnowLayerDivideColumn(const int c, const NaturalColumnData &col) {
   // Working arrays are 1-based in ELM; index 0 here is ELM's index 1.
   double dzsno[NLEVSNO] = {}, swice[NLEVSNO] = {}, swliq[NLEVSNO] = {},
          tsno[NLEVSNO] = {}, rds[NLEVSNO] = {};
+  // Aerosol species travel with the ice/liquid through every split and cascade.
+  double aer[NAER][NLEVSNO] = {};
   int msno = -col.snl(c);
   for (int k = 0; k < msno; ++k) {
     const int sl = k + col.snl(c) + NLEVSNO;
@@ -324,6 +374,14 @@ void SnowLayerDivideColumn(const int c, const NaturalColumnData &col) {
     swliq[k] = col.h2osoi_liq(c, sl);
     tsno[k]  = col.t_soisno(c, sl);
     rds[k]   = col.snw_rds(c, sl);
+    aer[0][k] = col.mss_bcphi(c, sl);
+    aer[1][k] = col.mss_bcpho(c, sl);
+    aer[2][k] = col.mss_ocphi(c, sl);
+    aer[3][k] = col.mss_ocpho(c, sl);
+    aer[4][k] = col.mss_dst1(c, sl);
+    aer[5][k] = col.mss_dst2(c, sl);
+    aer[6][k] = col.mss_dst3(c, sl);
+    aer[7][k] = col.mss_dst4(c, sl);
   }
 
   // Split the top layer, then cascade excess thickness downward.
@@ -331,6 +389,7 @@ void SnowLayerDivideColumn(const int c, const NaturalColumnData &col) {
     dzsno[a] *= 0.5; swice[a] *= 0.5; swliq[a] *= 0.5;
     dzsno[b] = dzsno[a]; swice[b] = swice[a]; swliq[b] = swliq[a];
     rds[b] = rds[a];
+    for (int q = 0; q < NAER; ++q) { aer[q][a] *= 0.5; aer[q][b] = aer[q][a]; }
   };
   // Move the excess of layer `a` into layer `b`, keeping `a` at `keep`.
   auto cascade = [&](int a, int b, double keep) {
@@ -338,8 +397,11 @@ void SnowLayerDivideColumn(const int c, const NaturalColumnData &col) {
     double propor = drr / dzsno[a];
     const double zwice = propor * swice[a];
     const double zwliq = propor * swliq[a];
+    double zaer[NAER];
+    for (int q = 0; q < NAER; ++q) zaer[q] = propor * aer[q][a];
     propor = keep / dzsno[a];
     swice[a] *= propor; swliq[a] *= propor; dzsno[a] = keep;
+    for (int q = 0; q < NAER; ++q) { aer[q][a] *= propor; aer[q][b] += zaer[q]; }
     const double mb = swliq[b] + swice[b], mz = zwliq + zwice;
     rds[b] = (rds[b] * mb + rds[a] * mz) / (mb + mz);
     SnowCombo(dzsno[b], swliq[b], swice[b], tsno[b], drr, zwliq, zwice, tsno[a]);
@@ -395,6 +457,14 @@ void SnowLayerDivideColumn(const int c, const NaturalColumnData &col) {
     col.h2osoi_liq(c, sl) = swliq[k];
     col.t_soisno(c, sl)   = tsno[k];
     col.snw_rds(c, sl)    = rds[k];
+    col.mss_bcphi(c, sl) = aer[0][k];
+    col.mss_bcpho(c, sl) = aer[1][k];
+    col.mss_ocphi(c, sl) = aer[2][k];
+    col.mss_ocpho(c, sl) = aer[3][k];
+    col.mss_dst1(c, sl) = aer[4][k];
+    col.mss_dst2(c, sl) = aer[5][k];
+    col.mss_dst3(c, sl) = aer[6][k];
+    col.mss_dst4(c, sl) = aer[7][k];
   }
 
   SnowResetDepths(c, col);

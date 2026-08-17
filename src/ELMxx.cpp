@@ -1507,6 +1507,54 @@ void ELMxxGetDz(ELMxxType elm, double *values, const int size[2],
   ELMXX::GetView2D(elm->naturalCol.dz, values, size, status);
 }
 
+void ELMxxGetMssBcphi(ELMxxType elm, double *values, const int size[2],
+                 ELMxxErrorCode *status) {
+  if (!ELMXX::ValidateInputsWithData(elm, values, status)) return;
+  ELMXX::GetView2D(elm->naturalCol.mss_bcphi, values, size, status);
+}
+
+void ELMxxGetMssBcpho(ELMxxType elm, double *values, const int size[2],
+                 ELMxxErrorCode *status) {
+  if (!ELMXX::ValidateInputsWithData(elm, values, status)) return;
+  ELMXX::GetView2D(elm->naturalCol.mss_bcpho, values, size, status);
+}
+
+void ELMxxGetMssOcphi(ELMxxType elm, double *values, const int size[2],
+                 ELMxxErrorCode *status) {
+  if (!ELMXX::ValidateInputsWithData(elm, values, status)) return;
+  ELMXX::GetView2D(elm->naturalCol.mss_ocphi, values, size, status);
+}
+
+void ELMxxGetMssOcpho(ELMxxType elm, double *values, const int size[2],
+                 ELMxxErrorCode *status) {
+  if (!ELMXX::ValidateInputsWithData(elm, values, status)) return;
+  ELMXX::GetView2D(elm->naturalCol.mss_ocpho, values, size, status);
+}
+
+void ELMxxGetMssDst1(ELMxxType elm, double *values, const int size[2],
+                 ELMxxErrorCode *status) {
+  if (!ELMXX::ValidateInputsWithData(elm, values, status)) return;
+  ELMXX::GetView2D(elm->naturalCol.mss_dst1, values, size, status);
+}
+
+void ELMxxGetMssDst2(ELMxxType elm, double *values, const int size[2],
+                 ELMxxErrorCode *status) {
+  if (!ELMXX::ValidateInputsWithData(elm, values, status)) return;
+  ELMXX::GetView2D(elm->naturalCol.mss_dst2, values, size, status);
+}
+
+void ELMxxGetMssDst3(ELMxxType elm, double *values, const int size[2],
+                 ELMxxErrorCode *status) {
+  if (!ELMXX::ValidateInputsWithData(elm, values, status)) return;
+  ELMXX::GetView2D(elm->naturalCol.mss_dst3, values, size, status);
+}
+
+void ELMxxGetMssDst4(ELMxxType elm, double *values, const int size[2],
+                 ELMxxErrorCode *status) {
+  if (!ELMXX::ValidateInputsWithData(elm, values, status)) return;
+  ELMXX::GetView2D(elm->naturalCol.mss_dst4, values, size, status);
+}
+
 void ELMxxGetQflxSnowMelt(ELMxxType elm, double *values, int length,
                            ELMxxErrorCode *status) {
   if (!ELMXX::ValidateInputsWithData(elm, values, status)) return;

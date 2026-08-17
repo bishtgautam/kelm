@@ -81,6 +81,30 @@ void ELMxxSetImelt(ELMxxType elm, const int *v, const int sz[2], ELMxxErrorCode 
 void ELMxxSetSnwRds(ELMxxType elm, const double *v, const int sz[2], ELMxxErrorCode *s)
 { ELMXX::SetView2D(elm->naturalCol.snw_rds, v, sz, s); }
 
+void ELMxxSetMssBcphi(ELMxxType elm, const double *v, const int sz[2], ELMxxErrorCode *s)
+{ ELMXX::SetView2D(elm->naturalCol.mss_bcphi, v, sz, s); }
+
+void ELMxxSetMssBcpho(ELMxxType elm, const double *v, const int sz[2], ELMxxErrorCode *s)
+{ ELMXX::SetView2D(elm->naturalCol.mss_bcpho, v, sz, s); }
+
+void ELMxxSetMssOcphi(ELMxxType elm, const double *v, const int sz[2], ELMxxErrorCode *s)
+{ ELMXX::SetView2D(elm->naturalCol.mss_ocphi, v, sz, s); }
+
+void ELMxxSetMssOcpho(ELMxxType elm, const double *v, const int sz[2], ELMxxErrorCode *s)
+{ ELMXX::SetView2D(elm->naturalCol.mss_ocpho, v, sz, s); }
+
+void ELMxxSetMssDst1(ELMxxType elm, const double *v, const int sz[2], ELMxxErrorCode *s)
+{ ELMXX::SetView2D(elm->naturalCol.mss_dst1, v, sz, s); }
+
+void ELMxxSetMssDst2(ELMxxType elm, const double *v, const int sz[2], ELMxxErrorCode *s)
+{ ELMXX::SetView2D(elm->naturalCol.mss_dst2, v, sz, s); }
+
+void ELMxxSetMssDst3(ELMxxType elm, const double *v, const int sz[2], ELMxxErrorCode *s)
+{ ELMXX::SetView2D(elm->naturalCol.mss_dst3, v, sz, s); }
+
+void ELMxxSetMssDst4(ELMxxType elm, const double *v, const int sz[2], ELMxxErrorCode *s)
+{ ELMXX::SetView2D(elm->naturalCol.mss_dst4, v, sz, s); }
+
 void ELMxxSetDzSoi(ELMxxType elm, const double *v, const int sz[2], ELMxxErrorCode *s)
 { ELMXX::SetView2D(elm->naturalCol.dz_soi, v, sz, s); }
 

@@ -1104,6 +1104,54 @@ ELMXX_EXTERN void ELMxxSetImelt(ELMxxType elm, const int *values,
 ELMXX_EXTERN void ELMxxSetSnwRds(ELMxxType elm, const double *values,
                                  const int size[2], ELMxxErrorCode *status);
 
+/// Set/get hydrophilic BC mass in snow (C, NLEVSNO=5) [kg].
+ELMXX_EXTERN void ELMxxSetMssBcphi(ELMxxType elm, const double *values,
+                              const int size[2], ELMxxErrorCode *status);
+ELMXX_EXTERN void ELMxxGetMssBcphi(ELMxxType elm, double *values,
+                              const int size[2], ELMxxErrorCode *status);
+
+/// Set/get hydrophobic BC mass in snow (C, NLEVSNO=5) [kg].
+ELMXX_EXTERN void ELMxxSetMssBcpho(ELMxxType elm, const double *values,
+                              const int size[2], ELMxxErrorCode *status);
+ELMXX_EXTERN void ELMxxGetMssBcpho(ELMxxType elm, double *values,
+                              const int size[2], ELMxxErrorCode *status);
+
+/// Set/get hydrophilic OC mass in snow (C, NLEVSNO=5) [kg].
+ELMXX_EXTERN void ELMxxSetMssOcphi(ELMxxType elm, const double *values,
+                              const int size[2], ELMxxErrorCode *status);
+ELMXX_EXTERN void ELMxxGetMssOcphi(ELMxxType elm, double *values,
+                              const int size[2], ELMxxErrorCode *status);
+
+/// Set/get hydrophobic OC mass in snow (C, NLEVSNO=5) [kg].
+ELMXX_EXTERN void ELMxxSetMssOcpho(ELMxxType elm, const double *values,
+                              const int size[2], ELMxxErrorCode *status);
+ELMXX_EXTERN void ELMxxGetMssOcpho(ELMxxType elm, double *values,
+                              const int size[2], ELMxxErrorCode *status);
+
+/// Set/get dust species 1 mass in snow (C, NLEVSNO=5) [kg].
+ELMXX_EXTERN void ELMxxSetMssDst1(ELMxxType elm, const double *values,
+                              const int size[2], ELMxxErrorCode *status);
+ELMXX_EXTERN void ELMxxGetMssDst1(ELMxxType elm, double *values,
+                              const int size[2], ELMxxErrorCode *status);
+
+/// Set/get dust species 2 mass in snow (C, NLEVSNO=5) [kg].
+ELMXX_EXTERN void ELMxxSetMssDst2(ELMxxType elm, const double *values,
+                              const int size[2], ELMxxErrorCode *status);
+ELMXX_EXTERN void ELMxxGetMssDst2(ELMxxType elm, double *values,
+                              const int size[2], ELMxxErrorCode *status);
+
+/// Set/get dust species 3 mass in snow (C, NLEVSNO=5) [kg].
+ELMXX_EXTERN void ELMxxSetMssDst3(ELMxxType elm, const double *values,
+                              const int size[2], ELMxxErrorCode *status);
+ELMXX_EXTERN void ELMxxGetMssDst3(ELMxxType elm, double *values,
+                              const int size[2], ELMxxErrorCode *status);
+
+/// Set/get dust species 4 mass in snow (C, NLEVSNO=5) [kg].
+ELMXX_EXTERN void ELMxxSetMssDst4(ELMxxType elm, const double *values,
+                              const int size[2], ELMxxErrorCode *status);
+ELMXX_EXTERN void ELMxxGetMssDst4(ELMxxType elm, double *values,
+                              const int size[2], ELMxxErrorCode *status);
+
 /// Get combined snow/soil liquid water [kg/m²] (C, NLEVTOT=20).
 ELMXX_EXTERN void ELMxxGetH2osoiLiq(ELMxxType elm, double *values,
                                     const int size[2], ELMxxErrorCode *status);
