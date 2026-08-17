@@ -968,6 +968,11 @@ ELMXX_EXTERN void ELMxxComputeSnowWater(ELMxxType elm, double dtime,
 ELMXX_EXTERN void ELMxxComputeSnowCompaction(ELMxxType elm, double dtime,
                                              ELMxxErrorCode *status);
 
+/// Combine thin and divide thick snow layers (CombineSnowLayers +
+/// DivideSnowLayers).  Natural, non-lake columns only.
+ELMXX_EXTERN void ELMxxComputeSnowLayers(ELMxxType elm, double dtime,
+                                             ELMxxErrorCode *status);
+
 /* ===================================================================
  *  Setters — CanopySunShadeFractions patch-level inputs (natural veg)
  * =================================================================== */

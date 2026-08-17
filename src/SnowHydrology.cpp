@@ -44,4 +44,14 @@ void ComputeSnowCompaction(_p_ELMxx &elm, const Real dtime) {
       KOKKOS_LAMBDA(const int c) { SnowCompactionColumn(c, col, dtime); });
   Kokkos::fence();
 }
+
+void ComputeSnowLayers(_p_ELMxx &elm, const Real dtime) {
+  const auto col = elm.naturalCol;
+  Kokkos::parallel_for("SnowLayerCombineDivide", elm.numNaturalColumns,
+      KOKKOS_LAMBDA(const int c) {
+        SnowLayerCombineColumn(c, col, dtime);
+        SnowLayerDivideColumn(c, col);
+      });
+  Kokkos::fence();
+}
 } // namespace ELMXX
