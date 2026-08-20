@@ -1168,6 +1168,21 @@ ELMXX_EXTERN void ELMxxGetDz(ELMxxType elm, double *values,
 ELMXX_EXTERN void ELMxxGetQflxSnowMelt(ELMxxType elm, double *values,
                                        int length, ELMxxErrorCode *status);
 
+/// Get column qflx_infl from the natural column [mm/s]. The HD_ getters read
+/// elm->hydrologyDrainage, which is input-only and reads back as zero.
+ELMXX_EXTERN void ELMxxGetQflxInflCol(ELMxxType elm, double *values, int length,
+                              ELMxxErrorCode *status);
+
+/// Get column qflx_surf from the natural column [mm/s]. The HD_ getters read
+/// elm->hydrologyDrainage, which is input-only and reads back as zero.
+ELMXX_EXTERN void ELMxxGetQflxSurfCol(ELMxxType elm, double *values, int length,
+                              ELMxxErrorCode *status);
+
+/// Get column qflx_drain from the natural column [mm/s]. The HD_ getters read
+/// elm->hydrologyDrainage, which is input-only and reads back as zero.
+ELMXX_EXTERN void ELMxxGetQflxDrainCol(ELMxxType elm, double *values, int length,
+                              ELMxxErrorCode *status);
+
 /// Get water input to the soil [mm/s] (C,).
 ELMXX_EXTERN void ELMxxGetQflxTopSoil(ELMxxType elm, double *values,
                                       int length, ELMxxErrorCode *status);

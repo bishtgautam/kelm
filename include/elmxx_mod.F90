@@ -2477,6 +2477,33 @@ module elmxx_mod
       integer(c_int)        :: status
     end subroutine ELMxxGetBtran_C
 
+    subroutine ELMxxGetQflxInflCol_C(elm, values, length, status) &
+        bind(C, name="ELMxxGetQflxInflCol")
+      import :: c_ptr, c_int
+      type(c_ptr), value    :: elm
+      type(c_ptr), value    :: values
+      integer(c_int), value :: length
+      integer(c_int)        :: status
+    end subroutine ELMxxGetQflxInflCol_C
+
+    subroutine ELMxxGetQflxSurfCol_C(elm, values, length, status) &
+        bind(C, name="ELMxxGetQflxSurfCol")
+      import :: c_ptr, c_int
+      type(c_ptr), value    :: elm
+      type(c_ptr), value    :: values
+      integer(c_int), value :: length
+      integer(c_int)        :: status
+    end subroutine ELMxxGetQflxSurfCol_C
+
+    subroutine ELMxxGetQflxDrainCol_C(elm, values, length, status) &
+        bind(C, name="ELMxxGetQflxDrainCol")
+      import :: c_ptr, c_int
+      type(c_ptr), value    :: elm
+      type(c_ptr), value    :: values
+      integer(c_int), value :: length
+      integer(c_int)        :: status
+    end subroutine ELMxxGetQflxDrainCol_C
+
     subroutine ELMxxGetRb1_C(elm, values, length, status) &
         bind(C, name="ELMxxGetRb1")
       import :: c_ptr, c_int
@@ -9824,6 +9851,30 @@ contains
     integer(c_int), intent(out) :: status
     call ELMxxGetBtran_C(elm%ptr, c_loc(values), length, status)
   end subroutine ELMxxGetBtran
+
+  subroutine ELMxxGetQflxInflCol(elm, values, length, status)
+    type(ELMxxType), intent(in) :: elm
+    real(c_double), target, intent(inout) :: values(*)
+    integer(c_int), intent(in) :: length
+    integer(c_int), intent(out) :: status
+    call ELMxxGetQflxInflCol_C(elm%ptr, c_loc(values), length, status)
+  end subroutine ELMxxGetQflxInflCol
+
+  subroutine ELMxxGetQflxSurfCol(elm, values, length, status)
+    type(ELMxxType), intent(in) :: elm
+    real(c_double), target, intent(inout) :: values(*)
+    integer(c_int), intent(in) :: length
+    integer(c_int), intent(out) :: status
+    call ELMxxGetQflxSurfCol_C(elm%ptr, c_loc(values), length, status)
+  end subroutine ELMxxGetQflxSurfCol
+
+  subroutine ELMxxGetQflxDrainCol(elm, values, length, status)
+    type(ELMxxType), intent(in) :: elm
+    real(c_double), target, intent(inout) :: values(*)
+    integer(c_int), intent(in) :: length
+    integer(c_int), intent(out) :: status
+    call ELMxxGetQflxDrainCol_C(elm%ptr, c_loc(values), length, status)
+  end subroutine ELMxxGetQflxDrainCol
 
   subroutine ELMxxGetRb1(elm, values, length, status)
     type(ELMxxType), intent(in) :: elm

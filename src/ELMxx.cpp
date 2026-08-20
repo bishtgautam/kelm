@@ -1561,6 +1561,24 @@ void ELMxxGetQflxSnowMelt(ELMxxType elm, double *values, int length,
   ELMXX::GetView1D(elm->naturalCol.qflx_snow_melt, values, length, status);
 }
 
+void ELMxxGetQflxInflCol(ELMxxType elm, double *values, int length,
+                      ELMxxErrorCode *status) {
+  if (!ELMXX::ValidateInputsWithData(elm, values, status)) return;
+  ELMXX::GetView1D(elm->naturalCol.qflx_infl, values, length, status);
+}
+
+void ELMxxGetQflxSurfCol(ELMxxType elm, double *values, int length,
+                      ELMxxErrorCode *status) {
+  if (!ELMXX::ValidateInputsWithData(elm, values, status)) return;
+  ELMXX::GetView1D(elm->naturalCol.qflx_surf, values, length, status);
+}
+
+void ELMxxGetQflxDrainCol(ELMxxType elm, double *values, int length,
+                      ELMxxErrorCode *status) {
+  if (!ELMXX::ValidateInputsWithData(elm, values, status)) return;
+  ELMXX::GetView1D(elm->naturalCol.qflx_drain, values, length, status);
+}
+
 void ELMxxGetQflxTopSoil(ELMxxType elm, double *values, int length,
                          ELMxxErrorCode *status) {
   if (!ELMXX::ValidateInputsWithData(elm, values, status)) return;
