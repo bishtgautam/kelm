@@ -2486,6 +2486,69 @@ module elmxx_mod
       integer(c_int)        :: status
     end subroutine ELMxxGetQflxInflCol_C
 
+    subroutine ELMxxGetQflxTopSoilCol_C(elm, values, length, status) &
+        bind(C, name="ELMxxGetQflxTopSoilCol")
+      import :: c_ptr, c_int
+      type(c_ptr), value    :: elm
+      type(c_ptr), value    :: values
+      integer(c_int), value :: length
+      integer(c_int)        :: status
+    end subroutine ELMxxGetQflxTopSoilCol_C
+
+    subroutine ELMxxGetFsat_C(elm, values, length, status) &
+        bind(C, name="ELMxxGetFsat")
+      import :: c_ptr, c_int
+      type(c_ptr), value    :: elm
+      type(c_ptr), value    :: values
+      integer(c_int), value :: length
+      integer(c_int)        :: status
+    end subroutine ELMxxGetFsat_C
+
+    subroutine ELMxxGetFcov_C(elm, values, length, status) &
+        bind(C, name="ELMxxGetFcov")
+      import :: c_ptr, c_int
+      type(c_ptr), value    :: elm
+      type(c_ptr), value    :: values
+      integer(c_int), value :: length
+      integer(c_int)        :: status
+    end subroutine ELMxxGetFcov_C
+
+    subroutine ELMxxGetZwt_C(elm, values, length, status) &
+        bind(C, name="ELMxxGetZwt")
+      import :: c_ptr, c_int
+      type(c_ptr), value    :: elm
+      type(c_ptr), value    :: values
+      integer(c_int), value :: length
+      integer(c_int)        :: status
+    end subroutine ELMxxGetZwt_C
+
+    subroutine ELMxxGetWtfact_C(elm, values, length, status) &
+        bind(C, name="ELMxxGetWtfact")
+      import :: c_ptr, c_int
+      type(c_ptr), value    :: elm
+      type(c_ptr), value    :: values
+      integer(c_int), value :: length
+      integer(c_int)        :: status
+    end subroutine ELMxxGetWtfact_C
+
+    subroutine ELMxxGetEffPorosity_C(elm, values, sz, status) &
+        bind(C, name="ELMxxGetEffPorosity")
+      import :: c_ptr, c_int
+      type(c_ptr), value    :: elm
+      type(c_ptr), value    :: values
+      integer(c_int)        :: sz(2)
+      integer(c_int)        :: status
+    end subroutine ELMxxGetEffPorosity_C
+
+    subroutine ELMxxGetFracice_C(elm, values, sz, status) &
+        bind(C, name="ELMxxGetFracice")
+      import :: c_ptr, c_int
+      type(c_ptr), value    :: elm
+      type(c_ptr), value    :: values
+      integer(c_int)        :: sz(2)
+      integer(c_int)        :: status
+    end subroutine ELMxxGetFracice_C
+
     subroutine ELMxxGetQflxSurfCol_C(elm, values, length, status) &
         bind(C, name="ELMxxGetQflxSurfCol")
       import :: c_ptr, c_int
@@ -9859,6 +9922,62 @@ contains
     integer(c_int), intent(out) :: status
     call ELMxxGetQflxInflCol_C(elm%ptr, c_loc(values), length, status)
   end subroutine ELMxxGetQflxInflCol
+
+  subroutine ELMxxGetQflxTopSoilCol(elm, values, length, status)
+    type(ELMxxType), intent(in) :: elm
+    real(c_double), target, intent(inout) :: values(*)
+    integer(c_int), intent(in) :: length
+    integer(c_int), intent(out) :: status
+    call ELMxxGetQflxTopSoilCol_C(elm%ptr, c_loc(values), length, status)
+  end subroutine ELMxxGetQflxTopSoilCol
+
+  subroutine ELMxxGetFsat(elm, values, length, status)
+    type(ELMxxType), intent(in) :: elm
+    real(c_double), target, intent(inout) :: values(*)
+    integer(c_int), intent(in) :: length
+    integer(c_int), intent(out) :: status
+    call ELMxxGetFsat_C(elm%ptr, c_loc(values), length, status)
+  end subroutine ELMxxGetFsat
+
+  subroutine ELMxxGetFcov(elm, values, length, status)
+    type(ELMxxType), intent(in) :: elm
+    real(c_double), target, intent(inout) :: values(*)
+    integer(c_int), intent(in) :: length
+    integer(c_int), intent(out) :: status
+    call ELMxxGetFcov_C(elm%ptr, c_loc(values), length, status)
+  end subroutine ELMxxGetFcov
+
+  subroutine ELMxxGetZwt(elm, values, length, status)
+    type(ELMxxType), intent(in) :: elm
+    real(c_double), target, intent(inout) :: values(*)
+    integer(c_int), intent(in) :: length
+    integer(c_int), intent(out) :: status
+    call ELMxxGetZwt_C(elm%ptr, c_loc(values), length, status)
+  end subroutine ELMxxGetZwt
+
+  subroutine ELMxxGetWtfact(elm, values, length, status)
+    type(ELMxxType), intent(in) :: elm
+    real(c_double), target, intent(inout) :: values(*)
+    integer(c_int), intent(in) :: length
+    integer(c_int), intent(out) :: status
+    call ELMxxGetWtfact_C(elm%ptr, c_loc(values), length, status)
+  end subroutine ELMxxGetWtfact
+
+  subroutine ELMxxGetEffPorosity(elm, values, sz, status)
+    type(ELMxxType), intent(in) :: elm
+    real(c_double), target, intent(inout) :: values(*)
+    integer(c_int), intent(in) :: sz(2)
+    integer(c_int), intent(out) :: status
+    call ELMxxGetEffPorosity_C(elm%ptr, c_loc(values), sz, status)
+  end subroutine ELMxxGetEffPorosity
+
+  subroutine ELMxxGetFracice(elm, values, sz, status)
+    type(ELMxxType), intent(in) :: elm
+    real(c_double), target, intent(inout) :: values(*)
+    integer(c_int), intent(in) :: sz(2)
+    integer(c_int), intent(out) :: status
+    call ELMxxGetFracice_C(elm%ptr, c_loc(values), sz, status)
+  end subroutine ELMxxGetFracice
 
   subroutine ELMxxGetQflxSurfCol(elm, values, length, status)
     type(ELMxxType), intent(in) :: elm

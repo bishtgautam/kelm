@@ -1567,6 +1567,48 @@ void ELMxxGetQflxInflCol(ELMxxType elm, double *values, int length,
   ELMXX::GetView1D(elm->naturalCol.qflx_infl, values, length, status);
 }
 
+void ELMxxGetQflxTopSoilCol(ELMxxType elm, double *values, int length,
+                      ELMxxErrorCode *status) {
+  if (!ELMXX::ValidateInputsWithData(elm, values, status)) return;
+  ELMXX::GetView1D(elm->naturalCol.qflx_top_soil, values, length, status);
+}
+
+void ELMxxGetFsat(ELMxxType elm, double *values, int length,
+                      ELMxxErrorCode *status) {
+  if (!ELMXX::ValidateInputsWithData(elm, values, status)) return;
+  ELMXX::GetView1D(elm->naturalCol.fsat, values, length, status);
+}
+
+void ELMxxGetFcov(ELMxxType elm, double *values, int length,
+                      ELMxxErrorCode *status) {
+  if (!ELMXX::ValidateInputsWithData(elm, values, status)) return;
+  ELMXX::GetView1D(elm->naturalCol.fcov, values, length, status);
+}
+
+void ELMxxGetZwt(ELMxxType elm, double *values, int length,
+                      ELMxxErrorCode *status) {
+  if (!ELMXX::ValidateInputsWithData(elm, values, status)) return;
+  ELMXX::GetView1D(elm->naturalCol.zwt, values, length, status);
+}
+
+void ELMxxGetWtfact(ELMxxType elm, double *values, int length,
+                      ELMxxErrorCode *status) {
+  if (!ELMXX::ValidateInputsWithData(elm, values, status)) return;
+  ELMXX::GetView1D(elm->naturalCol.wtfact, values, length, status);
+}
+
+void ELMxxGetEffPorosity(ELMxxType elm, double *values, const int size[2],
+                      ELMxxErrorCode *status) {
+  if (!ELMXX::ValidateInputsWithSize(elm, values, size, status)) return;
+  ELMXX::GetView2D(elm->naturalCol.eff_porosity, values, size, status);
+}
+
+void ELMxxGetFracice(ELMxxType elm, double *values, const int size[2],
+                      ELMxxErrorCode *status) {
+  if (!ELMXX::ValidateInputsWithSize(elm, values, size, status)) return;
+  ELMXX::GetView2D(elm->naturalCol.fracice, values, size, status);
+}
+
 void ELMxxGetQflxSurfCol(ELMxxType elm, double *values, int length,
                       ELMxxErrorCode *status) {
   if (!ELMXX::ValidateInputsWithData(elm, values, status)) return;

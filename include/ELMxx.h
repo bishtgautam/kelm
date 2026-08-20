@@ -1173,6 +1173,34 @@ ELMXX_EXTERN void ELMxxGetQflxSnowMelt(ELMxxType elm, double *values,
 ELMXX_EXTERN void ELMxxGetQflxInflCol(ELMxxType elm, double *values, int length,
                               ELMxxErrorCode *status);
 
+/// Get column qflx_top_soil (SurfRunInfil partition diagnostics).
+ELMXX_EXTERN void ELMxxGetQflxTopSoilCol(ELMxxType elm, double *values, int length,
+                              ELMxxErrorCode *status);
+
+/// Get column fsat (SurfRunInfil partition diagnostics).
+ELMXX_EXTERN void ELMxxGetFsat(ELMxxType elm, double *values, int length,
+                              ELMxxErrorCode *status);
+
+/// Get column fcov (SurfRunInfil partition diagnostics).
+ELMXX_EXTERN void ELMxxGetFcov(ELMxxType elm, double *values, int length,
+                              ELMxxErrorCode *status);
+
+/// Get column zwt (SurfRunInfil partition diagnostics).
+ELMXX_EXTERN void ELMxxGetZwt(ELMxxType elm, double *values, int length,
+                              ELMxxErrorCode *status);
+
+/// Get column wtfact (SurfRunInfil partition diagnostics).
+ELMXX_EXTERN void ELMxxGetWtfact(ELMxxType elm, double *values, int length,
+                              ELMxxErrorCode *status);
+
+/// Get column eff_porosity (C, NLEVGRND).
+ELMXX_EXTERN void ELMxxGetEffPorosity(ELMxxType elm, double *values, const int size[2],
+                              ELMxxErrorCode *status);
+
+/// Get column fracice (C, NLEVGRND).
+ELMXX_EXTERN void ELMxxGetFracice(ELMxxType elm, double *values, const int size[2],
+                              ELMxxErrorCode *status);
+
 /// Get column qflx_surf from the natural column [mm/s]. The HD_ getters read
 /// elm->hydrologyDrainage, which is input-only and reads back as zero.
 ELMXX_EXTERN void ELMxxGetQflxSurfCol(ELMxxType elm, double *values, int length,
