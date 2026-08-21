@@ -2486,6 +2486,48 @@ module elmxx_mod
       integer(c_int)        :: status
     end subroutine ELMxxGetBtran_C
 
+    subroutine ELMxxComputeRootStressNatural_C(elm, status) &
+        bind(C, name="ELMxxComputeRootStressNatural")
+      import :: c_ptr, c_int
+      type(c_ptr), value :: elm
+      integer(c_int)     :: status
+    end subroutine ELMxxComputeRootStressNatural_C
+
+    subroutine ELMxxSetRootfr_C(elm, values, sz, status) &
+        bind(C, name="ELMxxSetRootfr")
+      import :: c_ptr, c_int
+      type(c_ptr), value    :: elm
+      type(c_ptr), value    :: values
+      integer(c_int)        :: sz(2)
+      integer(c_int)        :: status
+    end subroutine ELMxxSetRootfr_C
+
+    subroutine ELMxxSetSmpsc_C(elm, values, length, status) &
+        bind(C, name="ELMxxSetSmpsc")
+      import :: c_ptr, c_int
+      type(c_ptr), value    :: elm
+      type(c_ptr), value    :: values
+      integer(c_int), value :: length
+      integer(c_int)        :: status
+    end subroutine ELMxxSetSmpsc_C
+
+    subroutine ELMxxSetSmpso_C(elm, values, length, status) &
+        bind(C, name="ELMxxSetSmpso")
+      import :: c_ptr, c_int
+      type(c_ptr), value    :: elm
+      type(c_ptr), value    :: values
+      integer(c_int), value :: length
+      integer(c_int)        :: status
+    end subroutine ELMxxSetSmpso_C
+
+    subroutine ELMxxSetRootStressTcStress_C(elm, value, status) &
+        bind(C, name="ELMxxSetRootStressTcStress")
+      import :: c_ptr, c_int, c_double
+      type(c_ptr), value     :: elm
+      real(c_double), value  :: value
+      integer(c_int)         :: status
+    end subroutine ELMxxSetRootStressTcStress_C
+
     subroutine ELMxxSetRootrPatch_C(elm, values, sz, status) &
         bind(C, name="ELMxxSetRootrPatch")
       import :: c_ptr, c_int
@@ -9940,6 +9982,43 @@ contains
     integer(c_int), intent(out) :: status
     call ELMxxGetBtran_C(elm%ptr, c_loc(values), length, status)
   end subroutine ELMxxGetBtran
+
+  subroutine ELMxxComputeRootStressNatural(elm, status)
+    type(ELMxxType), intent(in) :: elm
+    integer(c_int), intent(out) :: status
+    call ELMxxComputeRootStressNatural_C(elm%ptr, status)
+  end subroutine ELMxxComputeRootStressNatural
+
+  subroutine ELMxxSetRootfr(elm, values, sz, status)
+    type(ELMxxType), intent(in) :: elm
+    real(c_double), target, intent(in) :: values(*)
+    integer(c_int), intent(in) :: sz(2)
+    integer(c_int), intent(out) :: status
+    call ELMxxSetRootfr_C(elm%ptr, c_loc(values), sz, status)
+  end subroutine ELMxxSetRootfr
+
+  subroutine ELMxxSetSmpsc(elm, values, length, status)
+    type(ELMxxType), intent(in) :: elm
+    real(c_double), target, intent(in) :: values(*)
+    integer(c_int), intent(in) :: length
+    integer(c_int), intent(out) :: status
+    call ELMxxSetSmpsc_C(elm%ptr, c_loc(values), length, status)
+  end subroutine ELMxxSetSmpsc
+
+  subroutine ELMxxSetSmpso(elm, values, length, status)
+    type(ELMxxType), intent(in) :: elm
+    real(c_double), target, intent(in) :: values(*)
+    integer(c_int), intent(in) :: length
+    integer(c_int), intent(out) :: status
+    call ELMxxSetSmpso_C(elm%ptr, c_loc(values), length, status)
+  end subroutine ELMxxSetSmpso
+
+  subroutine ELMxxSetRootStressTcStress(elm, value, status)
+    type(ELMxxType), intent(in) :: elm
+    real(c_double), intent(in) :: value
+    integer(c_int), intent(out) :: status
+    call ELMxxSetRootStressTcStress_C(elm%ptr, value, status)
+  end subroutine ELMxxSetRootStressTcStress
 
   subroutine ELMxxSetRootrPatch(elm, values, sz, status)
     type(ELMxxType), intent(in) :: elm
