@@ -41,15 +41,15 @@ void SnowWaterColumn(const int c, const NaturalColumnData &col,
   // Renew the top layer with sublimation/dew and intercepted rainfall.
   double wgdif;
   if (col.do_capsnow(c)) {
-    wgdif = col.h2osoi_ice(c, jtop) - fse * col.qflx_sub_snow(c) * dtime;
-    col.h2osoi_ice(c, jtop) = Kokkos::fmax(wgdif, 0.0);
-    col.h2osoi_liq(c, jtop) += Kokkos::fmin(wgdif, 0.0)
+    wgdif = col.h2osoi_ice_sno(c, jtop) - fse * col.qflx_sub_snow(c) * dtime;
+    col.h2osoi_ice_sno(c, jtop) = Kokkos::fmax(wgdif, 0.0);
+    col.h2osoi_liq_sno(c, jtop) += Kokkos::fmin(wgdif, 0.0)
                               - fse * col.qflx_evap_grnd_col(c) * dtime;
   } else {
-    wgdif = col.h2osoi_ice(c, jtop) + fse
+    wgdif = col.h2osoi_ice_sno(c, jtop) + fse
           * (col.qflx_dew_snow(c) - col.qflx_sub_snow(c)) * dtime;
-    col.h2osoi_ice(c, jtop) = Kokkos::fmax(wgdif, 0.0);
-    col.h2osoi_liq(c, jtop) += Kokkos::fmin(wgdif, 0.0)
+    col.h2osoi_ice_sno(c, jtop) = Kokkos::fmax(wgdif, 0.0);
+    col.h2osoi_liq_sno(c, jtop) += Kokkos::fmin(wgdif, 0.0)
                               + fse * (col.qflx_rain_grnd(c)
                                        + col.qflx_dew_grnd(c)
                                        - col.qflx_evap_grnd_col(c)) * dtime;
@@ -57,30 +57,30 @@ void SnowWaterColumn(const int c, const NaturalColumnData &col,
 
   // A negative liquid mass borrows from the layer below, successively.
   for (int j = jtop; j < NLEVSNO; ++j) {
-    if (col.h2osoi_liq(c, j) >= 0.0) break;
-    const double deficit = col.h2osoi_liq(c, j);
-    col.h2osoi_liq(c, j) = 0.0;
-    col.h2osoi_liq(c, j + 1) += deficit;
+    if (col.h2osoi_liq_sno(c, j) >= 0.0) break;
+    const double deficit = col.h2osoi_liq_sno(c, j);
+    col.h2osoi_liq_sno(c, j) = 0.0;
+    col.h2osoi_liq_sno(c, j + 1) += deficit;
   }
 
   double vol_ice[NLEVSNO] = {};
   double vol_liq[NLEVSNO] = {};
   double eff_porosity[NLEVSNO] = {};
   for (int j = jtop; j < NLEVSNO; ++j) {
-    const double dz = Kokkos::fmax(col.dz(c, j), 1.0e-30);
-    vol_ice[j] = Kokkos::fmin(1.0, col.h2osoi_ice(c, j) / (dz * fse * DENICE));
+    const double dz = Kokkos::fmax(col.dz_sno(c, j), 1.0e-30);
+    vol_ice[j] = Kokkos::fmin(1.0, col.h2osoi_ice_sno(c, j) / (dz * fse * DENICE));
     eff_porosity[j] = 1.0 - vol_ice[j];
     vol_liq[j] = Kokkos::fmin(eff_porosity[j],
-        col.h2osoi_liq(c, j) / (dz * fse * DENH2O));
+        col.h2osoi_liq_sno(c, j) / (dz * fse * DENH2O));
   }
 
   double qin = 0.0;
   double qout = 0.0;
   for (int j = jtop; j < NLEVSNO; ++j) {
-    col.h2osoi_liq(c, j) += qin;
-    const double dz = Kokkos::fmax(col.dz(c, j), 1.0e-30);
+    col.h2osoi_liq_sno(c, j) += qin;
+    const double dz = Kokkos::fmax(col.dz_sno(c, j), 1.0e-30);
     vol_liq[j] = Kokkos::fmin(eff_porosity[j],
-        col.h2osoi_liq(c, j) / (dz * fse * DENH2O));
+        col.h2osoi_liq_sno(c, j) / (dz * fse * DENH2O));
     qout = Kokkos::fmax(0.0,
         (vol_liq[j] - SSI * eff_porosity[j]) * dz * fse);
     if (j < NLEVSNO - 1) {
@@ -88,18 +88,18 @@ void SnowWaterColumn(const int c, const NaturalColumnData &col,
         qout = 0.0;
       } else {
         qout = Kokkos::fmin(qout, (1.0 - vol_ice[j + 1] - vol_liq[j + 1])
-                             * col.dz(c, j + 1) * fse);
+                             * col.dz_sno(c, j + 1) * fse);
       }
     }
     qout *= 1000.0;
-    col.h2osoi_liq(c, j) -= qout;
+    col.h2osoi_liq_sno(c, j) -= qout;
     qin = qout;
   }
 
   for (int j = jtop; j < NLEVSNO; ++j) {
-    const double dzmin = col.h2osoi_liq(c, j) / DENH2O
-                       + col.h2osoi_ice(c, j) / DENICE;
-    col.dz(c, j) = Kokkos::fmax(col.dz(c, j), dzmin);
+    const double dzmin = col.h2osoi_liq_sno(c, j) / DENH2O
+                       + col.h2osoi_ice_sno(c, j) / DENICE;
+    col.dz_sno(c, j) = Kokkos::fmax(col.dz_sno(c, j), dzmin);
   }
 
   col.qflx_snow_melt(c) += qout / dtime;
@@ -124,16 +124,16 @@ void SnowCompactionColumn(const int c, const NaturalColumnData &col,
   const double fsno = Kokkos::fmax(col.frac_sno_eff(c), 1.0e-30);
   double burden = 0.0;
   for (int j = col.snl(c) + NLEVSNO; j < NLEVSNO; ++j) {
-    const double wx = col.h2osoi_ice(c, j) + col.h2osoi_liq(c, j);
-    const double dz = Kokkos::fmax(col.dz(c, j), 1.0e-30);
-    const double void_frac = 1.0 - (col.h2osoi_ice(c, j) / DENICE
-                                  + col.h2osoi_liq(c, j) / DENH2O) / (fsno * dz);
-    if (void_frac > 0.001 && col.h2osoi_ice(c, j) > 0.1) {
-      const double bi = col.h2osoi_ice(c, j) / (fsno * dz);
-      const double td = TFRZ - col.t_soisno(c, j);
+    const double wx = col.h2osoi_ice_sno(c, j) + col.h2osoi_liq_sno(c, j);
+    const double dz = Kokkos::fmax(col.dz_sno(c, j), 1.0e-30);
+    const double void_frac = 1.0 - (col.h2osoi_ice_sno(c, j) / DENICE
+                                  + col.h2osoi_liq_sno(c, j) / DENH2O) / (fsno * dz);
+    if (void_frac > 0.001 && col.h2osoi_ice_sno(c, j) > 0.1) {
+      const double bi = col.h2osoi_ice_sno(c, j) / (fsno * dz);
+      const double td = TFRZ - col.t_soisno_sno(c, j);
       double ddz1 = -c3 * Kokkos::exp(-c4 * td);
       if (bi > dm) ddz1 *= Kokkos::exp(-46.0e-3 * (bi - dm));
-      if (col.h2osoi_liq(c, j) > 0.01 * dz * fsno) ddz1 *= c5;
+      if (col.h2osoi_liq_sno(c, j) > 0.01 * dz * fsno) ddz1 *= c5;
       const double ddz2 = -(burden + wx / 2.0)
                         * Kokkos::exp(-0.08 * td - c2 * bi) / eta0;
       // Compaction occurring during melt.  ELM runs subgridflag==1 and these
@@ -145,7 +145,7 @@ void SnowCompactionColumn(const int c, const NaturalColumnData &col,
         if ((col.swe_old(c, j) - wx) > 0.0) {
           double wsum = 0.0;
           for (int k = col.snl(c) + NLEVSNO; k < NLEVSNO; ++k)
-            wsum += col.h2osoi_liq(c, k) + col.h2osoi_ice(c, k);
+            wsum += col.h2osoi_liq_sno(c, k) + col.h2osoi_ice_sno(c, k);
           const double smr = Kokkos::fmin(1.0, wsum / col.int_snow(c));
           const double fsno_melt =
               1.0 - Kokkos::pow(Kokkos::acos(2.0 * smr - 1.0) / RPI, col.n_melt(c));
@@ -153,9 +153,9 @@ void SnowCompactionColumn(const int c, const NaturalColumnData &col,
         }
         ddz3 = -ddz3 / dtime;
       }
-      const double dzmin = (col.h2osoi_ice(c, j) / DENICE
-                          + col.h2osoi_liq(c, j) / DENH2O) / fsno;
-      col.dz(c, j) = Kokkos::fmax(dz * (1.0 + (ddz1 + ddz2 + ddz3) * dtime), dzmin);
+      const double dzmin = (col.h2osoi_ice_sno(c, j) / DENICE
+                          + col.h2osoi_liq_sno(c, j) / DENH2O) / fsno;
+      col.dz_sno(c, j) = Kokkos::fmax(dz * (1.0 + (ddz1 + ddz2 + ddz3) * dtime), dzmin);
     }
     burden += wx;
   }
@@ -183,8 +183,8 @@ void SnowCombo(double &dz_j, double &wliq_j, double &wice_j, double &t_j,
 KOKKOS_INLINE_FUNCTION
 void SnowResetDepths(const int c, const NaturalColumnData &col) {
   for (int sl = NLEVSNO - 1; sl >= col.snl(c) + NLEVSNO; --sl) {
-    col.z(c, sl)  = col.zi(c, sl + 1) - 0.5 * col.dz(c, sl);
-    col.zi(c, sl) = col.zi(c, sl + 1) - col.dz(c, sl);
+    col.z(c, sl)  = col.zi(c, sl + 1) - 0.5 * col.dz_sno(c, sl);
+    col.zi(c, sl) = col.zi(c, sl + 1) - col.dz_sno(c, sl);
   }
 }
 
@@ -200,37 +200,45 @@ void SnowLayerCombineColumn(const int c, const NaturalColumnData &col,
   const int msn_old = col.snl(c);
   for (int j = msn_old + 1; j <= 0; ++j) {
     const int sj = j + NLEVSNO - 1;          // ELM layer j -> ELMxx slot
-    if (col.h2osoi_ice(c, sj) > 0.01) continue;
+    if (col.h2osoi_ice_sno(c, sj) > 0.01) continue;
 
     // Soil and crop columns push the water into the layer below; for j == 0
     // that layer is the top soil layer.
-    // In the plain NLEVTOT layout the first soil slot is NLEVSNO (no SSW node).
-    const int sbelow = (j == 0) ? NLEVSNO : (sj + 1);
-    col.h2osoi_liq(c, sbelow) += col.h2osoi_liq(c, sj);
-    col.h2osoi_ice(c, sbelow) += col.h2osoi_ice(c, sj);
-    if (j != 0) col.dz(c, sbelow) += col.dz(c, sj);
+    // The layer below: another snow slot, or -- when j == 0 -- the top SOIL
+    // layer, which now lives in its own array. Keeping the two straight is the
+    // whole point of the split; in the old combined layout this was slot
+    // NLEVSNO and a single index arithmetic slip crossed the boundary silently.
+    const bool into_soil = (j == 0);
+    if (into_soil) {
+      col.h2osoi_liq_soi(c, 0) += col.h2osoi_liq_sno(c, sj);
+      col.h2osoi_ice_soi(c, 0) += col.h2osoi_ice_sno(c, sj);
+    } else {
+      col.h2osoi_liq_sno(c, sj + 1) += col.h2osoi_liq_sno(c, sj);
+      col.h2osoi_ice_sno(c, sj + 1) += col.h2osoi_ice_sno(c, sj);
+      col.dz_sno(c, sj + 1)         += col.dz_sno(c, sj);
+    }
     // ELM moves the aerosol load down with the water, but only when the layer
     // below is another snow layer — at j == 0 it is the soil, which carries none.
     if (j != 0) {
-      col.mss_bcphi(c, sbelow) += col.mss_bcphi(c, sj);
-      col.mss_bcpho(c, sbelow) += col.mss_bcpho(c, sj);
-      col.mss_ocphi(c, sbelow) += col.mss_ocphi(c, sj);
-      col.mss_ocpho(c, sbelow) += col.mss_ocpho(c, sj);
-      col.mss_dst1(c, sbelow) += col.mss_dst1(c, sj);
-      col.mss_dst2(c, sbelow) += col.mss_dst2(c, sj);
-      col.mss_dst3(c, sbelow) += col.mss_dst3(c, sj);
-      col.mss_dst4(c, sbelow) += col.mss_dst4(c, sj);
+      col.mss_bcphi(c, sj + 1) += col.mss_bcphi(c, sj);
+      col.mss_bcpho(c, sj + 1) += col.mss_bcpho(c, sj);
+      col.mss_ocphi(c, sj + 1) += col.mss_ocphi(c, sj);
+      col.mss_ocpho(c, sj + 1) += col.mss_ocpho(c, sj);
+      col.mss_dst1(c, sj + 1) += col.mss_dst1(c, sj);
+      col.mss_dst2(c, sj + 1) += col.mss_dst2(c, sj);
+      col.mss_dst3(c, sj + 1) += col.mss_dst3(c, sj);
+      col.mss_dst4(c, sj + 1) += col.mss_dst4(c, sj);
     }
 
     // Shift everything above this layer down one slot.
     if (j > col.snl(c) + 1 && col.snl(c) < -1) {
       for (int i = j; i >= col.snl(c) + 2; --i) {
         const int si = i + NLEVSNO - 1;
-        col.t_soisno(c, si)   = col.t_soisno(c, si - 1);
-        col.h2osoi_liq(c, si) = col.h2osoi_liq(c, si - 1);
-        col.h2osoi_ice(c, si) = col.h2osoi_ice(c, si - 1);
+        col.t_soisno_sno(c, si)   = col.t_soisno_sno(c, si - 1);
+        col.h2osoi_liq_sno(c, si) = col.h2osoi_liq_sno(c, si - 1);
+        col.h2osoi_ice_sno(c, si) = col.h2osoi_ice_sno(c, si - 1);
         col.snw_rds(c, si)    = col.snw_rds(c, si - 1);
-        col.dz(c, si)         = col.dz(c, si - 1);
+        col.dz_sno(c, si)         = col.dz_sno(c, si - 1);
         col.mss_bcphi(c, si) = col.mss_bcphi(c, si - 1);
         col.mss_bcpho(c, si) = col.mss_bcpho(c, si - 1);
         col.mss_ocphi(c, si) = col.mss_ocphi(c, si - 1);
@@ -247,10 +255,10 @@ void SnowLayerCombineColumn(const int c, const NaturalColumnData &col,
   // ── Column totals over the surviving layers ──
   double h2osno = 0.0, snow_depth = 0.0, zwice = 0.0, zwliq = 0.0;
   for (int sl = col.snl(c) + NLEVSNO; sl < NLEVSNO; ++sl) {
-    h2osno     += col.h2osoi_ice(c, sl) + col.h2osoi_liq(c, sl);
-    snow_depth += col.dz(c, sl);
-    zwice      += col.h2osoi_ice(c, sl);
-    zwliq      += col.h2osoi_liq(c, sl);
+    h2osno     += col.h2osoi_ice_sno(c, sl) + col.h2osoi_liq_sno(c, sl);
+    snow_depth += col.dz_sno(c, sl);
+    zwice      += col.h2osoi_ice_sno(c, sl);
+    zwliq      += col.h2osoi_liq_sno(c, sl);
   }
   col.h2osno(c)     = h2osno;
   col.snow_depth(c) = snow_depth;
@@ -272,8 +280,8 @@ void SnowLayerCombineColumn(const int c, const NaturalColumnData &col,
       for (int q = 0; q < NLEVSNO; ++q) col.mss_dst2(c, q) = 0.0;
       for (int q = 0; q < NLEVSNO; ++q) col.mss_dst3(c, q) = 0.0;
       for (int q = 0; q < NLEVSNO; ++q) col.mss_dst4(c, q) = 0.0;
-      col.h2osoi_liq(c, NLEVSNO - 1) = 0.0;
-      col.h2osoi_liq(c, NLEVSNO) += zwliq;
+      col.h2osoi_liq_sno(c, NLEVSNO - 1) = 0.0;
+      col.h2osoi_liq_soi(c, 0) += zwliq;
     }
   }
   if (col.h2osno(c) <= 0.0) {
@@ -289,16 +297,16 @@ void SnowLayerCombineColumn(const int c, const NaturalColumnData &col,
     for (int i = col.snl(c) + 1; i <= 0; ++i) {
       const int si = i + NLEVSNO - 1;
       const double fsno = col.frac_sno_eff(c);
-      const double wtot = col.h2osoi_ice(c, si) + col.h2osoi_liq(c, si);
-      if (fsno * col.dz(c, si) < dzmin[mssi - 1] ||
-          wtot / (fsno * col.dz(c, si)) < 50.0) {
+      const double wtot = col.h2osoi_ice_sno(c, si) + col.h2osoi_liq_sno(c, si);
+      if (fsno * col.dz_sno(c, si) < dzmin[mssi - 1] ||
+          wtot / (fsno * col.dz_sno(c, si)) < 50.0) {
         int neibor;
         if (i == col.snl(c) + 1)      neibor = i + 1;  // top node -> below
         else if (i == 0)              neibor = i - 1;  // bottom -> above
         else {
           neibor = i + 1;                              // else thinnest neighbour
-          if ((col.dz(c, si - 1) + col.dz(c, si)) <
-              (col.dz(c, si + 1) + col.dz(c, si))) neibor = i - 1;
+          if ((col.dz_sno(c, si - 1) + col.dz_sno(c, si)) <
+              (col.dz_sno(c, si + 1) + col.dz_sno(c, si))) neibor = i - 1;
         }
         const int jj = (neibor > i) ? neibor : i;
         const int ll = (neibor > i) ? i : neibor;
@@ -313,27 +321,27 @@ void SnowLayerCombineColumn(const int c, const NaturalColumnData &col,
         col.mss_dst3(c, sjj) += col.mss_dst3(c, sll);
         col.mss_dst4(c, sjj) += col.mss_dst4(c, sll);
 
-        const double mj = col.h2osoi_liq(c, sjj) + col.h2osoi_ice(c, sjj);
-        const double ml = col.h2osoi_liq(c, sll) + col.h2osoi_ice(c, sll);
+        const double mj = col.h2osoi_liq_sno(c, sjj) + col.h2osoi_ice_sno(c, sjj);
+        const double ml = col.h2osoi_liq_sno(c, sll) + col.h2osoi_ice_sno(c, sll);
         col.snw_rds(c, sjj) =
             (col.snw_rds(c, sjj) * mj + col.snw_rds(c, sll) * ml) / (mj + ml);
 
-        double d = col.dz(c, sjj), wl = col.h2osoi_liq(c, sjj),
-               wi = col.h2osoi_ice(c, sjj), t = col.t_soisno(c, sjj);
-        SnowCombo(d, wl, wi, t, col.dz(c, sll), col.h2osoi_liq(c, sll),
-                  col.h2osoi_ice(c, sll), col.t_soisno(c, sll));
-        col.dz(c, sjj) = d; col.h2osoi_liq(c, sjj) = wl;
-        col.h2osoi_ice(c, sjj) = wi; col.t_soisno(c, sjj) = t;
+        double d = col.dz_sno(c, sjj), wl = col.h2osoi_liq_sno(c, sjj),
+               wi = col.h2osoi_ice_sno(c, sjj), t = col.t_soisno_sno(c, sjj);
+        SnowCombo(d, wl, wi, t, col.dz_sno(c, sll), col.h2osoi_liq_sno(c, sll),
+                  col.h2osoi_ice_sno(c, sll), col.t_soisno_sno(c, sll));
+        col.dz_sno(c, sjj) = d; col.h2osoi_liq_sno(c, sjj) = wl;
+        col.h2osoi_ice_sno(c, sjj) = wi; col.t_soisno_sno(c, sjj) = t;
 
         // Shift everything above the merged node down one slot.
         if (jj - 1 > col.snl(c) + 1) {
           for (int k = jj - 1; k >= col.snl(c) + 2; --k) {
             const int sk = k + NLEVSNO - 1;
-            col.t_soisno(c, sk)   = col.t_soisno(c, sk - 1);
-            col.h2osoi_ice(c, sk) = col.h2osoi_ice(c, sk - 1);
-            col.h2osoi_liq(c, sk) = col.h2osoi_liq(c, sk - 1);
+            col.t_soisno_sno(c, sk)   = col.t_soisno_sno(c, sk - 1);
+            col.h2osoi_ice_sno(c, sk) = col.h2osoi_ice_sno(c, sk - 1);
+            col.h2osoi_liq_sno(c, sk) = col.h2osoi_liq_sno(c, sk - 1);
             col.snw_rds(c, sk)    = col.snw_rds(c, sk - 1);
-            col.dz(c, sk)         = col.dz(c, sk - 1);
+            col.dz_sno(c, sk)         = col.dz_sno(c, sk - 1);
             col.mss_bcphi(c, sk) = col.mss_bcphi(c, sk - 1);
             col.mss_bcpho(c, sk) = col.mss_bcpho(c, sk - 1);
             col.mss_ocphi(c, sk) = col.mss_ocphi(c, sk - 1);
@@ -369,10 +377,10 @@ void SnowLayerDivideColumn(const int c, const NaturalColumnData &col) {
   int msno = -col.snl(c);
   for (int k = 0; k < msno; ++k) {
     const int sl = k + col.snl(c) + NLEVSNO;
-    dzsno[k] = fsno * col.dz(c, sl);
-    swice[k] = col.h2osoi_ice(c, sl);
-    swliq[k] = col.h2osoi_liq(c, sl);
-    tsno[k]  = col.t_soisno(c, sl);
+    dzsno[k] = fsno * col.dz_sno(c, sl);
+    swice[k] = col.h2osoi_ice_sno(c, sl);
+    swliq[k] = col.h2osoi_liq_sno(c, sl);
+    tsno[k]  = col.t_soisno_sno(c, sl);
     rds[k]   = col.snw_rds(c, sl);
     aer[0][k] = col.mss_bcphi(c, sl);
     aer[1][k] = col.mss_bcpho(c, sl);
@@ -452,10 +460,10 @@ void SnowLayerDivideColumn(const int c, const NaturalColumnData &col) {
   col.snl(c) = -msno;
   for (int k = 0; k < msno; ++k) {
     const int sl = k + col.snl(c) + NLEVSNO;
-    col.dz(c, sl)         = dzsno[k] / fsno;
-    col.h2osoi_ice(c, sl) = swice[k];
-    col.h2osoi_liq(c, sl) = swliq[k];
-    col.t_soisno(c, sl)   = tsno[k];
+    col.dz_sno(c, sl)         = dzsno[k] / fsno;
+    col.h2osoi_ice_sno(c, sl) = swice[k];
+    col.h2osoi_liq_sno(c, sl) = swliq[k];
+    col.t_soisno_sno(c, sl)   = tsno[k];
     col.snw_rds(c, sl)    = rds[k];
     col.mss_bcphi(c, sl) = aer[0][k];
     col.mss_bcpho(c, sl) = aer[1][k];

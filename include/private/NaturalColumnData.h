@@ -109,6 +109,18 @@ struct NaturalColumnData {
 
   DECLARE_DEVICE_VIEW(1DReal, t_h2osfc)        // col_es%t_h2osfc — surface water temperature [K]
   DECLARE_DEVICE_VIEW(2DReal, t_soisno)        // col_es%t_soisno — soil/snow temperature [K] (C, NLEVTOT)
+  // ── Split snow/soil state ───────────────────────────────────────────
+  // One array per quantity per domain. The combined NLEVTOT views below are
+  // being retired: nothing on the device kept them consistent with the _soi
+  // views, so SoilTemperature's phase-change result reached SoilWater only by
+  // way of a Fortran round-trip. Snow keeps ELM's ordering for now (slot
+  // NLEVSNO-1 is soil-adjacent); Phase B inverts it.
+  DECLARE_DEVICE_VIEW(2DReal, h2osoi_liq_sno)  // (C, NLEVSNO)
+  DECLARE_DEVICE_VIEW(2DReal, h2osoi_ice_sno)  // (C, NLEVSNO)
+  DECLARE_DEVICE_VIEW(2DReal, t_soisno_sno)    // (C, NLEVSNO)
+  DECLARE_DEVICE_VIEW(2DReal, dz_sno)          // (C, NLEVSNO)
+  DECLARE_DEVICE_VIEW(2DReal, t_soisno_soi)    // (C, NLEVGRND)
+
   DECLARE_DEVICE_VIEW(2DReal, h2osoi_liq)      // col_ws%h2osoi_liq — soil liquid water [kg/m²] (C, NLEVTOT)
   DECLARE_DEVICE_VIEW(2DReal, h2osoi_ice)      // col_ws%h2osoi_ice — soil ice water [kg/m²] (C, NLEVTOT)
   DECLARE_DEVICE_VIEW(2DReal, dz)              // col_pp%dz — layer thickness [m] (C, NLEVTOT)
@@ -384,6 +396,11 @@ struct NaturalColumnData {
     ALLOCATE_DEVICE_VIEW(h2osoi_liq,     Array2DReal, numColumns, NLEVTOT)
     ALLOCATE_DEVICE_VIEW(h2osoi_ice,     Array2DReal, numColumns, NLEVTOT)
     ALLOCATE_DEVICE_VIEW(dz,             Array2DReal, numColumns, NLEVTOT)
+    ALLOCATE_DEVICE_VIEW(h2osoi_liq_sno, Array2DReal, numColumns, NLEVSNO)
+    ALLOCATE_DEVICE_VIEW(h2osoi_ice_sno, Array2DReal, numColumns, NLEVSNO)
+    ALLOCATE_DEVICE_VIEW(t_soisno_sno,   Array2DReal, numColumns, NLEVSNO)
+    ALLOCATE_DEVICE_VIEW(dz_sno,         Array2DReal, numColumns, NLEVSNO)
+    ALLOCATE_DEVICE_VIEW(t_soisno_soi,   Array2DReal, numColumns, NLEVGRND)
     ALLOCATE_DEVICE_VIEW(h2osoi_liq_soi, Array2DReal, numColumns, NLEVGRND)
     ALLOCATE_DEVICE_VIEW(h2osoi_ice_soi, Array2DReal, numColumns, NLEVGRND)
     ALLOCATE_DEVICE_VIEW(dz_soi,         Array2DReal, numColumns, NLEVGRND)

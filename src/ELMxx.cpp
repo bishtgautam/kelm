@@ -1466,45 +1466,90 @@ void ELMxxSetTH2osfcBef(ELMxxType elm, const double *values, int length,
   ELMXX::SetView1D(elm->naturalCol.t_h2osfc_bef, values, length, status);
 }
 
+
+// ── NLEVTOT <-> split-view bridge ──────────────────────────────────────
+// The split _sno/_soi views are canonical. The combined NLEVTOT setters and
+// getters remain so existing callers and the replay tests keep working; they
+// fan out and gather so the two representations cannot drift, which is exactly
+// what went wrong when the only reconciliation was a Fortran round-trip.
+namespace {
+void FanOutToSplit(ELMxxType elm, ELMXX::Array2DReal combined,
+                   ELMXX::Array2DReal sno, ELMXX::Array2DReal soi) {
+  const int nc = elm->numNaturalColumns;
+  Kokkos::parallel_for("FanOutToSplit", nc, KOKKOS_LAMBDA(const int c) {
+    for (int j = 0; j < ELMXX::NLEVSNO; ++j) sno(c, j) = combined(c, j);
+    for (int j = 0; j < ELMXX::NLEVGRND; ++j) soi(c, j) = combined(c, ELMXX::NLEVSNO + j);
+  });
+  Kokkos::fence();
+}
+void GatherFromSplit(ELMxxType elm, ELMXX::Array2DReal combined,
+                     ELMXX::Array2DReal sno, ELMXX::Array2DReal soi) {
+  const int nc = elm->numNaturalColumns;
+  Kokkos::parallel_for("GatherFromSplit", nc, KOKKOS_LAMBDA(const int c) {
+    for (int j = 0; j < ELMXX::NLEVSNO; ++j) combined(c, j) = sno(c, j);
+    for (int j = 0; j < ELMXX::NLEVGRND; ++j) combined(c, ELMXX::NLEVSNO + j) = soi(c, j);
+  });
+  Kokkos::fence();
+}
+} // namespace
+
 void ELMxxSetTSoisno(ELMxxType elm, const double *values, const int size[2],
                      ELMxxErrorCode *status) {
   if (!ELMXX::ValidateInputsWithData(elm, values, status)) return;
   ELMXX::SetView2D(elm->naturalCol.t_soisno, values, size, status);
+  if (*status == ELMXX_SUCCESS)
+    FanOutToSplit(elm, elm->naturalCol.t_soisno,
+                  elm->naturalCol.t_soisno_sno, elm->naturalCol.t_soisno_soi);
 }
 
 void ELMxxSetH2osoiLiq(ELMxxType elm, const double *values, const int size[2],
                        ELMxxErrorCode *status) {
   if (!ELMXX::ValidateInputsWithData(elm, values, status)) return;
   ELMXX::SetView2D(elm->naturalCol.h2osoi_liq, values, size, status);
+  if (*status == ELMXX_SUCCESS)
+    FanOutToSplit(elm, elm->naturalCol.h2osoi_liq,
+                  elm->naturalCol.h2osoi_liq_sno, elm->naturalCol.h2osoi_liq_soi);
 }
 
 void ELMxxSetH2osoiIce(ELMxxType elm, const double *values, const int size[2],
                        ELMxxErrorCode *status) {
   if (!ELMXX::ValidateInputsWithData(elm, values, status)) return;
   ELMXX::SetView2D(elm->naturalCol.h2osoi_ice, values, size, status);
+  if (*status == ELMXX_SUCCESS)
+    FanOutToSplit(elm, elm->naturalCol.h2osoi_ice,
+                  elm->naturalCol.h2osoi_ice_sno, elm->naturalCol.h2osoi_ice_soi);
 }
 
 void ELMxxSetDz(ELMxxType elm, const double *values, const int size[2],
                 ELMxxErrorCode *status) {
   if (!ELMXX::ValidateInputsWithData(elm, values, status)) return;
   ELMXX::SetView2D(elm->naturalCol.dz, values, size, status);
+  if (*status == ELMXX_SUCCESS)
+    FanOutToSplit(elm, elm->naturalCol.dz,
+                  elm->naturalCol.dz_sno, elm->naturalCol.dz_soi);
 }
 
 void ELMxxGetH2osoiLiq(ELMxxType elm, double *values, const int size[2],
                        ELMxxErrorCode *status) {
   if (!ELMXX::ValidateInputsWithData(elm, values, status)) return;
+  GatherFromSplit(elm, elm->naturalCol.h2osoi_liq,
+                  elm->naturalCol.h2osoi_liq_sno, elm->naturalCol.h2osoi_liq_soi);
   ELMXX::GetView2D(elm->naturalCol.h2osoi_liq, values, size, status);
 }
 
 void ELMxxGetH2osoiIce(ELMxxType elm, double *values, const int size[2],
                        ELMxxErrorCode *status) {
   if (!ELMXX::ValidateInputsWithData(elm, values, status)) return;
+  GatherFromSplit(elm, elm->naturalCol.h2osoi_ice,
+                  elm->naturalCol.h2osoi_ice_sno, elm->naturalCol.h2osoi_ice_soi);
   ELMXX::GetView2D(elm->naturalCol.h2osoi_ice, values, size, status);
 }
 
 void ELMxxGetDz(ELMxxType elm, double *values, const int size[2],
                 ELMxxErrorCode *status) {
   if (!ELMXX::ValidateInputsWithData(elm, values, status)) return;
+  GatherFromSplit(elm, elm->naturalCol.dz,
+                  elm->naturalCol.dz_sno, elm->naturalCol.dz_soi);
   ELMXX::GetView2D(elm->naturalCol.dz, values, size, status);
 }
 
@@ -1759,6 +1804,8 @@ void ELMxxGetH2osoiIceSoi(ELMxxType elm, double *values, const int size[2],
 void ELMxxGetTSoisno(ELMxxType elm, double *values, const int size[2],
                      ELMxxErrorCode *status) {
   if (!ELMXX::ValidateInputsWithData(elm, values, status)) return;
+  GatherFromSplit(elm, elm->naturalCol.t_soisno,
+                  elm->naturalCol.t_soisno_sno, elm->naturalCol.t_soisno_soi);
   ELMXX::GetView2D(elm->naturalCol.t_soisno, values, size, status);
 }
 
@@ -2624,6 +2671,26 @@ static void CollapseSoilTemperatureNaturalState(ELMxxType elm) {
           elm->naturalCol.h2osoi_liq(c, old_idx) = elm->naturalCol.h2osoi_liq_p1(c, new_idx);
           elm->naturalCol.h2osoi_ice(c, old_idx) = elm->naturalCol.h2osoi_ice_p1(c, new_idx);
           elm->naturalCol.fact(c, old_idx) = elm->shared.fact_out(c, new_idx);
+        }
+
+        // Scatter to the split views as well. Without this SoilTemperature's
+        // phase-change result never reaches the _soi arrays SoilWater reads --
+        // the Fortran round-trip was the only thing reconciling them, and the
+        // device carried two disagreeing copies of the soil column.
+        for (int j = 0; j < nlevsno; ++j) {
+          elm->naturalCol.t_soisno_sno(c, j)   = elm->naturalCol.t_soisno_p1(c, j);
+          elm->naturalCol.h2osoi_liq_sno(c, j) = elm->naturalCol.h2osoi_liq_p1(c, j);
+          elm->naturalCol.h2osoi_ice_sno(c, j) = elm->naturalCol.h2osoi_ice_p1(c, j);
+        }
+        // NOTE: t_soisno_soi is written here, but the WATER is deliberately
+        // not. _p1 is pushed from the host each step and is the host's master
+        // copy; _soi is written by SoilWater later in the same step and read
+        // back by the host pull. Scattering water here overwrites SoilWater's
+        // result with host state one step stale -- it moved the month-long
+        // storage error from -4 kg/m2 to -313.
+        for (int j = 0; j < nlevgrnd; ++j) {
+          const int new_idx = nlevsno + 1 + j;
+          elm->naturalCol.t_soisno_soi(c, j) = elm->naturalCol.t_soisno_p1(c, new_idx);
         }
       });
   Kokkos::fence();
