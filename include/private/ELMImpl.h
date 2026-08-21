@@ -66,6 +66,8 @@ struct _p_ELMxx {
   // Fortran reader asserts the uniformity, so this is a checked simplification
   // rather than an assumption.
   PhotoUniform photoUniform{};
+  /// pftcon tc_stress: critical soil temperature offset for water stress [C].
+  double rootStressTcStress = 0.0;
   // OFF by default. With it false CanopyFluxes reads rssun_iter as before, so
   // a run that has not been given photosynthesis parameters behaves exactly as
   // it did. Turning it on is a deliberate act, like elmxx_do_albedo.

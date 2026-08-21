@@ -14,6 +14,7 @@
 #include "private/SoilFluxesImpl.h"
 #include "private/SurfRunInfilImpl.h"
 #include "private/RootWaterUpdateImpl.h"
+#include "private/RootStressImpl.h"
 #include "private/HydrologyDrainageImpl.h"
 #include "private/LakeFluxesImpl.h"
 #include "private/LakeTemperatureImpl.h"
@@ -3191,6 +3192,52 @@ void ELMxxComputeSurfRunInfilHydroActive(ELMxxType elm, ELMxxErrorCode *status) 
     ELMXX::SurfRunInfilHydroActive(d);
     *status = ELMXX_SUCCESS;
   } catch (...) { *status = ELMXX_ERR_INTERNAL; }
+}
+
+static ELMXX::RootStressData BuildRootStressNaturalView(ELMxxType elm) {
+  ELMXX::RootStressData d;
+  d.numPatches = elm->numNaturalPatches;
+  d.tc_stress  = elm->rootStressTcStress;
+  d.btran0     = 0.0;
+
+  d.patch_column = elm->naturalPatch.patch_column;
+  d.patch_itype  = elm->naturalPatch.patch_itype;
+  d.rootfr       = elm->naturalPatch.rootfr;
+  d.smpsc        = elm->naturalPatch.smpsc;
+  d.smpso        = elm->naturalPatch.smpso;
+
+  d.h2osoi_liq = elm->naturalCol.h2osoi_liq_soi;
+  d.h2osoi_ice = elm->naturalCol.h2osoi_ice_soi;
+  d.dz         = elm->naturalCol.dz_soi;
+  d.t_soisno   = elm->naturalCol.t_soisno;   // NLEVTOT; kernel offsets by NLEVSNO
+  d.watsat     = elm->naturalCol.watsat_soi;
+  d.bsw        = elm->naturalCol.bsw;
+  d.sucsat     = elm->naturalCol.sucsat;
+  d.nlevbed    = elm->naturalCol.nlevbed;
+
+  d.rootr = elm->naturalPatch.rootr_patch;
+  d.btran = elm->naturalPatch.btran;
+  return d;
+}
+
+void ELMxxGetRootrPatch(ELMxxType elm, double *values, const int size[2],
+                        ELMxxErrorCode *status) {
+  if (!ELMXX::ValidateInputsWithSize(elm, values, size, status)) return;
+  ELMXX::GetView2D(elm->naturalPatch.rootr_patch, values, size, status);
+}
+
+void ELMxxComputeRootStressNatural(ELMxxType elm, ELMxxErrorCode *status) {
+  if (elm == nullptr || status == nullptr) {
+    if (status) *status = ELMXX_ERR_INVALID_ARGUMENT;
+    return;
+  }
+  try {
+    auto d = BuildRootStressNaturalView(elm);
+    ELMXX::ComputeRootStress(d);
+    *status = ELMXX_SUCCESS;
+  } catch (...) {
+    *status = ELMXX_ERR_INTERNAL;
+  }
 }
 
 void ELMxxComputeRootWaterUpdateNatural(ELMxxType elm, ELMxxErrorCode *status) {

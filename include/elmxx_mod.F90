@@ -1832,6 +1832,15 @@ module elmxx_mod
       integer(c_int)        :: status
     end subroutine ELMxxGetQflxEvapVeg_C
 
+    subroutine ELMxxSetQflxTranVegCol_C(elm, values, length, status) &
+        bind(C, name="ELMxxSetQflxTranVegCol")
+      import :: c_ptr, c_int
+      type(c_ptr), value    :: elm
+      type(c_ptr), value    :: values
+      integer(c_int), value :: length
+      integer(c_int)        :: status
+    end subroutine ELMxxSetQflxTranVegCol_C
+
     subroutine ELMxxGetQflxTranVeg_C(elm, values, length, status) &
         bind(C, name="ELMxxGetQflxTranVeg")
       import :: c_ptr, c_int
@@ -2476,6 +2485,15 @@ module elmxx_mod
       integer(c_int), value :: length
       integer(c_int)        :: status
     end subroutine ELMxxGetBtran_C
+
+    subroutine ELMxxSetRootrPatch_C(elm, values, sz, status) &
+        bind(C, name="ELMxxSetRootrPatch")
+      import :: c_ptr, c_int
+      type(c_ptr), value    :: elm
+      type(c_ptr), value    :: values
+      integer(c_int)        :: sz(2)
+      integer(c_int)        :: status
+    end subroutine ELMxxSetRootrPatch_C
 
     subroutine ELMxxGetQflxInflCol_C(elm, values, length, status) &
         bind(C, name="ELMxxGetQflxInflCol")
@@ -9339,6 +9357,14 @@ contains
     call ELMxxGetQflxEvapVeg_C(elm%ptr, c_loc(values), length, status)
   end subroutine ELMxxGetQflxEvapVeg
 
+  subroutine ELMxxSetQflxTranVegCol(elm, values, length, status)
+    type(ELMxxType), intent(in) :: elm
+    real(c_double), target, intent(in) :: values(*)
+    integer(c_int), intent(in) :: length
+    integer(c_int), intent(out) :: status
+    call ELMxxSetQflxTranVegCol_C(elm%ptr, c_loc(values), length, status)
+  end subroutine ELMxxSetQflxTranVegCol
+
   subroutine ELMxxGetQflxTranVeg(elm, values, length, status)
     type(ELMxxType), intent(in) :: elm
     real(c_double), target, intent(inout) :: values(*)
@@ -9914,6 +9940,14 @@ contains
     integer(c_int), intent(out) :: status
     call ELMxxGetBtran_C(elm%ptr, c_loc(values), length, status)
   end subroutine ELMxxGetBtran
+
+  subroutine ELMxxSetRootrPatch(elm, values, sz, status)
+    type(ELMxxType), intent(in) :: elm
+    real(c_double), target, intent(in) :: values(*)
+    integer(c_int), intent(in) :: sz(2)
+    integer(c_int), intent(out) :: status
+    call ELMxxSetRootrPatch_C(elm%ptr, c_loc(values), sz, status)
+  end subroutine ELMxxSetRootrPatch
 
   subroutine ELMxxGetQflxInflCol(elm, values, length, status)
     type(ELMxxType), intent(in) :: elm

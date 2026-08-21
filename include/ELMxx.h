@@ -2010,6 +2010,19 @@ ELMXX_EXTERN void ELMxxSetEflxLwradNet(ELMxxType elm, const double *values, int 
 ELMXX_EXTERN void ELMxxSetEflxLwradNetU(ELMxxType elm, const double *values, int length, ELMxxErrorCode *status);
 ELMXX_EXTERN void ELMxxSetQflxSnwcpLiq(ELMxxType elm, const double *values, int length, ELMxxErrorCode *status);
 ELMXX_EXTERN void ELMxxSetQflxSnwcpIce(ELMxxType elm, const double *values, int length, ELMxxErrorCode *status);
+/// Root fraction by layer (P, NLEVGRND). Static after init.
+ELMXX_EXTERN void ELMxxSetRootfr(ELMxxType elm, const double *values, const int size[2], ELMxxErrorCode *status);
+/// Per-patch pftcon smpsc / smpso [mm], resolved from the PFT type.
+ELMXX_EXTERN void ELMxxSetSmpsc(ELMxxType elm, const double *values, int length, ELMxxErrorCode *status);
+ELMXX_EXTERN void ELMxxSetSmpso(ELMxxType elm, const double *values, int length, ELMxxErrorCode *status);
+/// pftcon tc_stress [C].
+ELMXX_EXTERN void ELMxxSetRootStressTcStress(ELMxxType elm, double value, ELMxxErrorCode *status);
+/// Get per-patch rootr (P, NLEVGRND).
+ELMXX_EXTERN void ELMxxGetRootrPatch(ELMxxType elm, double *values, const int size[2], ELMxxErrorCode *status);
+
+/// Root water stress: btran and rootr, replacing the Fortran elmxxRootMod path.
+ELMXX_EXTERN void ELMxxComputeRootStressNatural(ELMxxType elm, ELMxxErrorCode *status);
+
 ELMXX_EXTERN void ELMxxSetRootrPatch(ELMxxType elm, const double *values, const int size[2], ELMxxErrorCode *status);
 
 // ── Shared-kernel metadata setters ─────────────────────────────────

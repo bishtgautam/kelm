@@ -55,6 +55,14 @@ struct NaturalPatchData {
   // ── SurfaceRadiation inputs ──────────────────────────────────────────
 
   // Atmospheric forcing (2 bands: VIS, NIR)  [topounit_atmospheric_flux]
+  // ── Root water stress (SoilMoistStressMod) ──────────────────────────
+  // rootfr is static after init; smpsc/smpso are per-PFT closure and opening
+  // thresholds, resolved per patch on the Fortran side so the device needs no
+  // PFT-indexed table.
+  DECLARE_DEVICE_VIEW(2DReal, rootfr)       // (P, NLEVGRND) root fraction
+  DECLARE_DEVICE_VIEW(1DReal, smpsc)        // pftcon smpsc [mm], per patch
+  DECLARE_DEVICE_VIEW(1DReal, smpso)        // pftcon smpso [mm], per patch
+
   DECLARE_DEVICE_VIEW(2DReal, forc_solad)   // top_af%solad — direct beam [W/m²]
   DECLARE_DEVICE_VIEW(2DReal, forc_solai)   // top_af%solai — diffuse [W/m²]
 
@@ -492,6 +500,9 @@ struct NaturalPatchData {
 
     // ── RootWaterUpdate ──
     ALLOCATE_DEVICE_VIEW(rootr_patch,       Array2DReal, numPatches, NLEVGRND)
+    ALLOCATE_DEVICE_VIEW(rootfr,            Array2DReal, numPatches, NLEVGRND)
+    ALLOCATE_DEVICE_VIEW(smpsc,             Array1DReal, numPatches)
+    ALLOCATE_DEVICE_VIEW(smpso,             Array1DReal, numPatches)
   }
 };
 

@@ -514,6 +514,19 @@ void ELMxxSetQflxSnwcpLiq(ELMxxType elm, const double *v, int n, ELMxxErrorCode 
 void ELMxxSetQflxSnwcpIce(ELMxxType elm, const double *v, int n, ELMxxErrorCode *s)
 { ELMXX::SetView1D(elm->naturalPatch.qflx_snwcp_ice, v, n, s); }
 
+void ELMxxSetRootfr(ELMxxType elm, const double *v, const int sz[2], ELMxxErrorCode *s)
+{ ELMXX::SetView2D(elm->naturalPatch.rootfr, v, sz, s); }
+
+void ELMxxSetSmpsc(ELMxxType elm, const double *v, int n, ELMxxErrorCode *s)
+{ ELMXX::SetView1D(elm->naturalPatch.smpsc, v, n, s); }
+
+void ELMxxSetSmpso(ELMxxType elm, const double *v, int n, ELMxxErrorCode *s)
+{ ELMXX::SetView1D(elm->naturalPatch.smpso, v, n, s); }
+
+void ELMxxSetRootStressTcStress(ELMxxType elm, double v, ELMxxErrorCode *s)
+{ if (!elm || !s) { if (s) *s = ELMXX_ERR_INVALID_ARGUMENT; return; }
+  elm->rootStressTcStress = v; *s = ELMXX_SUCCESS; }
+
 void ELMxxSetRootrPatch(ELMxxType elm, const double *v, const int sz[2], ELMxxErrorCode *s)
 { ELMXX::SetView2D(elm->naturalPatch.rootr_patch, v, sz, s); }
 
