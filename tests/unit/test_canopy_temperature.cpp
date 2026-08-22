@@ -96,7 +96,11 @@ protected:
     for (int j = 0; j < NLEVTOT; ++j) t_soisno[j] = t_soil1_K;
     // If snow present, set snow layers
     if (snl < 0) {
-      int top_snow = -snl - 1;
+      // t_soisno/h2osoi_* here are the NLEVTOT views in ELM's ordering, so the
+      // top snow layer is NLEVSNO + snl. This test previously used -snl-1, the
+      // H7 snow-slot convention, and so asserted the very indexing bug that
+      // made the coupled run read an inactive slot for the snow surface.
+      int top_snow = NLEVSNO + snl;
       t_soisno[top_snow] = t_snow_K;
     }
     int sz20[2] = {NC, NLEVTOT};
@@ -114,7 +118,11 @@ protected:
     dz_arr[NLEVSNO] = dz_top;
     // If snow present, give the top snow layer some ice
     if (snl < 0) {
-      int top_snow = -snl - 1;
+      // t_soisno/h2osoi_* here are the NLEVTOT views in ELM's ordering, so the
+      // top snow layer is NLEVSNO + snl. This test previously used -snl-1, the
+      // H7 snow-slot convention, and so asserted the very indexing bug that
+      // made the coupled run read an inactive slot for the snow surface.
+      int top_snow = NLEVSNO + snl;
       h2oice[top_snow] = 10.0;  // some snow ice
     }
     ELMxxSetH2osoiLiq(elm, h2oliq, sz20, &ierr);

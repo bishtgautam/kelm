@@ -2671,6 +2671,42 @@ module elmxx_mod
       integer(c_int)        :: status
     end subroutine ELMxxComputeSnowLayers_C
 
+    subroutine ELMxxGetHsSoil_C(elm, values, length, status) &
+        bind(C, name="ELMxxGetHsSoil")
+      import :: c_ptr, c_int
+      type(c_ptr), value    :: elm
+      type(c_ptr), value    :: values
+      integer(c_int), value :: length
+      integer(c_int)        :: status
+    end subroutine ELMxxGetHsSoil_C
+
+    subroutine ELMxxGetHsTopSnow_C(elm, values, length, status) &
+        bind(C, name="ELMxxGetHsTopSnow")
+      import :: c_ptr, c_int
+      type(c_ptr), value    :: elm
+      type(c_ptr), value    :: values
+      integer(c_int), value :: length
+      integer(c_int)        :: status
+    end subroutine ELMxxGetHsTopSnow_C
+
+    subroutine ELMxxGetHsH2osfc_C(elm, values, length, status) &
+        bind(C, name="ELMxxGetHsH2osfc")
+      import :: c_ptr, c_int
+      type(c_ptr), value    :: elm
+      type(c_ptr), value    :: values
+      integer(c_int), value :: length
+      integer(c_int)        :: status
+    end subroutine ELMxxGetHsH2osfc_C
+
+    subroutine ELMxxGetDhsdT_C(elm, values, length, status) &
+        bind(C, name="ELMxxGetDhsdT")
+      import :: c_ptr, c_int
+      type(c_ptr), value    :: elm
+      type(c_ptr), value    :: values
+      integer(c_int), value :: length
+      integer(c_int)        :: status
+    end subroutine ELMxxGetDhsdT_C
+
     subroutine ELMxxSetColLatRad_C(elm, values, length, status) &
         bind(C, name="ELMxxSetColLatRad")
       import :: c_ptr, c_int
@@ -8032,6 +8068,30 @@ module elmxx_mod
       integer(c_int)     :: sz(2)
       integer(c_int)     :: status
     end subroutine ELMxxGetH2osoiLiqSoi_C
+    subroutine ELMxxGetDz_C(elm, values, sz, status) &
+        bind(C, name="ELMxxGetDz")
+      import :: c_ptr, c_int
+      type(c_ptr), value :: elm
+      type(c_ptr), value :: values
+      integer(c_int)     :: sz(2)
+      integer(c_int)     :: status
+    end subroutine ELMxxGetDz_C
+    subroutine ELMxxGetH2osoiIce_C(elm, values, sz, status) &
+        bind(C, name="ELMxxGetH2osoiIce")
+      import :: c_ptr, c_int
+      type(c_ptr), value :: elm
+      type(c_ptr), value :: values
+      integer(c_int)     :: sz(2)
+      integer(c_int)     :: status
+    end subroutine ELMxxGetH2osoiIce_C
+    subroutine ELMxxGetH2osoiLiq_C(elm, values, sz, status) &
+        bind(C, name="ELMxxGetH2osoiLiq")
+      import :: c_ptr, c_int
+      type(c_ptr), value :: elm
+      type(c_ptr), value :: values
+      integer(c_int)     :: sz(2)
+      integer(c_int)     :: status
+    end subroutine ELMxxGetH2osoiLiq_C
     subroutine ELMxxGetH2osoiIceSoi_C(elm, values, sz, status) &
         bind(C, name="ELMxxGetH2osoiIceSoi")
       import :: c_ptr, c_int
@@ -10429,6 +10489,38 @@ contains
     integer(c_int), intent(out) :: status
     call ELMxxComputeSnowLayers_C(elm%ptr, dtime, status)
   end subroutine ELMxxComputeSnowLayers
+
+  subroutine ELMxxGetHsSoil(elm, values, length, status)
+    type(ELMxxType), intent(in) :: elm
+    real(c_double), target, intent(inout) :: values(*)
+    integer(c_int), intent(in) :: length
+    integer(c_int), intent(out) :: status
+    call ELMxxGetHsSoil_C(elm%ptr, c_loc(values), length, status)
+  end subroutine ELMxxGetHsSoil
+
+  subroutine ELMxxGetHsTopSnow(elm, values, length, status)
+    type(ELMxxType), intent(in) :: elm
+    real(c_double), target, intent(inout) :: values(*)
+    integer(c_int), intent(in) :: length
+    integer(c_int), intent(out) :: status
+    call ELMxxGetHsTopSnow_C(elm%ptr, c_loc(values), length, status)
+  end subroutine ELMxxGetHsTopSnow
+
+  subroutine ELMxxGetHsH2osfc(elm, values, length, status)
+    type(ELMxxType), intent(in) :: elm
+    real(c_double), target, intent(inout) :: values(*)
+    integer(c_int), intent(in) :: length
+    integer(c_int), intent(out) :: status
+    call ELMxxGetHsH2osfc_C(elm%ptr, c_loc(values), length, status)
+  end subroutine ELMxxGetHsH2osfc
+
+  subroutine ELMxxGetDhsdT(elm, values, length, status)
+    type(ELMxxType), intent(in) :: elm
+    real(c_double), target, intent(inout) :: values(*)
+    integer(c_int), intent(in) :: length
+    integer(c_int), intent(out) :: status
+    call ELMxxGetDhsdT_C(elm%ptr, c_loc(values), length, status)
+  end subroutine ELMxxGetDhsdT
 
   subroutine ELMxxSetColLatRad(elm, values, length, status)
     type(ELMxxType), intent(in) :: elm
@@ -15193,6 +15285,27 @@ contains
     integer(c_int), intent(out) :: status
     call ELMxxGetH2osoiLiqSoi_C(elm%ptr, c_loc(values), sz, status)
   end subroutine ELMxxGetH2osoiLiqSoi
+  subroutine ELMxxGetDz(elm, values, sz, status)
+    type(ELMxxType), intent(in) :: elm
+    real(c_double), target, intent(in) :: values(*)
+    integer(c_int), intent(in) :: sz(2)
+    integer(c_int), intent(out) :: status
+    call ELMxxGetDz_C(elm%ptr, c_loc(values), sz, status)
+  end subroutine ELMxxGetDz
+  subroutine ELMxxGetH2osoiIce(elm, values, sz, status)
+    type(ELMxxType), intent(in) :: elm
+    real(c_double), target, intent(in) :: values(*)
+    integer(c_int), intent(in) :: sz(2)
+    integer(c_int), intent(out) :: status
+    call ELMxxGetH2osoiIce_C(elm%ptr, c_loc(values), sz, status)
+  end subroutine ELMxxGetH2osoiIce
+  subroutine ELMxxGetH2osoiLiq(elm, values, sz, status)
+    type(ELMxxType), intent(in) :: elm
+    real(c_double), target, intent(in) :: values(*)
+    integer(c_int), intent(in) :: sz(2)
+    integer(c_int), intent(out) :: status
+    call ELMxxGetH2osoiLiq_C(elm%ptr, c_loc(values), sz, status)
+  end subroutine ELMxxGetH2osoiLiq
   subroutine ELMxxGetH2osoiIceSoi(elm, values, sz, status)
     type(ELMxxType), intent(in) :: elm
     real(c_double), target, intent(in) :: values(*)

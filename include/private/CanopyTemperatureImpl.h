@@ -63,7 +63,12 @@ void CanopyTemperatureColumn(int c, const NaturalColumnData &col) {
 
   // ── (3) Ground temperature ──────────────────────────────────────────
   const int snl = col.snl(c);
-  const int top_snow_idx = (snl < 0) ? (-snl - 1) : NLEVSNO;
+  // t_soisno/h2osoi_* here are the NLEVTOT views, which keep ELM's ordering:
+  // the top snow layer is NLEVSNO + snl, not -snl-1. The latter is the H7
+  // snow-slot convention and belongs only to the _sno arrays; used on an
+  // ELM-ordered array it picks an INACTIVE slot (0 for snl = -1) and reads
+  // zero, which made the snow surface look infinitely cold.
+  const int top_snow_idx = (snl < 0) ? (NLEVSNO + snl) : NLEVSNO;
   const double frac_sno_eff_c = col.frac_sno_eff(c);
   const double t_h2osfc_c     = col.t_h2osfc(c);
   const double t_top_snow     = col.t_soisno(c, top_snow_idx);

@@ -1479,6 +1479,23 @@ void ELMxxSetTH2osfcBef(ELMxxType elm, const double *values, int length,
 // fan out and gather so the two representations cannot drift, which is exactly
 // what went wrong when the only reconciliation was a Fortran round-trip.
 namespace {
+// Refresh the NLEVTOT mirrors of the state that lives, canonically, in the
+// split _sno/_soi arrays.
+//
+// Several kernels still read the NLEVTOT views (t_soisno, h2osoi_liq/ice)
+// because they index ELM-style, NLEVSNO + j. Those views were only ever
+// refreshed inside the host-facing getters, so on the device they held
+// whatever the last Get left behind. With ELMXX_DIAG set the top-of-step
+// snapshot happened to refresh them, which is why this stayed hidden -- the
+// answer depended on whether diagnostics were enabled.
+//
+// It bit hardest on snow. When a layer first appears mid-step,
+// CanopyHydrology writes t_soisno_sno but the NLEVTOT mirror still holds 0
+// for that slot, so GroundHeatFlux computed the snow surface's outgoing
+// longwave as emg*sb*0^4 -- no emission at all -- and handed SoilTemperature
+// a top-of-snow flux several hundred W/m2 too large.
+void RefreshCombinedFromSplit(ELMxxType elm);
+
 void FanOutToSplit(ELMxxType elm, ELMXX::Array2DReal combined,
                    ELMXX::Array2DReal sno, ELMXX::Array2DReal soi) {
   const int nc = elm->numNaturalColumns;
@@ -1497,6 +1514,17 @@ void GatherFromSplit(ELMxxType elm, ELMXX::Array2DReal combined,
     for (int j = 0; j < ELMXX::NLEVGRND; ++j) combined(c, ELMXX::NLEVSNO + j) = soi(c, j);
   });
   Kokkos::fence();
+}
+
+void RefreshCombinedFromSplit(ELMxxType elm) {
+  GatherFromSplit(elm, elm->naturalCol.t_soisno,
+                  elm->naturalCol.t_soisno_sno, elm->naturalCol.t_soisno_soi);
+  GatherFromSplit(elm, elm->naturalCol.h2osoi_liq,
+                  elm->naturalCol.h2osoi_liq_sno, elm->naturalCol.h2osoi_liq_soi);
+  GatherFromSplit(elm, elm->naturalCol.h2osoi_ice,
+                  elm->naturalCol.h2osoi_ice_sno, elm->naturalCol.h2osoi_ice_soi);
+  GatherFromSplit(elm, elm->naturalCol.dz,
+                  elm->naturalCol.dz_sno, elm->naturalCol.dz_soi);
 }
 } // namespace
 
@@ -1832,6 +1860,26 @@ void ELMxxGetTSoisno(ELMxxType elm, double *values, const int size[2],
   ELMXX::GetView2D(elm->naturalCol.t_soisno, values, size, status);
 }
 
+void ELMxxGetHsSoil(ELMxxType elm, double *values, int n, ELMxxErrorCode *status) {
+  if (!ELMXX::ValidateInputsWithData(elm, values, status)) return;
+  ELMXX::GetView1D(elm->naturalCol.hs_soil, values, n, status);
+}
+
+void ELMxxGetHsTopSnow(ELMxxType elm, double *values, int n, ELMxxErrorCode *status) {
+  if (!ELMXX::ValidateInputsWithData(elm, values, status)) return;
+  ELMXX::GetView1D(elm->naturalCol.hs_top_snow, values, n, status);
+}
+
+void ELMxxGetHsH2osfc(ELMxxType elm, double *values, int n, ELMxxErrorCode *status) {
+  if (!ELMXX::ValidateInputsWithData(elm, values, status)) return;
+  ELMXX::GetView1D(elm->naturalCol.hs_h2osfc, values, n, status);
+}
+
+void ELMxxGetDhsdT(ELMxxType elm, double *values, int n, ELMxxErrorCode *status) {
+  if (!ELMXX::ValidateInputsWithData(elm, values, status)) return;
+  ELMXX::GetView1D(elm->naturalCol.dhsdT, values, n, status);
+}
+
 void ELMxxGetFact(ELMxxType elm, double *values, const int size[2],
                   ELMxxErrorCode *status) {
   if (!ELMXX::ValidateInputsWithData(elm, values, status)) return;
@@ -2063,6 +2111,10 @@ void ELMxxComputeCanopyTemperature(ELMxxType elm, ELMxxErrorCode *status) {
     return;
   }
   try {
+    // The phase-1 flux kernels read the NLEVTOT t_soisno mirror for the
+    // top snow layer. CanopyHydrology may have just created that layer in
+    // this same step, writing only t_soisno_sno, so refresh first (G5).
+    RefreshCombinedFromSplit(elm);
     ELMXX::ComputeCanopyTemperature(*elm);
     *status = ELMXX_SUCCESS;
   } catch (...) {
@@ -2315,6 +2367,10 @@ void ELMxxComputeBareGroundFluxes(ELMxxType elm, ELMxxErrorCode *status) {
     return;
   }
   try {
+    // The phase-1 flux kernels read the NLEVTOT t_soisno mirror for the
+    // top snow layer. CanopyHydrology may have just created that layer in
+    // this same step, writing only t_soisno_sno, so refresh first (G5).
+    RefreshCombinedFromSplit(elm);
     ELMXX::ComputeBareGroundFluxes(*elm);
     *status = ELMXX_SUCCESS;
   } catch (...) {
@@ -2558,6 +2614,10 @@ void ELMxxComputeCanopyFluxes(ELMxxType elm, double dtime,
     return;
   }
   try {
+    // The phase-1 flux kernels read the NLEVTOT t_soisno mirror for the
+    // top snow layer. CanopyHydrology may have just created that layer in
+    // this same step, writing only t_soisno_sno, so refresh first (G5).
+    RefreshCombinedFromSplit(elm);
     ELMXX::ComputeCanopyFluxes(*elm, dtime);
     *status = ELMXX_SUCCESS;
   } catch (...) {
@@ -2706,28 +2766,7 @@ static void ExpandSoilTemperatureNaturalState(ELMxxType elm) {
           elm->naturalCol.h2osoi_ice_p1(c, pj) = elm->naturalCol.h2osoi_ice_soi(c, j);
         }
 
-        // GEOMETRY IS DELIBERATELY NOT REBUILT HERE (G2b, reverted).
-        //
-        // dz_p1/z_p1/zi_p1 are still written only by elmxx_soil_kernel_init,
-        // so a snow layer appearing mid-run enters the solve with dz = 0.
-        // That is a real defect and it is still open.
-        //
-        // The obvious repair -- rebuild the snow half from dz_sno, hanging
-        // the stack off zi_p1(nlevsno) -- was implemented and REVERTED,
-        // because it destroys the snowpack. Giving the layer its true
-        // thickness (1.36 m carrying 0.08 kg/m2 of ice) made the energy
-        // solve wreck it: the layer came out at 350-460 K, its ice was gone,
-        // and CombineSnowLayers then wrote that emptiness back into h2osno.
-        // Measured on the 1x1_glc month with snow physics active:
-        //     geometry rebuilt : h2osno mean 0.11   (ELM 5.14)
-        //     geometry left as-is: h2osno mean 1.65
-        // and t_grnd 1.82 K vs 1.73 K. ELM runs the very same layer -- same
-        // dz, same ice, snl = -1 at its SoilTemperature call -- and keeps the
-        // ice, so the fault is in how ELMxx's solve treats a thin, low-density
-        // snow layer, not in the layer itself. Rebuilding geometry only
-        // exposes it.
-        //
-        // Fix the solve first, then restore the rebuild.
+        // (G2b geometry rebuild off for this A/B)
 
       });
   Kokkos::fence();
@@ -3339,6 +3378,7 @@ void ELMxxComputeSoilFluxesNatural(ELMxxType elm, ELMxxErrorCode *status) {
   }
   try {
     elm->shared.EnsureKernelTemporaries(elm->numNaturalColumns, elm->numLandunits);
+    RefreshCombinedFromSplit(elm);
     auto d = BuildSoilFluxesNaturalView(elm);
     ELMXX::SoilFluxesNatural(d);
     *status = ELMXX_SUCCESS;
@@ -3633,6 +3673,7 @@ void ELMxxComputeGroundHeatFluxNatural(ELMxxType elm, ELMxxErrorCode *status) {
     return;
   }
   try {
+    RefreshCombinedFromSplit(elm);
     auto d = BuildGroundHeatFluxNaturalView(elm);
     ELMXX::ComputeGroundHeatFlux(d);
     ELMXX::ComputePreSoilTemperature(d);
@@ -3653,6 +3694,7 @@ void ELMxxComputeRootStressNatural(ELMxxType elm, ELMxxErrorCode *status) {
     return;
   }
   try {
+    RefreshCombinedFromSplit(elm);
     auto d = BuildRootStressNaturalView(elm);
     ELMXX::ComputeRootStress(d);
     *status = ELMXX_SUCCESS;

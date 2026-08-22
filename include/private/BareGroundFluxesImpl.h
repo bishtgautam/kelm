@@ -172,7 +172,12 @@ void BareGroundFluxesPatch(int p,
   patch.eflx_sh_tot(p)  = eflx_sh_grnd_val;
 
   // Component sensible heat fluxes
-  const int top_snow_idx = (snl < 0) ? (-snl - 1) : NLEVSNO;
+  // t_soisno/h2osoi_* here are the NLEVTOT views, which keep ELM's ordering:
+  // the top snow layer is NLEVSNO + snl, not -snl-1. The latter is the H7
+  // snow-slot convention and belongs only to the _sno arrays; used on an
+  // ELM-ordered array it picks an INACTIVE slot (0 for snl = -1) and reads
+  // zero, which made the snow surface look infinitely cold.
+  const int top_snow_idx = (snl < 0) ? (NLEVSNO + snl) : NLEVSNO;
   const double t_top_snow = col.t_soisno(c, top_snow_idx);
   const double t_soil1    = col.t_soisno(c, NLEVSNO);
 

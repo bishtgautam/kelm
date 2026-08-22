@@ -596,6 +596,14 @@ TEST_F(SoilTempValidation, Timestep50)  { validate_timestep(50);  }
 TEST_F(SoilTempValidation, Timestep100) { validate_timestep(100); }
 TEST_F(SoilTempValidation, Timestep200) { validate_timestep(200); }
 
+// The thin, low-density snow layer that appears around here is what the
+// coupled 1x1_glc run mishandles (G5): 1.36 m carrying 0.08 kg/m2 of ice,
+// snl = -1. These drive the kernel with ELM's own inputs for those steps, so
+// a failure here means the kernel is wrong and a pass means its inputs are.
+TEST_F(SoilTempValidation, Timestep208) { validate_timestep(208); }
+TEST_F(SoilTempValidation, Timestep209) { validate_timestep(209); }
+TEST_F(SoilTempValidation, Timestep210) { validate_timestep(210); }
+
 // ─── main ────────────────────────────────────────────────────────────
 
 int main(int argc, char **argv) {
