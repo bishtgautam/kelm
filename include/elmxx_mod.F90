@@ -2647,6 +2647,30 @@ module elmxx_mod
       integer(c_int)        :: status
     end subroutine ELMxxSetCoszen_C
 
+    subroutine ELMxxComputeSnowWater_C(elm, dtime, status) &
+        bind(C, name="ELMxxComputeSnowWater")
+      import :: c_ptr, c_int, c_double
+      type(c_ptr), value    :: elm
+      real(c_double), value :: dtime
+      integer(c_int)        :: status
+    end subroutine ELMxxComputeSnowWater_C
+
+    subroutine ELMxxComputeSnowCompaction_C(elm, dtime, status) &
+        bind(C, name="ELMxxComputeSnowCompaction")
+      import :: c_ptr, c_int, c_double
+      type(c_ptr), value    :: elm
+      real(c_double), value :: dtime
+      integer(c_int)        :: status
+    end subroutine ELMxxComputeSnowCompaction_C
+
+    subroutine ELMxxComputeSnowLayers_C(elm, dtime, status) &
+        bind(C, name="ELMxxComputeSnowLayers")
+      import :: c_ptr, c_int, c_double
+      type(c_ptr), value    :: elm
+      real(c_double), value :: dtime
+      integer(c_int)        :: status
+    end subroutine ELMxxComputeSnowLayers_C
+
     subroutine ELMxxSetColLatRad_C(elm, values, length, status) &
         bind(C, name="ELMxxSetColLatRad")
       import :: c_ptr, c_int
@@ -10384,6 +10408,27 @@ contains
     integer(c_int), intent(out) :: status
     call ELMxxSetCoszen_C(elm%ptr, c_loc(values), length, status)
   end subroutine ELMxxSetCoszen
+
+  subroutine ELMxxComputeSnowWater(elm, dtime, status)
+    type(ELMxxType), intent(in) :: elm
+    real(c_double), intent(in) :: dtime
+    integer(c_int), intent(out) :: status
+    call ELMxxComputeSnowWater_C(elm%ptr, dtime, status)
+  end subroutine ELMxxComputeSnowWater
+
+  subroutine ELMxxComputeSnowCompaction(elm, dtime, status)
+    type(ELMxxType), intent(in) :: elm
+    real(c_double), intent(in) :: dtime
+    integer(c_int), intent(out) :: status
+    call ELMxxComputeSnowCompaction_C(elm%ptr, dtime, status)
+  end subroutine ELMxxComputeSnowCompaction
+
+  subroutine ELMxxComputeSnowLayers(elm, dtime, status)
+    type(ELMxxType), intent(in) :: elm
+    real(c_double), intent(in) :: dtime
+    integer(c_int), intent(out) :: status
+    call ELMxxComputeSnowLayers_C(elm%ptr, dtime, status)
+  end subroutine ELMxxComputeSnowLayers
 
   subroutine ELMxxSetColLatRad(elm, values, length, status)
     type(ELMxxType), intent(in) :: elm
