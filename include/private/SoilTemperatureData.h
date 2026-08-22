@@ -34,6 +34,10 @@ struct SoilTemperatureData {
 
   // ── Snow metadata ────────────────────────────────────────────────
   DECLARE_DEVICE_VIEW(1DI4, snl);      // snow layer count (≤0)
+  // Phase-change flag published for SnowCompaction: 1 melting, 2 freezing,
+  // 0 neither. NLEVTOT-shaped in ELM's ordering, not the _p1 layout the rest
+  // of this struct uses -- SnowCompaction reads it as a column array.
+  DECLARE_DEVICE_VIEW(2DI4, imelt);
 
   // ── State: (ncol, NLEVTOT_P1) ───────────────────────────────────
   DECLARE_DEVICE_VIEW(2DR8, t_soisno);     // temperature [K]
@@ -106,6 +110,7 @@ struct SoilTemperatureData {
 
     // Snow
     ALLOCATE_DEVICE_VIEW_UNINIT(snl, Array1DI4, nc)
+    ALLOCATE_DEVICE_VIEW_UNINIT(imelt, Array2DI4, nc, ELMXX::NLEVTOT)
 
     // State
     ALLOCATE_DEVICE_VIEW_UNINIT(t_soisno, Array2DR8, nc, N)

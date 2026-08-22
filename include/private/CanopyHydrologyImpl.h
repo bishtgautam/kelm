@@ -17,6 +17,7 @@
 #define ELMXX_CANOPY_HYDROLOGY_IMPL_H
 
 #include "private/Constants.h"
+#include "private/SnowIndexing.h"
 #include "private/DataTypes.h"
 #include "private/NaturalColumnData.h"
 #include "private/NaturalPatchData.h"
@@ -211,6 +212,9 @@ void CanopyHydrologyColumn(
   const Real qflx_snow_melt_c = col.qflx_snow_melt(c);
   const Real forc_t_c      = col.forc_t_col(c);
 
+  // swe_old is NOT saved here yet: it pairs with imelt to drive
+  // SnowCompaction's melt branch, and enabling that pair regressed 1x1_glc
+  // (G10). ELM saves it at this point, "save initial snow content".
   Real h2osno     = col.h2osno(c);
   Real snow_depth = col.snow_depth(c);
   Real int_snow   = col.int_snow(c);

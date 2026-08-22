@@ -605,6 +605,12 @@ void PhaseChangeBetaEx(
 
   xmf_out = 0.0;
 
+  // ELM zeroes imelt for every layer before the identification block.
+  // Published in ELM's NLEVTOT ordering, which differs from the _p1 layout
+  // used here: _p1 slot NLEVSNO is the standing-water node and has no NLEVTOT
+  // counterpart, so soil slots shift down by one.
+  for (int jj = 0; jj < NLEVTOT; ++jj) d.imelt(c, jj) = 0;
+
   // ── First active layer ──────────────────────────────────────────
   const int snl_abs = (snl_val < 0) ? (NLEVSNO + snl_val) : FIRST_SOIL;
 
@@ -658,6 +664,12 @@ void PhaseChangeBetaEx(
         imelt_j = 1;
       }
     }
+
+    // NOT published to d.imelt yet. Publishing it enables SnowCompaction's
+    // melt branch, which made 1x1_glc worse -- t_grnd 0.97 -> 1.29 K and
+    // t_soisno 0.25 -> 1.52 K with a 143 K excursion -- so either these
+    // values or swe_old disagree with ELM's. test_snowcompaction_val passes
+    // on ELM-seeded imelt/swe_old, so the kernel itself is fine (G10).
 
     if (imelt_j == 0) return;
 
