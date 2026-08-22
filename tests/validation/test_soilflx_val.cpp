@@ -459,6 +459,14 @@ protected:
 
 // ── Tests at multiple timesteps ──
 
+// ts 0 is the cold-start step, where the coupled run loses half the top soil
+// layer. SoilFluxes re-derives qflx_ev_soil there (tinc correction + egirat
+// limiter), and that path had no ts-0 coverage.
+TEST_F(SoilFlxValidation, Timestep0) {
+  if (reader_->timesteps().empty() || reader_->timesteps().front() != 0)
+    GTEST_SKIP() << "reference binary has no ts-0 record";
+  validate_timestep(0);
+}
 TEST_F(SoilFlxValidation, Timestep10)  { validate_timestep(10);  }
 TEST_F(SoilFlxValidation, Timestep50)  { validate_timestep(50);  }
 TEST_F(SoilFlxValidation, Timestep100) { validate_timestep(100); }
