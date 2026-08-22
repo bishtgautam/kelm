@@ -83,6 +83,9 @@ struct SurfRunInfilData {
 
   DECLARE_DEVICE_VIEW(1DR8, qflx_top_soil);   // net water input [mm/s] — in/out
   DECLARE_DEVICE_VIEW(1DR8, qflx_evap_grnd);  // ground evaporation [mm/s]
+  DECLARE_DEVICE_VIEW(1DR8, qflx_sub_snow);   // sublimation [mm/s]
+  DECLARE_DEVICE_VIEW(1DR8, qflx_dew_snow);   // dew as ice [mm/s]
+  DECLARE_DEVICE_VIEW(1DR8, qflx_dew_grnd);   // dew as liquid [mm/s]
   DECLARE_DEVICE_VIEW(1DR8, qflx_floodc);     // column flood flux [mm/s]
   DECLARE_DEVICE_VIEW(1DR8, qflx_snow_h2osfc); // snow→h2osfc flux [mm/s]
   DECLARE_DEVICE_VIEW(1DR8, qflx_ev_soil);    // soil evaporation [mm/s]

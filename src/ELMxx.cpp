@@ -3034,6 +3034,9 @@ static ELMXX::SurfRunInfilData BuildSurfRunInfilHydroActiveView(ELMxxType elm) {
 
   d.qflx_top_soil = elm->naturalCol.qflx_top_soil;
   d.qflx_evap_grnd = elm->naturalCol.qflx_evap_grnd_col;
+  d.qflx_sub_snow  = elm->naturalCol.qflx_sub_snow;
+  d.qflx_dew_snow  = elm->naturalCol.qflx_dew_snow;
+  d.qflx_dew_grnd  = elm->naturalCol.qflx_dew_grnd;
   d.qflx_floodc = elm->naturalCol.qflx_floodc;
   d.qflx_snow_h2osfc = elm->naturalCol.qflx_snow_h2osfc;
   d.qflx_ev_soil = elm->naturalCol.qflx_ev_soil_col;

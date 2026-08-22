@@ -626,6 +626,41 @@ static void SurfRunInfilHydroActive(SurfRunInfilData &d) {
         d.qflx_gross_infl_soil(c) += qflx_h2osfc_drain;
       });
   Kokkos::fence();
+
+  // ════════════════════════════════════════════════════════════════════
+  // Renew top-soil ice and liquid from dew and sublimation
+  // ════════════════════════════════════════════════════════════════════
+  //
+  // ELM SoilHydrologyMod, "Renew the ice and liquid mass due to
+  // condensation", for columns with no snow layers (snl+1 >= 1). Dew is added
+  // to the top soil layer and sublimation is taken out of its ICE, capped at
+  // the ice available.
+  //
+  // ELMxx had no equivalent, so ground evaporation only ever drew on liquid
+  // and the top soil layer's ice never changed after the initial freeze --
+  // pinned at 1.10057 for all 1488 steps on 1x1_glc while ELM's relaxed from
+  // 1.081 to 0.908. ELM keeps liq/(liq+ice) constant at 0.5811 because it
+  // removes both; ELMxx's ratio drifted. That fed soilbeta, which multiplies
+  // soil evaporation directly: identical at ts 0, then 1.020x by ts 1 and
+  // 1.096x by ts 10, biasing t_grnd (G9).
+  Kokkos::parallel_for("SurfRun_DewSublimation", nfc_h,
+      KOKKOS_LAMBDA(const int fc) {
+        const int c = d.filter_hydrologyc(fc);
+        if (d.snl(c) < 0) return;            // snow layers handle their own
+        const double fh2o = d.frac_h2osfc(c);
+        const double dt   = d.dtime;
+
+        d.h2osoi_liq(c, 0) += (1.0 - fh2o) * d.qflx_dew_grnd(c) * dt;
+        d.h2osoi_ice(c, 0) += (1.0 - fh2o) * d.qflx_dew_snow(c) * dt;
+
+        if (d.qflx_sub_snow(c) * dt > d.h2osoi_ice(c, 0)) {
+          d.qflx_sub_snow(c) = d.h2osoi_ice(c, 0) / dt;
+          d.h2osoi_ice(c, 0) = 0.0;
+        } else {
+          d.h2osoi_ice(c, 0) -= (1.0 - fh2o) * d.qflx_sub_snow(c) * dt;
+        }
+      });
+  Kokkos::fence();
 }
 
 /// Urban-only SurfaceRunoff + Infiltration.
