@@ -2706,39 +2706,29 @@ static void ExpandSoilTemperatureNaturalState(ELMxxType elm) {
           elm->naturalCol.h2osoi_ice_p1(c, pj) = elm->naturalCol.h2osoi_ice_soi(c, j);
         }
 
-        // GEOMETRY (G2b). dz_p1/z_p1/zi_p1 were written once by
-        // elmxx_soil_kernel_init and by nothing afterwards, so a snow layer
-        // that appeared mid-run entered the solve with dz = 0: no heat
-        // capacity, and a temperature that never moved off its initial value.
-        // On 1x1_glc the layer sat at 261.90 K from ts 209 to 1488.
+        // GEOMETRY IS DELIBERATELY NOT REBUILT HERE (G2b, reverted).
         //
-        // Only the snow half and the standing-water node are rebuilt. The
-        // soil half is static -- dzsoi/zsoi/zisoi do not change -- and is
-        // left as the init push set it.
+        // dz_p1/z_p1/zi_p1 are still written only by elmxx_soil_kernel_init,
+        // so a snow layer appearing mid-run enters the solve with dz = 0.
+        // That is a real defect and it is still open.
         //
-        // zi_p1(nlevsno) is the ground surface, the anchor the snow stack
-        // hangs from; the stack is built upward from it, so z and zi go
-        // negative above the surface as ELM has them.
-        elm->naturalCol.zi_p1(c, nlevsno) = 0.0;
-        const int nsnow = -elm->naturalCol.snl(c);
-        for (int sslot = 0; sslot < nsnow; ++sslot) {
-          const int e = ELMXX::ElmSnowSlot(sslot);   // _p1 is ELM-ordered
-          const double dzs = elm->naturalCol.dz_sno(c, sslot);
-          elm->naturalCol.dz_p1(c, e) = dzs;
-          elm->naturalCol.z_p1(c, e)  = elm->naturalCol.zi_p1(c, e + 1) - 0.5 * dzs;
-          elm->naturalCol.zi_p1(c, e) = elm->naturalCol.zi_p1(c, e + 1) - dzs;
-        }
-        for (int sslot = nsnow; sslot < nlevsno; ++sslot) {
-          const int e = ELMXX::ElmSnowSlot(sslot);
-          elm->naturalCol.dz_p1(c, e) = 0.0;
-          elm->naturalCol.z_p1(c, e)  = 0.0;
-          elm->naturalCol.zi_p1(c, e) = 0.0;
-        }
+        // The obvious repair -- rebuild the snow half from dz_sno, hanging
+        // the stack off zi_p1(nlevsno) -- was implemented and REVERTED,
+        // because it destroys the snowpack. Giving the layer its true
+        // thickness (1.36 m carrying 0.08 kg/m2 of ice) made the energy
+        // solve wreck it: the layer came out at 350-460 K, its ice was gone,
+        // and CombineSnowLayers then wrote that emptiness back into h2osno.
+        // Measured on the 1x1_glc month with snow physics active:
+        //     geometry rebuilt : h2osno mean 0.11   (ELM 5.14)
+        //     geometry left as-is: h2osno mean 1.65
+        // and t_grnd 1.82 K vs 1.73 K. ELM runs the very same layer -- same
+        // dz, same ice, snl = -1 at its SoilTemperature call -- and keeps the
+        // ice, so the fault is in how ELMxx's solve treats a thin, low-density
+        // snow layer, not in the layer itself. Rebuilding geometry only
+        // exposes it.
+        //
+        // Fix the solve first, then restore the rebuild.
 
-        // The standing-surface-water node, between snow and soil.
-        const double dz_ssw = elm->naturalCol.h2osfc(c) / 1000.0;
-        elm->naturalCol.dz_p1(c, nlevsno) = dz_ssw;
-        elm->naturalCol.z_p1(c, nlevsno)  = 0.5 * dz_ssw;
       });
   Kokkos::fence();
 }
