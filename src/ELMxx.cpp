@@ -1880,6 +1880,11 @@ void ELMxxGetDhsdT(ELMxxType elm, double *values, int n, ELMxxErrorCode *status)
   ELMXX::GetView1D(elm->naturalCol.dhsdT, values, n, status);
 }
 
+void ELMxxGetForcRhoCol(ELMxxType elm, double *values, int n, ELMxxErrorCode *status) {
+  if (!ELMXX::ValidateInputsWithData(elm, values, status)) return;
+  ELMXX::GetView1D(elm->naturalCol.forc_rho_col, values, n, status);
+}
+
 void ELMxxGetQflxEvapGrndCol(ELMxxType elm, double *values, int n, ELMxxErrorCode *status) {
   if (!ELMXX::ValidateInputsWithData(elm, values, status)) return;
   ELMXX::GetView1D(elm->naturalCol.qflx_evap_grnd_col, values, n, status);
