@@ -320,13 +320,11 @@ void CanopyHydrologyColumn(
   // the layer born with dz = 0 and t_soisno = 0 K, which dragged the ground
   // temperature toward absolute zero from the step it first appeared (G2).
   //
-  // Under the current packing ELM's snow index j = 0 -- the soil-adjacent
-  // layer, and the only one that exists when snl = -1 -- is slot NLEVSNO-1.
-  // H7 will invert this to slot 0; NEW_SNOW_SLOT is the single place that
-  // has to change here when it does.
+  // ELM's snow index j = 0 -- the soil-adjacent layer, and the only one that
+  // exists when snl = -1 -- is slot 0 under the H7 convention.
   if (snl == 0 && qflx_snow_grnd_c > 0.0 && frac_sno * snow_depth >= 0.01) {
     snl = -1;
-    constexpr int NEW_SNOW_SLOT = NLEVSNO - 1;
+    constexpr int NEW_SNOW_SLOT = 0;   // soil-adjacent (H7)
     col.dz_sno(c, NEW_SNOW_SLOT)         = snow_depth;
     col.dz(c, NEW_SNOW_SLOT)             = snow_depth;
     col.t_soisno_sno(c, NEW_SNOW_SLOT)   = Kokkos::fmin(TFRZ, forc_t_c);

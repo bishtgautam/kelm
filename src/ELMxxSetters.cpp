@@ -5,6 +5,7 @@
 /// so that shared-kernel Compute functions can read from persistent state.
 
 #include "ELMxx.h"
+#include "private/SnowIndexing.h"
 #include "private/ELMImpl.h"
 #include "private/SetViewHelpers.h"
 
@@ -79,31 +80,67 @@ void ELMxxSetImelt(ELMxxType elm, const int *v, const int sz[2], ELMxxErrorCode 
 { ELMXX::SetView2D(elm->naturalCol.imelt, v, sz, s); }
 
 void ELMxxSetSnwRds(ELMxxType elm, const double *v, const int sz[2], ELMxxErrorCode *s)
-{ ELMXX::SetView2D(elm->naturalCol.snw_rds, v, sz, s); }
+{
+  ELMXX::SetView2D(elm->naturalCol.snw_rds, v, sz, s);
+  if (*s == ELMXX_SUCCESS)
+    ELMXX::FlipSnowLayers(elm->naturalCol.snw_rds, elm->numNaturalColumns);
+}
 
 void ELMxxSetMssBcphi(ELMxxType elm, const double *v, const int sz[2], ELMxxErrorCode *s)
-{ ELMXX::SetView2D(elm->naturalCol.mss_bcphi, v, sz, s); }
+{
+  ELMXX::SetView2D(elm->naturalCol.mss_bcphi, v, sz, s);
+  if (*s == ELMXX_SUCCESS)
+    ELMXX::FlipSnowLayers(elm->naturalCol.mss_bcphi, elm->numNaturalColumns);
+}
 
 void ELMxxSetMssBcpho(ELMxxType elm, const double *v, const int sz[2], ELMxxErrorCode *s)
-{ ELMXX::SetView2D(elm->naturalCol.mss_bcpho, v, sz, s); }
+{
+  ELMXX::SetView2D(elm->naturalCol.mss_bcpho, v, sz, s);
+  if (*s == ELMXX_SUCCESS)
+    ELMXX::FlipSnowLayers(elm->naturalCol.mss_bcpho, elm->numNaturalColumns);
+}
 
 void ELMxxSetMssOcphi(ELMxxType elm, const double *v, const int sz[2], ELMxxErrorCode *s)
-{ ELMXX::SetView2D(elm->naturalCol.mss_ocphi, v, sz, s); }
+{
+  ELMXX::SetView2D(elm->naturalCol.mss_ocphi, v, sz, s);
+  if (*s == ELMXX_SUCCESS)
+    ELMXX::FlipSnowLayers(elm->naturalCol.mss_ocphi, elm->numNaturalColumns);
+}
 
 void ELMxxSetMssOcpho(ELMxxType elm, const double *v, const int sz[2], ELMxxErrorCode *s)
-{ ELMXX::SetView2D(elm->naturalCol.mss_ocpho, v, sz, s); }
+{
+  ELMXX::SetView2D(elm->naturalCol.mss_ocpho, v, sz, s);
+  if (*s == ELMXX_SUCCESS)
+    ELMXX::FlipSnowLayers(elm->naturalCol.mss_ocpho, elm->numNaturalColumns);
+}
 
 void ELMxxSetMssDst1(ELMxxType elm, const double *v, const int sz[2], ELMxxErrorCode *s)
-{ ELMXX::SetView2D(elm->naturalCol.mss_dst1, v, sz, s); }
+{
+  ELMXX::SetView2D(elm->naturalCol.mss_dst1, v, sz, s);
+  if (*s == ELMXX_SUCCESS)
+    ELMXX::FlipSnowLayers(elm->naturalCol.mss_dst1, elm->numNaturalColumns);
+}
 
 void ELMxxSetMssDst2(ELMxxType elm, const double *v, const int sz[2], ELMxxErrorCode *s)
-{ ELMXX::SetView2D(elm->naturalCol.mss_dst2, v, sz, s); }
+{
+  ELMXX::SetView2D(elm->naturalCol.mss_dst2, v, sz, s);
+  if (*s == ELMXX_SUCCESS)
+    ELMXX::FlipSnowLayers(elm->naturalCol.mss_dst2, elm->numNaturalColumns);
+}
 
 void ELMxxSetMssDst3(ELMxxType elm, const double *v, const int sz[2], ELMxxErrorCode *s)
-{ ELMXX::SetView2D(elm->naturalCol.mss_dst3, v, sz, s); }
+{
+  ELMXX::SetView2D(elm->naturalCol.mss_dst3, v, sz, s);
+  if (*s == ELMXX_SUCCESS)
+    ELMXX::FlipSnowLayers(elm->naturalCol.mss_dst3, elm->numNaturalColumns);
+}
 
 void ELMxxSetMssDst4(ELMxxType elm, const double *v, const int sz[2], ELMxxErrorCode *s)
-{ ELMXX::SetView2D(elm->naturalCol.mss_dst4, v, sz, s); }
+{
+  ELMXX::SetView2D(elm->naturalCol.mss_dst4, v, sz, s);
+  if (*s == ELMXX_SUCCESS)
+    ELMXX::FlipSnowLayers(elm->naturalCol.mss_dst4, elm->numNaturalColumns);
+}
 
 void ELMxxSetDzSoi(ELMxxType elm, const double *v, const int sz[2], ELMxxErrorCode *s)
 { ELMXX::SetView2D(elm->naturalCol.dz_soi, v, sz, s); }
