@@ -358,6 +358,41 @@ protected:
         }
       }
 
+      // ── Compare 2D outputs: h2osoi_liq / h2osoi_ice (21 → 20 mapping) ──
+      //
+      // C1. These are the WATER results of phase change, and until now nothing
+      // checked them. The test verified t_soisno and xmf -- the temperature and
+      // the ENERGY of the phase change -- and inferred that the mass transfer
+      // between ice and liquid must therefore be right. It does not follow: xmf
+      // is a column sum, so a melt attributed to the wrong LAYER conserves
+      // energy exactly and still leaves the wrong layer wet. Everything
+      // downstream (SnowHydrology, infiltration, the next step's heat capacity)
+      // reads the per-layer water, not xmf.
+      for (int which = 0; which < 2; ++which) {
+        const char *nm = (which == 0) ? "h2osoi_liq" : "h2osoi_ice";
+        double actual21[NLEVTOT_P1];
+        get_2d_row(which == 0 ? d.h2osoi_liq_out : d.h2osoi_ice_out,
+                   0, actual21, NLEVTOT_P1);
+
+        row = get_2d_row_ptr(outputs, nm, ci, n2);
+        if (!row) continue;
+
+        // Snow layers: slots 0..4 map straight across.
+        for (int j = 0; j < NLEVSNO; ++j) {
+          if (std::fabs(row[j]) < 1.0e+35) {
+            expect_near(actual21[j], row[j],
+                        col_tag + ":" + nm + "_sno[" + std::to_string(j) + "]");
+          }
+        }
+        // Soil layers: slot NLEVSNO+1+j, stepping over the SSW node at 5.
+        for (int j = 0; j < NLEVGRND; ++j) {
+          if (std::fabs(row[NLEVSNO + j]) < 1.0e+35) {
+            expect_near(actual21[NLEVSNO + 1 + j], row[NLEVSNO + j],
+                        col_tag + ":" + nm + "_soil[" + std::to_string(j) + "]");
+          }
+        }
+      }
+
       // ── Compare 2D output: fact (21 → 20 mapping) ──
       {
         double actual21[NLEVTOT_P1];
