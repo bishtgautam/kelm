@@ -35,6 +35,13 @@ inline void ComputeRootStress(const RootStressData &d) {
         // Bare ground transpires nothing.
         if (d.patch_itype(p) == 0) return;
 
+        // Nor does a patch with no exposed leaf area. ELM calls
+        // calc_root_moist_stress only for its vegetated filter, so leafless
+        // patches keep the btran = 0 that CanopyFluxes set; ELMxx ran the
+        // kernel for every patch and produced btran = 0.886 where ELM had 0
+        // (G7).
+        if (d.frac_veg_nosno(p) == 0) return;
+
         const int c = d.patch_column(p);
         const int nlb = (d.nlevbed(c) < NLEVGRND) ? d.nlevbed(c) : NLEVGRND;
         const double smpsc = d.smpsc(p);

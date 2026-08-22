@@ -23,6 +23,7 @@ struct RootStressData {
   // -- patch topology --
   DECLARE_DEVICE_VIEW(1DI4, patch_column);
   DECLARE_DEVICE_VIEW(1DI4, patch_itype);
+  DECLARE_DEVICE_VIEW(1DI4,   frac_veg_nosno);
 
   // -- per-patch parameters --
   DECLARE_DEVICE_VIEW(2DReal, rootfr);

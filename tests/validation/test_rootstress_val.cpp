@@ -87,6 +87,19 @@ protected:
     set_patch_1d(elm, in, {{"smpsc", ELMxxSetSmpsc}, {"smpso", ELMxxSetSmpso}});
     set_patch_int(elm, in, {{"patch_itype", ELMxxSetPatchItype}});
     {
+      // ELM calls calc_root_moist_stress only for its vegetated filter, so a
+      // leafless patch keeps btran = 0. ELMxx's kernel now honours the same
+      // rule, which means the test has to supply frac_veg_nosno -- ELM does
+      // not record it under rootstress_in, so take it from the canflx record
+      // for the same step (the filter above is sourced the same way).
+      auto fvn = get_int(reader().get_inputs("canflx", ts), "frac_veg_nosno");
+      std::vector<int> nat(numNatPatch_);
+      for (int p = 0; p < numNatPatch_; ++p)
+        nat[p] = fvn[natural_patch_idx_[p]];
+      ELMxxSetFracVegNosno(elm, nat.data(), numNatPatch_, &ierr);
+      ASSERT_EQ(ierr, ELMXX_SUCCESS) << "frac_veg_nosno";
+    }
+    {
       auto pc = get_int(in, "patch_column");
       std::vector<int> nat(numNatPatch_);
       for (int p = 0; p < numNatPatch_; ++p)

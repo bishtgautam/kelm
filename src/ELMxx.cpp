@@ -1880,6 +1880,16 @@ void ELMxxGetDhsdT(ELMxxType elm, double *values, int n, ELMxxErrorCode *status)
   ELMXX::GetView1D(elm->naturalCol.dhsdT, values, n, status);
 }
 
+void ELMxxGetQflxEvapGrndCol(ELMxxType elm, double *values, int n, ELMxxErrorCode *status) {
+  if (!ELMXX::ValidateInputsWithData(elm, values, status)) return;
+  ELMXX::GetView1D(elm->naturalCol.qflx_evap_grnd_col, values, n, status);
+}
+
+void ELMxxGetQflxEvapGrnd(ELMxxType elm, double *values, int n, ELMxxErrorCode *status) {
+  if (!ELMXX::ValidateInputsWithData(elm, values, status)) return;
+  ELMXX::GetView1D(elm->naturalPatch.qflx_evap_grnd, values, n, status);
+}
+
 void ELMxxGetFact(ELMxxType elm, double *values, const int size[2],
                   ELMxxErrorCode *status) {
   if (!ELMXX::ValidateInputsWithData(elm, values, status)) return;
@@ -3413,6 +3423,7 @@ static ELMXX::RootStressData BuildRootStressNaturalView(ELMxxType elm) {
   d.h2osoi_ice = elm->naturalCol.h2osoi_ice_soi;
   d.dz         = elm->naturalCol.dz_soi;
   d.t_soisno   = elm->naturalCol.t_soisno;   // NLEVTOT; kernel offsets by NLEVSNO
+  d.frac_veg_nosno = elm->naturalPatch.frac_veg_nosno;
   d.watsat     = elm->naturalCol.watsat_soi;
   d.bsw        = elm->naturalCol.bsw;
   d.sucsat     = elm->naturalCol.sucsat;

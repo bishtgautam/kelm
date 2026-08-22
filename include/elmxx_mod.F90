@@ -2671,6 +2671,24 @@ module elmxx_mod
       integer(c_int)        :: status
     end subroutine ELMxxComputeSnowLayers_C
 
+    subroutine ELMxxGetQflxEvapGrndCol_C(elm, values, length, status) &
+        bind(C, name="ELMxxGetQflxEvapGrndCol")
+      import :: c_ptr, c_int
+      type(c_ptr), value    :: elm
+      type(c_ptr), value    :: values
+      integer(c_int), value :: length
+      integer(c_int)        :: status
+    end subroutine ELMxxGetQflxEvapGrndCol_C
+
+    subroutine ELMxxGetQflxEvapGrnd_C(elm, values, length, status) &
+        bind(C, name="ELMxxGetQflxEvapGrnd")
+      import :: c_ptr, c_int
+      type(c_ptr), value    :: elm
+      type(c_ptr), value    :: values
+      integer(c_int), value :: length
+      integer(c_int)        :: status
+    end subroutine ELMxxGetQflxEvapGrnd_C
+
     subroutine ELMxxGetHsSoil_C(elm, values, length, status) &
         bind(C, name="ELMxxGetHsSoil")
       import :: c_ptr, c_int
@@ -10489,6 +10507,22 @@ contains
     integer(c_int), intent(out) :: status
     call ELMxxComputeSnowLayers_C(elm%ptr, dtime, status)
   end subroutine ELMxxComputeSnowLayers
+
+  subroutine ELMxxGetQflxEvapGrndCol(elm, values, length, status)
+    type(ELMxxType), intent(in) :: elm
+    real(c_double), target, intent(inout) :: values(*)
+    integer(c_int), intent(in) :: length
+    integer(c_int), intent(out) :: status
+    call ELMxxGetQflxEvapGrndCol_C(elm%ptr, c_loc(values), length, status)
+  end subroutine ELMxxGetQflxEvapGrndCol
+
+  subroutine ELMxxGetQflxEvapGrnd(elm, values, length, status)
+    type(ELMxxType), intent(in) :: elm
+    real(c_double), target, intent(inout) :: values(*)
+    integer(c_int), intent(in) :: length
+    integer(c_int), intent(out) :: status
+    call ELMxxGetQflxEvapGrnd_C(elm%ptr, c_loc(values), length, status)
+  end subroutine ELMxxGetQflxEvapGrnd
 
   subroutine ELMxxGetHsSoil(elm, values, length, status)
     type(ELMxxType), intent(in) :: elm
