@@ -146,3 +146,16 @@ target_link_libraries(test_urban_fluxes
 )
 
 add_test(NAME UrbanFluxesTests COMMAND test_urban_fluxes)
+
+# Multi-layer snowpack through the public entry point (G8)
+add_executable(test_snow_multilayer
+    test_snow_multilayer.cpp
+)
+
+target_link_libraries(test_snow_multilayer
+    elmxx
+    kokkoscore
+    gtest
+)
+
+add_test(NAME SnowMultilayerTests COMMAND test_snow_multilayer)

@@ -2781,7 +2781,39 @@ static void ExpandSoilTemperatureNaturalState(ELMxxType elm) {
           elm->naturalCol.h2osoi_ice_p1(c, pj) = elm->naturalCol.h2osoi_ice_soi(c, j);
         }
 
-        // (G2b geometry rebuild off for this A/B)
+        // GEOMETRY (G2b, restored). dz_p1/z_p1/zi_p1 are otherwise written
+        // only by elmxx_soil_kernel_init, so a snow layer appearing mid-run
+        // enters the solve with dz = 0.
+        //
+        // This was reverted once, because with G6 outstanding it turned an
+        // inert snow layer into a live one carrying a wildly wrong surface
+        // flux. G6 is fixed now, and the rebuild is required rather than
+        // merely correct: one zero-thickness layer was inert, but a
+        // multi-layer pack of them makes the tridiagonal solve divide by
+        // zero, which is G8.
+        //
+        // Only the snow half and the standing-water node are rebuilt; the
+        // soil half is static. zi_p1(nlevsno) is the ground surface, the
+        // anchor the stack hangs from, so z and zi go negative above it as
+        // ELM has them.
+        elm->naturalCol.zi_p1(c, nlevsno) = 0.0;
+        const int nsnow = -elm->naturalCol.snl(c);
+        for (int sslot = 0; sslot < nsnow; ++sslot) {
+          const int e = ELMXX::ElmSnowSlot(sslot);   // _p1 is ELM-ordered
+          const double dzs = elm->naturalCol.dz_sno(c, sslot);
+          elm->naturalCol.dz_p1(c, e) = dzs;
+          elm->naturalCol.z_p1(c, e)  = elm->naturalCol.zi_p1(c, e + 1) - 0.5 * dzs;
+          elm->naturalCol.zi_p1(c, e) = elm->naturalCol.zi_p1(c, e + 1) - dzs;
+        }
+        for (int sslot = nsnow; sslot < nlevsno; ++sslot) {
+          const int e = ELMXX::ElmSnowSlot(sslot);
+          elm->naturalCol.dz_p1(c, e) = 0.0;
+          elm->naturalCol.z_p1(c, e)  = 0.0;
+          elm->naturalCol.zi_p1(c, e) = 0.0;
+        }
+        const double dz_ssw = elm->naturalCol.h2osfc(c) / 1000.0;
+        elm->naturalCol.dz_p1(c, nlevsno) = dz_ssw;
+        elm->naturalCol.z_p1(c, nlevsno)  = 0.5 * dz_ssw;
 
       });
   Kokkos::fence();
