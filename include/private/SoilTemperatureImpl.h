@@ -665,11 +665,15 @@ void PhaseChangeBetaEx(
       }
     }
 
-    // NOT published to d.imelt yet. Publishing it enables SnowCompaction's
-    // melt branch, which made 1x1_glc worse -- t_grnd 0.97 -> 1.29 K and
-    // t_soisno 0.25 -> 1.52 K with a 143 K excursion -- so either these
-    // values or swe_old disagree with ELM's. test_snowcompaction_val passes
-    // on ELM-seeded imelt/swe_old, so the kernel itself is fine (G10).
+    // NOT published to d.imelt. Doing so enables SnowCompaction's melt branch
+    // and regresses 1x1_glc: t_grnd 0.97 -> 1.29 K, t_soisno 0.25 -> 1.52 K.
+    //
+    // Measured against ELM at ts 1220-1223: ELM's imelt on the ACTIVE snow
+    // layers is 0 there, and so is ELMxx's -- they agree. What differs is the
+    // pack itself: ELM holds snl = -3 while ELMxx holds 0/-1, so swe_old is
+    // legitimately zero for layers ELMxx does not have. The melt branch is
+    // therefore being enabled on top of a snowpack whose LAYER STRUCTURE
+    // already disagrees (G11), and that is what has to be fixed first.
 
     if (imelt_j == 0) return;
 

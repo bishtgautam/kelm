@@ -2057,6 +2057,8 @@ ELMXX_EXTERN void ELMxxGetAlbi(ELMxxType elm, double *values, const int size[2],
 ELMXX_EXTERN void ELMxxComputeSurfaceAlbedoNatural(ELMxxType elm, ELMxxErrorCode *status);
 /// Cos solar zenith angle, per column.
 ELMXX_EXTERN void ELMxxSetCoszen(ELMxxType elm, const double *values, int length, ELMxxErrorCode *status);
+ELMXX_EXTERN void ELMxxGetSweOld(ELMxxType elm, double *values, const int size[2], ELMxxErrorCode *status);
+ELMXX_EXTERN void ELMxxGetImeltReal(ELMxxType elm, double *values, const int size[2], ELMxxErrorCode *status);
 ELMXX_EXTERN void ELMxxGetForcRhoCol(ELMxxType elm, double *values, int length, ELMxxErrorCode *status);
 ELMXX_EXTERN void ELMxxGetQflxEvapGrndCol(ELMxxType elm, double *values, int length, ELMxxErrorCode *status);
 ELMXX_EXTERN void ELMxxGetQflxEvapGrnd(ELMxxType elm, double *values, int length, ELMxxErrorCode *status);

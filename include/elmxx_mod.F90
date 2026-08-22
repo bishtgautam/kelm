@@ -2671,6 +2671,24 @@ module elmxx_mod
       integer(c_int)        :: status
     end subroutine ELMxxComputeSnowLayers_C
 
+    subroutine ELMxxGetSweOld_C(elm, values, sz, status) &
+        bind(C, name="ELMxxGetSweOld")
+      import :: c_ptr, c_int
+      type(c_ptr), value :: elm
+      type(c_ptr), value :: values
+      integer(c_int)     :: sz(2)
+      integer(c_int)     :: status
+    end subroutine ELMxxGetSweOld_C
+
+    subroutine ELMxxGetImeltReal_C(elm, values, sz, status) &
+        bind(C, name="ELMxxGetImeltReal")
+      import :: c_ptr, c_int
+      type(c_ptr), value :: elm
+      type(c_ptr), value :: values
+      integer(c_int)     :: sz(2)
+      integer(c_int)     :: status
+    end subroutine ELMxxGetImeltReal_C
+
     subroutine ELMxxGetForcRhoCol_C(elm, values, length, status) &
         bind(C, name="ELMxxGetForcRhoCol")
       import :: c_ptr, c_int
@@ -10516,6 +10534,22 @@ contains
     integer(c_int), intent(out) :: status
     call ELMxxComputeSnowLayers_C(elm%ptr, dtime, status)
   end subroutine ELMxxComputeSnowLayers
+
+  subroutine ELMxxGetSweOld(elm, values, sz, status)
+    type(ELMxxType), intent(in) :: elm
+    real(c_double), target, intent(inout) :: values(*)
+    integer(c_int), intent(in) :: sz(2)
+    integer(c_int), intent(out) :: status
+    call ELMxxGetSweOld_C(elm%ptr, c_loc(values), sz, status)
+  end subroutine ELMxxGetSweOld
+
+  subroutine ELMxxGetImeltReal(elm, values, sz, status)
+    type(ELMxxType), intent(in) :: elm
+    real(c_double), target, intent(inout) :: values(*)
+    integer(c_int), intent(in) :: sz(2)
+    integer(c_int), intent(out) :: status
+    call ELMxxGetImeltReal_C(elm%ptr, c_loc(values), sz, status)
+  end subroutine ELMxxGetImeltReal
 
   subroutine ELMxxGetForcRhoCol(elm, values, length, status)
     type(ELMxxType), intent(in) :: elm

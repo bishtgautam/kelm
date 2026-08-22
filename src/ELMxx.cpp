@@ -1880,6 +1880,27 @@ void ELMxxGetDhsdT(ELMxxType elm, double *values, int n, ELMxxErrorCode *status)
   ELMXX::GetView1D(elm->naturalCol.dhsdT, values, n, status);
 }
 
+void ELMxxGetSweOld(ELMxxType elm, double *values, const int size[2], ELMxxErrorCode *status) {
+  if (!ELMXX::ValidateInputsWithData(elm, values, status)) return;
+  ELMXX::GetView2D(elm->naturalCol.swe_old, values, size, status);
+}
+
+/// imelt as REAL, so the existing 2-D diagnostic writer can carry it.
+void ELMxxGetImeltReal(ELMxxType elm, double *values, const int size[2], ELMxxErrorCode *status) {
+  if (elm == nullptr || values == nullptr || status == nullptr) {
+    if (status) *status = ELMXX_ERR_INVALID_ARGUMENT;
+    return;
+  }
+  const int nc = elm->numNaturalColumns;
+  const int nl = ELMXX::NLEVTOT;
+  if (size[0] != nc || size[1] != nl) { *status = ELMXX_ERR_SIZE_MISMATCH; return; }
+  auto h = Kokkos::create_mirror_view(elm->naturalCol.imelt);
+  Kokkos::deep_copy(h, elm->naturalCol.imelt);
+  for (int j = 0; j < nl; ++j)
+    for (int c = 0; c < nc; ++c) values[j * nc + c] = static_cast<double>(h(c, j));
+  *status = ELMXX_SUCCESS;
+}
+
 void ELMxxGetForcRhoCol(ELMxxType elm, double *values, int n, ELMxxErrorCode *status) {
   if (!ELMXX::ValidateInputsWithData(elm, values, status)) return;
   ELMXX::GetView1D(elm->naturalCol.forc_rho_col, values, n, status);

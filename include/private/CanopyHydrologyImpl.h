@@ -212,9 +212,20 @@ void CanopyHydrologyColumn(
   const Real qflx_snow_melt_c = col.qflx_snow_melt(c);
   const Real forc_t_c      = col.forc_t_col(c);
 
-  // swe_old is NOT saved here yet: it pairs with imelt to drive
-  // SnowCompaction's melt branch, and enabling that pair regressed 1x1_glc
-  // (G10). ELM saves it at this point, "save initial snow content".
+  // ELM CanopyHydrologyMod, "save initial snow content": zero for inactive
+  // layers, liq+ice for active ones, saved before anything updates the pack.
+  // SnowCompaction's melt term differences against it. swe_old is an
+  // ELM-ordered NLEVTOT array, so H7 slots go through ElmSnowSlot().
+  {
+    const int nsnow_now = -col.snl(c);
+    for (int sslot = 0; sslot < NLEVSNO; ++sslot) {
+      const int e = ElmSnowSlot(sslot);
+      col.swe_old(c, e) = (sslot < nsnow_now)
+          ? (col.h2osoi_liq_sno(c, sslot) + col.h2osoi_ice_sno(c, sslot))
+          : 0.0;
+    }
+  }
+
   Real h2osno     = col.h2osno(c);
   Real snow_depth = col.snow_depth(c);
   Real int_snow   = col.int_snow(c);
