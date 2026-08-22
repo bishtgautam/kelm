@@ -2878,7 +2878,14 @@ static ELMXX::SoilFluxesData BuildSoilFluxesNaturalView(ELMxxType elm) {
 
   d.h2osoi_ice = elm->naturalCol.h2osoi_ice;
   d.h2osoi_liq = elm->naturalCol.h2osoi_liq;
-  d.tssbef = elm->naturalCol.tssbef;
+  // t_ssbef, NOT tssbef. Two arrays existed: t_ssbef is the one the model
+  // maintains -- CanopyTemperature and ComputePreSoilTemperature both write
+  // it, and ELMxxGetTSsbef reads it -- while tssbef was written only by
+  // ELMxxSetTssbef, which nothing in the coupled path calls. SoilFluxes read
+  // the unwritten one, so t_grnd0 came out 0 and tinc became t_grnd itself
+  // (267.55 instead of -6.45). The correction tinc*cgrndl then ADDED
+  // 1.35e-03 to a 5.9e-05 evaporation, which is the whole of G6.
+  d.tssbef = elm->naturalCol.t_ssbef;
   d.t_soisno = elm->naturalCol.t_soisno;
   d.fact = elm->naturalCol.fact;
 

@@ -259,7 +259,7 @@ void ELMxxSetFact(ELMxxType elm, const double *v, const int sz[2], ELMxxErrorCod
 { ELMXX::SetView2D(elm->naturalCol.fact, v, sz, s); }
 
 void ELMxxSetTssbef(ELMxxType elm, const double *v, const int sz[2], ELMxxErrorCode *s)
-{ ELMXX::SetView2D(elm->naturalCol.tssbef, v, sz, s); }
+{ ELMXX::SetView2D(elm->naturalCol.t_ssbef, v, sz, s); }
 
 void ELMxxSetTSoisnoP1(ELMxxType elm, const double *v, const int sz[2], ELMxxErrorCode *s)
 { ELMXX::SetView2D(elm->naturalCol.t_soisno_p1, v, sz, s); }
