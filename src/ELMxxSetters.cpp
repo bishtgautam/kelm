@@ -192,6 +192,9 @@ void ELMxxSetZiSoi(ELMxxType elm, const double *v, const int sz[2], ELMxxErrorCo
 void ELMxxSetH2osoiIceSoi(ELMxxType elm, const double *v, const int sz[2], ELMxxErrorCode *s)
 { ELMXX::SetView2D(elm->naturalCol.h2osoi_ice_soi, v, sz, s); }
 
+void ELMxxSetTSoisnoSoi(ELMxxType elm, const double *v, const int sz[2], ELMxxErrorCode *s)
+{ ELMXX::SetView2D(elm->naturalCol.t_soisno_soi, v, sz, s); }
+
 // =====================================================================
 //  Urban thermal
 // =====================================================================
@@ -513,6 +516,49 @@ void ELMxxSetQflxSnwcpLiq(ELMxxType elm, const double *v, int n, ELMxxErrorCode 
 
 void ELMxxSetQflxSnwcpIce(ELMxxType elm, const double *v, int n, ELMxxErrorCode *s)
 { ELMXX::SetView1D(elm->naturalPatch.qflx_snwcp_ice, v, n, s); }
+
+void ELMxxSetCoszen(ELMxxType elm, const double *v, int n, ELMxxErrorCode *s)
+{ ELMXX::SetView1D(elm->naturalCol.coszen, v, n, s); }
+
+void ELMxxSetColLatRad(ELMxxType elm, const double *v, int n, ELMxxErrorCode *s)
+{ ELMXX::SetView1D(elm->naturalCol.lat_rad, v, n, s); }
+
+void ELMxxSetColLonRad(ELMxxType elm, const double *v, int n, ELMxxErrorCode *s)
+{ ELMXX::SetView1D(elm->naturalCol.lon_rad, v, n, s); }
+
+void ELMxxSetSoilColor(ELMxxType elm, const int *v, int n, ELMxxErrorCode *s)
+{ ELMXX::SetView1D(elm->naturalCol.soil_color, v, n, s); }
+
+void ELMxxSetRhol(ELMxxType elm, const double *v, const int sz[2], ELMxxErrorCode *s)
+{ ELMXX::SetView2D(elm->naturalPatch.rhol, v, sz, s); }
+void ELMxxSetRhos(ELMxxType elm, const double *v, const int sz[2], ELMxxErrorCode *s)
+{ ELMXX::SetView2D(elm->naturalPatch.rhos, v, sz, s); }
+void ELMxxSetTaul(ELMxxType elm, const double *v, const int sz[2], ELMxxErrorCode *s)
+{ ELMXX::SetView2D(elm->naturalPatch.taul, v, sz, s); }
+void ELMxxSetTaus(ELMxxType elm, const double *v, const int sz[2], ELMxxErrorCode *s)
+{ ELMXX::SetView2D(elm->naturalPatch.taus, v, sz, s); }
+void ELMxxSetMonthlyLai(ELMxxType elm, const double *v, const int sz[2], ELMxxErrorCode *s)
+{ ELMXX::SetView2D(elm->naturalPatch.monthly_lai, v, sz, s); }
+
+void ELMxxSetMonthlySai(ELMxxType elm, const double *v, const int sz[2], ELMxxErrorCode *s)
+{ ELMXX::SetView2D(elm->naturalPatch.monthly_sai, v, sz, s); }
+
+void ELMxxSetMonthlyHtop(ELMxxType elm, const double *v, const int sz[2], ELMxxErrorCode *s)
+{ ELMXX::SetView2D(elm->naturalPatch.monthly_htop, v, sz, s); }
+
+void ELMxxSetMonthlyHbot(ELMxxType elm, const double *v, const int sz[2], ELMxxErrorCode *s)
+{ ELMXX::SetView2D(elm->naturalPatch.monthly_hbot, v, sz, s); }
+
+void ELMxxSetPhenActive(ELMxxType elm, const int *v, int n, ELMxxErrorCode *s)
+{ ELMXX::SetView1D(elm->naturalPatch.phen_active, v, n, s); }
+
+void ELMxxSetLatRad(ELMxxType elm, const double *v, int n, ELMxxErrorCode *s)
+{ ELMXX::SetView1D(elm->naturalPatch.lat_rad, v, n, s); }
+void ELMxxSetMaxDayl(ELMxxType elm, const double *v, int n, ELMxxErrorCode *s)
+{ ELMXX::SetView1D(elm->naturalPatch.max_dayl, v, n, s); }
+
+void ELMxxSetXl(ELMxxType elm, const double *v, int n, ELMxxErrorCode *s)
+{ ELMXX::SetView1D(elm->naturalPatch.xl, v, n, s); }
 
 void ELMxxSetRootfr(ELMxxType elm, const double *v, const int sz[2], ELMxxErrorCode *s)
 { ELMXX::SetView2D(elm->naturalPatch.rootfr, v, sz, s); }

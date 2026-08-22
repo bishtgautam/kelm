@@ -37,6 +37,8 @@ constexpr double RGAS    = AVOGAD * BOLTZ;    // Universal gas constant [J/(kmol
 constexpr double MWWV    = 18.016;            // Molecular weight of water vapor [kg/kmol]
 constexpr double RWV     = RGAS / MWWV;       // Gas constant for water vapor [J/(kg·K)]
 constexpr double ROVERG  = RWV / GRAV * 1000.0; // Roverge for Clausius-Clapeyron [K/m]
+constexpr double MWDAIR  = 28.966;            // Molecular weight of dry air [kg/kmol]
+constexpr double RAIR    = RGAS / MWDAIR;     // Gas constant for dry air [J/(kg·K)]
 
 constexpr double SECSPDAY = 86400.0;          // Seconds per day
 

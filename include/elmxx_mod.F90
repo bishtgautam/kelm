@@ -2486,6 +2486,264 @@ module elmxx_mod
       integer(c_int)        :: status
     end subroutine ELMxxGetBtran_C
 
+    subroutine ELMxxGetAlbgrd_C(elm, values, sz, status) &
+        bind(C, name="ELMxxGetAlbgrd")
+      import :: c_ptr, c_int
+      type(c_ptr), value :: elm
+      type(c_ptr), value :: values
+      integer(c_int)     :: sz(2)
+      integer(c_int)     :: status
+    end subroutine ELMxxGetAlbgrd_C
+
+    subroutine ELMxxGetAlbgri_C(elm, values, sz, status) &
+        bind(C, name="ELMxxGetAlbgri")
+      import :: c_ptr, c_int
+      type(c_ptr), value :: elm
+      type(c_ptr), value :: values
+      integer(c_int)     :: sz(2)
+      integer(c_int)     :: status
+    end subroutine ELMxxGetAlbgri_C
+
+    subroutine ELMxxGetAlbsod_C(elm, values, sz, status) &
+        bind(C, name="ELMxxGetAlbsod")
+      import :: c_ptr, c_int
+      type(c_ptr), value :: elm
+      type(c_ptr), value :: values
+      integer(c_int)     :: sz(2)
+      integer(c_int)     :: status
+    end subroutine ELMxxGetAlbsod_C
+
+    subroutine ELMxxGetAlbsoi_C(elm, values, sz, status) &
+        bind(C, name="ELMxxGetAlbsoi")
+      import :: c_ptr, c_int
+      type(c_ptr), value :: elm
+      type(c_ptr), value :: values
+      integer(c_int)     :: sz(2)
+      integer(c_int)     :: status
+    end subroutine ELMxxGetAlbsoi_C
+
+    subroutine ELMxxGetAlbd_C(elm, values, sz, status) &
+        bind(C, name="ELMxxGetAlbd")
+      import :: c_ptr, c_int
+      type(c_ptr), value :: elm
+      type(c_ptr), value :: values
+      integer(c_int)     :: sz(2)
+      integer(c_int)     :: status
+    end subroutine ELMxxGetAlbd_C
+
+    subroutine ELMxxGetAlbi_C(elm, values, sz, status) &
+        bind(C, name="ELMxxGetAlbi")
+      import :: c_ptr, c_int
+      type(c_ptr), value :: elm
+      type(c_ptr), value :: values
+      integer(c_int)     :: sz(2)
+      integer(c_int)     :: status
+    end subroutine ELMxxGetAlbi_C
+
+    subroutine ELMxxGetElai_C(elm, values, length, status) &
+        bind(C, name="ELMxxGetElai")
+      import :: c_ptr, c_int
+      type(c_ptr), value    :: elm
+      type(c_ptr), value    :: values
+      integer(c_int), value :: length
+      integer(c_int)        :: status
+    end subroutine ELMxxGetElai_C
+
+    subroutine ELMxxComputePhenologyNatural_C(elm, m1, m2, w1, w2, status) &
+        bind(C, name="ELMxxComputePhenologyNatural")
+      import :: c_ptr, c_int, c_double
+      type(c_ptr), value    :: elm
+      integer(c_int), value :: m1, m2
+      real(c_double), value :: w1, w2
+      integer(c_int)        :: status
+    end subroutine ELMxxComputePhenologyNatural_C
+
+    subroutine ELMxxSetPhenActive_C(elm, values, length, status) &
+        bind(C, name="ELMxxSetPhenActive")
+      import :: c_ptr, c_int
+      type(c_ptr), value    :: elm
+      type(c_ptr), value    :: values
+      integer(c_int), value :: length
+      integer(c_int)        :: status
+    end subroutine ELMxxSetPhenActive_C
+
+    subroutine ELMxxSetMonthlyLai_C(elm, values, sz, status) &
+        bind(C, name="ELMxxSetMonthlyLai")
+      import :: c_ptr, c_int
+      type(c_ptr), value :: elm
+      type(c_ptr), value :: values
+      integer(c_int)     :: sz(2)
+      integer(c_int)     :: status
+    end subroutine ELMxxSetMonthlyLai_C
+
+    subroutine ELMxxSetMonthlySai_C(elm, values, sz, status) &
+        bind(C, name="ELMxxSetMonthlySai")
+      import :: c_ptr, c_int
+      type(c_ptr), value :: elm
+      type(c_ptr), value :: values
+      integer(c_int)     :: sz(2)
+      integer(c_int)     :: status
+    end subroutine ELMxxSetMonthlySai_C
+
+    subroutine ELMxxSetMonthlyHtop_C(elm, values, sz, status) &
+        bind(C, name="ELMxxSetMonthlyHtop")
+      import :: c_ptr, c_int
+      type(c_ptr), value :: elm
+      type(c_ptr), value :: values
+      integer(c_int)     :: sz(2)
+      integer(c_int)     :: status
+    end subroutine ELMxxSetMonthlyHtop_C
+
+    subroutine ELMxxSetMonthlyHbot_C(elm, values, sz, status) &
+        bind(C, name="ELMxxSetMonthlyHbot")
+      import :: c_ptr, c_int
+      type(c_ptr), value :: elm
+      type(c_ptr), value :: values
+      integer(c_int)     :: sz(2)
+      integer(c_int)     :: status
+    end subroutine ELMxxSetMonthlyHbot_C
+
+    subroutine ELMxxComputePhotosynForcingNatural_C(elm, nstep, t10_period, &
+                                                   declin, co2_ppmv, status) &
+        bind(C, name="ELMxxComputePhotosynForcingNatural")
+      import :: c_ptr, c_int, c_double
+      type(c_ptr), value    :: elm
+      integer(c_int), value :: nstep, t10_period
+      real(c_double), value :: declin, co2_ppmv
+      integer(c_int)        :: status
+    end subroutine ELMxxComputePhotosynForcingNatural_C
+
+    subroutine ELMxxSetLatRad_C(elm, values, length, status) &
+        bind(C, name="ELMxxSetLatRad")
+      import :: c_ptr, c_int
+      type(c_ptr), value    :: elm
+      type(c_ptr), value    :: values
+      integer(c_int), value :: length
+      integer(c_int)        :: status
+    end subroutine ELMxxSetLatRad_C
+
+    subroutine ELMxxSetMaxDayl_C(elm, values, length, status) &
+        bind(C, name="ELMxxSetMaxDayl")
+      import :: c_ptr, c_int
+      type(c_ptr), value    :: elm
+      type(c_ptr), value    :: values
+      integer(c_int), value :: length
+      integer(c_int)        :: status
+    end subroutine ELMxxSetMaxDayl_C
+
+    subroutine ELMxxComputeSurfaceAlbedoNatural_C(elm, status) &
+        bind(C, name="ELMxxComputeSurfaceAlbedoNatural")
+      import :: c_ptr, c_int
+      type(c_ptr), value :: elm
+      integer(c_int)     :: status
+    end subroutine ELMxxComputeSurfaceAlbedoNatural_C
+
+    subroutine ELMxxSetCoszen_C(elm, values, length, status) &
+        bind(C, name="ELMxxSetCoszen")
+      import :: c_ptr, c_int
+      type(c_ptr), value    :: elm
+      type(c_ptr), value    :: values
+      integer(c_int), value :: length
+      integer(c_int)        :: status
+    end subroutine ELMxxSetCoszen_C
+
+    subroutine ELMxxSetColLatRad_C(elm, values, length, status) &
+        bind(C, name="ELMxxSetColLatRad")
+      import :: c_ptr, c_int
+      type(c_ptr), value    :: elm
+      type(c_ptr), value    :: values
+      integer(c_int), value :: length
+      integer(c_int)        :: status
+    end subroutine ELMxxSetColLatRad_C
+
+    subroutine ELMxxSetColLonRad_C(elm, values, length, status) &
+        bind(C, name="ELMxxSetColLonRad")
+      import :: c_ptr, c_int
+      type(c_ptr), value    :: elm
+      type(c_ptr), value    :: values
+      integer(c_int), value :: length
+      integer(c_int)        :: status
+    end subroutine ELMxxSetColLonRad_C
+
+    subroutine ELMxxComputeForcingDerivedNatural_C(elm, jday, declin, &
+                                                  compute_rho, status) &
+        bind(C, name="ELMxxComputeForcingDerivedNatural")
+      import :: c_ptr, c_int, c_double
+      type(c_ptr), value    :: elm
+      real(c_double), value :: jday, declin
+      integer(c_int), value :: compute_rho
+      integer(c_int)        :: status
+    end subroutine ELMxxComputeForcingDerivedNatural_C
+
+    subroutine ELMxxSetSoilColor_C(elm, values, length, status) &
+        bind(C, name="ELMxxSetSoilColor")
+      import :: c_ptr, c_int
+      type(c_ptr), value    :: elm
+      type(c_ptr), value    :: values
+      integer(c_int), value :: length
+      integer(c_int)        :: status
+    end subroutine ELMxxSetSoilColor_C
+
+    subroutine ELMxxSetXl_C(elm, values, length, status) &
+        bind(C, name="ELMxxSetXl")
+      import :: c_ptr, c_int
+      type(c_ptr), value    :: elm
+      type(c_ptr), value    :: values
+      integer(c_int), value :: length
+      integer(c_int)        :: status
+    end subroutine ELMxxSetXl_C
+
+    subroutine ELMxxSetRhol_C(elm, values, sz, status) &
+        bind(C, name="ELMxxSetRhol")
+      import :: c_ptr, c_int
+      type(c_ptr), value    :: elm
+      type(c_ptr), value    :: values
+      integer(c_int)        :: sz(2)
+      integer(c_int)        :: status
+    end subroutine ELMxxSetRhol_C
+
+    subroutine ELMxxSetRhos_C(elm, values, sz, status) &
+        bind(C, name="ELMxxSetRhos")
+      import :: c_ptr, c_int
+      type(c_ptr), value    :: elm
+      type(c_ptr), value    :: values
+      integer(c_int)        :: sz(2)
+      integer(c_int)        :: status
+    end subroutine ELMxxSetRhos_C
+
+    subroutine ELMxxSetTaul_C(elm, values, sz, status) &
+        bind(C, name="ELMxxSetTaul")
+      import :: c_ptr, c_int
+      type(c_ptr), value    :: elm
+      type(c_ptr), value    :: values
+      integer(c_int)        :: sz(2)
+      integer(c_int)        :: status
+    end subroutine ELMxxSetTaul_C
+
+    subroutine ELMxxSetTaus_C(elm, values, sz, status) &
+        bind(C, name="ELMxxSetTaus")
+      import :: c_ptr, c_int
+      type(c_ptr), value    :: elm
+      type(c_ptr), value    :: values
+      integer(c_int)        :: sz(2)
+      integer(c_int)        :: status
+    end subroutine ELMxxSetTaus_C
+
+    subroutine ELMxxComputeGroundHeatFluxNatural_C(elm, status) &
+        bind(C, name="ELMxxComputeGroundHeatFluxNatural")
+      import :: c_ptr, c_int
+      type(c_ptr), value :: elm
+      integer(c_int)     :: status
+    end subroutine ELMxxComputeGroundHeatFluxNatural_C
+
+    subroutine ELMxxSetGroundHeatFluxSb_C(elm, value, status) &
+        bind(C, name="ELMxxSetGroundHeatFluxSb")
+      import :: c_ptr, c_int, c_double
+      type(c_ptr), value    :: elm
+      real(c_double), value :: value
+      integer(c_int)        :: status
+    end subroutine ELMxxSetGroundHeatFluxSb_C
+
     subroutine ELMxxComputeRootStressNatural_C(elm, status) &
         bind(C, name="ELMxxComputeRootStressNatural")
       import :: c_ptr, c_int
@@ -9982,6 +10240,235 @@ contains
     integer(c_int), intent(out) :: status
     call ELMxxGetBtran_C(elm%ptr, c_loc(values), length, status)
   end subroutine ELMxxGetBtran
+
+  subroutine ELMxxGetAlbgrd(elm, values, sz, status)
+    type(ELMxxType), intent(in) :: elm
+    real(c_double), target, intent(inout) :: values(*)
+    integer(c_int), intent(in) :: sz(2)
+    integer(c_int), intent(out) :: status
+    call ELMxxGetAlbgrd_C(elm%ptr, c_loc(values), sz, status)
+  end subroutine ELMxxGetAlbgrd
+
+  subroutine ELMxxGetAlbgri(elm, values, sz, status)
+    type(ELMxxType), intent(in) :: elm
+    real(c_double), target, intent(inout) :: values(*)
+    integer(c_int), intent(in) :: sz(2)
+    integer(c_int), intent(out) :: status
+    call ELMxxGetAlbgri_C(elm%ptr, c_loc(values), sz, status)
+  end subroutine ELMxxGetAlbgri
+
+  subroutine ELMxxGetAlbsod(elm, values, sz, status)
+    type(ELMxxType), intent(in) :: elm
+    real(c_double), target, intent(inout) :: values(*)
+    integer(c_int), intent(in) :: sz(2)
+    integer(c_int), intent(out) :: status
+    call ELMxxGetAlbsod_C(elm%ptr, c_loc(values), sz, status)
+  end subroutine ELMxxGetAlbsod
+
+  subroutine ELMxxGetAlbsoi(elm, values, sz, status)
+    type(ELMxxType), intent(in) :: elm
+    real(c_double), target, intent(inout) :: values(*)
+    integer(c_int), intent(in) :: sz(2)
+    integer(c_int), intent(out) :: status
+    call ELMxxGetAlbsoi_C(elm%ptr, c_loc(values), sz, status)
+  end subroutine ELMxxGetAlbsoi
+
+  subroutine ELMxxGetAlbd(elm, values, sz, status)
+    type(ELMxxType), intent(in) :: elm
+    real(c_double), target, intent(inout) :: values(*)
+    integer(c_int), intent(in) :: sz(2)
+    integer(c_int), intent(out) :: status
+    call ELMxxGetAlbd_C(elm%ptr, c_loc(values), sz, status)
+  end subroutine ELMxxGetAlbd
+
+  subroutine ELMxxGetAlbi(elm, values, sz, status)
+    type(ELMxxType), intent(in) :: elm
+    real(c_double), target, intent(inout) :: values(*)
+    integer(c_int), intent(in) :: sz(2)
+    integer(c_int), intent(out) :: status
+    call ELMxxGetAlbi_C(elm%ptr, c_loc(values), sz, status)
+  end subroutine ELMxxGetAlbi
+
+  subroutine ELMxxGetElai(elm, values, length, status)
+    type(ELMxxType), intent(in) :: elm
+    real(c_double), target, intent(inout) :: values(*)
+    integer(c_int), intent(in) :: length
+    integer(c_int), intent(out) :: status
+    call ELMxxGetElai_C(elm%ptr, c_loc(values), length, status)
+  end subroutine ELMxxGetElai
+
+  subroutine ELMxxComputePhenologyNatural(elm, m1, m2, w1, w2, status)
+    type(ELMxxType), intent(in) :: elm
+    integer(c_int), intent(in)  :: m1, m2
+    real(c_double), intent(in)  :: w1, w2
+    integer(c_int), intent(out) :: status
+    call ELMxxComputePhenologyNatural_C(elm%ptr, m1, m2, w1, w2, status)
+  end subroutine ELMxxComputePhenologyNatural
+
+  subroutine ELMxxSetPhenActive(elm, values, length, status)
+    type(ELMxxType), intent(in) :: elm
+    integer(c_int), target, intent(in) :: values(*)
+    integer(c_int), intent(in) :: length
+    integer(c_int), intent(out) :: status
+    call ELMxxSetPhenActive_C(elm%ptr, c_loc(values), length, status)
+  end subroutine ELMxxSetPhenActive
+
+  subroutine ELMxxSetMonthlyLai(elm, values, sz, status)
+    type(ELMxxType), intent(in) :: elm
+    real(c_double), target, intent(in) :: values(*)
+    integer(c_int), intent(in) :: sz(2)
+    integer(c_int), intent(out) :: status
+    call ELMxxSetMonthlyLai_C(elm%ptr, c_loc(values), sz, status)
+  end subroutine ELMxxSetMonthlyLai
+
+  subroutine ELMxxSetMonthlySai(elm, values, sz, status)
+    type(ELMxxType), intent(in) :: elm
+    real(c_double), target, intent(in) :: values(*)
+    integer(c_int), intent(in) :: sz(2)
+    integer(c_int), intent(out) :: status
+    call ELMxxSetMonthlySai_C(elm%ptr, c_loc(values), sz, status)
+  end subroutine ELMxxSetMonthlySai
+
+  subroutine ELMxxSetMonthlyHtop(elm, values, sz, status)
+    type(ELMxxType), intent(in) :: elm
+    real(c_double), target, intent(in) :: values(*)
+    integer(c_int), intent(in) :: sz(2)
+    integer(c_int), intent(out) :: status
+    call ELMxxSetMonthlyHtop_C(elm%ptr, c_loc(values), sz, status)
+  end subroutine ELMxxSetMonthlyHtop
+
+  subroutine ELMxxSetMonthlyHbot(elm, values, sz, status)
+    type(ELMxxType), intent(in) :: elm
+    real(c_double), target, intent(in) :: values(*)
+    integer(c_int), intent(in) :: sz(2)
+    integer(c_int), intent(out) :: status
+    call ELMxxSetMonthlyHbot_C(elm%ptr, c_loc(values), sz, status)
+  end subroutine ELMxxSetMonthlyHbot
+
+  subroutine ELMxxComputePhotosynForcingNatural(elm, nstep, t10_period, &
+                                               declin, co2_ppmv, status)
+    type(ELMxxType), intent(in) :: elm
+    integer(c_int), intent(in)  :: nstep, t10_period
+    real(c_double), intent(in)  :: declin, co2_ppmv
+    integer(c_int), intent(out) :: status
+    call ELMxxComputePhotosynForcingNatural_C(elm%ptr, nstep, t10_period, &
+                                              declin, co2_ppmv, status)
+  end subroutine ELMxxComputePhotosynForcingNatural
+
+  subroutine ELMxxSetLatRad(elm, values, length, status)
+    type(ELMxxType), intent(in) :: elm
+    real(c_double), target, intent(in) :: values(*)
+    integer(c_int), intent(in) :: length
+    integer(c_int), intent(out) :: status
+    call ELMxxSetLatRad_C(elm%ptr, c_loc(values), length, status)
+  end subroutine ELMxxSetLatRad
+
+  subroutine ELMxxSetMaxDayl(elm, values, length, status)
+    type(ELMxxType), intent(in) :: elm
+    real(c_double), target, intent(in) :: values(*)
+    integer(c_int), intent(in) :: length
+    integer(c_int), intent(out) :: status
+    call ELMxxSetMaxDayl_C(elm%ptr, c_loc(values), length, status)
+  end subroutine ELMxxSetMaxDayl
+
+  subroutine ELMxxComputeSurfaceAlbedoNatural(elm, status)
+    type(ELMxxType), intent(in) :: elm
+    integer(c_int), intent(out) :: status
+    call ELMxxComputeSurfaceAlbedoNatural_C(elm%ptr, status)
+  end subroutine ELMxxComputeSurfaceAlbedoNatural
+
+  subroutine ELMxxSetCoszen(elm, values, length, status)
+    type(ELMxxType), intent(in) :: elm
+    real(c_double), target, intent(in) :: values(*)
+    integer(c_int), intent(in) :: length
+    integer(c_int), intent(out) :: status
+    call ELMxxSetCoszen_C(elm%ptr, c_loc(values), length, status)
+  end subroutine ELMxxSetCoszen
+
+  subroutine ELMxxSetColLatRad(elm, values, length, status)
+    type(ELMxxType), intent(in) :: elm
+    real(c_double), target, intent(in) :: values(*)
+    integer(c_int), intent(in) :: length
+    integer(c_int), intent(out) :: status
+    call ELMxxSetColLatRad_C(elm%ptr, c_loc(values), length, status)
+  end subroutine ELMxxSetColLatRad
+
+  subroutine ELMxxSetColLonRad(elm, values, length, status)
+    type(ELMxxType), intent(in) :: elm
+    real(c_double), target, intent(in) :: values(*)
+    integer(c_int), intent(in) :: length
+    integer(c_int), intent(out) :: status
+    call ELMxxSetColLonRad_C(elm%ptr, c_loc(values), length, status)
+  end subroutine ELMxxSetColLonRad
+
+  subroutine ELMxxComputeForcingDerivedNatural(elm, jday, declin, compute_rho, status)
+    type(ELMxxType), intent(in) :: elm
+    real(c_double), intent(in) :: jday, declin
+    integer(c_int), intent(in) :: compute_rho
+    integer(c_int), intent(out) :: status
+    call ELMxxComputeForcingDerivedNatural_C(elm%ptr, jday, declin, compute_rho, status)
+  end subroutine ELMxxComputeForcingDerivedNatural
+
+  subroutine ELMxxSetSoilColor(elm, values, length, status)
+    type(ELMxxType), intent(in) :: elm
+    integer(c_int), target, intent(in) :: values(*)
+    integer(c_int), intent(in) :: length
+    integer(c_int), intent(out) :: status
+    call ELMxxSetSoilColor_C(elm%ptr, c_loc(values), length, status)
+  end subroutine ELMxxSetSoilColor
+
+  subroutine ELMxxSetXl(elm, values, length, status)
+    type(ELMxxType), intent(in) :: elm
+    real(c_double), target, intent(in) :: values(*)
+    integer(c_int), intent(in) :: length
+    integer(c_int), intent(out) :: status
+    call ELMxxSetXl_C(elm%ptr, c_loc(values), length, status)
+  end subroutine ELMxxSetXl
+
+  subroutine ELMxxSetRhol(elm, values, sz, status)
+    type(ELMxxType), intent(in) :: elm
+    real(c_double), target, intent(in) :: values(*)
+    integer(c_int), intent(in) :: sz(2)
+    integer(c_int), intent(out) :: status
+    call ELMxxSetRhol_C(elm%ptr, c_loc(values), sz, status)
+  end subroutine ELMxxSetRhol
+
+  subroutine ELMxxSetRhos(elm, values, sz, status)
+    type(ELMxxType), intent(in) :: elm
+    real(c_double), target, intent(in) :: values(*)
+    integer(c_int), intent(in) :: sz(2)
+    integer(c_int), intent(out) :: status
+    call ELMxxSetRhos_C(elm%ptr, c_loc(values), sz, status)
+  end subroutine ELMxxSetRhos
+
+  subroutine ELMxxSetTaul(elm, values, sz, status)
+    type(ELMxxType), intent(in) :: elm
+    real(c_double), target, intent(in) :: values(*)
+    integer(c_int), intent(in) :: sz(2)
+    integer(c_int), intent(out) :: status
+    call ELMxxSetTaul_C(elm%ptr, c_loc(values), sz, status)
+  end subroutine ELMxxSetTaul
+
+  subroutine ELMxxSetTaus(elm, values, sz, status)
+    type(ELMxxType), intent(in) :: elm
+    real(c_double), target, intent(in) :: values(*)
+    integer(c_int), intent(in) :: sz(2)
+    integer(c_int), intent(out) :: status
+    call ELMxxSetTaus_C(elm%ptr, c_loc(values), sz, status)
+  end subroutine ELMxxSetTaus
+
+  subroutine ELMxxComputeGroundHeatFluxNatural(elm, status)
+    type(ELMxxType), intent(in) :: elm
+    integer(c_int), intent(out) :: status
+    call ELMxxComputeGroundHeatFluxNatural_C(elm%ptr, status)
+  end subroutine ELMxxComputeGroundHeatFluxNatural
+
+  subroutine ELMxxSetGroundHeatFluxSb(elm, value, status)
+    type(ELMxxType), intent(in) :: elm
+    real(c_double), intent(in) :: value
+    integer(c_int), intent(out) :: status
+    call ELMxxSetGroundHeatFluxSb_C(elm%ptr, value, status)
+  end subroutine ELMxxSetGroundHeatFluxSb
 
   subroutine ELMxxComputeRootStressNatural(elm, status)
     type(ELMxxType), intent(in) :: elm

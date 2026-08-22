@@ -41,6 +41,10 @@ struct NaturalColumnData {
   DECLARE_DEVICE_VIEW(1DI4, snl)            // col_pp%snl — negative snow layer count
   DECLARE_DEVICE_VIEW(1DReal, snow_depth)   // col_ws%snow_depth — [m]
   DECLARE_DEVICE_VIEW(1DReal, frac_sno)     // col_ws%frac_sno — [0–1]
+  DECLARE_DEVICE_VIEW(1DReal, coszen)       // cos solar zenith angle
+  DECLARE_DEVICE_VIEW(1DReal, lat_rad)      // column latitude [radians], static
+  DECLARE_DEVICE_VIEW(1DReal, lon_rad)      // column longitude [radians], static
+  DECLARE_DEVICE_VIEW(1DI4,   soil_color)   // ELM soil colour class, 1..20
 
   // Ground albedo (2 bands: VIS, NIR)  [surfalb_type]
   DECLARE_DEVICE_VIEW(2DReal, albgrd)       // surfalb_vars%albgrd_col — direct (C, 2)
@@ -335,6 +339,10 @@ struct NaturalColumnData {
     ALLOCATE_DEVICE_VIEW_INT(snl, Array1DI4, numColumns)
     ALLOCATE_DEVICE_VIEW(snow_depth, Array1DReal, numColumns)
     ALLOCATE_DEVICE_VIEW(frac_sno,   Array1DReal, numColumns)
+    ALLOCATE_DEVICE_VIEW(coszen,     Array1DReal, numColumns)
+    ALLOCATE_DEVICE_VIEW(lat_rad,    Array1DReal, numColumns)
+    ALLOCATE_DEVICE_VIEW(lon_rad,    Array1DReal, numColumns)
+    ALLOCATE_DEVICE_VIEW_INT(soil_color, Array1DI4, numColumns)
 
     // Ground albedo
     ALLOCATE_DEVICE_VIEW(albgrd, Array2DReal, numColumns, nBands)

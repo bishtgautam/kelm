@@ -43,6 +43,7 @@ set(VAL_TESTS
     test_urbanrad_val
     test_urbanflux_val
     test_soiltemp_val
+    test_soiltemp_collapse_val
     test_soiltemp_urban_val
     test_soilflx_val
     test_rootstress_val

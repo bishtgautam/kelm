@@ -1080,6 +1080,9 @@ ELMXX_EXTERN void ELMxxSetH2osoiIce(ELMxxType elm, const double *values,
 /// Read back soil-layer liquid/ice on the naturalCol path (C, NLEVGRND).
 ELMXX_EXTERN void ELMxxGetH2osoiLiqSoi(ELMxxType elm, double *values, const int size[2], ELMxxErrorCode *status);
 ELMXX_EXTERN void ELMxxGetH2osoiIceSoi(ELMxxType elm, double *values, const int size[2], ELMxxErrorCode *status);
+/// Soil-layer temperature in the canonical _soi layout. Since the H9 expand,
+/// _soi is what SoilTemperature reads: seeding _p1 alone no longer works.
+ELMXX_EXTERN void ELMxxSetTSoisnoSoi(ELMxxType elm, const double *values, const int size[2], ELMxxErrorCode *status);
 
 ELMXX_EXTERN void ELMxxSetH2osoiIceSoi(ELMxxType elm, const double *values,
                                        const int size[2], ELMxxErrorCode *status);
@@ -2019,6 +2022,62 @@ ELMXX_EXTERN void ELMxxSetSmpso(ELMxxType elm, const double *values, int length,
 ELMXX_EXTERN void ELMxxSetRootStressTcStress(ELMxxType elm, double value, ELMxxErrorCode *status);
 /// Get per-patch rootr (P, NLEVGRND).
 ELMXX_EXTERN void ELMxxGetRootrPatch(ELMxxType elm, double *values, const int size[2], ELMxxErrorCode *status);
+
+ELMXX_EXTERN void ELMxxGetElai(ELMxxType elm, double *values, int length, ELMxxErrorCode *status);
+ELMXX_EXTERN void ELMxxGetEsai(ELMxxType elm, double *values, int length, ELMxxErrorCode *status);
+
+/// Satellite phenology: interpolate monthly LAI/SAI/height on the device.
+ELMXX_EXTERN void ELMxxComputePhenologyNatural(ELMxxType elm, int first_month, int second_month,
+                                               double wt_first, double wt_second,
+                                               ELMxxErrorCode *status);
+/// Monthly boundary fields (P, 12), pushed once from the surface dataset.
+ELMXX_EXTERN void ELMxxSetMonthlyLai(ELMxxType elm, const double *values, const int size[2], ELMxxErrorCode *status);
+ELMXX_EXTERN void ELMxxSetMonthlySai(ELMxxType elm, const double *values, const int size[2], ELMxxErrorCode *status);
+ELMXX_EXTERN void ELMxxSetMonthlyHtop(ELMxxType elm, const double *values, const int size[2], ELMxxErrorCode *status);
+ELMXX_EXTERN void ELMxxSetMonthlyHbot(ELMxxType elm, const double *values, const int size[2], ELMxxErrorCode *status);
+ELMXX_EXTERN void ELMxxSetPhenActive(ELMxxType elm, const int *values, int length, ELMxxErrorCode *status);
+
+/// Photosynthesis forcing: t10 running mean, daylength factor, oair/cair.
+ELMXX_EXTERN void ELMxxComputePhotosynForcingNatural(ELMxxType elm, int nstep, int t10_period,
+                                                     double declin, double co2_ppmv,
+                                                     ELMxxErrorCode *status);
+/// Gridcell latitude [rad] and maximum daylength [s], per patch. Static.
+ELMXX_EXTERN void ELMxxSetLatRad(ELMxxType elm, const double *values, int length, ELMxxErrorCode *status);
+ELMXX_EXTERN void ELMxxSetMaxDayl(ELMxxType elm, const double *values, int length, ELMxxErrorCode *status);
+
+/// Albedo getters, for comparing either albedo path against ELM's records.
+ELMXX_EXTERN void ELMxxGetAlbgrd(ELMxxType elm, double *values, const int size[2], ELMxxErrorCode *status);
+ELMXX_EXTERN void ELMxxGetAlbgri(ELMxxType elm, double *values, const int size[2], ELMxxErrorCode *status);
+ELMXX_EXTERN void ELMxxGetAlbsod(ELMxxType elm, double *values, const int size[2], ELMxxErrorCode *status);
+ELMXX_EXTERN void ELMxxGetAlbsoi(ELMxxType elm, double *values, const int size[2], ELMxxErrorCode *status);
+ELMXX_EXTERN void ELMxxGetAlbd(ELMxxType elm, double *values, const int size[2], ELMxxErrorCode *status);
+ELMXX_EXTERN void ELMxxGetAlbi(ELMxxType elm, double *values, const int size[2], ELMxxErrorCode *status);
+
+/// SurfaceAlbedo: SoilAlbedo plus the Sellers two-stream canopy solution.
+ELMXX_EXTERN void ELMxxComputeSurfaceAlbedoNatural(ELMxxType elm, ELMxxErrorCode *status);
+/// Cos solar zenith angle, per column.
+ELMXX_EXTERN void ELMxxSetCoszen(ELMxxType elm, const double *values, int length, ELMxxErrorCode *status);
+ELMXX_EXTERN void ELMxxSetColLatRad(ELMxxType elm, const double *values, int length, ELMxxErrorCode *status);
+ELMXX_EXTERN void ELMxxSetColLonRad(ELMxxType elm, const double *values, int length, ELMxxErrorCode *status);
+
+/// Derive air density and cosine solar zenith on the device. compute_rho of 0
+/// skips air density, for the init-albedo call that runs before forcing.
+ELMXX_EXTERN void ELMxxComputeForcingDerivedNatural(ELMxxType elm, double jday, double declin,
+                                                    int compute_rho, ELMxxErrorCode *status);
+/// ELM soil colour class (1..20), per column.
+ELMXX_EXTERN void ELMxxSetSoilColor(ELMxxType elm, const int *values, int length, ELMxxErrorCode *status);
+/// Leaf/stem optics per patch (P, NUMRAD), resolved from the PFT.
+ELMXX_EXTERN void ELMxxSetRhol(ELMxxType elm, const double *values, const int size[2], ELMxxErrorCode *status);
+ELMXX_EXTERN void ELMxxSetRhos(ELMxxType elm, const double *values, const int size[2], ELMxxErrorCode *status);
+ELMXX_EXTERN void ELMxxSetTaul(ELMxxType elm, const double *values, const int size[2], ELMxxErrorCode *status);
+ELMXX_EXTERN void ELMxxSetTaus(ELMxxType elm, const double *values, const int size[2], ELMxxErrorCode *status);
+ELMXX_EXTERN void ELMxxSetXl(ELMxxType elm, const double *values, int length, ELMxxErrorCode *status);
+
+/// Ground surface energy balance: hs_soil/hs_top_snow/hs_h2osfc/dhsdT and the
+/// patch-to-column sabg_lyr reduction.
+ELMXX_EXTERN void ELMxxComputeGroundHeatFluxNatural(ELMxxType elm, ELMxxErrorCode *status);
+/// Stefan-Boltzmann constant [W/m2/K4].
+ELMXX_EXTERN void ELMxxSetGroundHeatFluxSb(ELMxxType elm, double value, ELMxxErrorCode *status);
 
 /// Root water stress: btran and rootr, replacing the Fortran elmxxRootMod path.
 ELMXX_EXTERN void ELMxxComputeRootStressNatural(ELMxxType elm, ELMxxErrorCode *status);

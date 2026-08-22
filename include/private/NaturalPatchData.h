@@ -60,6 +60,27 @@ struct NaturalPatchData {
   // thresholds, resolved per patch on the Fortran side so the device needs no
   // PFT-indexed table.
   DECLARE_DEVICE_VIEW(2DReal, rootfr)       // (P, NLEVGRND) root fraction
+  // Leaf/stem optics, per patch (resolved from the PFT).
+  DECLARE_DEVICE_VIEW(2DReal, rhol)         // (P, NUMRAD)
+  DECLARE_DEVICE_VIEW(2DReal, rhos)
+  DECLARE_DEVICE_VIEW(2DReal, taul)
+  DECLARE_DEVICE_VIEW(2DReal, taus)
+  DECLARE_DEVICE_VIEW(1DReal, xl)
+  // Photosynthesis forcing statics: gridcell latitude and maximum daylength,
+  // resolved per patch. Static after init.
+  DECLARE_DEVICE_VIEW(1DReal, lat_rad)
+  DECLARE_DEVICE_VIEW(1DReal, max_dayl)
+
+  // ── Satellite phenology, monthly boundary data ──────────────────────
+  // Pushed ONCE from the surface dataset, resolved per patch. The device
+  // interpolates in time, so only the calendar scalars cross per step.
+  // A patch that phenology skips (bare ground, zero weight, non-soil) is
+  // marked with phen_active = 0 rather than being special-cased on the host.
+  DECLARE_DEVICE_VIEW(2DReal, monthly_lai)        // (P, 12)
+  DECLARE_DEVICE_VIEW(2DReal, monthly_sai)
+  DECLARE_DEVICE_VIEW(2DReal, monthly_htop)
+  DECLARE_DEVICE_VIEW(2DReal, monthly_hbot)
+  DECLARE_DEVICE_VIEW(1DI4,   phen_active)
   DECLARE_DEVICE_VIEW(1DReal, smpsc)        // pftcon smpsc [mm], per patch
   DECLARE_DEVICE_VIEW(1DReal, smpso)        // pftcon smpso [mm], per patch
 
@@ -502,6 +523,18 @@ struct NaturalPatchData {
     ALLOCATE_DEVICE_VIEW(rootr_patch,       Array2DReal, numPatches, NLEVGRND)
     ALLOCATE_DEVICE_VIEW(rootfr,            Array2DReal, numPatches, NLEVGRND)
     ALLOCATE_DEVICE_VIEW(smpsc,             Array1DReal, numPatches)
+    ALLOCATE_DEVICE_VIEW(rhol,              Array2DReal, numPatches, NUMRAD)
+    ALLOCATE_DEVICE_VIEW(rhos,              Array2DReal, numPatches, NUMRAD)
+    ALLOCATE_DEVICE_VIEW(taul,              Array2DReal, numPatches, NUMRAD)
+    ALLOCATE_DEVICE_VIEW(taus,              Array2DReal, numPatches, NUMRAD)
+    ALLOCATE_DEVICE_VIEW(xl,                Array1DReal, numPatches)
+    ALLOCATE_DEVICE_VIEW(lat_rad,           Array1DReal, numPatches)
+    ALLOCATE_DEVICE_VIEW(max_dayl,          Array1DReal, numPatches)
+    ALLOCATE_DEVICE_VIEW(monthly_lai,       Array2DReal, numPatches, 12)
+    ALLOCATE_DEVICE_VIEW(monthly_sai,       Array2DReal, numPatches, 12)
+    ALLOCATE_DEVICE_VIEW(monthly_htop,      Array2DReal, numPatches, 12)
+    ALLOCATE_DEVICE_VIEW(monthly_hbot,      Array2DReal, numPatches, 12)
+    ALLOCATE_DEVICE_VIEW_INT(phen_active,   Array1DI4,   numPatches)
     ALLOCATE_DEVICE_VIEW(smpso,             Array1DReal, numPatches)
   }
 };

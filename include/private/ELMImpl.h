@@ -68,6 +68,8 @@ struct _p_ELMxx {
   PhotoUniform photoUniform{};
   /// pftcon tc_stress: critical soil temperature offset for water stress [C].
   double rootStressTcStress = 0.0;
+  /// Stefan-Boltzmann constant, pushed from shr_const_mod.
+  double groundHeatFluxSb = 0.0;
   // OFF by default. With it false CanopyFluxes reads rssun_iter as before, so
   // a run that has not been given photosynthesis parameters behaves exactly as
   // it did. Turning it on is a deliberate act, like elmxx_do_albedo.

@@ -15,6 +15,11 @@
 #include "private/SurfRunInfilImpl.h"
 #include "private/RootWaterUpdateImpl.h"
 #include "private/RootStressImpl.h"
+#include "private/GroundHeatFluxImpl.h"
+#include "private/SurfaceAlbedoImpl.h"
+#include "private/ForcingDerivedImpl.h"
+#include "private/PhotosynForcingImpl.h"
+#include "private/PhenologyImpl.h"
 #include "private/HydrologyDrainageImpl.h"
 #include "private/LakeFluxesImpl.h"
 #include "private/LakeTemperatureImpl.h"
@@ -2650,6 +2655,41 @@ static ELMXX::SoilTemperatureData BuildSoilTemperatureNaturalView(ELMxxType elm)
   return d;
 }
 
+static void ExpandSoilTemperatureNaturalState(ELMxxType elm) {
+  const int nc = elm->numNaturalColumns;
+
+  // Counterpart of the collapse below. SoilTemperature works in the _p1
+  // layout -- snow[0..NLEVSNO-1], a standing-surface-water node at NLEVSNO,
+  // then soil -- and _p1 was written only by the init push and by
+  // SoilTemperature itself. Nothing carried SoilWater's updates back into it,
+  // so its phase change ran on a soil column that drifted from the real one
+  // for the whole run (H9). 1x1_brazil never freezes, so it could not show
+  // this; a freezing case would.
+  Kokkos::parallel_for("ExpandSoilTemperatureNatural", nc,
+      KOKKOS_LAMBDA(const int c) {
+        constexpr int nlevsno = ELMXX::NLEVSNO;
+        constexpr int nlevgrnd = ELMXX::NLEVGRND;
+        for (int j = 0; j < nlevsno; ++j) {
+          elm->naturalCol.t_soisno_p1(c, j)   = elm->naturalCol.t_soisno_sno(c, j);
+          elm->naturalCol.h2osoi_liq_p1(c, j) = elm->naturalCol.h2osoi_liq_sno(c, j);
+          elm->naturalCol.h2osoi_ice_p1(c, j) = elm->naturalCol.h2osoi_ice_sno(c, j);
+        }
+        // The standing-surface-water node: liquid is h2osfc, no ice, and it
+        // sits at the surface-water temperature.
+        elm->naturalCol.t_soisno_p1(c, nlevsno)   = elm->naturalCol.t_h2osfc(c);
+        elm->naturalCol.h2osoi_liq_p1(c, nlevsno) = elm->naturalCol.h2osfc(c);
+        elm->naturalCol.h2osoi_ice_p1(c, nlevsno) = 0.0;
+
+        for (int j = 0; j < nlevgrnd; ++j) {
+          const int pj = nlevsno + 1 + j;
+          elm->naturalCol.t_soisno_p1(c, pj)   = elm->naturalCol.t_soisno_soi(c, j);
+          elm->naturalCol.h2osoi_liq_p1(c, pj) = elm->naturalCol.h2osoi_liq_soi(c, j);
+          elm->naturalCol.h2osoi_ice_p1(c, pj) = elm->naturalCol.h2osoi_ice_soi(c, j);
+        }
+      });
+  Kokkos::fence();
+}
+
 static void CollapseSoilTemperatureNaturalState(ELMxxType elm) {
   const int nc = elm->numNaturalColumns;
 
@@ -2682,15 +2722,26 @@ static void CollapseSoilTemperatureNaturalState(ELMxxType elm) {
           elm->naturalCol.h2osoi_liq_sno(c, j) = elm->naturalCol.h2osoi_liq_p1(c, j);
           elm->naturalCol.h2osoi_ice_sno(c, j) = elm->naturalCol.h2osoi_ice_p1(c, j);
         }
-        // NOTE: t_soisno_soi is written here, but the WATER is deliberately
-        // not. _p1 is pushed from the host each step and is the host's master
-        // copy; _soi is written by SoilWater later in the same step and read
-        // back by the host pull. Scattering water here overwrites SoilWater's
-        // result with host state one step stale -- it moved the month-long
-        // storage error from -4 kg/m2 to -313.
+        // Soil temperature AND water both come back. Water used to be
+        // deliberately excluded, because _p1 was then pushed from the host
+        // every step and was the host's master copy -- scattering water from
+        // it overwrote SoilWater's result with host state one step stale, and
+        // moved the month-long storage error from -4 kg/m2 to -313.
+        //
+        // ExpandSoilTemperatureNaturalState (H9) removed that host push: _p1
+        // is now rebuilt from _sno/_soi at the top of every step, so it is
+        // never stale and the old objection no longer applies. Leaving water
+        // out instead threw away SoilTemperature's phase change, which lands
+        // in _p1 and would be overwritten by the next step's expand.
+        //
+        // Safe with respect to SoilWater because SOILTEMP runs before
+        // SOILWATER in elmxx_kernels_run: SoilWater reads the phase-changed
+        // _soi and solves on top of it, which is ELM's own sequence.
         for (int j = 0; j < nlevgrnd; ++j) {
           const int new_idx = nlevsno + 1 + j;
-          elm->naturalCol.t_soisno_soi(c, j) = elm->naturalCol.t_soisno_p1(c, new_idx);
+          elm->naturalCol.t_soisno_soi(c, j)   = elm->naturalCol.t_soisno_p1(c, new_idx);
+          elm->naturalCol.h2osoi_liq_soi(c, j) = elm->naturalCol.h2osoi_liq_p1(c, new_idx);
+          elm->naturalCol.h2osoi_ice_soi(c, j) = elm->naturalCol.h2osoi_ice_p1(c, new_idx);
         }
       });
   Kokkos::fence();
@@ -3225,6 +3276,7 @@ void ELMxxComputeSoilTemperatureNatural(ELMxxType elm, ELMxxErrorCode *status) {
   try {
     elm->shared.EnsureKernelTemporaries(elm->numNaturalColumns, elm->numLandunits);
     const int nc = elm->numNaturalColumns;
+    ExpandSoilTemperatureNaturalState(elm);
     auto d = BuildSoilTemperatureNaturalView(elm);
     Kokkos::parallel_for("SoilTemperatureNatural", nc,
         KOKKOS_LAMBDA(const int c) {
@@ -3291,6 +3343,264 @@ void ELMxxGetRootrPatch(ELMxxType elm, double *values, const int size[2],
                         ELMxxErrorCode *status) {
   if (!ELMXX::ValidateInputsWithSize(elm, values, size, status)) return;
   ELMXX::GetView2D(elm->naturalPatch.rootr_patch, values, size, status);
+}
+
+void ELMxxGetElai(ELMxxType elm, double *values, int length, ELMxxErrorCode *status) {
+  if (!ELMXX::ValidateInputsWithData(elm, values, status)) return;
+  ELMXX::GetView1D(elm->naturalPatch.elai, values, length, status);
+}
+void ELMxxGetEsai(ELMxxType elm, double *values, int length, ELMxxErrorCode *status) {
+  if (!ELMXX::ValidateInputsWithData(elm, values, status)) return;
+  ELMXX::GetView1D(elm->naturalPatch.esai, values, length, status);
+}
+
+void ELMxxComputePhenologyNatural(ELMxxType elm, int first_month, int second_month,
+                                  double wt_first, double wt_second,
+                                  ELMxxErrorCode *status) {
+  if (elm == nullptr || status == nullptr) {
+    if (status) *status = ELMXX_ERR_INVALID_ARGUMENT;
+    return;
+  }
+  try {
+    ELMXX::PhenologyData d;
+    d.numPatches   = elm->numNaturalPatches;
+    d.first_month  = first_month;
+    d.second_month = second_month;
+    d.wt_first     = wt_first;
+    d.wt_second    = wt_second;
+    d.monthly_lai  = elm->naturalPatch.monthly_lai;
+    d.monthly_sai  = elm->naturalPatch.monthly_sai;
+    d.monthly_htop = elm->naturalPatch.monthly_htop;
+    d.monthly_hbot = elm->naturalPatch.monthly_hbot;
+    d.phen_active  = elm->naturalPatch.phen_active;
+    d.elai = elm->naturalPatch.elai;
+    d.esai = elm->naturalPatch.esai;
+    d.htop = elm->naturalPatch.htop;
+    d.frac_veg_nosno = elm->naturalPatch.frac_veg_nosno;
+    ELMXX::ComputePhenology(d);
+    *status = ELMXX_SUCCESS;
+  } catch (...) {
+    *status = ELMXX_ERR_INTERNAL;
+  }
+}
+
+void ELMxxComputePhotosynForcingNatural(ELMxxType elm, int nstep, int t10_period,
+                                        double declin, double co2_ppmv,
+                                        ELMxxErrorCode *status) {
+  if (elm == nullptr || status == nullptr) {
+    if (status) *status = ELMXX_ERR_INVALID_ARGUMENT;
+    return;
+  }
+  try {
+    ELMXX::PhotosynForcingData d;
+    d.numPatches = elm->numNaturalPatches;
+    d.nstep = nstep;
+    d.t10_period = t10_period;
+    d.declin = declin;
+    d.co2_ppmv = co2_ppmv;
+    d.patch_column = elm->naturalPatch.patch_column;
+    d.lat_rad   = elm->naturalPatch.lat_rad;
+    d.max_dayl  = elm->naturalPatch.max_dayl;
+    d.t_ref2m   = elm->naturalPatch.t_ref2m;
+    d.forc_pbot = elm->naturalCol.forc_pbot_col;
+    d.t10         = elm->naturalPatch.t10;
+    d.dayl_factor = elm->naturalPatch.dayl_factor;
+    d.oair        = elm->naturalPatch.oair;
+    d.cair        = elm->naturalPatch.cair;
+    ELMXX::ComputePhotosynForcing(d);
+    *status = ELMXX_SUCCESS;
+  } catch (...) {
+    *status = ELMXX_ERR_INTERNAL;
+  }
+}
+
+void ELMxxComputeForcingDerivedNatural(ELMxxType elm, double jday, double declin,
+                                       int compute_rho, ELMxxErrorCode *status) {
+  if (elm == nullptr || status == nullptr) {
+    if (status) *status = ELMXX_ERR_INVALID_ARGUMENT;
+    return;
+  }
+  try {
+    const int nc = elm->numNaturalColumns;
+    ELMXX::ForcingDerivedData d;
+    d.numColumns  = nc;
+    d.jday        = jday;
+    d.declin      = declin;
+    d.compute_rho = (compute_rho != 0);
+
+    d.forc_t    = elm->naturalCol.forc_t_col;
+    d.forc_pbot = elm->naturalCol.forc_pbot_col;
+    d.forc_q    = elm->naturalCol.forc_q_col;
+    d.lat_rad   = elm->naturalCol.lat_rad;
+    d.lon_rad   = elm->naturalCol.lon_rad;
+    d.forc_rho  = elm->naturalCol.forc_rho_col;
+    d.coszen    = elm->naturalCol.coszen;
+
+    Kokkos::parallel_for("ForcingDerivedNatural", nc,
+        KOKKOS_LAMBDA(const int c) {
+          ELMXX::ForcingDerived(c, d);
+        });
+    Kokkos::fence();
+    *status = ELMXX_SUCCESS;
+  } catch (...) { *status = ELMXX_ERR_INTERNAL; }
+}
+
+static ELMXX::SurfaceAlbedoData BuildSurfaceAlbedoNaturalView(ELMxxType elm) {
+  ELMXX::SurfaceAlbedoData d;
+  d.numCols    = elm->numNaturalColumns;
+  d.numPatches = elm->numNaturalPatches;
+
+  d.coszen     = elm->naturalCol.coszen;
+  d.soil_color = elm->naturalCol.soil_color;
+  d.h2osoi_vol = elm->naturalCol.h2osoi_vol;
+  d.frac_sno   = elm->naturalCol.frac_sno;
+
+  d.patch_column = elm->naturalPatch.patch_column;
+  d.elai  = elm->naturalPatch.elai;
+  d.esai  = elm->naturalPatch.esai;
+  d.t_veg = elm->naturalPatch.t_veg;
+  d.fwet  = elm->naturalPatch.fwet;
+  d.rhol  = elm->naturalPatch.rhol;
+  d.rhos  = elm->naturalPatch.rhos;
+  d.taul  = elm->naturalPatch.taul;
+  d.taus  = elm->naturalPatch.taus;
+  d.xl    = elm->naturalPatch.xl;
+
+  d.albsod = elm->naturalCol.albsod;
+  d.albsoi = elm->naturalCol.albsoi;
+  d.albgrd = elm->naturalCol.albgrd;
+  d.albgri = elm->naturalCol.albgri;
+
+  d.albd = elm->naturalPatch.albd;
+  d.albi = elm->naturalPatch.albi;
+  d.fabd = elm->naturalPatch.fabd;
+  d.fabi = elm->naturalPatch.fabi;
+  d.ftdd = elm->naturalPatch.ftdd;
+  d.ftid = elm->naturalPatch.ftid;
+  d.ftii = elm->naturalPatch.ftii;
+  d.nrad = elm->naturalPatch.nrad;
+  d.tlai_z = elm->naturalPatch.tlai_z;
+  d.fsun_z = elm->naturalPatch.fsun_z;
+  d.fabd_sun_z = elm->naturalPatch.fabd_sun_z;
+  d.fabi_sun_z = elm->naturalPatch.fabi_sun_z;
+  d.fabd_sha_z = elm->naturalPatch.fabd_sha_z;
+  d.fabi_sha_z = elm->naturalPatch.fabi_sha_z;
+  d.vcmaxcintsun = elm->naturalPatch.vcmaxcintsun;
+  d.vcmaxcintsha = elm->naturalPatch.vcmaxcintsha;
+  return d;
+}
+
+void ELMxxGetAlbgrd(ELMxxType elm, double *values, const int size[2],
+                 ELMxxErrorCode *status) {
+  if (!ELMXX::ValidateInputsWithSize(elm, values, size, status)) return;
+  ELMXX::GetView2D(elm->naturalCol.albgrd, values, size, status);
+}
+
+void ELMxxGetAlbgri(ELMxxType elm, double *values, const int size[2],
+                 ELMxxErrorCode *status) {
+  if (!ELMXX::ValidateInputsWithSize(elm, values, size, status)) return;
+  ELMXX::GetView2D(elm->naturalCol.albgri, values, size, status);
+}
+
+void ELMxxGetAlbsod(ELMxxType elm, double *values, const int size[2],
+                 ELMxxErrorCode *status) {
+  if (!ELMXX::ValidateInputsWithSize(elm, values, size, status)) return;
+  ELMXX::GetView2D(elm->naturalCol.albsod, values, size, status);
+}
+
+void ELMxxGetAlbsoi(ELMxxType elm, double *values, const int size[2],
+                 ELMxxErrorCode *status) {
+  if (!ELMXX::ValidateInputsWithSize(elm, values, size, status)) return;
+  ELMXX::GetView2D(elm->naturalCol.albsoi, values, size, status);
+}
+
+void ELMxxGetAlbd(ELMxxType elm, double *values, const int size[2],
+                 ELMxxErrorCode *status) {
+  if (!ELMXX::ValidateInputsWithSize(elm, values, size, status)) return;
+  ELMXX::GetView2D(elm->naturalPatch.albd, values, size, status);
+}
+
+void ELMxxGetAlbi(ELMxxType elm, double *values, const int size[2],
+                 ELMxxErrorCode *status) {
+  if (!ELMXX::ValidateInputsWithSize(elm, values, size, status)) return;
+  ELMXX::GetView2D(elm->naturalPatch.albi, values, size, status);
+}
+
+void ELMxxComputeSurfaceAlbedoNatural(ELMxxType elm, ELMxxErrorCode *status) {
+  if (elm == nullptr || status == nullptr) {
+    if (status) *status = ELMXX_ERR_INVALID_ARGUMENT;
+    return;
+  }
+  try {
+    auto d = BuildSurfaceAlbedoNaturalView(elm);
+    ELMXX::ComputeSurfaceAlbedo(d);
+    *status = ELMXX_SUCCESS;
+  } catch (...) {
+    *status = ELMXX_ERR_INTERNAL;
+  }
+}
+
+static ELMXX::GroundHeatFluxData BuildGroundHeatFluxNaturalView(ELMxxType elm) {
+  ELMXX::GroundHeatFluxData d;
+  d.numCols = elm->numNaturalColumns;
+  d.sb      = elm->groundHeatFluxSb;
+
+  d.npfts      = elm->naturalCol.col_npfts;
+  d.pfti       = elm->naturalCol.col_pfti;
+  d.snl        = elm->naturalCol.snl;
+  d.emg        = elm->naturalCol.emg;
+  d.htvp       = elm->naturalCol.htvp;
+  d.t_grnd     = elm->naturalCol.t_grnd;
+  d.t_h2osfc   = elm->naturalCol.t_h2osfc;
+  d.forc_lwrad = elm->naturalCol.forc_lwrad_col;
+  d.t_soisno   = elm->naturalCol.t_soisno;
+
+  d.wtcol          = elm->naturalPatch.wtcol;
+  d.frac_veg_nosno = elm->naturalPatch.frac_veg_nosno;
+  d.patch_active   = elm->naturalPatch.patch_active;
+  d.sabg_soil      = elm->naturalPatch.sabg_soil;
+  d.dlrad          = elm->naturalPatch.dlrad;
+  d.cgrnd          = elm->naturalPatch.cgrnd;
+  d.eflx_sh_soil   = elm->naturalPatch.eflx_sh_soil;
+  d.eflx_sh_snow   = elm->naturalPatch.eflx_sh_snow;
+  d.eflx_sh_h2osfc = elm->naturalPatch.eflx_sh_h2osfc;
+  d.qflx_ev_soil   = elm->naturalPatch.qflx_ev_soil;
+  d.qflx_ev_snow   = elm->naturalPatch.qflx_ev_snow;
+  d.qflx_ev_h2osfc = elm->naturalPatch.qflx_ev_h2osfc;
+  d.sabg_lyr       = elm->naturalPatch.sabg_lyr;
+
+  d.hs_soil      = elm->naturalCol.hs_soil;
+  d.hs_top_snow  = elm->naturalCol.hs_top_snow;
+  d.hs_h2osfc    = elm->naturalCol.hs_h2osfc;
+  d.dhsdT        = elm->naturalCol.dhsdT;
+  d.sabg_lyr_col = elm->naturalCol.sabg_lyr_col;
+
+  d.t_ssbef           = elm->naturalCol.t_ssbef;
+  d.qflx_top_soil     = elm->naturalCol.qflx_top_soil;
+  d.qflx_rain_grnd    = elm->naturalCol.qflx_rain_grnd;
+  d.qflx_tran_veg     = elm->naturalPatch.qflx_tran_veg;
+  d.qflx_tran_veg_col = elm->naturalCol.qflx_tran_veg_col;
+  return d;
+}
+
+void ELMxxComputeGroundHeatFluxNatural(ELMxxType elm, ELMxxErrorCode *status) {
+  if (elm == nullptr || status == nullptr) {
+    if (status) *status = ELMXX_ERR_INVALID_ARGUMENT;
+    return;
+  }
+  try {
+    auto d = BuildGroundHeatFluxNaturalView(elm);
+    ELMXX::ComputeGroundHeatFlux(d);
+    ELMXX::ComputePreSoilTemperature(d);
+    *status = ELMXX_SUCCESS;
+  } catch (...) {
+    *status = ELMXX_ERR_INTERNAL;
+  }
+}
+
+void ELMxxSetGroundHeatFluxSb(ELMxxType elm, double v, ELMxxErrorCode *status) {
+  if (!elm || !status) { if (status) *status = ELMXX_ERR_INVALID_ARGUMENT; return; }
+  elm->groundHeatFluxSb = v; *status = ELMXX_SUCCESS;
 }
 
 void ELMxxComputeRootStressNatural(ELMxxType elm, ELMxxErrorCode *status) {
