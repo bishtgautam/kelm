@@ -1,0 +1,77 @@
+#ifndef ELMXX_SNICAR_OPTICS_LOADER_H
+#define ELMXX_SNICAR_OPTICS_LOADER_H
+
+/// @file SnicarOpticsLoader.h
+/// Host-side loader for the pure-snow SNICAR Mie tables.
+///
+/// Reads the fixture written by tools/extract_snicar_optics.py: magic
+/// 'SNICOPT1', int32 nbands, int32 nradii, then six (nbands, nradii)
+/// C-ordered float64 arrays in the order
+///   ss_alb_drc, asm_prm_drc, ext_cff_mss_drc,
+///   ss_alb_dfs, asm_prm_dfs, ext_cff_mss_dfs
+///
+/// Deliberately not a NetCDF reader. ELMxx has no NetCDF dependency and the
+/// coupled model will get these tables pushed across from Fortran, which
+/// already reads fsnowoptics; this exists so tests can run standalone.
+
+#include "private/SnicarData.h"
+
+#include <Kokkos_Core.hpp>
+
+#include <cstdint>
+#include <cstring>
+#include <fstream>
+#include <stdexcept>
+#include <string>
+#include <vector>
+
+namespace ELMXX {
+
+/// Load the tables into `opt`. Throws std::runtime_error on any mismatch --
+/// a silently half-loaded optics table would show up as a plausible-looking
+/// albedo, which is exactly the kind of failure that is hard to trace back.
+inline void LoadSnicarOptics(const std::string &path, SnicarOptics &opt) {
+  std::ifstream f(path, std::ios::binary);
+  if (!f) throw std::runtime_error("SNICAR optics: cannot open " + path);
+
+  char magic[8];
+  f.read(magic, 8);
+  if (!f || std::memcmp(magic, "SNICOPT1", 8) != 0)
+    throw std::runtime_error("SNICAR optics: bad magic in " + path);
+
+  std::int32_t nbnd = 0, nrds = 0;
+  f.read(reinterpret_cast<char *>(&nbnd), 4);
+  f.read(reinterpret_cast<char *>(&nrds), 4);
+  if (!f || nbnd != NUMRAD_SNW || nrds != IDX_MIE_SNW_MX)
+    throw std::runtime_error("SNICAR optics: expected " +
+                             std::to_string(NUMRAD_SNW) + "x" +
+                             std::to_string(IDX_MIE_SNW_MX) + ", got " +
+                             std::to_string(nbnd) + "x" + std::to_string(nrds));
+
+  opt.allocate();
+
+  const std::size_t n = static_cast<std::size_t>(nbnd) * nrds;
+  std::vector<double> buf(n);
+
+  auto fill = [&](Array2DR8 dev) {
+    f.read(reinterpret_cast<char *>(buf.data()),
+           static_cast<std::streamsize>(n * sizeof(double)));
+    if (!f) throw std::runtime_error("SNICAR optics: truncated " + path);
+    auto h = Kokkos::create_mirror_view(dev);
+    for (int b = 0; b < nbnd; ++b)
+      for (int r = 0; r < nrds; ++r)
+        h(b, r) = buf[static_cast<std::size_t>(b) * nrds + r];
+    Kokkos::deep_copy(dev, h);
+  };
+
+  fill(opt.ss_alb_drc);
+  fill(opt.asm_prm_drc);
+  fill(opt.ext_cff_mss_drc);
+  fill(opt.ss_alb_dfs);
+  fill(opt.asm_prm_dfs);
+  fill(opt.ext_cff_mss_dfs);
+}
+
+} // namespace ELMXX
+
+#endif // ELMXX_SNICAR_OPTICS_LOADER_H

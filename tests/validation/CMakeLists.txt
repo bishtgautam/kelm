@@ -15,6 +15,18 @@ set(ELMXX_DIAG_BINARY_PATH "" CACHE FILEPATH
 set(ELMXX_LAKE_DIAG_BINARY_PATH "" CACHE FILEPATH
     "Path to elm_diagnostics.bin with lake columns for lake validation tests")
 
+# SNICAR validation needs its own reference: a run with use_snicar_frc=.true.,
+# which is what makes ELM record the zero-aerosol albsnd_pur/albsni_pur the
+# clean-snow port is compared against. The ordinary reference has those fields
+# present but identically zero, so pointing this at it would silently compare
+# against nothing.
+set(ELMXX_SNICAR_DIAG_BINARY_PATH "" CACHE FILEPATH
+    "Path to elm_diagnostics.bin from a use_snicar_frc=.true. run")
+
+set(ELMXX_SNICAR_OPTICS_PATH
+    "${PROJECT_SOURCE_DIR}/tests/data/snicar_optics_snow_5bnd.bin"
+    CACHE FILEPATH "Pure-snow SNICAR Mie table fixture")
+
 if(ELMXX_DIAG_BINARY_PATH)
     message(STATUS "Validation tests enabled: ${ELMXX_DIAG_BINARY_PATH}")
 else()
@@ -69,6 +81,22 @@ foreach(test ${VAL_TESTS})
         add_test(NAME ${test} COMMAND ${test})
     endif()
 endforeach()
+
+# ── SNICAR validation (separate reference binary + optics fixture) ──
+if(EXISTS "${CMAKE_CURRENT_SOURCE_DIR}/test_snicar_val.cpp")
+    add_executable(test_snicar_val test_snicar_val.cpp)
+    target_link_libraries(test_snicar_val PRIVATE elmxx kokkoscore gtest)
+    target_include_directories(test_snicar_val PRIVATE
+        ${PROJECT_SOURCE_DIR}/include
+        ${PROJECT_SOURCE_DIR}/include/private
+        ${CMAKE_CURRENT_SOURCE_DIR}
+    )
+    target_compile_definitions(test_snicar_val PRIVATE
+        "ELMXX_SNICAR_DIAG_BINARY_PATH=\"${ELMXX_SNICAR_DIAG_BINARY_PATH}\""
+        "ELMXX_SNICAR_OPTICS_PATH=\"${ELMXX_SNICAR_OPTICS_PATH}\""
+    )
+    add_test(NAME test_snicar_val COMMAND test_snicar_val)
+endif()
 
 # ── Integration driver (standalone MPI executable, not a gtest) ──
 add_executable(integration_driver integration_driver.cpp)
