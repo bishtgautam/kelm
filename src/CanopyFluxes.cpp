@@ -90,6 +90,26 @@ void ComputeCanopyFluxes(_p_ELMxx &elm, const Real dtime) {
           patch.rssha(p)           = 0.0;
 
           CanopyFluxesPatch(p, col, patch, dtime, usePhoto, photoUniform);
+        } else {
+          // LEAFLESS PATCHES. ELM does this inside CanopyFluxes
+          // (CanopyFluxesMod.F90, the frac_veg_nosno == 0 branch): the canopy
+          // is switched off and the leaf is pinned to the air temperature.
+          //
+          // ELMxx skipped these patches entirely, so t_veg kept its 283 K
+          // InitCold value. t_veg sets qsatl, and saturation vapour pressure
+          // roughly doubles per 10 K, so a leaf 30 K too warm inflates the
+          // leaf-to-air humidity gradient enormously. On the 1x1_glc cold
+          // start that produced qflx_evap_soi = 1.4e-3 against ELM's 2.9e-5
+          // and stripped half the top soil layer in the first step (G6).
+          //
+          // Invisible to test_canflx_val, which skips frac_veg_nosno == 0
+          // patches -- the branch had no coverage at all.
+          // Only t_veg. ELM's branch also zeroes btran and sets rssun/rssha,
+          // but in ELM btran is computed inside CanopyFluxes, whereas ELMxx
+          // has a separate RootStress kernel that owns it -- zeroing it here
+          // clobbers that kernel's result and breaks test_rootstress_val.
+          const int c = patch.patch_column(p);
+          patch.t_veg(p) = col.forc_t_col(c);
         }
       });
   Kokkos::fence();

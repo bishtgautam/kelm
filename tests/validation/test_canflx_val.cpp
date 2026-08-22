@@ -305,6 +305,16 @@ protected:
 };
 
 TEST_F(CanFlxValidation, Timestep1) { validate_timestep(1); }
+// ts 0 is the cold-start pass -- the step where the coupled run loses half
+// the top soil layer. Reference binaries only gained a ts-0 record once
+// ELM's diag_init stopped skipping the initialization pass (G6).
+TEST_F(CanFlxValidation, Timestep0) {
+  // Only reference binaries written after ELM's diag_init stopped
+  // skipping the initialization pass carry a ts-0 record.
+  if (reader().timesteps().empty() || reader().timesteps().front() != 0)
+    GTEST_SKIP() << "reference binary has no ts-0 record";
+  validate_timestep(0);
+}
 TEST_F(CanFlxValidation, Timestep50) { validate_timestep(50); }
 TEST_F(CanFlxValidation, Timestep100) { validate_timestep(100); }
 TEST_F(CanFlxValidation, Timestep200) { validate_timestep(200); }
