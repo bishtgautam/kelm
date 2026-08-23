@@ -2496,6 +2496,14 @@ void ELMxxGetQflxDewSnow(ELMxxType elm, double *values, int length,
   ELMXX::GetView1D(elm->naturalPatch.qflx_dew_snow, values, length, status);
 }
 
+/// Column-level (post p2c-reduction) sibling of ELMxxGetQflxDewSnow, for
+/// checking SnowHydrologyImpl's actual input directly against ELM.
+void ELMxxGetQflxDewSnowCol(ELMxxType elm, double *values, int length,
+                            ELMxxErrorCode *status) {
+  if (!ELMXX::ValidateInputsWithData(elm, values, status)) return;
+  ELMXX::GetView1D(elm->naturalCol.qflx_dew_snow, values, length, status);
+}
+
 
 void ELMxxGetQflxEvSoil(ELMxxType elm, double *values, int length,
                         ELMxxErrorCode *status) {

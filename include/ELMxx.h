@@ -1646,6 +1646,10 @@ ELMXX_EXTERN void ELMxxGetQflxSubSnow(ELMxxType elm, double *values,
 ELMXX_EXTERN void ELMxxGetQflxDewSnow(ELMxxType elm, double *values,
                                       int length, ELMxxErrorCode *status);
 
+/// Column-level (post p2c-reduction) sibling of ELMxxGetQflxDewSnow (C,).
+ELMXX_EXTERN void ELMxxGetQflxDewSnowCol(ELMxxType elm, double *values,
+                                         int length, ELMxxErrorCode *status);
+
 /// Get soil evaporation component [mm/s] (P,).
 ELMXX_EXTERN void ELMxxGetQflxEvSoil(ELMxxType elm, double *values,
                                      int length, ELMxxErrorCode *status);

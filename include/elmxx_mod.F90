@@ -2292,6 +2292,33 @@ module elmxx_mod
       integer(c_int)        :: status
     end subroutine ELMxxGetQflxEvSnow_C
 
+    subroutine ELMxxGetQflxSubSnow_C(elm, values, length, status) &
+        bind(C, name="ELMxxGetQflxSubSnow")
+      import :: c_ptr, c_int
+      type(c_ptr), value    :: elm
+      type(c_ptr), value    :: values
+      integer(c_int), value :: length
+      integer(c_int)        :: status
+    end subroutine ELMxxGetQflxSubSnow_C
+
+    subroutine ELMxxGetQflxDewSnow_C(elm, values, length, status) &
+        bind(C, name="ELMxxGetQflxDewSnow")
+      import :: c_ptr, c_int
+      type(c_ptr), value    :: elm
+      type(c_ptr), value    :: values
+      integer(c_int), value :: length
+      integer(c_int)        :: status
+    end subroutine ELMxxGetQflxDewSnow_C
+
+    subroutine ELMxxGetQflxDewSnowCol_C(elm, values, length, status) &
+        bind(C, name="ELMxxGetQflxDewSnowCol")
+      import :: c_ptr, c_int
+      type(c_ptr), value    :: elm
+      type(c_ptr), value    :: values
+      integer(c_int), value :: length
+      integer(c_int)        :: status
+    end subroutine ELMxxGetQflxDewSnowCol_C
+
     subroutine ELMxxGetQflxEvSoil_C(elm, values, length, status) &
         bind(C, name="ELMxxGetQflxEvSoil")
       import :: c_ptr, c_int
@@ -10330,6 +10357,30 @@ contains
     integer(c_int), intent(out) :: status
     call ELMxxGetQflxEvSnow_C(elm%ptr, c_loc(values), length, status)
   end subroutine ELMxxGetQflxEvSnow
+
+  subroutine ELMxxGetQflxSubSnow(elm, values, length, status)
+    type(ELMxxType), intent(in) :: elm
+    real(c_double), target, intent(inout) :: values(*)
+    integer(c_int), intent(in) :: length
+    integer(c_int), intent(out) :: status
+    call ELMxxGetQflxSubSnow_C(elm%ptr, c_loc(values), length, status)
+  end subroutine ELMxxGetQflxSubSnow
+
+  subroutine ELMxxGetQflxDewSnow(elm, values, length, status)
+    type(ELMxxType), intent(in) :: elm
+    real(c_double), target, intent(inout) :: values(*)
+    integer(c_int), intent(in) :: length
+    integer(c_int), intent(out) :: status
+    call ELMxxGetQflxDewSnow_C(elm%ptr, c_loc(values), length, status)
+  end subroutine ELMxxGetQflxDewSnow
+
+  subroutine ELMxxGetQflxDewSnowCol(elm, values, length, status)
+    type(ELMxxType), intent(in) :: elm
+    real(c_double), target, intent(inout) :: values(*)
+    integer(c_int), intent(in) :: length
+    integer(c_int), intent(out) :: status
+    call ELMxxGetQflxDewSnowCol_C(elm%ptr, c_loc(values), length, status)
+  end subroutine ELMxxGetQflxDewSnowCol
 
   subroutine ELMxxGetQflxEvSoil(elm, values, length, status)
     type(ELMxxType), intent(in) :: elm
