@@ -27,6 +27,10 @@ set(ELMXX_SNICAR_OPTICS_PATH
     "${PROJECT_SOURCE_DIR}/tests/data/snicar_optics_snow_5bnd.bin"
     CACHE FILEPATH "Pure-snow SNICAR Mie table fixture")
 
+set(ELMXX_SNICAR_AGING_PATH
+    "${PROJECT_SOURCE_DIR}/tests/data/snicar_aging.bin"
+    CACHE FILEPATH "Snow grain-aging best-fit table fixture")
+
 if(ELMXX_DIAG_BINARY_PATH)
     message(STATUS "Validation tests enabled: ${ELMXX_DIAG_BINARY_PATH}")
 else()
@@ -96,6 +100,22 @@ if(EXISTS "${CMAKE_CURRENT_SOURCE_DIR}/test_snicar_val.cpp")
         "ELMXX_SNICAR_OPTICS_PATH=\"${ELMXX_SNICAR_OPTICS_PATH}\""
     )
     add_test(NAME test_snicar_val COMMAND test_snicar_val)
+endif()
+
+# ── Snow grain aging (ordinary reference binary + aging fixture) ──
+if(EXISTS "${CMAKE_CURRENT_SOURCE_DIR}/test_snowage_val.cpp")
+    add_executable(test_snowage_val test_snowage_val.cpp)
+    target_link_libraries(test_snowage_val PRIVATE elmxx kokkoscore gtest)
+    target_include_directories(test_snowage_val PRIVATE
+        ${PROJECT_SOURCE_DIR}/include
+        ${PROJECT_SOURCE_DIR}/include/private
+        ${CMAKE_CURRENT_SOURCE_DIR}
+    )
+    target_compile_definitions(test_snowage_val PRIVATE
+        "ELMXX_DIAG_BINARY_PATH=\"${ELMXX_DIAG_BINARY_PATH}\""
+        "ELMXX_SNICAR_AGING_PATH=\"${ELMXX_SNICAR_AGING_PATH}\""
+    )
+    add_test(NAME test_snowage_val COMMAND test_snowage_val)
 endif()
 
 # ── Integration driver (standalone MPI executable, not a gtest) ──
