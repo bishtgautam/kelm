@@ -121,6 +121,19 @@ ELMXX_EXTERN void ELMxxSetAlbsniHst(ELMxxType elm, const double *values,
 /// (NUMRAD_SNW=5, IDX_MIE_SNW_MX=1471) in C order.
 /// Snow-dimensioned state, (C, NLEVSNO), ELM-ordered input (slot NLEVSNO-1
 /// soil-adjacent); flipped to the H7 convention internally.
+/// Snow-dimensioned state read back in ELM order (slot NLEVSNO-1
+/// soil-adjacent), the inverse of the matching setters.
+ELMXX_EXTERN void ELMxxGetTSoisnoSno(ELMxxType elm, double *values,
+    const int size[2], ELMxxErrorCode *status);
+ELMXX_EXTERN void ELMxxGetH2osoiLiqSno(ELMxxType elm, double *values,
+    const int size[2], ELMxxErrorCode *status);
+ELMXX_EXTERN void ELMxxGetH2osoiIceSno(ELMxxType elm, double *values,
+    const int size[2], ELMxxErrorCode *status);
+ELMXX_EXTERN void ELMxxGetDzSno(ELMxxType elm, double *values,
+    const int size[2], ELMxxErrorCode *status);
+ELMXX_EXTERN void ELMxxGetSnwRds(ELMxxType elm, double *values,
+    const int size[2], ELMxxErrorCode *status);
+
 ELMXX_EXTERN void ELMxxSetTSoisnoSno(ELMxxType elm, const double *values,
     const int size[2], ELMxxErrorCode *status);
 ELMXX_EXTERN void ELMxxSetH2osoiLiqSno(ELMxxType elm, const double *values,

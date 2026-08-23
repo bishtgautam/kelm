@@ -1928,6 +1928,61 @@ void ELMxxGetXmf(ELMxxType elm, double *values, int length,
 // ...Natural kernel variants are used. Without these, a Fortran-side btran
 // keeps recomputing from its cold-start copy while the Kokkos column wets
 // underneath it, and the water cycle never closes.
+namespace {
+/// Reverse each row in place: H7 storage order -> ELM order.
+///
+/// The snow getters below exist so the seeded snow state is OBSERVABLE. Until
+/// now only the soil half was snapshotted, on the reasoning that "1x1_brazil
+/// never carries snow, so nothing is lost" -- true when it was written, false
+/// from the moment 1x1_glc was used, and it left the restart's snow state
+/// unverifiable exactly when that mattered most.
+void FlipRowsToElmOrder(double *values, const int size[2]) {
+  const int nc = size[0], n = size[1];
+  for (int c = 0; c < nc; ++c)
+    for (int j = 0; j < n / 2; ++j) {
+      double *row = values + static_cast<std::size_t>(c) * n;
+      const double tmp = row[j];
+      row[j] = row[n - 1 - j];
+      row[n - 1 - j] = tmp;
+    }
+}
+} // namespace
+
+void ELMxxGetTSoisnoSno(ELMxxType elm, double *values, const int size[2],
+                        ELMxxErrorCode *status) {
+  if (!ELMXX::ValidateInputsWithData(elm, values, status)) return;
+  ELMXX::GetView2D(elm->naturalCol.t_soisno_sno, values, size, status);
+  if (*status == ELMXX_SUCCESS) FlipRowsToElmOrder(values, size);
+}
+
+void ELMxxGetH2osoiLiqSno(ELMxxType elm, double *values, const int size[2],
+                          ELMxxErrorCode *status) {
+  if (!ELMXX::ValidateInputsWithData(elm, values, status)) return;
+  ELMXX::GetView2D(elm->naturalCol.h2osoi_liq_sno, values, size, status);
+  if (*status == ELMXX_SUCCESS) FlipRowsToElmOrder(values, size);
+}
+
+void ELMxxGetH2osoiIceSno(ELMxxType elm, double *values, const int size[2],
+                          ELMxxErrorCode *status) {
+  if (!ELMXX::ValidateInputsWithData(elm, values, status)) return;
+  ELMXX::GetView2D(elm->naturalCol.h2osoi_ice_sno, values, size, status);
+  if (*status == ELMXX_SUCCESS) FlipRowsToElmOrder(values, size);
+}
+
+void ELMxxGetDzSno(ELMxxType elm, double *values, const int size[2],
+                   ELMxxErrorCode *status) {
+  if (!ELMXX::ValidateInputsWithData(elm, values, status)) return;
+  ELMXX::GetView2D(elm->naturalCol.dz_sno, values, size, status);
+  if (*status == ELMXX_SUCCESS) FlipRowsToElmOrder(values, size);
+}
+
+void ELMxxGetSnwRds(ELMxxType elm, double *values, const int size[2],
+                    ELMxxErrorCode *status) {
+  if (!ELMXX::ValidateInputsWithData(elm, values, status)) return;
+  ELMXX::GetView2D(elm->naturalCol.snw_rds, values, size, status);
+  if (*status == ELMXX_SUCCESS) FlipRowsToElmOrder(values, size);
+}
+
 void ELMxxGetH2osoiLiqSoi(ELMxxType elm, double *values, const int size[2],
                           ELMxxErrorCode *status) {
   if (!ELMXX::ValidateInputsWithData(elm, values, status)) return;

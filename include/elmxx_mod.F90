@@ -145,6 +145,51 @@ module elmxx_mod
       integer(c_int)     :: status
     end subroutine ELMxxSetSnwRds_C
 
+    subroutine ELMxxGetTSoisnoSno_C(elm, values, sz, status) &
+        bind(C, name="ELMxxGetTSoisnoSno")
+      import :: c_ptr, c_int
+      type(c_ptr), value :: elm
+      type(c_ptr), value :: values
+      integer(c_int)     :: sz(2)
+      integer(c_int)     :: status
+    end subroutine ELMxxGetTSoisnoSno_C
+
+    subroutine ELMxxGetH2osoiLiqSno_C(elm, values, sz, status) &
+        bind(C, name="ELMxxGetH2osoiLiqSno")
+      import :: c_ptr, c_int
+      type(c_ptr), value :: elm
+      type(c_ptr), value :: values
+      integer(c_int)     :: sz(2)
+      integer(c_int)     :: status
+    end subroutine ELMxxGetH2osoiLiqSno_C
+
+    subroutine ELMxxGetH2osoiIceSno_C(elm, values, sz, status) &
+        bind(C, name="ELMxxGetH2osoiIceSno")
+      import :: c_ptr, c_int
+      type(c_ptr), value :: elm
+      type(c_ptr), value :: values
+      integer(c_int)     :: sz(2)
+      integer(c_int)     :: status
+    end subroutine ELMxxGetH2osoiIceSno_C
+
+    subroutine ELMxxGetDzSno_C(elm, values, sz, status) &
+        bind(C, name="ELMxxGetDzSno")
+      import :: c_ptr, c_int
+      type(c_ptr), value :: elm
+      type(c_ptr), value :: values
+      integer(c_int)     :: sz(2)
+      integer(c_int)     :: status
+    end subroutine ELMxxGetDzSno_C
+
+    subroutine ELMxxGetSnwRds_C(elm, values, sz, status) &
+        bind(C, name="ELMxxGetSnwRds")
+      import :: c_ptr, c_int
+      type(c_ptr), value :: elm
+      type(c_ptr), value :: values
+      integer(c_int)     :: sz(2)
+      integer(c_int)     :: status
+    end subroutine ELMxxGetSnwRds_C
+
     subroutine ELMxxSetTSoisnoSno_C(elm, values, sz, status) &
         bind(C, name="ELMxxSetTSoisnoSno")
       import :: c_ptr, c_int
@@ -8374,6 +8419,46 @@ contains
     integer(c_int), intent(out) :: status
     call ELMxxSetSnwRds_C(elm%ptr, c_loc(values), sz, status)
   end subroutine ELMxxSetSnwRds
+
+  subroutine ELMxxGetTSoisnoSno(elm, values, sz, status)
+    type(ELMxxType), intent(in) :: elm
+    real(c_double), target, intent(out) :: values(*)
+    integer(c_int), intent(in) :: sz(2)
+    integer(c_int), intent(out) :: status
+    call ELMxxGetTSoisnoSno_C(elm%ptr, c_loc(values), sz, status)
+  end subroutine ELMxxGetTSoisnoSno
+
+  subroutine ELMxxGetH2osoiLiqSno(elm, values, sz, status)
+    type(ELMxxType), intent(in) :: elm
+    real(c_double), target, intent(out) :: values(*)
+    integer(c_int), intent(in) :: sz(2)
+    integer(c_int), intent(out) :: status
+    call ELMxxGetH2osoiLiqSno_C(elm%ptr, c_loc(values), sz, status)
+  end subroutine ELMxxGetH2osoiLiqSno
+
+  subroutine ELMxxGetH2osoiIceSno(elm, values, sz, status)
+    type(ELMxxType), intent(in) :: elm
+    real(c_double), target, intent(out) :: values(*)
+    integer(c_int), intent(in) :: sz(2)
+    integer(c_int), intent(out) :: status
+    call ELMxxGetH2osoiIceSno_C(elm%ptr, c_loc(values), sz, status)
+  end subroutine ELMxxGetH2osoiIceSno
+
+  subroutine ELMxxGetDzSno(elm, values, sz, status)
+    type(ELMxxType), intent(in) :: elm
+    real(c_double), target, intent(out) :: values(*)
+    integer(c_int), intent(in) :: sz(2)
+    integer(c_int), intent(out) :: status
+    call ELMxxGetDzSno_C(elm%ptr, c_loc(values), sz, status)
+  end subroutine ELMxxGetDzSno
+
+  subroutine ELMxxGetSnwRds(elm, values, sz, status)
+    type(ELMxxType), intent(in) :: elm
+    real(c_double), target, intent(out) :: values(*)
+    integer(c_int), intent(in) :: sz(2)
+    integer(c_int), intent(out) :: status
+    call ELMxxGetSnwRds_C(elm%ptr, c_loc(values), sz, status)
+  end subroutine ELMxxGetSnwRds
 
   subroutine ELMxxSetTSoisnoSno(elm, values, sz, status)
     type(ELMxxType), intent(in) :: elm
