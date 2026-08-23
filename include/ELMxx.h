@@ -117,6 +117,23 @@ ELMXX_EXTERN void ELMxxSetAlbsniHst(ELMxxType elm, const double *values,
                                     const int size[2], ELMxxErrorCode *status);
 
 /// Set SNICAR direct VIS absorption (C, NLEVSNO+1).
+/// Push the pure-snow SNICAR Mie tables. Each array is
+/// (NUMRAD_SNW=5, IDX_MIE_SNW_MX=1471) in C order.
+ELMXX_EXTERN void ELMxxSetSnicarOptics(ELMxxType elm,
+    const double *ss_alb_drc, const double *asm_prm_drc,
+    const double *ext_cff_drc, const double *ss_alb_dfs,
+    const double *asm_prm_dfs, const double *ext_cff_dfs,
+    ELMxxErrorCode *status);
+
+/// Push the snow grain-aging best-fit tables. Each array is
+/// (IDX_T_MAX=11, IDX_TGRD_MAX=31, IDX_RHOS_MAX=8) in C order.
+ELMXX_EXTERN void ELMxxSetSnowAgeTables(ELMxxType elm, const double *tau,
+    const double *kappa, const double *drdt0, ELMxxErrorCode *status);
+
+/// Advance snow grain radius. A no-op until both SNICAR tables are pushed.
+ELMXX_EXTERN void ELMxxSnowAgeGrainNatural(ELMxxType elm,
+                                           ELMxxErrorCode *status);
+
 ELMXX_EXTERN void ELMxxSetFlxAbsdv(ELMxxType elm, const double *values,
                                    const int size[2], ELMxxErrorCode *status);
 

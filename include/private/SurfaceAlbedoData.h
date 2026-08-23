@@ -14,6 +14,9 @@ namespace ELMXX {
 struct SurfaceAlbedoData {
   int numCols = 0;
   int numPatches = 0;
+  /// When false the ground combine uses the cold-start 0.6 snow albedo, which
+  /// is what a run without SNICAR tables gets.
+  bool use_snicar = false;
 
   // -- column inputs --
   DECLARE_DEVICE_VIEW(1DReal, coszen);
@@ -40,6 +43,11 @@ struct SurfaceAlbedoData {
   DECLARE_DEVICE_VIEW(2DReal, albsoi);
   DECLARE_DEVICE_VIEW(2DReal, albgrd);
   DECLARE_DEVICE_VIEW(2DReal, albgri);
+
+  /// SNICAR snow albedo, (C, NUMRAD), direct and diffuse. Valid only when
+  /// use_snicar is true; otherwise the ground combine uses the 0.6 constant.
+  DECLARE_DEVICE_VIEW(2DReal, albsnd);
+  DECLARE_DEVICE_VIEW(2DReal, albsni);
 
   // -- patch outputs --
   DECLARE_DEVICE_VIEW(2DReal, albd);

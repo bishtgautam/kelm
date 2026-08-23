@@ -51,10 +51,11 @@ namespace SurfAlbCon {
   }
 } // namespace SurfAlbCon
 
-inline void ComputeSurfaceAlbedo(const SurfaceAlbedoData &d) {
+/// Soil albedo only. Split out from the ground combine because SNICAR needs
+/// the underlying soil albedo as an INPUT -- ELM passes albsfc = albsoi -- so
+/// the two cannot happen in one pass once SNICAR is in the loop.
+inline void ComputeSoilAlbedo(const SurfaceAlbedoData &d) {
   using namespace SurfAlbCon;
-
-  // ── Soil and ground albedo, per column ──
   Kokkos::parallel_for(
       "SoilAlbedo", d.numCols, KOKKOS_LAMBDA(const int c) {
         for (int ib = 0; ib < NUMRAD; ++ib) {
@@ -65,17 +66,40 @@ inline void ComputeSurfaceAlbedo(const SurfaceAlbedoData &d) {
         const int isc = d.soil_color(c);
         if (isc < 1 || isc > MXSOIL_COLOR) return;   // colour 0 = no soil albedo
         const double inc = Kokkos::fmax(0.11 - 0.40 * d.h2osoi_vol(c, 0), 0.0);
-        const double fsno = d.frac_sno(c);
         for (int ib = 0; ib < NUMRAD; ++ib) {
           d.albsod(c, ib) = Kokkos::fmin(albsat(isc, ib) + inc, albdry(isc, ib));
           d.albsoi(c, ib) = d.albsod(c, ib);
-          d.albgrd(c, ib) = d.albsod(c, ib) * (1.0 - fsno) + ALBSND_CONST * fsno;
-          d.albgri(c, ib) = d.albsoi(c, ib) * (1.0 - fsno) + ALBSNI_CONST * fsno;
         }
       });
   Kokkos::fence();
+}
 
-  // ── Canopy two-stream, per patch ──
+/// Combine soil and snow into the ground albedo.
+inline void ComputeGroundAlbedo(const SurfaceAlbedoData &d) {
+  using namespace SurfAlbCon;
+  const bool use_snicar = d.use_snicar;
+  Kokkos::parallel_for(
+      "GroundAlbedo", d.numCols, KOKKOS_LAMBDA(const int c) {
+        if (d.coszen(c) <= 0.0) return;
+        const int isc = d.soil_color(c);
+        if (isc < 1 || isc > MXSOIL_COLOR) return;
+        const double fsno = d.frac_sno(c);
+        for (int ib = 0; ib < NUMRAD; ++ib) {
+          const double asnd = use_snicar ? d.albsnd(c, ib) : ALBSND_CONST;
+          const double asni = use_snicar ? d.albsni(c, ib) : ALBSNI_CONST;
+          d.albgrd(c, ib) = d.albsod(c, ib) * (1.0 - fsno) + asnd * fsno;
+          d.albgri(c, ib) = d.albsoi(c, ib) * (1.0 - fsno) + asni * fsno;
+        }
+      });
+  Kokkos::fence();
+}
+
+/// Sellers canopy two-stream, per patch. Split out so the natural entry point
+/// can interleave SNICAR between the soil and ground albedo passes without
+/// duplicating this.
+inline void ComputeCanopyTwoStream(const SurfaceAlbedoData &d) {
+  using namespace SurfAlbCon;
+
   Kokkos::parallel_for(
       "TwoStream", d.numPatches, KOKKOS_LAMBDA(const int p) {
         for (int ib = 0; ib < NUMRAD; ++ib) {
@@ -246,6 +270,14 @@ inline void ComputeSurfaceAlbedo(const SurfaceAlbedoData &d) {
         }
       });
   Kokkos::fence();
+}
+
+/// Full surface albedo with the cold-start snow constant. Kept for callers
+/// and tests that have no SNICAR tables.
+inline void ComputeSurfaceAlbedo(const SurfaceAlbedoData &d) {
+  ComputeSoilAlbedo(d);
+  ComputeGroundAlbedo(d);
+  ComputeCanopyTwoStream(d);
 }
 
 } // namespace ELMXX

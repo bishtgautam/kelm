@@ -11,6 +11,9 @@
 // Kernel implementations
 #include "private/SoilWaterImpl.h"
 #include "private/SoilTemperatureImpl.h"
+#include "private/SnicarImpl.h"
+#include "private/SnowAgeImpl.h"
+#include "private/SnowIndexing.h"
 #include "private/SoilFluxesImpl.h"
 #include "private/SurfRunInfilImpl.h"
 #include "private/RootWaterUpdateImpl.h"
@@ -141,6 +144,91 @@ void ELMxxSetAlbsniHst(ELMxxType elm, const double *values, const int size[2],
                        ELMxxErrorCode *status) {
   if (!ELMXX::ValidateInputsWithSize(elm, values, size, status)) return;
   ELMXX::SetView2D(elm->naturalCol.albsni_hst, values, size, status);
+}
+
+namespace {
+
+/// Copy a host buffer into a 2D device view, checking the shape first.
+bool FillTable2D(ELMXX::Array2DR8 dev, const double *src, int n1, int n2) {
+  if (src == nullptr) return false;
+  if (static_cast<int>(dev.extent(0)) != n1 ||
+      static_cast<int>(dev.extent(1)) != n2) return false;
+  auto h = Kokkos::create_mirror_view(dev);
+  for (int a = 0; a < n1; ++a)
+    for (int b = 0; b < n2; ++b) h(a, b) = src[static_cast<size_t>(a) * n2 + b];
+  Kokkos::deep_copy(dev, h);
+  return true;
+}
+
+bool FillTable3D(ELMXX::Array3DR8 dev, const double *src, int n1, int n2, int n3) {
+  if (src == nullptr) return false;
+  if (static_cast<int>(dev.extent(0)) != n1 ||
+      static_cast<int>(dev.extent(1)) != n2 ||
+      static_cast<int>(dev.extent(2)) != n3) return false;
+  auto h = Kokkos::create_mirror_view(dev);
+  for (int a = 0; a < n1; ++a)
+    for (int b = 0; b < n2; ++b)
+      for (int cc = 0; cc < n3; ++cc)
+        h(a, b, cc) = src[(static_cast<size_t>(a) * n2 + b) * n3 + cc];
+  Kokkos::deep_copy(dev, h);
+  return true;
+}
+
+} // namespace
+
+/// Push the pure-snow Mie tables. Each array is (NUMRAD_SNW, IDX_MIE_SNW_MX)
+/// in C order, which is the same memory Fortran gets reading the NetCDF into
+/// a (radius, band) array -- so the flat buffer maps straight across.
+void ELMxxSetSnicarOptics(ELMxxType elm,
+                          const double *ss_alb_drc, const double *asm_prm_drc,
+                          const double *ext_cff_drc, const double *ss_alb_dfs,
+                          const double *asm_prm_dfs, const double *ext_cff_dfs,
+                          ELMxxErrorCode *status) {
+  if (elm == nullptr || status == nullptr) {
+    if (status) *status = ELMXX_ERR_INVALID_ARGUMENT;
+    return;
+  }
+  try {
+    elm->snicarOptics.allocate();
+    const int nb = ELMXX::NUMRAD_SNW, nr = ELMXX::IDX_MIE_SNW_MX;
+    const bool ok =
+        FillTable2D(elm->snicarOptics.ss_alb_drc,      ss_alb_drc,  nb, nr) &&
+        FillTable2D(elm->snicarOptics.asm_prm_drc,     asm_prm_drc, nb, nr) &&
+        FillTable2D(elm->snicarOptics.ext_cff_mss_drc, ext_cff_drc, nb, nr) &&
+        FillTable2D(elm->snicarOptics.ss_alb_dfs,      ss_alb_dfs,  nb, nr) &&
+        FillTable2D(elm->snicarOptics.asm_prm_dfs,     asm_prm_dfs, nb, nr) &&
+        FillTable2D(elm->snicarOptics.ext_cff_mss_dfs, ext_cff_dfs, nb, nr);
+    if (!ok) { *status = ELMXX_ERR_INVALID_ARGUMENT; return; }
+    elm->snicarOpticsSet = true;
+    *status = ELMXX_SUCCESS;
+  } catch (...) {
+    *status = ELMXX_ERR_INTERNAL;
+  }
+}
+
+/// Push the grain-aging best-fit tables, each (IDX_T_MAX, IDX_TGRD_MAX,
+/// IDX_RHOS_MAX) in C order.
+void ELMxxSetSnowAgeTables(ELMxxType elm, const double *tau,
+                           const double *kappa, const double *drdt0,
+                           ELMxxErrorCode *status) {
+  if (elm == nullptr || status == nullptr) {
+    if (status) *status = ELMXX_ERR_INVALID_ARGUMENT;
+    return;
+  }
+  try {
+    elm->snowAgeTables.allocate();
+    const int nt = ELMXX::IDX_T_MAX, ng = ELMXX::IDX_TGRD_MAX,
+              nr = ELMXX::IDX_RHOS_MAX;
+    const bool ok =
+        FillTable3D(elm->snowAgeTables.tau,   tau,   nt, ng, nr) &&
+        FillTable3D(elm->snowAgeTables.kappa, kappa, nt, ng, nr) &&
+        FillTable3D(elm->snowAgeTables.drdt0, drdt0, nt, ng, nr);
+    if (!ok) { *status = ELMXX_ERR_INVALID_ARGUMENT; return; }
+    elm->snowAgeTablesSet = true;
+    *status = ELMXX_SUCCESS;
+  } catch (...) {
+    *status = ELMXX_ERR_INTERNAL;
+  }
 }
 
 void ELMxxSetFlxAbsdv(ELMxxType elm, const double *values, const int size[2],
@@ -3691,6 +3779,119 @@ void ELMxxGetAlbi(ELMxxType elm, double *values, const int size[2],
   ELMXX::GetView2D(elm->naturalPatch.albi, values, size, status);
 }
 
+namespace {
+
+/// Allocate the SNICAR/SnowAge scratch once, when the column count is known.
+void EnsureSnicarScratch(ELMxxType elm) {
+  if (elm->snicarScratchAllocated) return;
+  const int nc = elm->numNaturalColumns;
+  elm->snicarDir = ELMXX::SnicarData(nc, ELMXX::FLG_SLR_DIRECT,
+                                     ELMXX::SNOW_SHAPE_HEXAGONAL_PLATE);
+  elm->snicarDif = ELMXX::SnicarData(nc, ELMXX::FLG_SLR_DIFFUSE,
+                                     ELMXX::SNOW_SHAPE_HEXAGONAL_PLATE);
+  elm->snowAge   = ELMXX::SnowAgeData(nc, elm->dtime);
+  elm->snicarScratchAllocated = true;
+}
+
+/// Fill one SnicarData from column state, reflecting the H7 snow arrays into
+/// ELM order. albsfc is albsoi, which is what ELM passes for both flavours.
+void SeedSnicar(ELMxxType elm, ELMXX::SnicarData &sd) {
+  auto &col = elm->naturalCol;
+  const int nc = elm->numNaturalColumns;
+  Kokkos::parallel_for("SeedSnicar", nc, KOKKOS_LAMBDA(const int c) {
+    sd.snl(c)    = col.snl(c);
+    sd.coszen(c) = col.coszen(c);
+    sd.h2osno(c) = col.h2osno(c);
+    for (int j = 0; j < ELMXX::NLEVSNO; ++j) {
+      const int e = ELMXX::ElmSnowSlot(j);
+      sd.h2osno_liq(c, e) = col.h2osoi_liq_sno(c, j);
+      sd.h2osno_ice(c, e) = col.h2osoi_ice_sno(c, j);
+      sd.snw_rds(c, e)    = col.snw_rds(c, j);
+    }
+    for (int ib = 0; ib < ELMXX::NUMRAD; ++ib)
+      sd.albsfc(c, ib) = col.albsoi(c, ib);
+  });
+  Kokkos::fence();
+}
+
+/// Scatter SNICAR's per-layer absorbed flux into the four column views
+/// SurfaceRadiation reads. Those are ELM-ordered (C, NLEVSNO+1), the same
+/// layout SnicarData::flx_abs uses, so no reflection here.
+void HarvestSnicar(ELMxxType elm) {
+  auto &col = elm->naturalCol;
+  auto &dir = elm->snicarDir;
+  auto &dif = elm->snicarDif;
+  const int nc = elm->numNaturalColumns;
+  Kokkos::parallel_for("HarvestSnicar", nc, KOKKOS_LAMBDA(const int c) {
+    for (int j = 0; j <= ELMXX::NLEVSNO; ++j) {
+      col.flx_absdv(c, j) = dir.flx_abs(c, j, 0);
+      col.flx_absdn(c, j) = dir.flx_abs(c, j, 1);
+      col.flx_absiv(c, j) = dif.flx_abs(c, j, 0);
+      col.flx_absin(c, j) = dif.flx_abs(c, j, 1);
+    }
+  });
+  Kokkos::fence();
+}
+
+} // namespace
+
+void ELMxxSnowAgeGrainNatural(ELMxxType elm, ELMxxErrorCode *status) {
+  if (elm == nullptr || status == nullptr) {
+    if (status) *status = ELMXX_ERR_INVALID_ARGUMENT;
+    return;
+  }
+  if (!elm->snicarReady()) { *status = ELMXX_SUCCESS; return; }  // no tables: no-op
+  try {
+    EnsureSnicarScratch(elm);
+    auto &sa  = elm->snowAge;
+    auto &col = elm->naturalCol;
+    const int nc = elm->numNaturalColumns;
+    sa.dtime = elm->dtime;
+
+    // Seed, reflecting the H7 snow arrays into ELM order.
+    //
+    // filt_flag stands in for ELM's snowc/nosnowc filters: every natural
+    // column here is a snow-capable soil column, so membership reduces to
+    // whether it has snow layers. Lake columns are a separate filter in ELM
+    // and are not part of this call.
+    Kokkos::parallel_for("SeedSnowAge", nc, KOKKOS_LAMBDA(const int c) {
+      sa.snl(c)            = col.snl(c);
+      sa.filt_flag(c)      = (col.snl(c) < 0) ? 1 : 2;
+      sa.do_capsnow(c)     = col.do_capsnow(c);
+      sa.frac_sno(c)       = col.frac_sno_eff(c);
+      sa.h2osno(c)         = col.h2osno(c);
+      sa.qflx_snow_grnd(c) = col.qflx_snow_grnd(c);
+      sa.qflx_snwcp_ice(c) = col.qflx_snwcp_ice_col(c);
+      for (int j = 0; j < ELMXX::NLEVSNO; ++j) {
+        const int e = ELMXX::ElmSnowSlot(j);
+        sa.dz(c, e)              = col.dz_sno(c, j);
+        sa.t_soisno(c, e)        = col.t_soisno_sno(c, j);
+        sa.h2osoi_liq(c, e)      = col.h2osoi_liq_sno(c, j);
+        sa.h2osoi_ice(c, e)      = col.h2osoi_ice_sno(c, j);
+        sa.snw_rds(c, e)         = col.snw_rds(c, j);
+        sa.qflx_snofrz_lyr(c, e) = col.qflx_snofrz_lyr(c, j);
+      }
+      // The slot past the pack is the first SOIL layer -- the bottom snow
+      // layer interpolates its gradient against it.
+      sa.dz(c, ELMXX::NLEVSNO)       = col.dz_soi(c, 0);
+      sa.t_soisno(c, ELMXX::NLEVSNO) = col.t_soisno_soi(c, 0);
+    });
+    Kokkos::fence();
+
+    ELMXX::SnowAgeGrain(sa, elm->snowAgeTables);
+
+    // Reflect the updated radius back into H7 order.
+    Kokkos::parallel_for("HarvestSnowAge", nc, KOKKOS_LAMBDA(const int c) {
+      for (int j = 0; j < ELMXX::NLEVSNO; ++j)
+        col.snw_rds(c, j) = sa.snw_rds(c, ELMXX::ElmSnowSlot(j));
+    });
+    Kokkos::fence();
+    *status = ELMXX_SUCCESS;
+  } catch (...) {
+    *status = ELMXX_ERR_INTERNAL;
+  }
+}
+
 void ELMxxComputeSurfaceAlbedoNatural(ELMxxType elm, ELMxxErrorCode *status) {
   if (elm == nullptr || status == nullptr) {
     if (status) *status = ELMXX_ERR_INVALID_ARGUMENT;
@@ -3698,7 +3899,25 @@ void ELMxxComputeSurfaceAlbedoNatural(ELMxxType elm, ELMxxErrorCode *status) {
   }
   try {
     auto d = BuildSurfaceAlbedoNaturalView(elm);
-    ELMXX::ComputeSurfaceAlbedo(d);
+
+    if (elm->snicarReady()) {
+      // SNICAR needs the SOIL albedo as its underlying surface, so the soil
+      // pass has to complete before it runs and the ground combine after.
+      ELMXX::ComputeSoilAlbedo(d);
+      EnsureSnicarScratch(elm);
+      SeedSnicar(elm, elm->snicarDir);
+      SeedSnicar(elm, elm->snicarDif);
+      ELMXX::SnicarAdRt(elm->snicarDir, elm->snicarOptics);
+      ELMXX::SnicarAdRt(elm->snicarDif, elm->snicarOptics);
+      HarvestSnicar(elm);
+      d.use_snicar = true;
+      d.albsnd = elm->snicarDir.albout;
+      d.albsni = elm->snicarDif.albout;
+      ELMXX::ComputeGroundAlbedo(d);
+      ELMXX::ComputeCanopyTwoStream(d);
+    } else {
+      ELMXX::ComputeSurfaceAlbedo(d);
+    }
     *status = ELMXX_SUCCESS;
   } catch (...) {
     *status = ELMXX_ERR_INTERNAL;

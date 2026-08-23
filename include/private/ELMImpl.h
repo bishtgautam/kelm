@@ -5,6 +5,8 @@
 #include "private/DataTypes.h"
 #include "private/KokkosViewMacros.h"
 #include "private/NaturalColumnData.h"
+#include "private/SnicarData.h"
+#include "private/SnowAgeData.h"
 #include "private/NaturalPatchData.h"
 #include "private/PhotosynthesisImpl.h"
 #include "private/SharedKernelMetadata.h"
@@ -74,6 +76,27 @@ struct _p_ELMxx {
   // a run that has not been given photosynthesis parameters behaves exactly as
   // it did. Turning it on is a deliberate act, like elmxx_do_albedo.
   bool usePhotosynthesis = false;
+
+  // --- SNICAR: snow radiative transfer and grain aging ---
+  //
+  // Both tables are pushed from Fortran at init, which is the only place that
+  // can read the NetCDF. Until BOTH arrive, snicarReady() is false and the
+  // albedo path falls back to the 0.6 constant -- so a run that was never
+  // given the tables behaves exactly as it did before SNICAR existed.
+  SnicarOptics  snicarOptics;
+  SnowAgeTables snowAgeTables;
+  bool snicarOpticsSet  = false;
+  bool snowAgeTablesSet = false;
+  bool snicarScratchAllocated = false;
+  /// Scratch, allocated once. SNICAR and SnowAge were validated against ELM
+  /// in ELM's snow ordering; NaturalColumnData's `_sno` arrays are H7. Rather
+  /// than re-index validated kernels, inputs are reflected into these on the
+  /// way in and results reflected back out.
+  SnicarData  snicarDir;
+  SnicarData  snicarDif;
+  SnowAgeData snowAge;
+
+  bool snicarReady() const { return snicarOpticsSet && snowAgeTablesSet; }
 
   // --- Legacy standalone kernel data structs (for standalone validation) ---
   SoilTemperatureData  soilTemp;

@@ -127,6 +127,29 @@ module elmxx_mod
       integer(c_int)     :: status
     end subroutine ELMxxSetAlbsniHst_C
 
+    subroutine ELMxxSetSnicarOptics_C(elm, a1, a2, a3, a4, a5, a6, status) &
+        bind(C, name="ELMxxSetSnicarOptics")
+      import :: c_ptr, c_int
+      type(c_ptr), value :: elm
+      type(c_ptr), value :: a1, a2, a3, a4, a5, a6
+      integer(c_int)     :: status
+    end subroutine ELMxxSetSnicarOptics_C
+
+    subroutine ELMxxSetSnowAgeTables_C(elm, tau, kappa, drdt0, status) &
+        bind(C, name="ELMxxSetSnowAgeTables")
+      import :: c_ptr, c_int
+      type(c_ptr), value :: elm
+      type(c_ptr), value :: tau, kappa, drdt0
+      integer(c_int)     :: status
+    end subroutine ELMxxSetSnowAgeTables_C
+
+    subroutine ELMxxSnowAgeGrainNatural_C(elm, status) &
+        bind(C, name="ELMxxSnowAgeGrainNatural")
+      import :: c_ptr, c_int
+      type(c_ptr), value :: elm
+      integer(c_int)     :: status
+    end subroutine ELMxxSnowAgeGrainNatural_C
+
     subroutine ELMxxSetFlxAbsdv_C(elm, values, sz, status) &
         bind(C, name="ELMxxSetFlxAbsdv")
       import :: c_ptr, c_int
@@ -8272,6 +8295,30 @@ contains
     integer(c_int), intent(out) :: status
     call ELMxxSetAlbsniHst_C(elm%ptr, c_loc(values), sz, status)
   end subroutine ELMxxSetAlbsniHst
+
+  subroutine ELMxxSetSnicarOptics(elm, ss_drc, asm_drc, ext_drc, &
+                                  ss_dfs, asm_dfs, ext_dfs, status)
+    type(ELMxxType), intent(in) :: elm
+    real(c_double), target, intent(in) :: ss_drc(*), asm_drc(*), ext_drc(*)
+    real(c_double), target, intent(in) :: ss_dfs(*), asm_dfs(*), ext_dfs(*)
+    integer(c_int), intent(out) :: status
+    call ELMxxSetSnicarOptics_C(elm%ptr, c_loc(ss_drc), c_loc(asm_drc), &
+         c_loc(ext_drc), c_loc(ss_dfs), c_loc(asm_dfs), c_loc(ext_dfs), status)
+  end subroutine ELMxxSetSnicarOptics
+
+  subroutine ELMxxSetSnowAgeTables(elm, tau, kappa, drdt0, status)
+    type(ELMxxType), intent(in) :: elm
+    real(c_double), target, intent(in) :: tau(*), kappa(*), drdt0(*)
+    integer(c_int), intent(out) :: status
+    call ELMxxSetSnowAgeTables_C(elm%ptr, c_loc(tau), c_loc(kappa), &
+                                 c_loc(drdt0), status)
+  end subroutine ELMxxSetSnowAgeTables
+
+  subroutine ELMxxSnowAgeGrainNatural(elm, status)
+    type(ELMxxType), intent(in) :: elm
+    integer(c_int), intent(out) :: status
+    call ELMxxSnowAgeGrainNatural_C(elm%ptr, status)
+  end subroutine ELMxxSnowAgeGrainNatural
 
   subroutine ELMxxSetFlxAbsdv(elm, values, sz, status)
     type(ELMxxType), intent(in) :: elm
