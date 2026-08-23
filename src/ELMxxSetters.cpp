@@ -86,6 +86,48 @@ void ELMxxSetSnwRds(ELMxxType elm, const double *v, const int sz[2], ELMxxErrorC
     ELMXX::FlipSnowLayers(elm->naturalCol.snw_rds, elm->numNaturalColumns);
 }
 
+// ── Snow-dimensioned state, (C, NLEVSNO) ─────────────────────────────
+//
+// These take ELM-ORDERED input -- slot NLEVSNO-1 soil-adjacent, the layout
+// of both the restart file and the diagnostics binary -- and flip to the H7
+// convention on the way in, exactly as ELMxxSetSnwRds does. They exist so a
+// restart can seed the authoritative `_sno` state; without them only the
+// NLEVTOT mirrors could be written, and the next kernel would overwrite them
+// from the stale split arrays.
+
+void ELMxxSetTSoisnoSno(ELMxxType elm, const double *v, const int sz[2], ELMxxErrorCode *s)
+{
+  ELMXX::SetView2D(elm->naturalCol.t_soisno_sno, v, sz, s);
+  if (*s == ELMXX_SUCCESS)
+    ELMXX::FlipSnowLayers(elm->naturalCol.t_soisno_sno, elm->numNaturalColumns);
+}
+
+void ELMxxSetH2osoiLiqSno(ELMxxType elm, const double *v, const int sz[2], ELMxxErrorCode *s)
+{
+  ELMXX::SetView2D(elm->naturalCol.h2osoi_liq_sno, v, sz, s);
+  if (*s == ELMXX_SUCCESS)
+    ELMXX::FlipSnowLayers(elm->naturalCol.h2osoi_liq_sno, elm->numNaturalColumns);
+}
+
+void ELMxxSetH2osoiIceSno(ELMxxType elm, const double *v, const int sz[2], ELMxxErrorCode *s)
+{
+  ELMXX::SetView2D(elm->naturalCol.h2osoi_ice_sno, v, sz, s);
+  if (*s == ELMXX_SUCCESS)
+    ELMXX::FlipSnowLayers(elm->naturalCol.h2osoi_ice_sno, elm->numNaturalColumns);
+}
+
+void ELMxxSetDzSno(ELMxxType elm, const double *v, const int sz[2], ELMxxErrorCode *s)
+{
+  ELMXX::SetView2D(elm->naturalCol.dz_sno, v, sz, s);
+  if (*s == ELMXX_SUCCESS)
+    ELMXX::FlipSnowLayers(elm->naturalCol.dz_sno, elm->numNaturalColumns);
+}
+
+// NOT flipped: qflx_snofrz_lyr is stored ELM-ordered, because SoilTemperature
+// produces it and SnowAge_grain consumes it and both speak ELM ordering.
+void ELMxxSetQflxSnofrzLyr(ELMxxType elm, const double *v, const int sz[2], ELMxxErrorCode *s)
+{ ELMXX::SetView2D(elm->naturalCol.qflx_snofrz_lyr, v, sz, s); }
+
 void ELMxxSetMssBcphi(ELMxxType elm, const double *v, const int sz[2], ELMxxErrorCode *s)
 {
   ELMXX::SetView2D(elm->naturalCol.mss_bcphi, v, sz, s);

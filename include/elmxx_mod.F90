@@ -127,6 +127,69 @@ module elmxx_mod
       integer(c_int)     :: status
     end subroutine ELMxxSetAlbsniHst_C
 
+    subroutine ELMxxSetTSoisnoSoi_C(elm, values, sz, status) &
+        bind(C, name="ELMxxSetTSoisnoSoi")
+      import :: c_ptr, c_int
+      type(c_ptr), value :: elm
+      type(c_ptr), value :: values
+      integer(c_int)     :: sz(2)
+      integer(c_int)     :: status
+    end subroutine ELMxxSetTSoisnoSoi_C
+
+    subroutine ELMxxSetSnwRds_C(elm, values, sz, status) &
+        bind(C, name="ELMxxSetSnwRds")
+      import :: c_ptr, c_int
+      type(c_ptr), value :: elm
+      type(c_ptr), value :: values
+      integer(c_int)     :: sz(2)
+      integer(c_int)     :: status
+    end subroutine ELMxxSetSnwRds_C
+
+    subroutine ELMxxSetTSoisnoSno_C(elm, values, sz, status) &
+        bind(C, name="ELMxxSetTSoisnoSno")
+      import :: c_ptr, c_int
+      type(c_ptr), value :: elm
+      type(c_ptr), value :: values
+      integer(c_int)     :: sz(2)
+      integer(c_int)     :: status
+    end subroutine ELMxxSetTSoisnoSno_C
+
+    subroutine ELMxxSetH2osoiLiqSno_C(elm, values, sz, status) &
+        bind(C, name="ELMxxSetH2osoiLiqSno")
+      import :: c_ptr, c_int
+      type(c_ptr), value :: elm
+      type(c_ptr), value :: values
+      integer(c_int)     :: sz(2)
+      integer(c_int)     :: status
+    end subroutine ELMxxSetH2osoiLiqSno_C
+
+    subroutine ELMxxSetH2osoiIceSno_C(elm, values, sz, status) &
+        bind(C, name="ELMxxSetH2osoiIceSno")
+      import :: c_ptr, c_int
+      type(c_ptr), value :: elm
+      type(c_ptr), value :: values
+      integer(c_int)     :: sz(2)
+      integer(c_int)     :: status
+    end subroutine ELMxxSetH2osoiIceSno_C
+
+    subroutine ELMxxSetDzSno_C(elm, values, sz, status) &
+        bind(C, name="ELMxxSetDzSno")
+      import :: c_ptr, c_int
+      type(c_ptr), value :: elm
+      type(c_ptr), value :: values
+      integer(c_int)     :: sz(2)
+      integer(c_int)     :: status
+    end subroutine ELMxxSetDzSno_C
+
+    subroutine ELMxxSetQflxSnofrzLyr_C(elm, values, sz, status) &
+        bind(C, name="ELMxxSetQflxSnofrzLyr")
+      import :: c_ptr, c_int
+      type(c_ptr), value :: elm
+      type(c_ptr), value :: values
+      integer(c_int)     :: sz(2)
+      integer(c_int)     :: status
+    end subroutine ELMxxSetQflxSnofrzLyr_C
+
     subroutine ELMxxSetSnicarOptics_C(elm, a1, a2, a3, a4, a5, a6, status) &
         bind(C, name="ELMxxSetSnicarOptics")
       import :: c_ptr, c_int
@@ -8295,6 +8358,62 @@ contains
     integer(c_int), intent(out) :: status
     call ELMxxSetAlbsniHst_C(elm%ptr, c_loc(values), sz, status)
   end subroutine ELMxxSetAlbsniHst
+
+  subroutine ELMxxSetTSoisnoSoi(elm, values, sz, status)
+    type(ELMxxType), intent(in) :: elm
+    real(c_double), target, intent(in) :: values(*)
+    integer(c_int), intent(in) :: sz(2)
+    integer(c_int), intent(out) :: status
+    call ELMxxSetTSoisnoSoi_C(elm%ptr, c_loc(values), sz, status)
+  end subroutine ELMxxSetTSoisnoSoi
+
+  subroutine ELMxxSetSnwRds(elm, values, sz, status)
+    type(ELMxxType), intent(in) :: elm
+    real(c_double), target, intent(in) :: values(*)
+    integer(c_int), intent(in) :: sz(2)
+    integer(c_int), intent(out) :: status
+    call ELMxxSetSnwRds_C(elm%ptr, c_loc(values), sz, status)
+  end subroutine ELMxxSetSnwRds
+
+  subroutine ELMxxSetTSoisnoSno(elm, values, sz, status)
+    type(ELMxxType), intent(in) :: elm
+    real(c_double), target, intent(in) :: values(*)
+    integer(c_int), intent(in) :: sz(2)
+    integer(c_int), intent(out) :: status
+    call ELMxxSetTSoisnoSno_C(elm%ptr, c_loc(values), sz, status)
+  end subroutine ELMxxSetTSoisnoSno
+
+  subroutine ELMxxSetH2osoiLiqSno(elm, values, sz, status)
+    type(ELMxxType), intent(in) :: elm
+    real(c_double), target, intent(in) :: values(*)
+    integer(c_int), intent(in) :: sz(2)
+    integer(c_int), intent(out) :: status
+    call ELMxxSetH2osoiLiqSno_C(elm%ptr, c_loc(values), sz, status)
+  end subroutine ELMxxSetH2osoiLiqSno
+
+  subroutine ELMxxSetH2osoiIceSno(elm, values, sz, status)
+    type(ELMxxType), intent(in) :: elm
+    real(c_double), target, intent(in) :: values(*)
+    integer(c_int), intent(in) :: sz(2)
+    integer(c_int), intent(out) :: status
+    call ELMxxSetH2osoiIceSno_C(elm%ptr, c_loc(values), sz, status)
+  end subroutine ELMxxSetH2osoiIceSno
+
+  subroutine ELMxxSetDzSno(elm, values, sz, status)
+    type(ELMxxType), intent(in) :: elm
+    real(c_double), target, intent(in) :: values(*)
+    integer(c_int), intent(in) :: sz(2)
+    integer(c_int), intent(out) :: status
+    call ELMxxSetDzSno_C(elm%ptr, c_loc(values), sz, status)
+  end subroutine ELMxxSetDzSno
+
+  subroutine ELMxxSetQflxSnofrzLyr(elm, values, sz, status)
+    type(ELMxxType), intent(in) :: elm
+    real(c_double), target, intent(in) :: values(*)
+    integer(c_int), intent(in) :: sz(2)
+    integer(c_int), intent(out) :: status
+    call ELMxxSetQflxSnofrzLyr_C(elm%ptr, c_loc(values), sz, status)
+  end subroutine ELMxxSetQflxSnofrzLyr
 
   subroutine ELMxxSetSnicarOptics(elm, ss_drc, asm_drc, ext_drc, &
                                   ss_dfs, asm_dfs, ext_dfs, status)

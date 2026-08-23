@@ -119,6 +119,20 @@ ELMXX_EXTERN void ELMxxSetAlbsniHst(ELMxxType elm, const double *values,
 /// Set SNICAR direct VIS absorption (C, NLEVSNO+1).
 /// Push the pure-snow SNICAR Mie tables. Each array is
 /// (NUMRAD_SNW=5, IDX_MIE_SNW_MX=1471) in C order.
+/// Snow-dimensioned state, (C, NLEVSNO), ELM-ordered input (slot NLEVSNO-1
+/// soil-adjacent); flipped to the H7 convention internally.
+ELMXX_EXTERN void ELMxxSetTSoisnoSno(ELMxxType elm, const double *values,
+    const int size[2], ELMxxErrorCode *status);
+ELMXX_EXTERN void ELMxxSetH2osoiLiqSno(ELMxxType elm, const double *values,
+    const int size[2], ELMxxErrorCode *status);
+ELMXX_EXTERN void ELMxxSetH2osoiIceSno(ELMxxType elm, const double *values,
+    const int size[2], ELMxxErrorCode *status);
+ELMXX_EXTERN void ELMxxSetDzSno(ELMxxType elm, const double *values,
+    const int size[2], ELMxxErrorCode *status);
+/// ELM-ordered and NOT flipped -- see the note at the implementation.
+ELMXX_EXTERN void ELMxxSetQflxSnofrzLyr(ELMxxType elm, const double *values,
+    const int size[2], ELMxxErrorCode *status);
+
 ELMXX_EXTERN void ELMxxSetSnicarOptics(ELMxxType elm,
     const double *ss_alb_drc, const double *asm_prm_drc,
     const double *ext_cff_drc, const double *ss_alb_dfs,
