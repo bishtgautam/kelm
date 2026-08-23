@@ -79,10 +79,11 @@ TEST_F(SnowAgeValidation, SweepAllTimesteps) {
   long n_layers = 0, n_cols_snow = 0;
 
   for (int ts : steps) {
-    // SnowAge_grain runs TWICE per timestep, and the two calls do not carry
-    // the same filters -- the first is typically empty. Taking only the first
-    // record replays the inactive call and compares nothing, so every
-    // occurrence is replayed as its own case.
+    // SnowAge_grain runs TWICE per timestep, from two call sites in
+    // elm_driver: once for the LAKE snow filter and once for the non-lake
+    // one. Taking only the first record replays the lake call, which on
+    // 1x1_glc covers no columns at all, so every occurrence is replayed as
+    // its own case.
     const int nocc = reader_->count(ts, "snowage_in:snl");
     if (nocc == 0) continue;
     if (reader_->count(ts, "snowage_out:snw_rds") != nocc) continue;
