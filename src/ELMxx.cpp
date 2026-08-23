@@ -2477,6 +2477,26 @@ void ELMxxGetQflxEvSnow(ELMxxType elm, double *values, int length,
   ELMXX::GetView1D(elm->naturalPatch.qflx_ev_snow, values, length, status);
 }
 
+/// Reads back naturalPatch.qflx_sub_snow / qflx_dew_snow, the ground-flux
+/// partition of qflx_ev_snow that ELM's SoilFluxesMod computes right after
+/// the heat solve (SoilFluxesMod.F90:445-461) and GroundHeatFluxImpl.h --
+/// its ELMxx counterpart -- does not. Added to check directly against ELM's
+/// soilflx_out:qflx_sub_snow / qflx_dew_snow, since these views have no
+/// producer anywhere in the coupled dispatch and are suspected to stay at
+/// their cold-start zero for the whole run.
+void ELMxxGetQflxSubSnow(ELMxxType elm, double *values, int length,
+                         ELMxxErrorCode *status) {
+  if (!ELMXX::ValidateInputsWithData(elm, values, status)) return;
+  ELMXX::GetView1D(elm->naturalPatch.qflx_sub_snow, values, length, status);
+}
+
+void ELMxxGetQflxDewSnow(ELMxxType elm, double *values, int length,
+                         ELMxxErrorCode *status) {
+  if (!ELMXX::ValidateInputsWithData(elm, values, status)) return;
+  ELMXX::GetView1D(elm->naturalPatch.qflx_dew_snow, values, length, status);
+}
+
+
 void ELMxxGetQflxEvSoil(ELMxxType elm, double *values, int length,
                         ELMxxErrorCode *status) {
   if (!ELMXX::ValidateInputsWithData(elm, values, status)) return;

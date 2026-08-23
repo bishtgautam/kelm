@@ -1634,6 +1634,18 @@ ELMXX_EXTERN void ELMxxGetQflxEvapSoi(ELMxxType elm, double *values,
 ELMXX_EXTERN void ELMxxGetQflxEvSnow(ELMxxType elm, double *values,
                                      int length, ELMxxErrorCode *status);
 
+/// Get the ground-flux partition of qflx_ev_snow into sublimation [mm/s]
+/// (P,). ELM's SoilFluxesMod computes this right after the heat solve;
+/// GroundHeatFluxImpl.h, ELMxx's port of that routine, does not -- these
+/// getters exist to check that directly against ELM's soilflx_out record.
+ELMXX_EXTERN void ELMxxGetQflxSubSnow(ELMxxType elm, double *values,
+                                      int length, ELMxxErrorCode *status);
+
+/// Get the ground-flux partition of qflx_ev_snow into frost/dew [mm/s] (P,).
+/// See ELMxxGetQflxSubSnow.
+ELMXX_EXTERN void ELMxxGetQflxDewSnow(ELMxxType elm, double *values,
+                                      int length, ELMxxErrorCode *status);
+
 /// Get soil evaporation component [mm/s] (P,).
 ELMXX_EXTERN void ELMxxGetQflxEvSoil(ELMxxType elm, double *values,
                                      int length, ELMxxErrorCode *status);
