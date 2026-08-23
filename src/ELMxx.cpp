@@ -2722,6 +2722,7 @@ static ELMXX::SoilTemperatureData BuildSoilTemperatureNaturalView(ELMxxType elm)
   d.snl = elm->naturalCol.snl;
   d.t_h2osfc = elm->naturalCol.t_h2osfc;
   d.h2osno = elm->naturalCol.h2osno;
+  d.qflx_snofrz_lyr = elm->naturalCol.qflx_snofrz_lyr;
   d.imelt = elm->naturalCol.imelt;
   d.frac_sno_eff = elm->naturalCol.frac_sno_eff;
   d.frac_h2osfc = elm->naturalCol.frac_h2osfc;

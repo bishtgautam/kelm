@@ -87,6 +87,11 @@ struct SoilTemperatureData {
   DECLARE_DEVICE_VIEW(2DR8, h2osoi_liq_out);   // updated liq [kg/m²]
   DECLARE_DEVICE_VIEW(2DR8, h2osoi_ice_out);   // updated ice [kg/m²]
   DECLARE_DEVICE_VIEW(1DR8, xmf);               // phase-change heat [W/m²]
+  /// Per-layer snow freezing rate [kg/m²/s], (ncol, NLEVSNO) in ELM order --
+  /// the ice a snow layer GAINED during phase change, positive definite.
+  /// SnowAge_grain's re-freezing term is the only consumer, and this is the
+  /// one input it cannot get from anywhere else.
+  DECLARE_DEVICE_VIEW(2DR8, qflx_snofrz_lyr);
   DECLARE_DEVICE_VIEW(1DR8, t_grnd_out);        // updated ground T [K]
   DECLARE_DEVICE_VIEW(1DR8, eflx_building_heat); // urban nonroad building flux [W/m²]
 
@@ -157,6 +162,7 @@ struct SoilTemperatureData {
     // Outputs
     ALLOCATE_DEVICE_VIEW_UNINIT(t_soisno_out, Array2DR8, nc, N)
     ALLOCATE_DEVICE_VIEW_UNINIT(t_h2osfc_out, Array1DR8, nc)
+    ALLOCATE_DEVICE_VIEW(qflx_snofrz_lyr, Array2DR8, nc, NLEVSNO)
     ALLOCATE_DEVICE_VIEW_UNINIT(h2osoi_liq_out, Array2DR8, nc, N)
     ALLOCATE_DEVICE_VIEW_UNINIT(h2osoi_ice_out, Array2DR8, nc, N)
     ALLOCATE_DEVICE_VIEW_UNINIT(xmf, Array1DR8, nc)

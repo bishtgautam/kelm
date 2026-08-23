@@ -892,6 +892,15 @@ void SoilTemperatureNonUrban(int c, const SoilTemperatureData &d)
   double xmf_val;
   PhaseChangeBeta(c, d, fact, t_new, liq_new, ice_new, xmf_val);
 
+  // Ice GAINED by each snow layer during phase change, which is ELM's
+  // qflx_snofrz_lyr = max(0, h2osoi_ice - wice0)/dtime. ice_new started as a
+  // copy of d.h2osoi_ice, so the pre-change value is still readable there.
+  // The _p1 snow half is already in ELM order, so slot j maps straight across.
+  for (int j = 0; j < NLEVSNO; ++j) {
+    d.qflx_snofrz_lyr(c, j) =
+        Kokkos::fmax(0.0, ice_new[j] - d.h2osoi_ice(c, j)) / d.dtime;
+  }
+
   // ── Step 8: Ground temperature ──────────────────────────────────
   const double frac_sno = d.frac_sno_eff(c);
   const double frac_h2o = d.frac_h2osfc(c);

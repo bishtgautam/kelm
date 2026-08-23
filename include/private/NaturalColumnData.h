@@ -97,6 +97,13 @@ struct NaturalColumnData {
   DECLARE_DEVICE_VIEW(2DReal, swe_old)         // col_ws%swe_old — start-of-step layer SWE (C, NLEVTOT) [kg/m2]
   DECLARE_DEVICE_VIEW(2DI4,   imelt)           // melt flag (C, NLEVTOT)
   DECLARE_DEVICE_VIEW(2DReal, snw_rds)         // snow grain radius (C, NLEVSNO) [µm]
+  /// Per-layer snow freezing rate [kg/m²/s], (C, NLEVSNO).
+  ///
+  /// ELM-ORDERED, unlike the `_sno` arrays beside it: slot NLEVSNO-1 is
+  /// soil-adjacent. SoilTemperature produces it in the `_p1` layout and
+  /// SnowAge_grain consumes it in ELM order, so both ends of its only
+  /// data path speak ELM ordering and a flip would be two wasted reflections.
+  DECLARE_DEVICE_VIEW(2DReal, qflx_snofrz_lyr)
 
   // Aerosol mass in snow, aerosol_vars%mss_*_col (C, NLEVSNO) [kg].
   // Carried so SnowWater/Combine/Divide can transport them; SNICAR consumes them.
@@ -389,6 +396,7 @@ struct NaturalColumnData {
     ALLOCATE_DEVICE_VIEW(swe_old,        Array2DReal, numColumns, NLEVTOT)
     ALLOCATE_DEVICE_VIEW_INT(imelt,      Array2DI4,   numColumns, NLEVTOT)
     ALLOCATE_DEVICE_VIEW(snw_rds,        Array2DReal, numColumns, NLEVSNO)
+    ALLOCATE_DEVICE_VIEW(qflx_snofrz_lyr, Array2DReal, numColumns, NLEVSNO)
     ALLOCATE_DEVICE_VIEW(mss_bcphi,      Array2DReal, numColumns, NLEVSNO)
     ALLOCATE_DEVICE_VIEW(mss_bcpho,      Array2DReal, numColumns, NLEVSNO)
     ALLOCATE_DEVICE_VIEW(mss_ocphi,      Array2DReal, numColumns, NLEVSNO)

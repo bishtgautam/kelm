@@ -393,6 +393,24 @@ protected:
         }
       }
 
+      // ── Compare 2D output: qflx_snofrz_lyr (snow layers only) ──
+      //
+      // The re-freezing input SnowAge_grain needs. It is derived here rather
+      // than carried, so it gets checked here rather than trusted.
+      {
+        double frz[NLEVSNO];
+        get_2d_row(d.qflx_snofrz_lyr, 0, frz, NLEVSNO);
+        row = get_2d_row_ptr(outputs, "qflx_snofrz_lyr", ci, n2);
+        if (row) {
+          for (int j = 0; j < NLEVSNO; ++j) {
+            if (std::fabs(row[j]) < 1.0e+35) {
+              expect_near(frz[j], row[j],
+                          col_tag + ":qflx_snofrz_lyr[" + std::to_string(j) + "]");
+            }
+          }
+        }
+      }
+
       // ── Compare 2D output: fact (21 → 20 mapping) ──
       {
         double actual21[NLEVTOT_P1];
