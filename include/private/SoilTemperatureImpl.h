@@ -713,10 +713,24 @@ void PhaseChangeBetaEx(
     double xm = hm * dt / HFUS;
 
     // ── Thin snow special handling ────────────────────────────────
+    // ELM (SoilTemperatureMod.F90 ~1650): when there is no discrete snow
+    // layer (snl==0) but an unlayered snow slab sits on soil layer 1
+    // (h2osno>0), melt energy computed for that layer melts the SLAB
+    // first, not the soil ice -- h2osno and snow_depth are written back
+    // directly here, proportionally. This block used to compute the
+    // diversion (correctly protecting soil ice from over-melting) but
+    // never wrote the result back to h2osno/snow_depth -- found by code
+    // inspection: SoilTemperatureData declared both views but nothing
+    // here ever assigned to them. See STATUS.md, G11, for the
+    // trajectory-level signature this was found investigating (a
+    // persistent, growing h2osno bias in the unlayered regime) and the
+    // measured effect of this fix.
     if (!is_snow && is_first_soil && snl_val == 0 && h2osno_c > 0.0 && xm > 0.0) {
       const double temp1 = h2osno_c;
       const double h2osno_new = Kokkos::fmax(0.0, temp1 - xm);
       const double heatr_thin = hm - HFUS * (temp1 - h2osno_new) / dt;
+      d.h2osno(c) = h2osno_new;
+      d.snow_depth(c) *= h2osno_new / temp1;
       if (heatr_thin > 0.0) {
         xm = heatr_thin * dt / HFUS;
         hm = heatr_thin;

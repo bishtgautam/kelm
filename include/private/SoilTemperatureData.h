@@ -45,6 +45,8 @@ struct SoilTemperatureData {
   DECLARE_DEVICE_VIEW(2DR8, h2osoi_ice);   // ice [kg/m²]
   DECLARE_DEVICE_VIEW(1DR8, t_h2osfc);      // SSW temperature [K]
   DECLARE_DEVICE_VIEW(1DR8, h2osno);        // snow water equiv [mm]
+  DECLARE_DEVICE_VIEW(1DR8, snow_depth);    // snow depth [m], written only by the
+                                             // thin-snow (snl==0) melt diversion below
 
   // ── Fractions ────────────────────────────────────────────────────
   DECLARE_DEVICE_VIEW(1DR8, frac_sno_eff);  // effective snow fraction
@@ -123,6 +125,7 @@ struct SoilTemperatureData {
     ALLOCATE_DEVICE_VIEW_UNINIT(h2osoi_ice, Array2DR8, nc, N)
     ALLOCATE_DEVICE_VIEW_UNINIT(t_h2osfc, Array1DR8, nc)
     ALLOCATE_DEVICE_VIEW_UNINIT(h2osno, Array1DR8, nc)
+    ALLOCATE_DEVICE_VIEW_UNINIT(snow_depth, Array1DR8, nc)
 
     // Fractions
     ALLOCATE_DEVICE_VIEW_UNINIT(frac_sno_eff, Array1DR8, nc)
