@@ -112,26 +112,13 @@ void SnowWaterColumn(const int c, const NaturalColumnData &col,
                    * (col.qflx_dew_snow(c) + col.qflx_dew_grnd(c)
                       + col.qflx_rain_grnd(c)) * dtime;
 
-  // ── Resum h2osno / snow_depth from the (now-renewed) layer masses ──
-  //
-  // ELM's SnowWater ends with an UNCONDITIONAL recompute of the bulk column
-  // values from the per-layer arrays (SnowHydrologyMod.F90:963-980):
-  //   h2osno = 0; snow_depth = 0
-  //   do j = -nlevsno+1, 0 [if j >= snl+1]: h2osno += ice+liq; snow_depth += dz
-  // Without it, the dew/sublimation renewal above updates
-  // h2osoi_ice_sno(jtop) but that update never reaches the bulk h2osno the
-  // rest of the model reads -- CanopyHydrology's h2osno stands until
-  // something else happens to touch it, silently stranding the renewed mass
-  // in the layer array.
-  {
-    double h2osno_sum = 0.0, snow_depth_sum = 0.0;
-    for (int j = 0; j <= jtop; ++j) {
-      h2osno_sum     += col.h2osoi_ice_sno(c, j) + col.h2osoi_liq_sno(c, j);
-      snow_depth_sum += col.dz_sno(c, j);
-    }
-    col.h2osno(c)     = h2osno_sum;
-    col.snow_depth(c) = snow_depth_sum;
-  }
+  // No h2osno/snow_depth resum here: in ELM the unconditional recompute
+  // living at what looked like the end of SnowWater (SnowHydrologyMod.F90
+  // ~965-995) is actually inside CombineSnowLayers, not SnowWater -- traced
+  // by finding ELM's own bulk h2osno stays stale through snowwater_out while
+  // the per-layer arrays already carry the renewed mass. SnowLayerCombine-
+  // Column below already resums correctly at the matching point; adding one
+  // here duplicated it. See plans/STATUS.md, G12.
 }
 
 KOKKOS_INLINE_FUNCTION
