@@ -8329,6 +8329,101 @@ module elmxx_mod
       integer(c_int)     :: status
     end subroutine ELMxxSetZiSoi_C
 
+    ! --- History output (minimal monthly h0-equivalent registry) ---
+
+    subroutine ELMxxHistoryActivateDefaults_C(elm, status) &
+        bind(C, name="ELMxxHistoryActivateDefaults")
+      import :: c_ptr, c_int
+      type(c_ptr), value :: elm
+      integer(c_int)     :: status
+    end subroutine ELMxxHistoryActivateDefaults_C
+
+    subroutine ELMxxHistoryActivate_C(elm, name, status) &
+        bind(C, name="ELMxxHistoryActivate")
+      import :: c_ptr, c_int
+      type(c_ptr), value :: elm
+      type(c_ptr), value :: name
+      integer(c_int)     :: status
+    end subroutine ELMxxHistoryActivate_C
+
+    function ELMxxHistoryActiveCount_C(elm, status) result(n) &
+        bind(C, name="ELMxxHistoryActiveCount")
+      import :: c_ptr, c_int
+      type(c_ptr), value :: elm
+      integer(c_int)     :: status
+      integer(c_int)     :: n
+    end function ELMxxHistoryActiveCount_C
+
+    subroutine ELMxxHistoryActiveName_C(elm, i, buf, buflen, status) &
+        bind(C, name="ELMxxHistoryActiveName")
+      import :: c_ptr, c_int
+      type(c_ptr), value    :: elm
+      integer(c_int), value :: i
+      type(c_ptr), value    :: buf
+      integer(c_int), value :: buflen
+      integer(c_int)        :: status
+    end subroutine ELMxxHistoryActiveName_C
+
+    subroutine ELMxxHistoryActiveUnits_C(elm, i, buf, buflen, status) &
+        bind(C, name="ELMxxHistoryActiveUnits")
+      import :: c_ptr, c_int
+      type(c_ptr), value    :: elm
+      integer(c_int), value :: i
+      type(c_ptr), value    :: buf
+      integer(c_int), value :: buflen
+      integer(c_int)        :: status
+    end subroutine ELMxxHistoryActiveUnits_C
+
+    subroutine ELMxxHistoryActiveLongName_C(elm, i, buf, buflen, status) &
+        bind(C, name="ELMxxHistoryActiveLongName")
+      import :: c_ptr, c_int
+      type(c_ptr), value    :: elm
+      integer(c_int), value :: i
+      type(c_ptr), value    :: buf
+      integer(c_int), value :: buflen
+      integer(c_int)        :: status
+    end subroutine ELMxxHistoryActiveLongName_C
+
+    function ELMxxHistoryActiveIsAvg_C(elm, i, status) result(is_avg) &
+        bind(C, name="ELMxxHistoryActiveIsAvg")
+      import :: c_ptr, c_int
+      type(c_ptr), value    :: elm
+      integer(c_int), value :: i
+      integer(c_int)        :: status
+      integer(c_int)        :: is_avg
+    end function ELMxxHistoryActiveIsAvg_C
+
+    subroutine ELMxxHistoryAccumulate_C(elm, status) &
+        bind(C, name="ELMxxHistoryAccumulate")
+      import :: c_ptr, c_int
+      type(c_ptr), value :: elm
+      integer(c_int)     :: status
+    end subroutine ELMxxHistoryAccumulate_C
+
+    subroutine ELMxxHistoryNormalize_C(elm, status) &
+        bind(C, name="ELMxxHistoryNormalize")
+      import :: c_ptr, c_int
+      type(c_ptr), value :: elm
+      integer(c_int)     :: status
+    end subroutine ELMxxHistoryNormalize_C
+
+    subroutine ELMxxHistoryGetField_C(elm, name, values, length, status) &
+        bind(C, name="ELMxxHistoryGetField")
+      import :: c_ptr, c_int
+      type(c_ptr), value    :: elm
+      type(c_ptr), value    :: name
+      type(c_ptr), value    :: values
+      integer(c_int), value :: length
+      integer(c_int)        :: status
+    end subroutine ELMxxHistoryGetField_C
+
+    subroutine ELMxxHistoryReset_C(elm, status) &
+        bind(C, name="ELMxxHistoryReset")
+      import :: c_ptr, c_int
+      type(c_ptr), value :: elm
+      integer(c_int)     :: status
+    end subroutine ELMxxHistoryReset_C
+
   end interface
 
   ! ----------------------------------------------------------------
@@ -15723,5 +15818,116 @@ contains
     integer(c_int), intent(out) :: status
     call ELMxxSetZiSoi_C(elm%ptr, c_loc(values), sz, status)
   end subroutine ELMxxSetZiSoi
+
+  ! ----------------------------------------------------------------
+  ! History output (minimal monthly h0-equivalent registry)
+  ! ----------------------------------------------------------------
+
+  subroutine ELMxxHistoryActivateDefaults(elm, status)
+    type(ELMxxType), intent(in) :: elm
+    integer(c_int), intent(out) :: status
+    call ELMxxHistoryActivateDefaults_C(elm%ptr, status)
+  end subroutine ELMxxHistoryActivateDefaults
+
+  subroutine ELMxxHistoryActivate(elm, name, status)
+    type(ELMxxType), intent(in) :: elm
+    character(len=*), intent(in) :: name
+    integer(c_int), intent(out) :: status
+    character(kind=c_char, len=len_trim(name)+1), target :: cname
+    cname = trim(name)//c_null_char
+    call ELMxxHistoryActivate_C(elm%ptr, c_loc(cname), status)
+  end subroutine ELMxxHistoryActivate
+
+  function ELMxxHistoryActiveCount(elm, status) result(n)
+    type(ELMxxType), intent(in) :: elm
+    integer(c_int), intent(out) :: status
+    integer(c_int) :: n
+    n = ELMxxHistoryActiveCount_C(elm%ptr, status)
+  end function ELMxxHistoryActiveCount
+
+  subroutine ELMxxHistoryActiveName(elm, i, name, status)
+    type(ELMxxType), intent(in) :: elm
+    integer(c_int), intent(in) :: i
+    character(len=*), intent(out) :: name
+    integer(c_int), intent(out) :: status
+    character(kind=c_char, len=len(name)+1), target :: cbuf
+    integer :: n
+    call ELMxxHistoryActiveName_C(elm%ptr, i, c_loc(cbuf), len(cbuf), status)
+    name = ' '
+    if (status == ELMXX_SUCCESS) then
+      n = index(cbuf, c_null_char) - 1
+      if (n < 0) n = len(cbuf)
+      name = cbuf(1:n)
+    end if
+  end subroutine ELMxxHistoryActiveName
+
+  subroutine ELMxxHistoryActiveUnits(elm, i, units, status)
+    type(ELMxxType), intent(in) :: elm
+    integer(c_int), intent(in) :: i
+    character(len=*), intent(out) :: units
+    integer(c_int), intent(out) :: status
+    character(kind=c_char, len=len(units)+1), target :: cbuf
+    integer :: n
+    call ELMxxHistoryActiveUnits_C(elm%ptr, i, c_loc(cbuf), len(cbuf), status)
+    units = ' '
+    if (status == ELMXX_SUCCESS) then
+      n = index(cbuf, c_null_char) - 1
+      if (n < 0) n = len(cbuf)
+      units = cbuf(1:n)
+    end if
+  end subroutine ELMxxHistoryActiveUnits
+
+  subroutine ELMxxHistoryActiveLongName(elm, i, long_name, status)
+    type(ELMxxType), intent(in) :: elm
+    integer(c_int), intent(in) :: i
+    character(len=*), intent(out) :: long_name
+    integer(c_int), intent(out) :: status
+    character(kind=c_char, len=len(long_name)+1), target :: cbuf
+    integer :: n
+    call ELMxxHistoryActiveLongName_C(elm%ptr, i, c_loc(cbuf), len(cbuf), status)
+    long_name = ' '
+    if (status == ELMXX_SUCCESS) then
+      n = index(cbuf, c_null_char) - 1
+      if (n < 0) n = len(cbuf)
+      long_name = cbuf(1:n)
+    end if
+  end subroutine ELMxxHistoryActiveLongName
+
+  function ELMxxHistoryActiveIsAvg(elm, i, status) result(is_avg)
+    type(ELMxxType), intent(in) :: elm
+    integer(c_int), intent(in) :: i
+    integer(c_int), intent(out) :: status
+    integer(c_int) :: is_avg
+    is_avg = ELMxxHistoryActiveIsAvg_C(elm%ptr, i, status)
+  end function ELMxxHistoryActiveIsAvg
+
+  subroutine ELMxxHistoryAccumulate(elm, status)
+    type(ELMxxType), intent(in) :: elm
+    integer(c_int), intent(out) :: status
+    call ELMxxHistoryAccumulate_C(elm%ptr, status)
+  end subroutine ELMxxHistoryAccumulate
+
+  subroutine ELMxxHistoryNormalize(elm, status)
+    type(ELMxxType), intent(in) :: elm
+    integer(c_int), intent(out) :: status
+    call ELMxxHistoryNormalize_C(elm%ptr, status)
+  end subroutine ELMxxHistoryNormalize
+
+  subroutine ELMxxHistoryGetField(elm, name, values, length, status)
+    type(ELMxxType), intent(in) :: elm
+    character(len=*), intent(in) :: name
+    real(c_double), target, intent(inout) :: values(*)
+    integer(c_int), intent(in) :: length
+    integer(c_int), intent(out) :: status
+    character(kind=c_char, len=len_trim(name)+1), target :: cname
+    cname = trim(name)//c_null_char
+    call ELMxxHistoryGetField_C(elm%ptr, c_loc(cname), c_loc(values), length, status)
+  end subroutine ELMxxHistoryGetField
+
+  subroutine ELMxxHistoryReset(elm, status)
+    type(ELMxxType), intent(in) :: elm
+    integer(c_int), intent(out) :: status
+    call ELMxxHistoryReset_C(elm%ptr, status)
+  end subroutine ELMxxHistoryReset
 
 end module elmxx_mod

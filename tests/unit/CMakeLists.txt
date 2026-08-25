@@ -159,3 +159,16 @@ target_link_libraries(test_snow_multilayer
 )
 
 add_test(NAME SnowMultilayerTests COMMAND test_snow_multilayer)
+
+# Test executable for the history-output registry
+add_executable(test_history
+    test_history.cpp
+)
+
+target_link_libraries(test_history
+    elmxx
+    kokkoscore
+    gtest
+)
+
+add_test(NAME HistoryTests COMMAND test_history)

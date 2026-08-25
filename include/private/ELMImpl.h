@@ -3,6 +3,7 @@
 
 #include "private/Constants.h"
 #include "private/DataTypes.h"
+#include "private/HistData.h"
 #include "private/KokkosViewMacros.h"
 #include "private/NaturalColumnData.h"
 #include "private/SnicarData.h"
@@ -57,6 +58,7 @@ struct _p_ELMxx {
   UrbanColumnData   urbanCol;     // shared-kernel urban column state
   UrbanPatchData    urbanPatch;   // shared-kernel urban patch state
   SharedKernelMetadata shared;    // filters and cross-level forcing for common kernels
+  HistoryData       hist;         // history-output masterlist and accumulation state
 
   // --- Config scalars for shared kernels ---
   double dtime            = 1800.0; // model timestep [s]

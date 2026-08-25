@@ -42,6 +42,7 @@ void ComputeCanopySunShadeFractions(_p_ELMxx &elm);
 void ComputeCanopyTemperature(_p_ELMxx &elm);
 void ComputeBareGroundFluxes(_p_ELMxx &elm);
 void ComputeCanopyFluxes(_p_ELMxx &elm, const Real dtime);
+void RegisterAllHistoryFields(_p_ELMxx &elm); // History.cpp
 }
 
 // The public opaque handle points to the internal implementation struct.
@@ -67,6 +68,7 @@ void ELMxxCreate(int numNaturalColumns, int numNaturalPatches,
   try {
     *elm = new _p_ELMxx(numNaturalColumns, numNaturalPatches,
                         numUrbanLandunits);
+    ELMXX::RegisterAllHistoryFields(**elm);
     *status = ELMXX_SUCCESS;
   } catch (...) {
     *status = ELMXX_ERR_INTERNAL;

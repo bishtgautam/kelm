@@ -12,6 +12,7 @@ set(ELMXX_SOURCES
     BareGroundFluxes.cpp
     CanopyFluxes.cpp
     UrbanFluxes.cpp
+    History.cpp
 )
 
 set(ELMXX_FORTRAN_SOURCES

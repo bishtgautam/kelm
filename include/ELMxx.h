@@ -2860,4 +2860,74 @@ ELMXX_EXTERN void ELMxxGetLH_EflxGrndLake(ELMxxType elm, double *values, int len
 /// Run LakeHydrology.
 ELMXX_EXTERN void ELMxxComputeLakeHydrology(ELMxxType elm, ELMxxErrorCode *status);
 
+/* ===================================================================
+ *  History output — minimal monthly (h0-equivalent) registry
+ *
+ *  A masterlist of natural-vegetation-column fields is registered
+ *  unconditionally inside ELMxxCreate (RegisterAllHistoryFields,
+ *  History.cpp) -- registering a NEW field needs a rebuild, the same as
+ *  ELM's hist_addfld1d would. Which already-registered fields end up
+ *  accumulating is runtime-selectable via the functions below -- ELM's
+ *  hist_fincl equivalent, no rebuild needed.
+ * =================================================================== */
+
+/// Activate every masterlist field registered with default_active=true.
+/// Call once, before any ELMxxHistoryActivate calls for namelist additions.
+ELMXX_EXTERN void ELMxxHistoryActivateDefaults(ELMxxType elm,
+                                               ELMxxErrorCode *status);
+
+/// Activate one masterlist field by exact name. ELMXX_ERR_INVALID_ARGUMENT
+/// if the name is unknown or already active. ELMXX_ERR_INTERNAL if the
+/// field is PATCH_TO_COL and the sum(wtcol)==1 per-column invariant its
+/// reduction assumes does not hold.
+ELMXX_EXTERN void ELMxxHistoryActivate(ELMxxType elm, const char *name,
+                                       ELMxxErrorCode *status);
+
+/// Number of currently-active history fields, in activation order.
+ELMXX_EXTERN int ELMxxHistoryActiveCount(ELMxxType elm, ELMxxErrorCode *status);
+
+/// Name of the i-th active field (0-based). `buf` must hold at least
+/// `buflen` bytes; the copy is NUL-terminated and truncated if it doesn't
+/// fit.
+ELMXX_EXTERN void ELMxxHistoryActiveName(ELMxxType elm, int i, char *buf,
+                                         int buflen, ELMxxErrorCode *status);
+
+/// Units string of the i-th active field. Same buffer contract as
+/// ELMxxHistoryActiveName.
+ELMXX_EXTERN void ELMxxHistoryActiveUnits(ELMxxType elm, int i, char *buf,
+                                          int buflen, ELMxxErrorCode *status);
+
+/// Long-name string of the i-th active field. Same buffer contract as
+/// ELMxxHistoryActiveName.
+ELMXX_EXTERN void ELMxxHistoryActiveLongName(ELMxxType elm, int i, char *buf,
+                                             int buflen,
+                                             ELMxxErrorCode *status);
+
+/// 1 if the i-th active field's avgflag is AVG (needs month-end
+/// normalize-by-nacs and a "time: mean" cell_methods attribute); 0 for
+/// INST/MAX/MIN fields, whose hbuf is already the month-end answer.
+ELMXX_EXTERN int ELMxxHistoryActiveIsAvg(ELMxxType elm, int i,
+                                         ELMxxErrorCode *status);
+
+/// Accumulate one step into every active field's hbuf. Pure device work --
+/// call once per internal step, after phenology/SurfaceAlbedo (see the
+/// plan for why: those update ELAI/ESAI/LAISUN/LAISHA after this step's
+/// other state is otherwise final).
+ELMXX_EXTERN void ELMxxHistoryAccumulate(ELMxxType elm, ELMxxErrorCode *status);
+
+/// Divide every active AVG field's hbuf by the accumulated step count, in
+/// place. Call once at month-end, before ELMxxHistoryGetField.
+ELMXX_EXTERN void ELMxxHistoryNormalize(ELMxxType elm, ELMxxErrorCode *status);
+
+/// Copy an active field's (normalized) hbuf out to a host buffer of
+/// numNaturalColumns values, by name.
+ELMXX_EXTERN void ELMxxHistoryGetField(ELMxxType elm, const char *name,
+                                       double *values, int length,
+                                       ELMxxErrorCode *status);
+
+/// Zero every active field's hbuf and reset the step counter to 0. Call
+/// once at month-end, after ELMxxHistoryGetField has pulled every active
+/// field.
+ELMXX_EXTERN void ELMxxHistoryReset(ELMxxType elm, ELMxxErrorCode *status);
+
 #endif /* ELMXX_H */
