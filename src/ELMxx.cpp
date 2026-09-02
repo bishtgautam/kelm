@@ -25,6 +25,7 @@
 #include "private/PhotosynForcingImpl.h"
 #include "private/PhenologyImpl.h"
 #include "private/HydrologyDrainageImpl.h"
+#include "private/SoilHydrologyImpl.h"
 #include "private/LakeFluxesImpl.h"
 #include "private/LakeTemperatureImpl.h"
 #include "private/LakeHydrologyImpl.h"
@@ -3282,6 +3283,63 @@ static ELMXX::RootWaterUpdateData BuildRootWaterUpdateNaturalView(ELMxxType elm)
   return d;
 }
 
+static ELMXX::SoilHydrologyData BuildSoilHydrologyNaturalView(ELMxxType elm) {
+  ELMXX::SoilHydrologyData d;
+
+  d.numCols = elm->numNaturalColumns;
+  d.numFilterC = elm->shared.numFilterHydrologyC;
+  d.dtime = elm->dtime;
+
+  d.origflag = elm->origflag;
+  d.h2osfcflag = elm->h2osfcflag;
+  d.e_ice = elm->e_ice;
+  d.watmin = 0.01;  // elm_varcon.F90:73
+  d.pondmx = 0.0;   // elm_varcon.F90:104
+  d.rsub_top_globalmax = elm->rsub_top_globalmax;
+
+  d.filter_hydrologyc = elm->shared.filter_hydrologyc;
+  d.nlevbed = elm->naturalCol.nlevbed;
+  d.snl = elm->naturalCol.snl;
+
+  d.dz = elm->naturalCol.dz_soi;
+  d.z = elm->naturalCol.zc_soi;
+  d.zi = elm->naturalCol.zi_soi;
+
+  d.watsat = elm->naturalCol.watsat_soi;
+  d.sucsat = elm->naturalCol.sucsat;
+  d.bsw = elm->naturalCol.bsw;
+  d.hksat = elm->naturalCol.hksat;
+  d.eff_porosity = elm->naturalCol.eff_porosity;
+  d.hkdepth = elm->naturalCol.hkdepth;
+  d.topo_slope = elm->naturalCol.topo_slope;
+
+  d.h2osoi_liq = elm->naturalCol.h2osoi_liq_soi;
+  d.h2osoi_ice = elm->naturalCol.h2osoi_ice_soi;
+  d.h2osoi_vol = elm->naturalCol.h2osoi_vol;
+  d.icefrac = elm->naturalCol.icefrac;
+  d.t_soisno = elm->naturalCol.t_soisno_soi;
+  d.zwt = elm->naturalCol.zwt;
+  d.zwt_perched = elm->naturalCol.zwt_perched;
+  d.frost_table = elm->naturalCol.frost_table;
+  d.wa = elm->naturalCol.wa;
+  d.h2osfc = elm->naturalCol.h2osfc;
+
+  d.qcharge = elm->naturalCol.qcharge;
+  d.frac_h2osfc = elm->naturalCol.frac_h2osfc;
+  d.qflx_dew_grnd = elm->naturalCol.qflx_dew_grnd;
+  d.qflx_dew_snow = elm->naturalCol.qflx_dew_snow;
+  d.qflx_sub_snow = elm->naturalCol.qflx_sub_snow;
+  d.qflx_drain = elm->naturalCol.qflx_drain;
+  d.qflx_drain_perched = elm->naturalCol.qflx_drain_perched;
+  d.qflx_rsub_sat = elm->naturalCol.qflx_rsub_sat;
+  d.qflx_lnd2ocn = elm->naturalCol.qflx_lnd2ocn;
+  d.qflx_qrgwl = elm->naturalCol.qflx_qrgwl;
+  d.qflx_snwcp_ice = elm->naturalCol.qflx_snwcp_ice_col;
+  d.qflx_snwcp_liq = elm->naturalCol.qflx_snwcp_liq_col;
+
+  return d;
+}
+
 static ELMXX::HydrologyDrainageData BuildHydrologyDrainageNaturalView(
     ELMxxType elm) {
   ELMXX::HydrologyDrainageData d;
@@ -3323,14 +3381,22 @@ static ELMXX::HydrologyDrainageData BuildHydrologyDrainageNaturalView(
 
   d.h2osoi_liq_depth_intg = elm->naturalCol.h2osoi_liq_depth_intg;
   d.h2osoi_ice_depth_intg = elm->naturalCol.h2osoi_ice_depth_intg;
-  d.qflx_drain = elm->naturalCol.qflx_drain_in;
-  d.qflx_drain_perched = elm->naturalCol.qflx_drain_perched_in;
-  d.qflx_surf = elm->naturalCol.qflx_surf_in;
-  d.qflx_h2osfc_surf = elm->naturalCol.qflx_h2osfc_surf_in;
-  d.qflx_infl = elm->naturalCol.qflx_infl_in;
-  d.qflx_rsub_sat = elm->naturalCol.qflx_rsub_sat_in;
-  d.qflx_lnd2ocn = elm->naturalCol.qflx_lnd2ocn_in;
-  d.qflx_qrgwl = elm->naturalCol.qflx_qrgwl_in;
+  // These aliased the *_in slots until 2026-09-01, which was correct only
+  // while nothing on the coupled path produced them: the *_in slots are fed
+  // by ELMxxSet* setters that exist for the isolated replay harness and that
+  // the Fortran side never calls, so this kernel was computing qflx_runoff
+  // from a set of identically-zero inputs. SurfRunInfil produces the first
+  // three, and the WaterTable/Drainage port now produces the rest, so point
+  // at the real state. The replay test is unaffected -- it builds its own
+  // HydrologyDrainageData and calls HydrologyDrainageNatural directly.
+  d.qflx_drain = elm->naturalCol.qflx_drain;
+  d.qflx_drain_perched = elm->naturalCol.qflx_drain_perched;
+  d.qflx_surf = elm->naturalCol.qflx_surf;
+  d.qflx_h2osfc_surf = elm->naturalCol.qflx_h2osfc_surf;
+  d.qflx_infl = elm->naturalCol.qflx_infl;
+  d.qflx_rsub_sat = elm->naturalCol.qflx_rsub_sat;
+  d.qflx_lnd2ocn = elm->naturalCol.qflx_lnd2ocn;
+  d.qflx_qrgwl = elm->naturalCol.qflx_qrgwl;
   d.qflx_snwcp_ice = elm->naturalCol.qflx_snwcp_ice_col;
 
   d.h2osoi_vol = elm->naturalCol.h2osoi_vol;
@@ -4101,12 +4167,28 @@ void ELMxxComputeRootWaterUpdateNatural(ELMxxType elm, ELMxxErrorCode *status) {
   } catch (...) { *status = ELMXX_ERR_INTERNAL; }
 }
 
+void ELMxxComputeWaterTableNatural(ELMxxType elm, ELMxxErrorCode *status) {
+  if (elm == nullptr || status == nullptr) {
+    if (status) *status = ELMXX_ERR_INVALID_ARGUMENT;
+    return;
+  }
+  try {
+    auto d = BuildSoilHydrologyNaturalView(elm);
+    ELMXX::WaterTableColumn(d);
+    *status = ELMXX_SUCCESS;
+  } catch (...) { *status = ELMXX_ERR_INTERNAL; }
+}
+
 void ELMxxComputeHydrologyDrainageNatural(ELMxxType elm, ELMxxErrorCode *status) {
   if (elm == nullptr || status == nullptr) {
     if (status) *status = ELMXX_ERR_INVALID_ARGUMENT;
     return;
   }
   try {
+    // ELM calls Drainage first thing in HydrologyDrainageMod (line 151),
+    // before the volume/end-water-balance/flux-adjustment passes below.
+    auto sh = BuildSoilHydrologyNaturalView(elm);
+    ELMXX::DrainageColumn(sh);
     auto d = BuildHydrologyDrainageNaturalView(elm);
     ELMXX::HydrologyDrainageNatural(d);
     *status = ELMXX_SUCCESS;

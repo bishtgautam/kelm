@@ -2556,6 +2556,16 @@ ELMXX_EXTERN void ELMxxGetHD_QflxIrrDemand(ELMxxType elm, double *values, int le
 /// Run HydrologyDrainage.
 ELMXX_EXTERN void ELMxxComputeHydrologyDrainage(ELMxxType elm, ELMxxErrorCode *status);
 /// Run HydrologyDrainage for natural columns only.
+/// WaterTable (ELM SoilHydrologyMod.F90:746). Run after SoilWater and
+/// before the snow kernels, matching ELM's call from
+/// HydrologyNoDrainageMod.F90:290. Updates zwt/wa from aquifer recharge and
+/// locates the frost and perched water tables.
+///
+/// Its companion, Drainage, is not a separate entry point: it runs at the
+/// top of ELMxxComputeHydrologyDrainageNatural, where ELM calls it.
+ELMXX_EXTERN void ELMxxComputeWaterTableNatural(ELMxxType elm,
+                                               ELMxxErrorCode *status);
+
 ELMXX_EXTERN void ELMxxComputeHydrologyDrainageNatural(ELMxxType elm, ELMxxErrorCode *status);
 /// Run HydrologyDrainage for urban columns only.
 ELMXX_EXTERN void ELMxxComputeHydrologyDrainageUrban(ELMxxType elm, ELMxxErrorCode *status);

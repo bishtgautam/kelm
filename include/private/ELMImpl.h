@@ -115,14 +115,26 @@ struct _p_ELMxx {
   Array1DReal z0mr_pft;           // (NUMPFT+1,) ratio roughness / htop
   Array1DReal displar_pft;        // (NUMPFT+1,) ratio displacement / htop
 
-  // --- Config scalars for SurfRunInfil ---
-  int    origflag         = 1;    // SoilTemperature: phase-change algorithm
-  int    h2osfcflag       = 1;    // SurfRunInfil: h2osfc scheme flag
+  // --- Config scalars for the soil-hydrology kernels ---
+  // origflag/h2osfcflag are ELM's elm_soilhydrology_inparm namelist pair
+  // (SoilHydrologyType.F90:903). Both of this project's twins leave that
+  // group empty, so ELM runs the presets: origflag 0, h2osfcflag 1.
+  // This was 1 until 2026-09-01 and mislabelled "SoilTemperature:
+  // phase-change algorithm" -- origflag appears nowhere near SoilTemperature
+  // in ELM, only in SoilHydrologyMod/SoilWaterMovementMod. It was a no-op on
+  // 1x1_brazil (every origflag branch it feeds is guarded by an ice fraction
+  // that is identically zero there) but it is not a no-op on 1x1_glc, and
+  // Drainage's baseflow formulation branches on it.
+  int    origflag         = 0;    // ELM elm_soilhydrology_inparm preset
+  int    h2osfcflag       = 1;    // ELM elm_soilhydrology_inparm preset
   int    use_modified_infil = 1;  // SurfRunInfil: modified infiltration
-  double e_ice            = 6.0;  // Ice impedance exponent
+  double e_ice            = 6.0;  // Ice impedance exponent (elm_varcon)
   double pc               = 0.5;  // SurfRunInfil: ponding threshold
   double mu               = 0.5;  // SurfRunInfil: h2osfc outflow exponent
   double pondmx_urban     = 10.0; // SurfRunInfil: urban max ponding [mm]
+  // Drainage: read from the pft params file, absent there in this project's
+  // cases, so ELM's fallback applies (pftvarcon.F90:1034).
+  double rsub_top_globalmax = 10.0; // max topographic baseflow [mm/s]
 
   /// Constructor: stores dimensions and allocates per-surface-type views.
   _p_ELMxx(int numNatCols, int numNatPatches, int numUrbLandunits = 0)

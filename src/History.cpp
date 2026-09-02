@@ -162,20 +162,14 @@ void RegisterAllHistoryFields(_p_ELMxx &elm) {
   RegisterHistoryField(elm, "QOVER", HistLevel::COL, elm.naturalCol.qflx_surf,
                        "mm/s", "surface runoff", true);
 
-  // QDRAI/QDRAI_PERCH are registered but default OFF, and they are the one
-  // place in this list where the source View is knowingly not live.
-  // ELMxx's HydrologyDrainage port implements only the volume, end-water-
-  // balance and flux-adjustment passes; ELM's Drainage() -- which is what
-  // computes qflx_drain and qflx_drain_perched -- was never ported. The
-  // coupled BuildHydrologyDrainageNaturalView aliases the *_in slots, and
-  // nothing on the Fortran side ever fills them, so both quantities are
-  // identically zero in a coupled run. Leaving them default-active would put
-  // a column of zeros in the tape looking exactly like real output.
+  // Default-active again as of 2026-09-01. These were registered but OFF
+  // while ELM's Drainage() was unported and both quantities were structurally
+  // zero on the coupled path; SoilHydrologyImpl.h now produces them.
   RegisterHistoryField(elm, "QDRAI", HistLevel::COL, elm.naturalCol.qflx_drain,
-                       "mm/s", "sub-surface drainage", false);
+                       "mm/s", "sub-surface drainage", true);
   RegisterHistoryField(elm, "QDRAI_PERCH", HistLevel::COL,
                        elm.naturalCol.qflx_drain_perched, "mm/s",
-                       "perched wt drainage", false);
+                       "perched wt drainage", true);
 
   // ── Patch-level state, wtcol-weighted onto its column ─────────────────
   RegisterHistoryField(elm, "TV", HistLevel::PATCH_TO_COL,

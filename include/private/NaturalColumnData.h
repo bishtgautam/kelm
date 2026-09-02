@@ -230,6 +230,13 @@ struct NaturalColumnData {
 
   DECLARE_DEVICE_VIEW(2DReal, hksat)           // (C, NLEVGRND) sat hydraulic conductivity [mm/s]
   DECLARE_DEVICE_VIEW(1DReal, wtfact)          // max saturated fraction [-]
+  // Topmodel drainage decay depth [m]. ELM sets hkdepth = 1/fdrain from the
+  // surface dataset, falling back to fdrain = 2.5 when the file has no
+  // fdrain variable (SoilHydrologyType.F90:553,602) -- which is the case for
+  // every surfdata in this project's validation matrix, so ELMxx seeds 0.4 m
+  // at init. If a surfdata that *does* carry fdrain is ever used, this needs
+  // to be pushed from Fortran instead of defaulted.
+  DECLARE_DEVICE_VIEW(1DReal, hkdepth)         // drainage decay depth [m]
   DECLARE_DEVICE_VIEW(1DReal, zwt)             // water table depth [m]
   DECLARE_DEVICE_VIEW(1DReal, zwt_perched)     // perched water table depth [m]
   DECLARE_DEVICE_VIEW(1DReal, frost_table)     // frost table depth [m]
@@ -315,6 +322,7 @@ struct NaturalColumnData {
   DECLARE_DEVICE_VIEW(1DReal, qflx_qrgwl_in)   // groundwater recharge input [mm/s]
   DECLARE_DEVICE_VIEW(1DReal, qflx_evap_tot_col) // total evaporation (column) [mm/s]
   DECLARE_DEVICE_VIEW(1DReal, qflx_snwcp_ice_col) // snow capping ice (column) [mm/s]
+  DECLARE_DEVICE_VIEW(1DReal, qflx_snwcp_liq_col) // snow capping liquid (column) [mm/s]
   DECLARE_DEVICE_VIEW(1DReal, qflx_irrig)      // irrigation flux [mm/s]
   DECLARE_DEVICE_VIEW(1DReal, f_surf_col)       // surface flux factor
 
@@ -499,6 +507,8 @@ struct NaturalColumnData {
     // ── Soil hydraulic properties ──
     ALLOCATE_DEVICE_VIEW(hksat,           Array2DReal, numColumns, NLEVGRND)
     ALLOCATE_DEVICE_VIEW(wtfact,          Array1DReal, numColumns)
+    ALLOCATE_DEVICE_VIEW(hkdepth,         Array1DReal, numColumns)
+    Kokkos::deep_copy(hkdepth, 0.4); // = 1/2.5, ELM's fdrain default
     ALLOCATE_DEVICE_VIEW(zwt,             Array1DReal, numColumns)
     ALLOCATE_DEVICE_VIEW(zwt_perched,     Array1DReal, numColumns)
     ALLOCATE_DEVICE_VIEW(frost_table,     Array1DReal, numColumns)
@@ -576,6 +586,7 @@ struct NaturalColumnData {
     ALLOCATE_DEVICE_VIEW(qflx_qrgwl_in,   Array1DReal, numColumns)
     ALLOCATE_DEVICE_VIEW(qflx_evap_tot_col, Array1DReal, numColumns)
     ALLOCATE_DEVICE_VIEW(qflx_snwcp_ice_col, Array1DReal, numColumns)
+    ALLOCATE_DEVICE_VIEW(qflx_snwcp_liq_col, Array1DReal, numColumns)
     ALLOCATE_DEVICE_VIEW(qflx_irrig,      Array1DReal, numColumns)
     ALLOCATE_DEVICE_VIEW(f_surf_col,       Array1DReal, numColumns)
 

@@ -134,29 +134,25 @@ protected:
 TEST_F(HistoryTest, ActivateDefaultsActivatesEveryLiveTier1Field) {
   ELMxxHistoryActivateDefaults(elm, &ierr);
   ASSERT_EQ(ierr, ELMXX_SUCCESS);
-  // 38 fields registered, of which QDRAI and QDRAI_PERCH are deliberately
-  // default-off: ELM's Drainage() is not ported, so their source Views are
-  // never written on the coupled path. See RegisterAllHistoryFields.
-  EXPECT_EQ(ELMxxHistoryActiveCount(elm, &ierr), 36);
+  // All 38 registered fields are default-active: QDRAI/QDRAI_PERCH rejoined
+  // the set once WaterTable/Drainage were ported and gave them a producer.
+  EXPECT_EQ(ELMxxHistoryActiveCount(elm, &ierr), 38);
   ASSERT_EQ(ierr, ELMXX_SUCCESS);
 }
 
-TEST_F(HistoryTest, DrainageFieldsAreRegisteredButNotDefaultActive) {
+TEST_F(HistoryTest, DrainageFieldsAreDefaultActive) {
   ELMxxHistoryActivateDefaults(elm, &ierr);
   ASSERT_EQ(ierr, ELMXX_SUCCESS);
 
-  // Not active, so reading them fails ...
   double v[NC];
   ELMxxHistoryGetField(elm, "QDRAI", v, NC, &ierr);
-  EXPECT_EQ(ierr, ELMXX_ERR_INVALID_ARGUMENT);
+  EXPECT_EQ(ierr, ELMXX_SUCCESS);
   ELMxxHistoryGetField(elm, "QDRAI_PERCH", v, NC, &ierr);
-  EXPECT_EQ(ierr, ELMXX_ERR_INVALID_ARGUMENT);
+  EXPECT_EQ(ierr, ELMXX_SUCCESS);
 
-  // ... but they are registered, so opting in by name still works.
+  // Already on, so a second activation is rejected as a duplicate.
   ELMxxHistoryActivate(elm, "QDRAI", &ierr);
-  EXPECT_EQ(ierr, ELMXX_SUCCESS);
-  ELMxxHistoryActivate(elm, "QDRAI_PERCH", &ierr);
-  EXPECT_EQ(ierr, ELMXX_SUCCESS);
+  EXPECT_EQ(ierr, ELMXX_ERR_INVALID_ARGUMENT);
 }
 
 TEST_F(HistoryTest, ActivateUnknownNameFails) {
@@ -174,11 +170,6 @@ TEST_F(HistoryTest, ActivateDuplicateFails) {
 TEST_F(HistoryTest, ColAndPatchToColAccumulateAndNormalize) {
   ELMxxHistoryActivateDefaults(elm, &ierr);
   ASSERT_EQ(ierr, ELMXX_SUCCESS);
-  // QDRAI is not default-active; opt in so the COL path is still covered by
-  // the setter-driven value this fixture supplies.
-  ELMxxHistoryActivate(elm, "QDRAI", &ierr);
-  ASSERT_EQ(ierr, ELMXX_SUCCESS);
-
   // Two identical steps: an AVG field's normalized mean should equal the
   // (constant) per-step value.
   ELMxxHistoryAccumulate(elm, &ierr);
