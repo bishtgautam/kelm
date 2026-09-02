@@ -2564,6 +2564,15 @@ ELMXX_EXTERN void ELMxxComputeHydrologyDrainage(ELMxxType elm, ELMxxErrorCode *s
 ELMXX_EXTERN void ELMxxComputeBeginWaterBalanceNatural(ELMxxType elm,
                                                       ELMxxErrorCode *status);
 
+/// ColWaterBalanceCheck (ELM BalanceCheckMod.F90:148). Run last in the step,
+/// where ELM calls it (elm_driver.F90:1333). Differences the inventory
+/// BeginColWaterBalance took against the step's fluxes and writes errh2o/dwb
+/// per column and errsol/errlon/errseb/netrad per patch. Records the errors
+/// rather than aborting on them: a run that does not conserve still finishes
+/// and writes a tape showing where and by how much.
+ELMXX_EXTERN void ELMxxComputeWaterBalanceCheckNatural(ELMxxType elm,
+                                                      ELMxxErrorCode *status);
+
 /// WaterTable (ELM SoilHydrologyMod.F90:746). Run after SoilWater and
 /// before the snow kernels, matching ELM's call from
 /// HydrologyNoDrainageMod.F90:290. Updates zwt/wa from aquifer recharge and

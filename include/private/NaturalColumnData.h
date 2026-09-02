@@ -237,6 +237,9 @@ struct NaturalColumnData {
   // at init. If a surfdata that *does* carry fdrain is ever used, this needs
   // to be pushed from Fortran instead of defaulted.
   DECLARE_DEVICE_VIEW(1DReal, hkdepth)         // drainage decay depth [m]
+  // BalanceCheck outputs (ELM h0: ERRH2O, DWB)
+  DECLARE_DEVICE_VIEW(1DReal, errh2o)          // water conservation error [mm]
+  DECLARE_DEVICE_VIEW(1DReal, dwb)             // net change in water mass [mm/s]
   DECLARE_DEVICE_VIEW(1DReal, zwt)             // water table depth [m]
   DECLARE_DEVICE_VIEW(1DReal, zwt_perched)     // perched water table depth [m]
   DECLARE_DEVICE_VIEW(1DReal, frost_table)     // frost table depth [m]
@@ -508,6 +511,8 @@ struct NaturalColumnData {
     ALLOCATE_DEVICE_VIEW(hksat,           Array2DReal, numColumns, NLEVGRND)
     ALLOCATE_DEVICE_VIEW(wtfact,          Array1DReal, numColumns)
     ALLOCATE_DEVICE_VIEW(hkdepth,         Array1DReal, numColumns)
+    ALLOCATE_DEVICE_VIEW(errh2o,          Array1DReal, numColumns)
+    ALLOCATE_DEVICE_VIEW(dwb,             Array1DReal, numColumns)
     Kokkos::deep_copy(hkdepth, 0.4); // = 1/2.5, ELM's fdrain default
     ALLOCATE_DEVICE_VIEW(zwt,             Array1DReal, numColumns)
     ALLOCATE_DEVICE_VIEW(zwt_perched,     Array1DReal, numColumns)

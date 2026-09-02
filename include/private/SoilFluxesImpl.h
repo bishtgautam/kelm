@@ -704,6 +704,7 @@ static void SoilFluxesNatural(SoilFluxesData &d) {
       KOKKOS_LAMBDA(const int c) {
         d.qflx_snwcp_ice_col(c) = 0.0;
         d.qflx_snwcp_liq_col(c) = 0.0;
+        d.qflx_evap_tot_col(c) = 0.0;
       });
   Kokkos::fence();
 
@@ -716,6 +717,13 @@ static void SoilFluxesNatural(SoilFluxesData &d) {
                              d.qflx_snwcp_ice(p) * d.wtcol(p));
           Kokkos::atomic_add(&d.qflx_snwcp_liq_col(c),
                              d.qflx_snwcp_liq(p) * d.wtcol(p));
+          // Same story as the two above, and the one that actually mattered:
+          // errh2o subtracts column evaporation, and with no producer here it
+          // was subtracting zero -- which is what the first ERRH2O run
+          // caught (0.22 mm/step against ELM's 1e-15). ELM p2c's this at
+          // elm_driver.F90:1828, in the same block as the snow-capping pair.
+          Kokkos::atomic_add(&d.qflx_evap_tot_col(c),
+                             d.qflx_evap_tot(p) * d.wtcol(p));
         }
       });
   Kokkos::fence();

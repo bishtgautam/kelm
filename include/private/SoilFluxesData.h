@@ -119,6 +119,7 @@ struct SoilFluxesData {
   // balance reads, and nothing produced them before 2026-09-01.
   DECLARE_DEVICE_VIEW(1DR8, qflx_snwcp_liq_col);
   DECLARE_DEVICE_VIEW(1DR8, qflx_snwcp_ice_col);
+  DECLARE_DEVICE_VIEW(1DR8, qflx_evap_tot_col);
 
   // ══════════════════════════════════════════════════════════════════
   // Patch-level outputs  (npatch)

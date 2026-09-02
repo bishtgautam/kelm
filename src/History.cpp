@@ -162,6 +162,22 @@ void RegisterAllHistoryFields(_p_ELMxx &elm) {
   RegisterHistoryField(elm, "QOVER", HistLevel::COL, elm.naturalCol.qflx_surf,
                        "mm/s", "surface runoff", true);
 
+  // ── Balance-check errors (real ELM h0 names, so directly comparable) ──
+  // ELM's own tape carries these at ~1e-15, i.e. machine precision, which
+  // makes them an unusually sharp acceptance test: a conserving ELMxx should
+  // land in the same place, and any real non-conservation shows up as a
+  // number that is simply not small.
+  RegisterHistoryField(elm, "ERRH2O", HistLevel::COL, elm.naturalCol.errh2o,
+                       "mm", "total water conservation error", true);
+  RegisterHistoryField(elm, "DWB", HistLevel::COL, elm.naturalCol.dwb, "mm/s",
+                       "net change in total water mass", true);
+  RegisterHistoryField(elm, "ERRSEB", HistLevel::PATCH_TO_COL,
+                       elm.naturalPatch.errseb, "W/m^2",
+                       "surface energy conservation error", true);
+  RegisterHistoryField(elm, "ERRSOL", HistLevel::PATCH_TO_COL,
+                       elm.naturalPatch.errsol, "W/m^2",
+                       "solar radiation conservation error", true);
+
   // ── Diagnostic-only fields, default OFF ──────────────────────────────
   // Not ELM h0 names; registered so the BalanceCheck prerequisites can be
   // observed in a real run via elmxx_hist_fincl without a Fortran getter.

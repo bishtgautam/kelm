@@ -249,6 +249,12 @@ struct NaturalPatchData {
   // because frac_sno may be zeroed later in the step
   // (SoilTemperatureMod.F90:1847).
   DECLARE_DEVICE_VIEW(1DReal, sabg_chk)
+  // BalanceCheck outputs (ELM h0: ERRSOL, ERRSEB; errlon/netrad are ELM
+  // internals kept for parity with its check)
+  DECLARE_DEVICE_VIEW(1DReal, errsol)
+  DECLARE_DEVICE_VIEW(1DReal, errlon)
+  DECLARE_DEVICE_VIEW(1DReal, errseb)
+  DECLARE_DEVICE_VIEW(1DReal, netrad)
   DECLARE_DEVICE_VIEW(1DReal, sabg_pen)     // solarabs_vars%sabg_pen_patch — penetrating [W/m²]
   DECLARE_DEVICE_VIEW(1DReal, fsa_r)        // solarabs_vars%fsa_r_patch — rural absorbed [W/m²]
 
@@ -465,6 +471,10 @@ struct NaturalPatchData {
     ALLOCATE_DEVICE_VIEW(sabg,      Array1DReal, numPatches)
     ALLOCATE_DEVICE_VIEW(sabg_soil, Array1DReal, numPatches)
     ALLOCATE_DEVICE_VIEW(sabg_chk,          Array1DReal, numPatches)
+    ALLOCATE_DEVICE_VIEW(errsol,            Array1DReal, numPatches)
+    ALLOCATE_DEVICE_VIEW(errlon,            Array1DReal, numPatches)
+    ALLOCATE_DEVICE_VIEW(errseb,            Array1DReal, numPatches)
+    ALLOCATE_DEVICE_VIEW(netrad,            Array1DReal, numPatches)
     ALLOCATE_DEVICE_VIEW(sabg_snow, Array1DReal, numPatches)
     ALLOCATE_DEVICE_VIEW(sabg_pen,  Array1DReal, numPatches)
     ALLOCATE_DEVICE_VIEW(fsa_r,     Array1DReal, numPatches)

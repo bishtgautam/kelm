@@ -134,11 +134,11 @@ protected:
 TEST_F(HistoryTest, ActivateDefaultsActivatesEveryLiveTier1Field) {
   ELMxxHistoryActivateDefaults(elm, &ierr);
   ASSERT_EQ(ierr, ELMXX_SUCCESS);
-  // 42 registered; the 4 diagnostic-only BalanceCheck-prerequisite fields
+  // 46 registered; the 4 diagnostic-only BalanceCheck-prerequisite fields
   // (BEGWB, H2OCAN_COL, SABG_CHK, QFLX_SNWCP_ICE_COL) are default-off, so
-  // 38 activate. QDRAI/QDRAI_PERCH rejoined the default set once
+  // 42 activate -- 38 plus the four balance errors. QDRAI/QDRAI_PERCH rejoined the default set once
   // WaterTable/Drainage were ported and gave them a producer.
-  EXPECT_EQ(ELMxxHistoryActiveCount(elm, &ierr), 38);
+  EXPECT_EQ(ELMxxHistoryActiveCount(elm, &ierr), 42);
   ASSERT_EQ(ierr, ELMXX_SUCCESS);
 }
 

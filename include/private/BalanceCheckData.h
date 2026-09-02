@@ -1,8 +1,10 @@
 /// @file BalanceCheckData.h
 /// Aliased view for ELM's BalanceCheckMod.F90.
 ///
-/// Only `BeginColWaterBalance` is ported so far. It is a prerequisite for the
-/// balance check proper, and it fixes an existing defect on its own: ELMxx's
+/// Carries both halves of ELM's BalanceCheckMod: `BeginColWaterBalance`, which
+/// takes the inventory at the top of the step, and `ColWaterBalanceCheck`,
+/// which differences it at the end. Porting the first also fixed an existing
+/// defect on its own: ELMxx's
 /// `endwb` (HydrologyDrainageImpl.h) reads `naturalCol.h2ocan_col`, which had
 /// no producer -- written only by an `ELMxxSet*` setter the Fortran side never
 /// calls -- so the water inventory was silently missing its canopy term while
@@ -40,6 +42,54 @@ struct BalanceCheckData {
   DECLARE_DEVICE_VIEW(1DReal, total_plant_stored_h2o)
 
   DECLARE_DEVICE_VIEW(1DReal, begwb)
+
+  // ── ColWaterBalanceCheck ────────────────────────────────────────────
+  int numFilterP;   ///< length of the nolakep filter
+  int numTopounits;
+  int numGridcells;
+  double dtime;
+
+  DECLARE_DEVICE_VIEW(1DI4, filter_nolakep)
+  DECLARE_DEVICE_VIEW(1DI4, col_active)
+  DECLARE_DEVICE_VIEW(1DI4, col_topounit)
+  DECLARE_DEVICE_VIEW(1DI4, col_gridcell)
+  DECLARE_DEVICE_VIEW(1DI4, patch_active)
+  DECLARE_DEVICE_VIEW(1DI4, patch_column)
+
+  DECLARE_DEVICE_VIEW(1DReal, endwb)
+  DECLARE_DEVICE_VIEW(1DReal, forc_rain)     // [topounit]
+  DECLARE_DEVICE_VIEW(1DReal, forc_snow)     // [topounit]
+  DECLARE_DEVICE_VIEW(1DReal, qflx_floodg)   // [gridcell]
+  DECLARE_DEVICE_VIEW(1DReal, qflx_evap_tot)
+  DECLARE_DEVICE_VIEW(1DReal, qflx_surf)
+  DECLARE_DEVICE_VIEW(1DReal, qflx_h2osfc_surf)
+  DECLARE_DEVICE_VIEW(1DReal, qflx_qrgwl)
+  DECLARE_DEVICE_VIEW(1DReal, qflx_drain)
+  DECLARE_DEVICE_VIEW(1DReal, qflx_drain_perched)
+  DECLARE_DEVICE_VIEW(1DReal, qflx_snwcp_ice)
+  DECLARE_DEVICE_VIEW(1DReal, qflx_lnd2ocn)
+
+  DECLARE_DEVICE_VIEW(1DReal, errh2o)
+  DECLARE_DEVICE_VIEW(1DReal, dwb)
+
+  // Energy balance, patch level
+  DECLARE_DEVICE_VIEW(1DReal, forc_lwrad)    // [column]
+  DECLARE_DEVICE_VIEW(2DReal, forc_solad)    // (patch, 2)
+  DECLARE_DEVICE_VIEW(2DReal, forc_solai)    // (patch, 2)
+  DECLARE_DEVICE_VIEW(1DReal, fsa)
+  DECLARE_DEVICE_VIEW(1DReal, fsr)
+  DECLARE_DEVICE_VIEW(1DReal, sabv)
+  DECLARE_DEVICE_VIEW(1DReal, sabg_chk)
+  DECLARE_DEVICE_VIEW(1DReal, eflx_lwrad_out)
+  DECLARE_DEVICE_VIEW(1DReal, eflx_lwrad_net)
+  DECLARE_DEVICE_VIEW(1DReal, eflx_sh_tot)
+  DECLARE_DEVICE_VIEW(1DReal, eflx_lh_tot)
+  DECLARE_DEVICE_VIEW(1DReal, eflx_soil_grnd)
+
+  DECLARE_DEVICE_VIEW(1DReal, errsol)
+  DECLARE_DEVICE_VIEW(1DReal, errlon)
+  DECLARE_DEVICE_VIEW(1DReal, errseb)
+  DECLARE_DEVICE_VIEW(1DReal, netrad)
 };
 
 } // namespace ELMXX

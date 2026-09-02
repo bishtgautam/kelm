@@ -3175,6 +3175,7 @@ static ELMXX::SoilFluxesData BuildSoilFluxesNaturalView(ELMxxType elm) {
   d.qflx_evap_can = elm->naturalPatch.qflx_evap_can;
   d.qflx_snwcp_ice_col = elm->naturalCol.qflx_snwcp_ice_col;
   d.qflx_snwcp_liq_col = elm->naturalCol.qflx_snwcp_liq_col;
+  d.qflx_evap_tot_col = elm->naturalCol.qflx_evap_tot_col;
   d.qflx_evap_grnd = elm->naturalPatch.qflx_evap_grnd;
   d.qflx_sub_snow = elm->naturalPatch.qflx_sub_snow;
   d.qflx_dew_snow = elm->naturalPatch.qflx_dew_snow;
@@ -3309,6 +3310,53 @@ static ELMXX::BalanceCheckData BuildBalanceCheckNaturalView(ELMxxType elm) {
   d.total_plant_stored_h2o = elm->naturalCol.total_plant_stored_h2o;
 
   d.begwb = elm->naturalCol.begwb;
+
+  // ── ColWaterBalanceCheck ──
+  d.numFilterP = elm->shared.numFilterNoLakeP;
+  d.numTopounits = elm->numTopounits;
+  d.numGridcells = elm->numGridcells;
+  d.dtime = elm->dtime;
+
+  d.filter_nolakep = elm->shared.filter_nolakep;
+  d.col_active = elm->naturalCol.col_active;
+  d.col_topounit = elm->naturalCol.col_topounit;
+  d.col_gridcell = elm->naturalCol.col_gridcell;
+  d.patch_active = elm->naturalPatch.patch_active;
+  d.patch_column = elm->naturalPatch.patch_column;
+
+  d.endwb = elm->naturalCol.endwb;
+  d.forc_rain = elm->shared.forc_rain;
+  d.forc_snow = elm->shared.forc_snow;
+  d.qflx_floodg = elm->shared.qflx_floodg;
+  d.qflx_evap_tot = elm->naturalCol.qflx_evap_tot_col;
+  d.qflx_surf = elm->naturalCol.qflx_surf;
+  d.qflx_h2osfc_surf = elm->naturalCol.qflx_h2osfc_surf;
+  d.qflx_qrgwl = elm->naturalCol.qflx_qrgwl;
+  d.qflx_drain = elm->naturalCol.qflx_drain;
+  d.qflx_drain_perched = elm->naturalCol.qflx_drain_perched;
+  d.qflx_snwcp_ice = elm->naturalCol.qflx_snwcp_ice_col;
+  d.qflx_lnd2ocn = elm->naturalCol.qflx_lnd2ocn;
+
+  d.errh2o = elm->naturalCol.errh2o;
+  d.dwb = elm->naturalCol.dwb;
+
+  d.forc_lwrad = elm->naturalCol.forc_lwrad_col;
+  d.forc_solad = elm->naturalPatch.forc_solad;
+  d.forc_solai = elm->naturalPatch.forc_solai;
+  d.fsa = elm->naturalPatch.fsa;
+  d.fsr = elm->naturalPatch.fsr;
+  d.sabv = elm->naturalPatch.sabv;
+  d.sabg_chk = elm->naturalPatch.sabg_chk;
+  d.eflx_lwrad_out = elm->naturalPatch.eflx_lwrad_out;
+  d.eflx_lwrad_net = elm->naturalPatch.eflx_lwrad_net;
+  d.eflx_sh_tot = elm->naturalPatch.eflx_sh_tot;
+  d.eflx_lh_tot = elm->naturalPatch.eflx_lh_tot;
+  d.eflx_soil_grnd = elm->naturalPatch.eflx_soil_grnd;
+
+  d.errsol = elm->naturalPatch.errsol;
+  d.errlon = elm->naturalPatch.errlon;
+  d.errseb = elm->naturalPatch.errseb;
+  d.netrad = elm->naturalPatch.netrad;
 
   return d;
 }
@@ -4208,6 +4256,18 @@ void ELMxxComputeBeginWaterBalanceNatural(ELMxxType elm, ELMxxErrorCode *status)
   try {
     auto d = BuildBalanceCheckNaturalView(elm);
     ELMXX::BeginColWaterBalanceColumn(d);
+    *status = ELMXX_SUCCESS;
+  } catch (...) { *status = ELMXX_ERR_INTERNAL; }
+}
+
+void ELMxxComputeWaterBalanceCheckNatural(ELMxxType elm, ELMxxErrorCode *status) {
+  if (elm == nullptr || status == nullptr) {
+    if (status) *status = ELMXX_ERR_INVALID_ARGUMENT;
+    return;
+  }
+  try {
+    auto d = BuildBalanceCheckNaturalView(elm);
+    ELMXX::ColWaterBalanceCheckColumn(d);
     *status = ELMXX_SUCCESS;
   } catch (...) { *status = ELMXX_ERR_INTERNAL; }
 }
