@@ -35,9 +35,14 @@ void RegisterHistoryField(_p_ELMxx &elm, const std::string &name,
                           HistLevel level, Array1DReal source,
                           const std::string &units,
                           const std::string &long_name, bool default_active,
-                          AvgFlag avgflag = AvgFlag::AVG) {
+                          AvgFlag avgflag = AvgFlag::AVG,
+                          Array1DReal source2 = Array1DReal()) {
   if (elm.hist.by_name.count(name) != 0) {
     throw std::logic_error("RegisterHistoryField: duplicate name " + name);
+  }
+  if (source2.data() != nullptr && level != HistLevel::COL) {
+    throw std::logic_error("RegisterHistoryField: product fields are COL-only, "
+                           "got " + name);
   }
   HistFieldDef f;
   f.name = name;
@@ -47,6 +52,7 @@ void RegisterHistoryField(_p_ELMxx &elm, const std::string &name,
   f.avgflag = avgflag;
   f.default_active = default_active;
   f.source = source;
+  f.source2 = source2;
   elm.hist.by_name[name] = elm.hist.masterlist.size();
   elm.hist.masterlist.push_back(std::move(f));
 }
@@ -111,36 +117,147 @@ void CopyToBuffer(const std::string &s, char *buf, int buflen) {
 /// yet; only ELMxxHistoryActivate(Defaults) decides what actually
 /// accumulates.
 ///
-/// Tier 1's first audited-and-wired set only (plan's implementation
-/// sequence, step 1) — TG, TV, H2OSNO, FSA, EFLX_LH_TOT, FSH, QOVER, QDRAI.
-/// The rest of Tier 1 is an audited-but-not-yet-wired backlog; add more
-/// RegisterHistoryField calls here, one at a time, each checked against its
-/// actual source View the way these eight were (see the plan's "Corrections
-/// from review" for what happens when that step is skipped).
+/// Tier 1 (30 fields) plus the Tier 2 entries whose coupled-path source was
+/// confirmed. `units`/`long_name` are copied verbatim from an ELM h0 file's
+/// own attributes so the two tapes are directly comparable.
+///
+/// Every `source` below was checked by reading the coupled `Build*NaturalView`
+/// that aliases it, or the kernel that writes it — never by pattern-matching
+/// the getter name. That check is what catches fields which are allocated on
+/// naturalCol/naturalPatch but that nothing on the coupled path ever writes;
+/// see QDRAI/QDRAI_PERCH below for the two that failed it.
 void RegisterAllHistoryFields(_p_ELMxx &elm) {
+  // ── Column-level state ────────────────────────────────────────────────
   RegisterHistoryField(elm, "TG", HistLevel::COL, elm.naturalCol.t_grnd, "K",
                        "ground temperature", true);
+  RegisterHistoryField(elm, "H2OSNO", HistLevel::COL, elm.naturalCol.h2osno,
+                       "mm", "snow water equivalent", true);
+  RegisterHistoryField(elm, "SNOW_DEPTH", HistLevel::COL,
+                       elm.naturalCol.snow_depth, "m",
+                       "snow height of snow covered area", true);
+  // SNOWDP is a genuinely different quantity from SNOW_DEPTH: ELM's
+  // snowdp = snow_depth * frac_sno_eff (HydrologyNoDrainageMod.F90). It has
+  // to be accumulated as a per-step product -- see HistData.h's source2.
+  RegisterHistoryField(elm, "SNOWDP", HistLevel::COL, elm.naturalCol.snow_depth,
+                       "m", "gridcell mean snow height", true, AvgFlag::AVG,
+                       elm.naturalCol.frac_sno_eff);
+  RegisterHistoryField(elm, "FSNO", HistLevel::COL, elm.naturalCol.frac_sno,
+                       "1", "fraction of ground covered by snow", true);
+  RegisterHistoryField(elm, "INT_SNOW", HistLevel::COL, elm.naturalCol.int_snow,
+                       "mm", "accumulated swe (vegetated landunits only)", true);
+  RegisterHistoryField(elm, "H2OSFC", HistLevel::COL, elm.naturalCol.h2osfc,
+                       "mm", "surface water depth", true);
+  RegisterHistoryField(elm, "TH2OSFC", HistLevel::COL, elm.naturalCol.t_h2osfc,
+                       "K", "surface water temperature", true);
+  RegisterHistoryField(elm, "FSAT", HistLevel::COL, elm.naturalCol.fsat,
+                       "unitless", "fractional area with water table at surface",
+                       true);
+  RegisterHistoryField(elm, "FCOV", HistLevel::COL, elm.naturalCol.fcov,
+                       "unitless", "fractional impermeable area", true);
+  RegisterHistoryField(elm, "ZWT", HistLevel::COL, elm.naturalCol.zwt, "m",
+                       "water table depth (vegetated landunits only)", true);
+  RegisterHistoryField(elm, "SoilAlpha", HistLevel::COL,
+                       elm.naturalCol.soilalpha, "1",
+                       "factor limiting ground evap", true);
+  RegisterHistoryField(elm, "QOVER", HistLevel::COL, elm.naturalCol.qflx_surf,
+                       "mm/s", "surface runoff", true);
+
+  // QDRAI/QDRAI_PERCH are registered but default OFF, and they are the one
+  // place in this list where the source View is knowingly not live.
+  // ELMxx's HydrologyDrainage port implements only the volume, end-water-
+  // balance and flux-adjustment passes; ELM's Drainage() -- which is what
+  // computes qflx_drain and qflx_drain_perched -- was never ported. The
+  // coupled BuildHydrologyDrainageNaturalView aliases the *_in slots, and
+  // nothing on the Fortran side ever fills them, so both quantities are
+  // identically zero in a coupled run. Leaving them default-active would put
+  // a column of zeros in the tape looking exactly like real output.
+  RegisterHistoryField(elm, "QDRAI", HistLevel::COL, elm.naturalCol.qflx_drain,
+                       "mm/s", "sub-surface drainage", false);
+  RegisterHistoryField(elm, "QDRAI_PERCH", HistLevel::COL,
+                       elm.naturalCol.qflx_drain_perched, "mm/s",
+                       "perched wt drainage", false);
+
+  // ── Patch-level state, wtcol-weighted onto its column ─────────────────
   RegisterHistoryField(elm, "TV", HistLevel::PATCH_TO_COL,
                        elm.naturalPatch.t_veg, "K", "vegetation temperature",
                        true);
-  RegisterHistoryField(elm, "H2OSNO", HistLevel::COL, elm.naturalCol.h2osno,
-                       "mm", "snow water equivalent", true);
+  RegisterHistoryField(elm, "TSA", HistLevel::PATCH_TO_COL,
+                       elm.naturalPatch.t_ref2m, "K", "2m air temperature",
+                       true);
+  RegisterHistoryField(elm, "Q2M", HistLevel::PATCH_TO_COL,
+                       elm.naturalPatch.q_ref2m, "kg/kg",
+                       "2m specific humidity", true);
+  RegisterHistoryField(elm, "H2OCAN", HistLevel::PATCH_TO_COL,
+                       elm.naturalPatch.h2ocan, "mm", "intercepted water", true);
+  RegisterHistoryField(elm, "BTRAN", HistLevel::PATCH_TO_COL,
+                       elm.naturalPatch.btran, "1",
+                       "transpiration beta factor", true);
+  RegisterHistoryField(elm, "ELAI", HistLevel::PATCH_TO_COL,
+                       elm.naturalPatch.elai, "m^2/m^2",
+                       "exposed one-sided leaf area index", true);
+  RegisterHistoryField(elm, "ESAI", HistLevel::PATCH_TO_COL,
+                       elm.naturalPatch.esai, "m^2/m^2",
+                       "exposed one-sided stem area index", true);
+  RegisterHistoryField(elm, "LAISUN", HistLevel::PATCH_TO_COL,
+                       elm.naturalPatch.laisun, "1",
+                       "sunlit projected leaf area index", true);
+  RegisterHistoryField(elm, "LAISHA", HistLevel::PATCH_TO_COL,
+                       elm.naturalPatch.laisha, "1",
+                       "shaded projected leaf area index", true);
+
+  // Radiation
   RegisterHistoryField(elm, "FSA", HistLevel::PATCH_TO_COL,
                        elm.naturalPatch.fsa, "W/m^2",
                        "absorbed solar radiation", true);
-  RegisterHistoryField(elm, "EFLX_LH_TOT", HistLevel::PATCH_TO_COL,
-                       elm.naturalPatch.eflx_lh_tot, "W/m^2",
-                       "total latent heat flux", true);
-  // FSH: the plain getter, not the SF_-prefixed one -- see plan's "Tier 2"
-  // section for why elm->soilFluxes.eflx_sh_tot would be wrong here (never
-  // populated by the coupled path).
+  RegisterHistoryField(elm, "FSR", HistLevel::PATCH_TO_COL,
+                       elm.naturalPatch.fsr, "W/m^2",
+                       "reflected solar radiation", true);
+  RegisterHistoryField(elm, "SABV", HistLevel::PATCH_TO_COL,
+                       elm.naturalPatch.sabv, "W/m^2",
+                       "solar rad absorbed by veg", true);
+  RegisterHistoryField(elm, "SABG", HistLevel::PATCH_TO_COL,
+                       elm.naturalPatch.sabg, "W/m^2",
+                       "solar rad absorbed by ground", true);
+  RegisterHistoryField(elm, "SABG_PEN", HistLevel::PATCH_TO_COL,
+                       elm.naturalPatch.sabg_pen, "watt/m^2",
+                       "Rural solar rad penetrating top soil or snow layer",
+                       true);
+  RegisterHistoryField(elm, "FIRA", HistLevel::PATCH_TO_COL,
+                       elm.naturalPatch.eflx_lwrad_net, "W/m^2",
+                       "net infrared (longwave) radiation", true);
+  RegisterHistoryField(elm, "FIRE", HistLevel::PATCH_TO_COL,
+                       elm.naturalPatch.eflx_lwrad_out, "W/m^2",
+                       "emitted infrared (longwave) radiation", true);
+
+  // Turbulent fluxes and stresses.
+  // FSH takes the plain naturalPatch view, not the SF_-prefixed getter's
+  // elm->soilFluxes.eflx_sh_tot -- that object exists only for the isolated
+  // SoilFluxes replay harness and is never populated by the coupled path.
   RegisterHistoryField(elm, "FSH", HistLevel::PATCH_TO_COL,
                        elm.naturalPatch.eflx_sh_tot, "W/m^2",
                        "total sensible heat flux", true);
-  RegisterHistoryField(elm, "QOVER", HistLevel::COL, elm.naturalCol.qflx_surf,
-                       "mm/s", "surface runoff", true);
-  RegisterHistoryField(elm, "QDRAI", HistLevel::COL, elm.naturalCol.qflx_drain,
-                       "mm/s", "sub-surface drainage", true);
+  RegisterHistoryField(elm, "EFLX_LH_TOT", HistLevel::PATCH_TO_COL,
+                       elm.naturalPatch.eflx_lh_tot, "W/m^2",
+                       "total latent heat flux", true);
+  RegisterHistoryField(elm, "TAUX", HistLevel::PATCH_TO_COL,
+                       elm.naturalPatch.taux, "kg/m/s^2",
+                       "zonal surface stress", true);
+  RegisterHistoryField(elm, "TAUY", HistLevel::PATCH_TO_COL,
+                       elm.naturalPatch.tauy, "kg/m/s^2",
+                       "meridional surface stress", true);
+
+  // Water fluxes (same plain-view rule as FSH).
+  RegisterHistoryField(elm, "QSOIL", HistLevel::PATCH_TO_COL,
+                       elm.naturalPatch.qflx_evap_soi, "mm/s",
+                       "Ground evaporation (soil/snow evaporation + soil/snow "
+                       "sublimation - dew)",
+                       true);
+  RegisterHistoryField(elm, "QVEGE", HistLevel::PATCH_TO_COL,
+                       elm.naturalPatch.qflx_evap_veg, "mm/s",
+                       "canopy evaporation", true);
+  RegisterHistoryField(elm, "QVEGT", HistLevel::PATCH_TO_COL,
+                       elm.naturalPatch.qflx_tran_veg, "mm/s",
+                       "canopy transpiration", true);
 }
 
 /// One call per step: N tiny device kernels, one per active field. Never
@@ -157,12 +274,17 @@ void HistoryAccumulate(_p_ELMxx &elm) {
     HistFieldDef &f = elm.hist.masterlist[idx];
     Array1DReal hbuf = f.hbuf;
     Array1DReal src = f.source;
+    Array1DReal src2 = f.source2;
+    const bool is_product = (f.source2.data() != nullptr);
     const AvgFlag flag = f.avgflag;
 
     if (f.level == HistLevel::COL) {
       Kokkos::parallel_for(
           "HistoryAccumulateCol", elm.numNaturalColumns,
-          KOKKOS_LAMBDA(const int c) { Combine(hbuf(c), src(c), flag, nacs); });
+          KOKKOS_LAMBDA(const int c) {
+            const Real val = is_product ? src(c) * src2(c) : src(c);
+            Combine(hbuf(c), val, flag, nacs);
+          });
     } else { // PATCH_TO_COL
       Kokkos::parallel_for(
           "HistoryAccumulatePatchToCol", elm.numNaturalColumns,

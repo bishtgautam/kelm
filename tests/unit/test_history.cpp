@@ -110,6 +110,15 @@ protected:
     ELMxxSetQflxDrain(elm, qflx_drain, NC, &ierr);
     ASSERT_EQ(ierr, ELMXX_SUCCESS);
 
+    // SNOWDP's two factors (see the product test below).
+    double snow_depth[NC] = {1.0, 2.0};
+    ELMxxSetSnowDepth(elm, snow_depth, NC, &ierr);
+    ASSERT_EQ(ierr, ELMXX_SUCCESS);
+
+    double frac_sno_eff[NC] = {0.2, 0.5};
+    ELMxxSetFracSnoEff(elm, frac_sno_eff, NC, &ierr);
+    ASSERT_EQ(ierr, ELMXX_SUCCESS);
+
     // PATCH_TO_COL source data: patch 3 (zero weight) is NaN on purpose.
     const double nan = std::numeric_limits<double>::quiet_NaN();
     double t_veg[NP] = {290.0, 292.0, 305.0, nan};
@@ -122,11 +131,32 @@ protected:
   }
 };
 
-TEST_F(HistoryTest, ActivateDefaultsRegistersEightTier1Fields) {
+TEST_F(HistoryTest, ActivateDefaultsActivatesEveryLiveTier1Field) {
   ELMxxHistoryActivateDefaults(elm, &ierr);
   ASSERT_EQ(ierr, ELMXX_SUCCESS);
-  EXPECT_EQ(ELMxxHistoryActiveCount(elm, &ierr), 8);
+  // 38 fields registered, of which QDRAI and QDRAI_PERCH are deliberately
+  // default-off: ELM's Drainage() is not ported, so their source Views are
+  // never written on the coupled path. See RegisterAllHistoryFields.
+  EXPECT_EQ(ELMxxHistoryActiveCount(elm, &ierr), 36);
   ASSERT_EQ(ierr, ELMXX_SUCCESS);
+}
+
+TEST_F(HistoryTest, DrainageFieldsAreRegisteredButNotDefaultActive) {
+  ELMxxHistoryActivateDefaults(elm, &ierr);
+  ASSERT_EQ(ierr, ELMXX_SUCCESS);
+
+  // Not active, so reading them fails ...
+  double v[NC];
+  ELMxxHistoryGetField(elm, "QDRAI", v, NC, &ierr);
+  EXPECT_EQ(ierr, ELMXX_ERR_INVALID_ARGUMENT);
+  ELMxxHistoryGetField(elm, "QDRAI_PERCH", v, NC, &ierr);
+  EXPECT_EQ(ierr, ELMXX_ERR_INVALID_ARGUMENT);
+
+  // ... but they are registered, so opting in by name still works.
+  ELMxxHistoryActivate(elm, "QDRAI", &ierr);
+  EXPECT_EQ(ierr, ELMXX_SUCCESS);
+  ELMxxHistoryActivate(elm, "QDRAI_PERCH", &ierr);
+  EXPECT_EQ(ierr, ELMXX_SUCCESS);
 }
 
 TEST_F(HistoryTest, ActivateUnknownNameFails) {
@@ -143,6 +173,10 @@ TEST_F(HistoryTest, ActivateDuplicateFails) {
 
 TEST_F(HistoryTest, ColAndPatchToColAccumulateAndNormalize) {
   ELMxxHistoryActivateDefaults(elm, &ierr);
+  ASSERT_EQ(ierr, ELMXX_SUCCESS);
+  // QDRAI is not default-active; opt in so the COL path is still covered by
+  // the setter-driven value this fixture supplies.
+  ELMxxHistoryActivate(elm, "QDRAI", &ierr);
   ASSERT_EQ(ierr, ELMXX_SUCCESS);
 
   // Two identical steps: an AVG field's normalized mean should equal the
@@ -187,6 +221,47 @@ TEST_F(HistoryTest, ColAndPatchToColAccumulateAndNormalize) {
   EXPECT_DOUBLE_EQ(tv[0], 0.5 * 290.0 + 0.5 * 292.0);
   EXPECT_DOUBLE_EQ(tv[1], 305.0);
   EXPECT_FALSE(std::isnan(tv[1]));
+}
+
+// SNOWDP = snow_depth * frac_sno_eff must be accumulated as a per-step
+// product. The factors here are chosen so the mean of the product and the
+// product of the means differ, which is what makes this test able to fail:
+// column 0 gives mean(product) = (1.0*0.2 + 3.0*0.8)/2 = 1.3, whereas
+// mean(snow_depth)*mean(frac_sno_eff) = 2.0*0.5 = 1.0.
+TEST_F(HistoryTest, SnowdpAccumulatesProductPerStepNotProductOfMeans) {
+  ELMxxHistoryActivateDefaults(elm, &ierr);
+  ASSERT_EQ(ierr, ELMXX_SUCCESS);
+
+  // Step 1 uses the fixture's values: snow_depth {1.0, 2.0},
+  // frac_sno_eff {0.2, 0.5}.
+  ELMxxHistoryAccumulate(elm, &ierr);
+  ASSERT_EQ(ierr, ELMXX_SUCCESS);
+
+  double snow_depth2[NC] = {3.0, 2.0};
+  ELMxxSetSnowDepth(elm, snow_depth2, NC, &ierr);
+  ASSERT_EQ(ierr, ELMXX_SUCCESS);
+  double frac_sno_eff2[NC] = {0.8, 0.5};
+  ELMxxSetFracSnoEff(elm, frac_sno_eff2, NC, &ierr);
+  ASSERT_EQ(ierr, ELMXX_SUCCESS);
+
+  ELMxxHistoryAccumulate(elm, &ierr);
+  ASSERT_EQ(ierr, ELMXX_SUCCESS);
+  ELMxxHistoryNormalize(elm, &ierr);
+  ASSERT_EQ(ierr, ELMXX_SUCCESS);
+
+  double snowdp[NC];
+  ELMxxHistoryGetField(elm, "SNOWDP", snowdp, NC, &ierr);
+  ASSERT_EQ(ierr, ELMXX_SUCCESS);
+  EXPECT_DOUBLE_EQ(snowdp[0], (1.0 * 0.2 + 3.0 * 0.8) / 2.0);
+  EXPECT_NE(snowdp[0], 2.0 * 0.5); // the product-of-means answer
+  EXPECT_DOUBLE_EQ(snowdp[1], 1.0);
+
+  // SNOW_DEPTH stays the plain (unweighted) mean of the same factor, which
+  // is what makes it a different field from SNOWDP rather than a duplicate.
+  double snow_depth[NC];
+  ELMxxHistoryGetField(elm, "SNOW_DEPTH", snow_depth, NC, &ierr);
+  ASSERT_EQ(ierr, ELMXX_SUCCESS);
+  EXPECT_DOUBLE_EQ(snow_depth[0], 2.0);
 }
 
 TEST_F(HistoryTest, ResetZeroesAndClearsCarryover) {

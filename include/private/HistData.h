@@ -38,7 +38,14 @@ struct HistFieldDef {
   bool default_active = false; // single source of truth for the namelist default
   bool active = false;
   Array1DReal source; // alias into naturalCol/naturalPatch state
-  Array1DReal hbuf;   // accumulator, allocated at activation time
+  // Optional second factor. When set, the value accumulated each step is
+  // source(c)*source2(c) rather than source(c) -- ELM's
+  // snowdp = snow_depth * frac_sno_eff. The product has to be formed per
+  // step and then averaged; averaging the two factors separately and
+  // multiplying the monthly means is a different (wrong) quantity.
+  // COL level only, enforced in RegisterHistoryField.
+  Array1DReal source2;
+  Array1DReal hbuf; // accumulator, allocated at activation time
 };
 
 /// Per-model history state: the masterlist and which of it is active.
