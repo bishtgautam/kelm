@@ -120,6 +120,8 @@ struct SoilFluxesData {
   DECLARE_DEVICE_VIEW(1DR8, qflx_snwcp_liq_col);
   DECLARE_DEVICE_VIEW(1DR8, qflx_snwcp_ice_col);
   DECLARE_DEVICE_VIEW(1DR8, qflx_evap_tot_col);
+  DECLARE_DEVICE_VIEW(1DR8, h2ocan);       // patch canopy water [mm]
+  DECLARE_DEVICE_VIEW(1DR8, h2ocan_col);   // its column p2c
 
   // ══════════════════════════════════════════════════════════════════
   // Patch-level outputs  (npatch)

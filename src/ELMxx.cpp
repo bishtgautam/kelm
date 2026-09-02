@@ -3176,6 +3176,8 @@ static ELMXX::SoilFluxesData BuildSoilFluxesNaturalView(ELMxxType elm) {
   d.qflx_snwcp_ice_col = elm->naturalCol.qflx_snwcp_ice_col;
   d.qflx_snwcp_liq_col = elm->naturalCol.qflx_snwcp_liq_col;
   d.qflx_evap_tot_col = elm->naturalCol.qflx_evap_tot_col;
+  d.h2ocan = elm->naturalPatch.h2ocan;
+  d.h2ocan_col = elm->naturalCol.h2ocan_col;
   d.qflx_evap_grnd = elm->naturalPatch.qflx_evap_grnd;
   d.qflx_sub_snow = elm->naturalPatch.qflx_sub_snow;
   d.qflx_dew_snow = elm->naturalPatch.qflx_dew_snow;

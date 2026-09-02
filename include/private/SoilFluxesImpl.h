@@ -705,6 +705,7 @@ static void SoilFluxesNatural(SoilFluxesData &d) {
         d.qflx_snwcp_ice_col(c) = 0.0;
         d.qflx_snwcp_liq_col(c) = 0.0;
         d.qflx_evap_tot_col(c) = 0.0;
+        d.h2ocan_col(c) = 0.0;
       });
   Kokkos::fence();
 
@@ -724,6 +725,16 @@ static void SoilFluxesNatural(SoilFluxesData &d) {
           // elm_driver.F90:1828, in the same block as the snow-capping pair.
           Kokkos::atomic_add(&d.qflx_evap_tot_col(c),
                              d.qflx_evap_tot(p) * d.wtcol(p));
+          // Canopy water, refreshed mid-step. BeginColWaterBalance p2c's it
+          // once at the top of the step for begwb; ELM p2c's it AGAIN here
+          // (elm_driver.F90:1805) so that endwb -- computed later, in
+          // HydrologyDrainage -- sees the canopy as it is now. Without this
+          // second refresh endwb carries the start-of-step canopy while
+          // qflx_evap_tot carries the current evaporation, and errh2o picks
+          // up the whole canopy storage change every step: +/-0.2 mm,
+          // oscillating with interception and drip, which is exactly what
+          // ERRH2O_MAX/MIN showed before this was added.
+          Kokkos::atomic_add(&d.h2ocan_col(c), d.h2ocan(p) * d.wtcol(p));
         }
       });
   Kokkos::fence();

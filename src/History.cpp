@@ -178,6 +178,42 @@ void RegisterAllHistoryFields(_p_ELMxx &elm) {
                        elm.naturalPatch.errsol, "W/m^2",
                        "solar radiation conservation error", true);
 
+  // ── errh2o budget decomposition, default OFF ─────────────────────────
+  // errh2o is linear in every one of its terms, so the monthly mean of the
+  // error equals the same combination of these monthly means. Registering
+  // them makes the budget checkable straight off the tape, without any
+  // per-step machinery. RAIN/SNOW are also ELM h0 names, so they double as a
+  // check on the shared-precipitation push added 2026-09-02.
+  RegisterHistoryField(elm, "RAIN", HistLevel::PATCH_TO_COL,
+                       elm.naturalPatch.forc_rain, "mm/s",
+                       "atmospheric rain", false);
+  RegisterHistoryField(elm, "SNOW", HistLevel::PATCH_TO_COL,
+                       elm.naturalPatch.forc_snow, "mm/s",
+                       "atmospheric snow", false);
+  RegisterHistoryField(elm, "QFLX_EVAP_TOT", HistLevel::COL,
+                       elm.naturalCol.qflx_evap_tot_col, "mm/s",
+                       "column total evaporation", false);
+  RegisterHistoryField(elm, "QFLX_H2OSFC_SURF", HistLevel::COL,
+                       elm.naturalCol.qflx_h2osfc_surf, "mm/s",
+                       "surface water runoff", false);
+  RegisterHistoryField(elm, "QFLX_QRGWL", HistLevel::COL,
+                       elm.naturalCol.qflx_qrgwl, "mm/s",
+                       "glacier/wetland/lake runoff", false);
+  RegisterHistoryField(elm, "ENDWB", HistLevel::COL, elm.naturalCol.endwb,
+                       "mm", "column water inventory at end of step", false);
+
+  // Whether the monthly-mean error is a uniform bias or a few large steps is
+  // the first thing to know and the mean cannot tell you. MAX/MIN over the
+  // month answer it directly.
+  RegisterHistoryField(elm, "ERRH2O_MAX", HistLevel::COL,
+                       elm.naturalCol.errh2o, "mm",
+                       "largest positive water error in the interval", false,
+                       AvgFlag::MAX);
+  RegisterHistoryField(elm, "ERRH2O_MIN", HistLevel::COL,
+                       elm.naturalCol.errh2o, "mm",
+                       "largest negative water error in the interval", false,
+                       AvgFlag::MIN);
+
   // ── Diagnostic-only fields, default OFF ──────────────────────────────
   // Not ELM h0 names; registered so the BalanceCheck prerequisites can be
   // observed in a real run via elmxx_hist_fincl without a Fortran getter.
