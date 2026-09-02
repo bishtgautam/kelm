@@ -252,8 +252,16 @@ void RegisterAllHistoryFields(_p_ELMxx &elm) {
                        "Ground evaporation (soil/snow evaporation + soil/snow "
                        "sublimation - dew)",
                        true);
+  // QVEGE is `qflx_evap_can`, NOT `qflx_evap_veg`. ELM registers
+  // `this%qflx_evap_can` for this name (VegetationDataType.F90:5511) and
+  // computes it as qflx_evap_veg - qflx_tran_veg (SoilFluxesMod.F90:369) --
+  // i.e. total vegetation evaporation minus transpiration. ELMxx already
+  // forms the same difference in SoilFluxes' "History variables" block, so
+  // the field to alias exists; using `qflx_evap_veg` here instead reports a
+  // quantity that is ~10x ELM's in the dry season and looks exactly like a
+  // physics bug. It was mistaken for one, briefly.
   RegisterHistoryField(elm, "QVEGE", HistLevel::PATCH_TO_COL,
-                       elm.naturalPatch.qflx_evap_veg, "mm/s",
+                       elm.naturalPatch.qflx_evap_can, "mm/s",
                        "canopy evaporation", true);
   RegisterHistoryField(elm, "QVEGT", HistLevel::PATCH_TO_COL,
                        elm.naturalPatch.qflx_tran_veg, "mm/s",
