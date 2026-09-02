@@ -71,6 +71,7 @@ struct BalanceCheckData {
 
   DECLARE_DEVICE_VIEW(1DReal, errh2o)
   DECLARE_DEVICE_VIEW(1DReal, dwb)
+  DECLARE_DEVICE_VIEW(1DReal, wbal_inv)   // per-kernel water budget scratch
 
   // Energy balance, patch level
   DECLARE_DEVICE_VIEW(1DReal, forc_lwrad)    // [column]

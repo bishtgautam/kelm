@@ -19,49 +19,66 @@
 
 namespace ELMXX {
 
+/// The column water inventory: canopy + snow + surface water + aquifer +
+/// every soil layer's ice and liquid + stored plant water. Factored out so
+/// that begwb, endwb's counterpart and the per-kernel water budget cannot
+/// drift apart -- a budget computed with a different inventory than the
+/// balance check would report leaks that are only bookkeeping.
+///
+/// Also refreshes h2ocan_col from the patch canopy, since the inventory
+/// needs it current and it has no other producer at this point in the step.
+KOKKOS_INLINE_FUNCTION
+double ColumnWaterInventory(const BalanceCheckData &d, int c) {
+  // p2c the patch canopy water. ELM uses subgridAveMod's p2c, a wtcol
+  // average; wtcol > 0 is tested BEFORE the multiply because ELMxx carries
+  // zero-weight patches holding junk and 0 * NaN is NaN.
+  double h2ocan_c = 0.0;
+  const int np = d.col_npfts(c);
+  const int p0 = d.col_pfti(c);
+  for (int pi = 0; pi < np; ++pi) {
+    const int p = p0 + pi;
+    if (d.wtcol(p) > 0.0) h2ocan_c += d.h2ocan(p) * d.wtcol(p);
+  }
+  d.h2ocan_col(c) = h2ocan_c;
+
+  const int ct = d.ctype(c);
+  const bool is_urban_no_perv =
+      (ct == ICOL_ROOF || ct == ICOL_SUNWALL || ct == ICOL_SHADEWALL ||
+       ct == ICOL_ROAD_IMPERV);
+
+  double wb = is_urban_no_perv
+                  ? h2ocan_c + d.h2osno(c)
+                  : h2ocan_c + d.h2osno(c) + d.h2osfc(c) + d.wa(c);
+
+  const bool is_wall_roof =
+      (ct == ICOL_SUNWALL || ct == ICOL_SHADEWALL || ct == ICOL_ROOF);
+  for (int j = 0; j < NLEVGRND; ++j) {
+    if (is_wall_roof && j >= NLEVURB) continue;
+    wb += d.h2osoi_ice(c, j) + d.h2osoi_liq(c, j);
+  }
+
+  // Zero unless FATES is active, but carried so the inventory matches
+  // endwb's term for term.
+  wb += d.total_plant_stored_h2o(c);
+  return wb;
+}
+
+/// Write the current inventory into `wbal_inv`. Drives the per-kernel water
+/// budget: call it between kernels and difference the results.
+inline void WaterInventoryColumn(const BalanceCheckData &d) {
+  Kokkos::parallel_for(
+      "WaterInventory", d.numFilterC, KOKKOS_LAMBDA(const int fc) {
+        const int c = d.filter_nolakec(fc);
+        d.wbal_inv(c) = ColumnWaterInventory(d, c);
+      });
+  Kokkos::fence();
+}
+
 inline void BeginColWaterBalanceColumn(const BalanceCheckData &d) {
   Kokkos::parallel_for(
       "BeginColWaterBalance", d.numFilterC, KOKKOS_LAMBDA(const int fc) {
         const int c = d.filter_nolakec(fc);
-        const int ct = d.ctype(c);
-
-        // ── p2c: patch canopy water onto its column ──
-        // ELM does this with subgridAveMod's p2c, an unweighted-'unity'
-        // wtcol average. Same reduction the history PATCH_TO_COL level uses,
-        // including testing wtcol > 0 *before* the multiply so a zero-weight
-        // patch carrying a junk value cannot poison the sum.
-        double h2ocan_c = 0.0;
-        const int np = d.col_npfts(c);
-        const int p0 = d.col_pfti(c);
-        for (int pi = 0; pi < np; ++pi) {
-          const int p = p0 + pi;
-          if (d.wtcol(p) > 0.0) h2ocan_c += d.h2ocan(p) * d.wtcol(p);
-        }
-        d.h2ocan_col(c) = h2ocan_c;
-
-        const bool is_urban_no_perv =
-            (ct == ICOL_ROOF || ct == ICOL_SUNWALL || ct == ICOL_SHADEWALL ||
-             ct == ICOL_ROAD_IMPERV);
-
-        double wb;
-        if (is_urban_no_perv) {
-          wb = h2ocan_c + d.h2osno(c);
-        } else {
-          wb = h2ocan_c + d.h2osno(c) + d.h2osfc(c) + d.wa(c);
-        }
-
-        const bool is_wall_roof =
-            (ct == ICOL_SUNWALL || ct == ICOL_SHADEWALL || ct == ICOL_ROOF);
-        for (int j = 0; j < NLEVGRND; ++j) {
-          if (is_wall_roof && j >= NLEVURB) continue;
-          wb += d.h2osoi_ice(c, j) + d.h2osoi_liq(c, j);
-        }
-
-        // Zero unless FATES is active, but carried so the inventory matches
-        // endwb's term for term.
-        wb += d.total_plant_stored_h2o(c);
-
-        d.begwb(c) = wb;
+        d.begwb(c) = ColumnWaterInventory(d, c);
       });
   Kokkos::fence();
 }

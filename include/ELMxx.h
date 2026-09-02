@@ -2564,6 +2564,19 @@ ELMXX_EXTERN void ELMxxComputeHydrologyDrainage(ELMxxType elm, ELMxxErrorCode *s
 ELMXX_EXTERN void ELMxxComputeBeginWaterBalanceNatural(ELMxxType elm,
                                                       ELMxxErrorCode *status);
 
+/// Compute and return the column water inventory as it stands right now --
+/// the same quantity begwb and endwb hold, from the same code, so a budget
+/// built on it cannot disagree with the balance check by construction.
+///
+/// Intended to be called between kernels: differencing consecutive calls
+/// gives each kernel's effect on total column water, which localizes a
+/// non-closure to the routine that causes it. Most kernels should move
+/// water between reservoirs without changing the total; one that changes
+/// the total without reporting a matching flux is the leak.
+ELMXX_EXTERN void ELMxxGetWaterInventoryNatural(ELMxxType elm, double *values,
+                                               int length,
+                                               ELMxxErrorCode *status);
+
 /// ColWaterBalanceCheck (ELM BalanceCheckMod.F90:148). Run last in the step,
 /// where ELM calls it (elm_driver.F90:1333). Differences the inventory
 /// BeginColWaterBalance took against the step's fluxes and writes errh2o/dwb

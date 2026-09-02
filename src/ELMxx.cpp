@@ -3341,6 +3341,7 @@ static ELMXX::BalanceCheckData BuildBalanceCheckNaturalView(ELMxxType elm) {
 
   d.errh2o = elm->naturalCol.errh2o;
   d.dwb = elm->naturalCol.dwb;
+  d.wbal_inv = elm->naturalCol.wbal_inv;
 
   d.forc_lwrad = elm->naturalCol.forc_lwrad_col;
   d.forc_solad = elm->naturalPatch.forc_solad;
@@ -4259,6 +4260,16 @@ void ELMxxComputeBeginWaterBalanceNatural(ELMxxType elm, ELMxxErrorCode *status)
     auto d = BuildBalanceCheckNaturalView(elm);
     ELMXX::BeginColWaterBalanceColumn(d);
     *status = ELMXX_SUCCESS;
+  } catch (...) { *status = ELMXX_ERR_INTERNAL; }
+}
+
+void ELMxxGetWaterInventoryNatural(ELMxxType elm, double *values, int length,
+                                  ELMxxErrorCode *status) {
+  if (!ELMXX::ValidateInputsWithData(elm, values, status)) return;
+  try {
+    auto d = BuildBalanceCheckNaturalView(elm);
+    ELMXX::WaterInventoryColumn(d);
+    ELMXX::GetView1D(elm->naturalCol.wbal_inv, values, length, status);
   } catch (...) { *status = ELMXX_ERR_INTERNAL; }
 }
 
