@@ -114,6 +114,11 @@ struct SoilFluxesData {
   DECLARE_DEVICE_VIEW(1DR8, eflx_lwrad_net_u);// urban net LW [W/m²]
   DECLARE_DEVICE_VIEW(1DR8, qflx_snwcp_liq);  // snow capping liq [mm/s]
   DECLARE_DEVICE_VIEW(1DR8, qflx_snwcp_ice);  // snow capping ice [mm/s]
+  // Column-level counterparts. ELM forms these by p2c in the driver right
+  // after SoilFluxes (elm_driver.F90:1855-1863); they are what the water
+  // balance reads, and nothing produced them before 2026-09-01.
+  DECLARE_DEVICE_VIEW(1DR8, qflx_snwcp_liq_col);
+  DECLARE_DEVICE_VIEW(1DR8, qflx_snwcp_ice_col);
 
   // ══════════════════════════════════════════════════════════════════
   // Patch-level outputs  (npatch)

@@ -172,3 +172,16 @@ target_link_libraries(test_history
 )
 
 add_test(NAME HistoryTests COMMAND test_history)
+
+# Test executable for the BalanceCheck prerequisites (BeginColWaterBalance)
+add_executable(test_balance_prereq
+    test_balance_prereq.cpp
+)
+
+target_link_libraries(test_balance_prereq
+    elmxx
+    kokkoscore
+    gtest
+)
+
+add_test(NAME BalancePrereqTests COMMAND test_balance_prereq)

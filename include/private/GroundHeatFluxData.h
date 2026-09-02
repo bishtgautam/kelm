@@ -34,6 +34,9 @@ struct GroundHeatFluxData {
   DECLARE_DEVICE_VIEW(1DI4,   frac_veg_nosno);
   DECLARE_DEVICE_VIEW(1DI4,   patch_active);
   DECLARE_DEVICE_VIEW(1DReal, sabg_soil);
+  DECLARE_DEVICE_VIEW(1DReal, sabg_snow);
+  DECLARE_DEVICE_VIEW(1DReal, frac_sno_eff);
+  DECLARE_DEVICE_VIEW(1DReal, sabg_chk);   // output, for the energy balance
   DECLARE_DEVICE_VIEW(1DReal, dlrad);
   DECLARE_DEVICE_VIEW(1DReal, cgrnd);
   DECLARE_DEVICE_VIEW(1DReal, eflx_sh_soil);

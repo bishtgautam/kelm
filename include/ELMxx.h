@@ -2556,6 +2556,14 @@ ELMXX_EXTERN void ELMxxGetHD_QflxIrrDemand(ELMxxType elm, double *values, int le
 /// Run HydrologyDrainage.
 ELMXX_EXTERN void ELMxxComputeHydrologyDrainage(ELMxxType elm, ELMxxErrorCode *status);
 /// Run HydrologyDrainage for natural columns only.
+/// BeginColWaterBalance (ELM BalanceCheckMod.F90:46). Run first in the step,
+/// where ELM calls it (elm_driver.F90:559): it snapshots the column water
+/// inventory into `begwb` before anything moves, and fills `h2ocan_col` by
+/// p2c from the patch canopy water. That second job also repairs `endwb`,
+/// which reads the same column view.
+ELMXX_EXTERN void ELMxxComputeBeginWaterBalanceNatural(ELMxxType elm,
+                                                      ELMxxErrorCode *status);
+
 /// WaterTable (ELM SoilHydrologyMod.F90:746). Run after SoilWater and
 /// before the snow kernels, matching ELM's call from
 /// HydrologyNoDrainageMod.F90:290. Updates zwt/wa from aquifer recharge and

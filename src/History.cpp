@@ -162,6 +162,23 @@ void RegisterAllHistoryFields(_p_ELMxx &elm) {
   RegisterHistoryField(elm, "QOVER", HistLevel::COL, elm.naturalCol.qflx_surf,
                        "mm/s", "surface runoff", true);
 
+  // ── Diagnostic-only fields, default OFF ──────────────────────────────
+  // Not ELM h0 names; registered so the BalanceCheck prerequisites can be
+  // observed in a real run via elmxx_hist_fincl without a Fortran getter.
+  // BEGWB/H2OCAN_COL come from BeginColWaterBalance, SABG_CHK from
+  // GroundHeatFlux, QFLX_SNWCP_ICE_COL from SoilFluxes' p2c.
+  RegisterHistoryField(elm, "BEGWB", HistLevel::COL, elm.naturalCol.begwb,
+                       "mm", "column water inventory at start of step", false);
+  RegisterHistoryField(elm, "H2OCAN_COL", HistLevel::COL,
+                       elm.naturalCol.h2ocan_col, "mm",
+                       "column canopy water (p2c of patch h2ocan)", false);
+  RegisterHistoryField(elm, "SABG_CHK", HistLevel::PATCH_TO_COL,
+                       elm.naturalPatch.sabg_chk, "W/m^2",
+                       "sabg recomposed for the energy balance check", false);
+  RegisterHistoryField(elm, "QFLX_SNWCP_ICE_COL", HistLevel::COL,
+                       elm.naturalCol.qflx_snwcp_ice_col, "mm/s",
+                       "snow capping ice, p2c to column", false);
+
   // Default-active again as of 2026-09-01. These were registered but OFF
   // while ELM's Drainage() was unported and both quantities were structurally
   // zero on the coupled path; SoilHydrologyImpl.h now produces them.

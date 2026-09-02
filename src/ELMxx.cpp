@@ -25,6 +25,7 @@
 #include "private/PhotosynForcingImpl.h"
 #include "private/PhenologyImpl.h"
 #include "private/HydrologyDrainageImpl.h"
+#include "private/BalanceCheckImpl.h"
 #include "private/SoilHydrologyImpl.h"
 #include "private/LakeFluxesImpl.h"
 #include "private/LakeTemperatureImpl.h"
@@ -3172,6 +3173,8 @@ static ELMXX::SoilFluxesData BuildSoilFluxesNaturalView(ELMxxType elm) {
   d.eflx_lwrad_out_u = elm->naturalPatch.eflx_lwrad_out_u;
   d.qflx_evap_tot = elm->naturalPatch.qflx_evap_tot;
   d.qflx_evap_can = elm->naturalPatch.qflx_evap_can;
+  d.qflx_snwcp_ice_col = elm->naturalCol.qflx_snwcp_ice_col;
+  d.qflx_snwcp_liq_col = elm->naturalCol.qflx_snwcp_liq_col;
   d.qflx_evap_grnd = elm->naturalPatch.qflx_evap_grnd;
   d.qflx_sub_snow = elm->naturalPatch.qflx_sub_snow;
   d.qflx_dew_snow = elm->naturalPatch.qflx_dew_snow;
@@ -3279,6 +3282,33 @@ static ELMXX::RootWaterUpdateData BuildRootWaterUpdateNaturalView(ELMxxType elm)
 
   d.rootr_col = elm->naturalCol.rootr_col;
   d.qflx_rootsoi = elm->naturalCol.qflx_rootsoi;
+
+  return d;
+}
+
+static ELMXX::BalanceCheckData BuildBalanceCheckNaturalView(ELMxxType elm) {
+  ELMXX::BalanceCheckData d;
+
+  d.numCols = elm->numNaturalColumns;
+  d.numFilterC = elm->shared.numFilterNoLakeC;
+
+  d.filter_nolakec = elm->shared.filter_nolakec;
+  d.ctype = elm->naturalCol.col_itype;
+  d.col_npfts = elm->naturalCol.col_npfts;
+  d.col_pfti = elm->naturalCol.col_pfti;
+
+  d.h2ocan = elm->naturalPatch.h2ocan;
+  d.wtcol = elm->naturalPatch.wtcol;
+
+  d.h2ocan_col = elm->naturalCol.h2ocan_col;
+  d.h2osno = elm->naturalCol.h2osno;
+  d.h2osfc = elm->naturalCol.h2osfc;
+  d.wa = elm->naturalCol.wa;
+  d.h2osoi_liq = elm->naturalCol.h2osoi_liq_soi;
+  d.h2osoi_ice = elm->naturalCol.h2osoi_ice_soi;
+  d.total_plant_stored_h2o = elm->naturalCol.total_plant_stored_h2o;
+
+  d.begwb = elm->naturalCol.begwb;
 
   return d;
 }
@@ -4095,6 +4125,9 @@ static ELMXX::GroundHeatFluxData BuildGroundHeatFluxNaturalView(ELMxxType elm) {
   d.frac_veg_nosno = elm->naturalPatch.frac_veg_nosno;
   d.patch_active   = elm->naturalPatch.patch_active;
   d.sabg_soil      = elm->naturalPatch.sabg_soil;
+  d.sabg_snow  = elm->naturalPatch.sabg_snow;
+  d.sabg_chk   = elm->naturalPatch.sabg_chk;
+  d.frac_sno_eff = elm->naturalCol.frac_sno_eff;
   d.dlrad          = elm->naturalPatch.dlrad;
   d.cgrnd          = elm->naturalPatch.cgrnd;
   d.eflx_sh_soil   = elm->naturalPatch.eflx_sh_soil;
@@ -4163,6 +4196,18 @@ void ELMxxComputeRootWaterUpdateNatural(ELMxxType elm, ELMxxErrorCode *status) {
   try {
     auto d = BuildRootWaterUpdateNaturalView(elm);
     ELMXX::RootWaterUpdate(d);
+    *status = ELMXX_SUCCESS;
+  } catch (...) { *status = ELMXX_ERR_INTERNAL; }
+}
+
+void ELMxxComputeBeginWaterBalanceNatural(ELMxxType elm, ELMxxErrorCode *status) {
+  if (elm == nullptr || status == nullptr) {
+    if (status) *status = ELMXX_ERR_INVALID_ARGUMENT;
+    return;
+  }
+  try {
+    auto d = BuildBalanceCheckNaturalView(elm);
+    ELMXX::BeginColWaterBalanceColumn(d);
     *status = ELMXX_SUCCESS;
   } catch (...) { *status = ELMXX_ERR_INTERNAL; }
 }

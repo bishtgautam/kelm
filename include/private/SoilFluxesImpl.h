@@ -687,6 +687,38 @@ static void SoilFluxesNatural(SoilFluxesData &d) {
         }
       });
   Kokkos::fence();
+
+  // ════════════════════════════════════════════════════════════════════
+  // Pass 7: Column-level — p2c for the snow-capping fluxes
+  //
+  // ELM does this in the driver immediately after SoilFluxes
+  // (elm_driver.F90:1855-1863), and the column values are what
+  // ColWaterBalanceCheck reads as water sinks. Until 2026-09-01 nothing in
+  // ELMxx produced them: the patch-level fluxes were computed correctly
+  // above, but naturalCol.qflx_snwcp_{ice,liq}_col were written only by
+  // ELMxxSet* setters the Fortran side never calls, so a balance check would
+  // have reported a spurious imbalance equal to the missing sink.
+  // ════════════════════════════════════════════════════════════════════
+
+  Kokkos::parallel_for("SoilFlxNat_ZeroSnwcpCol", nc,
+      KOKKOS_LAMBDA(const int c) {
+        d.qflx_snwcp_ice_col(c) = 0.0;
+        d.qflx_snwcp_liq_col(c) = 0.0;
+      });
+  Kokkos::fence();
+
+  Kokkos::parallel_for("SoilFlxNat_P2C_Snwcp", nfp,
+      KOKKOS_LAMBDA(const int fp) {
+        const int p = d.filter_nolakep(fp);
+        const int c = d.patch_column(p);
+        if (d.patch_active(p) && d.wtcol(p) > 0.0) {
+          Kokkos::atomic_add(&d.qflx_snwcp_ice_col(c),
+                             d.qflx_snwcp_ice(p) * d.wtcol(p));
+          Kokkos::atomic_add(&d.qflx_snwcp_liq_col(c),
+                             d.qflx_snwcp_liq(p) * d.wtcol(p));
+        }
+      });
+  Kokkos::fence();
 }
 
 /// Urban-only SoilFluxes.

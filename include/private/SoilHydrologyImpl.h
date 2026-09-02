@@ -407,15 +407,12 @@ inline void DrainageColumn(const SoilHydrologyData &d) {
         // use_firn_percolation_and_compaction is false, so this always lands
         // in snow capping rather than qflx_ice_runoff_xs.
         //
-        // ELM accumulates here (`qflx_snwcp_ice = qflx_snwcp_ice + xs1/dt`)
-        // because SnowWater has already set the term fresh this step. ELMxx's
-        // *column* slot has no such producer -- naturalCol.qflx_snwcp_ice_col
-        // is written only by a setter the Fortran side never calls -- so an
-        // accumulate would grow without bound across a run. Assign instead.
-        // xs1_ice is identically zero on 1x1_brazil (no soil ice), so this
-        // makes no difference there; wire the per-step producer before
-        // trusting this term on a snow-bearing case.
-        d.qflx_snwcp_ice(c) = xs1_ice / dt;
+        // Accumulate, as ELM does. This is only correct because SoilFluxes
+        // now p2c's the patch-level snow-capping fluxes onto the column each
+        // step (SoilFluxesImpl.h, "Pass 7") -- it briefly had to be an
+        // assignment instead, while that column slot had no per-step producer
+        // and an accumulate would have grown without bound across a run.
+        d.qflx_snwcp_ice(c) += xs1_ice / dt;
 
         // ── Enforce watmin, pulling from the layer below ──
         for (int j = 0; j < nlevbed - 1; ++j) {

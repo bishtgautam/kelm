@@ -62,6 +62,13 @@ inline void ComputeGroundHeatFlux(const GroundHeatFluxData &d) {
           const double lw_in = (1.0 - fvn) * emg * d.forc_lwrad(c);
           const double htvp = d.htvp(c);
 
+          // Save sabg for the balance check, recomposed with the
+          // frac_sno_eff in force *now* -- ELM computes this here, in
+          // ComputeGroundHeatFluxAndDeriv (SoilTemperatureMod.F90:1847),
+          // precisely because frac_sno may be set to zero later in the step.
+          d.sabg_chk(p) = d.frac_sno_eff(c) * d.sabg_snow(p) +
+                          (1.0 - d.frac_sno_eff(c)) * d.sabg_soil(p);
+
           const double gnet_soil = d.sabg_soil(p) + d.dlrad(p) + lw_in - le_soil
                                  - (d.eflx_sh_soil(p) + d.qflx_ev_soil(p) * htvp);
           const double gnet_h2osfc = d.sabg_soil(p) + d.dlrad(p) + lw_in - le_h2osfc

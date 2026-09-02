@@ -244,6 +244,11 @@ struct NaturalPatchData {
   DECLARE_DEVICE_VIEW(1DReal, sabg)         // solarabs_vars%sabg_patch — absorbed by ground [W/m²]
   DECLARE_DEVICE_VIEW(1DReal, sabg_soil)    // solarabs_vars%sabg_soil_patch — absorbed by soil [W/m²]
   DECLARE_DEVICE_VIEW(1DReal, sabg_snow)    // solarabs_vars%sabg_snow_patch — absorbed by snow [W/m²]
+  // solarabs_vars%sabg_chk_patch — sabg recomposed with the frac_sno_eff in
+  // force at ground-heat-flux time, saved for the energy balance check
+  // because frac_sno may be zeroed later in the step
+  // (SoilTemperatureMod.F90:1847).
+  DECLARE_DEVICE_VIEW(1DReal, sabg_chk)
   DECLARE_DEVICE_VIEW(1DReal, sabg_pen)     // solarabs_vars%sabg_pen_patch — penetrating [W/m²]
   DECLARE_DEVICE_VIEW(1DReal, fsa_r)        // solarabs_vars%fsa_r_patch — rural absorbed [W/m²]
 
@@ -459,6 +464,7 @@ struct NaturalPatchData {
     ALLOCATE_DEVICE_VIEW(sabv,      Array1DReal, numPatches)
     ALLOCATE_DEVICE_VIEW(sabg,      Array1DReal, numPatches)
     ALLOCATE_DEVICE_VIEW(sabg_soil, Array1DReal, numPatches)
+    ALLOCATE_DEVICE_VIEW(sabg_chk,          Array1DReal, numPatches)
     ALLOCATE_DEVICE_VIEW(sabg_snow, Array1DReal, numPatches)
     ALLOCATE_DEVICE_VIEW(sabg_pen,  Array1DReal, numPatches)
     ALLOCATE_DEVICE_VIEW(fsa_r,     Array1DReal, numPatches)

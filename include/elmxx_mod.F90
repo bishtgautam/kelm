@@ -7819,6 +7819,13 @@ module elmxx_mod
       integer(c_int)     :: status
     end subroutine ELMxxComputeRootWaterUpdateNatural_C
 
+    subroutine ELMxxComputeBeginWaterBalanceNatural_C(elm, status) &
+        bind(C, name="ELMxxComputeBeginWaterBalanceNatural")
+      import :: c_int, c_ptr
+      type(c_ptr), value :: elm
+      integer(c_int)     :: status
+    end subroutine ELMxxComputeBeginWaterBalanceNatural_C
+
     subroutine ELMxxComputeWaterTableNatural_C(elm, status) &
         bind(C, name="ELMxxComputeWaterTableNatural")
       import :: c_int, c_ptr
@@ -15379,6 +15386,12 @@ contains
     integer(c_int),  intent(out) :: status
     call ELMxxComputeRootWaterUpdateNatural_C(elm%ptr, status)
   end subroutine ELMxxComputeRootWaterUpdateNatural
+
+  subroutine ELMxxComputeBeginWaterBalanceNatural(elm, status)
+    type(ELMxxType), intent(in)  :: elm
+    integer(c_int),  intent(out) :: status
+    call ELMxxComputeBeginWaterBalanceNatural_C(elm%ptr, status)
+  end subroutine ELMxxComputeBeginWaterBalanceNatural
 
   subroutine ELMxxComputeWaterTableNatural(elm, status)
     type(ELMxxType), intent(in)  :: elm
