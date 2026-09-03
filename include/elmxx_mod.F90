@@ -1204,6 +1204,15 @@ module elmxx_mod
       integer(c_int)        :: status
     end subroutine ELMxxGetIntSnow_C
 
+    subroutine ELMxxGetQflxSnowMelt_C(elm, values, length, status) &
+        bind(C, name="ELMxxGetQflxSnowMelt")
+      import :: c_ptr, c_int
+      type(c_ptr), value    :: elm
+      type(c_ptr), value    :: values
+      integer(c_int), value :: length
+      integer(c_int)        :: status
+    end subroutine ELMxxGetQflxSnowMelt_C
+
     subroutine ELMxxGetFracSno_C(elm, values, length, status) &
         bind(C, name="ELMxxGetFracSno")
       import :: c_ptr, c_int
@@ -9513,6 +9522,14 @@ contains
     integer(c_int), intent(out) :: status
     call ELMxxGetIntSnow_C(elm%ptr, c_loc(values), length, status)
   end subroutine ELMxxGetIntSnow
+
+  subroutine ELMxxGetQflxSnowMelt(elm, values, length, status)
+    type(ELMxxType), intent(in) :: elm
+    real(c_double), target, intent(inout) :: values(*)
+    integer(c_int), intent(in) :: length
+    integer(c_int), intent(out) :: status
+    call ELMxxGetQflxSnowMelt_C(elm%ptr, c_loc(values), length, status)
+  end subroutine ELMxxGetQflxSnowMelt
 
   subroutine ELMxxGetFracSno(elm, values, length, status)
     type(ELMxxType), intent(in) :: elm
