@@ -689,15 +689,32 @@ static void SoilFluxesNatural(SoilFluxesData &d) {
   Kokkos::fence();
 
   // ════════════════════════════════════════════════════════════════════
-  // Pass 7: Column-level — p2c for the snow-capping fluxes
+  // Pass 7: Column-level — p2c, ELMxx's stand-in for elm_drv_patch2col
   //
-  // ELM does this in the driver immediately after SoilFluxes
-  // (elm_driver.F90:1855-1863), and the column values are what
+  // ELM does this in the driver immediately after SoilFluxes and before any
+  // hydrology (elm_driver.F90:901 -> elm_drv_patch2col), and the column
+  // values are what the hydrology moves water with and what
   // ColWaterBalanceCheck reads as water sinks. Until 2026-09-01 nothing in
   // ELMxx produced them: the patch-level fluxes were computed correctly
   // above, but naturalCol.qflx_snwcp_{ice,liq}_col were written only by
   // ELMxxSet* setters the Fortran side never calls, so a balance check would
   // have reported a spurious imbalance equal to the missing sink.
+  //
+  // The ground-evaporation family joined them 2026-09-02. It had exactly one
+  // producer, ComputeSnowWater, which is only reached when the `snowwater`
+  // kernel is active -- and 1x1_brazil does not run it, having no snow. So on
+  // brazil qflx_evap_grnd_col and the dew/sublimation trio were zero for the
+  // whole run: Infiltration removed no ground evaporation and the
+  // dew/sublimation renewal moved nothing, while qflx_evap_tot went on
+  // reporting it. The signature was exact -- ERRH2O equalled QSOIL * dtime to
+  // five digits in every month of a brazil year, both signs -- because the
+  // entire ground-evaporation flux was a reported sink with no matching
+  // storage change.
+  //
+  // ComputeSnowWater still runs the same reduction for its isolated replay
+  // (test_snowwater_val drives that kernel alone). In the coupled step it is
+  // a recompute of the identical patch values, since nothing between here and
+  // SnowWater touches them.
   // ════════════════════════════════════════════════════════════════════
 
   Kokkos::parallel_for("SoilFlxNat_ZeroSnwcpCol", nc,
@@ -706,6 +723,12 @@ static void SoilFluxesNatural(SoilFluxesData &d) {
         d.qflx_snwcp_liq_col(c) = 0.0;
         d.qflx_evap_tot_col(c) = 0.0;
         d.h2ocan_col(c) = 0.0;
+        d.qflx_evap_grnd_col(c) = 0.0;
+        d.qflx_sub_snow_col(c) = 0.0;
+        d.qflx_dew_snow_col(c) = 0.0;
+        d.qflx_dew_grnd_col(c) = 0.0;
+        d.qflx_ev_soil_col(c) = 0.0;
+        d.qflx_ev_h2osfc_col(c) = 0.0;
       });
   Kokkos::fence();
 
@@ -735,6 +758,24 @@ static void SoilFluxesNatural(SoilFluxesData &d) {
           // oscillating with interception and drip, which is exactly what
           // ERRH2O_MAX/MIN showed before this was added.
           Kokkos::atomic_add(&d.h2ocan_col(c), d.h2ocan(p) * d.wtcol(p));
+          // The ground-evaporation family. qflx_evap_grnd/sub_snow/dew_snow/
+          // dew_grnd are the partition of qflx_ev_snow written a few passes
+          // up; qflx_ev_soil/qflx_ev_h2osfc are the surface-specific
+          // evaporations after the egirat rescale. Infiltration and the
+          // dew/sublimation renewal read the column values, so without these
+          // the water they are supposed to move never moves.
+          Kokkos::atomic_add(&d.qflx_evap_grnd_col(c),
+                             d.qflx_evap_grnd(p) * d.wtcol(p));
+          Kokkos::atomic_add(&d.qflx_sub_snow_col(c),
+                             d.qflx_sub_snow(p) * d.wtcol(p));
+          Kokkos::atomic_add(&d.qflx_dew_snow_col(c),
+                             d.qflx_dew_snow(p) * d.wtcol(p));
+          Kokkos::atomic_add(&d.qflx_dew_grnd_col(c),
+                             d.qflx_dew_grnd(p) * d.wtcol(p));
+          Kokkos::atomic_add(&d.qflx_ev_soil_col(c),
+                             d.qflx_ev_soil(p) * d.wtcol(p));
+          Kokkos::atomic_add(&d.qflx_ev_h2osfc_col(c),
+                             d.qflx_ev_h2osfc(p) * d.wtcol(p));
         }
       });
   Kokkos::fence();

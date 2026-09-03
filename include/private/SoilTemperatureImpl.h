@@ -242,6 +242,44 @@ void HeatDiffusionFluxAndFactor(
 }
 
 // ═══════════════════════════════════════════════════════════════════════
+// 2b. H2osfcThermalScalars — dz_h2osfc and c_h2osfc for one column
+// ═══════════════════════════════════════════════════════════════════════
+//
+// ELM computes both every step from the CURRENT h2osfc and frac_h2osfc,
+// inside SoilTemperature (SoilTemperatureMod.F90:418-427). Neither is model
+// state; dz_h2osfc is a pure local there and c_h2osfc is kept only so
+// PhaseChangeH2osfc can read it later in the same call.
+//
+// ELMxx used to READ naturalCol.dz_h2osfc instead. That view is seeded to 0.0
+// by elmxx_soil_kernel_init and written by nothing else on the coupled path
+// -- the dead-view trap again -- so c_h2osfc = 4.188e6 * 0 = 0 for the whole
+// run. Every standing-water term then either divided by zero or was skipped
+// by a `c_h2osfc > 0` guard, leaving the SSW node of the pentadiagonal solve
+// unsolved and its temperature free-running. That is inert on 1x1_brazil,
+// where frac_h2osfc is 0 in every column and every step, and it is what broke
+// 1x1_glc the moment the new Drainage started routing excess layer-1 liquid
+// into h2osfc (G20).
+//
+// The 1e-6 floor is ELM's own `thin_sfclayer` (SoilTemperatureMod.F90:126) --
+// NOT SoilTempCon::THIN_SFCLAYER, which is 1e-10 and is the minimum snow heat
+// capacity, a different quantity that happens to share the name.
+KOKKOS_INLINE_FUNCTION
+void H2osfcThermalScalars(int c, const SoilTemperatureData &d,
+                          double &dz_h2osfc, double &c_h2osfc)
+{
+  constexpr double thin_sfclayer = 1.0e-6;
+  const double h2osfc_c = d.h2osfc(c);
+  const double frac_c   = d.frac_h2osfc(c);
+  if (h2osfc_c > thin_sfclayer && frac_c > thin_sfclayer) {
+    c_h2osfc  = Kokkos::fmax(thin_sfclayer, CPLIQ * h2osfc_c / frac_c);
+    dz_h2osfc = Kokkos::fmax(thin_sfclayer, 1.0e-3 * h2osfc_c / frac_c);
+  } else {
+    c_h2osfc  = thin_sfclayer;
+    dz_h2osfc = thin_sfclayer;
+  }
+}
+
+// ═══════════════════════════════════════════════════════════════════════
 // 3. AssemblePentadiagonalMatrix — 5-band matrix for one column
 // ═══════════════════════════════════════════════════════════════════════
 
@@ -253,6 +291,8 @@ void AssemblePentadiagonalMatrixEx(
     const double *tk,
     const double *fact,
     double tk_h2osfc,
+    double dz_h2osfc,    // ELM's local, from H2osfcThermalScalars
+    double c_h2osfc,     // ELM's col_es%c_h2osfc, same source
     int nlevbed_c,
     double bmatrix[5][SoilTempCon::N21])
 {
@@ -261,6 +301,11 @@ void AssemblePentadiagonalMatrixEx(
   const double dhsdT_c = d.dhsdT(c);
   const double frac_sno = d.frac_sno_eff(c);
   const double frac_h2o = d.frac_h2osfc(c);
+  const double dt = d.dtime;
+  // ELM's dzm for every standing-water coefficient: half the water layer plus
+  // the depth of the first soil node (SoilTemperatureMod.F90:3990, 4679, 4726,
+  // 4779 -- the same expression in all four).
+  const double dzm_h2o = 0.5 * dz_h2osfc + d.z(c, FIRST_SOIL);
 
   // Initialize to zero
   for (int b = 0; b < 5; ++b)
@@ -297,13 +342,32 @@ void AssemblePentadiagonalMatrixEx(
 
   // ── SSW layer (slot J_SSW = 5) ──────────────────────────────────
   //
-  // ALWAYS 1.0, not only when there is standing water. The RHS already treats
-  // this slot as a passthrough when frac_h2osfc is zero, so leaving the
+  // The diagonal is ALWAYS set, not only when there is standing water. The RHS
+  // treats this slot as a passthrough when frac_h2osfc is zero, so leaving the
   // diagonal at zero gives the system an ALL-ZERO ROW -- singular. With snow
   // present the solve spans this slot, and the result was temperatures of
   // 1e39. With no snow the slot is outside [jtop, jbot] and never mattered,
   // which is why the brazil twins never saw it.
-  bmatrix[2][J_SSW] = 1.0;
+  //
+  // With standing water the row is ELM's, which this had been missing
+  // entirely: SetMatrix_StandingSurfaceWater (:4677) for the diagonal and
+  // SetMatrix_StandingSurfaceWater_Soil (:4732) for the coupling down to the
+  // first soil layer. Without them the water node was decoupled from the
+  // column and advanced by an explicit forward-Euler step whose stability
+  // limit a millimetre of water is nowhere near -- t_h2osfc ran away, and
+  // t_grnd with it, because t_grnd is a frac_h2osfc-weighted average of the
+  // two. Gated on frac_h2osfc so a column without surface water keeps the
+  // identity row it has always had; ELM writes its (harmless, thin_sfclayer)
+  // version unconditionally and then discards the answer.
+  if (frac_h2o > 0.0) {
+    const double fact_h2o = dt / c_h2osfc;
+    bmatrix[2][J_SSW] = 1.0
+                      + (1.0 - CNFAC) * fact_h2o * tk_h2osfc / dzm_h2o
+                      - fact_h2o * dhsdT_c;
+    bmatrix[3][J_SSW] = -(1.0 - CNFAC) * fact_h2o * tk_h2osfc / dzm_h2o;
+  } else {
+    bmatrix[2][J_SSW] = 1.0;
+  }
 
   // ── Soil layers ─────────────────────────────────────────────────
   for (int js = 0; js < NLEVGRND; ++js) {
@@ -318,11 +382,14 @@ void AssemblePentadiagonalMatrixEx(
                      - fact[j] * dhsdT_c;
       bmatrix[3][j] = -(1.0 - CNFAC) * fact[j] * tk[j] / dzp;
 
-      // h2osfc correction on diagonal
+      // h2osfc correction on the diagonal (SetMatrix_Soil, :3995) and the
+      // sub-diagonal entry that couples the top soil layer back to the water
+      // node (SetMatrix_Soil_StandingSurfaceWater, :4778). Band 1 is free in
+      // this row: the layer one slot up IS the SSW node.
       if (frac_h2o > 0.0) {
-        const double dzm_h2o = 0.5 * d.dz_h2osfc(c) + d.z(c, FIRST_SOIL);
         bmatrix[2][j] += frac_h2o * ((1.0 - CNFAC) * fact[j] * tk_h2osfc / dzm_h2o
                                      + fact[j] * dhsdT_c);
+        bmatrix[1][j] = -frac_h2o * (1.0 - CNFAC) * fact[j] * tk_h2osfc / dzm_h2o;
       }
     } else if (jf == 1 && snl_val < 0) {
       // Case B: snow-soil interface. The layer above is the bottom SNOW
@@ -337,11 +404,13 @@ void AssemblePentadiagonalMatrixEx(
                      - (1.0 - frac_sno) * fact[j] * dhsdT_c;
       bmatrix[3][j] = -(1.0 - CNFAC) * fact[j] * tk[j] / dzp;
 
-      // h2osfc correction
+      // h2osfc correction, same pair as Case A. Note band 0 already holds the
+      // coupling to the bottom SNOW layer two slots up; band 1 is still the
+      // SSW node directly above, so the two never collide.
       if (frac_h2o > 0.0) {
-        const double dzm_h2o = 0.5 * d.dz_h2osfc(c) + d.z(c, FIRST_SOIL);
         bmatrix[2][j] += frac_h2o * ((1.0 - CNFAC) * fact[j] * tk_h2osfc / dzm_h2o
                                      + fact[j] * dhsdT_c);
+        bmatrix[1][j] = -frac_h2o * (1.0 - CNFAC) * fact[j] * tk_h2osfc / dzm_h2o;
       }
     } else if (jf >= 2 && jf < jlast) {
       // Case C: interior soil
@@ -379,9 +448,12 @@ void AssemblePentadiagonalMatrix(
     const double *tk,
     const double *fact,
     double tk_h2osfc,
+    double dz_h2osfc,
+    double c_h2osfc,
     double bmatrix[5][SoilTempCon::N21])
 {
-  AssemblePentadiagonalMatrixEx(c, d, tk, fact, tk_h2osfc, NLEVGRND, bmatrix);
+  AssemblePentadiagonalMatrixEx(c, d, tk, fact, tk_h2osfc, dz_h2osfc, c_h2osfc,
+                                NLEVGRND, bmatrix);
 }
 
 // ═══════════════════════════════════════════════════════════════════════
@@ -428,13 +500,16 @@ void AssembleRHSVectorEx(
   }
 
   // ── SSW RHS ─────────────────────────────────────────────────────
-  if (frac_h2o > 0.0 && c_h2osfc > 0.0) {
+  //
+  // ELM's SetRHSVec_StandingSurfaceWater (:2583). fn_h2osfc is passed in with
+  // ELM's sign and scaling, tk_h2osfc*(t_soil_1 - t_h2osfc)/dzm; the version
+  // this used to build for itself had the sign reversed AND omitted the /dzm,
+  // then added a spurious fn at the top soil face on top of it.
+  if (frac_h2o > 0.0) {
     const double fact_h2o = dt / c_h2osfc;
-    const double flux_in = fn[FIRST_SOIL]; // fn at top soil face (lower)
-    const double flux_out = fn_h2osfc;
     rvector[J_SSW] = d.t_h2osfc(c)
                    + fact_h2o * (hs_h - dhsdT_c * d.t_h2osfc(c)
-                                 + CNFAC * (flux_in - flux_out));
+                                 + CNFAC * fn_h2osfc);
   } else {
     // No SSW: passthrough (identity row, rhs = temperature of SSW slot)
     rvector[J_SSW] = d.t_soisno(c, J_SSW);
@@ -452,21 +527,30 @@ void AssembleRHSVectorEx(
                                                      : fn[j - 1];
 
     if (jf == 1 && snl_val == 0) {
-      // Case A: top soil, no snow
-      rvector[j] = t_j + fact[j] * (hs_ts - dhsdT_c * t_j + CNFAC * fn[j]);
-    } else if (jf == 1 && snl_val < 0) {
-      // Case B: snow-soil interface
-      const double frac_bare = 1.0 - frac_sno - frac_h2o;
-      double rt = t_j;
-      // bare-soil contribution
-      rt += fact[j] * frac_bare * (hs_s - dhsdT_c * t_j);
-      // flux divergence
-      rt += fact[j] * CNFAC * (fn[j] - frac_sno * fn_above)
-          + frac_sno * fact[j] * d.sabg_lyr(c, j);
-      // h2osfc contribution
+      // Case A: top soil, no snow. ELM takes its `j == snl+1` branch here
+      // (SetRHSVec_SoilNonUrban, :2972), hs_top_snow and all.
+      double rt = t_j + fact[j] * (hs_ts - dhsdT_c * t_j + CNFAC * fn[j]);
+      // ELM's SetRHSVec_Soil_StandingSurfaceWater (:3040) applies to rt(c,1)
+      // for EVERY column with surface water, snow or no snow. This branch
+      // used to omit it entirely -- the snow-free, standing-water column was
+      // the case nothing covered.
       if (frac_h2o > 0.0) {
-        rt += fact[j] * frac_h2o
-            * (CNFAC * (fn[j] - fn_h2osfc) - dhsdT_c * t_j);
+        rt -= frac_h2o * fact[j] * ((hs_s - dhsdT_c * t_j) + CNFAC * fn_h2osfc);
+      }
+      rvector[j] = rt;
+    } else if (jf == 1 && snl_val < 0) {
+      // Case B: snow-soil interface (SetRHSVec_SoilNonUrban, :2975), then the
+      // same standing-water subtraction. Written in ELM's own composition --
+      // (1 - frac_sno) here and the frac_h2osfc term subtracted separately --
+      // rather than the algebraically-merged (1 - frac_sno - frac_h2osfc)
+      // form this had, which agreed with ELM on hs_soil but double-counted
+      // the dhsdT*t_1 term and carried an fn[j] that ELM does not have.
+      double rt = t_j
+                + fact[j] * ((1.0 - frac_sno) * (hs_s - dhsdT_c * t_j)
+                             + CNFAC * (fn[j] - frac_sno * fn_above))
+                + frac_sno * fact[j] * d.sabg_lyr(c, j);
+      if (frac_h2o > 0.0) {
+        rt -= frac_h2o * fact[j] * ((hs_s - dhsdT_c * t_j) + CNFAC * fn_h2osfc);
       }
       rvector[j] = rt;
     } else if (jf >= 2 && jf < jlast) {
@@ -590,6 +674,8 @@ void PhaseChangeBetaEx(
     double *liq,         // [N21] liquid (modified)
     double *ice,         // [N21] ice (modified)
     double &xmf_out,     // accumulated phase-change heat [W/m²]
+    double &snomelt_out, // accumulated snowmelt [mm/s]  (ELM qflx_snomelt)
+    double &snow_melt_out, // net snow melt [mm/s]       (ELM qflx_snow_melt)
     int nlevsoil_eff)    // number of soil layers to process
 {
   using namespace SoilTempCon;
@@ -604,6 +690,10 @@ void PhaseChangeBetaEx(
   const int col_type  = d.col_itype(c);
 
   xmf_out = 0.0;
+  // ELM zeroes both at the top of PhaseChange (SoilTemperatureMod.F90:1387,
+  // 1394), before the layer loop.
+  snomelt_out = 0.0;
+  snow_melt_out = 0.0;
 
   // ELM zeroes imelt for every layer before the identification block.
   // Published in ELM's NLEVTOT ordering, which differs from the _p1 layout
@@ -731,6 +821,16 @@ void PhaseChangeBetaEx(
       const double heatr_thin = hm - HFUS * (temp1 - h2osno_new) / dt;
       d.h2osno(c) = h2osno_new;
       d.snow_depth(c) *= h2osno_new / temp1;
+      // The slab mass that melted is ELM's qflx_snomelt for this case, and
+      // its latent heat is ELM's xmf (SoilTemperatureMod.F90:1563-1565).
+      // ELM *assigns* xmf there rather than accumulating; that is equivalent
+      // to the += used here, because this branch is gated on j == 1 and on
+      // snl == 0, so layer 1 is the first layer processed and xmf is still 0.
+      // Neither the melt mass nor its heat was recorded before 2026-09-02.
+      const double slab_melt = Kokkos::fmax(0.0, temp1 - h2osno_new) / dt;
+      snomelt_out = slab_melt;
+      snow_melt_out = slab_melt;
+      xmf_out += HFUS * slab_melt;
       if (heatr_thin > 0.0) {
         xm = heatr_thin * dt / HFUS;
         hm = heatr_thin;
@@ -803,6 +903,15 @@ void PhaseChangeBetaEx(
 
     // Accumulate xmf
     xmf_out += HFUS * (wice0 - ice[j_abs]) / dt;
+
+    // Snow-layer melt. ELM: `if (imelt(c,j) == 1 .and. j < 1)` --- j < 1 is
+    // exactly the snow half of the column (SoilTemperatureMod.F90:1623).
+    // qflx_snow_melt is deliberately NOT accumulated here: ELM sets it only
+    // in the thin-snow branch above, and SnowWater recomputes it from the
+    // layered snowpack's own outflow (SnowHydrologyMod.F90:460).
+    if (is_snow && imelt_j == 1) {
+      snomelt_out += Kokkos::fmax(0.0, wice0 - ice[j_abs]) / dt;
+    }
   };
 
   // Process snow layers
@@ -828,9 +937,138 @@ void PhaseChangeBeta(
     double *t,
     double *liq,
     double *ice,
-    double &xmf_out)
+    double &xmf_out,
+    double &snomelt_out,
+    double &snow_melt_out)
 {
-  PhaseChangeBetaEx(c, d, fact, t, liq, ice, xmf_out, NLEVGRND);
+  PhaseChangeBetaEx(c, d, fact, t, liq, ice, xmf_out, snomelt_out,
+                    snow_melt_out, NLEVGRND);
+}
+
+// ═══════════════════════════════════════════════════════════════════════
+// 6b. PhaseChangeH2osfc — freezing of standing surface water
+// ═══════════════════════════════════════════════════════════════════════
+//
+// Port of ELM's PhaseChangeH2osfc (SoilTemperatureMod.F90:1082-1290), which
+// ELMxx did not have. ELM calls it between the temperature solve and
+// Phasechange_beta (:632); freezing only, never melting -- melting standing
+// water is not a phase change ELM tracks here.
+//
+// Why its absence was fatal rather than merely incomplete: nothing else in
+// the model can remove surface water once it is below freezing. t_h2osfc is
+// pinned to tfrz by this routine and the excess energy goes into ice that
+// joins the snowpack; without it the water node just keeps cooling, and
+// t_grnd is a frac_h2osfc-weighted average that follows it down. On 1x1_glc
+// t_h2osfc reached 221 K and dragged the monthly-mean TG to 115 K.
+//
+// Two ELM outputs are deliberately not carried: qflx_h2osfc_to_ice, which
+// only feeds errh2osno (not ported -- see BalanceCheckImpl.h), and the urban
+// branch, since every ELMxx urban column has frac_h2osfc = 0 and this routine
+// is a no-op there.
+//
+// Index note: ELM's t_soisno(c,0)/h2osoi_ice(c,0)/fact(c,0) are the BOTTOM
+// snow layer, which is slot NLEVSNO-1 in the _p1 layout -- not the SSW slot,
+// which ELM's arrays do not have.
+KOKKOS_INLINE_FUNCTION
+void PhaseChangeH2osfc(
+    int c,
+    const SoilTemperatureData &d,
+    const double *fact,          // [N21]
+    double c_h2osfc,
+    double *t,                   // [N21] post-solve temperatures (modified)
+    double *ice,                 // [N21] ice (modified)
+    double &t_h2osfc,            // in/out, post-solve SSW temperature
+    double &xmf_h2osfc_out,
+    double &eflx_h2osfc_to_snow_out)
+{
+  using namespace SoilTempCon;
+  constexpr int J_SNOW_BOT = NLEVSNO - 1;   // ELM's layer 0
+
+  xmf_h2osfc_out          = 0.0;
+  eflx_h2osfc_to_snow_out = 0.0;
+
+  const double frac_h2o = d.frac_h2osfc(c);
+  if (!(frac_h2o > 0.0) || t_h2osfc > TFRZ) return;
+
+  const double dt       = d.dtime;
+  const int    snl_val  = d.snl(c);
+  const double frac_sno = d.frac_sno_eff(c);
+  const double dhsdT_c  = d.dhsdT(c);
+
+  const double tinc = TFRZ - t_h2osfc;
+  t_h2osfc = TFRZ;
+
+  // Energy absorbed beyond the freezing temperature, and the mass it freezes.
+  const double hm = frac_h2o * (dhsdT_c * tinc - tinc * c_h2osfc / dt);
+  const double xm = hm * dt / HFUS;
+  const double temp1 = d.h2osfc(c) + xm;
+
+  const double z_avg = frac_sno * d.snow_depth(c);
+  double rho_avg = (z_avg > 0.0)
+                 ? Kokkos::fmin(800.0, d.h2osno(c) / z_avg)
+                 : 200.0;
+
+  if (temp1 >= 0.0) {
+    // ── Part of the pond froze: move that ice into the snow column ──
+    d.h2osno(c)   -= xm;
+    d.int_snow(c) -= xm;
+    if (snl_val < 0) ice[J_SNOW_BOT] -= xm;
+    d.h2osfc(c)   += xm;
+
+    xmf_h2osfc_out = hm;
+
+    if (frac_sno > 0.0 && snl_val < 0) {
+      d.snow_depth(c) = d.h2osno(c) / (rho_avg * frac_sno);
+    } else {
+      d.snow_depth(c) = d.h2osno(c) / DENICE;
+    }
+
+    // Re-equilibrate the bottom snow layer against the ice just added.
+    if (snl_val == 0) {
+      t[J_SNOW_BOT] = t_h2osfc;    // initialize for the next step
+    } else {
+      const double c1 = (snl_val == -1)
+                      ? frac_sno * (dt / fact[J_SNOW_BOT] - dhsdT_c * dt)
+                      : frac_sno / fact[J_SNOW_BOT] * dt;
+      const double c2 = -CPLIQ * xm - frac_h2o * dhsdT_c * dt;
+      t[J_SNOW_BOT] = (c1 * t[J_SNOW_BOT] + c2 * t_h2osfc) / (c1 + c2);
+      eflx_h2osfc_to_snow_out = (t_h2osfc - t[J_SNOW_BOT]) * c2 / dt;
+    }
+
+  } else {
+    // ── The whole pond froze ──
+    const double h2osfc_old = d.h2osfc(c);
+    rho_avg = (d.h2osno(c) * rho_avg + h2osfc_old * DENICE)
+            / (d.h2osno(c) + h2osfc_old);
+    d.h2osno(c)   += h2osfc_old;
+    d.int_snow(c) += h2osfc_old;
+    if (snl_val < 0) ice[J_SNOW_BOT] += h2osfc_old;
+
+    // Excess energy cools the newly frozen layer. ELM's comment notes this
+    // uses the LIQUID heat capacity on purpose: switching to ice would break
+    // its own balance check, which does not know about the substitution.
+    t_h2osfc -= temp1 * HFUS / (dt * dhsdT_c - c_h2osfc);
+    xmf_h2osfc_out = hm - frac_h2o * temp1 * HFUS / dt;
+
+    if (snl_val == 0) {
+      t[J_SNOW_BOT] = t_h2osfc;    // initialize for the next step
+    } else {
+      const double c1 = (snl_val == -1)
+                      ? frac_sno * (dt / fact[J_SNOW_BOT] - dhsdT_c * dt)
+                      : frac_sno / fact[J_SNOW_BOT] * dt;
+      const double c2 = frac_h2o * (c_h2osfc - dt * dhsdT_c);
+      t[J_SNOW_BOT] = (c1 * t[J_SNOW_BOT] + c2 * t_h2osfc) / (c1 + c2);
+      t_h2osfc = t[J_SNOW_BOT];
+    }
+
+    d.h2osfc(c) = 0.0;
+
+    if (frac_sno > 0.0 && snl_val < 0) {
+      d.snow_depth(c) = d.h2osno(c) / (rho_avg * frac_sno);
+    } else {
+      d.snow_depth(c) = d.h2osno(c) / DENICE;
+    }
+  }
 }
 
 // ═══════════════════════════════════════════════════════════════════════
@@ -859,27 +1097,42 @@ void SoilTemperatureNonUrban(int c, const SoilTemperatureData &d)
     d.fn_out(c, j)   = fn[j];
   }
 
-  // ── Step 3: h2osfc flux and heat capacity ───────────────────────
-  double fn_h2osfc = 0.0;
-  double c_h2osfc  = 0.0;
-  if (d.frac_h2osfc(c) > 0.0) {
-    // fn_h2osfc = tk_h2osfc * (t_h2osfc - t_soil_top) (explicit part)
-    fn_h2osfc = tk_h2osfc
-              * (d.t_h2osfc(c) - d.t_soisno(c, FIRST_SOIL));
-    c_h2osfc = 4.188e6 * d.dz_h2osfc(c);
-  }
+  // ── Step 3: h2osfc thermal scalars and interface flux ───────────
+  //
+  // Both scalars are recomputed here from the current h2osfc/frac_h2osfc, as
+  // ELM does (SoilTemperatureMod.F90:418-427). They used to come from a view
+  // seeded to zero at init and never written again; see H2osfcThermalScalars.
+  double dz_h2osfc_c, c_h2osfc;
+  H2osfcThermalScalars(c, d, dz_h2osfc_c, c_h2osfc);
+  d.dz_h2osfc(c) = dz_h2osfc_c;
+  d.c_h2osfc(c)  = c_h2osfc;
+
+  // ELM's fn_h2osfc: the conductive flux from the top soil layer UP into the
+  // water, over the half-water-plus-first-soil-node distance
+  // (SetRHSVec_StandingSurfaceWater, :2582). Computed for every column, not
+  // only wet ones, exactly as ELM does.
+  const double dzm_h2o_flux = 0.5 * dz_h2osfc_c + d.z(c, FIRST_SOIL);
+  const double fn_h2osfc = tk_h2osfc
+                         * (d.t_soisno(c, FIRST_SOIL) - d.t_h2osfc(c))
+                         / dzm_h2o_flux;
 
   // ── Step 4: Matrix assembly ─────────────────────────────────────
   double bmatrix[5][N21];
-  AssemblePentadiagonalMatrix(c, d, tk, fact, tk_h2osfc, bmatrix);
+  AssemblePentadiagonalMatrix(c, d, tk, fact, tk_h2osfc, dz_h2osfc_c,
+                              c_h2osfc, bmatrix);
 
   // ── Step 5: RHS assembly ────────────────────────────────────────
   double rvector[N21];
   AssembleRHSVector(c, d, fn, fact, fn_h2osfc, c_h2osfc, rvector);
 
   // ── Step 6: Solve ───────────────────────────────────────────────
-  // jtop/jbot in 21-layer indexing
-  const int jtop = (snl_val < 0) ? (NLEVSNO + snl_val) : FIRST_SOIL;
+  // jtop/jbot in 21-layer indexing. ELM's jtop is snl(c), and its solve
+  // vector runs (snow : h2osfc : soil), so the standing-water row is inside
+  // the band even for a snow-free column -- which is exactly the column that
+  // has standing water. Bounding at FIRST_SOIL instead left the SSW row
+  // unsolved whenever snl == 0. With frac_h2osfc == 0 the row is an identity
+  // row decoupled from the soil block, so including it changes nothing.
+  const int jtop = (snl_val < 0) ? (NLEVSNO + snl_val) : J_SSW;
   // ELM's jbot is nlevgrnd for a non-urban column, not nlevbed; see the
   // wrapper note above. nlevbed still selects bedrock thermal properties.
   const int jbot = FIRST_SOIL + NLEVGRND - 1;
@@ -903,8 +1156,29 @@ void SoilTemperatureNonUrban(int c, const SoilTemperatureData &d)
     ice_new[j] = d.h2osoi_ice(c, j);
   }
 
-  double xmf_val;
-  PhaseChangeBeta(c, d, fact, t_new, liq_new, ice_new, xmf_val);
+  // ELM freezes standing surface water first, and Phasechange_beta then runs
+  // on the snow column that freezing may have just added mass to
+  // (SoilTemperatureMod.F90:632-635).
+  double xmf_h2osfc_val, eflx_h2osfc_to_snow_val;
+  PhaseChangeH2osfc(c, d, fact, c_h2osfc, t_new, ice_new, t_h2osfc_new,
+                    xmf_h2osfc_val, eflx_h2osfc_to_snow_val);
+  d.xmf_h2osfc(c) = xmf_h2osfc_val;
+  d.eflx_h2osfc_to_snow(c) = eflx_h2osfc_to_snow_val;
+
+  // ELM's wice0, the reference for qflx_snofrz_lyr, is captured INSIDE
+  // Phasechange_beta -- i.e. after the standing-water freeze has already
+  // deposited its ice in the bottom snow layer. Snapshot it here for the same
+  // reason, rather than reading d.h2osoi_ice below: that view still holds the
+  // pre-freeze value and would report the pond's ice as snow re-freezing,
+  // which SnowAge_grain would then age as if it were.
+  double ice_pre_beta[NLEVSNO];
+  for (int j = 0; j < NLEVSNO; ++j) ice_pre_beta[j] = ice_new[j];
+
+  double xmf_val, qflx_snomelt_val, qflx_snow_melt_val;
+  PhaseChangeBeta(c, d, fact, t_new, liq_new, ice_new, xmf_val,
+                  qflx_snomelt_val, qflx_snow_melt_val);
+  d.qflx_snomelt(c) = qflx_snomelt_val;
+  d.qflx_snow_melt(c) = qflx_snow_melt_val;
 
   // Ice GAINED by each snow layer during phase change, which is ELM's
   // qflx_snofrz_lyr = max(0, h2osoi_ice - wice0)/dtime. ice_new started as a
@@ -912,7 +1186,7 @@ void SoilTemperatureNonUrban(int c, const SoilTemperatureData &d)
   // The _p1 snow half is already in ELM order, so slot j maps straight across.
   for (int j = 0; j < NLEVSNO; ++j) {
     d.qflx_snofrz_lyr(c, j) =
-        Kokkos::fmax(0.0, ice_new[j] - d.h2osoi_ice(c, j)) / d.dtime;
+        Kokkos::fmax(0.0, ice_new[j] - ice_pre_beta[j]) / d.dtime;
   }
 
   // ── Step 8: Ground temperature ──────────────────────────────────
@@ -1181,17 +1455,17 @@ void SoilTemperatureUrban(int c, const SoilTemperatureData &d)
   }
 
   // ── Step 3: h2osfc flux (urban has frac_h2osfc=0, but handle) ──
-  double fn_h2osfc = 0.0;
-  double c_h2osfc  = 0.0;
-  if (d.frac_h2osfc(c) > 0.0) {
-    fn_h2osfc = tk_h2osfc
-              * (d.t_h2osfc(c) - d.t_soisno(c, FIRST_SOIL));
-    c_h2osfc = 4.188e6 * d.dz_h2osfc(c);
-  }
+  double dz_h2osfc_c, c_h2osfc;
+  H2osfcThermalScalars(c, d, dz_h2osfc_c, c_h2osfc);
+  const double dzm_h2o_flux = 0.5 * dz_h2osfc_c + d.z(c, FIRST_SOIL);
+  const double fn_h2osfc = tk_h2osfc
+                         * (d.t_soisno(c, FIRST_SOIL) - d.t_h2osfc(c))
+                         / dzm_h2o_flux;
 
   // ── Step 4: Matrix assembly ─────────────────────────────────────
   double bmatrix[5][N21];
-  AssemblePentadiagonalMatrixEx(c, d, tk, fact, tk_h2osfc, nlevbed_eff, bmatrix);
+  AssemblePentadiagonalMatrixEx(c, d, tk, fact, tk_h2osfc, dz_h2osfc_c,
+                                c_h2osfc, nlevbed_eff, bmatrix);
 
   // Building BC correction for nonroad: implicit coupling to T_building
   //   bmatrix[diag, jbot] += (1-CNFAC) * fact * tk / dzp
@@ -1232,8 +1506,12 @@ void SoilTemperatureUrban(int c, const SoilTemperatureData &d)
 
   // Nonroad: only NLEVURB soil layers; Road: all NLEVGRND
   const int nlevsoil_pc = is_nonroad ? NLEVURB : NLEVGRND;
-  double xmf_val;
-  PhaseChangeBetaEx(c, d, fact, t_new, liq_new, ice_new, xmf_val, nlevsoil_pc);
+  // Urban snowmelt is discarded: ELM's PhaseChange does compute it for urban
+  // columns, but nothing downstream in ELMxx's urban path consumes it, and
+  // urbanCol has no counterpart view to write it into.
+  double xmf_val, urban_snomelt, urban_snow_melt;
+  PhaseChangeBetaEx(c, d, fact, t_new, liq_new, ice_new, xmf_val,
+                    urban_snomelt, urban_snow_melt, nlevsoil_pc);
 
   // ── Step 8: Post-solve ──────────────────────────────────────────
   // eflx_building_heat for nonroad

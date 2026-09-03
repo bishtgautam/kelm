@@ -122,6 +122,21 @@ struct SoilFluxesData {
   DECLARE_DEVICE_VIEW(1DR8, qflx_evap_tot_col);
   DECLARE_DEVICE_VIEW(1DR8, h2ocan);       // patch canopy water [mm]
   DECLARE_DEVICE_VIEW(1DR8, h2ocan_col);   // its column p2c
+  // The ground-evaporation family, likewise p2c'd in the same driver block
+  // (elm_driver.F90:1811-1821, 1869-1901). These are the column values the
+  // hydrology removes water with: Infiltration subtracts qflx_evap_grnd_col
+  // and qflx_ev_h2osfc_col, and the dew/sublimation renewal moves
+  // qflx_dew_grnd_col / qflx_dew_snow_col / qflx_sub_snow_col into and out of
+  // the top soil layer. Before 2026-09-02 the only producer was
+  // ComputeSnowWater, so on any configuration without the snowwater kernel
+  // they were identically zero -- ground evaporation was reported in
+  // qflx_evap_tot and never taken out of storage.
+  DECLARE_DEVICE_VIEW(1DR8, qflx_evap_grnd_col);
+  DECLARE_DEVICE_VIEW(1DR8, qflx_sub_snow_col);
+  DECLARE_DEVICE_VIEW(1DR8, qflx_dew_snow_col);
+  DECLARE_DEVICE_VIEW(1DR8, qflx_dew_grnd_col);
+  DECLARE_DEVICE_VIEW(1DR8, qflx_ev_soil_col);
+  DECLARE_DEVICE_VIEW(1DR8, qflx_ev_h2osfc_col);
 
   // ══════════════════════════════════════════════════════════════════
   // Patch-level outputs  (npatch)

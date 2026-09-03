@@ -2903,7 +2903,13 @@ static ELMXX::SoilTemperatureData BuildSoilTemperatureNaturalView(ELMxxType elm)
   d.frac_sno_eff = elm->naturalCol.frac_sno_eff;
   d.frac_h2osfc = elm->naturalCol.frac_h2osfc;
   d.h2osfc = elm->naturalCol.h2osfc;
+  d.int_snow = elm->naturalCol.int_snow;
+  // dz_h2osfc/c_h2osfc are now written by the kernel, not read by it: ELM
+  // recomputes both inside SoilTemperature every step. The dz_h2osfc view had
+  // no producer other than the 0.0 that elmxx_soil_kernel_init seeds, which
+  // is what made c_h2osfc zero and the standing-water solve meaningless (G20).
   d.dz_h2osfc = elm->naturalCol.dz_h2osfc;
+  d.c_h2osfc = elm->naturalCol.c_h2osfc;
 
   d.t_soisno = elm->naturalCol.t_soisno_p1;
   d.h2osoi_liq = elm->naturalCol.h2osoi_liq_p1;
@@ -2939,6 +2945,16 @@ static ELMXX::SoilTemperatureData BuildSoilTemperatureNaturalView(ELMxxType elm)
   d.h2osoi_liq_out = elm->naturalCol.h2osoi_liq_p1;
   d.h2osoi_ice_out = elm->naturalCol.h2osoi_ice_p1;
   d.xmf = elm->naturalCol.xmf;
+  // PhaseChangeH2osfc is ELM's only producer of these two, and it had no port
+  // at all -- so SoilFluxes' errsoi has been reading them with no producer.
+  // Inert while h2osfc == 0; not inert on 1x1_glc.
+  d.xmf_h2osfc = elm->naturalCol.xmf_h2osfc;
+  d.eflx_h2osfc_to_snow = elm->naturalCol.eflx_h2osfc_to_snow;
+  // PhaseChange is ELM's only producer of these (SoilTemperatureMod.F90:1563,
+  // 1623). SnowWater reads qflx_snomelt to build qflx_top_soil and
+  // CanopyHydrology reads qflx_snow_melt; both had been reading zeros.
+  d.qflx_snomelt = elm->naturalCol.qflx_snomelt;
+  d.qflx_snow_melt = elm->naturalCol.qflx_snow_melt;
   d.t_grnd_out = elm->naturalCol.t_grnd;
   d.eflx_building_heat = elm->naturalCol.eflx_building_heat;
   d.fact_out = elm->shared.fact_out;
@@ -3182,6 +3198,15 @@ static ELMXX::SoilFluxesData BuildSoilFluxesNaturalView(ELMxxType elm) {
   d.qflx_sub_snow = elm->naturalPatch.qflx_sub_snow;
   d.qflx_dew_snow = elm->naturalPatch.qflx_dew_snow;
   d.qflx_dew_grnd = elm->naturalPatch.qflx_dew_grnd;
+  // Column counterparts of the ground-evaporation family (Pass 7's p2c).
+  // These are the views SurfRunInfil's Infiltration and dew/sublimation
+  // renewal read; ComputeSnowWater used to be their only producer.
+  d.qflx_evap_grnd_col = elm->naturalCol.qflx_evap_grnd_col;
+  d.qflx_sub_snow_col = elm->naturalCol.qflx_sub_snow;
+  d.qflx_dew_snow_col = elm->naturalCol.qflx_dew_snow;
+  d.qflx_dew_grnd_col = elm->naturalCol.qflx_dew_grnd;
+  d.qflx_ev_soil_col = elm->naturalCol.qflx_ev_soil_col;
+  d.qflx_ev_h2osfc_col = elm->naturalCol.qflx_ev_h2osfc_col;
   d.errsoi_patch = elm->naturalPatch.errsoi_patch;
 
   d.errsoi_col = elm->naturalCol.errsoi_col;
