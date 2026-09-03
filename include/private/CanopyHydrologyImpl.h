@@ -228,6 +228,10 @@ void CanopyHydrologyColumn(
 
   Real h2osno     = col.h2osno(c);
   Real snow_depth = col.snow_depth(c);
+  // ELM's temp_snow_depth (CanopyHydrologyMod.F90:512), saved before anything
+  // updates the pack so the depth increment attributable to this step's
+  // snowfall can be recovered at :640 as dz_snowf.
+  const Real temp_snow_depth = snow_depth;
   Real int_snow   = col.int_snow(c);
   Real frac_sno   = col.frac_sno(c);
   int  snl        = col.snl(c);
@@ -322,6 +326,13 @@ void CanopyHydrologyColumn(
   // -- non-capsnow: h2osno and int_snow already updated above --
   // (capsnow: no snowfall added)
 
+  // ELM's dz_snowf (CanopyHydrologyMod.F90:521, :640): zero under capsnow,
+  // otherwise the snow-depth change this step, which is what the existing
+  // top snow layer thickens by below.
+  const Real dz_snowf = (do_capsnow != 0)
+                      ? 0.0
+                      : (snow_depth - temp_snow_depth) / dtime;
+
   // TODO: wetland warm override (ltype == ISTWET && t_grnd > TFRZ → zero snow)
   // Skipped for Phase 3.1 pilot (no wetland columns in 2×1 Brazil)
 
@@ -337,7 +348,9 @@ void CanopyHydrologyColumn(
   //
   // ELM's snow index j = 0 -- the soil-adjacent layer, and the only one that
   // exists when snl = -1 -- is slot 0 under the H7 convention.
+  int newnode = 0;
   if (snl == 0 && qflx_snow_grnd_c > 0.0 && frac_sno * snow_depth >= 0.01) {
+    newnode = 1;
     snl = -1;
     constexpr int NEW_SNOW_SLOT = 0;   // soil-adjacent (H7)
     col.dz_sno(c, NEW_SNOW_SLOT)         = snow_depth;
@@ -347,6 +360,26 @@ void CanopyHydrologyColumn(
     col.h2osoi_liq_sno(c, NEW_SNOW_SLOT) = 0.0;
     col.frac_iceold(c, NEW_SNOW_SLOT)    = 1.0;
     col.snw_rds(c, NEW_SNOW_SLOT)        = SNW_RDS_MIN;
+  }
+
+  // "The change of ice partial density of surface node due to precipitation"
+  // -- ELM CanopyHydrologyMod.F90:705-708. Only the ice part of the snowfall
+  // goes in here; SnowWater adds the liquid later.
+  //
+  // ELMxx did not have this block at all, and the omission destroyed snow
+  // mass on every step after the first: bulk h2osno was incremented with
+  // newsnow above, the per-layer arrays were not, and CombineSnowLayers then
+  // RESUMS h2osno from those layers (SnowHydrologyImpl, the resum G12 traced
+  // to that routine). So each snowfall event was added to the bulk and thrown
+  // away again a few kernels later. The per-kernel water budget shows it
+  // directly: -94 mm attributed to `snowlayers` over four 1x1_glc months,
+  // with no flux to match, against a snowpack ELM grows to 74 mm and ELMxx
+  // to 28. 1x1_brazil never sees it -- snl is 0 there in every step, so
+  // this branch is unreachable.
+  if (snl < 0 && newnode == 0) {
+    const int jtop = -snl - 1;   // top (surface) snow layer under H7
+    col.h2osoi_ice_sno(c, jtop) += newsnow;
+    col.dz_sno(c, jtop) += dz_snowf * dtime;
   }
 
   // --- Write column outputs ---
