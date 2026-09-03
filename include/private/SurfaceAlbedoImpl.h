@@ -75,6 +75,32 @@ inline void ComputeSoilAlbedo(const SurfaceAlbedoData &d) {
 }
 
 /// Combine soil and snow into the ground albedo.
+/// ELM's albsnd_hst/albsni_hst pass (SurfaceAlbedoMod.F90:744-755).
+///
+/// A separate loop from the ground combine on purpose: ELM runs it over every
+/// non-urban column, not only the sunlit ones, because the zero it writes at
+/// night is itself the answer SurfaceRadiation needs. Fusing it into
+/// ComputeGroundAlbedo -- which returns early when coszen <= 0 -- would leave
+/// the previous step's daytime albedo standing overnight.
+inline void ComputeSnowAlbedoHistory(const SurfaceAlbedoData &d) {
+  using namespace SurfAlbCon;
+  const bool use_snicar = d.use_snicar;
+  Kokkos::parallel_for(
+      "SnowAlbedoHistory", d.numCols, KOKKOS_LAMBDA(const int c) {
+        const bool lit_and_snowy = (d.coszen(c) > 0.0) && (d.h2osno(c) > 0.0);
+        for (int ib = 0; ib < NUMRAD; ++ib) {
+          if (lit_and_snowy) {
+            d.albsnd_hst(c, ib) = use_snicar ? d.albsnd(c, ib) : ALBSND_CONST;
+            d.albsni_hst(c, ib) = use_snicar ? d.albsni(c, ib) : ALBSNI_CONST;
+          } else {
+            d.albsnd_hst(c, ib) = 0.0;
+            d.albsni_hst(c, ib) = 0.0;
+          }
+        }
+      });
+  Kokkos::fence();
+}
+
 inline void ComputeGroundAlbedo(const SurfaceAlbedoData &d) {
   using namespace SurfAlbCon;
   const bool use_snicar = d.use_snicar;

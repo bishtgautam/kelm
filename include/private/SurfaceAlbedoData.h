@@ -23,6 +23,10 @@ struct SurfaceAlbedoData {
   DECLARE_DEVICE_VIEW(1DI4,   soil_color);     // ELM colour class, 1..20
   DECLARE_DEVICE_VIEW(2DReal, h2osoi_vol);     // (C, NLEVGRND); layer 1 used
   DECLARE_DEVICE_VIEW(1DReal, frac_sno);
+  /// Bulk snow water equivalent [mm]. Only ELM's albsnd_hst/albsni_hst rule
+  /// needs it here: those are set to the snow albedo where the sun is up AND
+  /// there is snow, and to zero otherwise (SurfaceAlbedoMod.F90:747-753).
+  DECLARE_DEVICE_VIEW(1DReal, h2osno);
 
   // -- patch inputs --
   DECLARE_DEVICE_VIEW(1DI4,   patch_column);
@@ -48,6 +52,17 @@ struct SurfaceAlbedoData {
   /// use_snicar is true; otherwise the ground combine uses the 0.6 constant.
   DECLARE_DEVICE_VIEW(2DReal, albsnd);
   DECLARE_DEVICE_VIEW(2DReal, albsni);
+
+  /// The SNOW-ONLY albedos SurfaceRadiation uses to build sabg_snow --
+  /// ELM's albsnd_hst/albsni_hst. These are NOT the same as albgrd/albgri,
+  /// which are the snow/soil weighted ground albedo, and the difference is
+  /// not small on a snowy column: SNICAR gives ~0.97 visible where the
+  /// weighted ground albedo is ~0.83. Nothing in ELMxx wrote them until
+  /// 2026-09-03 -- they sat at the 0.6 cold-start constant all run, which
+  /// made sabg_snow nearly 3x ELM's and melted the 1x1_glc snowpack out from
+  /// the inside in January (G24).
+  DECLARE_DEVICE_VIEW(2DReal, albsnd_hst);
+  DECLARE_DEVICE_VIEW(2DReal, albsni_hst);
 
   // -- patch outputs --
   DECLARE_DEVICE_VIEW(2DReal, albd);

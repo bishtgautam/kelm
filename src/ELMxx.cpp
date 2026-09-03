@@ -3965,6 +3965,7 @@ static ELMXX::SurfaceAlbedoData BuildSurfaceAlbedoNaturalView(ELMxxType elm) {
   d.soil_color = elm->naturalCol.soil_color;
   d.h2osoi_vol = elm->naturalCol.h2osoi_vol;
   d.frac_sno   = elm->naturalCol.frac_sno;
+  d.h2osno     = elm->naturalCol.h2osno;
 
   d.patch_column = elm->naturalPatch.patch_column;
   d.elai  = elm->naturalPatch.elai;
@@ -3981,6 +3982,11 @@ static ELMXX::SurfaceAlbedoData BuildSurfaceAlbedoNaturalView(ELMxxType elm) {
   d.albsoi = elm->naturalCol.albsoi;
   d.albgrd = elm->naturalCol.albgrd;
   d.albgri = elm->naturalCol.albgri;
+  // The snow-only albedos SurfaceRadiation reads for sabg_snow. Seeded to
+  // ELM's 0.6 cold-start constant by elmxx_kokkos_seed_albedo and, until
+  // 2026-09-03, written by nothing thereafter -- see SurfaceAlbedoData.h.
+  d.albsnd_hst = elm->naturalCol.albsnd_hst;
+  d.albsni_hst = elm->naturalCol.albsni_hst;
 
   d.albd = elm->naturalPatch.albd;
   d.albi = elm->naturalPatch.albi;
@@ -4172,9 +4178,11 @@ void ELMxxComputeSurfaceAlbedoNatural(ELMxxType elm, ELMxxErrorCode *status) {
       d.albsnd = elm->snicarDir.albout;
       d.albsni = elm->snicarDif.albout;
       ELMXX::ComputeGroundAlbedo(d);
+      ELMXX::ComputeSnowAlbedoHistory(d);
       ELMXX::ComputeCanopyTwoStream(d);
     } else {
       ELMXX::ComputeSurfaceAlbedo(d);
+      ELMXX::ComputeSnowAlbedoHistory(d);
     }
     *status = ELMXX_SUCCESS;
   } catch (...) {
