@@ -23,6 +23,14 @@ set(ELMXX_LAKE_DIAG_BINARY_PATH "" CACHE FILEPATH
 set(ELMXX_SNICAR_DIAG_BINARY_PATH "" CACHE FILEPATH
     "Path to elm_diagnostics.bin from a use_snicar_frc=.true. run")
 
+# WaterTable/Drainage validation needs its own reference too, for a practical
+# reason rather than a physical one: the records it replays only exist in a
+# trace taken after 2026-09-03, and the full 4-month trace is 4 GB while
+# DiagnosticReader loads whole files into memory. Point this at the trimmed
+# subset (watertable_*/drainage_*/colmeta only), not at the full binary.
+set(ELMXX_SOILHYDRO_DIAG_BINARY_PATH "" CACHE FILEPATH
+    "Path to an elm_diagnostics binary carrying watertable_*/drainage_* records")
+
 set(ELMXX_SNICAR_OPTICS_PATH
     "${PROJECT_SOURCE_DIR}/tests/data/snicar_optics_snow_5bnd.bin"
     CACHE FILEPATH "Pure-snow SNICAR Mie table fixture")
@@ -39,6 +47,10 @@ endif()
 
 if(ELMXX_LAKE_DIAG_BINARY_PATH)
     message(STATUS "Lake validation tests enabled: ${ELMXX_LAKE_DIAG_BINARY_PATH}")
+endif()
+
+if(ELMXX_SOILHYDRO_DIAG_BINARY_PATH)
+    message(STATUS "Soil-hydrology validation enabled: ${ELMXX_SOILHYDRO_DIAG_BINARY_PATH}")
 endif()
 
 # Include paths
@@ -116,6 +128,21 @@ if(EXISTS "${CMAKE_CURRENT_SOURCE_DIR}/test_snowage_val.cpp")
         "ELMXX_SNICAR_AGING_PATH=\"${ELMXX_SNICAR_AGING_PATH}\""
     )
     add_test(NAME test_snowage_val COMMAND test_snowage_val)
+endif()
+
+# ── WaterTable / Drainage (needs the post-2026-09-03 soilhydro records) ──
+if(EXISTS "${CMAKE_CURRENT_SOURCE_DIR}/test_soilhydro_val.cpp")
+    add_executable(test_soilhydro_val test_soilhydro_val.cpp)
+    target_link_libraries(test_soilhydro_val PRIVATE elmxx kokkoscore gtest)
+    target_include_directories(test_soilhydro_val PRIVATE
+        ${PROJECT_SOURCE_DIR}/include
+        ${PROJECT_SOURCE_DIR}/include/private
+        ${CMAKE_CURRENT_SOURCE_DIR}
+    )
+    target_compile_definitions(test_soilhydro_val PRIVATE
+        "ELMXX_SOILHYDRO_DIAG_BINARY_PATH=\"${ELMXX_SOILHYDRO_DIAG_BINARY_PATH}\""
+    )
+    add_test(NAME test_soilhydro_val COMMAND test_soilhydro_val)
 endif()
 
 # ── Integration driver (standalone MPI executable, not a gtest) ──
