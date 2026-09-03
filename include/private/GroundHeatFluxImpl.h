@@ -21,6 +21,7 @@
 #define ELMXX_GROUND_HEAT_FLUX_IMPL_H
 
 #include "private/Constants.h"
+#include "private/SnowIndexing.h"
 #include "private/GroundHeatFluxData.h"
 
 #include <Kokkos_Core.hpp>
@@ -38,10 +39,11 @@ inline void ComputeGroundHeatFlux(const GroundHeatFluxData &d) {
         d.dhsdT(c) = 0.0;
         for (int j = 0; j < NLEVTOT; ++j) d.sabg_lyr_col(c, j) = 0.0;
 
-        // ELM layer j lives in slot NLEVSNO + j, so soil layer 1 is NLEVSNO
-        // and the top ACTIVE layer, ELM's snl+1, is NLEVSNO + snl.
-        const int lyr_top = NLEVSNO + d.snl(c);
+        // sabg_lyr_col is ELM-ordered over NLEVTOT: ELM layer j lives in slot
+        // NLEVSNO + j, so soil layer 1 is NLEVSNO and the top ACTIVE snow
+        // layer, ELM's snl+1, is NLEVSNO + snl.
         const int j_soil1 = NLEVSNO;
+        const int lyr_top = NLEVSNO + d.snl(c);
 
         const double emg = d.emg(c);
         const double dle = 4.0 * emg * sb * d.t_grnd(c) * d.t_grnd(c) * d.t_grnd(c);
@@ -81,8 +83,33 @@ inline void ComputeGroundHeatFlux(const GroundHeatFluxData &d) {
           d.hs_top_snow(c) += gnet_snow   * w;
           d.dhsdT(c)       += (-d.cgrnd(p) - dle) * w;
 
-          for (int j = lyr_top; j <= j_soil1; ++j)
-            d.sabg_lyr_col(c, j) += d.sabg_lyr(p, j) * w;
+          // sabg_lyr crosses the H7 -> _p1 boundary here, and until 2026-09-03
+          // it did not reflect. SurfaceRadiation writes naturalPatch.sabg_lyr
+          // in H7 order -- slot 0 the SOIL-ADJACENT snow layer, slot |snl|-1
+          // the top, slot NLEVSNO the soil surface -- while SoilTemperature
+          // reads sabg_lyr_col in the _p1 layout, where the top snow layer is
+          // NLEVSNO+snl and soil layer 1 is NLEVSNO+1. Copying j to j put the
+          // 75% share that belongs in the top snow layer three slots down,
+          // skipped the bottom H7 slot entirely, and picked up an inactive one.
+          //
+          // The symptom was a snowpack heated from the inside: on 1x1_glc the
+          // interior snow layers reached 273.15 K in late January and melted
+          // while the top layer, which should have absorbed most of the solar,
+          // tracked ELM to a few tenths of a kelvin. ELM's own pack carries
+          // zero liquid until April (G25).
+          //
+          // 1x1_brazil never sees it: snl == 0 there in every step, so the
+          // snow loop is empty and SoilTemperature reads sabg_lyr only on the
+          // snow-bearing branches.
+          const int nsnow = -d.snl(c);
+          for (int s = 0; s < nsnow; ++s)
+            d.sabg_lyr_col(c, ElmSnowSlot(s)) += d.sabg_lyr(p, s) * w;
+          // ...and the soil-surface share goes to FIRST_SOIL, past the SSW
+          // node. Note this kernel's OTHER arrays (t_soisno above) are
+          // ELM-ordered over NLEVTOT, where soil layer 1 is NLEVSNO;
+          // sabg_lyr_col is the one output written for a _p1 consumer, and
+          // writing it at NLEVSNO put the soil share in ELM's soil layer 2.
+          d.sabg_lyr_col(c, NLEVSNO + 1) += d.sabg_lyr(p, NLEVSNO) * w;
         }
       });
   Kokkos::fence();

@@ -545,6 +545,10 @@ void AssembleRHSVectorEx(
       // rather than the algebraically-merged (1 - frac_sno - frac_h2osfc)
       // form this had, which agreed with ELM on hs_soil but double-counted
       // the dhsdT*t_1 term and carried an fn[j] that ELM does not have.
+      // sabg_lyr is indexed in the _p1 layout here -- snow 0..4, the SSW node
+      // at NLEVSNO, soil layer 1 at FIRST_SOIL -- which is the convention
+      // test_soiltemp_val seeds and the one the producer was corrected to
+      // write on 2026-09-03 (GroundHeatFluxImpl.h).
       double rt = t_j
                 + fact[j] * ((1.0 - frac_sno) * (hs_s - dhsdT_c * t_j)
                              + CNFAC * (fn[j] - frac_sno * fn_above))
