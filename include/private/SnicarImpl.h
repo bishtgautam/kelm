@@ -257,12 +257,33 @@ void SnicarAdRtColumn(const int c, const SnicarData &d,
       // carried for fidelity, not because it has been validated.
       if (asm_prm > 0.99) asm_prm = 0.99;
 
-      // Clean snow: the aerosol mixing sums are all zero, so the weighted
-      // layer properties are the snow properties.
-      const double L_snw = h2o_ice[i] + h2o_liq[i];
-      const double tau   = L_snw * ext_cff;
-      const double omega = ss_alb;
-      const double g     = asm_prm;
+      // ── Weighted-Mie mixing over snow + the eight aerosol species ──
+      // ELM SnowSnicarMod.F90:2714-2739. tau adds; omega is tau-weighted; g
+      // is tau*omega-weighted. d.mss_aer holds ELM's L_aer directly (the
+      // concentration round trip cancels -- see SnicarData.h).
+      const double L_snw   = h2o_ice[i] + h2o_liq[i];
+      const double tau_snw = L_snw * ext_cff;
+
+      double tau_sum = c0, omega_sum = c0, g_sum = c0;
+      for (int j = 0; j < NAER_SNW; ++j) {
+        // Plain `i`: everything in SnicarData is ELM-ordered (slot
+        // NLEVSNO-1 soil-adjacent), the same index h2o_ice and rds use. The
+        // H7 reflection happens once, where naturalCol's mss_* are copied
+        // into mss_aer -- not here.
+        const double tau_aer = d.mss_aer(c, i, j)
+                             * opt.ext_cff_mss_aer(j, bnd);
+        const double ss_aer = opt.ss_alb_aer(j, bnd);
+        tau_sum   += tau_aer;
+        omega_sum += tau_aer * ss_aer;
+        g_sum     += tau_aer * ss_aer * opt.asm_prm_aer(j, bnd);
+      }
+
+      const double tau = tau_sum + tau_snw;
+      // tau is strictly positive here: this loop only runs over live snow
+      // layers, where L_snw > 0 and ext_cff > 0.
+      const double omega = (omega_sum + ss_alb * tau_snw) / tau;
+      const double g     = (g_sum + asm_prm * ss_alb * tau_snw)
+                         / (tau * omega);
 
       // Delta transformation (always on for snow).
       g_star[i]     = g / (c1 + g);

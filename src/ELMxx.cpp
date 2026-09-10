@@ -114,6 +114,12 @@ void ELMxxSetFracSno(ELMxxType elm, const double *values, int length,
   ELMXX::SetView1D(elm->naturalCol.frac_sno, values, length, status);
 }
 
+void ELMxxSetForcAer(ELMxxType elm, const double *values, const int size[2],
+                     ELMxxErrorCode *status) {
+  if (!ELMXX::ValidateInputsWithSize(elm, values, size, status)) return;
+  ELMXX::SetView2D(elm->naturalCol.forc_aer, values, size, status);
+}
+
 void ELMxxSetAlbgrd(ELMxxType elm, const double *values, const int size[2],
                     ELMxxErrorCode *status) {
   if (!ELMXX::ValidateInputsWithSize(elm, values, size, status)) return;
@@ -183,6 +189,30 @@ bool FillTable3D(ELMXX::Array3DR8 dev, const double *src, int n1, int n2, int n3
 /// Push the pure-snow Mie tables. Each array is (NUMRAD_SNW, IDX_MIE_SNW_MX)
 /// in C order, which is the same memory Fortran gets reading the NetCDF into
 /// a (radius, band) array -- so the flat buffer maps straight across.
+/// Push the aerosol Mie tables. Each array is (NAER_SNW, NUMRAD_SNW) in C
+/// order -- species-major, so a Fortran (band, species) array crosses as-is.
+void ELMxxSetSnicarAerosolOptics(ELMxxType elm, const double *ss_alb_aer,
+                                 const double *asm_prm_aer,
+                                 const double *ext_cff_aer,
+                                 ELMxxErrorCode *status) {
+  if (elm == nullptr || status == nullptr) {
+    if (status) *status = ELMXX_ERR_INVALID_ARGUMENT;
+    return;
+  }
+  try {
+    // The snow tables allocate the whole struct; if they have not been pushed
+    // yet this would write into unallocated views.
+    if (!elm->snicarOpticsSet) { *status = ELMXX_ERR_INVALID_ARGUMENT; return; }
+    const int na = ELMXX::NAER_SNW, nb = ELMXX::NUMRAD_SNW;
+    const bool ok =
+        FillTable2D(elm->snicarOptics.ss_alb_aer,      ss_alb_aer,  na, nb) &&
+        FillTable2D(elm->snicarOptics.asm_prm_aer,     asm_prm_aer, na, nb) &&
+        FillTable2D(elm->snicarOptics.ext_cff_mss_aer, ext_cff_aer, na, nb);
+    if (!ok) { *status = ELMXX_ERR_INVALID_ARGUMENT; return; }
+    *status = ELMXX_SUCCESS;
+  } catch (...) { *status = ELMXX_ERR_INTERNAL; }
+}
+
 void ELMxxSetSnicarOptics(ELMxxType elm,
                           const double *ss_alb_drc, const double *asm_prm_drc,
                           const double *ext_cff_drc, const double *ss_alb_dfs,
@@ -2949,6 +2979,7 @@ static ELMXX::SoilTemperatureData BuildSoilTemperatureNaturalView(ELMxxType elm)
   // at all -- so SoilFluxes' errsoi has been reading them with no producer.
   // Inert while h2osfc == 0; not inert on 1x1_glc.
   d.xmf_h2osfc = elm->naturalCol.xmf_h2osfc;
+  d.qflx_h2osfc_to_ice = elm->naturalCol.qflx_h2osfc_to_ice;
   d.eflx_h2osfc_to_snow = elm->naturalCol.eflx_h2osfc_to_snow;
   // PhaseChange is ELM's only producer of these (SoilTemperatureMod.F90:1563,
   // 1623). SnowWater reads qflx_snomelt to build qflx_top_soil and
@@ -3367,6 +3398,28 @@ static ELMXX::BalanceCheckData BuildBalanceCheckNaturalView(ELMxxType elm) {
   d.errh2o = elm->naturalCol.errh2o;
   d.dwb = elm->naturalCol.dwb;
   d.wbal_inv = elm->naturalCol.wbal_inv;
+
+  // ── Snow mass balance ──
+  d.snl = elm->naturalCol.snl;
+  d.do_capsnow = elm->naturalCol.do_capsnow;
+  d.h2osno_old = elm->naturalCol.h2osno_old;
+  d.frac_sno_eff = elm->naturalCol.frac_sno_eff;
+  d.qflx_prec_grnd = elm->naturalCol.qflx_prec_grnd_col;
+  d.qflx_snow_grnd = elm->naturalCol.qflx_snow_grnd;
+  d.qflx_rain_grnd = elm->naturalCol.qflx_rain_grnd;
+  d.qflx_snow_h2osfc = elm->naturalCol.qflx_snow_h2osfc;
+  d.qflx_h2osfc_to_ice = elm->naturalCol.qflx_h2osfc_to_ice;
+  d.qflx_dew_snow = elm->naturalCol.qflx_dew_snow;
+  d.qflx_dew_grnd = elm->naturalCol.qflx_dew_grnd;
+  d.qflx_sub_snow = elm->naturalCol.qflx_sub_snow;
+  d.qflx_evap_grnd = elm->naturalCol.qflx_evap_grnd_col;
+  d.qflx_snow_melt = elm->naturalCol.qflx_snow_melt;
+  d.qflx_snwcp_liq = elm->naturalCol.qflx_snwcp_liq_col;
+  d.qflx_sl_top_soil = elm->naturalCol.qflx_sl_top_soil;
+
+  d.errh2osno = elm->naturalCol.errh2osno;
+  d.snow_sources = elm->naturalCol.snow_sources;
+  d.snow_sinks = elm->naturalCol.snow_sinks;
 
   d.forc_lwrad = elm->naturalCol.forc_lwrad_col;
   d.forc_solad = elm->naturalPatch.forc_solad;
@@ -4071,6 +4124,17 @@ void SeedSnicar(ELMxxType elm, ELMXX::SnicarData &sd) {
       sd.h2osno_liq(c, e) = col.h2osoi_liq_sno(c, j);
       sd.h2osno_ice(c, e) = col.h2osoi_ice_sno(c, j);
       sd.snw_rds(c, e)    = col.snw_rds(c, j);
+      // The aerosol masses cross the same H7 -> ELM boundary as the water
+      // and the grain radius, and in the same species order the deposition
+      // and the optics fixture use.
+      sd.mss_aer(c, e, 0) = col.mss_bcphi(c, j);
+      sd.mss_aer(c, e, 1) = col.mss_bcpho(c, j);
+      sd.mss_aer(c, e, 2) = col.mss_ocphi(c, j);
+      sd.mss_aer(c, e, 3) = col.mss_ocpho(c, j);
+      sd.mss_aer(c, e, 4) = col.mss_dst1(c, j);
+      sd.mss_aer(c, e, 5) = col.mss_dst2(c, j);
+      sd.mss_aer(c, e, 6) = col.mss_dst3(c, j);
+      sd.mss_aer(c, e, 7) = col.mss_dst4(c, j);
     }
     for (int ib = 0; ib < ELMXX::NUMRAD; ++ib)
       sd.albsfc(c, ib) = col.albsoi(c, ib);

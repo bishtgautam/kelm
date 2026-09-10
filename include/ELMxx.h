@@ -92,6 +92,12 @@ ELMXX_EXTERN void ELMxxSetSnowDepth(ELMxxType elm, const double *values,
 ELMXX_EXTERN void ELMxxSetFracSno(ELMxxType elm, const double *values,
                                   int length, ELMxxErrorCode *status);
 
+/// Set aerosol deposition from the atmosphere (C,14), ELM's forc_aer_grc
+/// order: BC phidry/phodry/phiwet, OC phidry/phodry/phiwet, then dust
+/// wet1/dry1..wet4/dry4. Consumed by AerosolFluxes inside SnowWater.
+ELMXX_EXTERN void ELMxxSetForcAer(ELMxxType elm, const double *values,
+                                  const int size[2], ELMxxErrorCode *status);
+
 /// Set ground albedo, direct (C,2).
 ELMXX_EXTERN void ELMxxSetAlbgrd(ELMxxType elm, const double *values,
                                  const int size[2], ELMxxErrorCode *status);
@@ -145,6 +151,14 @@ ELMXX_EXTERN void ELMxxSetDzSno(ELMxxType elm, const double *values,
 /// ELM-ordered and NOT flipped -- see the note at the implementation.
 ELMXX_EXTERN void ELMxxSetQflxSnofrzLyr(ELMxxType elm, const double *values,
     const int size[2], ELMxxErrorCode *status);
+
+/// Push the eight aerosol species' Mie tables, each (NAER_SNW, NUMRAD_SNW).
+/// Must follow ELMxxSetSnicarOptics, which allocates the table struct.
+ELMXX_EXTERN void ELMxxSetSnicarAerosolOptics(ELMxxType elm,
+                                              const double *ss_alb_aer,
+                                              const double *asm_prm_aer,
+                                              const double *ext_cff_aer,
+                                              ELMxxErrorCode *status);
 
 ELMXX_EXTERN void ELMxxSetSnicarOptics(ELMxxType elm,
     const double *ss_alb_drc, const double *asm_prm_drc,

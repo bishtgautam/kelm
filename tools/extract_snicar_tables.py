@@ -36,6 +36,17 @@ OPTICS_SHAPE = (5, 1471)
 AGING_NAMES = ['tau', 'kappa', 'drdsdt0']
 AGING_SHAPE = (11, 31, 8)
 
+# Aerosol Mie parameters, in ELM's species order 1..8. That order is the
+# contract shared with SnowSnicarMod (ss_alb_aer_lcl(1..8)) and with
+# AerosolMasses, which fills mss_cnc in the same sequence -- see
+# SurfaceAlbedoMod.F90:368. Permuting it puts dust optics on black carbon,
+# which differ by orders of magnitude in mass extinction and are opposite in
+# spectral shape, so the result still looks like a snowpack and is wrong.
+AEROSOL_SPECIES = ['bcphil', 'bcphob', 'ocphil', 'ocphob',
+                   'dust01', 'dust02', 'dust03', 'dust04']
+AEROSOL_PROPS = ['ss_alb', 'asm_prm', 'ext_cff_mss']
+AEROSOL_SHAPE = (len(AEROSOL_PROPS), len(AEROSOL_SPECIES), 5)   # (prop, species, band)
+
 
 def read_var(ncfile, name, shape):
     """Pull one variable out of ncdump text and reshape it in C order."""
@@ -67,13 +78,28 @@ def extract_optics(ncfile, outfile):
     write_fixture(outfile, b'SNICOPT1', OPTICS_SHAPE, arrays)
 
 
+def extract_aerosol(ncfile, outfile):
+    """The eight aerosol species' Mie parameters, band-resolved only.
+
+    Unlike the ice tables these carry no grain-radius axis -- an aerosol
+    particle's optics do not depend on the snow grain it sits in -- so each is
+    just five numbers, one per SNICAR band.
+    """
+    arrays = []
+    for prop in AEROSOL_PROPS:
+        for sp in AEROSOL_SPECIES:
+            arrays.append(read_var(ncfile, f'{prop}_{sp}', (5,)))
+    write_fixture(outfile, b'SNICAER1', AEROSOL_SHAPE, arrays)
+
+
 def extract_aging(ncfile, outfile):
     arrays = [read_var(ncfile, n, AGING_SHAPE) for n in AGING_NAMES]
     write_fixture(outfile, b'SNICAGE1', AGING_SHAPE, arrays)
 
 
 if __name__ == '__main__':
-    if len(sys.argv) != 4 or sys.argv[1] not in ('optics', 'aging'):
-        raise SystemExit(f'usage: {sys.argv[0]} optics|aging <in.nc> <out.bin>')
-    (extract_optics if sys.argv[1] == 'optics' else extract_aging)(
-        sys.argv[2], sys.argv[3])
+    kinds = {'optics': extract_optics, 'aging': extract_aging,
+             'aerosol': extract_aerosol}
+    if len(sys.argv) != 4 or sys.argv[1] not in kinds:
+        raise SystemExit(f'usage: {sys.argv[0]} {"|".join(kinds)} <in.nc> <out.bin>')
+    kinds[sys.argv[1]](sys.argv[2], sys.argv[3])

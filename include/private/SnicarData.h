@@ -4,17 +4,31 @@
 /// @file SnicarData.h
 /// Kokkos view struct for the SNICAR-AD snow radiative transfer kernel.
 ///
-/// PORT SCOPE: CLEAN SNOW. ELM's SNICAR_AD_RT carries eight aerosol species
-/// (black carbon x2, organic carbon x2, dust x4) through the Mie mixing that
-/// builds each layer's optical properties. Measured on 1x1_glc by enabling
-/// use_snicar_frc and differencing ELM's own zero-aerosol albsnd_pur against
-/// albsnd, those aerosols move snow albedo by 0.0021 in the visible and
-/// 0.0003 in the NIR on average (0.03 at worst) -- against the 0.31 error
-/// they are being brought in to remove. So this port runs with zero aerosol
-/// mass, which collapses the ~110-line weighted-Mie block to
-///     tau = tau_snw,  omega = ss_alb_snw,  g = asm_prm_snw
-/// and drops the BC/OC/dust optics tables entirely. Adding them back is a
-/// contained change: restore the mixing sums and the six per-species arrays.
+/// PORT SCOPE: AEROSOLS ARE IN (2026-09-09). This ran clean-snow until then,
+/// on the strength of a measurement that aerosols move snow albedo by 0.0021
+/// visible / 0.0003 NIR. That number was real but it was taken entirely on
+/// the JANUARY reference binary, and it does not survive the season: ELM's
+/// own albsnd_hst on 1x1_glc falls 0.9614 (Jan) -> 0.9146 (Mar) -> 0.8492
+/// (Apr) as aerosol accumulates, against a grain radius that is FINER in
+/// March than January -- so grain size cannot be the cause, and visible
+/// albedo is only weakly grain-dependent in any case. Clean snow is what made
+/// ELMxx's pack ~11% too bright in the visible and melt out a month late
+/// (G26).
+///
+/// MASS, NOT CONCENTRATION. ELM carries mss_cnc_aer (kg aerosol / kg snow)
+/// and forms L_aer = L_snw * mss_cnc. Since AerosolMod defines the
+/// concentration as mss / (h2osoi_ice + h2osoi_liq) with no floor or clamp
+/// (AerosolMod.F90:108,137) and L_snw is that same sum, the round trip
+/// cancels exactly and L_aer IS the layer mass. So this struct carries the
+/// masses and skips the concentration array entirely -- one fewer state to
+/// keep in step.
+///
+/// NOT PORTED: AerosolMasses' snow-capping correction, which rescales the top
+/// layer's aerosol mass by snowmass/(snowmass + qflx_snwcp_ice*dtime) to hold
+/// concentration fixed when snow is capped. do_capsnow is never raised in
+/// this configuration (peak h2osno ~136 mm against a 1000 mm cap), so it
+/// would be code nothing runs. It belongs in an AerosolMasses port, not here,
+/// because it mutates state rather than reading it.
 ///
 /// LAYER INDEXING. SNICAR is defined on snow layers only. ELM addresses them
 /// -nlevsno+1..0 with 0 soil-adjacent; this struct uses ELM-ordered slots
@@ -51,6 +65,14 @@ constexpr int SNOW_SHAPE_SPHEROID        = 2;
 constexpr int SNOW_SHAPE_HEXAGONAL_PLATE = 3;
 constexpr int SNOW_SHAPE_KOCH_SNOWFLAKE  = 4;
 
+/// Aerosol species carried through the Mie mixing, in ELM's order:
+///   0 BC hydrophillic   1 BC hydrophobic
+///   2 OC hydrophillic   3 OC hydrophobic
+///   4-7 dust bins 1-4
+/// This order is shared with the optics fixture and with SnowHydrology's
+/// mss_* deposition; see extract_snicar_tables.py.
+constexpr int NAER_SNW = 8;
+
 /// Incident-flux flag.
 constexpr int FLG_SLR_DIRECT  = 1;
 constexpr int FLG_SLR_DIFFUSE = 2;
@@ -69,6 +91,12 @@ struct SnicarOptics {
   DECLARE_DEVICE_VIEW(2DR8, asm_prm_dfs);      // asymmetry parameter, diffuse
   DECLARE_DEVICE_VIEW(2DR8, ext_cff_mss_dfs);  // mass extinction [m2/kg], diffuse
 
+  // Aerosol Mie parameters, (species, band). No grain-radius axis: an
+  // aerosol particle's optics do not depend on the snow grain around it.
+  DECLARE_DEVICE_VIEW(2DR8, ss_alb_aer);       // single-scatter albedo
+  DECLARE_DEVICE_VIEW(2DR8, asm_prm_aer);      // asymmetry parameter
+  DECLARE_DEVICE_VIEW(2DR8, ext_cff_mss_aer);  // mass extinction [m2/kg]
+
   SnicarOptics() = default;
 
   void allocate() {
@@ -78,6 +106,9 @@ struct SnicarOptics {
     ALLOCATE_DEVICE_VIEW_UNINIT(ss_alb_dfs,      Array2DR8, NUMRAD_SNW, IDX_MIE_SNW_MX)
     ALLOCATE_DEVICE_VIEW_UNINIT(asm_prm_dfs,     Array2DR8, NUMRAD_SNW, IDX_MIE_SNW_MX)
     ALLOCATE_DEVICE_VIEW_UNINIT(ext_cff_mss_dfs, Array2DR8, NUMRAD_SNW, IDX_MIE_SNW_MX)
+    ALLOCATE_DEVICE_VIEW(ss_alb_aer,      Array2DR8, NAER_SNW, NUMRAD_SNW)
+    ALLOCATE_DEVICE_VIEW(asm_prm_aer,     Array2DR8, NAER_SNW, NUMRAD_SNW)
+    ALLOCATE_DEVICE_VIEW(ext_cff_mss_aer, Array2DR8, NAER_SNW, NUMRAD_SNW)
   }
 };
 
@@ -96,6 +127,9 @@ struct SnicarData {
   DECLARE_DEVICE_VIEW(2DR8, h2osno_ice);   // (ncol, NLEVSNO) ice [kg/m2]
   DECLARE_DEVICE_VIEW(2DR8, snw_rds);      // (ncol, NLEVSNO) grain radius [um]
   DECLARE_DEVICE_VIEW(2DR8, albsfc);       // (ncol, NUMRAD) underlying albedo
+  /// Aerosol mass per layer, (ncol, NLEVSNO, NAER_SNW) [kg/m2]. This is
+  /// ELM's L_aer directly -- see the MASS, NOT CONCENTRATION note above.
+  DECLARE_DEVICE_VIEW(3DR8, mss_aer);
 
   // ── Outputs ──────────────────────────────────────────────────────
   DECLARE_DEVICE_VIEW(2DR8, albout);       // (ncol, NUMRAD) snow albedo
@@ -115,6 +149,10 @@ struct SnicarData {
     ALLOCATE_DEVICE_VIEW_UNINIT(h2osno_ice, Array2DR8, nc, NLEVSNO)
     ALLOCATE_DEVICE_VIEW_UNINIT(snw_rds,    Array2DR8, nc, NLEVSNO)
     ALLOCATE_DEVICE_VIEW_UNINIT(albsfc,     Array2DR8, nc, NUMRAD)
+    // Zero-initialised, not uninit: a build that forgets to push the masses
+    // then runs clean snow, which is the old behaviour, rather than reading
+    // garbage optical depths.
+    ALLOCATE_DEVICE_VIEW(mss_aer,   Array3DR8, nc, NLEVSNO, NAER_SNW)
     ALLOCATE_DEVICE_VIEW_UNINIT(albout,     Array2DR8, nc, NUMRAD)
     ALLOCATE_DEVICE_VIEW_UNINIT(flx_abs,    Array3DR8, nc, NLEVSNO + 1, NUMRAD)
   }

@@ -73,6 +73,23 @@ module elmxx_mod
 
     ! --- Column-level setters (2-D real) ---
 
+    subroutine ELMxxSetSnicarAerosolOptics_C(elm, ss_alb, asm_prm, ext_cff, status) &
+        bind(C, name="ELMxxSetSnicarAerosolOptics")
+      import :: c_ptr, c_int
+      type(c_ptr), value :: elm
+      type(c_ptr), value :: ss_alb, asm_prm, ext_cff
+      integer(c_int)     :: status
+    end subroutine ELMxxSetSnicarAerosolOptics_C
+
+    subroutine ELMxxSetForcAer_C(elm, values, sz, status) &
+        bind(C, name="ELMxxSetForcAer")
+      import :: c_ptr, c_int
+      type(c_ptr), value :: elm
+      type(c_ptr), value :: values
+      integer(c_int)     :: sz(2)
+      integer(c_int)     :: status
+    end subroutine ELMxxSetForcAer_C
+
     subroutine ELMxxSetAlbgrd_C(elm, values, sz, status) &
         bind(C, name="ELMxxSetAlbgrd")
       import :: c_ptr, c_int
@@ -8516,6 +8533,22 @@ contains
     integer(c_int), intent(out) :: status
     call ELMxxSetFracSno_C(elm%ptr, c_loc(values), length, status)
   end subroutine ELMxxSetFracSno
+
+  subroutine ELMxxSetSnicarAerosolOptics(elm, ss_alb, asm_prm, ext_cff, status)
+    type(ELMxxType), intent(in) :: elm
+    real(c_double), target, intent(in) :: ss_alb(*), asm_prm(*), ext_cff(*)
+    integer(c_int), intent(out) :: status
+    call ELMxxSetSnicarAerosolOptics_C(elm%ptr, c_loc(ss_alb), c_loc(asm_prm), &
+                                       c_loc(ext_cff), status)
+  end subroutine ELMxxSetSnicarAerosolOptics
+
+  subroutine ELMxxSetForcAer(elm, values, sz, status)
+    type(ELMxxType), intent(in) :: elm
+    real(c_double), target, intent(in) :: values(*)
+    integer(c_int), intent(in) :: sz(2)
+    integer(c_int), intent(out) :: status
+    call ELMxxSetForcAer_C(elm%ptr, c_loc(values), sz, status)
+  end subroutine ELMxxSetForcAer
 
   subroutine ELMxxSetAlbgrd(elm, values, sz, status)
     type(ELMxxType), intent(in) :: elm

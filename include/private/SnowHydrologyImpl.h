@@ -201,12 +201,93 @@ void SnowResetDepths(const int c, const NaturalColumnData &col) {
   }
 }
 
+/// AerosolFluxes — ELM AerosolMod.F90:228.
+///
+/// Deposition of black carbon, organic carbon and four dust bins from the
+/// atmosphere into the TOP snow layer. ELM calls it from inside SnowWater
+/// (SnowHydrologyMod.F90:439) and says why in its own comment: the deposition
+/// goes in after the inter-layer fluxes, "so that some aerosol is in the top
+/// layer after deposition, and is not immediately washed out before radiative
+/// calculations are done".
+///
+/// Only the bulk mapping is ported. ELM's `#ifdef MODAL_AER` branch permutes
+/// which forc_aer slots are hydrophillic and which hydrophobic; MODAL_AER is
+/// not defined in this build (checked in the case's cmake_macros), and
+/// porting a branch no configuration here compiles would be code nothing runs
+/// -- the class of defect this project keeps finding. If a modal build ever
+/// appears, this is where the second mapping goes.
+///
+/// Note what is NOT here: aerosol scavenging, the transport of aerosol with
+/// meltwater between layers (S3). That is a separate and much smaller effect.
+/// Deposition is what was missing entirely, and it is what SNICAR needs in
+/// order to darken the pack at all.
+KOKKOS_INLINE_FUNCTION
+void AerosolFluxesColumn(const int c, const NaturalColumnData &col,
+                         const double dtime) {
+  // ELM's filter_snowc: snow columns only. A column with no layers has
+  // nowhere to put the deposition, and ELM drops it on the floor the same way.
+  if (col.snl(c) >= 0) {
+    col.flx_bc_dep(c) = 0.0;
+    col.flx_oc_dep(c) = 0.0;
+    col.flx_dst_dep(c) = 0.0;
+    return;
+  }
+
+  // Bulk mapping, ELM AerosolMod.F90:326-352. Indices are ELM's minus one.
+  const double bc_phidry = col.forc_aer(c, 0);
+  const double bc_phodry = col.forc_aer(c, 1);
+  const double bc_phiwet = col.forc_aer(c, 2);
+  const double oc_phidry = col.forc_aer(c, 3);
+  const double oc_phodry = col.forc_aer(c, 4);
+  const double oc_phiwet = col.forc_aer(c, 5);
+
+  const double flx_bc_dep_phi = bc_phidry + bc_phiwet;
+  const double flx_bc_dep_pho = bc_phodry;
+  const double flx_oc_dep_phi = oc_phidry + oc_phiwet;
+  const double flx_oc_dep_pho = oc_phodry;
+
+  // Dust: wet and dry of each bin go to the same store, so they are summed
+  // here rather than carried apart.
+  const double flx_dst_dep_1 = col.forc_aer(c, 6) + col.forc_aer(c, 7);
+  const double flx_dst_dep_2 = col.forc_aer(c, 8) + col.forc_aer(c, 9);
+  const double flx_dst_dep_3 = col.forc_aer(c, 10) + col.forc_aer(c, 11);
+  const double flx_dst_dep_4 = col.forc_aer(c, 12) + col.forc_aer(c, 13);
+
+  col.flx_bc_dep(c) = bc_phidry + bc_phodry + bc_phiwet;
+  col.flx_oc_dep(c) = oc_phidry + oc_phodry + oc_phiwet;
+  col.flx_dst_dep(c) = flx_dst_dep_1 + flx_dst_dep_2 + flx_dst_dep_3
+                     + flx_dst_dep_4;
+
+  // ELM writes mss_*(c, snl(c)+1), its TOP snow layer. In the H7 `_sno`
+  // layout slot 0 is soil-adjacent, so the top live layer is -snl-1. Getting
+  // this backwards would bury the deposition at the bottom of the pack where
+  // it darkens nothing -- the same boundary SnowIndexing.h warns about.
+  const int jtop = -col.snl(c) - 1;
+
+  col.mss_bcphi(c, jtop) += flx_bc_dep_phi * dtime;
+  col.mss_bcpho(c, jtop) += flx_bc_dep_pho * dtime;
+  col.mss_ocphi(c, jtop) += flx_oc_dep_phi * dtime;
+  col.mss_ocpho(c, jtop) += flx_oc_dep_pho * dtime;
+  col.mss_dst1(c, jtop) += flx_dst_dep_1 * dtime;
+  col.mss_dst2(c, jtop) += flx_dst_dep_2 * dtime;
+  col.mss_dst3(c, jtop) += flx_dst_dep_3 * dtime;
+  col.mss_dst4(c, jtop) += flx_dst_dep_4 * dtime;
+}
+
 /// CombineSnowLayers for natural (soil/crop) columns.
 /// Aerosol tracers are omitted — SNICAR is not ported.
 KOKKOS_INLINE_FUNCTION
 void SnowLayerCombineColumn(const int c, const NaturalColumnData &col,
                             const double dtime) {
   constexpr double dzmin[5] = {0.010, 0.015, 0.025, 0.055, 0.115};
+  // ELM zeroes this over filter_snowc (SnowHydrologyMod.F90:874), i.e. only
+  // for columns that have snow layers. Zeroing it for every column is the
+  // same thing where it matters and safer where it does not: the snow balance
+  // is gated on snl < 0, and a column that reaches the check with snl < 0
+  // necessarily passed through here, so it never reads a stale value -- but a
+  // snow-free column left holding last week's flux is the kind of view this
+  // project keeps finding downstream of some later change.
+  col.qflx_sl_top_soil(c) = 0.0;
   if (col.snl(c) >= 0) return;
 
   // ── Drop layers whose ice content has fallen below 0.01 kg/m2 ──
@@ -223,6 +304,13 @@ void SnowLayerCombineColumn(const int c, const NaturalColumnData &col,
     // NLEVSNO and a single index arithmetic slip crossed the boundary silently.
     const bool into_soil = (j == 0);
     if (into_soil) {
+      // The mass leaving the snowpack for the soil. It is a sink in the snow
+      // balance and has no other bookkeeping: h2osno is resummed below over
+      // the surviving layers, so without this term the eliminated layer just
+      // vanishes from the pack with no matching flux (ELM
+      // SnowHydrologyMod.F90:892).
+      col.qflx_sl_top_soil(c) =
+          (col.h2osoi_liq_sno(c, sj) + col.h2osoi_ice_sno(c, sj)) / dtime;
       col.h2osoi_liq_soi(c, 0) += col.h2osoi_liq_sno(c, sj);
       col.h2osoi_ice_soi(c, 0) += col.h2osoi_ice_sno(c, sj);
     } else {

@@ -36,6 +36,14 @@ void ComputeSnowWater(_p_ELMxx &elm, const Real dtime) {
     SnowWaterColumn(c, col, dtime);
   });
   Kokkos::fence();
+
+  // Aerosol deposition into the top snow layer. ELM calls AerosolFluxes from
+  // inside SnowWater (SnowHydrologyMod.F90:439), after the layer water update,
+  // so the deposition lands on the layer SNICAR will see this step.
+  Kokkos::parallel_for("AerosolFluxes", nc, KOKKOS_LAMBDA(const int c) {
+        AerosolFluxesColumn(c, col, dtime);
+      });
+  Kokkos::fence();
 }
 
 void ComputeSnowCompaction(_p_ELMxx &elm, const Real dtime) {

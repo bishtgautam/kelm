@@ -177,6 +177,11 @@ void RegisterAllHistoryFields(_p_ELMxx &elm) {
   RegisterHistoryField(elm, "ERRSOL", HistLevel::PATCH_TO_COL,
                        elm.naturalPatch.errsol, "W/m^2",
                        "solar radiation conservation error", true);
+  // ELM's own long_name, which is misleading -- it is a mass imbalance in mm,
+  // not a depth -- but kept verbatim so the two tapes compare field for field.
+  RegisterHistoryField(elm, "ERRH2OSNO", HistLevel::COL,
+                       elm.naturalCol.errh2osno, "mm",
+                       "imbalance in snow depth (liquid water)", true);
 
   // ── errh2o budget decomposition, default OFF ─────────────────────────
   // errh2o is linear in every one of its terms, so the monthly mean of the
@@ -202,6 +207,35 @@ void RegisterAllHistoryFields(_p_ELMxx &elm) {
   RegisterHistoryField(elm, "ENDWB", HistLevel::COL, elm.naturalCol.endwb,
                        "mm", "column water inventory at end of step", false);
 
+  // ── errh2osno decomposition, default OFF ─────────────────────────────
+  // Same argument as the errh2o block above: the check is linear in these,
+  // so monthly means of the parts reconstruct the monthly mean of the error.
+  // Not ELM h0 names -- ELM keeps sources and sinks as locals -- but without
+  // them a nonzero ERRH2OSNO says only that the pack leaks, not which side.
+  RegisterHistoryField(elm, "SNOW_SOURCES", HistLevel::COL,
+                       elm.naturalCol.snow_sources, "mm/s",
+                       "snow mass sources", false);
+  RegisterHistoryField(elm, "SNOW_SINKS", HistLevel::COL,
+                       elm.naturalCol.snow_sinks, "mm/s",
+                       "snow mass sinks", false);
+  RegisterHistoryField(elm, "H2OSNO_OLD", HistLevel::COL,
+                       elm.naturalCol.h2osno_old, "mm",
+                       "snow water at the start of the step", false);
+  RegisterHistoryField(elm, "QFLX_SL_TOP_SOIL", HistLevel::COL,
+                       elm.naturalCol.qflx_sl_top_soil, "mm/s",
+                       "top snow layer eliminated into the soil", false);
+  RegisterHistoryField(elm, "QFLX_H2OSFC_TO_ICE", HistLevel::COL,
+                       elm.naturalCol.qflx_h2osfc_to_ice, "mm/s",
+                       "standing water frozen into the snow column", false);
+  RegisterHistoryField(elm, "ERRH2OSNO_MAX", HistLevel::COL,
+                       elm.naturalCol.errh2osno, "mm",
+                       "largest positive snow error in the interval", false,
+                       AvgFlag::MAX);
+  RegisterHistoryField(elm, "ERRH2OSNO_MIN", HistLevel::COL,
+                       elm.naturalCol.errh2osno, "mm",
+                       "largest negative snow error in the interval", false,
+                       AvgFlag::MIN);
+
   // Whether the monthly-mean error is a uniform bias or a few large steps is
   // the first thing to know and the mean cannot tell you. MAX/MIN over the
   // month answer it directly.
@@ -213,6 +247,21 @@ void RegisterAllHistoryFields(_p_ELMxx &elm) {
                        elm.naturalCol.errh2o, "mm",
                        "largest negative water error in the interval", false,
                        AvgFlag::MIN);
+
+  // ── Snow aerosol deposition, default OFF ─────────────────────────────
+  // ELM h0 names. Registered because the failure mode this path was added to
+  // fix is silent: with no deposition the snow is simply clean and bright,
+  // and nothing anywhere reports a zero. A tape with BCDEP identically zero
+  // says the coupler field is not arriving.
+  RegisterHistoryField(elm, "BCDEP", HistLevel::COL,
+                       elm.naturalCol.flx_bc_dep, "kg/m^2/s",
+                       "total black carbon deposition", false);
+  RegisterHistoryField(elm, "OCDEP", HistLevel::COL,
+                       elm.naturalCol.flx_oc_dep, "kg/m^2/s",
+                       "total organic carbon deposition", false);
+  RegisterHistoryField(elm, "DSTDEP", HistLevel::COL,
+                       elm.naturalCol.flx_dst_dep, "kg/m^2/s",
+                       "total dust deposition", false);
 
   // ── Diagnostic-only fields, default OFF ──────────────────────────────
   // Not ELM h0 names; registered so the BalanceCheck prerequisites can be

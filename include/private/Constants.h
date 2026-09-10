@@ -54,6 +54,9 @@ constexpr int ICOL_ROAD_PERV   = 75;
 
 // ---------- Landunit type codes ----------
 
+/// Length of ELM's forc_aer_grc second dimension: 3 BC + 3 OC + 8 dust.
+constexpr int NFORCAER    = 14;
+
 constexpr int ISTSOIL     = 1;
 constexpr int ISTCROP     = 2;
 constexpr int ISTICE      = 3;
