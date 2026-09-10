@@ -77,10 +77,32 @@ void SnowWaterColumn(const int c, const NaturalColumnData &col,
         col.h2osoi_liq_sno(c, j) / (dz * fse * DENH2O));
   }
 
+  // Aerosol scavenging travels with the meltwater, species by species, in
+  // the same top-to-bottom cascade as the water (ELM SnowHydrologyMod.F90:
+  // 320-431). Each species has its own scavenging factor: hydrophillic BC and
+  // OC wash out an order of magnitude more readily than hydrophobic, and dust
+  // barely at all. Without this the pack only ever GAINS aerosol -- measured
+  // on 1x1_glc from a correctly seeded load, the visible albedo drifts 0.007
+  // too dark in three days and 0.04-0.06 over a winter.
+  //
+  // Species order is the shared contract: bcphi, bcpho, ocphi, ocpho, dst1-4.
+  constexpr double scvng[NAER] = {0.20, 0.03, 0.20, 0.03,
+                                  0.02, 0.02, 0.01, 0.01};
+
   double qin = 0.0;
   double qout = 0.0;
+  double qin_aer[NAER] = {};
   for (int j = jtop; j >= 0; --j) {
     col.h2osoi_liq_sno(c, j) += qin;
+
+    // What washed out of the layer above arrives here before any of it is
+    // passed further down.
+    double *mss[NAER] = {&col.mss_bcphi(c, j), &col.mss_bcpho(c, j),
+                         &col.mss_ocphi(c, j), &col.mss_ocpho(c, j),
+                         &col.mss_dst1(c, j),  &col.mss_dst2(c, j),
+                         &col.mss_dst3(c, j),  &col.mss_dst4(c, j)};
+    for (int q = 0; q < NAER; ++q) *mss[q] += qin_aer[q];
+
     const double dz = Kokkos::fmax(col.dz_sno(c, j), 1.0e-30);
     vol_liq[j] = Kokkos::fmin(eff_porosity[j],
         col.h2osoi_liq_sno(c, j) / (dz * fse * DENH2O));
@@ -97,6 +119,18 @@ void SnowWaterColumn(const int c, const NaturalColumnData &col,
     qout *= 1000.0;
     col.h2osoi_liq_sno(c, j) -= qout;
     qin = qout;
+
+    // ELM's guard: in rare cases a defined snow layer holds no mass at all,
+    // and this divides by it.
+    const double mss_liqice =
+        Kokkos::fmax(col.h2osoi_liq_sno(c, j) + col.h2osoi_ice_sno(c, j),
+                     1.0e-30);
+    for (int q = 0; q < NAER; ++q) {
+      double out = qout * scvng[q] * (*mss[q] / mss_liqice);
+      if (out > *mss[q]) out = *mss[q];   // cannot wash out more than is there
+      *mss[q] -= out;
+      qin_aer[q] = out;
+    }
   }
 
   for (int j = jtop; j >= 0; --j) {
