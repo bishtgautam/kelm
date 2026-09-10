@@ -43,6 +43,7 @@ void ComputeCanopyHydrology(_p_ELMxx &elm, const Real dtime) {
       KOKKOS_LAMBDA(const int c) {
         col.qflx_snow_grnd(c) = 0.0;
         col.qflx_rain_grnd(c) = 0.0;
+        col.qflx_prec_grnd_col(c) = 0.0;
       });
   Kokkos::fence();
 
@@ -57,6 +58,13 @@ void ComputeCanopyHydrology(_p_ELMxx &elm, const Real dtime) {
                            patch.qflx_snow_grnd_patch(p) * wt);
         Kokkos::atomic_add(&col.qflx_rain_grnd(c),
                            patch.qflx_rain_grnd_patch(p) * wt);
+        // ELM p2c's this one in elm_drv_patch2col (elm_driver.F90:2002)
+        // rather than here, but it is the same weighted average of the same
+        // patch flux taken later in the same step, and doing it alongside its
+        // two siblings keeps the three from drifting apart. Consumed by the
+        // snow balance's do_capsnow branch.
+        Kokkos::atomic_add(&col.qflx_prec_grnd_col(c),
+                           patch.qflx_prec_grnd(p) * wt);
       });
   Kokkos::fence();
 

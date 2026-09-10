@@ -105,6 +105,7 @@ struct SoilTemperatureData {
   // Drainage started making surface water.
   DECLARE_DEVICE_VIEW(1DR8, xmf_h2osfc);          // SSW phase-change heat [W/m²]
   DECLARE_DEVICE_VIEW(1DR8, eflx_h2osfc_to_snow); // SSW→snow heat flux [W/m²]
+  DECLARE_DEVICE_VIEW(1DR8, qflx_h2osfc_to_ice);  // SSW→snow ice flux [mm/s]
   // Snowmelt, ELM SoilTemperatureMod.F90:1563/1623. PhaseChange is the only
   // place ELM produces these; ELMxx computed the melt but threw the mass away,
   // so SnowWater's `qflx_top_soil = qflx_rain_grnd + qflx_snomelt` lost the
@@ -202,6 +203,7 @@ struct SoilTemperatureData {
     ALLOCATE_DEVICE_VIEW(qflx_snow_melt, Array1DR8, nc)
     ALLOCATE_DEVICE_VIEW(xmf_h2osfc, Array1DR8, nc)
     ALLOCATE_DEVICE_VIEW(eflx_h2osfc_to_snow, Array1DR8, nc)
+    ALLOCATE_DEVICE_VIEW(qflx_h2osfc_to_ice, Array1DR8, nc)
     ALLOCATE_DEVICE_VIEW_UNINIT(t_grnd_out, Array1DR8, nc)
     ALLOCATE_DEVICE_VIEW_UNINIT(eflx_building_heat, Array1DR8, nc)
 

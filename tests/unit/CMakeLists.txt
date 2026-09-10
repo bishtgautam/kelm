@@ -185,3 +185,15 @@ target_link_libraries(test_balance_prereq
 )
 
 add_test(NAME BalancePrereqTests COMMAND test_balance_prereq)
+
+add_executable(test_snow_balance
+    test_snow_balance.cpp
+)
+
+target_link_libraries(test_snow_balance
+    elmxx
+    kokkoscore
+    gtest
+)
+
+add_test(NAME SnowBalanceTests COMMAND test_snow_balance)

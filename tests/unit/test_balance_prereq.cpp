@@ -50,7 +50,8 @@ constexpr double kH2ocanCol1 = 1.5;
 /// re-run the kernel.
 struct Fixture {
   ELMXX::BalanceCheckData d;
-  ELMXX::Array1DReal h2ocan, h2ocan_col, h2osno, h2osfc, wa, tps, begwb, wtcol;
+  ELMXX::Array1DReal h2ocan, h2ocan_col, h2osno, h2osno_old, h2osfc, wa, tps,
+      begwb, wtcol;
   ELMXX::Array2DReal liq, ice;
   ELMXX::Array1DI4 filter, ctype, npfts, pfti;
 
@@ -59,6 +60,7 @@ struct Fixture {
     wtcol = ELMXX::Array1DReal("wtcol", NP);
     h2ocan_col = ELMXX::Array1DReal("h2ocan_col", NC);
     h2osno = ELMXX::Array1DReal("h2osno", NC);
+    h2osno_old = ELMXX::Array1DReal("h2osno_old", NC);
     h2osfc = ELMXX::Array1DReal("h2osfc", NC);
     wa = ELMXX::Array1DReal("wa", NC);
     tps = ELMXX::Array1DReal("tps", NC);
@@ -98,6 +100,8 @@ struct Fixture {
     Kokkos::deep_copy(pfti, h_pfti);
 
     Kokkos::deep_copy(h2osno, kH2osno);
+    // Deliberately not kH2osno: BeginColWaterBalance must overwrite it.
+    Kokkos::deep_copy(h2osno_old, -1.0);
     Kokkos::deep_copy(h2osfc, kH2osfc);
     Kokkos::deep_copy(wa, kWa);
     Kokkos::deep_copy(tps, 0.0);
@@ -120,6 +124,7 @@ struct Fixture {
     d.wtcol = wtcol;
     d.h2ocan_col = h2ocan_col;
     d.h2osno = h2osno;
+    d.h2osno_old = h2osno_old;
     d.h2osfc = h2osfc;
     d.wa = wa;
     d.h2osoi_liq = liq;
@@ -147,6 +152,17 @@ struct Fixture {
     return {h(0), h(1)};
   }
 };
+
+TEST(BalancePrereq, H2osnoOldIsCapturedAtTheSameInstantAsBegwb) {
+  Fixture f;
+  const auto got = f.Run(f.h2osno_old);
+
+  // The snow balance differences h2osno against this. It has to be taken
+  // before any kernel moves snow, which is why it lives here and not in the
+  // check itself -- by then CanopyHydrology has already added the snowfall.
+  EXPECT_DOUBLE_EQ(got[0], kH2osno);
+  EXPECT_DOUBLE_EQ(got[1], kH2osno);
+}
 
 TEST(BalancePrereq, H2ocanColIsWtcolWeightedAndDropsZeroWeightPatches) {
   Fixture f;

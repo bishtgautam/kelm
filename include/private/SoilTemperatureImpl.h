@@ -965,10 +965,10 @@ void PhaseChangeBeta(
 // t_grnd is a frac_h2osfc-weighted average that follows it down. On 1x1_glc
 // t_h2osfc reached 221 K and dragged the monthly-mean TG to 115 K.
 //
-// Two ELM outputs are deliberately not carried: qflx_h2osfc_to_ice, which
-// only feeds errh2osno (not ported -- see BalanceCheckImpl.h), and the urban
-// branch, since every ELMxx urban column has frac_h2osfc = 0 and this routine
-// is a no-op there.
+// qflx_h2osfc_to_ice IS carried: it is the snow balance's only source term
+// for pond ice, and errh2osno is meaningless without it. ELM's urban branch
+// is still not ported, since every ELMxx urban column has frac_h2osfc = 0 and
+// this routine returns immediately there.
 //
 // Index note: ELM's t_soisno(c,0)/h2osoi_ice(c,0)/fact(c,0) are the BOTTOM
 // snow layer, which is slot NLEVSNO-1 in the _p1 layout -- not the SSW slot,
@@ -983,13 +983,15 @@ void PhaseChangeH2osfc(
     double *ice,                 // [N21] ice (modified)
     double &t_h2osfc,            // in/out, post-solve SSW temperature
     double &xmf_h2osfc_out,
-    double &eflx_h2osfc_to_snow_out)
+    double &eflx_h2osfc_to_snow_out,
+    double &qflx_h2osfc_to_ice_out)
 {
   using namespace SoilTempCon;
   constexpr int J_SNOW_BOT = NLEVSNO - 1;   // ELM's layer 0
 
-  xmf_h2osfc_out          = 0.0;
-  eflx_h2osfc_to_snow_out = 0.0;
+  xmf_h2osfc_out           = 0.0;
+  eflx_h2osfc_to_snow_out  = 0.0;
+  qflx_h2osfc_to_ice_out   = 0.0;
 
   const double frac_h2o = d.frac_h2osfc(c);
   if (!(frac_h2o > 0.0) || t_h2osfc > TFRZ) return;
@@ -1019,7 +1021,10 @@ void PhaseChangeH2osfc(
     if (snl_val < 0) ice[J_SNOW_BOT] -= xm;
     d.h2osfc(c)   += xm;
 
-    xmf_h2osfc_out = hm;
+    xmf_h2osfc_out         = hm;
+    // xm < 0 here (hm is the energy DEFICIT), so the flux into the snow is
+    // positive, which is the sign snow_sources wants.
+    qflx_h2osfc_to_ice_out = -xm / dt;
 
     if (frac_sno > 0.0 && snl_val < 0) {
       d.snow_depth(c) = d.h2osno(c) / (rho_avg * frac_sno);
@@ -1047,6 +1052,8 @@ void PhaseChangeH2osfc(
     d.h2osno(c)   += h2osfc_old;
     d.int_snow(c) += h2osfc_old;
     if (snl_val < 0) ice[J_SNOW_BOT] += h2osfc_old;
+
+    qflx_h2osfc_to_ice_out = h2osfc_old / dt;
 
     // Excess energy cools the newly frozen layer. ELM's comment notes this
     // uses the LIQUID heat capacity on purpose: switching to ice would break
@@ -1164,10 +1171,13 @@ void SoilTemperatureNonUrban(int c, const SoilTemperatureData &d)
   // on the snow column that freezing may have just added mass to
   // (SoilTemperatureMod.F90:632-635).
   double xmf_h2osfc_val, eflx_h2osfc_to_snow_val;
+  double qflx_h2osfc_to_ice_val;
   PhaseChangeH2osfc(c, d, fact, c_h2osfc, t_new, ice_new, t_h2osfc_new,
-                    xmf_h2osfc_val, eflx_h2osfc_to_snow_val);
+                    xmf_h2osfc_val, eflx_h2osfc_to_snow_val,
+                    qflx_h2osfc_to_ice_val);
   d.xmf_h2osfc(c) = xmf_h2osfc_val;
   d.eflx_h2osfc_to_snow(c) = eflx_h2osfc_to_snow_val;
+  d.qflx_h2osfc_to_ice(c) = qflx_h2osfc_to_ice_val;
 
   // ELM's wice0, the reference for qflx_snofrz_lyr, is captured INSIDE
   // Phasechange_beta -- i.e. after the standing-water freeze has already

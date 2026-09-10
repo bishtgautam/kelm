@@ -73,6 +73,28 @@ struct BalanceCheckData {
   DECLARE_DEVICE_VIEW(1DReal, dwb)
   DECLARE_DEVICE_VIEW(1DReal, wbal_inv)   // per-kernel water budget scratch
 
+  // ── Snow mass balance (errh2osno) ───────────────────────────────────
+  DECLARE_DEVICE_VIEW(1DI4,   snl)
+  DECLARE_DEVICE_VIEW(1DI4,   do_capsnow)
+  DECLARE_DEVICE_VIEW(1DReal, h2osno_old)
+  DECLARE_DEVICE_VIEW(1DReal, frac_sno_eff)
+  DECLARE_DEVICE_VIEW(1DReal, qflx_prec_grnd)      // column, p2c of the patch flux
+  DECLARE_DEVICE_VIEW(1DReal, qflx_snow_grnd)      // column
+  DECLARE_DEVICE_VIEW(1DReal, qflx_rain_grnd)      // column
+  DECLARE_DEVICE_VIEW(1DReal, qflx_snow_h2osfc)
+  DECLARE_DEVICE_VIEW(1DReal, qflx_h2osfc_to_ice)
+  DECLARE_DEVICE_VIEW(1DReal, qflx_dew_snow)
+  DECLARE_DEVICE_VIEW(1DReal, qflx_dew_grnd)
+  DECLARE_DEVICE_VIEW(1DReal, qflx_sub_snow)
+  DECLARE_DEVICE_VIEW(1DReal, qflx_evap_grnd)      // column
+  DECLARE_DEVICE_VIEW(1DReal, qflx_snow_melt)
+  DECLARE_DEVICE_VIEW(1DReal, qflx_snwcp_liq)
+  DECLARE_DEVICE_VIEW(1DReal, qflx_sl_top_soil)
+
+  DECLARE_DEVICE_VIEW(1DReal, errh2osno)
+  DECLARE_DEVICE_VIEW(1DReal, snow_sources)
+  DECLARE_DEVICE_VIEW(1DReal, snow_sinks)
+
   // Energy balance, patch level
   DECLARE_DEVICE_VIEW(1DReal, forc_lwrad)    // [column]
   DECLARE_DEVICE_VIEW(2DReal, forc_solad)    // (patch, 2)

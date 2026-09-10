@@ -79,6 +79,15 @@ inline void BeginColWaterBalanceColumn(const BalanceCheckData &d) {
       "BeginColWaterBalance", d.numFilterC, KOKKOS_LAMBDA(const int fc) {
         const int c = d.filter_nolakec(fc);
         d.begwb(c) = ColumnWaterInventory(d, c);
+
+        // The snow balance's reference mass. ELM takes it in elm_drv_init
+        // (elm_driver.F90:1794), which runs at :725 -- after this routine at
+        // :595 -- but nothing between the two touches h2osno; CanopyHydrology
+        // is the first kernel that does. Taking it here keeps the pair
+        // (begwb, h2osno_old) at one instant and under one dispatch, so a
+        // kernel list that runs the balance check without its prerequisite
+        // fails the same way for both.
+        d.h2osno_old(c) = d.h2osno(c);
       });
   Kokkos::fence();
 }
@@ -90,14 +99,7 @@ inline void BeginColWaterBalanceColumn(const BalanceCheckData &d) {
 // ELM calls this after the hydrology is finished (elm_driver.F90:1333), so
 // ELMxx runs it last in the step. Natural, non-urban columns only.
 //
-// Two pieces of ELM's routine are deliberately NOT ported yet, rather than
-// ported against inputs that do not exist:
-//
-//   errh2osno, the snow-mass balance. It is gated on snl < 0, so it is
-//   identically inactive on 1x1_brazil, and four of its inputs are absent
-//   from ELMxx entirely: h2osno_old, qflx_h2osfc_to_ice, qflx_sl_top_soil
-//   (lake-only today) and a column-level qflx_prec_grnd. Wire those before
-//   taking this to 1x1_glc.
+// One piece of ELM's routine is deliberately NOT ported:
 //
 //   The abort-on-exceedance logic. ELM calls endrun when |errh2o| passes a
 //   tolerance; that is driver policy, not physics. ELMxx records the errors
@@ -136,6 +138,76 @@ inline void ColWaterBalanceCheckColumn(const BalanceCheckData &d) {
                 dt;
 
         d.dwb(c) = (d.endwb(c) - d.begwb(c)) / dt;
+      });
+
+  // ── Snow mass: h2osno - h2osno_old against the step's snow fluxes ──
+  //
+  // ELM BalanceCheckMod.F90:456-540. Gated on snl < 0 exactly as ELM gates
+  // it, and for the same reason ELM states in its own comment: sources minus
+  // sinks equals the change in h2osno only when the pack is resolved into
+  // layers. A column that lost its last layer this step moved its liquid to
+  // the soil inside CombineSnowLayers with no flux to name, so ELM declines
+  // to grade that step and reports zero rather than a spurious leak.
+  //
+  // ELMxx's natural columns are istsoil only (elmxxKokkosStateMod.F90 packs
+  // no other landunit), so only ELM's is_soil branch can fire. The lake
+  // branch belongs to a landunit this filter excludes; the istice_mec default
+  // and every use_firn_percolation_and_compaction variant belong to
+  // configurations ELMxx does not build. Porting them here would mean
+  // carrying four more untestable branches through a routine whose whole
+  // value is that its answer is checkable against zero.
+  //
+  // Also dropped, with reason: glc_dyn_runoff_routing's qflx_glcice_frz
+  // (two-way glacier coupling is off, and it is a glacier-column term
+  // regardless).
+  //
+  // qflx_snow_h2osfc IS carried and is identically zero -- in ELM too. ELM
+  // declares it "snow falling on surface water" but assigns it only 0
+  // (CanopyHydrologyMod.F90:511 and :635); ELMxx has no producer for the same
+  // reason. It is kept in the expression rather than dropped so that if
+  // either model ever starts diverting snowfall onto the pond, the term is
+  // already in the place ELM puts it.
+  Kokkos::parallel_for(
+      "ColSnowBalanceCheck", d.numFilterC, KOKKOS_LAMBDA(const int fc) {
+        const int c = d.filter_nolakec(fc);
+        if (!d.col_active(c) || d.snl(c) >= 0) {
+          d.snow_sources(c) = 0.0;
+          d.snow_sinks(c) = 0.0;
+          d.errh2osno(c) = 0.0;
+          return;
+        }
+
+        const double fse = d.frac_sno_eff(c);
+        double sources, sinks;
+
+        if (d.do_capsnow(c) != 0) {
+          // Capping: precipitation is routed straight to runoff by
+          // CanopyHydrology, so the pack gains only dew and pond ice, and
+          // the capped mass leaves as qflx_snwcp_*.
+          sources = fse * (d.qflx_dew_snow(c) + d.qflx_dew_grnd(c)) +
+                    d.qflx_h2osfc_to_ice(c) + d.qflx_prec_grnd(c);
+
+          sinks = fse * (d.qflx_sub_snow(c) + d.qflx_evap_grnd(c)) +
+                  d.qflx_snwcp_ice(c) + d.qflx_snwcp_liq(c) +
+                  d.qflx_snow_melt(c) + d.qflx_sl_top_soil(c);
+        } else {
+          // Snowfall reaches the pack minus whatever landed on standing
+          // water; rain, dew and evaporation act only on the snow-covered
+          // fraction; melt leaves for the soil, and so does the top layer
+          // when CombineSnowLayers eliminates it.
+          sources = (d.qflx_snow_grnd(c) - d.qflx_snow_h2osfc(c)) +
+                    fse * (d.qflx_rain_grnd(c) + d.qflx_dew_snow(c) +
+                           d.qflx_dew_grnd(c)) +
+                    d.qflx_h2osfc_to_ice(c);
+
+          sinks = fse * (d.qflx_sub_snow(c) + d.qflx_evap_grnd(c)) +
+                  d.qflx_snow_melt(c) + d.qflx_sl_top_soil(c);
+        }
+
+        d.snow_sources(c) = sources;
+        d.snow_sinks(c) = sinks;
+        d.errh2osno(c) =
+            (d.h2osno(c) - d.h2osno_old(c)) - (sources - sinks) * dt;
       });
 
   // ── Energy, per patch ──
