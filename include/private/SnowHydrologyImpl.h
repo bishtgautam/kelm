@@ -258,6 +258,28 @@ void SnowResetDepths(const int c, const NaturalColumnData &col) {
 KOKKOS_INLINE_FUNCTION
 void AerosolFluxesColumn(const int c, const NaturalColumnData &col,
                          const double dtime) {
+  // ELM's AerosolMasses zeroes mss_* in every INACTIVE snow layer, every
+  // step (AerosolMod.F90:154-171), which is what guarantees a slot is clean
+  // when it later becomes live. ELMxx has no AerosolMasses port, so without
+  // this a slot keeps whatever aerosol it held when the pack last shrank past
+  // it, and CanopyHydrology's new-layer branch -- which sets dz, t_soisno,
+  // ice, liq, frac_iceold and snw_rds but NOT the aerosol -- then brings that
+  // stale mass back to life. A dead slot going live with old contents is the
+  // defect class this project keeps finding; this closes it at the source
+  // rather than at each of the paths that create a layer.
+  //
+  // In H7 the live slots are 0 .. -snl-1, so everything from -snl up is dead.
+  for (int j = Kokkos::max(-col.snl(c), 0); j < NLEVSNO; ++j) {
+    col.mss_bcphi(c, j) = 0.0;
+    col.mss_bcpho(c, j) = 0.0;
+    col.mss_ocphi(c, j) = 0.0;
+    col.mss_ocpho(c, j) = 0.0;
+    col.mss_dst1(c, j) = 0.0;
+    col.mss_dst2(c, j) = 0.0;
+    col.mss_dst3(c, j) = 0.0;
+    col.mss_dst4(c, j) = 0.0;
+  }
+
   // ELM's filter_snowc: snow columns only. A column with no layers has
   // nowhere to put the deposition, and ELM drops it on the floor the same way.
   if (col.snl(c) >= 0) {
