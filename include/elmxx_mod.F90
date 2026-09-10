@@ -153,6 +153,78 @@ module elmxx_mod
       integer(c_int)     :: status
     end subroutine ELMxxSetTSoisnoSoi_C
 
+    subroutine ELMxxSetMssBcphi_C(elm, values, sz, status) &
+        bind(C, name="ELMxxSetMssBcphi")
+      import :: c_ptr, c_int
+      type(c_ptr), value :: elm
+      type(c_ptr), value :: values
+      integer(c_int)     :: sz(2)
+      integer(c_int)     :: status
+    end subroutine ELMxxSetMssBcphi_C
+
+    subroutine ELMxxSetMssBcpho_C(elm, values, sz, status) &
+        bind(C, name="ELMxxSetMssBcpho")
+      import :: c_ptr, c_int
+      type(c_ptr), value :: elm
+      type(c_ptr), value :: values
+      integer(c_int)     :: sz(2)
+      integer(c_int)     :: status
+    end subroutine ELMxxSetMssBcpho_C
+
+    subroutine ELMxxSetMssOcphi_C(elm, values, sz, status) &
+        bind(C, name="ELMxxSetMssOcphi")
+      import :: c_ptr, c_int
+      type(c_ptr), value :: elm
+      type(c_ptr), value :: values
+      integer(c_int)     :: sz(2)
+      integer(c_int)     :: status
+    end subroutine ELMxxSetMssOcphi_C
+
+    subroutine ELMxxSetMssOcpho_C(elm, values, sz, status) &
+        bind(C, name="ELMxxSetMssOcpho")
+      import :: c_ptr, c_int
+      type(c_ptr), value :: elm
+      type(c_ptr), value :: values
+      integer(c_int)     :: sz(2)
+      integer(c_int)     :: status
+    end subroutine ELMxxSetMssOcpho_C
+
+    subroutine ELMxxSetMssDst1_C(elm, values, sz, status) &
+        bind(C, name="ELMxxSetMssDst1")
+      import :: c_ptr, c_int
+      type(c_ptr), value :: elm
+      type(c_ptr), value :: values
+      integer(c_int)     :: sz(2)
+      integer(c_int)     :: status
+    end subroutine ELMxxSetMssDst1_C
+
+    subroutine ELMxxSetMssDst2_C(elm, values, sz, status) &
+        bind(C, name="ELMxxSetMssDst2")
+      import :: c_ptr, c_int
+      type(c_ptr), value :: elm
+      type(c_ptr), value :: values
+      integer(c_int)     :: sz(2)
+      integer(c_int)     :: status
+    end subroutine ELMxxSetMssDst2_C
+
+    subroutine ELMxxSetMssDst3_C(elm, values, sz, status) &
+        bind(C, name="ELMxxSetMssDst3")
+      import :: c_ptr, c_int
+      type(c_ptr), value :: elm
+      type(c_ptr), value :: values
+      integer(c_int)     :: sz(2)
+      integer(c_int)     :: status
+    end subroutine ELMxxSetMssDst3_C
+
+    subroutine ELMxxSetMssDst4_C(elm, values, sz, status) &
+        bind(C, name="ELMxxSetMssDst4")
+      import :: c_ptr, c_int
+      type(c_ptr), value :: elm
+      type(c_ptr), value :: values
+      integer(c_int)     :: sz(2)
+      integer(c_int)     :: status
+    end subroutine ELMxxSetMssDst4_C
+
     subroutine ELMxxSetSnwRds_C(elm, values, sz, status) &
         bind(C, name="ELMxxSetSnwRds")
       import :: c_ptr, c_int
@@ -8605,6 +8677,70 @@ contains
     integer(c_int), intent(out) :: status
     call ELMxxSetTSoisnoSoi_C(elm%ptr, c_loc(values), sz, status)
   end subroutine ELMxxSetTSoisnoSoi
+
+  subroutine ELMxxSetMssBcphi(elm, values, sz, status)
+    type(ELMxxType), intent(in) :: elm
+    real(c_double), target, intent(in) :: values(*)
+    integer(c_int), intent(in) :: sz(2)
+    integer(c_int), intent(out) :: status
+    call ELMxxSetMssBcphi_C(elm%ptr, c_loc(values), sz, status)
+  end subroutine ELMxxSetMssBcphi
+
+  subroutine ELMxxSetMssBcpho(elm, values, sz, status)
+    type(ELMxxType), intent(in) :: elm
+    real(c_double), target, intent(in) :: values(*)
+    integer(c_int), intent(in) :: sz(2)
+    integer(c_int), intent(out) :: status
+    call ELMxxSetMssBcpho_C(elm%ptr, c_loc(values), sz, status)
+  end subroutine ELMxxSetMssBcpho
+
+  subroutine ELMxxSetMssOcphi(elm, values, sz, status)
+    type(ELMxxType), intent(in) :: elm
+    real(c_double), target, intent(in) :: values(*)
+    integer(c_int), intent(in) :: sz(2)
+    integer(c_int), intent(out) :: status
+    call ELMxxSetMssOcphi_C(elm%ptr, c_loc(values), sz, status)
+  end subroutine ELMxxSetMssOcphi
+
+  subroutine ELMxxSetMssOcpho(elm, values, sz, status)
+    type(ELMxxType), intent(in) :: elm
+    real(c_double), target, intent(in) :: values(*)
+    integer(c_int), intent(in) :: sz(2)
+    integer(c_int), intent(out) :: status
+    call ELMxxSetMssOcpho_C(elm%ptr, c_loc(values), sz, status)
+  end subroutine ELMxxSetMssOcpho
+
+  subroutine ELMxxSetMssDst1(elm, values, sz, status)
+    type(ELMxxType), intent(in) :: elm
+    real(c_double), target, intent(in) :: values(*)
+    integer(c_int), intent(in) :: sz(2)
+    integer(c_int), intent(out) :: status
+    call ELMxxSetMssDst1_C(elm%ptr, c_loc(values), sz, status)
+  end subroutine ELMxxSetMssDst1
+
+  subroutine ELMxxSetMssDst2(elm, values, sz, status)
+    type(ELMxxType), intent(in) :: elm
+    real(c_double), target, intent(in) :: values(*)
+    integer(c_int), intent(in) :: sz(2)
+    integer(c_int), intent(out) :: status
+    call ELMxxSetMssDst2_C(elm%ptr, c_loc(values), sz, status)
+  end subroutine ELMxxSetMssDst2
+
+  subroutine ELMxxSetMssDst3(elm, values, sz, status)
+    type(ELMxxType), intent(in) :: elm
+    real(c_double), target, intent(in) :: values(*)
+    integer(c_int), intent(in) :: sz(2)
+    integer(c_int), intent(out) :: status
+    call ELMxxSetMssDst3_C(elm%ptr, c_loc(values), sz, status)
+  end subroutine ELMxxSetMssDst3
+
+  subroutine ELMxxSetMssDst4(elm, values, sz, status)
+    type(ELMxxType), intent(in) :: elm
+    real(c_double), target, intent(in) :: values(*)
+    integer(c_int), intent(in) :: sz(2)
+    integer(c_int), intent(out) :: status
+    call ELMxxSetMssDst4_C(elm%ptr, c_loc(values), sz, status)
+  end subroutine ELMxxSetMssDst4
 
   subroutine ELMxxSetSnwRds(elm, values, sz, status)
     type(ELMxxType), intent(in) :: elm
