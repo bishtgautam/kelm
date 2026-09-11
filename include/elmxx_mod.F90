@@ -2594,6 +2594,15 @@ module elmxx_mod
       integer(c_int)        :: status
     end subroutine ELMxxSetDleaf_C
 
+    subroutine ELMxxSetWoody_C(elm, values, length, status) &
+        bind(C, name="ELMxxSetWoody")
+      import :: c_ptr, c_int
+      type(c_ptr), value    :: elm
+      type(c_ptr), value    :: values
+      integer(c_int), value :: length
+      integer(c_int)        :: status
+    end subroutine ELMxxSetWoody_C
+
 
     subroutine ELMxxSetParsunZ_C(elm, values, length, status) &
         bind(C, name="ELMxxSetParsunZ")
@@ -10850,6 +10859,14 @@ contains
     integer(c_int), intent(out) :: status
     call ELMxxSetDleaf_C(elm%ptr, c_loc(values), length, status)
   end subroutine ELMxxSetDleaf
+
+  subroutine ELMxxSetWoody(elm, values, length, status)
+    type(ELMxxType), intent(in) :: elm
+    real(c_double), target, intent(in) :: values(*)
+    integer(c_int), intent(in) :: length
+    integer(c_int), intent(out) :: status
+    call ELMxxSetWoody_C(elm%ptr, c_loc(values), length, status)
+  end subroutine ELMxxSetWoody
 
 
   subroutine ELMxxSetParsunZ(elm, values, length, status)

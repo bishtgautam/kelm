@@ -24,6 +24,13 @@ struct PhenologyData {
   DECLARE_DEVICE_VIEW(2DReal, monthly_hbot);
   DECLARE_DEVICE_VIEW(1DI4,   phen_active);
 
+  // Snow burial (SatellitePhenologyMod.F90:374-390). frac_sno is the BULK
+  // fraction, not frac_sno_eff -- ELM's associate binds col_ws%frac_sno.
+  DECLARE_DEVICE_VIEW(1DI4,   patch_column);
+  DECLARE_DEVICE_VIEW(1DReal, woody);
+  DECLARE_DEVICE_VIEW(1DReal, snow_depth);
+  DECLARE_DEVICE_VIEW(1DReal, frac_sno);
+
   DECLARE_DEVICE_VIEW(1DReal, elai);
   DECLARE_DEVICE_VIEW(1DReal, esai);
   DECLARE_DEVICE_VIEW(1DReal, htop);

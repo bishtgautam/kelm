@@ -2677,6 +2677,12 @@ void ELMxxSetDleaf(ELMxxType elm, const double *values, int length,
   ELMXX::SetView1D(elm->naturalPatch.dleaf, values, length, status);
 }
 
+void ELMxxSetWoody(ELMxxType elm, const double *values, int length,
+                   ELMxxErrorCode *status) {
+  if (!ELMXX::ValidateInputsWithData(elm, values, status)) return;
+  ELMXX::SetView1D(elm->naturalPatch.woody, values, length, status);
+}
+
 void ELMxxSetUsePhotosynthesis(ELMxxType elm, int enable,
                                ELMxxErrorCode *status) {
   if (!ELMXX::ValidateInputs(elm, status)) return;
@@ -3937,6 +3943,10 @@ void ELMxxComputePhenologyNatural(ELMxxType elm, int first_month, int second_mon
     d.monthly_htop = elm->naturalPatch.monthly_htop;
     d.monthly_hbot = elm->naturalPatch.monthly_hbot;
     d.phen_active  = elm->naturalPatch.phen_active;
+    d.patch_column = elm->naturalPatch.patch_column;
+    d.woody        = elm->naturalPatch.woody;
+    d.snow_depth   = elm->naturalCol.snow_depth;
+    d.frac_sno     = elm->naturalCol.frac_sno;
     d.elai = elm->naturalPatch.elai;
     d.esai = elm->naturalPatch.esai;
     d.htop = elm->naturalPatch.htop;

@@ -1755,6 +1755,11 @@ ELMXX_EXTERN void ELMxxSetBtran(ELMxxType elm, const double *values,
 ELMXX_EXTERN void ELMxxSetDleaf(ELMxxType elm, const double *values,
                                 int length, ELMxxErrorCode *status);
 
+/// Set the woody lifeform flag (P,): 0 non-woody, 1 tree, 2 shrub.
+/// SatellitePhenology's snow-burial branch tests `>= 1`.
+ELMXX_EXTERN void ELMxxSetWoody(ELMxxType elm, const double *values,
+                                int length, ELMxxErrorCode *status);
+
 /// Enable the ported Photosynthesis model inside the CanopyFluxes iteration.
 ///
 /// OFF by default. While off, CanopyFluxes reads the caller-supplied

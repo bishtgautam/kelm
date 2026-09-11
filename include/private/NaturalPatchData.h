@@ -174,6 +174,9 @@ struct NaturalPatchData {
   DECLARE_DEVICE_VIEW(1DReal, t_veg)             // veg_es%t_veg — leaf temperature [K] (in/out)
   DECLARE_DEVICE_VIEW(1DReal, btran)             // veg_es%btran — transpiration wetness factor [-] (in/out)
   DECLARE_DEVICE_VIEW(1DReal, dleaf)             // pftcon%dleaf — leaf characteristic dimension [m]
+  // pftcon%woody, broadcast onto the patch like dleaf. 0 = non-woody,
+  // 1 = tree, 2 = shrub; SatellitePhenology branches on `>= 1`.
+  DECLARE_DEVICE_VIEW(1DReal, woody)             // pftcon%woody — lifeform flag
 
   // Per-iteration stomatal resistance (from photosynthesis diagnostics)
   // Shape: (P, CANOPY_FLUX_ITMAX) where CANOPY_FLUX_ITMAX = 41
@@ -421,6 +424,7 @@ struct NaturalPatchData {
     ALLOCATE_DEVICE_VIEW(t_veg,            Array1DReal, numPatches)
     ALLOCATE_DEVICE_VIEW(btran,            Array1DReal, numPatches)
     ALLOCATE_DEVICE_VIEW(dleaf,            Array1DReal, numPatches)
+    ALLOCATE_DEVICE_VIEW(woody,            Array1DReal, numPatches)
     ALLOCATE_DEVICE_VIEW(ps_c3psn,         Array1DReal, numPatches)
     ALLOCATE_DEVICE_VIEW(ps_leafcn,        Array1DReal, numPatches)
     ALLOCATE_DEVICE_VIEW(ps_flnr,          Array1DReal, numPatches)
