@@ -759,15 +759,18 @@ void PhaseChangeBetaEx(
       }
     }
 
-    // NOT published to d.imelt. Doing so enables SnowCompaction's melt branch
-    // and regresses 1x1_glc: t_grnd 0.97 -> 1.29 K, t_soisno 0.25 -> 1.52 K.
+    // imelt is published below, after the hm safety corrections -- ELM's final
+    // value is the post-correction one (SoilTemperatureMod.F90:1637-1643 are
+    // its last writes). Layers that reach the early return keep the 0 set by
+    // the zeroing loop above, which is what ELM has for them too.
     //
-    // Measured against ELM at ts 1220-1223: ELM's imelt on the ACTIVE snow
-    // layers is 0 there, and so is ELMxx's -- they agree. What differs is the
-    // pack itself: ELM holds snl = -3 while ELMxx holds 0/-1, so swe_old is
-    // legitimately zero for layers ELMxx does not have. The melt branch is
-    // therefore being enabled on top of a snowpack whose LAYER STRUCTURE
-    // already disagrees (G11), and that is what has to be fixed first.
+    // This publish was withheld until 2026-09-10 because enabling
+    // SnowCompaction's melt branch regressed 1x1_glc (t_grnd 0.97 -> 1.29 K).
+    // The reason recorded then was that the branch was being switched on over
+    // a snowpack whose LAYER STRUCTURE already disagreed with ELM -- snl = -3
+    // against 0/-1 at ts 1220-1223, so swe_old was legitimately zero for
+    // layers ELMxx did not have. G26/G27/G28 fixed that: snl now disagrees at
+    // 33 of 1488 steps in the annual run, against 371 before.
 
     if (imelt_j == 0) return;
 
@@ -802,6 +805,15 @@ void PhaseChangeBetaEx(
     // Safety: melt but hm<0 → zero; freeze but hm>0 → zero
     if (imelt_j == 1 && hm < 0.0) { hm = 0.0; imelt_j = 0; }
     if (imelt_j == 2 && hm > 0.0) { hm = 0.0; imelt_j = 0; }
+
+    // Publish to the shared NLEVTOT view (d.imelt IS naturalCol.imelt), which
+    // SnowCompaction reads for its melt-compaction term ddz3. The layouts
+    // differ by the standing-water node: _p1 keeps it at NLEVSNO, NLEVTOT has
+    // no counterpart, so the snow half maps straight across and soil shifts
+    // down one. Writing j_abs unconverted would put soil layer 1 where ELM
+    // has layer 2, and run one past the end of the array at the bottom.
+    d.imelt(c, is_snow ? j_abs : j_abs - 1) = imelt_j;
+
     if (imelt_j == 0) { t[j_abs] = t_old; return; }
 
     double xm = hm * dt / HFUS;
