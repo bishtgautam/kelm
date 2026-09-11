@@ -45,6 +45,14 @@ inline void ComputeGroundHeatFlux(const GroundHeatFluxData &d) {
         const int j_soil1 = NLEVSNO;
         const int lyr_top = NLEVSNO + d.snl(c);
 
+        // The SAME physical layer, indexed for the PATCH array. naturalPatch
+        // .sabg_lyr is H7 (slot 0 soil-adjacent, slot |snl|-1 the top, slot
+        // NLEVSNO the soil surface); lyr_top above is the ELM-ordered index and
+        // is correct only for the NLEVTOT views in this kernel, such as
+        // t_soisno. ELM's sabg_lyr(p, snl+1) is H7 slot -snl-1. With no snow
+        // ELM's lyr_top is 1, the soil surface, which is H7 slot NLEVSNO.
+        const int p_lyr_top = (d.snl(c) < 0) ? (-d.snl(c) - 1) : NLEVSNO;
+
         const double emg = d.emg(c);
         const double dle = 4.0 * emg * sb * d.t_grnd(c) * d.t_grnd(c) * d.t_grnd(c);
         const double ts = d.t_soisno(c, j_soil1);
@@ -75,7 +83,7 @@ inline void ComputeGroundHeatFlux(const GroundHeatFluxData &d) {
                                  - (d.eflx_sh_soil(p) + d.qflx_ev_soil(p) * htvp);
           const double gnet_h2osfc = d.sabg_soil(p) + d.dlrad(p) + lw_in - le_h2osfc
                                    - (d.eflx_sh_h2osfc(p) + d.qflx_ev_h2osfc(p) * htvp);
-          const double gnet_snow = d.sabg_lyr(p, lyr_top) + d.dlrad(p) + lw_in - le_snow
+          const double gnet_snow = d.sabg_lyr(p, p_lyr_top) + d.dlrad(p) + lw_in - le_snow
                                  - (d.eflx_sh_snow(p) + d.qflx_ev_snow(p) * htvp);
 
           d.hs_soil(c)     += gnet_soil   * w;
