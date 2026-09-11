@@ -567,8 +567,28 @@ void SnowLayerDivideColumn(const int c, const NaturalColumnData &col) {
     propor = keep / dzsno[a];
     swice[a] *= propor; swliq[a] *= propor; dzsno[a] = keep;
     for (int q = 0; q < NAER; ++q) { aer[q][a] *= propor; aer[q][b] += zaer[q]; }
-    const double mb = swliq[b] + swice[b], mz = zwliq + zwice;
-    rds[b] = (rds[b] * mb + rds[a] * mz) / (mb + mz);
+    // Grain radius of the RECEIVING layer. ELM has two versions of this line
+    // (SnowHydrologyMod.F90:1374, :1490, :1608, :1724):
+    //
+    //   #ifdef MODAL_AER   rds(c,b) = mass-weighted blend of rds(b) and rds(a)
+    //   #else              rds(c,b) = rds(c,a)          <- a straight assignment
+    //
+    // ELMxx has no MODAL_AER symbol -- it cannot select, so it must hardcode
+    // whichever branch the twin actually compiles. MODAL_AER is set only for
+    // compsets matching `_ELM%[^_]*BC` (config_component.xml:21); the twin is
+    // `1850_DATM%QIA_ELM%SP_...` with ELM_CONFIG_OPTS `-phys elm`, so it is the
+    // ASSIGNMENT. This had hardcoded the blend -- the same mistake the aerosol
+    // deposition note 330 lines above warns against, and got right.
+    //
+    // The blend is not a small difference: the transferred sliver is ~1.5% of
+    // the receiving layer's mass, so it barely moves rds(b) while ELM replaces
+    // it outright. Interior grain radii ran 40-190 um coarse from the first
+    // cascade onward (ts 800 of the March probe: ELMxx [69, 226, 259, 236] vs
+    // ELM [71, 74, 74, 74]) -> low albedo -> the March melt excess.
+    //
+    // If a modal build ever appears, this is the second place that needs the
+    // other branch -- see the deposition note for the first.
+    rds[b] = rds[a];
     SnowCombo(dzsno[b], swliq[b], swice[b], tsno[b], drr, zwliq, zwice, tsno[a]);
   };
 
