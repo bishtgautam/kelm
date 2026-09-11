@@ -4197,7 +4197,15 @@ void ELMxxSnowAgeGrainNatural(ELMxxType elm, ELMxxErrorCode *status) {
         sa.h2osoi_liq(c, e)      = col.h2osoi_liq_sno(c, j);
         sa.h2osoi_ice(c, e)      = col.h2osoi_ice_sno(c, j);
         sa.snw_rds(c, e)         = col.snw_rds(c, j);
-        sa.qflx_snofrz_lyr(c, e) = col.qflx_snofrz_lyr(c, j);
+        // NOT reflected, unlike every other line above. Their sources are the
+        // H7 _sno views; qflx_snofrz_lyr is already ELM-ordered, because
+        // SoilTemperature writes it from the _p1 snow half
+        // (SoilTemperatureImpl.h) and SnowAge_grain reads it ELM-ordered
+        // (ELMxxSetters.cpp says so at the setter). Flipping it here sent the
+        // refreeze of each layer to the mirrored slot -- zero for every pack
+        // shallower than NLEVSNO, a true reversal at a full pack -- so
+        // frc_refrz was 0 and SNW_RDS_REFRZ never entered the grain blend.
+        sa.qflx_snofrz_lyr(c, j) = col.qflx_snofrz_lyr(c, j);
       }
       // The slot past the pack is the first SOIL layer -- the bottom snow
       // layer interpolates its gradient against it.
