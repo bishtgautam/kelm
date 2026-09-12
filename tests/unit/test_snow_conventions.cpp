@@ -309,6 +309,122 @@ TEST(SnowConventions, SnowAgeRefreezeCoarsensTheLayerItHappenedIn) {
   }
 }
 
+// ── 5. G30 regression: the SNICAR profile arrives H7-oriented ────────────
+//
+// flx_absdv/dn/iv/in are ELM-ORDERED -- SNICAR indexes snl_top = NLEVSNO+snl,
+// snl_btm = NLEVSNO-1, and HarvestSnicar scatters them unreflected.
+// SurfaceRadiationImpl fills lyr[] from them and then indexes lyr[] as H7
+// everywhere after, including patch.sabg_lyr, which G26's consumers read as
+// H7. Filling lyr[] straight from flx_abs* mixes the two.
+//
+// The catch, and why G30 hid for so long: the error-redistribution branch
+// WRITES H7, so wherever it fires it overwrites the mis-ordered profile with a
+// consistent one. This test therefore constructs inputs where it does NOT
+// fire -- sabg_snl_sum is made to equal sabg_snow exactly -- so the SNICAR
+// profile survives to the output and its orientation is observable. A full
+// pack (snl = -5) is used because that is the case where every slot is active
+// and the sum is order-independent, i.e. exactly where G30 escaped.
+
+namespace {
+
+/// Put the whole snow-layer absorption in the PHYSICAL top layer, addressed
+/// ELM-ordered as SNICAR would, and return sabg_lyr as the kernel wrote it
+/// (H7 -- ELMxxGetSabgLyr copies naturalPatch.sabg_lyr without reflecting).
+std::vector<double> SabgLyrForTopHeavySnicarProfile(int snl) {
+  ELMxxType elm = nullptr;
+  ELMxxErrorCode ierr;
+  ELMxxCreate(1, 1, 0, &elm, &ierr);
+  EXPECT_EQ(ierr, ELMXX_SUCCESS);
+
+  int patch_col[1] = {0};
+  ELMxxSetPatchColumn(elm, patch_col, 1, &ierr);
+  int snl_v[1] = {snl};
+  ELMxxSetSnl(elm, snl_v, 1, &ierr);
+
+  int sz2[2] = {1, 2};
+  double solad[2] = {200.0, 300.0}, solai[2] = {50.0, 100.0};
+  ELMxxSetForcSolad(elm, solad, sz2, &ierr);
+  ELMxxSetForcSolai(elm, solai, sz2, &ierr);
+
+  // Snow albedo 0.8 VIS / 0.4 NIR, so the absorbed fractions are 0.2 and 0.6.
+  double albsn[2] = {0.80, 0.40};
+  ELMxxSetAlbsndHst(elm, albsn, sz2, &ierr);
+  ELMxxSetAlbsniHst(elm, albsn, sz2, &ierr);
+  double albgr[2] = {0.80, 0.40};   // full snow cover: composite == snow
+  ELMxxSetAlbgrd(elm, albgr, sz2, &ierr);
+  ELMxxSetAlbgri(elm, albgr, sz2, &ierr);
+  double albso[2] = {0.10, 0.20};
+  ELMxxSetAlbsod(elm, albso, sz2, &ierr);
+  ELMxxSetAlbsoi(elm, albso, sz2, &ierr);
+
+  double fsno[1] = {1.0};
+  ELMxxSetFracSno(elm, fsno, 1, &ierr);
+  double sdep[1] = {1.0};
+  ELMxxSetSnowDepth(elm, sdep, 1, &ierr);
+
+  // Bare ground, so sabv is 0 and sabg takes the whole incident flux.
+  double zero2[2] = {0.0, 0.0};
+  double alb_veg[2] = {0.80, 0.40};
+  ELMxxSetAlbd(elm, alb_veg, sz2, &ierr);
+  ELMxxSetAlbi(elm, alb_veg, sz2, &ierr);
+  ELMxxSetFabd(elm, zero2, sz2, &ierr);
+  ELMxxSetFabi(elm, zero2, sz2, &ierr);
+  double one2[2] = {1.0, 1.0};
+  ELMxxSetFtdd(elm, one2, sz2, &ierr);
+  ELMxxSetFtid(elm, zero2, sz2, &ierr);
+  ELMxxSetFtii(elm, one2, sz2, &ierr);
+  double elai0[1] = {0.0};
+  ELMxxSetElai(elm, elai0, 1, &ierr);
+  double fsun0[1] = {0.0};
+  ELMxxSetFsun(elm, fsun0, 1, &ierr);
+
+  // ELM-ordered absorption factors, ALL of it in the physical top layer
+  // (index NLEVSNO+snl). Each band sums to (1 - albedo) over the active slots
+  // plus the soil, which makes sabg_snl_sum == sabg_snow, so the
+  // redistribution branch does not fire and the profile survives.
+  const int nlyr = NLEVSNO + 1;
+  std::vector<double> fdv(nlyr, 0.0), fdn(nlyr, 0.0), fiv(nlyr, 0.0), fin(nlyr, 0.0);
+  const int top = ElmTopIndex(snl);
+  fdv[top] = 0.20; fdn[top] = 0.60; fiv[top] = 0.20; fin[top] = 0.60;
+  int szl[2] = {1, nlyr};
+  ELMxxSetFlxAbsdv(elm, fdv.data(), szl, &ierr);
+  ELMxxSetFlxAbsdn(elm, fdn.data(), szl, &ierr);
+  ELMxxSetFlxAbsiv(elm, fiv.data(), szl, &ierr);
+  ELMxxSetFlxAbsin(elm, fin.data(), szl, &ierr);
+
+  ELMxxComputeSurfaceRadiation(elm, &ierr);
+  EXPECT_EQ(ierr, ELMXX_SUCCESS);
+
+  std::vector<double> out(nlyr, 0.0);
+  ELMxxGetSabgLyr(elm, out.data(), szl, &ierr);
+  EXPECT_EQ(ierr, ELMXX_SUCCESS);
+  ELMxxDestroy(&elm, &ierr);
+  return out;
+}
+
+} // namespace
+
+/// Absorption placed in the physical top layer, ELM-ordered on the way in,
+/// must come out at the H7 TOP slot -- not mirrored to the soil-adjacent end.
+TEST(SnowConventions, SurfaceRadiationReflectsTheSnicarProfileIntoH7) {
+  constexpr int kSnl = -NLEVSNO;          // full pack: no redistribution
+  const auto lyr = SabgLyrForTopHeavySnicarProfile(kSnl);
+  const int h7_top = H7TopSlot(kSnl);
+  const double total = 0.20 * 200.0 + 0.60 * 300.0 + 0.20 * 50.0 + 0.60 * 100.0;
+
+  EXPECT_NEAR(lyr[h7_top], total, 1e-9)
+      << "snl = " << kSnl << ": absorption placed in the physical top layer "
+         "(ELM index " << ElmTopIndex(kSnl) << ") did not arrive at H7 slot "
+      << h7_top << ". G30 filled lyr[] from the ELM-ordered flx_abs* and then "
+         "indexed it as H7, which mirrors the profile end for end.";
+
+  for (int j = 0; j < NLEVSNO; ++j) {
+    if (j == h7_top) continue;
+    EXPECT_NEAR(lyr[j], 0.0, 1e-9)
+        << "H7 slot " << j << " picked up absorption that belongs at the top";
+  }
+}
+
 int main(int argc, char **argv) {
   ::testing::InitGoogleTest(&argc, argv);
   Kokkos::initialize(argc, argv);
