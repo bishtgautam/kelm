@@ -235,11 +235,18 @@ TEST_F(SurfaceRadiationTest, Snowy_OneLayer) {
   double albsni_hst_vals[2] = {0.80, 0.40};
 
   // SNICAR absorption: put all absorption in layer 0 (top snow) and soil
-  // flx_absdv: (1, 6) — put 0.3 in layer 0, 0 in layers 1-4, 0.7 in layer 5
-  double flx_absdv_vals[NLYR] = {0.3, 0.0, 0.0, 0.0, 0.0, 0.7};
-  double flx_absdn_vals[NLYR] = {0.3, 0.0, 0.0, 0.0, 0.0, 0.7};
-  double flx_absiv_vals[NLYR] = {0.3, 0.0, 0.0, 0.0, 0.0, 0.7};
-  double flx_absin_vals[NLYR] = {0.3, 0.0, 0.0, 0.0, 0.0, 0.7};
+  // flx_absdv: (1, 6). These arrays are ELM-ORDERED -- SNICAR writes
+  // snl_top = NLEVSNO+snl .. snl_btm = NLEVSNO-1, then the soil surface at
+  // NLEVSNO (SnicarImpl.h, HarvestSnicar). This case has snl = -1, so the one
+  // active snow layer is index 4, NOT index 0: index 0 is the top of a FULL
+  // five-layer pack and does not exist here. The values were on index 0 until
+  // 2026-09-11, which only worked because SurfaceRadiation read these arrays
+  // as if they were H7 -- the bug that inverted the profile on a full pack.
+  // 0.3 on the active snow layer, 0.7 on the soil surface, as before.
+  double flx_absdv_vals[NLYR] = {0.0, 0.0, 0.0, 0.0, 0.3, 0.7};
+  double flx_absdn_vals[NLYR] = {0.0, 0.0, 0.0, 0.0, 0.3, 0.7};
+  double flx_absiv_vals[NLYR] = {0.0, 0.0, 0.0, 0.0, 0.3, 0.7};
+  double flx_absin_vals[NLYR] = {0.0, 0.0, 0.0, 0.0, 0.3, 0.7};
 
   // --- Patch-level inputs ---
   int patch_column_val = 0;
@@ -337,10 +344,11 @@ TEST_F(SurfaceRadiationTest, Snowy_OneLayer) {
   EXPECT_NEAR(fsa, 405.0, tol);
 
   // SNICAR layer distribution:
-  // Each flx_abs* has 0.3 at layer 0 and 0.7 at layer 5
+  // Each flx_abs* has 0.3 on the active snow layer (ELM index 4) and 0.7 at
+  // the soil surface (index 5); H7 slot 0 reads ELM index 4.
   // snicar_all[j] = flx_absdv[j]*trd[0] + flx_absdn[j]*trd[1]
   //               + flx_absiv[j]*tri[0] + flx_absin[j]*tri[1]
-  // At j=0: 0.3*200 + 0.3*300 + 0.3*50 + 0.3*100 = 0.3*650 = 195
+  // Active snow slot: 0.3*200 + 0.3*300 + 0.3*50 + 0.3*100 = 0.3*650 = 195
   // At j=5: 0.7*200 + 0.7*300 + 0.7*50 + 0.7*100 = 0.7*650 = 455
   // sabg_snl_sum = 195 + 455 = 650
   //

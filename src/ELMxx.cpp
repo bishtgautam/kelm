@@ -4161,11 +4161,26 @@ void HarvestSnicar(ELMxxType elm) {
   auto &dif = elm->snicarDif;
   const int nc = elm->numNaturalColumns;
   Kokkos::parallel_for("HarvestSnicar", nc, KOKKOS_LAMBDA(const int c) {
+    // Weight by (1 - snow albedo), as ELM does at SurfaceAlbedoMod.F90:772-777
+    // for subgridflag /= 0 -- the branch this configuration compiles.
+    //
+    // SNICAR's factors ALREADY sum to (1 - albedo), so this makes them sum to
+    // (1 - albedo)^2. That looks wrong, and ELM's own comment above it says
+    // "NEEDED FOR ENERGY CONSERVATION", but it is what the twin does, and the
+    // consequence is load-bearing: sabg_snl_sum then falls far short of
+    // sabg_snow, so SurfaceRadiation's error-redistribution branch fires on
+    // EVERY sunlit snow step. Measured on the 0001-12-01 probe: ELM
+    // redistributes 1175/1175, and its raw flx_abs sums to 0.00017 against a
+    // 1-albsnd of 0.01286 (VIS) and 0.05925 against 0.24342 (NIR).
+    //
+    // Omitting it left ELMxx's flx_abs summing to (1 - albedo), err ~ 0, and
+    // the redistribution never firing -- which is a different vertical
+    // profile from ELM's on every step with snow.
     for (int j = 0; j <= ELMXX::NLEVSNO; ++j) {
-      col.flx_absdv(c, j) = dir.flx_abs(c, j, 0);
-      col.flx_absdn(c, j) = dir.flx_abs(c, j, 1);
-      col.flx_absiv(c, j) = dif.flx_abs(c, j, 0);
-      col.flx_absin(c, j) = dif.flx_abs(c, j, 1);
+      col.flx_absdv(c, j) = dir.flx_abs(c, j, 0) * (1.0 - dir.albout(c, 0));
+      col.flx_absdn(c, j) = dir.flx_abs(c, j, 1) * (1.0 - dir.albout(c, 1));
+      col.flx_absiv(c, j) = dif.flx_abs(c, j, 0) * (1.0 - dif.albout(c, 0));
+      col.flx_absin(c, j) = dif.flx_abs(c, j, 1) * (1.0 - dif.albout(c, 1));
     }
   });
   Kokkos::fence();

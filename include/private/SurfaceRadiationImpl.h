@@ -15,6 +15,7 @@
 #define ELMXX_SURFACE_RADIATION_IMPL_H
 
 #include "private/Constants.h"
+#include "private/SnowIndexing.h"
 #include "private/DataTypes.h"
 #include "private/NaturalColumnData.h"
 #include "private/NaturalPatchData.h"
@@ -115,12 +116,31 @@ void SurfaceRadiationPatch(
   Real lyr[NLYR];
 
   if (has_snow) {
-    // SNICAR distribution across layers
+    // SNICAR distribution across layers.
+    //
+    // REFLECT. flx_abs* are ELM-ordered -- SNICAR indexes snl_top =
+    // NLEVSNO+snl, snl_btm = NLEVSNO-1 (SnicarImpl.h), and HarvestSnicar
+    // scatters them without reflecting, as its comment says. Everything
+    // downstream of `lyr` here is H7: top_dyn = n_active-1, the sabg_snl_sum
+    // and sub_surf_abs_SW loops take slots 0..n_active-1, and the consumers of
+    // patch.sabg_lyr read H7 (GroundHeatFluxImpl).
+    //
+    // Filling lyr[] straight from flx_abs* mixed the two. It was invisible
+    // wherever the redistribution branch below fires -- that branch WRITES H7,
+    // so it overwrote the mis-ordered profile with a consistent one. And it
+    // fired almost always, because a partially-filled pack makes the
+    // sabg_snl_sum loop read inactive ELM-ordered slots, giving a large `err`.
+    // The exception is a FULL pack: at snl == -5 every slot is active, the sum
+    // is order-independent, err is ~0, no redistribution -- and the raw
+    // ELM-ordered profile reached the consumers inverted. On 1x1_glc in
+    // December that put 30 W/m2 in the soil-adjacent layer and 0.15 at the top,
+    // against ELM's 26.3/8.8 in the top two.
     for (int j = 0; j < NLYR; ++j) {
-      lyr[j] = col.flx_absdv(c, j) * trd[0]    // direct VIS
-             + col.flx_absdn(c, j) * trd[1]    // direct NIR
-             + col.flx_absiv(c, j) * tri[0]    // diffuse VIS
-             + col.flx_absin(c, j) * tri[1];   // diffuse NIR
+      const int e = (j < NLEVSNO) ? ElmSnowSlot(j) : NLEVSNO;
+      lyr[j] = col.flx_absdv(c, e) * trd[0]    // direct VIS
+             + col.flx_absdn(c, e) * trd[1]    // direct NIR
+             + col.flx_absiv(c, e) * tri[0]    // diffuse VIS
+             + col.flx_absin(c, e) * tri[1];   // diffuse NIR
     }
 
     // Compute sabg_snl_sum = sum over active snow layers + soil surface
