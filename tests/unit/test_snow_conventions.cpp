@@ -425,6 +425,101 @@ TEST(SnowConventions, SurfaceRadiationReflectsTheSnicarProfileIntoH7) {
   }
 }
 
+// ── 6. G28 regression: the divide cascade ASSIGNS snw_rds ────────────────
+//
+// DivideSnowLayers pushes the top layer's excess above 0.02 m into layer 2
+// once the pack thickens, then sets the receiving layer's grain radius. ELM
+// has two versions of that line, selected at compile time
+// (SnowHydrologyMod.F90:1374 and three more): a mass-weighted blend under
+// #ifdef MODAL_AER, a straight rds(c,b) = rds(c,a) otherwise. ELMxx has no
+// MODAL_AER symbol, so it must hardcode whichever branch the twin compiles --
+// and the twin is 1850_DATM%QIA_ELM%SP_..., `-phys elm`, which is the
+// ASSIGNMENT. This had the blend.
+//
+// The difference is not subtle once the cascade fires, but it only fires when
+// the top layer exceeds 0.02 m, which test_snowlayers_val's eight steps never
+// reach. Hence this.
+
+namespace {
+
+/// Grain radii (ELM-ordered) after one SnowLayers call on a pack whose top
+/// layer is thick enough to cascade. The two layers start at deliberately
+/// different radii so the receiving layer reports which rule was applied.
+std::vector<double> SnwRdsAfterCascade(double rds_top, double rds_second) {
+  ELMxxType elm = nullptr;
+  ELMxxErrorCode ierr;
+  ELMxxCreate(1, 1, 0, &elm, &ierr);
+  EXPECT_EQ(ierr, ELMXX_SUCCESS);
+
+  int patch_col[1] = {0};
+  ELMxxSetPatchColumn(elm, patch_col, 1, &ierr);
+  constexpr int kSnl = -2;
+  int snl_v[1] = {kSnl};
+  ELMxxSetSnl(elm, snl_v, 1, &ierr);
+
+  const int nsno = NLEVSNO;
+  const int top = ElmTopIndex(kSnl), second = top + 1;
+  int sz2[2] = {1, nsno};
+
+  // Top layer 0.03 m: above the 0.02 m the cascade keeps, so 0.01 m of it
+  // moves down into `second`.
+  std::vector<double> dz(nsno, 0.0), ice(nsno, 0.0), liq(nsno, 0.0),
+                      tsno(nsno, TFRZ - 5.0), rds(nsno, 0.0);
+  dz[top] = 0.03;    ice[top] = 9.0;
+  dz[second] = 0.05; ice[second] = 15.0;
+  rds[top] = rds_top; rds[second] = rds_second;
+
+  ELMxxSetDzSno(elm, dz.data(), sz2, &ierr);
+  ELMxxSetH2osoiIceSno(elm, ice.data(), sz2, &ierr);
+  ELMxxSetH2osoiLiqSno(elm, liq.data(), sz2, &ierr);
+  ELMxxSetTSoisnoSno(elm, tsno.data(), sz2, &ierr);
+  ELMxxSetSnwRds(elm, rds.data(), sz2, &ierr);
+
+  double h2osno[1] = {24.0};
+  ELMxxSetH2osno(elm, h2osno, 1, &ierr);
+  double one1[1] = {1.0};
+  ELMxxSetFracSno(elm, one1, 1, &ierr);
+  ELMxxSetFracSnoEff(elm, one1, 1, &ierr);
+  double isnow[1] = {24.0};
+  ELMxxSetIntSnow(elm, isnow, 1, &ierr);
+  double nmelt[1] = {1.0};
+  ELMxxSetNMelt(elm, nmelt, 1, &ierr);
+  std::vector<double> tsoi(NLEVGRND, TFRZ - 5.0), dzsoi(NLEVGRND, 0.1);
+  int szg[2] = {1, NLEVGRND};
+  ELMxxSetTSoisnoSoi(elm, tsoi.data(), szg, &ierr);
+  ELMxxSetDzSoi(elm, dzsoi.data(), szg, &ierr);
+
+  ELMxxComputeSnowLayers(elm, 1800.0, &ierr);
+  EXPECT_EQ(ierr, ELMXX_SUCCESS);
+
+  std::vector<double> out(nsno, 0.0);
+  ELMxxGetSnwRds(elm, out.data(), sz2, &ierr);
+  EXPECT_EQ(ierr, ELMXX_SUCCESS);
+  ELMxxDestroy(&elm, &ierr);
+  return out;
+}
+
+} // namespace
+
+/// The receiving layer takes the DONOR's radius outright. A mass-weighted
+/// blend would barely move it -- the transferred sliver is a third of the top
+/// layer against a heavier receiver -- which is exactly why G28 survived: the
+/// blend looks almost like no change at all.
+TEST(SnowConventions, SnowDivideCascadeAssignsGrainRadius) {
+  constexpr double kTop = 200.0, kSecond = 400.0;
+  const auto rds = SnwRdsAfterCascade(kTop, kSecond);
+  const int top = ElmTopIndex(-2), second = top + 1;
+
+  EXPECT_NEAR(rds[second], kTop, 1e-9)
+      << "the cascade did not ASSIGN the donor's grain radius to the "
+         "receiving layer: got " << rds[second] << " um, expected " << kTop
+      << ". A mass-weighted blend of " << kSecond << " and " << kTop
+      << " lands near 350 um -- that is the MODAL_AER branch, which this "
+         "configuration does not compile (G28).";
+  // The donor keeps its own radius; only mass leaves it.
+  EXPECT_NEAR(rds[top], kTop, 1e-9) << "the donor layer's radius changed";
+}
+
 int main(int argc, char **argv) {
   ::testing::InitGoogleTest(&argc, argv);
   Kokkos::initialize(argc, argv);
