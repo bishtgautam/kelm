@@ -1323,6 +1323,52 @@ protected:
     // forc_pbot/q/th, thm, forc_hgt_u_patch flow from cantemp.
   }
 
+  /// Grade the CHAINED CanopyFluxes inputs before they flow into the solve.
+  ///
+  /// The same reasoning this file already applies to SoilTemperature: without
+  /// it, the chain only notices a divergence once CanopyFluxes amplifies it,
+  /// and the blame lands on the wrong kernel. CanopyFluxes takes only
+  /// forc_lwrad, t_veg, btran and dleaf fresh; sabv, emv, laisun, laisha,
+  /// fwet, fdry, h2ocan, thm and forc_hgt_u_patch all arrive from earlier
+  /// ELMxx kernels.
+  ///
+  /// All nine are currently EXACT at every graded timestep, including ts 200
+  /// where CanopyFluxes' own outputs fail (t_veg 0.28 K, eflx_sh_veg 21%).
+  /// That is the useful part: it rules these out as the cause and points at
+  /// the chained inputs that have no getter yet -- forc_u/v/rho, ugust,
+  /// forc_pbot/q/th, and the CanopyTemperature outputs qg, dqgdT, displa,
+  /// z0mv/z0hv/z0qv, emg, htvp, soilbeta. soilbeta is the first suspect: it
+  /// feeds CanopyFluxes and already fails its own assertion at ts 200.
+  void validate_canflx_chained_inputs(ELMxxType elm, int ts) {
+    auto inputs = reader().get_inputs("canflx", ts);
+    ELMxxErrorCode ierr;
+    auto grade = [&](const char *var, auto getter) {
+      auto full = get_1d(inputs, var);
+      if (full.empty()) return;            // not recorded in this binary
+      auto expected = extract_natural_patches(full);
+      std::vector<double> actual(numNatPatch_);
+      getter(elm, actual.data(), numNatPatch_, &ierr);
+      ASSERT_EQ(ierr, ELMXX_SUCCESS);
+      for (int i = 0; i < numNatPatch_; ++i) {
+        if (std::fabs(expected[i]) >= 1.0e+35) continue;
+        const double denom = std::max(std::fabs(expected[i]), 1.0e-30);
+        const double relerr = std::fabs(actual[i] - expected[i]) / denom;
+        EXPECT_LT(relerr, 1.0e-13)
+            << "chained canflx input " << var << "[" << i << "] drifted: "
+            << "actual=" << actual[i] << " expected=" << expected[i];
+      }
+    };
+    grade("sabv",   ELMxxGetSabv);
+    grade("emv",    ELMxxGetEmv);
+    grade("laisun", ELMxxGetLaisun);
+    grade("laisha", ELMxxGetLaisha);
+    grade("fwet",   ELMxxGetFwet);
+    grade("fdry",   ELMxxGetFdry);
+    grade("h2ocan", ELMxxGetH2ocan);
+    grade("thm",    ELMxxGetThm);
+    grade("forc_hgt_u_patch", ELMxxGetForcHgtUPatch);
+  }
+
   void validate_canflx_outputs(ELMxxType elm, int ts) {
     auto outputs = reader().get_outputs("canflx", ts);
     auto inputs  = reader().get_inputs("canflx", ts);
@@ -2468,6 +2514,7 @@ protected:
 
     // ── Step 7: CanopyFluxes ──
     load_canflx_fresh_inputs(elm, ts);
+    validate_canflx_chained_inputs(elm, ts);
     ELMxxComputeCanopyFluxes(elm, DTIME, &ierr);
     ASSERT_EQ(ierr, ELMXX_SUCCESS) << "CanopyFluxes failed at ts=" << ts;
     validate_canflx_outputs(elm, ts);
