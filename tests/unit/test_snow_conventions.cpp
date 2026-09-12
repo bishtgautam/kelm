@@ -22,6 +22,11 @@
 
 #include <Kokkos_Core.hpp>
 #include <string>
+#include <vector>
+
+#include "ELMxx.h"
+#include "private/SnowAgeData.h"
+#include "private/SnicarData.h"
 #include <gtest/gtest.h>
 
 using namespace ELMXX;
@@ -176,6 +181,130 @@ TEST(SnowConventions, GroundHeatFluxIgnoresEverySlotButTheTop) {
           << "snl = " << snl << ": absorbed solar in H7 slot " << slot
           << " leaked into hs_top_snow, which must see only the top layer ("
           << top << ")";
+    }
+  }
+}
+
+// ── 4. G27 regression: refreeze reaches the layer it happened in ─────────
+//
+// G27 was in the loop that fills SnowAgeData (ELMxx.cpp): five H7 `_sno`
+// views are reflected through ElmSnowSlot, correctly, and
+// col.qflx_snofrz_lyr -- which is ALREADY ELM-ordered -- got swept along and
+// reflected a second time. Net sa[e] = col[4-e]: zero for any pack shallower
+// than NLEVSNO, a true reversal at a full pack.
+//
+// Constructing SnowAgeData directly would bypass that loop, which is exactly
+// how test_snowage_val missed it. This drives the public entry point instead.
+
+namespace {
+
+/// Aged grain radius per ELM-ordered snow slot, after one SnowAge_grain call
+/// with refreezing confined to ONE layer. Everything else is uniform across
+/// layers, so any per-layer difference in the answer comes from where the
+/// refreeze landed.
+std::vector<double> SnwRdsAfterRefreezeIn(int snl, int elm_slot_of_refreeze) {
+  ELMxxType elm = nullptr;
+  ELMxxErrorCode ierr;
+  ELMxxCreate(1, 1, 0, &elm, &ierr);
+  EXPECT_EQ(ierr, ELMXX_SUCCESS);
+
+  int patch_col[1] = {0};
+  ELMxxSetPatchColumn(elm, patch_col, 1, &ierr);
+
+  // SnowAge_grain reads elm->dtime, which only InitSharedMetadata sets. With
+  // it left at 0 the refreeze term is identically zero and this test cannot
+  // discriminate anything -- which is how the first draft of it "passed"
+  // against broken code.
+  constexpr double kDtime = 1800.0;
+  ELMxxInitSharedMetadata(elm, 1, 1, 1, 1, 1, 0, kDtime, &ierr);
+  EXPECT_EQ(ierr, ELMXX_SUCCESS);
+
+  int snl_v[1] = {snl};
+  ELMxxSetSnl(elm, snl_v, 1, &ierr);
+
+  // Flat tables: aging is then identical in every layer, so the refreeze term
+  // is the only thing that can distinguish them.
+  constexpr int NT = IDX_T_MAX * IDX_TGRD_MAX * IDX_RHOS_MAX;
+  std::vector<double> tau(NT, 1.0e6), kappa(NT, 1.0), drdt0(NT, 1.0);
+  ELMxxSetSnowAgeTables(elm, tau.data(), kappa.data(), drdt0.data(), &ierr);
+  EXPECT_EQ(ierr, ELMXX_SUCCESS);
+
+  // SnowAgeGrainNatural is gated on snicarReady() = optics AND aging tables,
+  // so the optics have to be present even though grain aging never reads
+  // them. Dummies are fine; without them the call returns SUCCESS and does
+  // NOTHING, which is a silent no-op a test can easily mistake for a pass.
+  const int nopt = NUMRAD_SNW * IDX_MIE_SNW_MX;
+  std::vector<double> o(nopt, 0.5);
+  ELMxxSetSnicarOptics(elm, o.data(), o.data(), o.data(),
+                             o.data(), o.data(), o.data(), &ierr);
+  EXPECT_EQ(ierr, ELMXX_SUCCESS);
+
+  const int nsno = NLEVSNO, ntot = NLEVSNO + 1;
+  int sz2[2] = {1, nsno};
+  // ELM-ordered inputs; the setters flip the ones that are H7 internally.
+  std::vector<double> ice(nsno, 0.0), liq(nsno, 0.0), dz(nsno, 0.0),
+                      tsno(nsno, TFRZ - 5.0), rds(nsno, 100.0), frz(nsno, 0.0);
+  for (int j = ElmTopIndex(snl); j < nsno; ++j) {
+    ice[j] = 10.0; liq[j] = 0.0; dz[j] = 0.05;
+  }
+  frz[elm_slot_of_refreeze] = 5.0 / kDtime;  // 5 kg/m2 refrozen this step
+
+  ELMxxSetH2osoiIceSno(elm, ice.data(), sz2, &ierr);
+  ELMxxSetH2osoiLiqSno(elm, liq.data(), sz2, &ierr);
+  ELMxxSetDzSno(elm, dz.data(), sz2, &ierr);
+  ELMxxSetTSoisnoSno(elm, tsno.data(), sz2, &ierr);
+  ELMxxSetSnwRds(elm, rds.data(), sz2, &ierr);
+  ELMxxSetQflxSnofrzLyr(elm, frz.data(), sz2, &ierr);
+
+  double h2osno[1] = {10.0 * (nsno - ElmTopIndex(snl))};
+  ELMxxSetH2osno(elm, h2osno, 1, &ierr);
+  double fsno[1] = {1.0};
+  ELMxxSetFracSno(elm, fsno, 1, &ierr);
+  ELMxxSetFracSnoEff(elm, fsno, 1, &ierr);
+  double zero1[1] = {0.0};
+  ELMxxSetQflxSnwcpIce(elm, zero1, 1, &ierr);
+  int nocap[1] = {0};
+  ELMxxSetDoCapsnow(elm, nocap, 1, &ierr);
+  // The bottom snow layer interpolates its gradient against soil layer 1.
+  std::vector<double> tsoi(NLEVGRND, TFRZ - 5.0), dzsoi(NLEVGRND, 0.1);
+  int szg[2] = {1, NLEVGRND};
+  ELMxxSetTSoisnoSoi(elm, tsoi.data(), szg, &ierr);
+  ELMxxSetDzSoi(elm, dzsoi.data(), szg, &ierr);
+
+  ELMxxSnowAgeGrainNatural(elm, &ierr);
+  EXPECT_EQ(ierr, ELMXX_SUCCESS);
+
+  std::vector<double> out(nsno, 0.0);
+  ELMxxGetSnwRds(elm, out.data(), sz2, &ierr);
+  EXPECT_EQ(ierr, ELMXX_SUCCESS);
+  ELMxxDestroy(&elm, &ierr);
+  (void)ntot;
+  return out;   // ELM-ordered, via the getter's flip
+}
+
+} // namespace
+
+/// Refreezing in one layer must coarsen THAT layer -- SNW_RDS_REFRZ is 1000 um
+/// against a 100 um start, so the affected layer moves sharply and its
+/// neighbours do not. Run for every active layer of a shallow pack, which is
+/// where G27's mirroring sent the term into an inactive slot.
+TEST(SnowConventions, SnowAgeRefreezeCoarsensTheLayerItHappenedIn) {
+  constexpr int kSnl = -2;
+  for (int j = ElmTopIndex(kSnl); j < NLEVSNO; ++j) {
+    const auto rds = SnwRdsAfterRefreezeIn(kSnl, j);
+    for (int k = ElmTopIndex(kSnl); k < NLEVSNO; ++k) {
+      if (k == j) {
+        EXPECT_GT(rds[k], 150.0)
+            << "snl = " << kSnl << ", refreeze placed in ELM slot " << j
+            << ": that layer did not coarsen (got " << rds[k]
+            << " um). G27 mirrored the refreeze into slot "
+            << ElmSnowSlot(j) << ".";
+      } else {
+        EXPECT_LT(rds[k], 150.0)
+            << "snl = " << kSnl << ", refreeze placed in ELM slot " << j
+            << ": layer " << k << " coarsened too (" << rds[k]
+            << " um) -- the refreeze reached the wrong layer.";
+      }
     }
   }
 }
