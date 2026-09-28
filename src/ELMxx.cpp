@@ -1970,14 +1970,22 @@ namespace {
 /// never carries snow, so nothing is lost" -- true when it was written, false
 /// from the moment 1x1_glc was used, and it left the restart's snow state
 /// unverifiable exactly when that mattered most.
+///
+/// `values` is in the views' own layout -- GetView2D deep-copies into a host
+/// view of the device view's array_layout -- so index it through that layout.
+/// This used to walk it as contiguous per-column rows, which is right only for
+/// LayoutRight or a single column: under this build's LayoutLeft it scrambled
+/// columns together whenever there was more than one
+/// (SnowConventions.SnowGettersRoundTripWithSeveralColumns).
 void FlipRowsToElmOrder(double *values, const int size[2]) {
   const int nc = size[0], n = size[1];
+  Kokkos::View<double **, ELMXX::MemLayout, Kokkos::HostSpace,
+               Kokkos::MemoryTraits<Kokkos::Unmanaged>> v(values, nc, n);
   for (int c = 0; c < nc; ++c)
     for (int j = 0; j < n / 2; ++j) {
-      double *row = values + static_cast<std::size_t>(c) * n;
-      const double tmp = row[j];
-      row[j] = row[n - 1 - j];
-      row[n - 1 - j] = tmp;
+      const double tmp = v(c, j);
+      v(c, j) = v(c, n - 1 - j);
+      v(c, n - 1 - j) = tmp;
     }
 }
 } // namespace

@@ -701,6 +701,51 @@ TEST(SnowConventions, SoilTemperatureRebuildsTheSnowGeometryInPlace) {
   }
 }
 
+// ── 9. Snow getters with more than one column ────────────────────────────
+
+/// Every snow getter hands back ELM order, whatever the storage order. The
+/// host buffer is in the views' own layout -- LayoutLeft here, so column c,
+/// layer j is v[j*nc + c] -- and a reflection that walks it as contiguous
+/// per-column rows is only right when nc == 1. Every other test drives one
+/// column, which is how that stayed hidden; a 1x1 case never has two natural
+/// columns either. Set in ELM order, get back, must be the identity.
+TEST(SnowConventions, SnowGettersRoundTripWithSeveralColumns) {
+  constexpr int NC = 3;
+  ELMxxType elm = nullptr;
+  ELMxxErrorCode ierr;
+  ELMxxCreate(NC, NC, 0, &elm, &ierr);
+  ASSERT_EQ(ierr, ELMXX_SUCCESS);
+
+  // Distinct in both column and layer: 100*c + j.
+  std::vector<double> in(NC * NLEVSNO);
+  for (int c = 0; c < NC; ++c)
+    for (int j = 0; j < NLEVSNO; ++j) in[j * NC + c] = 100.0 * c + j;
+  int sz[2] = {NC, NLEVSNO};
+
+  using Set = void (*)(ELMxxType, const double *, const int[2], ELMxxErrorCode *);
+  using Get = void (*)(ELMxxType, double *, const int[2], ELMxxErrorCode *);
+  const struct { const char *name; Set set; Get get; } fields[] = {
+    {"t_soisno_sno",   ELMxxSetTSoisnoSno,   ELMxxGetTSoisnoSno},
+    {"h2osoi_liq_sno", ELMxxSetH2osoiLiqSno, ELMxxGetH2osoiLiqSno},
+    {"h2osoi_ice_sno", ELMxxSetH2osoiIceSno, ELMxxGetH2osoiIceSno},
+    {"dz_sno",         ELMxxSetDzSno,        ELMxxGetDzSno},
+    {"snw_rds",        ELMxxSetSnwRds,       ELMxxGetSnwRds},
+    {"mss_bcphi",      ELMxxSetMssBcphi,     ELMxxGetMssBcphi},
+  };
+  for (const auto &f : fields) {
+    f.set(elm, in.data(), sz, &ierr);
+    ASSERT_EQ(ierr, ELMXX_SUCCESS) << f.name;
+    std::vector<double> out(NC * NLEVSNO, -1.0);
+    f.get(elm, out.data(), sz, &ierr);
+    ASSERT_EQ(ierr, ELMXX_SUCCESS) << f.name;
+    for (int c = 0; c < NC; ++c)
+      for (int j = 0; j < NLEVSNO; ++j)
+        EXPECT_EQ(out[j * NC + c], 100.0 * c + j)
+            << f.name << ": column " << c << ", ELM slot " << j;
+  }
+  ELMxxDestroy(&elm, &ierr);
+}
+
 int main(int argc, char **argv) {
   ::testing::InitGoogleTest(&argc, argv);
   Kokkos::initialize(argc, argv);
