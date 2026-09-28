@@ -328,8 +328,8 @@ TEST(SnowConventions, SnowAgeRefreezeCoarsensTheLayerItHappenedIn) {
 namespace {
 
 /// Put the whole snow-layer absorption in the PHYSICAL top layer, addressed
-/// ELM-ordered as SNICAR would, and return sabg_lyr as the kernel wrote it
-/// (H7 -- ELMxxGetSabgLyr copies naturalPatch.sabg_lyr without reflecting).
+/// ELM-ordered as SNICAR would, and return sabg_lyr through ELMxxGetSabgLyr,
+/// which reflects the H7 storage back to ELM order like every snow getter.
 std::vector<double> SabgLyrForTopHeavySnicarProfile(int snl) {
   ELMxxType elm = nullptr;
   ELMxxErrorCode ierr;
@@ -405,23 +405,25 @@ std::vector<double> SabgLyrForTopHeavySnicarProfile(int snl) {
 } // namespace
 
 /// Absorption placed in the physical top layer, ELM-ordered on the way in,
-/// must come out at the H7 TOP slot -- not mirrored to the soil-adjacent end.
+/// must be stored at the H7 TOP slot -- not mirrored to the soil-adjacent end.
+/// Read back through the (reflecting) getter, that is ELM's top index again; a
+/// G30-style mirror lands at the soil-adjacent end in either order.
 TEST(SnowConventions, SurfaceRadiationReflectsTheSnicarProfileIntoH7) {
   constexpr int kSnl = -NLEVSNO;          // full pack: no redistribution
   const auto lyr = SabgLyrForTopHeavySnicarProfile(kSnl);
-  const int h7_top = H7TopSlot(kSnl);
+  const int top = ElmTopIndex(kSnl);
   const double total = 0.20 * 200.0 + 0.60 * 300.0 + 0.20 * 50.0 + 0.60 * 100.0;
 
-  EXPECT_NEAR(lyr[h7_top], total, 1e-9)
+  EXPECT_NEAR(lyr[top], total, 1e-9)
       << "snl = " << kSnl << ": absorption placed in the physical top layer "
-         "(ELM index " << ElmTopIndex(kSnl) << ") did not arrive at H7 slot "
-      << h7_top << ". G30 filled lyr[] from the ELM-ordered flx_abs* and then "
+         "(ELM index " << top << ") did not come back there (H7 slot "
+      << H7TopSlot(kSnl) << " in storage). G30 filled lyr[] from the ELM-ordered flx_abs* and then "
          "indexed it as H7, which mirrors the profile end for end.";
 
   for (int j = 0; j < NLEVSNO; ++j) {
-    if (j == h7_top) continue;
+    if (j == top) continue;
     EXPECT_NEAR(lyr[j], 0.0, 1e-9)
-        << "H7 slot " << j << " picked up absorption that belongs at the top";
+        << "ELM slot " << j << " picked up absorption that belongs at the top";
   }
 }
 

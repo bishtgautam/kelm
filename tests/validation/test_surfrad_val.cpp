@@ -125,6 +125,37 @@ TEST_F(SurfRadValidation, Timestep1) { validate_timestep(1); }
 TEST_F(SurfRadValidation, Timestep50) { validate_timestep(50); }
 TEST_F(SurfRadValidation, Timestep100) { validate_timestep(100); }
 TEST_F(SurfRadValidation, Timestep200) { validate_timestep(200); }
+// The pinned steps above never put absorbed solar in a SNOW slot of sabg_lyr
+// on 1x1_glc -- night, or snow not yet layered -- so a getter returning the
+// snow half in the wrong order passed every one of them (F3; measured by
+// removing the getter's reflection). Rather than pin a step that happens to
+// work, find the ones that grade the snow half: ELM put non-zero absorption
+// in a snow slot of some natural patch. Grade the first few.
+TEST_F(SurfRadValidation, StepsWithSnowLayerAbsorption) {
+  constexpr int kWant = 4;
+  std::vector<int> found;
+  for (int ts : reader().timesteps()) {
+    if (reader().count(ts, "surfrad_out:sabg_lyr") == 0) continue;
+    const auto &r = reader().get(ts, "surfrad_out:sabg_lyr");
+    const auto nat = extract_natural_patches_2d(r.data2d, r.n1, r.n2);
+    bool snowy = false;
+    for (int p = 0; p < numNatPatch_ && !snowy; ++p)
+      for (int j = 0; j < r.n2 - 1; ++j)            // last slot is the soil
+        if (std::fabs(nat[p * r.n2 + j]) > 1.0) { snowy = true; break; }
+    if (snowy) found.push_back(ts);
+    if (static_cast<int>(found.size()) == kWant) break;
+  }
+  if (found.empty())
+    GTEST_SKIP() << "no step in this binary absorbs solar in a snow layer -- "
+                    "the snow half of sabg_lyr is not graded here";
+  for (int ts : found) {
+    SCOPED_TRACE("ts " + std::to_string(ts));
+    validate_timestep(ts);
+  }
+  std::printf("  graded sabg_lyr's snow half at ts");
+  for (int ts : found) std::printf(" %d", ts);
+  std::printf("\n");
+}
 
 // ─── main ───────────────────────────────────────────────────────────────
 

@@ -150,6 +150,20 @@ void SurfaceRadiationPatch(
     }
     sabg_snl_sum += lyr[NLEVSNO]; // soil surface layer
 
+    // ── sub_surf_abs_SW: sub-surface fraction ─────────────────────
+    // Everything below the topmost snow layer, soil included, over the
+    // active total. From SNICAR's profile, BEFORE the redistribution below
+    // rewrites lyr[] -- ELM accumulates it inside the same loop that builds
+    // sabg_snl_sum (SurfaceRadiationMod.F90:606-623). It used to be computed
+    // after, from the redistributed 75/25 or 60/40 split; since that branch
+    // fires on every sunlit snow step (G30) the diagnostic was wrong on all of
+    // them, by 12-33% on 1x1_glc ts 208-211. Diagnostic only: nothing reads it.
+    Real ssw_raw = lyr[NLEVSNO]; // soil always included
+    for (int j = 0; j < n_active - 1; ++j) {
+      ssw_raw += lyr[j]; // sub-surface snow layers
+    }
+    col.sub_surf_abs_SW(c) = (sabg_snl_sum != 0.0) ? ssw_raw / sabg_snl_sum : 0.0;
+
     // ── Error redistribution ────────────────────────────────────────
     const Real err = sabg_snl_sum - l_sabg_snow;
     if (Kokkos::fabs(err) > 0.00001) {
@@ -172,15 +186,6 @@ void SurfaceRadiationPatch(
     // subgridflag==0.  For the pilot we skip this path.
     // (If subgridflag==0 or col_is_lake: override with sabg-based split.)
     // Left as a placeholder for Phase 2+.
-
-    // ── sub_surf_abs_SW: sub-surface fraction ─────────────────────
-    // Sum everything below the topmost snow layer + soil
-    Real ssw_raw = lyr[NLEVSNO]; // soil always included
-    for (int j = 0; j < n_active - 1; ++j) {
-      ssw_raw += lyr[j]; // sub-surface snow layers
-    }
-    const Real ssw_norm = (sabg_snl_sum != 0.0) ? ssw_raw / sabg_snl_sum : 0.0;
-    col.sub_surf_abs_SW(c) = ssw_norm;
 
   } else {
     // No snow: all absorption at soil surface

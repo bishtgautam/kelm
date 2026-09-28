@@ -427,6 +427,21 @@ void ELMxxGetSabgLyr(ELMxxType elm, double *values, const int size[2],
                      ELMxxErrorCode *status) {
   if (!ELMXX::ValidateInputsWithSize(elm, values, size, status)) return;
   ELMXX::GetView2D(elm->naturalPatch.sabg_lyr, values, size, status);
+  if (*status != ELMXX_SUCCESS) return;
+  // ELM order, like every other snow getter: storage is H7 (slot 0
+  // soil-adjacent), ELM's sabg_lyr(p, -nlevsno+1:1) is top-first. Reflect the
+  // NLEVSNO snow slots; the soil-surface slot NLEVSNO is last in both. This
+  // getter used to return raw H7, which put one convention-mislabelled field
+  // in an otherwise ELM-ordered trace (F3).
+  const int np = size[0];
+  Kokkos::View<double **, ELMXX::MemLayout, Kokkos::HostSpace,
+               Kokkos::MemoryTraits<Kokkos::Unmanaged>> v(values, np, size[1]);
+  for (int p = 0; p < np; ++p)
+    for (int s = 0; s < ELMXX::NLEVSNO / 2; ++s) {
+      const double tmp = v(p, s);
+      v(p, s) = v(p, ELMXX::NLEVSNO - 1 - s);
+      v(p, ELMXX::NLEVSNO - 1 - s) = tmp;
+    }
 }
 
 void ELMxxGetParveg(ELMxxType elm, double *values, int length,

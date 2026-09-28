@@ -358,22 +358,23 @@ TEST_F(SurfaceRadiationTest, Snowy_OneLayer) {
   const double expected_lyr0 = 290.0 * 0.6;  // 174
   const double expected_lyr5 = 290.0 * 0.4;  // 116
 
-  EXPECT_NEAR(sabg_lyr_vals[0], expected_lyr0, tol) << "layer 0 (top snow)";
-  for (int j = 1; j < NLEVSNO; ++j) {
-    EXPECT_NEAR(sabg_lyr_vals[j], 0.0, tol) << "layer " << j;
+  // ELMxxGetSabgLyr returns ELM order: with snl = -1 the one snow layer is
+  // ELM index NLEVSNO-1 (H7 slot 0 in storage).
+  EXPECT_NEAR(sabg_lyr_vals[NLEVSNO - 1], expected_lyr0, tol) << "top snow layer";
+  for (int j = 0; j < NLEVSNO - 1; ++j) {
+    EXPECT_NEAR(sabg_lyr_vals[j], 0.0, tol) << "inactive ELM slot " << j;
   }
   EXPECT_NEAR(sabg_lyr_vals[NLEVSNO], expected_lyr5, tol) << "layer 5 (soil)";
 
   // sabg_pen = sabg - lyr[top_pen=0] = 405 - 174 = 231
   EXPECT_NEAR(sabg_pen, 405.0 - expected_lyr0, tol);
 
-  // sub_surf_abs_SW: for snl=-1, n_active=1, top_dyn=0
-  // is_subsfc: j < n_active-1 = j < 0 → no subsurface snow layers
-  // is_soil_snowy: j == NLEVSNO && has_snow → layer 5 only
-  // ssw_raw = lyr[5] = 116 (post-redistribution)
-  // sabg_snl_sum = 650 (pre-redistribution, NOT recomputed after redist)
-  // ssw_norm = 116 / 650
-  EXPECT_NEAR(sub_surf_abs_SW, expected_lyr5 / 650.0, tol);
+  // sub_surf_abs_SW: for snl=-1 the only sub-surface layer is the soil.
+  // ELM takes both numerator and denominator from SNICAR's profile BEFORE the
+  // redistribution (SurfaceRadiationMod.F90:606-623): 455 / 650 = 0.7. This
+  // used to expect 116 / 650 -- the post-redistribution soil share over the
+  // pre-redistribution total, which was the defect, written down.
+  EXPECT_NEAR(sub_surf_abs_SW, 455.0 / 650.0, tol);
 
   // fsr = 0.50*200 + 0.50*50 + 0.30*300 + 0.30*100 = 100+25+90+30 = 245
   EXPECT_NEAR(fsr, 245.0, tol);
