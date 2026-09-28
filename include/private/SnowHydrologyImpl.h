@@ -288,14 +288,20 @@ void AerosolFluxesColumn(const int c, const NaturalColumnData &col,
     col.mss_dst4(c, j) = 0.0;
   }
 
-  // ELM's filter_snowc: snow columns only. A column with no layers has
-  // nowhere to put the deposition, and ELM drops it on the floor the same way.
-  if (col.snl(c) >= 0) {
-    col.flx_bc_dep(c) = 0.0;
-    col.flx_oc_dep(c) = 0.0;
-    col.flx_dst_dep(c) = 0.0;
-    return;
-  }
+  // Total deposition fluxes: ELM sets these for EVERY column, snow or not
+  // (AerosolMod.F90, the loop over bounds%begc:endc); only the addition to
+  // the snow-layer masses below is limited to snow columns. They are
+  // diagnostics (history BCDEP/OCDEP/DSTDEP). ELMxx used to zero them on
+  // snow-free columns, which read as zero deposition all summer on 1x1_glc
+  // and a 98% error in those fields.
+  col.flx_bc_dep(c) = col.forc_aer(c, 0) + col.forc_aer(c, 1) + col.forc_aer(c, 2);
+  col.flx_oc_dep(c) = col.forc_aer(c, 3) + col.forc_aer(c, 4) + col.forc_aer(c, 5);
+  col.flx_dst_dep(c) = 0.0;
+  for (int k = 6; k < 14; ++k) col.flx_dst_dep(c) += col.forc_aer(c, k);
+
+  // ELM's filter_snowc: the MASS goes into snow layers only. A column with no
+  // layers has nowhere to put it, and ELM drops it on the floor the same way.
+  if (col.snl(c) >= 0) return;
 
   // Bulk mapping, ELM AerosolMod.F90:326-352. Indices are ELM's minus one.
   const double bc_phidry = col.forc_aer(c, 0);
@@ -316,11 +322,6 @@ void AerosolFluxesColumn(const int c, const NaturalColumnData &col,
   const double flx_dst_dep_2 = col.forc_aer(c, 8) + col.forc_aer(c, 9);
   const double flx_dst_dep_3 = col.forc_aer(c, 10) + col.forc_aer(c, 11);
   const double flx_dst_dep_4 = col.forc_aer(c, 12) + col.forc_aer(c, 13);
-
-  col.flx_bc_dep(c) = bc_phidry + bc_phodry + bc_phiwet;
-  col.flx_oc_dep(c) = oc_phidry + oc_phodry + oc_phiwet;
-  col.flx_dst_dep(c) = flx_dst_dep_1 + flx_dst_dep_2 + flx_dst_dep_3
-                     + flx_dst_dep_4;
 
   // ELM writes mss_*(c, snl(c)+1), its TOP snow layer. In the H7 `_sno`
   // layout slot 0 is soil-adjacent, so the top live layer is -snl-1. Getting
