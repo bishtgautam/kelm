@@ -358,8 +358,10 @@ void CanopyHydrologyColumn(
     newnode = 1;
     snl = -1;
     constexpr int NEW_SNOW_SLOT = 0;   // soil-adjacent (H7)
+    // dz_sno only. The combined col.dz is ELM-ordered and rebuilt from the
+    // split views (RefreshCombinedFromSplit); writing it here with an H7 slot
+    // hit the wrong layer and was overwritten at the next gather anyway (C2).
     col.dz_sno(c, NEW_SNOW_SLOT)         = snow_depth;
-    col.dz(c, NEW_SNOW_SLOT)             = snow_depth;
     col.t_soisno_sno(c, NEW_SNOW_SLOT)   = Kokkos::fmin(TFRZ, forc_t_c);
     col.h2osoi_ice_sno(c, NEW_SNOW_SLOT) = h2osno;
     col.h2osoi_liq_sno(c, NEW_SNOW_SLOT) = 0.0;
