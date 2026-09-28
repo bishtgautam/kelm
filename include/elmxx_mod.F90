@@ -279,6 +279,78 @@ module elmxx_mod
       integer(c_int)     :: status
     end subroutine ELMxxGetSnwRds_C
 
+    subroutine ELMxxGetMssBcphi_C(elm, values, sz, status) &
+        bind(C, name="ELMxxGetMssBcphi")
+      import :: c_ptr, c_int
+      type(c_ptr), value :: elm
+      type(c_ptr), value :: values
+      integer(c_int)     :: sz(2)
+      integer(c_int)     :: status
+    end subroutine ELMxxGetMssBcphi_C
+
+    subroutine ELMxxGetMssBcpho_C(elm, values, sz, status) &
+        bind(C, name="ELMxxGetMssBcpho")
+      import :: c_ptr, c_int
+      type(c_ptr), value :: elm
+      type(c_ptr), value :: values
+      integer(c_int)     :: sz(2)
+      integer(c_int)     :: status
+    end subroutine ELMxxGetMssBcpho_C
+
+    subroutine ELMxxGetMssOcphi_C(elm, values, sz, status) &
+        bind(C, name="ELMxxGetMssOcphi")
+      import :: c_ptr, c_int
+      type(c_ptr), value :: elm
+      type(c_ptr), value :: values
+      integer(c_int)     :: sz(2)
+      integer(c_int)     :: status
+    end subroutine ELMxxGetMssOcphi_C
+
+    subroutine ELMxxGetMssOcpho_C(elm, values, sz, status) &
+        bind(C, name="ELMxxGetMssOcpho")
+      import :: c_ptr, c_int
+      type(c_ptr), value :: elm
+      type(c_ptr), value :: values
+      integer(c_int)     :: sz(2)
+      integer(c_int)     :: status
+    end subroutine ELMxxGetMssOcpho_C
+
+    subroutine ELMxxGetMssDst1_C(elm, values, sz, status) &
+        bind(C, name="ELMxxGetMssDst1")
+      import :: c_ptr, c_int
+      type(c_ptr), value :: elm
+      type(c_ptr), value :: values
+      integer(c_int)     :: sz(2)
+      integer(c_int)     :: status
+    end subroutine ELMxxGetMssDst1_C
+
+    subroutine ELMxxGetMssDst2_C(elm, values, sz, status) &
+        bind(C, name="ELMxxGetMssDst2")
+      import :: c_ptr, c_int
+      type(c_ptr), value :: elm
+      type(c_ptr), value :: values
+      integer(c_int)     :: sz(2)
+      integer(c_int)     :: status
+    end subroutine ELMxxGetMssDst2_C
+
+    subroutine ELMxxGetMssDst3_C(elm, values, sz, status) &
+        bind(C, name="ELMxxGetMssDst3")
+      import :: c_ptr, c_int
+      type(c_ptr), value :: elm
+      type(c_ptr), value :: values
+      integer(c_int)     :: sz(2)
+      integer(c_int)     :: status
+    end subroutine ELMxxGetMssDst3_C
+
+    subroutine ELMxxGetMssDst4_C(elm, values, sz, status) &
+        bind(C, name="ELMxxGetMssDst4")
+      import :: c_ptr, c_int
+      type(c_ptr), value :: elm
+      type(c_ptr), value :: values
+      integer(c_int)     :: sz(2)
+      integer(c_int)     :: status
+    end subroutine ELMxxGetMssDst4_C
+
     subroutine ELMxxSetTSoisnoSno_C(elm, values, sz, status) &
         bind(C, name="ELMxxSetTSoisnoSno")
       import :: c_ptr, c_int
@@ -8798,6 +8870,78 @@ contains
     integer(c_int), intent(out) :: status
     call ELMxxGetSnwRds_C(elm%ptr, c_loc(values), sz, status)
   end subroutine ELMxxGetSnwRds
+
+  ! ELM order, like the setter: the C getter reflects the H7 storage.
+  subroutine ELMxxGetMssBcphi(elm, values, sz, status)
+    type(ELMxxType), intent(in) :: elm
+    real(c_double), target, intent(out) :: values(*)
+    integer(c_int), intent(in) :: sz(2)
+    integer(c_int), intent(out) :: status
+    call ELMxxGetMssBcphi_C(elm%ptr, c_loc(values), sz, status)
+  end subroutine ELMxxGetMssBcphi
+
+  ! ELM order, like the setter: the C getter reflects the H7 storage.
+  subroutine ELMxxGetMssBcpho(elm, values, sz, status)
+    type(ELMxxType), intent(in) :: elm
+    real(c_double), target, intent(out) :: values(*)
+    integer(c_int), intent(in) :: sz(2)
+    integer(c_int), intent(out) :: status
+    call ELMxxGetMssBcpho_C(elm%ptr, c_loc(values), sz, status)
+  end subroutine ELMxxGetMssBcpho
+
+  ! ELM order, like the setter: the C getter reflects the H7 storage.
+  subroutine ELMxxGetMssOcphi(elm, values, sz, status)
+    type(ELMxxType), intent(in) :: elm
+    real(c_double), target, intent(out) :: values(*)
+    integer(c_int), intent(in) :: sz(2)
+    integer(c_int), intent(out) :: status
+    call ELMxxGetMssOcphi_C(elm%ptr, c_loc(values), sz, status)
+  end subroutine ELMxxGetMssOcphi
+
+  ! ELM order, like the setter: the C getter reflects the H7 storage.
+  subroutine ELMxxGetMssOcpho(elm, values, sz, status)
+    type(ELMxxType), intent(in) :: elm
+    real(c_double), target, intent(out) :: values(*)
+    integer(c_int), intent(in) :: sz(2)
+    integer(c_int), intent(out) :: status
+    call ELMxxGetMssOcpho_C(elm%ptr, c_loc(values), sz, status)
+  end subroutine ELMxxGetMssOcpho
+
+  ! ELM order, like the setter: the C getter reflects the H7 storage.
+  subroutine ELMxxGetMssDst1(elm, values, sz, status)
+    type(ELMxxType), intent(in) :: elm
+    real(c_double), target, intent(out) :: values(*)
+    integer(c_int), intent(in) :: sz(2)
+    integer(c_int), intent(out) :: status
+    call ELMxxGetMssDst1_C(elm%ptr, c_loc(values), sz, status)
+  end subroutine ELMxxGetMssDst1
+
+  ! ELM order, like the setter: the C getter reflects the H7 storage.
+  subroutine ELMxxGetMssDst2(elm, values, sz, status)
+    type(ELMxxType), intent(in) :: elm
+    real(c_double), target, intent(out) :: values(*)
+    integer(c_int), intent(in) :: sz(2)
+    integer(c_int), intent(out) :: status
+    call ELMxxGetMssDst2_C(elm%ptr, c_loc(values), sz, status)
+  end subroutine ELMxxGetMssDst2
+
+  ! ELM order, like the setter: the C getter reflects the H7 storage.
+  subroutine ELMxxGetMssDst3(elm, values, sz, status)
+    type(ELMxxType), intent(in) :: elm
+    real(c_double), target, intent(out) :: values(*)
+    integer(c_int), intent(in) :: sz(2)
+    integer(c_int), intent(out) :: status
+    call ELMxxGetMssDst3_C(elm%ptr, c_loc(values), sz, status)
+  end subroutine ELMxxGetMssDst3
+
+  ! ELM order, like the setter: the C getter reflects the H7 storage.
+  subroutine ELMxxGetMssDst4(elm, values, sz, status)
+    type(ELMxxType), intent(in) :: elm
+    real(c_double), target, intent(out) :: values(*)
+    integer(c_int), intent(in) :: sz(2)
+    integer(c_int), intent(out) :: status
+    call ELMxxGetMssDst4_C(elm%ptr, c_loc(values), sz, status)
+  end subroutine ELMxxGetMssDst4
 
   subroutine ELMxxSetTSoisnoSno(elm, values, sz, status)
     type(ELMxxType), intent(in) :: elm
