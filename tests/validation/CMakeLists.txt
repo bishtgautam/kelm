@@ -74,6 +74,7 @@ set(VAL_TESTS
     test_soiltemp_collapse_val
     test_soiltemp_urban_val
     test_soilflx_val
+    test_groundheat_val
     test_rootstress_val
     test_soilwater_val
     test_hydrodrain_val
