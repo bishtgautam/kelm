@@ -330,7 +330,9 @@ TEST_F(CanopyHydrologyTest, SnowyNewLayer) {
   const double tdiff_b = std::max(forc_t_col_val - TFRZ + 15.0, 0.0);
   const double bifall = 50.0 + 1.7 * std::pow(tdiff_b, 1.5);
 
-  const double exp_frac_sno = std::tanh(0.1 * newsnow);
+  // 0.1f, not 0.1: ELM's accum_factor is a single-precision literal widened
+  // to r8 (CanopyHydrologyImpl.h has the citation).
+  const double exp_frac_sno = std::tanh(static_cast<double>(0.1f) * newsnow);
   const double z_avg = newsnow / bifall;
   const double exp_snow_depth = z_avg / exp_frac_sno;
 

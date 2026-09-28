@@ -249,7 +249,12 @@ void CanopyHydrologyColumn(
   }
 
   const Real newsnow = qflx_snow_grnd_c * dtime;
-  constexpr Real accum_factor = 0.1;
+  // ELM: `real(r8) :: accum_factor` then `accum_factor=0.1`
+  // (CanopyHydrologyMod.F90:172, :548). `0.1` without `_r8` is a
+  // single-precision literal, so ELM runs with 0.1f widened to double,
+  // 0.10000000149011612 -- 1.5e-8 above 0.1. Matching the twin as compiled:
+  // with 0.1 here, frac_sno/int_snow/soilbeta drift 1e-9..1e-12 from ELM.
+  constexpr Real accum_factor = static_cast<Real>(0.1f);
 
   // ── Branch selection ──────────────────────────────────────────────
   Real frac_sno_eff;

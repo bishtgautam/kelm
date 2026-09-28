@@ -1321,6 +1321,24 @@ protected:
     // previous kernels (surfrad, cantemp, sunshade, canhydro).
     // forc_u/v/rho, ugust flow from bgflux_fresh load.
     // forc_pbot/q/th, thm, forc_hgt_u_patch flow from cantemp.
+
+    // ── Stomatal resistance ──
+    // CanopyFluxes reads rssun_iter/rssha_iter and, with Photosynthesis off,
+    // computes none of its own. Left unset they are zero: stomata held wide
+    // open, transpiration ~350x ELM's at ts 200. That -- not a chained input
+    // -- was the whole of this test's long-standing ts-200 failure (H16).
+    // Prefer the ported Photosynthesis, which grades the chain; fall back to
+    // ELM's recorded per-iteration trajectory on binaries that predate the
+    // photosun records.
+    if (have_photosyn_records(ts)) {
+      enable_photosynthesis(elm, ts);
+    } else {
+      RecordMap iter;
+      iter["rssun"] = &reader().get(ts, "canflx_iter:rssun");
+      iter["rssha"] = &reader().get(ts, "canflx_iter:rssha");
+      set_patch_2d(elm, iter, {{"rssun", ELMxxSetRssunIter},
+                               {"rssha", ELMxxSetRsshaIter}});
+    }
   }
 
   /// Grade the CHAINED CanopyFluxes inputs before they flow into the solve.
@@ -1332,13 +1350,12 @@ protected:
   /// fwet, fdry, h2ocan, thm and forc_hgt_u_patch all arrive from earlier
   /// ELMxx kernels.
   ///
-  /// All nine are currently EXACT at every graded timestep, including ts 200
-  /// where CanopyFluxes' own outputs fail (t_veg 0.28 K, eflx_sh_veg 21%).
-  /// That is the useful part: it rules these out as the cause and points at
-  /// the chained inputs that have no getter yet -- forc_u/v/rho, ugust,
-  /// forc_pbot/q/th, and the CanopyTemperature outputs qg, dqgdT, displa,
-  /// z0mv/z0hv/z0qv, emg, htvp, soilbeta. soilbeta is the first suspect: it
-  /// feeds CanopyFluxes and already fails its own assertion at ts 200.
+  /// All nine are EXACT at every graded timestep, worst 1.5e-16. They were
+  /// added while CanopyFluxes failed at ts 200 (t_veg 0.28 K, eflx_sh_veg
+  /// 21%) and ruled themselves out; the cause was not a chained input at all
+  /// but an input this chain never seeded -- the stomatal resistance (see
+  /// load_canflx_fresh_inputs). Kept as a lock: a future drift names the
+  /// input instead of the symptom.
   void validate_canflx_chained_inputs(ELMxxType elm, int ts) {
     auto inputs = reader().get_inputs("canflx", ts);
     ELMxxErrorCode ierr;

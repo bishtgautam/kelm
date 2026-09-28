@@ -560,6 +560,74 @@ protected:
     }
   }
 
+  /// Configure the ported Photosynthesis instead of feeding a resistance
+  /// trajectory, and switch it on.
+  ///
+  /// This is the difference between grading the CONSUMER and grading the whole
+  /// chain. Feeding canflx_iter:rssun/rssha hands CanopyFluxes ELM's answer;
+  /// this makes it compute its own, from ELM's inputs, inside the Newton loop
+  /// -- which is where the coupling lives and where a per-iteration error
+  /// would compound rather than cancel.
+  /// True if this binary carries the Photosynthesis input records.
+  ///
+  /// They were added to ELM's instrumentation after some binaries were
+  /// written -- 1x1_glc's predates them. Without this the photosynthesis-mode
+  /// tests throw out of DiagnosticReader::get and report as physics failures.
+  static bool have_photosyn_records(int ts) {
+    try { (void)reader().get(ts, "photosun_in:vcmaxcint"); return true; }
+    catch (const std::exception &) { return false; }
+  }
+
+  static void enable_photosynthesis(ELMxxType elm, int ts) {
+    ELMxxErrorCode ierr;
+    RecordMap sun, sha;
+    const char *in1[] = {"dayl_factor", "t10", "oair", "cair"};
+    for (const char *v : in1) sun[v] = &reader().get(ts, std::string("photosun_in:") + v);
+    sun["vcmaxcintsun"] = &reader().get(ts, "photosun_in:vcmaxcint");
+    sun["parsun_z"]     = &reader().get(ts, "photosun_in:par_z");
+    sun["tlai_z"]       = &reader().get(ts, "photosun_in:tlai_z");
+    sha["vcmaxcintsha"] = &reader().get(ts, "photosha_in:vcmaxcint");
+    sha["parsha_z"]     = &reader().get(ts, "photosha_in:par_z");
+
+    set_patch_1d(elm, sun, {{"dayl_factor", ELMxxSetDaylFactor},
+                            {"t10", ELMxxSetT10},
+                            {"oair", ELMxxSetOair},
+                            {"cair", ELMxxSetCair},
+                            {"vcmaxcintsun", ELMxxSetVcmaxcintSun},
+                            {"parsun_z", ELMxxSetParsunZ},
+                            {"tlai_z", ELMxxSetTlaiZ}});
+    set_patch_1d(elm, sha, {{"vcmaxcintsha", ELMxxSetVcmaxcintSha},
+                            {"parsha_z", ELMxxSetParshaZ}});
+
+    // The nine PFT-varying parameters, packed (patch, 9) in LayoutLeft.
+    const char *pnames[9] = {"c3psn","leafcn","flnr","fnitr","slatop",
+                             "qe","theta_cj","bbbopt","mbbopt"};
+    std::vector<double> packed(static_cast<size_t>(numNatPatch_) * 9);
+    for (int k = 0; k < 9; ++k) {
+      const auto &full = reader().get(ts, std::string("photosun_par:") + pnames[k]).data1d;
+      auto nat = extract_natural_patches(full);
+      for (int i = 0; i < numNatPatch_; ++i)
+        packed[static_cast<size_t>(k) * numNatPatch_ + i] = nat[i];
+    }
+    int psz[2] = {numNatPatch_, 9};
+    ELMxxSetPhotoPftParams(elm, packed.data(), psz, &ierr);
+    ASSERT_EQ(ierr, ELMXX_SUCCESS);
+
+    // The fourteen uniform ones. Taking element 0 is licensed by
+    // test_photosyn_val, which asserts their spread across patches is zero.
+    const char *unames[14] = {"fnr","act25","kcha","koha","cpha","vcmaxha",
+                              "jmaxha","tpuha","lmrha","vcmaxhd","jmaxhd",
+                              "tpuhd","lmrhd","lmrse"};
+    double uni[14];
+    for (int k = 0; k < 14; ++k)
+      uni[k] = reader().get(ts, std::string("photosun_par:") + unames[k]).data1d[0];
+    ELMxxSetPhotoUniform(elm, uni, 14, &ierr);
+    ASSERT_EQ(ierr, ELMXX_SUCCESS);
+
+    ELMxxSetUsePhotosynthesis(elm, 1, &ierr);
+    ASSERT_EQ(ierr, ELMXX_SUCCESS);
+  }
+
   // ── Reader accessor ──
   static const DiagnosticReader &reader() { return *reader_; }
 };
