@@ -103,9 +103,17 @@ void SnowWaterColumn(const int c, const NaturalColumnData &col,
                          &col.mss_dst3(c, j),  &col.mss_dst4(c, j)};
     for (int q = 0; q < NAER; ++q) *mss[q] += qin_aer[q];
 
+    // vol_liq[j] is NOT recomputed after adding qin. ELM computes vol_liq
+    // once, before this loop, from each layer's liquid BEFORE this step's
+    // inflow, and its qout uses that value (SnowHydrologyMod.F90: the flow
+    // loop adds qin to h2osoi_liq and goes straight to qout). So water
+    // arriving from above cannot drain further in the same step. Recomputing
+    // here let it: on 1x1_glc at ts 4003, the first melt of the season, the
+    // second layer's pre-inflow liquid was under its 1.40 kg holding capacity
+    // and ELM kept all 1.59 kg; ELMxx counted the inflow and passed 0.19 kg on.
+    // That was the first snow-layer divergence of the year, and it grew into
+    // April's 10-25% top-layer mass gap.
     const double dz = Kokkos::fmax(col.dz_sno(c, j), 1.0e-30);
-    vol_liq[j] = Kokkos::fmin(eff_porosity[j],
-        col.h2osoi_liq_sno(c, j) / (dz * fse * DENH2O));
     qout = Kokkos::fmax(0.0,
         (vol_liq[j] - SSI * eff_porosity[j]) * dz * fse);
     if (j > 0) {

@@ -141,9 +141,10 @@ void snowwater_column(int c, const LakeHydrologyData &d) {
     // Add incoming water
     d.h2osoi_liq(c, j) += qin;
 
-    // Recompute vol_liq after adding qin
-    double safe_denom_liq = Kokkos::fmax(d.dz(c, j) * fse * DENH2O, 1.0e-30);
-    vol_liq[j] = Kokkos::fmin(eff_porosity[j], d.h2osoi_liq(c, j) / safe_denom_liq);
+    // vol_liq[j] is deliberately NOT recomputed after adding qin: ELM's
+    // SnowWater (which lake hydrology calls, LakeHydrologyMod.F90:487) takes
+    // qout from the pre-inflow vol_liq, so inflow cannot drain further in the
+    // same step. Same defect and fix as SnowWaterColumn (SnowHydrologyImpl.h).
 
     if (j < NLEVSNO - 1) {
       // Interior layer: drain excess above irreducible saturation
