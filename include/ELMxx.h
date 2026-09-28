@@ -1031,6 +1031,12 @@ ELMXX_EXTERN void ELMxxComputeSnowCompaction(ELMxxType elm, double dtime,
 ELMXX_EXTERN void ELMxxComputeSnowLayers(ELMxxType elm, double dtime,
                                              ELMxxErrorCode *status);
 
+/// Re-weight t_grnd from the post-hydrology state, as ELM does at the end of
+/// HydrologyNoDrainage. Diagnostic in effect: CanopyTemperature recomputes
+/// t_grnd before anything physical reads it. Natural columns.
+ELMXX_EXTERN void ELMxxUpdateGroundTemperatureNatural(ELMxxType elm,
+                                                      ELMxxErrorCode *status);
+
 /* ===================================================================
  *  Setters — CanopySunShadeFractions patch-level inputs (natural veg)
  * =================================================================== */

@@ -1488,6 +1488,44 @@ void ELMxxComputeSnowLayers(ELMxxType elm, double dtime,
   }
 }
 
+/// ELM's end-of-HydrologyNoDrainage ground temperature
+/// (HydrologyNoDrainageMod.F90:873-887): t_grnd re-weighted from the
+/// post-hydrology snow top, soil top and standing water. ELM does this after
+/// Combine/DivideSnowLayers and before HydrologyDrainage, so the t_grnd its
+/// history records is this one. Nothing physical reads it before the next
+/// step's CanopyTemperature recomputes it the same way -- which is why
+/// leaving it out never moved a flux, only TG: on 1x1_glc's thin-snow days
+/// (snl == 0 under a few mm of snow) ELMxx's TG sampled the pre-hydrology
+/// value and read 1-3 K cold of ELM's.
+void ELMxxUpdateGroundTemperatureNatural(ELMxxType elm,
+                                         ELMxxErrorCode *status) {
+  if (elm == nullptr || status == nullptr) {
+    if (status) *status = ELMXX_ERR_INVALID_ARGUMENT;
+    return;
+  }
+  try {
+    const auto col = elm->naturalCol;
+    Kokkos::parallel_for("UpdateGroundTemperature", elm->numNaturalColumns,
+        KOKKOS_LAMBDA(const int c) {
+          const int snl = col.snl(c);
+          const double fh = col.frac_h2osfc(c);
+          const double t_soil1 = col.t_soisno_soi(c, 0);
+          const double t_ssw = col.t_h2osfc(c);
+          if (snl < 0) {
+            const double fs = col.frac_sno_eff(c);
+            const double t_top = col.t_soisno_sno(c, -snl - 1);   // H7 top
+            col.t_grnd(c) = fs * t_top + (1.0 - fs - fh) * t_soil1 + fh * t_ssw;
+          } else {
+            col.t_grnd(c) = (1.0 - fh) * t_soil1 + fh * t_ssw;
+          }
+        });
+    Kokkos::fence();
+    *status = ELMXX_SUCCESS;
+  } catch (...) {
+    *status = ELMXX_ERR_INTERNAL;
+  }
+}
+
 /* ===================================================================
  *  Setters — CanopySunShadeFractions patch-level inputs
  * =================================================================== */

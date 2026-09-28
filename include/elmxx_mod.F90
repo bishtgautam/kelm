@@ -3008,6 +3008,13 @@ module elmxx_mod
       integer(c_int)        :: status
     end subroutine ELMxxComputeSnowLayers_C
 
+    subroutine ELMxxUpdateGroundTemperatureNatural_C(elm, status) &
+        bind(C, name="ELMxxUpdateGroundTemperatureNatural")
+      import :: c_ptr, c_int
+      type(c_ptr), value :: elm
+      integer(c_int)     :: status
+    end subroutine ELMxxUpdateGroundTemperatureNatural_C
+
     subroutine ELMxxGetSweOld_C(elm, values, sz, status) &
         bind(C, name="ELMxxGetSweOld")
       import :: c_ptr, c_int
@@ -11308,6 +11315,12 @@ contains
     integer(c_int), intent(out) :: status
     call ELMxxComputeSnowLayers_C(elm%ptr, dtime, status)
   end subroutine ELMxxComputeSnowLayers
+
+  subroutine ELMxxUpdateGroundTemperatureNatural(elm, status)
+    type(ELMxxType), intent(in) :: elm
+    integer(c_int), intent(out) :: status
+    call ELMxxUpdateGroundTemperatureNatural_C(elm%ptr, status)
+  end subroutine ELMxxUpdateGroundTemperatureNatural
 
   subroutine ELMxxGetSweOld(elm, values, sz, status)
     type(ELMxxType), intent(in) :: elm
