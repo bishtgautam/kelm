@@ -520,6 +520,187 @@ TEST(SnowConventions, SnowDivideCascadeAssignsGrainRadius) {
   EXPECT_NEAR(rds[top], kTop, 1e-9) << "the donor layer's radius changed";
 }
 
+// ── 8. The SoilTemperature expand/collapse (_sno <-> _p1) ────────────────
+
+namespace {
+
+constexpr double kDtimeST = 1800.0;
+constexpr double kDzSoi   = 0.1;   // uniform soil column, 1.5 m deep
+
+/// What one SoilTemperature step, driven through the PUBLIC entry point
+/// (expand -> kernel -> collapse), hands back in ELM order.
+struct SnowRoundTrip {
+  std::vector<double> ice, liq, t, fact;   // NLEVSNO, NLEVSNO, NLEVSNO, NLEVTOT
+};
+
+/// Every active layer carries a distinct ice mass and thickness, counted from
+/// the top down, so a layer arriving in the wrong slot -- or with a neighbour's
+/// geometry -- is visible. Everything is 10 K below freezing with no liquid, so
+/// there is no phase change and every mass must come home unchanged.
+double SeedIce(int k) { return 4.0 + 3.0 * k; }    // k = 0 is the top layer
+double SeedDz(int k)  { return 0.02 + 0.03 * k; }
+
+SnowRoundTrip StepSoilTemperature(int snl, double hs_top_snow) {
+  constexpr int NTOT = NLEVSNO + NLEVGRND;
+  ELMxxType elm = nullptr;
+  ELMxxErrorCode ierr;
+  ELMxxCreate(1, 1, 0, &elm, &ierr);
+  ELMxxInitST(elm, 1, kDtimeST, &ierr);
+
+  auto set1  = [&](auto fn, double v) { fn(elm, &v, 1, &ierr); };
+  auto set1i = [&](auto fn, int v)    { fn(elm, &v, 1, &ierr); };
+  const double tcold = TFRZ - 10.0;
+
+  // ELM-ordered snow arrays; the _sno setters reflect them into H7.
+  std::vector<double> ice(NLEVSNO, 0.0), liq(NLEVSNO, 0.0),
+                      dz(NLEVSNO, 0.0), tsno(NLEVSNO, tcold);
+  double h2osno = 0.0;
+  for (int j = ElmTopIndex(snl); j < NLEVSNO; ++j) {
+    const int k = j - ElmTopIndex(snl);
+    ice[j] = SeedIce(k);
+    dz[j]  = SeedDz(k);
+    h2osno += ice[j];
+  }
+  int szs[2] = {1, NLEVSNO};
+  ELMxxSetH2osoiIceSno(elm, ice.data(), szs, &ierr);
+  ELMxxSetH2osoiLiqSno(elm, liq.data(), szs, &ierr);
+  ELMxxSetTSoisnoSno(elm, tsno.data(), szs, &ierr);
+  ELMxxSetDzSno(elm, dz.data(), szs, &ierr);
+
+  // Frozen soil with no liquid: nothing to freeze or melt there either.
+  std::vector<double> tsoi(NLEVGRND, tcold), icesoi(NLEVGRND, 30.0),
+                      liqsoi(NLEVGRND, 0.0);
+  int szg[2] = {1, NLEVGRND};
+  ELMxxSetTSoisnoSoi(elm, tsoi.data(), szg, &ierr);
+  ELMxxSetH2osoiIceSoi(elm, icesoi.data(), szg, &ierr);
+  ELMxxSetH2osoiLiqSoi(elm, liqsoi.data(), szg, &ierr);
+  ELMxxSetWatsat(elm, std::vector<double>(NLEVGRND, 0.4).data(), szg, &ierr);
+  ELMxxSetTkmg(elm, std::vector<double>(NLEVGRND, 1.0).data(), szg, &ierr);
+  ELMxxSetTkdry(elm, std::vector<double>(NLEVGRND, 0.3).data(), szg, &ierr);
+  ELMxxSetTksatu(elm, std::vector<double>(NLEVGRND, 2.0).data(), szg, &ierr);
+  ELMxxSetCsol(elm, std::vector<double>(NLEVGRND, 2.5e6).data(), szg, &ierr);
+  ELMxxSetSucsat(elm, std::vector<double>(NLEVGRND, 100.0).data(), szg, &ierr);
+  ELMxxSetBsw(elm, std::vector<double>(NLEVGRND, 5.0).data(), szg, &ierr);
+  int szt[2] = {1, NTOT};
+  ELMxxSetSabgLyrCol(elm, std::vector<double>(NTOT, 0.0).data(), szt, &ierr);
+
+  // The soil half of the _p1 geometry is static, so it is seeded here; the
+  // snow half and the standing-water node are what the expand rebuilds, and
+  // are deliberately left zero.
+  std::vector<double> dzp1(NTOT + 1, 0.0), zp1(NTOT + 1, 0.0),
+                      zip1(NTOT + 2, 0.0);
+  for (int j = 0; j < NLEVGRND; ++j) {
+    const int pj = NLEVSNO + 1 + j;
+    dzp1[pj] = kDzSoi;
+    zp1[pj]  = kDzSoi * (j + 0.5);
+    zip1[pj] = kDzSoi * j;
+  }
+  zip1[NTOT + 1] = kDzSoi * NLEVGRND;
+  int szp[2] = {1, NTOT + 1}, szi[2] = {1, NTOT + 2};
+  ELMxxSetDzP1(elm, dzp1.data(), szp, &ierr);
+  ELMxxSetZP1(elm, zp1.data(), szp, &ierr);
+  ELMxxSetZiP1(elm, zip1.data(), szi, &ierr);
+
+  set1i(ELMxxSetSnl, snl);
+  set1(ELMxxSetH2osno, h2osno);
+  set1(ELMxxSetFracSnoEff, 1.0);
+  set1(ELMxxSetFracH2osfc, 0.0);
+  set1(ELMxxSetH2osfc, 0.0);
+  set1(ELMxxSetDzH2osfc, 0.0);
+  set1(ELMxxSetTH2osfc, tcold);
+  set1(ELMxxSetEflxBot, 0.0);
+  set1i(ELMxxSetNlevbed, NLEVGRND);
+  set1i(ELMxxSetLunItype, 1);
+  set1i(ELMxxSetColItype, 1);
+  set1i(ELMxxSetColIsSoil, 1);
+  set1i(ELMxxSetColIsCrop, 0);
+  set1(ELMxxSetHsSoil, 0.0);
+  set1(ELMxxSetHsTopSnow, hs_top_snow);
+  set1(ELMxxSetHsH2osfc, 0.0);
+  set1(ELMxxSetDhsdT, 0.0);
+
+  ELMxxComputeSoilTemperatureNatural(elm, &ierr);
+  EXPECT_EQ(ierr, ELMXX_SUCCESS) << "snl = " << snl;
+
+  SnowRoundTrip out{std::vector<double>(NLEVSNO), std::vector<double>(NLEVSNO),
+                    std::vector<double>(NLEVSNO), std::vector<double>(NTOT)};
+  ELMxxGetH2osoiIceSno(elm, out.ice.data(), szs, &ierr);
+  ELMxxGetH2osoiLiqSno(elm, out.liq.data(), szs, &ierr);
+  ELMxxGetTSoisnoSno(elm, out.t.data(), szs, &ierr);
+  ELMxxGetFact(elm, out.fact.data(), szt, &ierr);
+  ELMxxDestroy(&elm, &ierr);
+  return out;
+}
+
+} // namespace
+
+/// Mass crosses _sno -> _p1 -> _sno and must land back in its own layer. A
+/// reflection missing on one side of the round trip moves every layer of a
+/// shallow pack into inactive slots; one missing on both sides cancels here,
+/// which is what the next two tests are for.
+TEST(SnowConventions, SoilTemperatureRoundTripKeepsEachLayersMass) {
+  for (int snl = -1; snl >= -NLEVSNO; --snl) {
+    const auto r = StepSoilTemperature(snl, 0.0);
+    for (int j = 0; j < NLEVSNO; ++j) {
+      const bool active = j >= ElmTopIndex(snl);
+      const double want = active ? SeedIce(j - ElmTopIndex(snl)) : 0.0;
+      EXPECT_NEAR(r.ice[j], want, 1e-12)
+          << "snl = " << snl << ", ELM slot " << j
+          << (active ? " (active)" : " (inactive)");
+      EXPECT_NEAR(r.liq[j], 0.0, 1e-12) << "snl = " << snl << ", ELM slot " << j;
+    }
+  }
+}
+
+/// Heat delivered at the surface must warm the PHYSICAL top layer most. If
+/// both the expand and the collapse mis-reflect, the mass test above still
+/// passes, but the kernel sees the pack upside down in _p1 -- its active range
+/// is NLEVSNO+snl .. NLEVSNO-1 -- and the warming lands elsewhere.
+TEST(SnowConventions, SoilTemperatureWarmsTheTopSnowLayerFirst) {
+  // ~2 K on a 4 kg top layer in one step: clearly warmer, nowhere near melt.
+  constexpr double kHs = 10.0;   // W/m2 into the top snow layer
+  for (int snl = -1; snl >= -NLEVSNO; --snl) {
+    const auto r = StepSoilTemperature(snl, kHs);
+    const int top = ElmTopIndex(snl);
+    const double dtop = r.t[top] - (TFRZ - 10.0);
+    EXPECT_GT(dtop, 0.1) << "snl = " << snl << ": the top layer did not warm";
+    EXPECT_LT(r.t[top], TFRZ) << "snl = " << snl << ": melted; test premise broken";
+    for (int j = top + 1; j < NLEVSNO; ++j)
+      EXPECT_GT(dtop, r.t[j] - (TFRZ - 10.0))
+          << "snl = " << snl << ": ELM slot " << j
+          << " warmed more than the top layer " << top;
+  }
+}
+
+/// The expand rebuilds dz/z/zi for the snow half, reflecting from H7. The
+/// top layer's fact carries ELM's CAPR correction, which depends on its own
+/// thickness and its neighbour's depth -- so it names the geometry the kernel
+/// actually saw. With the layers' thicknesses all distinct, a reflected or
+/// shifted rebuild changes it.
+TEST(SnowConventions, SoilTemperatureRebuildsTheSnowGeometryInPlace) {
+  for (int snl = -1; snl >= -NLEVSNO; --snl) {
+    const auto r = StepSoilTemperature(snl, 0.0);
+    const int top = ElmTopIndex(snl);
+    const double dz_top = SeedDz(0);
+    // z(next) - zi(top interface): through the top layer, then to the centre
+    // of the one below -- the next snow layer, or soil layer 1 at snl == -1
+    // (the zero-thickness standing-water node between them does not count).
+    const double below = (snl == -1) ? 0.5 * kDzSoi : 0.5 * SeedDz(1);
+    const double denom = 0.5 * (0.5 * dz_top + CAPR * (dz_top + below));
+    const double cv_top = CPICE * SeedIce(0);   // frac_sno_eff = 1, no liquid
+    const double want = kDtimeST / cv_top * dz_top / denom;
+    EXPECT_NEAR(r.fact[top], want, 1e-12 * want)
+        << "snl = " << snl << ": top-layer fact does not match the seeded "
+           "geometry -- the expand rebuilt dz/z/zi from the wrong snow slot";
+    for (int j = top + 1; j < NLEVSNO; ++j) {
+      const double w = kDtimeST / (CPICE * SeedIce(j - top));
+      EXPECT_NEAR(r.fact[j], w, 1e-12 * w)
+          << "snl = " << snl << ", ELM slot " << j << ": heat capacity from "
+             "the wrong layer's mass";
+    }
+  }
+}
+
 int main(int argc, char **argv) {
   ::testing::InitGoogleTest(&argc, argv);
   Kokkos::initialize(argc, argv);
