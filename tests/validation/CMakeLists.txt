@@ -35,10 +35,13 @@ set(ELMXX_SNICAR_OPTICS_PATH
     "${PROJECT_SOURCE_DIR}/tests/data/snicar_optics_snow_5bnd.bin"
     CACHE FILEPATH "Pure-snow SNICAR Mie table fixture")
 
-# SNICAR WITH aerosol is graded against ELM's real albsnd/flx_abs, so it needs
-# an ordinary binary (no use_snicar_frc) with snow, sun and aerosol -- e.g. the
-# 1x1_glc elm_diagnostics_apr1_probe.bin -- plus the aerosol Mie fixture.
-set(ELMXX_SNICAR_AER_DIAG_BINARY_PATH "" CACHE FILEPATH
+# SNICAR WITH aerosol is graded against ELM's real albsnd/flx_abs. Its
+# reference ships in the repo: tests/data/snicar_aer_ref.bin is the 1x1_glc
+# 04-01 probe cut to the records the test reads (snicar_*, snowlayer_out:mss_*)
+# and to the one vegetated column (380 KB), so the test runs in every build.
+# Point this at any ordinary ELM binary with snow, sun and aerosol to widen it.
+set(ELMXX_SNICAR_AER_DIAG_BINARY_PATH
+    "${PROJECT_SOURCE_DIR}/tests/data/snicar_aer_ref.bin" CACHE FILEPATH
     "Path to an elm_diagnostics binary with snicar_* and snowlayer_out:mss_* records")
 set(ELMXX_SNICAR_AEROSOL_OPTICS_PATH
     "${PROJECT_SOURCE_DIR}/tests/data/snicar_optics_aerosol_5bnd.bin"
@@ -139,6 +142,10 @@ if(EXISTS "${CMAKE_CURRENT_SOURCE_DIR}/test_snicar_aer_val.cpp")
         "ELMXX_SNICAR_AEROSOL_OPTICS_PATH=\"${ELMXX_SNICAR_AEROSOL_OPTICS_PATH}\""
     )
     add_test(NAME test_snicar_aer_val COMMAND test_snicar_aer_val)
+    # Exit 77 = reference data missing: report Skipped, never Passed. (Not
+    # SKIP_REGULAR_EXPRESSION: a match overrides the exit code, so a run with
+    # some cases skipped and others failing would be reported as Skipped.)
+    set_tests_properties(test_snicar_aer_val PROPERTIES SKIP_RETURN_CODE 77)
 endif()
 
 # ── Snow grain aging (ordinary reference binary + aging fixture) ──

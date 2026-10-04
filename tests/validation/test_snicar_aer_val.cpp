@@ -18,9 +18,12 @@
 /// SurfaceAlbedo passes -- with ALL EIGHT species seeded, OC included, so the
 /// DO_SNO_OC rule is exercised inside SnicarAdRt rather than assumed.
 ///
-/// Reference: ELMXX_SNICAR_AER_DIAG_BINARY_PATH, any run with snow, sun and
-/// aerosol (elm_diagnostics_apr1_probe.bin is 107 MB and covers 1x1_glc's
-/// first April ponds). Aerosol Mie tables: tests/data/snicar_optics_aerosol_5bnd.bin.
+/// Reference: ELMXX_SNICAR_AER_DIAG_BINARY_PATH, by default
+/// tests/data/snicar_aer_ref.bin -- 1x1_glc's 04-01 probe (first April ponds)
+/// cut to these records and the vegetated column. Any ordinary ELM binary with
+/// snow, sun and aerosol works. Aerosol Mie tables:
+/// tests/data/snicar_optics_aerosol_5bnd.bin. Exits 77 (CTest: Skipped) if a
+/// reference file is missing, so absent data is never reported as Passed.
 
 #include "DiagnosticReader.h"
 #include "private/Constants.h"
@@ -214,6 +217,14 @@ TEST_F(SnicarAerosolValidation, SweepAllTimesteps) {
 }
 
 int main(int argc, char **argv) {
+  for (const char *p : {ELMXX_SNICAR_AER_DIAG_BINARY_PATH, ELMXX_SNICAR_OPTICS_PATH,
+                        ELMXX_SNICAR_AEROSOL_OPTICS_PATH}) {
+    std::ifstream c(p);
+    if (std::string(p).empty() || !c) {
+      std::cout << "SKIP: reference not found: '" << p << "'\n";
+      return 77;   // SKIP_RETURN_CODE
+    }
+  }
   ::testing::InitGoogleTest(&argc, argv);
   Kokkos::initialize(argc, argv);
   int result = RUN_ALL_TESTS();
