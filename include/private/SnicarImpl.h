@@ -265,7 +265,13 @@ void SnicarAdRtColumn(const int c, const SnicarData &d,
       const double tau_snw = L_snw * ext_cff;
 
       double tau_sum = c0, omega_sum = c0, g_sum = c0;
-      for (int j = 0; j < NAER_SNW; ++j) {
+      // ELM zeroes the aerosol in the two deepest NIR bands of the 5-band
+      // scheme (SnowSnicarMod.F90, band loop: "if numrad_snw == 5 and
+      // bnd_idx == 4 or 5, mss_cnc_aer_lcl = 0"), i.e. 0-based bands 3-4.
+      // Including it there brightened ELMxx's NIR snow albedo: in those
+      // bands ice absorbs strongly and dust mostly scatters.
+      const int naer_bnd = (bnd >= 3) ? 0 : NAER_SNW;
+      for (int j = 0; j < naer_bnd; ++j) {
         // Plain `i`: everything in SnicarData is ELM-ordered (slot
         // NLEVSNO-1 soil-adjacent), the same index h2o_ice and rds use. The
         // H7 reflection happens once, where naturalCol's mss_* are copied
