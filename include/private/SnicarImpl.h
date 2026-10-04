@@ -272,6 +272,7 @@ void SnicarAdRtColumn(const int c, const SnicarData &d,
       // bands ice absorbs strongly and dust mostly scatters.
       const int naer_bnd = (bnd >= 3) ? 0 : NAER_SNW;
       for (int j = 0; j < naer_bnd; ++j) {
+        if (!DO_SNO_OC && (j == 2 || j == 3)) continue;   // OC: see SnicarData.h
         // Plain `i`: everything in SnicarData is ELM-ordered (slot
         // NLEVSNO-1 soil-adjacent), the same index h2o_ice and rds use. The
         // H7 reflection happens once, where naturalCol's mss_* are copied

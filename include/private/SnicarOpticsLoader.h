@@ -73,6 +73,45 @@ inline void LoadSnicarOptics(const std::string &path, SnicarOptics &opt) {
   fill(opt.ext_cff_mss_dfs);
 }
 
+/// Load the aerosol Mie tables into an `opt` that LoadSnicarOptics has
+/// already allocated. Fixture from tools/extract_snicar_tables.py aerosol:
+/// magic 'SNICAER1', shape (prop=3, species=8, band=5), then ss_alb, asm_prm,
+/// ext_cff_mss, each species-major in AerosolMasses' order (bcphi, bcpho,
+/// ocphi, ocpho, dust1-4).
+inline void LoadSnicarAerosolOptics(const std::string &path, SnicarOptics &opt) {
+  std::ifstream f(path, std::ios::binary);
+  if (!f) throw std::runtime_error("SNICAR aerosol: cannot open " + path);
+
+  char magic[8];
+  f.read(magic, 8);
+  if (!f || std::memcmp(magic, "SNICAER1", 8) != 0)
+    throw std::runtime_error("SNICAR aerosol: bad magic in " + path);
+
+  std::int32_t nprop = 0, naer = 0, nbnd = 0;
+  f.read(reinterpret_cast<char *>(&nprop), 4);
+  f.read(reinterpret_cast<char *>(&naer), 4);
+  f.read(reinterpret_cast<char *>(&nbnd), 4);
+  if (!f || nprop != 3 || naer != NAER_SNW || nbnd != NUMRAD_SNW)
+    throw std::runtime_error("SNICAR aerosol: unexpected table shape in " + path);
+  if (opt.ss_alb_aer.extent(0) != static_cast<std::size_t>(NAER_SNW))
+    throw std::runtime_error("SNICAR aerosol: load the snow optics first");
+
+  std::vector<double> buf(static_cast<std::size_t>(naer) * nbnd);
+  auto fill = [&](Array2DR8 dev) {
+    f.read(reinterpret_cast<char *>(buf.data()),
+           static_cast<std::streamsize>(buf.size() * sizeof(double)));
+    if (!f) throw std::runtime_error("SNICAR aerosol: truncated " + path);
+    auto h = Kokkos::create_mirror_view(dev);
+    for (int a = 0; a < naer; ++a)
+      for (int b = 0; b < nbnd; ++b)
+        h(a, b) = buf[static_cast<std::size_t>(a) * nbnd + b];
+    Kokkos::deep_copy(dev, h);
+  };
+  fill(opt.ss_alb_aer);
+  fill(opt.asm_prm_aer);
+  fill(opt.ext_cff_mss_aer);
+}
+
 /// Load the grain-aging best-fit tables from the fixture written by
 /// tools/extract_snicar_tables.py (magic 'SNICAGE1', then three
 /// [T][Tgrd][rhos] float64 arrays: tau, kappa, drdsdt0).

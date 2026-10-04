@@ -4212,12 +4212,10 @@ void SeedSnicar(ELMxxType elm, ELMXX::SnicarData &sd) {
       // and the optics fixture use.
       sd.mss_aer(c, e, 0) = col.mss_bcphi(c, j);
       sd.mss_aer(c, e, 1) = col.mss_bcpho(c, j);
-      // OC is carried in the pack but NOT shown to the radiation: ELM's
-      // DO_SNO_OC = .false. (SnowSnicarMod.F90:41) leaves species 3-4 of the
-      // feedback array zero (SurfaceAlbedoMod.F90:374-377). Passing it made
-      // ELMxx's snow albedo differ by up to 9e-4 on identical inputs.
-      sd.mss_aer(c, e, 2) = 0.0;
-      sd.mss_aer(c, e, 3) = 0.0;
+      // OC is passed as the pack holds it; SnicarAdRt drops it from the
+      // radiation per DO_SNO_OC (SnicarData.h), as ELM does.
+      sd.mss_aer(c, e, 2) = col.mss_ocphi(c, j);
+      sd.mss_aer(c, e, 3) = col.mss_ocpho(c, j);
       sd.mss_aer(c, e, 4) = col.mss_dst1(c, j);
       sd.mss_aer(c, e, 5) = col.mss_dst2(c, j);
       sd.mss_aer(c, e, 6) = col.mss_dst3(c, j);

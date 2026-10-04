@@ -72,6 +72,11 @@ constexpr int SNOW_SHAPE_KOCH_SNOWFLAKE  = 4;
 /// This order is shared with the optics fixture and with SnowHydrology's
 /// mss_* deposition; see extract_snicar_tables.py.
 constexpr int NAER_SNW = 8;
+/// ELM's DO_SNO_OC (SnowSnicarMod.F90:41): organic carbon is carried in the
+/// pack (deposition, scavenging, h0) but NOT shown to the radiation --
+/// SurfaceAlbedoMod leaves species 3-4 of the feedback array zero. Applied in
+/// SnicarAdRt so that SNICAR's input stays the snowpack's real state.
+constexpr bool DO_SNO_OC = false;
 
 /// Incident-flux flag.
 constexpr int FLG_SLR_DIRECT  = 1;

@@ -35,6 +35,15 @@ set(ELMXX_SNICAR_OPTICS_PATH
     "${PROJECT_SOURCE_DIR}/tests/data/snicar_optics_snow_5bnd.bin"
     CACHE FILEPATH "Pure-snow SNICAR Mie table fixture")
 
+# SNICAR WITH aerosol is graded against ELM's real albsnd/flx_abs, so it needs
+# an ordinary binary (no use_snicar_frc) with snow, sun and aerosol -- e.g. the
+# 1x1_glc elm_diagnostics_apr1_probe.bin -- plus the aerosol Mie fixture.
+set(ELMXX_SNICAR_AER_DIAG_BINARY_PATH "" CACHE FILEPATH
+    "Path to an elm_diagnostics binary with snicar_* and snowlayer_out:mss_* records")
+set(ELMXX_SNICAR_AEROSOL_OPTICS_PATH
+    "${PROJECT_SOURCE_DIR}/tests/data/snicar_optics_aerosol_5bnd.bin"
+    CACHE FILEPATH "SNICAR aerosol Mie table fixture")
+
 set(ELMXX_SNICAR_AGING_PATH
     "${PROJECT_SOURCE_DIR}/tests/data/snicar_aging.bin"
     CACHE FILEPATH "Snow grain-aging best-fit table fixture")
@@ -113,6 +122,23 @@ if(EXISTS "${CMAKE_CURRENT_SOURCE_DIR}/test_snicar_val.cpp")
         "ELMXX_SNICAR_OPTICS_PATH=\"${ELMXX_SNICAR_OPTICS_PATH}\""
     )
     add_test(NAME test_snicar_val COMMAND test_snicar_val)
+endif()
+
+# ── SNICAR with aerosol (ordinary reference binary + both optics fixtures) ──
+if(EXISTS "${CMAKE_CURRENT_SOURCE_DIR}/test_snicar_aer_val.cpp")
+    add_executable(test_snicar_aer_val test_snicar_aer_val.cpp)
+    target_link_libraries(test_snicar_aer_val PRIVATE elmxx kokkoscore gtest)
+    target_include_directories(test_snicar_aer_val PRIVATE
+        ${PROJECT_SOURCE_DIR}/include
+        ${PROJECT_SOURCE_DIR}/include/private
+        ${CMAKE_CURRENT_SOURCE_DIR}
+    )
+    target_compile_definitions(test_snicar_aer_val PRIVATE
+        "ELMXX_SNICAR_AER_DIAG_BINARY_PATH=\"${ELMXX_SNICAR_AER_DIAG_BINARY_PATH}\""
+        "ELMXX_SNICAR_OPTICS_PATH=\"${ELMXX_SNICAR_OPTICS_PATH}\""
+        "ELMXX_SNICAR_AEROSOL_OPTICS_PATH=\"${ELMXX_SNICAR_AEROSOL_OPTICS_PATH}\""
+    )
+    add_test(NAME test_snicar_aer_val COMMAND test_snicar_aer_val)
 endif()
 
 # ── Snow grain aging (ordinary reference binary + aging fixture) ──
