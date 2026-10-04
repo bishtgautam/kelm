@@ -12,7 +12,7 @@
 /// Fortran layer j=1..15 maps to C++ index [0..14].
 ///
 /// Config defaults for the 2x1_brazil I1850CNPRDCTCBCTOP case:
-///   origflag=1, e_ice=6.0, h2osfcflag=1, use_modified_infil=true,
+///   origflag=1, e_ice=6.0, h2osfcflag=1, use_modified_infil=false (ELM default),
 ///   pc=0.5, mu=0.5, pondmx_urban=10.0, dtime=1800.0
 
 #include "private/Constants.h"
@@ -126,13 +126,13 @@ struct SurfRunInfilData {
   SurfRunInfilData()
       : numCols(0), numGridcells(0), numFilterHydro(0), numFilterUrban(0),
         origflag(1), h2osfcflag(1), e_ice(6.0), pc(0.5), mu(0.5),
-        dtime(0.0), pondmx_urban(10.0), use_modified_infil(true) {}
+        dtime(0.0), pondmx_urban(10.0), use_modified_infil(false) {}
 
   explicit SurfRunInfilData(int nc, int ng, int nfc_h, int nfc_u, double dt)
       : numCols(nc), numGridcells(ng),
         numFilterHydro(nfc_h), numFilterUrban(nfc_u),
         origflag(1), h2osfcflag(1), e_ice(6.0), pc(0.5), mu(0.5),
-        dtime(dt), pondmx_urban(10.0), use_modified_infil(true) {
+        dtime(dt), pondmx_urban(10.0), use_modified_infil(false) {
 
     // ── Column metadata ──
     ALLOCATE_DEVICE_VIEW_UNINIT(ctype, Array1DI4, nc)

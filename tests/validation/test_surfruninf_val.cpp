@@ -176,7 +176,7 @@ protected:
     d.origflag = origflag;
     d.e_ice = e_ice;
     d.h2osfcflag = 1;
-    d.use_modified_infil = true;
+    d.use_modified_infil = false;  // ELM default; only matters when frac_h2osfc > 0
     d.pc = 0.5;
     d.mu = 0.5;
     d.pondmx_urban = 10.0;

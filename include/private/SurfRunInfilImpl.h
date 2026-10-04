@@ -225,8 +225,10 @@ static void SurfRunInfil(SurfRunInfilData &d) {
           }
 
           // 3. Maximum infiltration rate
-          //    qinmax = min over top 3 layers of: hksat * 10^(-e_ice*icefrac)
-          //    use_modified_infil: no (1-fsat) factor
+          //    qinmax = min over top 3 layers of: hksat * 10^(-e_ice*icefrac),
+          //    times (1 - fsat) unless use_modified_infil
+          //    (SoilHydrologyMod.F90:530-534). The (1 - fsat) factor was
+          //    missing, so qinmax ran 4% high on 1x1_glc's April ponds.
           double qinmax = 1.0e30;
           const int nlayers_qinmax = (nlbed < 3) ? nlbed : 3;
           for (int j = 0; j < nlayers_qinmax; ++j) {
@@ -234,21 +236,14 @@ static void SurfRunInfil(SurfRunInfilData &d) {
                 * Kokkos::pow(10.0, -eice * d.icefrac(c, j));
             qinmax = Kokkos::fmin(qinmax, hk_imp);
           }
+          if (!d.use_modified_infil) qinmax *= (1.0 - d.fsat(c));
 
-          // 4. Infiltration excess
-          double qflx_infl_excess;
-          if (d.use_modified_infil) {
-            if (d.frac_h2osfc(c) >= d.fsat(c)) {
-              qflx_infl_excess = Kokkos::fmax(0.0,
-                  qflx_in_soil - (1.0 - d.frac_h2osfc(c)) * qinmax);
-            } else {
-              qflx_infl_excess = Kokkos::fmax(0.0,
-                  qflx_in_soil - (1.0 - d.fsat(c)) * qinmax);
-            }
-          } else {
-            qflx_infl_excess = Kokkos::fmax(0.0,
-                qflx_in_soil - (1.0 - d.frac_h2osfc(c)) * qinmax);
-          }
+          // 4. Infiltration excess. ELM computes a use_modified_infil-specific
+          //    excess and then unconditionally overwrites it with this form
+          //    (SoilHydrologyMod.F90:538-554: the rof/ocn branches are off,
+          //    so the final else always runs). Matched as ELM executes it.
+          double qflx_infl_excess = Kokkos::fmax(0.0,
+              qflx_in_soil - (1.0 - d.frac_h2osfc(c)) * qinmax);
 
           // 5. Soil infiltration and h2osfc run-on
           d.qflx_infl(c) = qflx_in_soil - qflx_infl_excess;
@@ -338,8 +333,11 @@ static void SurfRunInfil(SurfRunInfilData &d) {
           d.h2osfc(c) -= qflx_h2osfc_drain * dt;
           d.qflx_infl(c) += qflx_h2osfc_drain;
 
-          // No rof_two_way or ocn_one_way:
-          d.qflx_gross_infl_soil(c) += qflx_h2osfc_drain;
+          // No rof_two_way or ocn_one_way. ELM adds the drainage TWICE:
+          // the rof and ocn blocks each have an else that adds it, and with
+          // both couplings off both run (SoilHydrologyMod.F90:687, :712).
+          // Diagnostic only; matched as ELM computes it.
+          d.qflx_gross_infl_soil(c) += 2.0 * qflx_h2osfc_drain;
 
         } else {
           // ── 3d. Non-soil/crop (urban road_perv) — original CLM4 code ──
@@ -514,7 +512,8 @@ static void SurfRunInfilHydroActive(SurfRunInfilData &d) {
           d.qflx_gross_infl_soil(c) += -(1.0 - fsno - d.frac_h2osfc(c)) * qflx_evap;
         }
 
-        // 3. Maximum infiltration rate
+        // 3. Maximum infiltration rate -- (1 - fsat) unless
+        //    use_modified_infil, as in SurfRunInfil above.
         double qinmax = 1.0e30;
         const int nlayers_qinmax = (nlbed < 3) ? nlbed : 3;
         for (int j = 0; j < nlayers_qinmax; ++j) {
@@ -522,21 +521,12 @@ static void SurfRunInfilHydroActive(SurfRunInfilData &d) {
               * Kokkos::pow(10.0, -eice * d.icefrac(c, j));
           qinmax = Kokkos::fmin(qinmax, hk_imp);
         }
+        if (!d.use_modified_infil) qinmax *= (1.0 - d.fsat(c));
 
-        // 4. Infiltration excess
-        double qflx_infl_excess;
-        if (d.use_modified_infil) {
-          if (d.frac_h2osfc(c) >= d.fsat(c)) {
-            qflx_infl_excess = Kokkos::fmax(0.0,
-                qflx_in_soil - (1.0 - d.frac_h2osfc(c)) * qinmax);
-          } else {
-            qflx_infl_excess = Kokkos::fmax(0.0,
-                qflx_in_soil - (1.0 - d.fsat(c)) * qinmax);
-          }
-        } else {
-          qflx_infl_excess = Kokkos::fmax(0.0,
-              qflx_in_soil - (1.0 - d.frac_h2osfc(c)) * qinmax);
-        }
+        // 4. Infiltration excess -- ELM's unconditional final form, as in
+        //    SurfRunInfil above.
+        double qflx_infl_excess = Kokkos::fmax(0.0,
+            qflx_in_soil - (1.0 - d.frac_h2osfc(c)) * qinmax);
 
         // 5. Soil infiltration and h2osfc run-on
         d.qflx_infl(c) = qflx_in_soil - qflx_infl_excess;
@@ -623,7 +613,8 @@ static void SurfRunInfilHydroActive(SurfRunInfilData &d) {
         // 9. Remove drainage from h2osfc, add to infiltration
         d.h2osfc(c) -= qflx_h2osfc_drain * dt;
         d.qflx_infl(c) += qflx_h2osfc_drain;
-        d.qflx_gross_infl_soil(c) += qflx_h2osfc_drain;
+        // Twice, as ELM does -- see SurfRunInfil above.
+        d.qflx_gross_infl_soil(c) += 2.0 * qflx_h2osfc_drain;
       });
   Kokkos::fence();
 

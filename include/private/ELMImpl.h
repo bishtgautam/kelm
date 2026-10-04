@@ -127,7 +127,12 @@ struct _p_ELMxx {
   // Drainage's baseflow formulation branches on it.
   int    origflag         = 0;    // ELM elm_soilhydrology_inparm preset
   int    h2osfcflag       = 1;    // ELM elm_soilhydrology_inparm preset
-  int    use_modified_infil = 1;  // SurfRunInfil: modified infiltration
+  // ELM's default (elm_varctl.F90:596), which no twin overrides. Was 1,
+  // inherited from an older CNPRDCTCBCTOP config: it drains standing water
+  // as (frac_h2osfc - fsat)*qinmax instead of frac_h2osfc*qinmax, so April
+  // ponds on 1x1_glc drained ~6x too slowly (H2OSFC 8.4e-2). Inert whenever
+  // frac_h2osfc == 0, which is every step any reference binary recorded.
+  int    use_modified_infil = 0;  // SurfRunInfil: modified infiltration
   double e_ice            = 6.0;  // Ice impedance exponent (elm_varcon)
   double pc               = 0.5;  // SurfRunInfil: ponding threshold
   double mu               = 0.5;  // SurfRunInfil: h2osfc outflow exponent
