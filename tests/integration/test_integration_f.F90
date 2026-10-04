@@ -508,7 +508,7 @@ program test_integration_f
   ! shared-kernel dimension counts
   integer(c_int) :: stNC                          ! SoilTemperature non-urban cols
   integer(c_int) :: sfNC, sfNP, sfNL, sfNFC, sfNFP  ! SoilFluxes
-  integer(c_int) :: sriNC, sriNG, sriNFH, sriNFU    ! SurfRunInfil
+  integer(c_int) :: sriNC, sriNG, sriNFH, sriNFU    ! SurfaceRunoffInfiltration
   integer(c_int) :: rwuNC, rwuNP, rwuNFC             ! RootWaterUpdate
   integer(c_int) :: hdNC, hdNT, hdNG, hdNFC          ! HydrologyDrainage
   ! timestep list
@@ -928,7 +928,7 @@ program test_integration_f
       ! ── Shared-kernel phases ──────────────────────────────────────────────
       ELMxxCallA(ELMxxComputeSoilTemperatureNatural(elm, status))
       ELMxxCallA(ELMxxComputeSoilFluxesNatural(elm, status))
-      ELMxxCallA(ELMxxComputeSurfRunInfilHydroActive(elm, status))
+      ELMxxCallA(ELMxxComputeSurfaceRunoffInfiltration(elm, status))
       ELMxxCallA(ELMxxComputeRootWaterUpdateNatural(elm, status))
       ELMxxCallA(ELMxxComputeHydrologyDrainageNatural(elm, status))
 
@@ -1501,7 +1501,7 @@ contains
   !  init_shared_kernels(ts0)
   !
   !  One-time initialization of the shared physics kernels (SoilTemperature,
-  !  SoilFluxes, SurfRunInfil, RootWaterUpdate, HydrologyDrainage).
+  !  SoilFluxes, SurfaceRunoffInfiltration, RootWaterUpdate, HydrologyDrainage).
   !  Discovers dimensions from the binary, allocates the kernels, and sets
   !  static column metadata.  Mirrors initSharedKernels() in driver.cpp.
   ! ==========================================================================
@@ -1544,7 +1544,7 @@ contains
     if (sfNFC < 0) sfNFC = 0
     if (sfNFP < 0) sfNFP = 0
 
-    ! ── SurfRunInfil dimensions ──────────────────────────────────────────
+    ! ── SurfaceRunoffInfiltration dimensions ──────────────────────────────────────────
     sriNC  = ELMxxDiagGetFullDim1(diagReader, ts0, 'surfrun'//c_null_char, &
                'wtfact'//c_null_char, 0_c_int)
     sriNG  = ELMxxDiagGetFullDim1(diagReader, ts0, 'surfrun'//c_null_char, &

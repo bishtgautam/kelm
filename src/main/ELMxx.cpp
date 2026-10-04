@@ -15,7 +15,7 @@
 #include "biogeophys/SnowSnicarAgeImpl.h"
 #include "main/SnowIndexing.h"
 #include "biogeophys/SoilFluxesImpl.h"
-#include "biogeophys/SurfRunInfilImpl.h"
+#include "biogeophys/SoilHydrologyImpl.h"
 #include "biogeophys/RootWaterUpdateImpl.h"
 #include "biogeophys/SoilMoistStressImpl.h"
 #include "biogeophys/SoilTemperature_GroundHeatFluxImpl.h"
@@ -26,7 +26,6 @@
 #include "biogeochem/SatellitePhenologyImpl.h"
 #include "biogeophys/HydrologyDrainageImpl.h"
 #include "biogeophys/BalanceCheckImpl.h"
-#include "biogeophys/SoilHydrologyImpl.h"
 #include "biogeophys/LakeFluxesImpl.h"
 #include "biogeophys/LakeTemperatureImpl.h"
 #include "biogeophys/LakeHydrologyImpl.h"
@@ -3309,7 +3308,7 @@ static ELMXX::SoilFluxesData BuildSoilFluxesNaturalView(ELMxxType elm) {
   d.qflx_dew_snow = elm->naturalPatch.qflx_dew_snow;
   d.qflx_dew_grnd = elm->naturalPatch.qflx_dew_grnd;
   // Column counterparts of the ground-evaporation family (Pass 7's p2c).
-  // These are the views SurfRunInfil's Infiltration and dew/sublimation
+  // These are the views SurfaceRunoffInfiltration's Infiltration and dew/sublimation
   // renewal read; ComputeSnowWater used to be their only producer.
   d.qflx_evap_grnd_col = elm->naturalCol.qflx_evap_grnd_col;
   d.qflx_sub_snow_col = elm->naturalCol.qflx_sub_snow;
@@ -3330,8 +3329,8 @@ static ELMXX::SoilFluxesData BuildSoilFluxesNaturalView(ELMxxType elm) {
   return d;
 }
 
-static ELMXX::SurfRunInfilData BuildSurfRunInfilHydroActiveView(ELMxxType elm) {
-  ELMXX::SurfRunInfilData d;
+static ELMXX::SurfaceRunoffInfiltrationData BuildSurfaceRunoffInfiltrationView(ELMxxType elm) {
+  ELMXX::SurfaceRunoffInfiltrationData d;
 
   d.numCols = elm->numNaturalColumns;
   d.numGridcells = elm->shared.numGridcells;
@@ -3623,7 +3622,7 @@ static ELMXX::HydrologyDrainageData BuildHydrologyDrainageNaturalView(
   // while nothing on the coupled path produced them: the *_in slots are fed
   // by ELMxxSet* setters that exist for the isolated replay harness and that
   // the Fortran side never calls, so this kernel was computing qflx_runoff
-  // from a set of identically-zero inputs. SurfRunInfil produces the first
+  // from a set of identically-zero inputs. SurfaceRunoffInfiltration produces the first
   // three, and the WaterTable/Drainage port now produces the rest, so point
   // at the real state. The replay test is unaffected -- it builds its own
   // HydrologyDrainageData and calls HydrologyDrainageNatural directly.
@@ -3759,8 +3758,8 @@ static ELMXX::SoilFluxesData BuildSoilFluxesUrbanView(ELMxxType elm) {
   return d;
 }
 
-static ELMXX::SurfRunInfilData BuildSurfRunInfilUrbanView(ELMxxType elm) {
-  ELMXX::SurfRunInfilData d;
+static ELMXX::SurfaceRunoffInfiltrationData BuildSurfaceRunoffInfiltrationUrbanView(ELMxxType elm) {
+  ELMXX::SurfaceRunoffInfiltrationData d;
 
   d.numCols = elm->numUrbanColumns;
   d.numGridcells = elm->shared.numGridcells;
@@ -3943,14 +3942,14 @@ void ELMxxComputeSoilFluxesNatural(ELMxxType elm, ELMxxErrorCode *status) {
   } catch (...) { *status = ELMXX_ERR_INTERNAL; }
 }
 
-void ELMxxComputeSurfRunInfilHydroActive(ELMxxType elm, ELMxxErrorCode *status) {
+void ELMxxComputeSurfaceRunoffInfiltration(ELMxxType elm, ELMxxErrorCode *status) {
   if (elm == nullptr || status == nullptr) {
     if (status) *status = ELMXX_ERR_INVALID_ARGUMENT;
     return;
   }
   try {
-    auto d = BuildSurfRunInfilHydroActiveView(elm);
-    ELMXX::SurfRunInfilHydroActive(d);
+    auto d = BuildSurfaceRunoffInfiltrationView(elm);
+    ELMXX::SurfaceRunoffInfiltration(d);
     *status = ELMXX_SUCCESS;
   } catch (...) { *status = ELMXX_ERR_INTERNAL; }
 }
@@ -4532,15 +4531,15 @@ void ELMxxComputeSoilFluxesUrban(ELMxxType elm, ELMxxErrorCode *status) {
   } catch (...) { *status = ELMXX_ERR_INTERNAL; }
 }
 
-void ELMxxComputeSurfRunInfilUrban(ELMxxType elm, ELMxxErrorCode *status) {
+void ELMxxComputeSurfaceRunoffInfiltrationUrban(ELMxxType elm, ELMxxErrorCode *status) {
   if (elm == nullptr || status == nullptr) {
     if (status) *status = ELMXX_ERR_INVALID_ARGUMENT;
     return;
   }
   try {
     if (elm->numUrbanColumns <= 0) { *status = ELMXX_SUCCESS; return; }
-    auto d = BuildSurfRunInfilUrbanView(elm);
-    ELMXX::SurfRunInfilUrban(d);
+    auto d = BuildSurfaceRunoffInfiltrationUrbanView(elm);
+    ELMXX::SurfaceRunoffInfiltrationUrban(d);
     *status = ELMXX_SUCCESS;
   } catch (...) { *status = ELMXX_ERR_INTERNAL; }
 }

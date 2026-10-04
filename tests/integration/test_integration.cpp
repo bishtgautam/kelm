@@ -9,7 +9,7 @@
 ///   - Binary diagnostic file (external inputs: soil properties, geometry,
 ///     forcing, and the soiltemp_mid intermediate computation gap)
 ///
-/// Patch-to-column aggregation bridges SoilFluxes (patch) → SurfRunInfil /
+/// Patch-to-column aggregation bridges SoilFluxes (patch) → SurfaceRunoffInfiltration /
 /// HydrologyDrainage (column) using wtcol-weighted sums.
 ///
 /// Steps validated:
@@ -23,7 +23,7 @@
 ///   8. UrbanFluxes       (urbanflux)
 ///   9. SoilTemperature   (soiltemp)     — Data struct, per-column
 ///  10. SoilFluxes        (soilflx)      — Data struct, full domain
-///  11. SurfRunInfil + RootWaterUpdate   — Data struct, full domain
+///  11. SurfaceRunoffInfiltration + RootWaterUpdate   — Data struct, full domain
 ///  12. HydrologyDrainage (hydrodrain)   — Data struct, full domain
 ///
 /// Revision: End-to-end driver with inter-step state chaining.
@@ -37,8 +37,8 @@
 #include "biogeophys/SoilTemperatureImpl.h"
 #include "biogeophys/SoilFluxesData.h"
 #include "biogeophys/SoilFluxesImpl.h"
-#include "biogeophys/SurfRunInfilData.h"
-#include "biogeophys/SurfRunInfilImpl.h"
+#include "biogeophys/SoilHydrologyData.h"
+#include "biogeophys/SoilHydrologyImpl.h"
 #include "biogeophys/RootWaterUpdateData.h"
 #include "biogeophys/RootWaterUpdateImpl.h"
 #include "biogeophys/HydrologyDrainageData.h"
@@ -108,11 +108,11 @@ protected:
     std::vector<double> qflx_evap_tot_col, qflx_snwcp_ice_col;
   };
 
-  /// SurfRunInfil outputs at column level (full domain).
+  /// SurfaceRunoffInfiltration outputs at column level (full domain).
   struct SurfRunFlow {
     int ncols = 0;
     std::vector<double> qflx_surf, qflx_infl, qflx_h2osfc_surf, h2osfc;
-    /// Columns SurfRunInfil actually computed (filter_hydrologyc, 0-based).
+    /// Columns SurfaceRunoffInfiltration actually computed (filter_hydrologyc, 0-based).
     /// Outside these the kernel leaves its views at their zero init, so those
     /// entries carry no meaning and must not be overlaid downstream.
     std::vector<int32_t> cols;
@@ -2021,7 +2021,7 @@ protected:
   }
 
   // ─────────────────────────────────────────────────────────────────
-  // Step 11: SurfRunInfil + RootWaterUpdate  (end-to-end)
+  // Step 11: SurfaceRunoffInfiltration + RootWaterUpdate  (end-to-end)
   //   Two sequential column-level kernels.
   //   Flowing from SoilFluxes: qflx_evap_grnd, qflx_ev_soil,
   //     qflx_ev_h2osfc (p2c aggregated to column).
@@ -2034,7 +2034,7 @@ protected:
                                       const SoilFlxFlow &sff) {
     SurfRunFlow srf;
 
-    // ── Part A: SurfRunInfil ──
+    // ── Part A: SurfaceRunoffInfiltration ──
     {
       auto inputs  = reader().get_inputs("surfrun", ts);
       auto outputs = reader().get_outputs("surfrun", ts);
@@ -2071,7 +2071,7 @@ protected:
       auto e_ice_vec = get_1d(inputs, "e_ice");
       const double e_ice = e_ice_vec.empty() ? 6.0 : e_ice_vec[0];
 
-      SurfRunInfilData sd(nc, ng, nfc_h, nfc_u, dt);
+      SurfaceRunoffInfiltrationData sd(nc, ng, nfc_h, nfc_u, dt);
       sd.origflag = origflag;
       sd.e_ice = e_ice;
       sd.h2osfcflag = 1;
@@ -2167,7 +2167,7 @@ protected:
           kv::set(sd.h2osfc, natural_col_idx_[i], v[i]);
       }
 
-      SurfRunInfil(sd);
+      SurfaceRunoffInfiltrationMixed(sd);
 
       auto filter_0h = filt_hydro;
       for (auto &x : filter_0h) x -= 1;
@@ -2300,7 +2300,7 @@ protected:
   // Step 12: HydrologyDrainage (end-to-end)
   //   Full-domain column-level with three-level indexing.
   //   Loads baseline from binary, overlays flowing values from
-  //   SoilFluxes (p2c) + SurfRunInfil + C-API.
+  //   SoilFluxes (p2c) + SurfaceRunoffInfiltration + C-API.
   // ─────────────────────────────────────────────────────────────────
 
   void run_hydrodrain_e2e(ELMxxType elm, int ts,
@@ -2386,9 +2386,9 @@ protected:
     load_2d_hd("h2osoi_liq", d.h2osoi_liq);
     load_2d_hd("h2osoi_ice", d.h2osoi_ice);
 
-    // ── Overlay flowing values from SurfRunInfil + SoilFluxes + C-API ──
-    // SurfRunInfil outputs (full-domain column vectors) — skip if unavailable
-    // Only the columns SurfRunInfil computed. Overlaying the whole domain
+    // ── Overlay flowing values from SurfaceRunoffInfiltration + SoilFluxes + C-API ──
+    // SurfaceRunoffInfiltration outputs (full-domain column vectors) — skip if unavailable
+    // Only the columns SurfaceRunoffInfiltration computed. Overlaying the whole domain
     // would push its zero-initialised views over columns outside
     // filter_hydrologyc, where the values loaded from the binary above are the
     // correct ones -- ELM produces those elsewhere in the timestep.
@@ -2555,10 +2555,10 @@ protected:
     // ── Step 10: SoilFluxes (e2e – receives SoilTemp outputs) ──
     auto sff = run_soilflx_e2e(elm, ts, stf);
 
-    // ── Step 11: SurfRunInfil + RootWaterUpdate (e2e – receives SoilFluxes p2c) ──
+    // ── Step 11: SurfaceRunoffInfiltration + RootWaterUpdate (e2e – receives SoilFluxes p2c) ──
     auto srf = run_surfrun_rootwu_e2e(elm, ts, sff);
 
-    // ── Step 12: HydrologyDrainage (e2e – receives SoilFluxes p2c + SurfRunInfil) ──
+    // ── Step 12: HydrologyDrainage (e2e – receives SoilFluxes p2c + SurfaceRunoffInfiltration) ──
     run_hydrodrain_e2e(elm, ts, sff, srf);
 
     ELMxxDestroy(&elm, &ierr);

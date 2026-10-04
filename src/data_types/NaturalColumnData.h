@@ -254,7 +254,7 @@ struct NaturalColumnData {
   DECLARE_DEVICE_VIEW(2DReal, tksatu)          // ELM: soilstate_vars%tksatu_col — (C, NLEVGRND) saturated thermal conductivity
   DECLARE_DEVICE_VIEW(2DReal, csol)            // ELM: soilstate_vars%csol_col — (C, NLEVGRND) heat capacity of solids [J/m³/K]
 
-  // ── Soil hydraulic properties (SurfRunInfil) ─────────────────
+  // ── Soil hydraulic properties (SurfaceRunoffInfiltration) ─────────────────
 
   DECLARE_DEVICE_VIEW(2DReal, hksat)           // ELM: soilstate_vars%hksat_col — (C, NLEVGRND) sat hydraulic conductivity [mm/s]
   DECLARE_DEVICE_VIEW(1DReal, wtfact)          // ELM: soilstate_vars%wtfact_col — max saturated fraction [-]
@@ -315,7 +315,7 @@ struct NaturalColumnData {
   DECLARE_DEVICE_VIEW(2DReal, tssbef)          // ELM: col_es%t_ssbef — (C, NLEVTOT) previous soil/snow temperature [K]
   DECLARE_DEVICE_VIEW(1DReal, errsoi_col)      // ELM: col_ef%errsoi — column energy balance error [W/m²]
 
-  // ── SurfRunInfil flux inputs ──────────────────────────────────────────
+  // ── SurfaceRunoffInfiltration flux inputs ──────────────────────────────────────────
 
   DECLARE_DEVICE_VIEW(1DReal, qflx_top_soil)   // ELM: col_wf%qflx_top_soil — net water input to soil [mm/s]
   DECLARE_DEVICE_VIEW(1DReal, qflx_evap_grnd_col) // ELM: col_wf%qflx_evap_grnd — column ground evaporation [mm/s]
@@ -333,7 +333,7 @@ struct NaturalColumnData {
   DECLARE_DEVICE_VIEW(1DReal, qflx_ev_soil_col) // ELM: col_wf%qflx_ev_soil — column soil evaporation [mm/s]
   DECLARE_DEVICE_VIEW(1DReal, qflx_ev_h2osfc_col) // ELM: col_wf%qflx_ev_h2osfc — column h2osfc evaporation [mm/s]
 
-  // ── SurfRunInfil outputs ──────────────────────────────────────────────
+  // ── SurfaceRunoffInfiltration outputs ──────────────────────────────────────────────
 
   DECLARE_DEVICE_VIEW(1DReal, qflx_surf)       // ELM: col_wf%qflx_surf — surface runoff [mm/s]
   DECLARE_DEVICE_VIEW(1DReal, fsat)            // ELM: soilhydrology_vars%fsat_col — saturated fraction [-]
@@ -604,7 +604,7 @@ struct NaturalColumnData {
     ALLOCATE_DEVICE_VIEW(tssbef,          Array2DReal, numColumns, NLEVTOT)
     ALLOCATE_DEVICE_VIEW(errsoi_col,      Array1DReal, numColumns)
 
-    // ── SurfRunInfil flux inputs ──
+    // ── SurfaceRunoffInfiltration flux inputs ──
     ALLOCATE_DEVICE_VIEW(qflx_top_soil,   Array1DReal, numColumns)
     ALLOCATE_DEVICE_VIEW(qflx_evap_grnd_col, Array1DReal, numColumns)
     ALLOCATE_DEVICE_VIEW(qflx_floodc,     Array1DReal, numColumns)
@@ -615,7 +615,7 @@ struct NaturalColumnData {
     ALLOCATE_DEVICE_VIEW(qflx_ev_soil_col, Array1DReal, numColumns)
     ALLOCATE_DEVICE_VIEW(qflx_ev_h2osfc_col, Array1DReal, numColumns)
 
-    // ── SurfRunInfil outputs ──
+    // ── SurfaceRunoffInfiltration outputs ──
     ALLOCATE_DEVICE_VIEW(qflx_surf,       Array1DReal, numColumns)
     ALLOCATE_DEVICE_VIEW(fsat,            Array1DReal, numColumns)
     ALLOCATE_DEVICE_VIEW(fcov,            Array1DReal, numColumns)

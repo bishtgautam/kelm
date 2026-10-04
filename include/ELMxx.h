@@ -1240,23 +1240,23 @@ ELMXX_EXTERN void ELMxxGetQflxSnowMelt(ELMxxType elm, double *values,
 ELMXX_EXTERN void ELMxxGetQflxInflCol(ELMxxType elm, double *values, int length,
                               ELMxxErrorCode *status);
 
-/// Get column qflx_top_soil (SurfRunInfil partition diagnostics).
+/// Get column qflx_top_soil (SurfaceRunoffInfiltration partition diagnostics).
 ELMXX_EXTERN void ELMxxGetQflxTopSoilCol(ELMxxType elm, double *values, int length,
                               ELMxxErrorCode *status);
 
-/// Get column fsat (SurfRunInfil partition diagnostics).
+/// Get column fsat (SurfaceRunoffInfiltration partition diagnostics).
 ELMXX_EXTERN void ELMxxGetFsat(ELMxxType elm, double *values, int length,
                               ELMxxErrorCode *status);
 
-/// Get column fcov (SurfRunInfil partition diagnostics).
+/// Get column fcov (SurfaceRunoffInfiltration partition diagnostics).
 ELMXX_EXTERN void ELMxxGetFcov(ELMxxType elm, double *values, int length,
                               ELMxxErrorCode *status);
 
-/// Get column zwt (SurfRunInfil partition diagnostics).
+/// Get column zwt (SurfaceRunoffInfiltration partition diagnostics).
 ELMXX_EXTERN void ELMxxGetZwt(ELMxxType elm, double *values, int length,
                               ELMxxErrorCode *status);
 
-/// Get column wtfact (SurfRunInfil partition diagnostics).
+/// Get column wtfact (SurfaceRunoffInfiltration partition diagnostics).
 ELMXX_EXTERN void ELMxxGetWtfact(ELMxxType elm, double *values, int length,
                               ELMxxErrorCode *status);
 
@@ -1985,7 +1985,7 @@ ELMXX_EXTERN void ELMxxSetEflxH2osfcToSnow(ELMxxType elm, const double *values, 
 ELMXX_EXTERN void ELMxxSetErrseiCol(ELMxxType elm, const double *values, int length, ELMxxErrorCode *status);
 
 /* ===================================================================
- *  Setters — SurfRunInfil inputs
+ *  Setters — SurfaceRunoffInfiltration inputs
  * =================================================================== */
 
 ELMXX_EXTERN void ELMxxSetQflxTopSoil(ELMxxType elm, const double *values, int length, ELMxxErrorCode *status);
@@ -1996,7 +1996,7 @@ ELMXX_EXTERN void ELMxxSetQflxEvSoilCol(ELMxxType elm, const double *values, int
 ELMXX_EXTERN void ELMxxSetQflxEvH2osfcCol(ELMxxType elm, const double *values, int length, ELMxxErrorCode *status);
 
 /* ===================================================================
- *  Setters — SurfRunInfil outputs (also intermediate)
+ *  Setters — SurfaceRunoffInfiltration outputs (also intermediate)
  * =================================================================== */
 
 ELMXX_EXTERN void ELMxxSetQflxSurf(ELMxxType elm, const double *values, int length, ELMxxErrorCode *status);
@@ -2212,7 +2212,7 @@ ELMXX_EXTERN void ELMxxSetSharedQflxFloodg(ELMxxType elm, const double *values, 
  * ║    ELMxxCompute<K>  — run the kernel                             ║
  * ║                                                                   ║
  * ║  Prefixes: ST=SoilTemperature, SF=SoilFluxes,                    ║
- * ║    SRI=SurfRunInfil, RWU=RootWaterUpdate,                        ║
+ * ║    SRI=SurfaceRunoffInfiltration, RWU=RootWaterUpdate,                        ║
  * ║    HD=HydrologyDrainage, LF=LakeFluxes,                          ║
  * ║    LT=LakeTemperature, LH=LakeHydrology                          ║
  * ╚═══════════════════════════════════════════════════════════════════╝ */
@@ -2275,7 +2275,7 @@ ELMXX_EXTERN void ELMxxGetST_FnOut(ELMxxType elm, double *values, const int size
 ELMXX_EXTERN void ELMxxComputeSoilTemperature(ELMxxType elm, ELMxxErrorCode *status);
 /// Run SoilTemperature for natural columns only.
 /// Soil water transport (Richards) on natural columns.
-/// Must run after SurfRunInfil (supplies qflx_infl) and RootWaterUpdate
+/// Must run after SurfaceRunoffInfiltration (supplies qflx_infl) and RootWaterUpdate
 /// (supplies qflx_rootsoi), which is where ELM places SoilWater inside
 /// HydrologyNoDrainage.
 ELMXX_EXTERN void ELMxxComputeSoilWaterNatural(ELMxxType elm, double dtime, ELMxxErrorCode *status);
@@ -2409,10 +2409,10 @@ ELMXX_EXTERN void ELMxxComputeSoilFluxesNatural(ELMxxType elm, ELMxxErrorCode *s
 ELMXX_EXTERN void ELMxxComputeSoilFluxesUrban(ELMxxType elm, ELMxxErrorCode *status);
 
 /* ===================================================================
- *  SurfRunInfil (SRI)
+ *  SurfaceRunoffInfiltration (SRI)
  * =================================================================== */
 
-/// Initialize SurfRunInfil data.
+/// Initialize SurfaceRunoffInfiltration data.
 ELMXX_EXTERN void ELMxxInitSRI(ELMxxType elm, int numCols, int numGridcells,
                                 int numFilterHydro, int numFilterUrban,
                                 double dtime, ELMxxErrorCode *status);
@@ -2469,12 +2469,12 @@ ELMXX_EXTERN void ELMxxGetSRI_QflxH2osfcSurf(ELMxxType elm, double *values, int 
 ELMXX_EXTERN void ELMxxGetSRI_QflxGrossInflSoil(ELMxxType elm, double *values, int length, ELMxxErrorCode *status);
 ELMXX_EXTERN void ELMxxGetSRI_QflxGrossEvapSoil(ELMxxType elm, double *values, int length, ELMxxErrorCode *status);
 
-/// Run SurfRunInfil.
-ELMXX_EXTERN void ELMxxComputeSurfRunInfil(ELMxxType elm, ELMxxErrorCode *status);
-/// Run SurfRunInfil for natural columns only.
-ELMXX_EXTERN void ELMxxComputeSurfRunInfilHydroActive(ELMxxType elm, ELMxxErrorCode *status);
-/// Run SurfRunInfil for urban columns only.
-ELMXX_EXTERN void ELMxxComputeSurfRunInfilUrban(ELMxxType elm, ELMxxErrorCode *status);
+/// Run SurfaceRunoffInfiltration.
+ELMXX_EXTERN void ELMxxComputeSurfaceRunoffInfiltrationMixed(ELMxxType elm, ELMxxErrorCode *status);
+/// Run SurfaceRunoffInfiltration for natural columns only.
+ELMXX_EXTERN void ELMxxComputeSurfaceRunoffInfiltration(ELMxxType elm, ELMxxErrorCode *status);
+/// Run SurfaceRunoffInfiltration for urban columns only.
+ELMXX_EXTERN void ELMxxComputeSurfaceRunoffInfiltrationUrban(ELMxxType elm, ELMxxErrorCode *status);
 
 /* ===================================================================
  *  RootWaterUpdate (RWU)

@@ -46,7 +46,7 @@ struct SoilWaterData {
   DECLARE_DEVICE_VIEW(1DR8, zwt);   // water table depth [m]
 
   // -- Inputs produced by earlier kernels --
-  DECLARE_DEVICE_VIEW(1DR8, qflx_infl);     // SurfRunInfil [mm/s]
+  DECLARE_DEVICE_VIEW(1DR8, qflx_infl);     // SurfaceRunoffInfiltration [mm/s]
   DECLARE_DEVICE_VIEW(2DR8, qflx_rootsoi);  // RootWaterUpdate [mm/s]
 
   // -- Outputs --

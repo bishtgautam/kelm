@@ -2099,14 +2099,14 @@ int main(int argc, char **argv) {
   sfxRes.printSummary();
 
   // ════════════════════════════════════════════════════════════════════
-  //  Phase 11a — SurfRunInfil  (routine: "surfrun")
+  //  Phase 11a — SurfaceRunoffInfiltration  (routine: "surfrun")
   //
   //  Uses shared-kernel C-API (ELMxxInitSRI).
   //  Reads static column metadata from "colmeta" snapshot at ts=1.
   //  Filters: filter_hydrologyc, filter_urbanc.
   // ════════════════════════════════════════════════════════════════════
 
-  PhaseResult sriRes("SurfRunInfil", 1.0e-7, mpi_rank);
+  PhaseResult sriRes("SurfaceRunoffInfiltration", 1.0e-7, mpi_rank);
 
   // Discover dimensions
   int sriNC = 0, sriNG = 0, sriNFH = 0, sriNFU = 0;
@@ -2253,7 +2253,7 @@ int main(int argc, char **argv) {
         }
       }
 
-      ELMxxCall(ELMxxComputeSurfRunInfil(elm, &ierr), &ierr);
+      ELMxxCall(ELMxxComputeSurfaceRunoffInfiltrationMixed(elm, &ierr), &ierr);
 
       // ── Compare at filtered hydrology columns ──────────────────────
       bool timestepOK = true;

@@ -33,7 +33,7 @@ struct UrbanColumnData {
   DECLARE_DEVICE_VIEW(1DI4, col_pfti) // ELM: col_pp%pfti
 
   // Column soil state (NLEVTOT-sized for SoilFluxes, NLEVGRND-sized _soi
-  // variants for SurfRunInfil / HydrologyDrainage)
+  // variants for SurfaceRunoffInfiltration / HydrologyDrainage)
   DECLARE_DEVICE_VIEW(2DR8, dz) // ELM: col_pp%dz
   DECLARE_DEVICE_VIEW(2DR8, h2osoi_liq) // ELM: col_ws%h2osoi_liq
   DECLARE_DEVICE_VIEW(2DR8, h2osoi_ice) // ELM: col_ws%h2osoi_ice

@@ -80,7 +80,7 @@ The C++ driver (`elmxx_driver`) reads a pre-recorded ELM diagnostic binary
 produced by a Fortran ELM run and executes the full ELM physics sequence
 (SurfaceRadiation → UrbanRadiation → CanopyHydrology → CanopySunShadeFractions
 → CanopyTemperature → BareGroundFluxes → CanopyFluxes → UrbanFluxes →
-LakeFluxes → LakeTemperature → SoilTemperature → SoilFluxes → SurfRunInfil
+LakeFluxes → LakeTemperature → SoilTemperature → SoilFluxes → SurfaceRunoffInfiltration
 → RootWaterUpdate → HydrologyDrainage → LakeHydrology) for every timestep.
 
 ```bash
@@ -172,7 +172,7 @@ ctest -j4 --output-on-failure    # run in parallel
 | `test_soiltemp_urban_val` | SoilTemperature (urban) |
 | `test_soilflx_val` | SoilFluxes |
 | `test_hydrodrain_val` | HydrologyDrainage |
-| `test_surfruninf_val` | SurfRunInfil |
+| `test_surfruninf_val` | SurfaceRunoffInfiltration |
 | `test_rootwu_val` | RootWaterUpdate |
 | `test_lakeflux_val` | LakeFluxes |
 | `test_laketemp_val` | LakeTemperature |

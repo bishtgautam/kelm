@@ -329,7 +329,7 @@ void ELMxxSetErrseiCol(ELMxxType elm, const double *v, int n, ELMxxErrorCode *s)
 { ELMXX::SetView1D(elm->naturalCol.errsoi_col, v, n, s); }
 
 // =====================================================================
-//  SurfRunInfil flux inputs
+//  SurfaceRunoffInfiltration flux inputs
 // =====================================================================
 
 void ELMxxSetQflxTopSoil(ELMxxType elm, const double *v, int n, ELMxxErrorCode *s)
@@ -351,7 +351,7 @@ void ELMxxSetQflxEvH2osfcCol(ELMxxType elm, const double *v, int n, ELMxxErrorCo
 { ELMXX::SetView1D(elm->naturalCol.qflx_ev_h2osfc_col, v, n, s); }
 
 // =====================================================================
-//  SurfRunInfil outputs (intermediate)
+//  SurfaceRunoffInfiltration outputs (intermediate)
 // =====================================================================
 
 void ELMxxSetQflxSurf(ELMxxType elm, const double *v, int n, ELMxxErrorCode *s)

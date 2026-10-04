@@ -327,7 +327,7 @@ TEST_F(SoilHydroValidation, WaterTableSweep) {
       // ELM's WaterTable ends with a dew/sublimation renewal of soil layer 1
       // (SoilHydrologyMod.F90:1136-1155), gated on snl == 0. ELMxx does NOT
       // have it here, deliberately: the identical block already runs in
-      // SurfRunInfil's SurfRun_DewSublimation pass, added to fix G9, and doing
+      // SurfaceRunoffInfiltration's SurfRun_DewSublimation pass, added to fix G9, and doing
       // both would double dew into the top soil layer every step (recorded in
       // the port's own commit message, e8f8032). So layer 1 is excluded from
       // this comparison exactly where ELM's block is active. Everything below

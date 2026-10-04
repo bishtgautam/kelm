@@ -2,7 +2,7 @@
 /// Data-driven validation test for the combined SurfaceRunoff + Infiltration kernel.
 ///
 /// Reads the 2x1_brazil elm_diagnostics.bin binary, loads column-level
-/// inputs from surfrun_in:*, runs SurfRunInfil(), and compares all
+/// inputs from surfrun_in:*, runs SurfaceRunoffInfiltrationMixed(), and compares all
 /// outputs against surfrun_out:* reference values.
 ///
 /// Also validates against infil_mid:* snapshot labels (fsat, qinmax,
@@ -15,8 +15,8 @@
 
 #include "utils/DiagnosticReader.h"
 #include "main/Constants.h"
-#include "biogeophys/SurfRunInfilData.h"
-#include "biogeophys/SurfRunInfilImpl.h"
+#include "biogeophys/SoilHydrologyData.h"
+#include "biogeophys/SoilHydrologyImpl.h"
 
 #include <Kokkos_Core.hpp>
 #include <gtest/gtest.h>
@@ -172,7 +172,7 @@ protected:
     const double e_ice = e_ice_vec.empty() ? 6.0 : e_ice_vec[0];
 
     // ── Allocate data struct ──
-    SurfRunInfilData d(nc, ng, nfc_h, nfc_u, dtime);
+    SurfaceRunoffInfiltrationData d(nc, ng, nfc_h, nfc_u, dtime);
     d.origflag = origflag;
     d.e_ice = e_ice;
     d.h2osfcflag = 1;
@@ -271,7 +271,7 @@ protected:
     // Run the kernel
     // ═══════════════════════════════════════════════════════════════════
 
-    SurfRunInfil(d);
+    SurfaceRunoffInfiltrationMixed(d);
 
     // ═══════════════════════════════════════════════════════════════════
     // Compare outputs at filtered column indices

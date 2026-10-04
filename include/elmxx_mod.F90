@@ -5461,12 +5461,12 @@ module elmxx_mod
       integer(c_int)        :: status
     end subroutine ELMxxGetSRI_QflxGrossEvapSoil_C
 
-    subroutine ELMxxComputeSurfRunInfil_C(elm, status) &
-        bind(C, name="ELMxxComputeSurfRunInfil")
+    subroutine ELMxxComputeSurfaceRunoffInfiltrationMixed_C(elm, status) &
+        bind(C, name="ELMxxComputeSurfaceRunoffInfiltrationMixed")
       import :: c_int, c_ptr
       type(c_ptr), value    :: elm
       integer(c_int)        :: status
-    end subroutine ELMxxComputeSurfRunInfil_C
+    end subroutine ELMxxComputeSurfaceRunoffInfiltrationMixed_C
 
     subroutine ELMxxInitRWU_C(elm, numCols, numPatches, numFilterC, status) &
         bind(C, name="ELMxxInitRWU")
@@ -7991,12 +7991,12 @@ module elmxx_mod
       integer(c_int)     :: status
     end subroutine ELMxxComputeSoilFluxesNatural_C
 
-    subroutine ELMxxComputeSurfRunInfilHydroActive_C(elm, status) &
-        bind(C, name="ELMxxComputeSurfRunInfilHydroActive")
+    subroutine ELMxxComputeSurfaceRunoffInfiltration_C(elm, status) &
+        bind(C, name="ELMxxComputeSurfaceRunoffInfiltration")
       import :: c_int, c_ptr
       type(c_ptr), value :: elm
       integer(c_int)     :: status
-    end subroutine ELMxxComputeSurfRunInfilHydroActive_C
+    end subroutine ELMxxComputeSurfaceRunoffInfiltration_C
 
     subroutine ELMxxComputeRootWaterUpdateNatural_C(elm, status) &
         bind(C, name="ELMxxComputeRootWaterUpdateNatural")
@@ -13556,11 +13556,11 @@ contains
     call ELMxxGetSRI_QflxGrossEvapSoil_C(elm%ptr, c_loc(values), length, status)
   end subroutine ELMxxGetSRI_QflxGrossEvapSoil
 
-  subroutine ELMxxComputeSurfRunInfil(elm, status)
+  subroutine ELMxxComputeSurfaceRunoffInfiltrationMixed(elm, status)
     type(ELMxxType), intent(in) :: elm
     integer(c_int), intent(out) :: status
-    call ELMxxComputeSurfRunInfil_C(elm%ptr, status)
-  end subroutine ELMxxComputeSurfRunInfil
+    call ELMxxComputeSurfaceRunoffInfiltrationMixed_C(elm%ptr, status)
+  end subroutine ELMxxComputeSurfaceRunoffInfiltrationMixed
 
   subroutine ELMxxInitRWU(elm, numCols, numPatches, numFilterC, status)
     type(ELMxxType), intent(in) :: elm
@@ -15806,11 +15806,11 @@ contains
     call ELMxxComputeSoilFluxesNatural_C(elm%ptr, status)
   end subroutine ELMxxComputeSoilFluxesNatural
 
-  subroutine ELMxxComputeSurfRunInfilHydroActive(elm, status)
+  subroutine ELMxxComputeSurfaceRunoffInfiltration(elm, status)
     type(ELMxxType), intent(in)  :: elm
     integer(c_int),  intent(out) :: status
-    call ELMxxComputeSurfRunInfilHydroActive_C(elm%ptr, status)
-  end subroutine ELMxxComputeSurfRunInfilHydroActive
+    call ELMxxComputeSurfaceRunoffInfiltration_C(elm%ptr, status)
+  end subroutine ELMxxComputeSurfaceRunoffInfiltration
 
   subroutine ELMxxComputeRootWaterUpdateNatural(elm, status)
     type(ELMxxType), intent(in)  :: elm

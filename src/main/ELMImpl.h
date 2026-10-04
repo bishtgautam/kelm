@@ -20,7 +20,7 @@
 // Build*NaturalView / Build*UrbanView functions.
 #include "biogeophys/SoilTemperatureData.h"
 #include "biogeophys/SoilFluxesData.h"
-#include "biogeophys/SurfRunInfilData.h"
+#include "biogeophys/SoilHydrologyData.h"
 #include "biogeophys/RootWaterUpdateData.h"
 #include "biogeophys/HydrologyDrainageData.h"
 #include "biogeophys/LakeData.h"
@@ -103,7 +103,7 @@ struct _p_ELMxx {
   // --- Legacy standalone kernel data structs (for standalone validation) ---
   SoilTemperatureData  soilTemp;
   SoilFluxesData       soilFluxes;
-  SurfRunInfilData     surfRunInfil;
+  SurfaceRunoffInfiltrationData     surfRunInfil;
   RootWaterUpdateData  rootWaterUpdate;
   HydrologyDrainageData hydrologyDrainage;
   LakeData             lakeFluxes;
@@ -132,11 +132,11 @@ struct _p_ELMxx {
   // as (frac_h2osfc - fsat)*qinmax instead of frac_h2osfc*qinmax, so April
   // ponds on 1x1_glc drained ~6x too slowly (H2OSFC 8.4e-2). Inert whenever
   // frac_h2osfc == 0, which is every step any reference binary recorded.
-  int    use_modified_infil = 0;  // SurfRunInfil: modified infiltration
+  int    use_modified_infil = 0;  // SurfaceRunoffInfiltration: modified infiltration
   double e_ice            = 6.0;  // Ice impedance exponent (elm_varcon)
-  double pc               = 0.5;  // SurfRunInfil: ponding threshold
-  double mu               = 0.5;  // SurfRunInfil: h2osfc outflow exponent
-  double pondmx_urban     = 10.0; // SurfRunInfil: urban max ponding [mm]
+  double pc               = 0.5;  // SurfaceRunoffInfiltration: ponding threshold
+  double mu               = 0.5;  // SurfaceRunoffInfiltration: h2osfc outflow exponent
+  double pondmx_urban     = 10.0; // SurfaceRunoffInfiltration: urban max ponding [mm]
   // Drainage: read from the pft params file, absent there in this project's
   // cases, so ELM's fallback applies (pftvarcon.F90:1034).
   double rsub_top_globalmax = 10.0; // max topographic baseflow [mm/s]

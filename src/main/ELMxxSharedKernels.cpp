@@ -1,6 +1,6 @@
 /// @file ELMxxSharedKernels.cpp
 /// C API implementation for shared-kernel adapters (SoilTemperature, SoilFluxes,
-/// SurfRunInfil, RootWaterUpdate, HydrologyDrainage).
+/// SurfaceRunoffInfiltration, RootWaterUpdate, HydrologyDrainage).
 ///
 /// Each kernel has: Init, Set*, Get*, Compute functions.
 /// The kernel data structs are stored directly in _p_ELMxx and
@@ -16,7 +16,7 @@
 // Kernel implementations (legacy unified Compute functions)
 #include "biogeophys/SoilTemperatureImpl.h"
 #include "biogeophys/SoilFluxesImpl.h"
-#include "biogeophys/SurfRunInfilImpl.h"
+#include "biogeophys/SoilHydrologyImpl.h"
 #include "biogeophys/RootWaterUpdateImpl.h"
 #include "biogeophys/HydrologyDrainageImpl.h"
 
@@ -323,7 +323,7 @@ void ELMxxComputeSoilFluxes(ELMxxType elm, ELMxxErrorCode *status) {
 }
 
 /* ╔═══════════════════════════════════════════════════════════════════╗
- * ║  SurfRunInfil (SRI)                                              ║
+ * ║  SurfaceRunoffInfiltration (SRI)                                              ║
  * ╚═══════════════════════════════════════════════════════════════════╝ */
 
 void ELMxxInitSRI(ELMxxType elm, int numCols, int numGridcells,
@@ -340,7 +340,7 @@ void ELMxxInitSRI(ELMxxType elm, int numCols, int numGridcells,
   try {
     elm->EnsureSharedMetadata(0, numGridcells, 0, 0, numFilterHydro,
                               numFilterUrban);
-    elm->surfRunInfil = ELMXX::SurfRunInfilData(numCols, numGridcells,
+    elm->surfRunInfil = ELMXX::SurfaceRunoffInfiltrationData(numCols, numGridcells,
                           numFilterHydro, numFilterUrban, dtime);
     *status = ELMXX_SUCCESS;
   } catch (...) { *status = ELMXX_ERR_INTERNAL; }
@@ -450,13 +450,13 @@ SRI_GET1D(ELMxxGetSRI_QflxGrossEvapSoil,    qflx_gross_evap_soil)
 #undef SRI_GET1D
 #undef SRI_GET2D
 
-void ELMxxComputeSurfRunInfil(ELMxxType elm, ELMxxErrorCode *status) {
+void ELMxxComputeSurfaceRunoffInfiltrationMixed(ELMxxType elm, ELMxxErrorCode *status) {
   if (elm == nullptr || status == nullptr) {
     if (status) *status = ELMXX_ERR_INVALID_ARGUMENT;
     return;
   }
   try {
-    ELMXX::SurfRunInfil(elm->surfRunInfil);
+    ELMXX::SurfaceRunoffInfiltrationMixed(elm->surfRunInfil);
     *status = ELMXX_SUCCESS;
   } catch (...) { *status = ELMXX_ERR_INTERNAL; }
 }

@@ -221,7 +221,7 @@ struct Ctx {
   int stNC = 0;                 // SoilTemp: non-urban column count
   std::vector<int> stNonUrbanColIdx; // full-domain indices of non-urban cols
   int sfNC = 0, sfNP = 0, sfNL = 0, sfNFC = 0, sfNFP = 0; // SoilFluxes
-  int sriNC = 0, sriNG = 0, sriNFH = 0, sriNFU = 0;       // SurfRunInfil
+  int sriNC = 0, sriNG = 0, sriNFH = 0, sriNFU = 0;       // SurfaceRunoffInfiltration
   int rwuNC = 0, rwuNP = 0, rwuNFC = 0;                    // RootWaterUpdate
   int hdNC = 0, hdNT = 0, hdNG = 0, hdNFC = 0;             // HydrologyDrainage
 
@@ -855,7 +855,7 @@ static void initSharedKernels(Ctx &c) {
     }
   }
 
-  // ── SurfRunInfil ──
+  // ── SurfaceRunoffInfiltration ──
   {
     auto inp = c.reader->get_inputs("surfrun", ts0);
     if (!inp.empty()) {
@@ -1099,7 +1099,7 @@ int main(int argc, char **argv) {
     // Shared-kernel phases (read from persistent state written above)
     ELMxxCall(ELMxxComputeSoilTemperatureNatural(c.elm, &c.ierr), &c.ierr);
     ELMxxCall(ELMxxComputeSoilFluxesNatural(c.elm, &c.ierr), &c.ierr);
-    ELMxxCall(ELMxxComputeSurfRunInfilHydroActive(c.elm, &c.ierr), &c.ierr);
+    ELMxxCall(ELMxxComputeSurfaceRunoffInfiltration(c.elm, &c.ierr), &c.ierr);
     ELMxxCall(ELMxxComputeRootWaterUpdateNatural(c.elm, &c.ierr), &c.ierr);
     ELMxxCall(ELMxxComputeHydrologyDrainageNatural(c.elm, &c.ierr), &c.ierr);
 
