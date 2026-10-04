@@ -154,6 +154,10 @@ struct NaturalColumnData {
   DECLARE_DEVICE_VIEW(2DReal, h2osoi_ice_sno)  // (C, NLEVSNO)
   DECLARE_DEVICE_VIEW(2DReal, t_soisno_sno)    // (C, NLEVSNO)
   DECLARE_DEVICE_VIEW(2DReal, dz_sno)          // (C, NLEVSNO)
+  // Thickness [m] CanopyHydrology added to the top snow layer this step.
+  // ELM moves dz there but not z/zi, so SoilTemperature sees the top layer
+  // at last step's position; the _p1 geometry rebuild needs this to match.
+  DECLARE_DEVICE_VIEW(1DReal, dz_snowf_top)    // (C)
   DECLARE_DEVICE_VIEW(2DReal, t_soisno_soi)    // (C, NLEVGRND)
 
   DECLARE_DEVICE_VIEW(2DReal, h2osoi_liq)      // col_ws%h2osoi_liq — soil liquid water [kg/m²] (C, NLEVTOT)
@@ -473,6 +477,7 @@ struct NaturalColumnData {
     ALLOCATE_DEVICE_VIEW(h2osoi_ice_sno, Array2DReal, numColumns, NLEVSNO)
     ALLOCATE_DEVICE_VIEW(t_soisno_sno,   Array2DReal, numColumns, NLEVSNO)
     ALLOCATE_DEVICE_VIEW(dz_sno,         Array2DReal, numColumns, NLEVSNO)
+    ALLOCATE_DEVICE_VIEW(dz_snowf_top,   Array1DReal, numColumns)
     ALLOCATE_DEVICE_VIEW(t_soisno_soi,   Array2DReal, numColumns, NLEVGRND)
     ALLOCATE_DEVICE_VIEW(h2osoi_liq_soi, Array2DReal, numColumns, NLEVGRND)
     ALLOCATE_DEVICE_VIEW(h2osoi_ice_soi, Array2DReal, numColumns, NLEVGRND)

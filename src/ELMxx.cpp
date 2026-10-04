@@ -3109,15 +3109,27 @@ static void ExpandSoilTemperatureNaturalState(ELMxxType elm) {
         // soil half is static. zi_p1(nlevsno) is the ground surface, the
         // anchor the stack hangs from, so z and zi go negative above it as
         // ELM has them.
+        //
+        // The top layer is placed WITHOUT this step's snowfall. ELM's
+        // CanopyHydrology adds dz_snowf*dtime to dz(snl+1) but recomputes
+        // z/zi only in Combine/Divide at the end of the step, so its solve
+        // uses the new dz with last step's node and top interface. Rebuilding
+        // from the current dz instead put the top node 1 mm higher per 2 mm
+        // of new snow and moved the top-layer temperature 1.6e-2 K in one
+        // snowfall step from identical state (2026-10-04 probe). dz_p1 stays
+        // the current thickness, as ELM's dz does.
         elm->naturalCol.zi_p1(c, nlevsno) = 0.0;
         const int nsnow = -elm->naturalCol.snl(c);
         for (int sslot = 0; sslot < nsnow; ++sslot) {
           const int e = ELMXX::ElmSnowSlot(sslot);   // _p1 is ELM-ordered
           const double dzs = elm->naturalCol.dz_sno(c, sslot);
+          const double dz_geom = (sslot == nsnow - 1)
+              ? dzs - elm->naturalCol.dz_snowf_top(c) : dzs;
           elm->naturalCol.dz_p1(c, e) = dzs;
-          elm->naturalCol.z_p1(c, e)  = elm->naturalCol.zi_p1(c, e + 1) - 0.5 * dzs;
-          elm->naturalCol.zi_p1(c, e) = elm->naturalCol.zi_p1(c, e + 1) - dzs;
+          elm->naturalCol.z_p1(c, e)  = elm->naturalCol.zi_p1(c, e + 1) - 0.5 * dz_geom;
+          elm->naturalCol.zi_p1(c, e) = elm->naturalCol.zi_p1(c, e + 1) - dz_geom;
         }
+        elm->naturalCol.dz_snowf_top(c) = 0.0;
         for (int sslot = nsnow; sslot < nlevsno; ++sslot) {
           const int e = ELMXX::ElmSnowSlot(sslot);
           elm->naturalCol.dz_p1(c, e) = 0.0;

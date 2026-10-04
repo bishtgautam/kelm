@@ -387,6 +387,10 @@ void CanopyHydrologyColumn(
     const int jtop = -snl - 1;   // top (surface) snow layer under H7
     col.h2osoi_ice_sno(c, jtop) += newsnow;
     col.dz_sno(c, jtop) += dz_snowf * dtime;
+    // ELM updates dz here but leaves z/zi until Combine/Divide, so its
+    // SoilTemperature places the top layer as it was before this snowfall.
+    // Recorded for ExpandSoilTemperatureNaturalState, which consumes it.
+    col.dz_snowf_top(c) = dz_snowf * dtime;
   }
 
   // --- Write column outputs ---
