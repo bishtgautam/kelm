@@ -71,8 +71,12 @@ protected:
                 {"snow_depth", ELMxxSetSnowDepth},
                 {"int_snow", ELMxxSetIntSnow},
                 {"qflx_snomelt", ELMxxSetQflxSnomelt},
-                {"qflx_snomelt", ELMxxSetQflxSnowMelt},
                 {"qflx_rain_grnd", ELMxxSetQflxRainGrnd}});
+    // qflx_snow_melt is deliberately NOT seeded from qflx_snomelt. ELM's
+    // PhaseChange zeroes it (SoilTemperatureMod.F90:1499) and SnowWater then
+    // adds the layered pack's bottom outflow to it, so it enters SnowWater
+    // as 0; the thin-snow branch sets it itself. Seeding it with the melt
+    // passed in January, when nothing melts, and failed every melt step.
 
     auto set_snow_field = [&](const char *name, Setter2D setter) {
       int n1, n2;
