@@ -13,6 +13,7 @@ set(ELMXX_SOURCES
     CanopyFluxes.cpp
     UrbanFluxes.cpp
     History.cpp
+    Restart.cpp
 )
 
 set(ELMXX_FORTRAN_SOURCES

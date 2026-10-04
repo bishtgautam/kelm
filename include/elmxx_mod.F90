@@ -8633,6 +8633,61 @@ module elmxx_mod
       integer(c_int)        :: status
     end subroutine ELMxxHistoryGetField_C
 
+    subroutine ELMxxRestartFieldCount_C(elm, count, status) &
+        bind(C, name="ELMxxRestartFieldCount")
+      import :: c_ptr, c_int
+      type(c_ptr), value :: elm
+      integer(c_int)     :: count
+      integer(c_int)     :: status
+    end subroutine ELMxxRestartFieldCount_C
+
+    subroutine ELMxxRestartFieldInfo_C(elm, i, name, namelen, n1, n2, status) &
+        bind(C, name="ELMxxRestartFieldInfo")
+      import :: c_ptr, c_int
+      type(c_ptr), value    :: elm
+      integer(c_int), value :: i
+      type(c_ptr), value    :: name
+      integer(c_int), value :: namelen
+      integer(c_int)        :: n1, n2
+      integer(c_int)        :: status
+    end subroutine ELMxxRestartFieldInfo_C
+
+    subroutine ELMxxRestartFieldGet_C(elm, i, buf, length, status) &
+        bind(C, name="ELMxxRestartFieldGet")
+      import :: c_ptr, c_int
+      type(c_ptr), value    :: elm
+      integer(c_int), value :: i
+      type(c_ptr), value    :: buf
+      integer(c_int), value :: length
+      integer(c_int)        :: status
+    end subroutine ELMxxRestartFieldGet_C
+
+    subroutine ELMxxRestartFieldSet_C(elm, i, buf, length, status) &
+        bind(C, name="ELMxxRestartFieldSet")
+      import :: c_ptr, c_int
+      type(c_ptr), value    :: elm
+      integer(c_int), value :: i
+      type(c_ptr), value    :: buf
+      integer(c_int), value :: length
+      integer(c_int)        :: status
+    end subroutine ELMxxRestartFieldSet_C
+
+    function ELMxxHistoryGetNacs_C(elm, status) result(nacs) &
+        bind(C, name="ELMxxHistoryGetNacs")
+      import :: c_ptr, c_int
+      type(c_ptr), value :: elm
+      integer(c_int)     :: status
+      integer(c_int)     :: nacs
+    end function ELMxxHistoryGetNacs_C
+
+    subroutine ELMxxHistorySetNacs_C(elm, nacs, status) &
+        bind(C, name="ELMxxHistorySetNacs")
+      import :: c_ptr, c_int
+      type(c_ptr), value    :: elm
+      integer(c_int), value :: nacs
+      integer(c_int)        :: status
+    end subroutine ELMxxHistorySetNacs_C
+
     subroutine ELMxxHistoryReset_C(elm, status) &
         bind(C, name="ELMxxHistoryReset")
       import :: c_ptr, c_int
@@ -16345,5 +16400,58 @@ contains
     integer(c_int), intent(out) :: status
     call ELMxxHistoryReset_C(elm%ptr, status)
   end subroutine ELMxxHistoryReset
+
+  subroutine ELMxxRestartFieldCount(elm, count, status)
+    type(ELMxxType), intent(in) :: elm
+    integer(c_int), intent(out) :: count, status
+    call ELMxxRestartFieldCount_C(elm%ptr, count, status)
+  end subroutine ELMxxRestartFieldCount
+
+  !> i is 0-based, as in the C API.
+  subroutine ELMxxRestartFieldInfo(elm, i, name, n1, n2, status)
+    type(ELMxxType), intent(in) :: elm
+    integer(c_int), intent(in) :: i
+    character(len=*), intent(out) :: name
+    integer(c_int), intent(out) :: n1, n2, status
+    character(kind=c_char, len=len(name)+1), target :: cbuf
+    integer :: n
+    call ELMxxRestartFieldInfo_C(elm%ptr, i, c_loc(cbuf), len(cbuf), n1, n2, status)
+    name = ' '
+    if (status == ELMXX_SUCCESS) then
+      n = index(cbuf, c_null_char) - 1
+      if (n < 0) n = len(cbuf)
+      name = cbuf(1:n)
+    end if
+  end subroutine ELMxxRestartFieldInfo
+
+  subroutine ELMxxRestartFieldGet(elm, i, buf, length, status)
+    type(ELMxxType), intent(in) :: elm
+    integer(c_int), intent(in) :: i, length
+    real(c_double), target, intent(inout) :: buf(*)
+    integer(c_int), intent(out) :: status
+    call ELMxxRestartFieldGet_C(elm%ptr, i, c_loc(buf), length, status)
+  end subroutine ELMxxRestartFieldGet
+
+  subroutine ELMxxRestartFieldSet(elm, i, buf, length, status)
+    type(ELMxxType), intent(in) :: elm
+    integer(c_int), intent(in) :: i, length
+    real(c_double), target, intent(in) :: buf(*)
+    integer(c_int), intent(out) :: status
+    call ELMxxRestartFieldSet_C(elm%ptr, i, c_loc(buf), length, status)
+  end subroutine ELMxxRestartFieldSet
+
+  function ELMxxHistoryGetNacs(elm, status) result(nacs)
+    type(ELMxxType), intent(in) :: elm
+    integer(c_int), intent(out) :: status
+    integer(c_int) :: nacs
+    nacs = ELMxxHistoryGetNacs_C(elm%ptr, status)
+  end function ELMxxHistoryGetNacs
+
+  subroutine ELMxxHistorySetNacs(elm, nacs, status)
+    type(ELMxxType), intent(in) :: elm
+    integer(c_int), intent(in) :: nacs
+    integer(c_int), intent(out) :: status
+    call ELMxxHistorySetNacs_C(elm%ptr, nacs, status)
+  end subroutine ELMxxHistorySetNacs
 
 end module elmxx_mod

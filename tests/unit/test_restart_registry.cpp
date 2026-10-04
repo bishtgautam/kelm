@@ -1,0 +1,162 @@
+/// @file test_restart_registry.cpp
+/// The restart field registry (Stage 6): every persistent view round-trips
+/// bit-exactly through the copy-in/copy-out API, writes land in the model's
+/// LIVE state, and the active history accumulators are included.
+///
+/// The registry's static list is generated from the container headers; that
+/// it is in sync with them is a separate CTest (RestartRegistrySync), which
+/// re-runs tools/gen_restart_registry.py --check.
+
+#include "ELMxx.h"
+
+#include <Kokkos_Core.hpp>
+#include <gtest/gtest.h>
+
+#include <cmath>
+#include <string>
+#include <vector>
+
+namespace {
+
+constexpr int NC = 3;
+constexpr int NP = 5;
+
+class RestartRegistryTest : public ::testing::Test {
+protected:
+  ELMxxType elm = nullptr;
+  ELMxxErrorCode ierr = ELMXX_SUCCESS;
+
+  void SetUp() override {
+    ELMxxCreate(NC, NP, 0, &elm, &ierr);
+    ASSERT_EQ(ierr, ELMXX_SUCCESS);
+  }
+  void TearDown() override { ELMxxDestroy(&elm, &ierr); }
+
+  int count() {
+    int n = 0;
+    ELMxxRestartFieldCount(elm, &n, &ierr);
+    EXPECT_EQ(ierr, ELMXX_SUCCESS);
+    return n;
+  }
+  std::string info(int i, int &n1, int &n2) {
+    char buf[256];
+    ELMxxRestartFieldInfo(elm, i, buf, sizeof(buf), &n1, &n2, &ierr);
+    EXPECT_EQ(ierr, ELMXX_SUCCESS);
+    return buf;
+  }
+  int find(const std::string &name) {
+    for (int i = 0, n = count(); i < n; ++i) {
+      int n1, n2;
+      if (info(i, n1, n2) == name) return i;
+    }
+    return -1;
+  }
+};
+
+/// The generated list carries every container view (676 at the time of
+/// writing); a big drop means the generator stopped finding a container.
+TEST_F(RestartRegistryTest, CoversEveryContainer) {
+  const int n = count();
+  EXPECT_GE(n, 676);
+  int natcol = 0, natpatch = 0;
+  for (int i = 0; i < n; ++i) {
+    int n1, n2;
+    const std::string nm = info(i, n1, n2);
+    natcol += nm.rfind("natcol:", 0) == 0;
+    natpatch += nm.rfind("natpatch:", 0) == 0;
+  }
+  EXPECT_GE(natcol, 200);
+  EXPECT_GE(natpatch, 150);
+}
+
+/// Every allocated field: write a field-specific integral pattern (integral
+/// so integer views hold it too), read it back, compare exactly. Done field
+/// by field, so two names that alias one allocation do not fail spuriously.
+TEST_F(RestartRegistryTest, EveryFieldRoundTripsExactly) {
+  const int n = count();
+  int exercised = 0;
+  for (int i = 0; i < n; ++i) {
+    int n1, n2;
+    const std::string nm = info(i, n1, n2);
+    const int len = n1 * (n2 > 0 ? n2 : 1);
+    if (len == 0) continue;
+    std::vector<double> in(len), out(len, -1.0);
+    for (int k = 0; k < len; ++k) in[k] = static_cast<double>((i * 7 + k * 3) % 997 + 1);
+    ELMxxRestartFieldSet(elm, i, in.data(), len, &ierr);
+    ASSERT_EQ(ierr, ELMXX_SUCCESS) << nm;
+    ELMxxRestartFieldGet(elm, i, out.data(), len, &ierr);
+    ASSERT_EQ(ierr, ELMXX_SUCCESS) << nm;
+    for (int k = 0; k < len; ++k) ASSERT_EQ(out[k], in[k]) << nm << "[" << k << "]";
+    ++exercised;
+  }
+  EXPECT_GT(exercised, 300) << "too few allocated fields exercised";
+}
+
+/// A Set must reach the model's live view, not a copy: read it back through
+/// an independent named getter.
+TEST_F(RestartRegistryTest, SetReachesLiveState) {
+  const int i = find("natcol:t_grnd");
+  ASSERT_GE(i, 0);
+  std::vector<double> in = {271.25, 272.5, 273.75};
+  ELMxxRestartFieldSet(elm, i, in.data(), NC, &ierr);
+  ASSERT_EQ(ierr, ELMXX_SUCCESS);
+  std::vector<double> out(NC, 0.0);
+  ELMxxGetTGrnd(elm, out.data(), NC, &ierr);
+  ASSERT_EQ(ierr, ELMXX_SUCCESS);
+  for (int c = 0; c < NC; ++c) EXPECT_EQ(out[c], in[c]);
+}
+
+/// 2D views flatten row-major (buf[i*n2 + j]), independent of layout.
+TEST_F(RestartRegistryTest, TwoDimensionalFieldShape) {
+  const int i = find("natcol:t_soisno_soi");
+  ASSERT_GE(i, 0);
+  int n1, n2;
+  info(i, n1, n2);
+  EXPECT_EQ(n1, NC);
+  EXPECT_GT(n2, 0);
+}
+
+/// Active history accumulators are restart state, as is the sample count.
+TEST_F(RestartRegistryTest, HistoryAccumulatorsAndNacs) {
+  const int before = count();
+  // One column-level field is enough; ActivateDefaults would also pull in
+  // fields whose sources need state a bare ELMxxCreate does not set up.
+  ELMxxHistoryActivate(elm, "TG", &ierr);
+  ASSERT_EQ(ierr, ELMXX_SUCCESS);
+  EXPECT_EQ(ELMxxHistoryActiveCount(elm, &ierr), 1);
+  EXPECT_EQ(count(), before + 1);
+
+  const int i = find("hist:TG");
+  ASSERT_GE(i, 0);
+  int n1, n2;
+  info(i, n1, n2);
+  EXPECT_EQ(n1, NC);
+  std::vector<double> in = {1.0, 2.0, 3.0}, out(NC, 0.0);
+  ELMxxRestartFieldSet(elm, i, in.data(), NC, &ierr);
+  ELMxxRestartFieldGet(elm, i, out.data(), NC, &ierr);
+  for (int c = 0; c < NC; ++c) EXPECT_EQ(out[c], in[c]);
+
+  ELMxxHistorySetNacs(elm, 17, &ierr);
+  EXPECT_EQ(ELMxxHistoryGetNacs(elm, &ierr), 17);
+}
+
+TEST_F(RestartRegistryTest, RejectsBadIndexAndLength) {
+  int n1, n2;
+  char buf[64];
+  ELMxxRestartFieldInfo(elm, count(), buf, sizeof(buf), &n1, &n2, &ierr);
+  EXPECT_EQ(ierr, ELMXX_ERR_INVALID_ARGUMENT);
+  const int i = find("natcol:t_grnd");
+  double v[NC + 1] = {0};
+  ELMxxRestartFieldGet(elm, i, v, NC + 1, &ierr);
+  EXPECT_EQ(ierr, ELMXX_ERR_INVALID_ARGUMENT);
+}
+
+} // namespace
+
+int main(int argc, char **argv) {
+  ::testing::InitGoogleTest(&argc, argv);
+  Kokkos::initialize(argc, argv);
+  int result = RUN_ALL_TESTS();
+  Kokkos::finalize();
+  return result;
+}

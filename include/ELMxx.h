@@ -2957,6 +2957,28 @@ ELMXX_EXTERN int ELMxxHistoryActiveCount(ELMxxType elm, ELMxxErrorCode *status);
 ELMXX_EXTERN void ELMxxHistoryActiveName(ELMxxType elm, int i, char *buf,
                                          int buflen, ELMxxErrorCode *status);
 
+/* ── Restart field registry (Stage 6) ───────────────────────────────────
+ * Every piece of persistent state by name: the device views of the state
+ * containers (generated list, src/RestartRegistry.inc) followed by one
+ * "hist:<NAME>" accumulator per active history field. Index i is 0-based and
+ * stable for a given configuration; match fields across files by NAME.
+ * Data crosses as a flat row-major host double buffer of n1*max(n2,1)
+ * values (integers exactly). n1 = n2 = 0 means the view is not allocated in
+ * this configuration -- skip it. */
+ELMXX_EXTERN void ELMxxRestartFieldCount(ELMxxType elm, int *count,
+                                         ELMxxErrorCode *status);
+ELMXX_EXTERN void ELMxxRestartFieldInfo(ELMxxType elm, int i, char *name,
+                                        int namelen, int *n1, int *n2,
+                                        ELMxxErrorCode *status);
+ELMXX_EXTERN void ELMxxRestartFieldGet(ELMxxType elm, int i, double *buf,
+                                       int length, ELMxxErrorCode *status);
+ELMXX_EXTERN void ELMxxRestartFieldSet(ELMxxType elm, int i, const double *buf,
+                                       int length, ELMxxErrorCode *status);
+/// History steps accumulated since the last month-end reset (restart carries it).
+ELMXX_EXTERN int ELMxxHistoryGetNacs(ELMxxType elm, ELMxxErrorCode *status);
+ELMXX_EXTERN void ELMxxHistorySetNacs(ELMxxType elm, int nacs,
+                                      ELMxxErrorCode *status);
+
 /// Units string of the i-th active field. Same buffer contract as
 /// ELMxxHistoryActiveName.
 ELMXX_EXTERN void ELMxxHistoryActiveUnits(ELMxxType elm, int i, char *buf,

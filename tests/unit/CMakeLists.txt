@@ -186,6 +186,28 @@ target_link_libraries(test_history
 
 add_test(NAME HistoryTests COMMAND test_history)
 
+# Restart field registry (Stage 6): round-trip of every persistent view
+add_executable(test_restart_registry
+    test_restart_registry.cpp
+)
+
+target_link_libraries(test_restart_registry
+    elmxx
+    kokkoscore
+    gtest
+)
+
+add_test(NAME RestartRegistryTests COMMAND test_restart_registry)
+
+# The registry's field list is generated from the container headers; fail if
+# a view was added or removed without regenerating it.
+find_package(Python3 COMPONENTS Interpreter)
+if(Python3_FOUND)
+    add_test(NAME RestartRegistrySync
+             COMMAND ${Python3_EXECUTABLE}
+                     ${PROJECT_SOURCE_DIR}/tools/gen_restart_registry.py --check)
+endif()
+
 # Test executable for the BalanceCheck prerequisites (BeginColWaterBalance)
 add_executable(test_balance_prereq
     test_balance_prereq.cpp
