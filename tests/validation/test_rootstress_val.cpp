@@ -117,7 +117,7 @@ protected:
     ELMxxSetRootStressTcStress(elm, get_1d(in, "tc_stress")[0], &ierr);
     ASSERT_EQ(ierr, ELMXX_SUCCESS);
 
-    ELMxxComputeRootStressNatural(elm, &ierr);
+    ELMxxComputeSoilMoistStressNatural(elm, &ierr);
     ASSERT_EQ(ierr, ELMXX_SUCCESS);
 
     // ── Compare, on the patches ELM integrates ──

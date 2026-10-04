@@ -141,7 +141,7 @@ double HsTopSnowWithMarkerAt(int snl, int h7_slot, double marker) {
   Kokkos::deep_copy(d.snl, h_snl); Kokkos::deep_copy(d.patch_active, h_act);
   Kokkos::deep_copy(d.wtcol, h_wt); Kokkos::deep_copy(d.sabg_lyr, h_lyr);
 
-  ComputeGroundHeatFlux(d);
+  ComputeGroundHeatFluxAndDeriv(d);
 
   auto h_hs = Kokkos::create_mirror_view(d.hs_top_snow);
   Kokkos::deep_copy(h_hs, d.hs_top_snow);
@@ -150,7 +150,7 @@ double HsTopSnowWithMarkerAt(int snl, int h7_slot, double marker) {
 
 } // namespace
 
-/// G26: ComputeGroundHeatFlux built gnet_snow from d.sabg_lyr(p, NLEVSNO+snl)
+/// G26: ComputeGroundHeatFluxAndDeriv built gnet_snow from d.sabg_lyr(p, NLEVSNO+snl)
 /// -- the ELM-ordered index -- while d.sabg_lyr is the H7 patch array. That
 /// reads an INACTIVE slot at every depth but snl == -3, so the top snow layer
 /// absorbed zero solar. 1x1_brazil never saw it because snl == 0 there, where

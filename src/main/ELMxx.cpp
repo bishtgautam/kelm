@@ -3997,7 +3997,7 @@ void ELMxxGetEsai(ELMxxType elm, double *values, int length, ELMxxErrorCode *sta
   ELMXX::GetView1D(elm->naturalPatch.esai, values, length, status);
 }
 
-void ELMxxComputePhenologyNatural(ELMxxType elm, int first_month, int second_month,
+void ELMxxComputeSatellitePhenologyNatural(ELMxxType elm, int first_month, int second_month,
                                   double wt_first, double wt_second,
                                   ELMxxErrorCode *status) {
   if (elm == nullptr || status == nullptr) {
@@ -4024,7 +4024,7 @@ void ELMxxComputePhenologyNatural(ELMxxType elm, int first_month, int second_mon
     d.esai = elm->naturalPatch.esai;
     d.htop = elm->naturalPatch.htop;
     d.frac_veg_nosno = elm->naturalPatch.frac_veg_nosno;
-    ELMXX::ComputePhenology(d);
+    ELMXX::SatellitePhenology(d);
     *status = ELMXX_SUCCESS;
   } catch (...) {
     *status = ELMXX_ERR_INTERNAL;
@@ -4408,7 +4408,7 @@ static ELMXX::GroundHeatFluxData BuildGroundHeatFluxNaturalView(ELMxxType elm) {
   return d;
 }
 
-void ELMxxComputeGroundHeatFluxNatural(ELMxxType elm, ELMxxErrorCode *status) {
+void ELMxxComputeGroundHeatFluxAndDerivNatural(ELMxxType elm, ELMxxErrorCode *status) {
   if (elm == nullptr || status == nullptr) {
     if (status) *status = ELMXX_ERR_INVALID_ARGUMENT;
     return;
@@ -4416,7 +4416,7 @@ void ELMxxComputeGroundHeatFluxNatural(ELMxxType elm, ELMxxErrorCode *status) {
   try {
     RefreshCombinedFromSplit(elm);
     auto d = BuildGroundHeatFluxNaturalView(elm);
-    ELMXX::ComputeGroundHeatFlux(d);
+    ELMXX::ComputeGroundHeatFluxAndDeriv(d);
     ELMXX::ComputePreSoilTemperature(d);
     *status = ELMXX_SUCCESS;
   } catch (...) {
@@ -4429,7 +4429,7 @@ void ELMxxSetGroundHeatFluxSb(ELMxxType elm, double v, ELMxxErrorCode *status) {
   elm->groundHeatFluxSb = v; *status = ELMXX_SUCCESS;
 }
 
-void ELMxxComputeRootStressNatural(ELMxxType elm, ELMxxErrorCode *status) {
+void ELMxxComputeSoilMoistStressNatural(ELMxxType elm, ELMxxErrorCode *status) {
   if (elm == nullptr || status == nullptr) {
     if (status) *status = ELMXX_ERR_INVALID_ARGUMENT;
     return;
@@ -4437,7 +4437,7 @@ void ELMxxComputeRootStressNatural(ELMxxType elm, ELMxxErrorCode *status) {
   try {
     RefreshCombinedFromSplit(elm);
     auto d = BuildRootStressNaturalView(elm);
-    ELMXX::ComputeRootStress(d);
+    ELMXX::CalcRootMoistStress(d);
     *status = ELMXX_SUCCESS;
   } catch (...) {
     *status = ELMXX_ERR_INTERNAL;

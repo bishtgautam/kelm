@@ -29,7 +29,7 @@
 namespace ELMXX {
 
 // ELM: SoilTemperatureMod :: ComputeGroundHeatFluxAndDeriv
-inline void ComputeGroundHeatFlux(const GroundHeatFluxData &d) {
+inline void ComputeGroundHeatFluxAndDeriv(const GroundHeatFluxData &d) {
   const double sb = d.sb;
 
   Kokkos::parallel_for(

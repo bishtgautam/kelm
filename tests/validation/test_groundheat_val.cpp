@@ -1,5 +1,5 @@
 /// @file test_groundheat_val.cpp
-/// Replay ComputeGroundHeatFlux against ELM's own ComputeGroundHeatFluxAndDeriv
+/// Replay ComputeGroundHeatFluxAndDeriv against ELM's own ComputeGroundHeatFluxAndDeriv
 /// at every recorded timestep, broken down by snow-layer count.
 ///
 /// The ground heat flux sits on a convention boundary. Its patch input
@@ -188,7 +188,7 @@ TEST_F(GroundHeatValidation, ReplaysEveryTimestepAtEverySnowDepth) {
       Kokkos::deep_copy(d.sabg_lyr, h);
     }
 
-    ComputeGroundHeatFlux(d);
+    ComputeGroundHeatFluxAndDeriv(d);
 
     const auto hs_top_snow = pull1(d.hs_top_snow), hs_soil = pull1(d.hs_soil),
                hs_h2osfc = pull1(d.hs_h2osfc), dhsdT = pull1(d.dhsdT);

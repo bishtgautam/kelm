@@ -2886,14 +2886,14 @@ module elmxx_mod
       integer(c_int)        :: status
     end subroutine ELMxxGetElai_C
 
-    subroutine ELMxxComputePhenologyNatural_C(elm, m1, m2, w1, w2, status) &
-        bind(C, name="ELMxxComputePhenologyNatural")
+    subroutine ELMxxComputeSatellitePhenologyNatural_C(elm, m1, m2, w1, w2, status) &
+        bind(C, name="ELMxxComputeSatellitePhenologyNatural")
       import :: c_ptr, c_int, c_double
       type(c_ptr), value    :: elm
       integer(c_int), value :: m1, m2
       real(c_double), value :: w1, w2
       integer(c_int)        :: status
-    end subroutine ELMxxComputePhenologyNatural_C
+    end subroutine ELMxxComputeSatellitePhenologyNatural_C
 
     subroutine ELMxxSetPhenActive_C(elm, values, length, status) &
         bind(C, name="ELMxxSetPhenActive")
@@ -3178,12 +3178,12 @@ module elmxx_mod
       integer(c_int)        :: status
     end subroutine ELMxxSetTaus_C
 
-    subroutine ELMxxComputeGroundHeatFluxNatural_C(elm, status) &
-        bind(C, name="ELMxxComputeGroundHeatFluxNatural")
+    subroutine ELMxxComputeGroundHeatFluxAndDerivNatural_C(elm, status) &
+        bind(C, name="ELMxxComputeGroundHeatFluxAndDerivNatural")
       import :: c_ptr, c_int
       type(c_ptr), value :: elm
       integer(c_int)     :: status
-    end subroutine ELMxxComputeGroundHeatFluxNatural_C
+    end subroutine ELMxxComputeGroundHeatFluxAndDerivNatural_C
 
     subroutine ELMxxSetGroundHeatFluxSb_C(elm, value, status) &
         bind(C, name="ELMxxSetGroundHeatFluxSb")
@@ -3193,12 +3193,12 @@ module elmxx_mod
       integer(c_int)        :: status
     end subroutine ELMxxSetGroundHeatFluxSb_C
 
-    subroutine ELMxxComputeRootStressNatural_C(elm, status) &
-        bind(C, name="ELMxxComputeRootStressNatural")
+    subroutine ELMxxComputeSoilMoistStressNatural_C(elm, status) &
+        bind(C, name="ELMxxComputeSoilMoistStressNatural")
       import :: c_ptr, c_int
       type(c_ptr), value :: elm
       integer(c_int)     :: status
-    end subroutine ELMxxComputeRootStressNatural_C
+    end subroutine ELMxxComputeSoilMoistStressNatural_C
 
     subroutine ELMxxSetRootfr_C(elm, values, sz, status) &
         bind(C, name="ELMxxSetRootfr")
@@ -11262,13 +11262,13 @@ contains
     call ELMxxGetElai_C(elm%ptr, c_loc(values), length, status)
   end subroutine ELMxxGetElai
 
-  subroutine ELMxxComputePhenologyNatural(elm, m1, m2, w1, w2, status)
+  subroutine ELMxxComputeSatellitePhenologyNatural(elm, m1, m2, w1, w2, status)
     type(ELMxxType), intent(in) :: elm
     integer(c_int), intent(in)  :: m1, m2
     real(c_double), intent(in)  :: w1, w2
     integer(c_int), intent(out) :: status
-    call ELMxxComputePhenologyNatural_C(elm%ptr, m1, m2, w1, w2, status)
-  end subroutine ELMxxComputePhenologyNatural
+    call ELMxxComputeSatellitePhenologyNatural_C(elm%ptr, m1, m2, w1, w2, status)
+  end subroutine ELMxxComputeSatellitePhenologyNatural
 
   subroutine ELMxxSetPhenActive(elm, values, length, status)
     type(ELMxxType), intent(in) :: elm
@@ -11521,11 +11521,11 @@ contains
     call ELMxxSetTaus_C(elm%ptr, c_loc(values), sz, status)
   end subroutine ELMxxSetTaus
 
-  subroutine ELMxxComputeGroundHeatFluxNatural(elm, status)
+  subroutine ELMxxComputeGroundHeatFluxAndDerivNatural(elm, status)
     type(ELMxxType), intent(in) :: elm
     integer(c_int), intent(out) :: status
-    call ELMxxComputeGroundHeatFluxNatural_C(elm%ptr, status)
-  end subroutine ELMxxComputeGroundHeatFluxNatural
+    call ELMxxComputeGroundHeatFluxAndDerivNatural_C(elm%ptr, status)
+  end subroutine ELMxxComputeGroundHeatFluxAndDerivNatural
 
   subroutine ELMxxSetGroundHeatFluxSb(elm, value, status)
     type(ELMxxType), intent(in) :: elm
@@ -11534,11 +11534,11 @@ contains
     call ELMxxSetGroundHeatFluxSb_C(elm%ptr, value, status)
   end subroutine ELMxxSetGroundHeatFluxSb
 
-  subroutine ELMxxComputeRootStressNatural(elm, status)
+  subroutine ELMxxComputeSoilMoistStressNatural(elm, status)
     type(ELMxxType), intent(in) :: elm
     integer(c_int), intent(out) :: status
-    call ELMxxComputeRootStressNatural_C(elm%ptr, status)
-  end subroutine ELMxxComputeRootStressNatural
+    call ELMxxComputeSoilMoistStressNatural_C(elm%ptr, status)
+  end subroutine ELMxxComputeSoilMoistStressNatural
 
   subroutine ELMxxSetRootfr(elm, values, sz, status)
     type(ELMxxType), intent(in) :: elm

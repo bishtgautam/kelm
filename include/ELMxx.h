@@ -2112,7 +2112,7 @@ ELMXX_EXTERN void ELMxxGetElai(ELMxxType elm, double *values, int length, ELMxxE
 ELMXX_EXTERN void ELMxxGetEsai(ELMxxType elm, double *values, int length, ELMxxErrorCode *status);
 
 /// Satellite phenology: interpolate monthly LAI/SAI/height on the device.
-ELMXX_EXTERN void ELMxxComputePhenologyNatural(ELMxxType elm, int first_month, int second_month,
+ELMXX_EXTERN void ELMxxComputeSatellitePhenologyNatural(ELMxxType elm, int first_month, int second_month,
                                                double wt_first, double wt_second,
                                                ELMxxErrorCode *status);
 /// Monthly boundary fields (P, 12), pushed once from the surface dataset.
@@ -2169,12 +2169,12 @@ ELMXX_EXTERN void ELMxxSetXl(ELMxxType elm, const double *values, int length, EL
 
 /// Ground surface energy balance: hs_soil/hs_top_snow/hs_h2osfc/dhsdT and the
 /// patch-to-column sabg_lyr reduction.
-ELMXX_EXTERN void ELMxxComputeGroundHeatFluxNatural(ELMxxType elm, ELMxxErrorCode *status);
+ELMXX_EXTERN void ELMxxComputeGroundHeatFluxAndDerivNatural(ELMxxType elm, ELMxxErrorCode *status);
 /// Stefan-Boltzmann constant [W/m2/K4].
 ELMXX_EXTERN void ELMxxSetGroundHeatFluxSb(ELMxxType elm, double value, ELMxxErrorCode *status);
 
 /// Root water stress: btran and rootr, replacing the Fortran elmxxRootMod path.
-ELMXX_EXTERN void ELMxxComputeRootStressNatural(ELMxxType elm, ELMxxErrorCode *status);
+ELMXX_EXTERN void ELMxxComputeSoilMoistStressNatural(ELMxxType elm, ELMxxErrorCode *status);
 
 ELMXX_EXTERN void ELMxxSetRootrPatch(ELMxxType elm, const double *values, const int size[2], ELMxxErrorCode *status);
 

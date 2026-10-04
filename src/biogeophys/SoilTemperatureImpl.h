@@ -5,8 +5,8 @@
 /// Kokkos kernels for the SoilTemperature solve (non-urban natural columns).
 ///
 /// Translated from ELMpy:
-///   soil_thermal_properties.py  → SoilThermalProperties()
-///   heat_diffusion.py           → HeatDiffusionFluxAndFactor()
+///   soil_thermal_properties.py  → SoilThermProp()
+///   heat_diffusion.py           → ComputeHeatDiffFluxAndFactor()
 ///   soil_temperature_matrix.py  → AssemblePentadiagonalMatrix()
 ///   soil_temperature_rhs.py     → AssembleRHSVector()
 ///   band_diagonal.py            → SolvePentadiagonal()
@@ -50,14 +50,14 @@ namespace SoilTempCon {
 } // namespace SoilTempCon
 
 // ═══════════════════════════════════════════════════════════════════════
-// 1. SoilThermalProperties — tk, cv, tk_h2osfc for one column
+// 1. SoilThermProp — tk, cv, tk_h2osfc for one column
 // ═══════════════════════════════════════════════════════════════════════
 
 /// Compute within-layer conductivity (thk), interface conductivity (tk),
 /// heat capacity (cv), and standing-water conductivity (tk_h2osfc).
 // ELM: SoilTemperatureMod :: SoilThermProp
 KOKKOS_INLINE_FUNCTION
-void SoilThermalProperties(
+void SoilThermProp(
     int c,
     const SoilTemperatureData &d,
     double *tk,          // [N21] interface conductivity
@@ -182,12 +182,12 @@ void SoilThermalProperties(
 }
 
 // ═══════════════════════════════════════════════════════════════════════
-// 2. HeatDiffusionFluxAndFactor — fn and fact for one column
+// 2. ComputeHeatDiffFluxAndFactor — fn and fact for one column
 // ═══════════════════════════════════════════════════════════════════════
 
 // ELM: SoilTemperatureMod :: ComputeHeatDiffFluxAndFactor
 KOKKOS_INLINE_FUNCTION
-void HeatDiffusionFluxAndFactor(
+void ComputeHeatDiffFluxAndFactor(
     int c,
     const SoilTemperatureData &d,
     const double *tk,    // [N21] interface conductivity
@@ -1120,11 +1120,11 @@ void SoilTemperatureNonUrban(int c, const SoilTemperatureData &d)
   // ── Step 1: Thermal properties ──────────────────────────────────
   double tk[N21], cv[N21];
   double tk_h2osfc;
-  SoilThermalProperties(c, d, tk, cv, tk_h2osfc);
+  SoilThermProp(c, d, tk, cv, tk_h2osfc);
 
   // ── Step 2: Heat diffusion ──────────────────────────────────────
   double fn[N21], fact[N21];
-  HeatDiffusionFluxAndFactor(c, d, tk, cv, fn, fact);
+  ComputeHeatDiffFluxAndFactor(c, d, tk, cv, fn, fact);
 
   // Store diagnostics
   for (int j = 0; j < N21; ++j) {
@@ -1253,7 +1253,7 @@ void SoilTemperatureNonUrban(int c, const SoilTemperatureData &d)
 }
 
 // ═══════════════════════════════════════════════════════════════════════
-// 8. SoilThermalPropertiesUrban — tk, cv for urban columns
+// 8. SoilThermPropUrban — tk, cv for urban columns
 // ═══════════════════════════════════════════════════════════════════════
 //
 // Uses prescribed thk_urban/cv_urban for the first NLEVURB soil layers.
@@ -1263,7 +1263,7 @@ void SoilTemperatureNonUrban(int c, const SoilTemperatureData &d)
 
 // ELM: SoilTemperatureMod :: SoilThermProp (urban columns)
 KOKKOS_INLINE_FUNCTION
-void SoilThermalPropertiesUrban(
+void SoilThermPropUrban(
     int c,
     const SoilTemperatureData &d,
     double *tk,          // [N21] output: interface conductivity
@@ -1397,7 +1397,7 @@ void SoilThermalPropertiesUrban(
 }
 
 // ═══════════════════════════════════════════════════════════════════════
-// 9. HeatDiffusionFluxAndFactorUrbanNonroad — no CAPR, building BC
+// 9. ComputeHeatDiffFluxAndFactorUrbanNonroad — no CAPR, building BC
 // ═══════════════════════════════════════════════════════════════════════
 //
 // For nonroad urban columns (roof, sunwall, shadewall):
@@ -1406,7 +1406,7 @@ void SoilThermalPropertiesUrban(
 
 // ELM: SoilTemperatureMod :: ComputeHeatDiffFluxAndFactor (urban roof and walls)
 KOKKOS_INLINE_FUNCTION
-void HeatDiffusionFluxAndFactorUrbanNonroad(
+void ComputeHeatDiffFluxAndFactorUrbanNonroad(
     int c,
     const SoilTemperatureData &d,
     const double *tk,
@@ -1478,15 +1478,15 @@ void SoilTemperatureUrban(int c, const SoilTemperatureData &d)
   // ── Step 1: Thermal properties (with urban overrides) ───────────
   double tk[N21], cv[N21];
   double tk_h2osfc;
-  SoilThermalPropertiesUrban(c, d, tk, cv, tk_h2osfc);
+  SoilThermPropUrban(c, d, tk, cv, tk_h2osfc);
 
   // ── Step 2: Heat diffusion ──────────────────────────────────────
   double fn[N21], fact[N21];
   if (is_nonroad) {
-    HeatDiffusionFluxAndFactorUrbanNonroad(c, d, tk, cv, fn, fact);
+    ComputeHeatDiffFluxAndFactorUrbanNonroad(c, d, tk, cv, fn, fact);
   } else {
     // Road columns: standard heat diffusion (WITH CAPR)
-    HeatDiffusionFluxAndFactor(c, d, tk, cv, fn, fact);
+    ComputeHeatDiffFluxAndFactor(c, d, tk, cv, fn, fact);
   }
 
   // Store diagnostics

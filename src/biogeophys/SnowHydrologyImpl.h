@@ -348,7 +348,7 @@ void AerosolFluxesColumn(const int c, const NaturalColumnData &col,
 /// Aerosol tracers are omitted — SNICAR is not ported.
 // ELM: SnowHydrologyMod :: CombineSnowLayers
 KOKKOS_INLINE_FUNCTION
-void SnowLayerCombineColumn(const int c, const NaturalColumnData &col,
+void CombineSnowLayersColumn(const int c, const NaturalColumnData &col,
                             const double dtime) {
   constexpr double dzmin[5] = {0.010, 0.015, 0.025, 0.055, 0.115};
   // ELM zeroes this over filter_snowc (SnowHydrologyMod.F90:874), i.e. only
@@ -538,7 +538,7 @@ void SnowLayerCombineColumn(const int c, const NaturalColumnData &col,
 /// DivideSnowLayers for natural (non-lake) columns.
 // ELM: SnowHydrologyMod :: DivideSnowLayers
 KOKKOS_INLINE_FUNCTION
-void SnowLayerDivideColumn(const int c, const NaturalColumnData &col) {
+void DivideSnowLayersColumn(const int c, const NaturalColumnData &col) {
   if (col.snl(c) >= 0) return;
   const double fsno = col.frac_sno_eff(c);
 

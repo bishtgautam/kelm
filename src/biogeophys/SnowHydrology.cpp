@@ -60,8 +60,8 @@ void ComputeSnowLayers(_p_ELMxx &elm, const Real dtime) {
   const auto col = elm.naturalCol;
   Kokkos::parallel_for("SnowLayerCombineDivide", elm.numNaturalColumns,
       KOKKOS_LAMBDA(const int c) {
-        SnowLayerCombineColumn(c, col, dtime);
-        SnowLayerDivideColumn(c, col);
+        CombineSnowLayersColumn(c, col, dtime);
+        DivideSnowLayersColumn(c, col);
       });
   Kokkos::fence();
 }
