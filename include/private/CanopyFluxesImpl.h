@@ -33,6 +33,7 @@ namespace ELMXX {
 /// @param col   Column-level data
 /// @param patch Patch-level data
 /// @param dtime Timestep [s]
+// ELM: CanopyFluxesMod :: CanopyFluxes
 KOKKOS_INLINE_FUNCTION
 void CanopyFluxesPatch(int p,
                        const NaturalColumnData &col,

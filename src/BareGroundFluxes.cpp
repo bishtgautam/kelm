@@ -18,6 +18,7 @@ namespace ELMXX {
 /// CanopyTemperature initialisation of shared fields: cgrnds, cgrndl,
 /// cgrnd, eflx_sh_tot, qflx_evap_tot).  Then computes the full kernel
 /// only for bare-ground patches (frac_veg_nosno == 0).
+// ELM: BareGroundFluxesMod :: BareGroundFluxes (driver)
 void ComputeBareGroundFluxes(_p_ELMxx &elm) {
   const int nPatches = elm.numNaturalPatches;
   const auto col   = elm.naturalCol;

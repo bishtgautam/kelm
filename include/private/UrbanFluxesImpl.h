@@ -25,6 +25,7 @@ namespace ELMXX {
 
 // ── Canyon wind (Masson 2000, 3 H/W regimes) ───────────────────────────
 
+// ELM: UrbanFluxesMod :: UrbanFluxes (canyon wind block)
 KOKKOS_INLINE_FUNCTION
 double ComputeCanyonUWind(double htRoof, double zDTown, double z0Town,
                           double forcHgtU, double windHgtCanyon,
@@ -52,6 +53,7 @@ double ComputeCanyonUWind(double htRoof, double zDTown, double z0Town,
 
 // ── Per-landunit UrbanFluxes kernel ─────────────────────────────────────
 
+// ELM: UrbanFluxesMod :: UrbanFluxes
 KOKKOS_INLINE_FUNCTION
 void UrbanFluxesLandunit(int l, const UrbanData &urban) {
 

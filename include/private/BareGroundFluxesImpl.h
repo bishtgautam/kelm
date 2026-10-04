@@ -33,6 +33,7 @@ namespace ELMXX {
 /// @param p     Patch index
 /// @param col   Column-level data
 /// @param patch Patch-level data
+// ELM: BareGroundFluxesMod :: BareGroundFluxes
 KOKKOS_INLINE_FUNCTION
 void BareGroundFluxesPatch(int p,
                            const NaturalColumnData &col,

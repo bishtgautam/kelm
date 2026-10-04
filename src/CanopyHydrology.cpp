@@ -22,6 +22,7 @@ namespace ELMXX {
 ///
 /// @param elm   Top-level ELMxx model object
 /// @param dtime Timestep length [s]
+// ELM: CanopyHydrologyMod :: CanopyHydrology (driver)
 void ComputeCanopyHydrology(_p_ELMxx &elm, const Real dtime) {
   const int nPatches = elm.numNaturalPatches;
   const int nColumns = elm.numNaturalColumns;

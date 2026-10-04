@@ -33,6 +33,7 @@ constexpr double SMP_MIN = -1.e8;
 // Compute hydraulic conductivity using Clapp-Hornberger formulation
 // hk = imped * hksat * s^(2b+3)
 // where s = relative saturation (vol_liq / watsat)
+// ELM: SoilWaterMovementMod :: soilwater_zengdecker2009 (hk expression)
 KOKKOS_INLINE_FUNCTION double ComputeHydraulicConductivity(
     const double s,       // relative saturation [-]
     const double hksat,   // saturated hydraulic conductivity [mm/s]
@@ -46,6 +47,7 @@ KOKKOS_INLINE_FUNCTION double ComputeHydraulicConductivity(
 
 // Compute derivative of hydraulic conductivity with respect to volumetric water
 // content dhk/dw = imped * (2b+3) * hksat * s^(2b+2) / watsat
+// ELM: SoilWaterMovementMod :: soilwater_zengdecker2009 (dhkdw expression)
 KOKKOS_INLINE_FUNCTION double ComputeHydraulicConductivityDerivative(
     const double s,        // relative saturation [-]
     const double hksat,    // saturated hydraulic conductivity [mm/s]
@@ -60,6 +62,7 @@ KOKKOS_INLINE_FUNCTION double ComputeHydraulicConductivityDerivative(
 
 // Compute ice impedance factor
 // imped = 10^(-e_ice * icefrac)
+// ELM: SoilWaterMovementMod :: soilwater_zengdecker2009 (icefrac impedance expression)
 KOKKOS_INLINE_FUNCTION double ComputeIceImpedance(const double icefrac) {
   return Kokkos::pow(10.0, -E_ICE * icefrac);
 }
@@ -84,6 +87,7 @@ ComputeMatricPotential(const double s,        // relative saturation [-]
 
 // Compute derivative of matric potential with respect to volumetric water
 // content dsmp/dw = -b * smp / (s * watsat)
+// ELM: SoilWaterMovementMod :: soilwater_zengdecker2009 (dsmpdw expression)
 KOKKOS_INLINE_FUNCTION double ComputeMatricPotentialDerivative(
     const double smp,     // soil matric potential [mm]
     const double vol_liq, // volumetric liquid water content [-]
@@ -101,6 +105,7 @@ KOKKOS_INLINE_FUNCTION double ComputeMatricPotentialDerivative(
 //   1. Layer fully saturated (depth > zwt): vol_eq = watsat
 //   2. Layer partially saturated (zwt within layer): weighted average
 //   3. Layer fully unsaturated (depth < zwt): equilibrium profile
+// ELM: SoilWaterMovementMod :: soilwater_zengdecker2009 (vwc_zwt / zq equilibrium block)
 KOKKOS_INLINE_FUNCTION double ComputeEquilibriumWaterContent(
     const double zwt,    // water table depth [mm]
     const double z_top,  // top of layer depth [mm]
@@ -144,6 +149,7 @@ KOKKOS_INLINE_FUNCTION double ComputeEquilibriumWaterContent(
 
 // Compute equilibrium matric potential for a given equilibrium water content
 // zq = -sucsat * (vol_eq/watsat)^(-b)
+// ELM: SoilWaterMovementMod :: soilwater_zengdecker2009 (zq equilibrium block)
 KOKKOS_INLINE_FUNCTION double ComputeEquilibriumMatricPotential(
     const double vol_eq,   // equilibrium volumetric water content [-]
     const double watsat,   // saturated water content [-]

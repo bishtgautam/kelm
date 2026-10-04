@@ -32,6 +32,7 @@ constexpr double ZETAT = 0.465;  ///< transition zeta for scalar profile
 ///
 /// @param zeta  Stability parameter z/L (must be <= 0)
 /// @return ψ_m(ζ)
+// ELM: FrictionVelocityMod :: StabilityFunc1
 KOKKOS_INLINE_FUNCTION
 double StabilityFunc1(double zeta) {
   double chik2 = Kokkos::sqrt(1.0 - 16.0 * zeta);
@@ -48,6 +49,7 @@ double StabilityFunc1(double zeta) {
 ///
 /// @param zeta  Stability parameter z/L (must be <= 0)
 /// @return ψ_h(ζ)
+// ELM: FrictionVelocityMod :: StabilityFunc2
 KOKKOS_INLINE_FUNCTION
 double StabilityFunc2(double zeta) {
   double chik2 = Kokkos::sqrt(1.0 - 16.0 * zeta);
@@ -67,6 +69,7 @@ double StabilityFunc2(double zeta) {
 /// @param z0m    Roughness length for momentum [m]
 /// @param[out] um   Effective wind speed [m/s]
 /// @param[out] obu  Obukhov length [m]
+// ELM: FrictionVelocityMod :: MoninObukIni
 KOKKOS_INLINE_FUNCTION
 void MoninObukIni(double ur, double thv, double dthv,
                   double zldis, double z0m,
@@ -105,6 +108,7 @@ void MoninObukIni(double ur, double thv, double dthv,
 /// @param z0m    Roughness length for momentum [m]
 /// @param obu    Obukhov length [m]
 /// @return       Friction velocity u* [m/s]
+// ELM: FrictionVelocityMod :: FrictionVelocity (ustar block)
 KOKKOS_INLINE_FUNCTION
 double ComputeUstar(double um, double zldis, double z0m, double obu) {
   double zeta = zldis / obu;
@@ -150,6 +154,7 @@ double ComputeUstar(double um, double zldis, double z0m, double obu) {
 /// @param z0h    Roughness length for scalar [m]
 /// @param obu    Obukhov length [m]
 /// @return       Scalar transfer coefficient (dimensionless)
+// ELM: FrictionVelocityMod :: FrictionVelocity (temperature / humidity profile block)
 KOKKOS_INLINE_FUNCTION
 double ComputeScalarTransferCoeff(double zldis, double z0h, double obu) {
   double zeta = zldis / obu;
@@ -206,6 +211,7 @@ double ComputeScalarTransferCoeff(double zldis, double z0h, double obu) {
 /// @param[out] temp2    Scalar transfer coeff for q
 /// @param[out] temp12m  Scalar transfer coeff for T at 2 m
 /// @param[out] temp22m  Scalar transfer coeff for q at 2 m
+// ELM: FrictionVelocityMod :: FrictionVelocity
 KOKKOS_INLINE_FUNCTION
 void FrictionVelocity(double forc_hgt_u, double forc_hgt_t, double forc_hgt_q,
                       double displa, double z0m, double z0h, double z0q,

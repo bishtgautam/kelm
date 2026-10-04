@@ -32,6 +32,7 @@ namespace ELMXX {
 ///
 /// All patches are assumed non-urban and soil/crop (Phase 1 pilot).
 /// Urban, lake, and glacier patches are not yet handled.
+// ELM: SurfaceRadiationMod :: SurfaceRadiation
 KOKKOS_INLINE_FUNCTION
 void SurfaceRadiationPatch(
     const int p,

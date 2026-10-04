@@ -50,7 +50,7 @@ struct NaturalPatchData {
 
   // ── Subgrid topology ─────────────────────────────────────────────────
 
-  DECLARE_DEVICE_VIEW(1DI4, patch_column)   // veg_pp%column — patch → column (0-based)
+  DECLARE_DEVICE_VIEW(1DI4, patch_column)   // ELM: veg_pp%column — patch → column (0-based)
 
   // ── SurfaceRadiation inputs ──────────────────────────────────────────
 
@@ -59,124 +59,124 @@ struct NaturalPatchData {
   // rootfr is static after init; smpsc/smpso are per-PFT closure and opening
   // thresholds, resolved per patch on the Fortran side so the device needs no
   // PFT-indexed table.
-  DECLARE_DEVICE_VIEW(2DReal, rootfr)       // (P, NLEVGRND) root fraction
+  DECLARE_DEVICE_VIEW(2DReal, rootfr)       // ELM: soilstate_vars%rootfr_patch — (P, NLEVGRND) root fraction
   // Leaf/stem optics, per patch (resolved from the PFT).
-  DECLARE_DEVICE_VIEW(2DReal, rhol)         // (P, NUMRAD)
-  DECLARE_DEVICE_VIEW(2DReal, rhos)
-  DECLARE_DEVICE_VIEW(2DReal, taul)
-  DECLARE_DEVICE_VIEW(2DReal, taus)
-  DECLARE_DEVICE_VIEW(1DReal, xl)
+  DECLARE_DEVICE_VIEW(2DReal, rhol)         // ELM: veg_vp%rhol — (P, NUMRAD)
+  DECLARE_DEVICE_VIEW(2DReal, rhos) // ELM: veg_vp%rhos
+  DECLARE_DEVICE_VIEW(2DReal, taul) // ELM: veg_vp%taul
+  DECLARE_DEVICE_VIEW(2DReal, taus) // ELM: veg_vp%taus
+  DECLARE_DEVICE_VIEW(1DReal, xl) // ELM: veg_vp%xl
   // Photosynthesis forcing statics: gridcell latitude and maximum daylength,
   // resolved per patch. Static after init.
-  DECLARE_DEVICE_VIEW(1DReal, lat_rad)
-  DECLARE_DEVICE_VIEW(1DReal, max_dayl)
+  DECLARE_DEVICE_VIEW(1DReal, lat_rad) // ELM: grc_pp%lat
+  DECLARE_DEVICE_VIEW(1DReal, max_dayl) // ELM: grc_pp%max_dayl
 
   // ── Satellite phenology, monthly boundary data ──────────────────────
   // Pushed ONCE from the surface dataset, resolved per patch. The device
   // interpolates in time, so only the calendar scalars cross per step.
   // A patch that phenology skips (bare ground, zero weight, non-soil) is
   // marked with phen_active = 0 rather than being special-cased on the host.
-  DECLARE_DEVICE_VIEW(2DReal, monthly_lai)        // (P, 12)
-  DECLARE_DEVICE_VIEW(2DReal, monthly_sai)
-  DECLARE_DEVICE_VIEW(2DReal, monthly_htop)
-  DECLARE_DEVICE_VIEW(2DReal, monthly_hbot)
-  DECLARE_DEVICE_VIEW(1DI4,   phen_active)
-  DECLARE_DEVICE_VIEW(1DReal, smpsc)        // pftcon smpsc [mm], per patch
-  DECLARE_DEVICE_VIEW(1DReal, smpso)        // pftcon smpso [mm], per patch
+  DECLARE_DEVICE_VIEW(2DReal, monthly_lai)        // ELMxx-only: all 12 months of SatellitePhenologyMod mlai (ELM holds two); (P, 12)
+  DECLARE_DEVICE_VIEW(2DReal, monthly_sai) // ELMxx-only: all 12 months of SatellitePhenologyMod msai
+  DECLARE_DEVICE_VIEW(2DReal, monthly_htop) // ELMxx-only: all 12 months of SatellitePhenologyMod mhvt
+  DECLARE_DEVICE_VIEW(2DReal, monthly_hbot) // ELMxx-only: all 12 months of SatellitePhenologyMod mhvb
+  DECLARE_DEVICE_VIEW(1DI4,   phen_active) // ELMxx-only: 
+  DECLARE_DEVICE_VIEW(1DReal, smpsc)        // ELM: veg_vp%smpsc — pftcon smpsc [mm], per patch
+  DECLARE_DEVICE_VIEW(1DReal, smpso)        // ELM: veg_vp%smpso — pftcon smpso [mm], per patch
 
-  DECLARE_DEVICE_VIEW(2DReal, forc_solad)   // top_af%solad — direct beam [W/m²]
-  DECLARE_DEVICE_VIEW(2DReal, forc_solai)   // top_af%solai — diffuse [W/m²]
+  DECLARE_DEVICE_VIEW(2DReal, forc_solad)   // ELM: top_af%solad — direct beam [W/m²]
+  DECLARE_DEVICE_VIEW(2DReal, forc_solai)   // ELM: top_af%solai — diffuse [W/m²]
 
   // Surface / canopy albedo (2 bands: VIS, NIR)  [surfalb_type]
-  DECLARE_DEVICE_VIEW(2DReal, albd)         // surfalb_vars%albd_patch — direct
-  DECLARE_DEVICE_VIEW(2DReal, albi)         // surfalb_vars%albi_patch — diffuse
-  DECLARE_DEVICE_VIEW(2DReal, fabd)         // surfalb_vars%fabd_patch — canopy absorbed, direct
-  DECLARE_DEVICE_VIEW(2DReal, fabi)         // surfalb_vars%fabi_patch — canopy absorbed, diffuse
+  DECLARE_DEVICE_VIEW(2DReal, albd)         // ELM: surfalb_vars%albd_patch — direct
+  DECLARE_DEVICE_VIEW(2DReal, albi)         // ELM: surfalb_vars%albi_patch — diffuse
+  DECLARE_DEVICE_VIEW(2DReal, fabd)         // ELM: surfalb_vars%fabd_patch — canopy absorbed, direct
+  DECLARE_DEVICE_VIEW(2DReal, fabi)         // ELM: surfalb_vars%fabi_patch — canopy absorbed, diffuse
 
   // Below-canopy transmission (2 bands: VIS, NIR)  [surfalb_type]
-  DECLARE_DEVICE_VIEW(2DReal, ftdd)         // surfalb_vars%ftdd_patch — direct/direct
-  DECLARE_DEVICE_VIEW(2DReal, ftid)         // surfalb_vars%ftid_patch — diffuse/direct
-  DECLARE_DEVICE_VIEW(2DReal, ftii)         // surfalb_vars%ftii_patch — diffuse/diffuse
+  DECLARE_DEVICE_VIEW(2DReal, ftdd)         // ELM: surfalb_vars%ftdd_patch — direct/direct
+  DECLARE_DEVICE_VIEW(2DReal, ftid)         // ELM: surfalb_vars%ftid_patch — diffuse/direct
+  DECLARE_DEVICE_VIEW(2DReal, ftii)         // ELM: surfalb_vars%ftii_patch — diffuse/diffuse
 
   // Canopy state  [canopystate_type]
-  DECLARE_DEVICE_VIEW(1DReal, elai)         // canopystate_vars%elai_patch — effective LAI
+  DECLARE_DEVICE_VIEW(1DReal, elai)         // ELM: canopystate_vars%elai_patch — effective LAI
 
   // ── CanopyHydrology inputs ───────────────────────────────────────────
 
-  DECLARE_DEVICE_VIEW(1DReal, esai)             // canopystate_vars%esai_patch — effective SAI
-  DECLARE_DEVICE_VIEW(1DReal, dewmx)            // canopystate_vars%dewmx_patch — max dew [mm/m²]
-  DECLARE_DEVICE_VIEW(1DI4,   frac_veg_nosno)   // canopystate_vars%frac_veg_nosno_patch — veg flag
-  DECLARE_DEVICE_VIEW(1DReal, h2ocan)           // veg_ws%h2ocan — canopy water [mm] (in/out)
-  DECLARE_DEVICE_VIEW(1DReal, forc_rain)        // top_af%rain — rain rate [mm/s]
-  DECLARE_DEVICE_VIEW(1DReal, forc_snow)        // top_af%snow — snow rate [mm/s]
-  DECLARE_DEVICE_VIEW(1DReal, forc_t)           // top_as%tbot — atm temperature [K]
-  DECLARE_DEVICE_VIEW(1DReal, wtcol)            // veg_pp%wtcol — patch weight in column [0–1]
-  DECLARE_DEVICE_VIEW(1DI4,   patch_itype)      // veg_pp%itype — PFT type index
+  DECLARE_DEVICE_VIEW(1DReal, esai)             // ELM: canopystate_vars%esai_patch — effective SAI
+  DECLARE_DEVICE_VIEW(1DReal, dewmx)            // ELM: canopystate_vars%dewmx_patch — max dew [mm/m²]
+  DECLARE_DEVICE_VIEW(1DI4,   frac_veg_nosno)   // ELM: canopystate_vars%frac_veg_nosno_patch — veg flag
+  DECLARE_DEVICE_VIEW(1DReal, h2ocan)           // ELM: veg_ws%h2ocan — canopy water [mm] (in/out)
+  DECLARE_DEVICE_VIEW(1DReal, forc_rain)        // ELM: top_af%rain — rain rate [mm/s]
+  DECLARE_DEVICE_VIEW(1DReal, forc_snow)        // ELM: top_af%snow — snow rate [mm/s]
+  DECLARE_DEVICE_VIEW(1DReal, forc_t)           // ELM: top_as%tbot — atm temperature [K]
+  DECLARE_DEVICE_VIEW(1DReal, wtcol)            // ELM: veg_pp%wtcol — patch weight in column [0–1]
+  DECLARE_DEVICE_VIEW(1DI4,   patch_itype)      // ELM: veg_pp%itype — PFT type index
 
   // ── CanopyHydrology outputs ──────────────────────────────────────────
 
-  DECLARE_DEVICE_VIEW(1DReal, qflx_prec_intr)       // veg_wf%qflx_prec_intr [mm/s]
-  DECLARE_DEVICE_VIEW(1DReal, qflx_prec_grnd)       // veg_wf%qflx_prec_grnd [mm/s]
-  DECLARE_DEVICE_VIEW(1DReal, qflx_rain_grnd_patch) // veg_wf%qflx_rain_grnd — per-patch [mm/s]
-  DECLARE_DEVICE_VIEW(1DReal, qflx_snow_grnd_patch) // veg_wf%qflx_snow_grnd — per-patch [mm/s]
-  DECLARE_DEVICE_VIEW(1DReal, fwet)                  // canopystate_vars%fwet_patch [0–1]
-  DECLARE_DEVICE_VIEW(1DReal, fdry)                  // canopystate_vars%fdry_patch [0–1]
+  DECLARE_DEVICE_VIEW(1DReal, qflx_prec_intr)       // ELM: veg_wf%qflx_prec_intr — [mm/s]
+  DECLARE_DEVICE_VIEW(1DReal, qflx_prec_grnd)       // ELM: veg_wf%qflx_prec_grnd — [mm/s]
+  DECLARE_DEVICE_VIEW(1DReal, qflx_rain_grnd_patch) // ELM: veg_wf%qflx_rain_grnd — per-patch [mm/s]
+  DECLARE_DEVICE_VIEW(1DReal, qflx_snow_grnd_patch) // ELM: veg_wf%qflx_snow_grnd — per-patch [mm/s]
+  DECLARE_DEVICE_VIEW(1DReal, fwet)                  // ELM: waterstate_vars%fwet_patch — [0–1]
+  DECLARE_DEVICE_VIEW(1DReal, fdry)                  // ELM: waterstate_vars%fdry_patch — [0–1]
 
   // ── CanopySunShadeFractions inputs ───────────────────────────────────
 
-  DECLARE_DEVICE_VIEW(1DReal, tlai_z)               // surfalb_vars%tlai_z_patch(:,1) — LAI per layer
-  DECLARE_DEVICE_VIEW(1DReal, fsun_z)               // surfalb_vars%fsun_z_patch(:,1) — sunlit frac per layer
-  DECLARE_DEVICE_VIEW(1DReal, fabd_sun_z)           // surfalb_vars%fabd_sun_z_patch(:,1) — sunlit direct PAR frac
-  DECLARE_DEVICE_VIEW(1DReal, fabd_sha_z)           // surfalb_vars%fabd_sha_z_patch(:,1) — shaded direct PAR frac
-  DECLARE_DEVICE_VIEW(1DReal, fabi_sun_z)           // surfalb_vars%fabi_sun_z_patch(:,1) — sunlit diffuse PAR frac
-  DECLARE_DEVICE_VIEW(1DReal, fabi_sha_z)           // surfalb_vars%fabi_sha_z_patch(:,1) — shaded diffuse PAR frac
-  DECLARE_DEVICE_VIEW(1DI4,   nrad)                 // surfalb_vars%nrad_patch — canopy layers (0 or 1)
+  DECLARE_DEVICE_VIEW(1DReal, tlai_z)               // ELM: surfalb_vars%tlai_z_patch(:,1) — LAI per layer
+  DECLARE_DEVICE_VIEW(1DReal, fsun_z)               // ELM: surfalb_vars%fsun_z_patch(:,1) — sunlit frac per layer
+  DECLARE_DEVICE_VIEW(1DReal, fabd_sun_z)           // ELM: surfalb_vars%fabd_sun_z_patch(:,1) — sunlit direct PAR frac
+  DECLARE_DEVICE_VIEW(1DReal, fabd_sha_z)           // ELM: surfalb_vars%fabd_sha_z_patch(:,1) — shaded direct PAR frac
+  DECLARE_DEVICE_VIEW(1DReal, fabi_sun_z)           // ELM: surfalb_vars%fabi_sun_z_patch(:,1) — sunlit diffuse PAR frac
+  DECLARE_DEVICE_VIEW(1DReal, fabi_sha_z)           // ELM: surfalb_vars%fabi_sha_z_patch(:,1) — shaded diffuse PAR frac
+  DECLARE_DEVICE_VIEW(1DI4,   nrad)                 // ELM: surfalb_vars%nrad_patch — canopy layers (0 or 1)
 
   // ── CanopySunShadeFractions outputs ──────────────────────────────────
 
-  DECLARE_DEVICE_VIEW(1DReal, parsun_z)             // solarabs_vars%parsun_z_patch(:,1) — absorbed PAR, sunlit [W/m²]
-  DECLARE_DEVICE_VIEW(1DReal, parsha_z)             // solarabs_vars%parsha_z_patch(:,1) — absorbed PAR, shaded [W/m²]
-  DECLARE_DEVICE_VIEW(1DReal, laisun_z)             // canopystate_vars%laisun_z_patch(:,1) — sunlit LAI per layer
-  DECLARE_DEVICE_VIEW(1DReal, laisha_z)             // canopystate_vars%laisha_z_patch(:,1) — shaded LAI per layer
-  DECLARE_DEVICE_VIEW(1DReal, laisun)               // canopystate_vars%laisun_patch — total sunlit LAI
-  DECLARE_DEVICE_VIEW(1DReal, laisha)               // canopystate_vars%laisha_patch — total shaded LAI
+  DECLARE_DEVICE_VIEW(1DReal, parsun_z)             // ELM: solarabs_vars%parsun_z_patch(:,1) — absorbed PAR, sunlit [W/m²]
+  DECLARE_DEVICE_VIEW(1DReal, parsha_z)             // ELM: solarabs_vars%parsha_z_patch(:,1) — absorbed PAR, shaded [W/m²]
+  DECLARE_DEVICE_VIEW(1DReal, laisun_z)             // ELM: canopystate_vars%laisun_z_patch(:,1) — sunlit LAI per layer
+  DECLARE_DEVICE_VIEW(1DReal, laisha_z)             // ELM: canopystate_vars%laisha_z_patch(:,1) — shaded LAI per layer
+  DECLARE_DEVICE_VIEW(1DReal, laisun)               // ELM: canopystate_vars%laisun_patch — total sunlit LAI
+  DECLARE_DEVICE_VIEW(1DReal, laisha)               // ELM: canopystate_vars%laisha_patch — total shaded LAI
   // Note: fsun (1DReal) is already declared above — overwritten by this kernel.
 
   // ── CanopyTemperature inputs ─────────────────────────────────────────
 
-  DECLARE_DEVICE_VIEW(1DReal, htop)              // canopystate_vars%htop_patch — canopy top height [m]
-  DECLARE_DEVICE_VIEW(1DReal, forc_hgt_patch)    // forc_hgt from topounit, pre-scattered to patch [m]
+  DECLARE_DEVICE_VIEW(1DReal, htop)              // ELM: canopystate_vars%htop_patch — canopy top height [m]
+  DECLARE_DEVICE_VIEW(1DReal, forc_hgt_patch)    // ELM: atm2lnd_vars%forc_hgt_grc, scattered to patch — forc_hgt from topounit, pre-scattered to patch [m]
 
   // ── CanopyTemperature outputs ────────────────────────────────────────
 
-  DECLARE_DEVICE_VIEW(1DReal, emv)               // canopystate_vars%emv_patch — vegetation emissivity [-]
-  DECLARE_DEVICE_VIEW(1DReal, thm)               // energyflux_vars%thm_patch — intermediate pot. temp [K]
-  DECLARE_DEVICE_VIEW(1DReal, z0m)               // canopystate_vars%z0m_patch — roughness, momentum [m]
-  DECLARE_DEVICE_VIEW(1DReal, z0mv)              // canopystate_vars%z0mv_patch — veg roughness, momentum [m]
-  DECLARE_DEVICE_VIEW(1DReal, z0hv)              // canopystate_vars%z0hv_patch — veg roughness, sens heat [m]
-  DECLARE_DEVICE_VIEW(1DReal, z0qv)              // canopystate_vars%z0qv_patch — veg roughness, lat heat [m]
-  DECLARE_DEVICE_VIEW(1DReal, displa)            // canopystate_vars%displa_patch — displacement height [m]
-  DECLARE_DEVICE_VIEW(1DReal, forc_hgt_u_patch)  // forcing height for wind [m]
-  DECLARE_DEVICE_VIEW(1DReal, forc_hgt_t_patch)  // forcing height for temperature [m]
-  DECLARE_DEVICE_VIEW(1DReal, forc_hgt_q_patch)  // forcing height for humidity [m]
-  DECLARE_DEVICE_VIEW(1DReal, eflx_sh_tot)       // energyflux_vars%eflx_sh_tot_patch [W/m²] (init 0)
-  DECLARE_DEVICE_VIEW(1DReal, eflx_lh_tot)       // energyflux_vars%eflx_lh_tot_patch [W/m²] (init 0)
-  DECLARE_DEVICE_VIEW(1DReal, cgrnd)             // energyflux_vars%cgrnd_patch [W/m²/K] (init 0)
-  DECLARE_DEVICE_VIEW(1DReal, cgrnds)            // energyflux_vars%cgrnds_patch [W/m²/K] (init 0)
-  DECLARE_DEVICE_VIEW(1DReal, cgrndl)            // energyflux_vars%cgrndl_patch [W/m²/K] (init 0)
-  DECLARE_DEVICE_VIEW(1DReal, qflx_evap_tot)     // waterflux_vars%qflx_evap_tot_patch [mm/s] (init 0)
-  DECLARE_DEVICE_VIEW(1DReal, qflx_evap_veg)     // waterflux_vars%qflx_evap_veg_patch [mm/s] (init 0)
-  DECLARE_DEVICE_VIEW(1DReal, qflx_tran_veg)     // waterflux_vars%qflx_tran_veg_patch [mm/s] (init 0)
-  DECLARE_DEVICE_VIEW(1DReal, eflx_sh_veg)       // energyflux_vars%eflx_sh_veg_patch [W/m²] (init 0)
+  DECLARE_DEVICE_VIEW(1DReal, emv)               // ELM: temperature_vars%emv_patch — vegetation emissivity [-]
+  DECLARE_DEVICE_VIEW(1DReal, thm)               // ELM: temperature_vars%thm_patch — intermediate pot. temp [K]
+  DECLARE_DEVICE_VIEW(1DReal, z0m)               // ELM: frictionvel_vars%z0m_patch — roughness, momentum [m]
+  DECLARE_DEVICE_VIEW(1DReal, z0mv)              // ELM: frictionvel_vars%z0mv_patch — veg roughness, momentum [m]
+  DECLARE_DEVICE_VIEW(1DReal, z0hv)              // ELM: frictionvel_vars%z0hv_patch — veg roughness, sens heat [m]
+  DECLARE_DEVICE_VIEW(1DReal, z0qv)              // ELM: frictionvel_vars%z0qv_patch — veg roughness, lat heat [m]
+  DECLARE_DEVICE_VIEW(1DReal, displa)            // ELM: canopystate_vars%displa_patch — displacement height [m]
+  DECLARE_DEVICE_VIEW(1DReal, forc_hgt_u_patch)  // ELM: frictionvel_vars%forc_hgt_u_patch — forcing height for wind [m]
+  DECLARE_DEVICE_VIEW(1DReal, forc_hgt_t_patch)  // ELM: frictionvel_vars%forc_hgt_t_patch — forcing height for temperature [m]
+  DECLARE_DEVICE_VIEW(1DReal, forc_hgt_q_patch)  // ELM: frictionvel_vars%forc_hgt_q_patch — forcing height for humidity [m]
+  DECLARE_DEVICE_VIEW(1DReal, eflx_sh_tot)       // ELM: energyflux_vars%eflx_sh_tot_patch — [W/m²] (init 0)
+  DECLARE_DEVICE_VIEW(1DReal, eflx_lh_tot)       // ELM: energyflux_vars%eflx_lh_tot_patch — [W/m²] (init 0)
+  DECLARE_DEVICE_VIEW(1DReal, cgrnd)             // ELM: energyflux_vars%cgrnd_patch — [W/m²/K] (init 0)
+  DECLARE_DEVICE_VIEW(1DReal, cgrnds)            // ELM: energyflux_vars%cgrnds_patch — [W/m²/K] (init 0)
+  DECLARE_DEVICE_VIEW(1DReal, cgrndl)            // ELM: energyflux_vars%cgrndl_patch — [W/m²/K] (init 0)
+  DECLARE_DEVICE_VIEW(1DReal, qflx_evap_tot)     // ELM: waterflux_vars%qflx_evap_tot_patch — [mm/s] (init 0)
+  DECLARE_DEVICE_VIEW(1DReal, qflx_evap_veg)     // ELM: waterflux_vars%qflx_evap_veg_patch — [mm/s] (init 0)
+  DECLARE_DEVICE_VIEW(1DReal, qflx_tran_veg)     // ELM: waterflux_vars%qflx_tran_veg_patch — [mm/s] (init 0)
+  DECLARE_DEVICE_VIEW(1DReal, eflx_sh_veg)       // ELM: energyflux_vars%eflx_sh_veg_patch — [W/m²] (init 0)
 
   // ── CanopyFluxes inputs ────────────────────────────────────────────────
 
-  DECLARE_DEVICE_VIEW(1DReal, t_veg)             // veg_es%t_veg — leaf temperature [K] (in/out)
-  DECLARE_DEVICE_VIEW(1DReal, btran)             // veg_es%btran — transpiration wetness factor [-] (in/out)
-  DECLARE_DEVICE_VIEW(1DReal, dleaf)             // pftcon%dleaf — leaf characteristic dimension [m]
+  DECLARE_DEVICE_VIEW(1DReal, t_veg)             // ELM: veg_es%t_veg — leaf temperature [K] (in/out)
+  DECLARE_DEVICE_VIEW(1DReal, btran)             // ELM: energyflux_vars%btran_patch — transpiration wetness factor [-] (in/out)
+  DECLARE_DEVICE_VIEW(1DReal, dleaf)             // ELM: veg_vp%dleaf — leaf characteristic dimension [m]
   // pftcon%woody, broadcast onto the patch like dleaf. 0 = non-woody,
   // 1 = tree, 2 = shrub; SatellitePhenology branches on `>= 1`.
-  DECLARE_DEVICE_VIEW(1DReal, woody)             // pftcon%woody — lifeform flag
+  DECLARE_DEVICE_VIEW(1DReal, woody)             // ELM: veg_vp%woody — lifeform flag
 
   // Per-iteration stomatal resistance (from photosynthesis diagnostics)
   // Shape: (P, CANOPY_FLUX_ITMAX) where CANOPY_FLUX_ITMAX = 41
@@ -186,146 +186,146 @@ struct NaturalPatchData {
   // ELM reads actually vary between PFTs; the other fourteen are uniform on
   // clm_params and live in _p_ELMxx::photoUniform as scalars. The Fortran
   // reader asserts that uniformity rather than assuming it.
-  DECLARE_DEVICE_VIEW(1DReal, ps_c3psn)      // 1 = C3, 0 = C4
-  DECLARE_DEVICE_VIEW(1DReal, ps_leafcn)     // leaf C:N [gC/gN]
-  DECLARE_DEVICE_VIEW(1DReal, ps_flnr)       // fraction of leaf N in Rubisco
-  DECLARE_DEVICE_VIEW(1DReal, ps_fnitr)      // foliage N limitation factor
-  DECLARE_DEVICE_VIEW(1DReal, ps_slatop)     // specific leaf area at top [m2/gC]
-  DECLARE_DEVICE_VIEW(1DReal, ps_qe)         // quantum efficiency, C4 only
-  DECLARE_DEVICE_VIEW(1DReal, ps_theta_cj)   // ac/aj co-limitation curvature
-  DECLARE_DEVICE_VIEW(1DReal, ps_bbbopt)     // Ball-Berry intercept, unstressed
-  DECLARE_DEVICE_VIEW(1DReal, ps_mbbopt)     // Ball-Berry slope, unstressed
+  DECLARE_DEVICE_VIEW(1DReal, ps_c3psn)      // ELM: veg_vp%c3psn — 1 = C3, 0 = C4
+  DECLARE_DEVICE_VIEW(1DReal, ps_leafcn)     // ELM: veg_vp%leafcn — leaf C:N [gC/gN]
+  DECLARE_DEVICE_VIEW(1DReal, ps_flnr)       // ELM: veg_vp%flnr — fraction of leaf N in Rubisco
+  DECLARE_DEVICE_VIEW(1DReal, ps_fnitr)      // ELM: veg_vp%fnitr — foliage N limitation factor
+  DECLARE_DEVICE_VIEW(1DReal, ps_slatop)     // ELM: veg_vp%slatop — specific leaf area at top [m2/gC]
+  DECLARE_DEVICE_VIEW(1DReal, ps_qe)         // ELM: veg_vp%qe — quantum efficiency, C4 only
+  DECLARE_DEVICE_VIEW(1DReal, ps_theta_cj)   // ELM: veg_vp%theta_cj — ac/aj co-limitation curvature
+  DECLARE_DEVICE_VIEW(1DReal, ps_bbbopt)     // ELM: Photosynthesis local bbbopt — Ball-Berry intercept, unstressed
+  DECLARE_DEVICE_VIEW(1DReal, ps_mbbopt)     // ELM: Photosynthesis local mbbopt — Ball-Berry slope, unstressed
   // Per-step inputs the leaf model needs that no other kernel used.
-  DECLARE_DEVICE_VIEW(1DReal, dayl_factor)   // daylength scaling [0-1]
-  DECLARE_DEVICE_VIEW(1DReal, t10)           // 10-day mean 2 m temperature [K]
-  DECLARE_DEVICE_VIEW(1DReal, oair)          // atmospheric O2 partial pressure [Pa]
-  DECLARE_DEVICE_VIEW(1DReal, cair)          // atmospheric CO2 partial pressure [Pa]
-  DECLARE_DEVICE_VIEW(1DReal, vcmaxcintsun)  // sunlit leaf-to-canopy vcmax scaling
-  DECLARE_DEVICE_VIEW(1DReal, vcmaxcintsha)  // shaded leaf-to-canopy vcmax scaling
+  DECLARE_DEVICE_VIEW(1DReal, dayl_factor)   // ELM: CanopyFluxes local dayl_factor — daylength scaling [0-1]
+  DECLARE_DEVICE_VIEW(1DReal, t10)           // ELM: veg_es%t_a10 — 10-day mean 2 m temperature [K]
+  DECLARE_DEVICE_VIEW(1DReal, oair)          // ELM: Photosynthesis argument oair — atmospheric O2 partial pressure [Pa]
+  DECLARE_DEVICE_VIEW(1DReal, cair)          // ELM: Photosynthesis argument cair — atmospheric CO2 partial pressure [Pa]
+  DECLARE_DEVICE_VIEW(1DReal, vcmaxcintsun)  // ELM: surfalb_vars%vcmaxcintsun_patch — sunlit leaf-to-canopy vcmax scaling
+  DECLARE_DEVICE_VIEW(1DReal, vcmaxcintsha)  // ELM: surfalb_vars%vcmaxcintsha_patch — shaded leaf-to-canopy vcmax scaling
 
-  DECLARE_DEVICE_VIEW(2DReal, rssun_iter)        // sunlit stomatal resistance per N-R iteration [s/m]
-  DECLARE_DEVICE_VIEW(2DReal, rssha_iter)        // shaded stomatal resistance per N-R iteration [s/m]
+  DECLARE_DEVICE_VIEW(2DReal, rssun_iter)        // ELMxx-only: sunlit stomatal resistance per N-R iteration [s/m]
+  DECLARE_DEVICE_VIEW(2DReal, rssha_iter)        // ELMxx-only: shaded stomatal resistance per N-R iteration [s/m]
 
   // ── CanopyFluxes outputs ────────────────────────────────────────────────
 
-  DECLARE_DEVICE_VIEW(1DReal, rb1)               // frictionvel_vars%rb1 — leaf boundary layer resistance [s/m]
-  DECLARE_DEVICE_VIEW(1DReal, ustar)             // frictionvel_vars%ustar — friction velocity [m/s]
-  DECLARE_DEVICE_VIEW(1DReal, obu)               // frictionvel_vars%obu — Obukhov length [m]
-  DECLARE_DEVICE_VIEW(1DReal, um_patch)          // frictionvel_vars%um — wind incl gustiness [m/s]
-  DECLARE_DEVICE_VIEW(1DReal, rssun)             // photosyns_vars%rssun — converged sunlit stomatal resistance [s/m]
-  DECLARE_DEVICE_VIEW(1DReal, rssha)             // photosyns_vars%rssha — converged shaded stomatal resistance [s/m]
+  DECLARE_DEVICE_VIEW(1DReal, rb1)               // ELM: frictionvel_vars%rb1_patch — leaf boundary layer resistance [s/m]
+  DECLARE_DEVICE_VIEW(1DReal, ustar)             // ELM: frictionvel_vars%ustar_patch — friction velocity [m/s]
+  DECLARE_DEVICE_VIEW(1DReal, obu)               // ELM: frictionvel_vars%obu_patch — Obukhov length [m]
+  DECLARE_DEVICE_VIEW(1DReal, um_patch)          // ELM: frictionvel_vars%um_patch — wind incl gustiness [m/s]
+  DECLARE_DEVICE_VIEW(1DReal, rssun)             // ELM: photosyns_vars%rssun_patch — converged sunlit stomatal resistance [s/m]
+  DECLARE_DEVICE_VIEW(1DReal, rssha)             // ELM: photosyns_vars%rssha_patch — converged shaded stomatal resistance [s/m]
 
   // ── BareGroundFluxes outputs (patch-level) ─────────────────────────────
 
-  DECLARE_DEVICE_VIEW(1DReal, ram1)              // frictionvel_vars%ram1_patch — aero resistance [s/m]
-  DECLARE_DEVICE_VIEW(1DReal, taux)              // momentumflux_vars%taux_patch — zonal wind stress [kg/m/s²]
-  DECLARE_DEVICE_VIEW(1DReal, tauy)              // momentumflux_vars%tauy_patch — merid. wind stress [kg/m/s²]
-  DECLARE_DEVICE_VIEW(1DReal, eflx_sh_grnd)     // energyflux_vars%eflx_sh_grnd_patch — ground SH [W/m²]
-  DECLARE_DEVICE_VIEW(1DReal, eflx_sh_snow)     // energyflux_vars%eflx_sh_snow_patch — snow SH [W/m²]
-  DECLARE_DEVICE_VIEW(1DReal, eflx_sh_soil)     // energyflux_vars%eflx_sh_soil_patch — soil SH [W/m²]
-  DECLARE_DEVICE_VIEW(1DReal, eflx_sh_h2osfc)   // energyflux_vars%eflx_sh_h2osfc_patch — h2osfc SH [W/m²]
-  DECLARE_DEVICE_VIEW(1DReal, qflx_evap_soi)    // waterflux_vars%qflx_evap_soi_patch — soil evap [mm/s]
-  DECLARE_DEVICE_VIEW(1DReal, qflx_ev_snow)     // waterflux_vars%qflx_ev_snow_patch — snow evap [mm/s]
-  DECLARE_DEVICE_VIEW(1DReal, qflx_ev_soil)     // waterflux_vars%qflx_ev_soil_patch — soil evap [mm/s]
-  DECLARE_DEVICE_VIEW(1DReal, qflx_ev_h2osfc)   // waterflux_vars%qflx_ev_h2osfc_patch — h2osfc evap [mm/s]
-  DECLARE_DEVICE_VIEW(1DReal, dlrad)             // energyflux_vars%dlrad_patch — downward LW below canopy [W/m²]
-  DECLARE_DEVICE_VIEW(1DReal, ulrad)             // energyflux_vars%ulrad_patch — upward LW above surface [W/m²]
-  DECLARE_DEVICE_VIEW(1DReal, t_ref2m)           // temperature_vars%t_ref2m_patch — 2-m air temp [K]
-  DECLARE_DEVICE_VIEW(1DReal, t_ref2m_r)         // temperature_vars%t_ref2m_r_patch — rural 2-m temp [K]
-  DECLARE_DEVICE_VIEW(1DReal, q_ref2m)           // waterstate_vars%q_ref2m_patch — 2-m spec humidity [kg/kg]
-  DECLARE_DEVICE_VIEW(1DReal, rh_ref2m)          // humidity_vars%rh_ref2m_patch — 2-m RH [%]
-  DECLARE_DEVICE_VIEW(1DReal, rh_ref2m_r)        // humidity_vars%rh_ref2m_r_patch — rural 2-m RH [%]
+  DECLARE_DEVICE_VIEW(1DReal, ram1)              // ELM: frictionvel_vars%ram1_patch — aero resistance [s/m]
+  DECLARE_DEVICE_VIEW(1DReal, taux)              // ELM: energyflux_vars%taux_patch — zonal wind stress [kg/m/s²]
+  DECLARE_DEVICE_VIEW(1DReal, tauy)              // ELM: energyflux_vars%tauy_patch — merid. wind stress [kg/m/s²]
+  DECLARE_DEVICE_VIEW(1DReal, eflx_sh_grnd)     // ELM: energyflux_vars%eflx_sh_grnd_patch — ground SH [W/m²]
+  DECLARE_DEVICE_VIEW(1DReal, eflx_sh_snow)     // ELM: energyflux_vars%eflx_sh_snow_patch — snow SH [W/m²]
+  DECLARE_DEVICE_VIEW(1DReal, eflx_sh_soil)     // ELM: energyflux_vars%eflx_sh_soil_patch — soil SH [W/m²]
+  DECLARE_DEVICE_VIEW(1DReal, eflx_sh_h2osfc)   // ELM: energyflux_vars%eflx_sh_h2osfc_patch — h2osfc SH [W/m²]
+  DECLARE_DEVICE_VIEW(1DReal, qflx_evap_soi)    // ELM: waterflux_vars%qflx_evap_soi_patch — soil evap [mm/s]
+  DECLARE_DEVICE_VIEW(1DReal, qflx_ev_snow)     // ELM: waterflux_vars%qflx_ev_snow_patch — snow evap [mm/s]
+  DECLARE_DEVICE_VIEW(1DReal, qflx_ev_soil)     // ELM: waterflux_vars%qflx_ev_soil_patch — soil evap [mm/s]
+  DECLARE_DEVICE_VIEW(1DReal, qflx_ev_h2osfc)   // ELM: waterflux_vars%qflx_ev_h2osfc_patch — h2osfc evap [mm/s]
+  DECLARE_DEVICE_VIEW(1DReal, dlrad)             // ELM: energyflux_vars%dlrad_patch — downward LW below canopy [W/m²]
+  DECLARE_DEVICE_VIEW(1DReal, ulrad)             // ELM: energyflux_vars%ulrad_patch — upward LW above surface [W/m²]
+  DECLARE_DEVICE_VIEW(1DReal, t_ref2m)           // ELM: temperature_vars%t_ref2m_patch — 2-m air temp [K]
+  DECLARE_DEVICE_VIEW(1DReal, t_ref2m_r)         // ELM: temperature_vars%t_ref2m_r_patch — rural 2-m temp [K]
+  DECLARE_DEVICE_VIEW(1DReal, q_ref2m)           // ELM: waterstate_vars%q_ref2m_patch — 2-m spec humidity [kg/kg]
+  DECLARE_DEVICE_VIEW(1DReal, rh_ref2m)          // ELM: waterstate_vars%rh_ref2m_patch — 2-m RH [%]
+  DECLARE_DEVICE_VIEW(1DReal, rh_ref2m_r)        // ELM: waterstate_vars%rh_ref2m_r_patch — rural 2-m RH [%]
 
   // ── SurfaceRadiation outputs ─────────────────────────────────────────
 
   // Absorbed / reflected totals  [solarabs_type]
-  DECLARE_DEVICE_VIEW(1DReal, fsa)          // solarabs_vars%fsa_patch — total absorbed [W/m²]
-  DECLARE_DEVICE_VIEW(1DReal, fsr)          // solarabs_vars%fsr_patch — reflected [W/m²]
+  DECLARE_DEVICE_VIEW(1DReal, fsa)          // ELM: solarabs_vars%fsa_patch — total absorbed [W/m²]
+  DECLARE_DEVICE_VIEW(1DReal, fsr)          // ELM: solarabs_vars%fsr_patch — reflected [W/m²]
 
   // Vegetation / ground partitioning  [solarabs_type]
-  DECLARE_DEVICE_VIEW(1DReal, sabv)         // solarabs_vars%sabv_patch — absorbed by veg [W/m²]
-  DECLARE_DEVICE_VIEW(1DReal, sabg)         // solarabs_vars%sabg_patch — absorbed by ground [W/m²]
-  DECLARE_DEVICE_VIEW(1DReal, sabg_soil)    // solarabs_vars%sabg_soil_patch — absorbed by soil [W/m²]
-  DECLARE_DEVICE_VIEW(1DReal, sabg_snow)    // solarabs_vars%sabg_snow_patch — absorbed by snow [W/m²]
+  DECLARE_DEVICE_VIEW(1DReal, sabv)         // ELM: solarabs_vars%sabv_patch — absorbed by veg [W/m²]
+  DECLARE_DEVICE_VIEW(1DReal, sabg)         // ELM: solarabs_vars%sabg_patch — absorbed by ground [W/m²]
+  DECLARE_DEVICE_VIEW(1DReal, sabg_soil)    // ELM: solarabs_vars%sabg_soil_patch — absorbed by soil [W/m²]
+  DECLARE_DEVICE_VIEW(1DReal, sabg_snow)    // ELM: solarabs_vars%sabg_snow_patch — absorbed by snow [W/m²]
   // solarabs_vars%sabg_chk_patch — sabg recomposed with the frac_sno_eff in
   // force at ground-heat-flux time, saved for the energy balance check
   // because frac_sno may be zeroed later in the step
   // (SoilTemperatureMod.F90:1847).
-  DECLARE_DEVICE_VIEW(1DReal, sabg_chk)
+  DECLARE_DEVICE_VIEW(1DReal, sabg_chk) // ELM: solarabs_vars%sabg_chk_patch
   // BalanceCheck outputs (ELM h0: ERRSOL, ERRSEB; errlon/netrad are ELM
   // internals kept for parity with its check)
-  DECLARE_DEVICE_VIEW(1DReal, errsol)
-  DECLARE_DEVICE_VIEW(1DReal, errlon)
-  DECLARE_DEVICE_VIEW(1DReal, errseb)
-  DECLARE_DEVICE_VIEW(1DReal, netrad)
-  DECLARE_DEVICE_VIEW(1DReal, sabg_pen)     // solarabs_vars%sabg_pen_patch — penetrating [W/m²]
-  DECLARE_DEVICE_VIEW(1DReal, fsa_r)        // solarabs_vars%fsa_r_patch — rural absorbed [W/m²]
+  DECLARE_DEVICE_VIEW(1DReal, errsol) // ELM: veg_ef%errsol
+  DECLARE_DEVICE_VIEW(1DReal, errlon) // ELM: veg_ef%errlon
+  DECLARE_DEVICE_VIEW(1DReal, errseb) // ELM: veg_ef%errseb
+  DECLARE_DEVICE_VIEW(1DReal, netrad) // ELM: veg_ef%netrad
+  DECLARE_DEVICE_VIEW(1DReal, sabg_pen)     // ELM: solarabs_vars%sabg_pen_patch — penetrating [W/m²]
+  DECLARE_DEVICE_VIEW(1DReal, fsa_r)        // ELM: solarabs_vars%fsa_r_patch — rural absorbed [W/m²]
 
   // Sunlit fraction  [canopystate_type]
-  DECLARE_DEVICE_VIEW(1DReal, fsun)         // canopystate_vars%fsun_patch — [0–1]
+  DECLARE_DEVICE_VIEW(1DReal, fsun)         // ELM: canopystate_vars%fsun_patch — [0–1]
 
   // Per-layer ground absorption (P, NLEVSNO+1)  [solarabs_type]
-  DECLARE_DEVICE_VIEW(2DReal, sabg_lyr)     // solarabs_vars%sabg_lyr_patch [W/m²]
+  DECLARE_DEVICE_VIEW(2DReal, sabg_lyr)     // ELM: solarabs_vars%sabg_lyr_patch — [W/m²]
 
   // PAR (local in Fortran; parveg_ln saved to surfrad_type)
-  DECLARE_DEVICE_VIEW(1DReal, parveg)       // local → surfrad_vars%parveg_ln_patch [W/m²]
+  DECLARE_DEVICE_VIEW(1DReal, parveg)       // ELM: SurfaceRadiation local parveg → surfrad_vars%parveg_ln_patch [W/m²]
 
   // Reflected / incident diagnostics  [surfrad_type / solarabs_type]
-  DECLARE_DEVICE_VIEW(1DReal, fsr_vis_d)    // surfrad_vars%fsr_vis_d_patch [W/m²]
-  DECLARE_DEVICE_VIEW(1DReal, fsr_vis_i)    // surfrad_vars%fsr_vis_i_patch [W/m²]
-  DECLARE_DEVICE_VIEW(1DReal, fsr_nir_d)    // solarabs_vars%fsr_nir_d_patch [W/m²]
-  DECLARE_DEVICE_VIEW(1DReal, fsr_nir_i)    // solarabs_vars%fsr_nir_i_patch [W/m²]
-  DECLARE_DEVICE_VIEW(1DReal, fsds_vis_d)   // surfrad_vars%fsds_vis_d_patch [W/m²]
-  DECLARE_DEVICE_VIEW(1DReal, fsds_vis_i)   // surfrad_vars%fsds_vis_i_patch [W/m²]
-  DECLARE_DEVICE_VIEW(1DReal, fsds_nir_d)   // solarabs_vars%fsds_nir_d_patch [W/m²]
-  DECLARE_DEVICE_VIEW(1DReal, fsds_nir_i)   // solarabs_vars%fsds_nir_i_patch [W/m²]
+  DECLARE_DEVICE_VIEW(1DReal, fsr_vis_d)    // ELM: surfrad_vars%fsr_vis_d_patch — [W/m²]
+  DECLARE_DEVICE_VIEW(1DReal, fsr_vis_i)    // ELM: surfrad_vars%fsr_vis_i_patch — [W/m²]
+  DECLARE_DEVICE_VIEW(1DReal, fsr_nir_d)    // ELM: solarabs_vars%fsr_nir_d_patch — [W/m²]
+  DECLARE_DEVICE_VIEW(1DReal, fsr_nir_i)    // ELM: solarabs_vars%fsr_nir_i_patch — [W/m²]
+  DECLARE_DEVICE_VIEW(1DReal, fsds_vis_d)   // ELM: surfrad_vars%fsds_vis_d_patch — [W/m²]
+  DECLARE_DEVICE_VIEW(1DReal, fsds_vis_i)   // ELM: surfrad_vars%fsds_vis_i_patch — [W/m²]
+  DECLARE_DEVICE_VIEW(1DReal, fsds_nir_d)   // ELM: solarabs_vars%fsds_nir_d_patch — [W/m²]
+  DECLARE_DEVICE_VIEW(1DReal, fsds_nir_i)   // ELM: solarabs_vars%fsds_nir_i_patch — [W/m²]
 
   // ── Patch metadata (shared kernels) ────────────────────────────────────────────
 
-  DECLARE_DEVICE_VIEW(1DI4,   patch_landunit) // veg_pp%landunit — patch → landunit (0-based)
-  DECLARE_DEVICE_VIEW(1DI4,   patch_active)   // veg_pp%active — patch active flag
-  DECLARE_DEVICE_VIEW(1DI4,   is_on_soil_col) // patch on natural soil column
-  DECLARE_DEVICE_VIEW(1DI4,   is_on_crop_col) // patch on crop column
+  DECLARE_DEVICE_VIEW(1DI4,   patch_landunit) // ELM: veg_pp%landunit — patch → landunit (0-based)
+  DECLARE_DEVICE_VIEW(1DI4,   patch_active)   // ELM: veg_pp%active — patch active flag
+  DECLARE_DEVICE_VIEW(1DI4,   is_on_soil_col) // ELM: veg_pp%is_on_soil_col — patch on natural soil column
+  DECLARE_DEVICE_VIEW(1DI4,   is_on_crop_col) // ELM: veg_pp%is_on_crop_col — patch on crop column
 
   // ── Urban flux inputs ─────────────────────────────────────────
 
-  DECLARE_DEVICE_VIEW(1DReal, eflx_wasteheat)    // energyflux_vars%eflx_wasteheat [W/m²]
-  DECLARE_DEVICE_VIEW(1DReal, eflx_heat_from_ac) // energyflux_vars%eflx_heat_from_ac [W/m²]
-  DECLARE_DEVICE_VIEW(1DReal, eflx_traffic)      // energyflux_vars%eflx_traffic [W/m²]
+  DECLARE_DEVICE_VIEW(1DReal, eflx_wasteheat)    // ELM: veg_ef%eflx_wasteheat — [W/m²]
+  DECLARE_DEVICE_VIEW(1DReal, eflx_heat_from_ac) // ELM: veg_ef%eflx_heat_from_ac — [W/m²]
+  DECLARE_DEVICE_VIEW(1DReal, eflx_traffic)      // ELM: veg_ef%eflx_traffic — [W/m²]
 
   // ── SoilFluxes in/out ─────────────────────────────────────────
 
-  DECLARE_DEVICE_VIEW(1DReal, eflx_lwrad_out)    // energyflux_vars%eflx_lwrad_out [W/m²]
-  DECLARE_DEVICE_VIEW(1DReal, eflx_lwrad_net)    // energyflux_vars%eflx_lwrad_net [W/m²]
-  DECLARE_DEVICE_VIEW(1DReal, eflx_lwrad_net_u)  // energyflux_vars%eflx_lwrad_net_u [W/m²]
-  DECLARE_DEVICE_VIEW(1DReal, qflx_snwcp_liq)    // waterflux_vars%qflx_snwcp_liq [mm/s]
-  DECLARE_DEVICE_VIEW(1DReal, qflx_snwcp_ice)    // waterflux_vars%qflx_snwcp_ice [mm/s]
+  DECLARE_DEVICE_VIEW(1DReal, eflx_lwrad_out)    // ELM: veg_ef%eflx_lwrad_out — [W/m²]
+  DECLARE_DEVICE_VIEW(1DReal, eflx_lwrad_net)    // ELM: veg_ef%eflx_lwrad_net — [W/m²]
+  DECLARE_DEVICE_VIEW(1DReal, eflx_lwrad_net_u)  // ELM: veg_ef%eflx_lwrad_net_u — [W/m²]
+  DECLARE_DEVICE_VIEW(1DReal, qflx_snwcp_liq)    // ELM: veg_wf%qflx_snwcp_liq — [mm/s]
+  DECLARE_DEVICE_VIEW(1DReal, qflx_snwcp_ice)    // ELM: veg_wf%qflx_snwcp_ice — [mm/s]
 
   // ── SoilFluxes outputs ────────────────────────────────────────
 
-  DECLARE_DEVICE_VIEW(1DReal, eflx_sh_tot_r)     // energyflux_vars%eflx_sh_tot_r [W/m²]
-  DECLARE_DEVICE_VIEW(1DReal, eflx_sh_tot_u)     // energyflux_vars%eflx_sh_tot_u [W/m²]
-  DECLARE_DEVICE_VIEW(1DReal, eflx_lh_tot_r)     // energyflux_vars%eflx_lh_tot_r [W/m²]
-  DECLARE_DEVICE_VIEW(1DReal, eflx_lh_tot_u)     // energyflux_vars%eflx_lh_tot_u [W/m²]
-  DECLARE_DEVICE_VIEW(1DReal, eflx_lh_vege)      // energyflux_vars%eflx_lh_vege [W/m²]
-  DECLARE_DEVICE_VIEW(1DReal, eflx_lh_vegt)      // energyflux_vars%eflx_lh_vegt [W/m²]
-  DECLARE_DEVICE_VIEW(1DReal, eflx_lh_grnd)      // energyflux_vars%eflx_lh_grnd [W/m²]
-  DECLARE_DEVICE_VIEW(1DReal, eflx_soil_grnd)    // energyflux_vars%eflx_soil_grnd [W/m²]
-  DECLARE_DEVICE_VIEW(1DReal, eflx_soil_grnd_r)  // energyflux_vars%eflx_soil_grnd_r [W/m²]
-  DECLARE_DEVICE_VIEW(1DReal, eflx_soil_grnd_u)  // energyflux_vars%eflx_soil_grnd_u [W/m²]
-  DECLARE_DEVICE_VIEW(1DReal, eflx_lwrad_net_r)  // energyflux_vars%eflx_lwrad_net_r [W/m²]
-  DECLARE_DEVICE_VIEW(1DReal, eflx_lwrad_out_r)  // energyflux_vars%eflx_lwrad_out_r [W/m²]
-  DECLARE_DEVICE_VIEW(1DReal, eflx_lwrad_out_u)  // energyflux_vars%eflx_lwrad_out_u [W/m²]
-  DECLARE_DEVICE_VIEW(1DReal, qflx_evap_can)     // waterflux_vars%qflx_evap_can [mm/s]
-  DECLARE_DEVICE_VIEW(1DReal, qflx_evap_grnd)    // waterflux_vars%qflx_evap_grnd [mm/s]
-  DECLARE_DEVICE_VIEW(1DReal, qflx_sub_snow)     // waterflux_vars%qflx_sub_snow [mm/s]
-  DECLARE_DEVICE_VIEW(1DReal, qflx_dew_snow)     // waterflux_vars%qflx_dew_snow [mm/s]
-  DECLARE_DEVICE_VIEW(1DReal, qflx_dew_grnd)     // waterflux_vars%qflx_dew_grnd [mm/s]
-  DECLARE_DEVICE_VIEW(1DReal, errsoi_patch)      // energyflux_vars%errsoi_patch [W/m²]
+  DECLARE_DEVICE_VIEW(1DReal, eflx_sh_tot_r)     // ELM: veg_ef%eflx_sh_tot_r — [W/m²]
+  DECLARE_DEVICE_VIEW(1DReal, eflx_sh_tot_u)     // ELM: veg_ef%eflx_sh_tot_u — [W/m²]
+  DECLARE_DEVICE_VIEW(1DReal, eflx_lh_tot_r)     // ELM: veg_ef%eflx_lh_tot_r — [W/m²]
+  DECLARE_DEVICE_VIEW(1DReal, eflx_lh_tot_u)     // ELM: veg_ef%eflx_lh_tot_u — [W/m²]
+  DECLARE_DEVICE_VIEW(1DReal, eflx_lh_vege)      // ELM: veg_ef%eflx_lh_vege — [W/m²]
+  DECLARE_DEVICE_VIEW(1DReal, eflx_lh_vegt)      // ELM: veg_ef%eflx_lh_vegt — [W/m²]
+  DECLARE_DEVICE_VIEW(1DReal, eflx_lh_grnd)      // ELM: veg_ef%eflx_lh_grnd — [W/m²]
+  DECLARE_DEVICE_VIEW(1DReal, eflx_soil_grnd)    // ELM: veg_ef%eflx_soil_grnd — [W/m²]
+  DECLARE_DEVICE_VIEW(1DReal, eflx_soil_grnd_r)  // ELM: veg_ef%eflx_soil_grnd_r — [W/m²]
+  DECLARE_DEVICE_VIEW(1DReal, eflx_soil_grnd_u)  // ELM: veg_ef%eflx_soil_grnd_u — [W/m²]
+  DECLARE_DEVICE_VIEW(1DReal, eflx_lwrad_net_r)  // ELM: veg_ef%eflx_lwrad_net_r — [W/m²]
+  DECLARE_DEVICE_VIEW(1DReal, eflx_lwrad_out_r)  // ELM: veg_ef%eflx_lwrad_out_r — [W/m²]
+  DECLARE_DEVICE_VIEW(1DReal, eflx_lwrad_out_u)  // ELM: veg_ef%eflx_lwrad_out_u — [W/m²]
+  DECLARE_DEVICE_VIEW(1DReal, qflx_evap_can)     // ELM: veg_wf%qflx_evap_can — [mm/s]
+  DECLARE_DEVICE_VIEW(1DReal, qflx_evap_grnd)    // ELM: veg_wf%qflx_evap_grnd — [mm/s]
+  DECLARE_DEVICE_VIEW(1DReal, qflx_sub_snow)     // ELM: veg_wf%qflx_sub_snow — [mm/s]
+  DECLARE_DEVICE_VIEW(1DReal, qflx_dew_snow)     // ELM: veg_wf%qflx_dew_snow — [mm/s]
+  DECLARE_DEVICE_VIEW(1DReal, qflx_dew_grnd)     // ELM: veg_wf%qflx_dew_grnd — [mm/s]
+  DECLARE_DEVICE_VIEW(1DReal, errsoi_patch)      // ELM: energyflux_vars%errsoi_patch — [W/m²]
 
   // ── RootWaterUpdate ───────────────────────────────────────────
 
-  DECLARE_DEVICE_VIEW(2DReal, rootr_patch)       // soilstate_vars%rootr_patch (P, NLEVGRND) [-]
+  DECLARE_DEVICE_VIEW(2DReal, rootr_patch)       // ELM: soilstate_vars%rootr_patch — (P, NLEVGRND) [-]
 
   // ── Constructor ──────────────────────────────────────────────────────
 

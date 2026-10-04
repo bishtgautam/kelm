@@ -38,40 +38,40 @@ struct LakePersistentData {
   // ── Prognostic column state ────────────────────────────────────────────
   // Set once at t=0 via setupLakeInitialState(); evolved freely thereafter.
 
-  DECLARE_DEVICE_VIEW(1DI4,   snl)          // snow layer count (≤ 0)
-  DECLARE_DEVICE_VIEW(1DReal, t_grnd)       // ground surface temperature [K]
-  DECLARE_DEVICE_VIEW(1DReal, h2osno)       // snow water equivalent [mm]
-  DECLARE_DEVICE_VIEW(1DReal, snow_depth)   // snow depth [m]
-  DECLARE_DEVICE_VIEW(1DReal, savedtke1)    // TKE top lake layer (LF output→input) [m²/s²]
-  DECLARE_DEVICE_VIEW(1DReal, ust_lake)     // lake friction velocity (LF output→input) [m/s]
+  DECLARE_DEVICE_VIEW(1DI4,   snl)          // ELM: col_pp%snl — snow layer count (≤ 0)
+  DECLARE_DEVICE_VIEW(1DReal, t_grnd)       // ELM: col_es%t_grnd — ground surface temperature [K]
+  DECLARE_DEVICE_VIEW(1DReal, h2osno)       // ELM: col_ws%h2osno — snow water equivalent [mm]
+  DECLARE_DEVICE_VIEW(1DReal, snow_depth)   // ELM: col_ws%snow_depth — snow depth [m]
+  DECLARE_DEVICE_VIEW(1DReal, savedtke1)    // ELM: lakestate_vars%savedtke1_col — TKE top lake layer (LF output→input) [m²/s²]
+  DECLARE_DEVICE_VIEW(1DReal, ust_lake)     // ELM: lakestate_vars%ust_lake_col — lake friction velocity (LF output→input) [m/s]
 
-  DECLARE_DEVICE_VIEW(2DReal, t_lake)       // (numCols, NLEVLAK) [K]
-  DECLARE_DEVICE_VIEW(2DReal, t_soisno)     // (numCols, NLEVTOT) [K]
-  DECLARE_DEVICE_VIEW(2DReal, h2osoi_liq)   // (numCols, NLEVTOT) [kg/m²]
-  DECLARE_DEVICE_VIEW(2DReal, h2osoi_ice)   // (numCols, NLEVTOT) [kg/m²]
-  DECLARE_DEVICE_VIEW(2DReal, lake_icefrac) // (numCols, NLEVLAK) [-]
-  DECLARE_DEVICE_VIEW(2DReal, frac_iceold)  // (numCols, NLEVTOT) [-]
+  DECLARE_DEVICE_VIEW(2DReal, t_lake)       // ELM: col_es%t_lake — (numCols, NLEVLAK) [K]
+  DECLARE_DEVICE_VIEW(2DReal, t_soisno)     // ELM: col_es%t_soisno — (numCols, NLEVTOT) [K]
+  DECLARE_DEVICE_VIEW(2DReal, h2osoi_liq)   // ELM: col_ws%h2osoi_liq — (numCols, NLEVTOT) [kg/m²]
+  DECLARE_DEVICE_VIEW(2DReal, h2osoi_ice)   // ELM: col_ws%h2osoi_ice — (numCols, NLEVTOT) [kg/m²]
+  DECLARE_DEVICE_VIEW(2DReal, lake_icefrac) // ELM: lakestate_vars%lake_icefrac_col — (numCols, NLEVLAK) [-]
+  DECLARE_DEVICE_VIEW(2DReal, frac_iceold)  // ELM: col_ws%frac_iceold — (numCols, NLEVTOT) [-]
 
   // ── Inter-kernel flow: LakeFluxes → LakeTemperature (column) ──────────
 
-  DECLARE_DEVICE_VIEW(1DReal, ks)           // thermal diffusivity coefficient
-  DECLARE_DEVICE_VIEW(1DReal, ws)           // surface friction velocity [m/s]
-  DECLARE_DEVICE_VIEW(1DReal, lake_raw)     // aerodynamic resistance [s/m]
+  DECLARE_DEVICE_VIEW(1DReal, ks)           // ELM: lakestate_vars%ks_col — thermal diffusivity coefficient
+  DECLARE_DEVICE_VIEW(1DReal, ws)           // ELM: lakestate_vars%ws_col — surface friction velocity [m/s]
+  DECLARE_DEVICE_VIEW(1DReal, lake_raw)     // ELM: lakestate_vars%lake_raw_col — aerodynamic resistance [s/m]
 
   // ── Inter-kernel flow: LakeFluxes → LakeTemperature/LakeHydrology (patch)
 
-  DECLARE_DEVICE_VIEW(1DReal, eflx_gnet)       // net ground heat flux [W/m²]
-  DECLARE_DEVICE_VIEW(1DReal, eflx_sh_tot)     // total sensible heat [W/m²]
-  DECLARE_DEVICE_VIEW(1DReal, eflx_sh_grnd)    // ground sensible heat [W/m²]
-  DECLARE_DEVICE_VIEW(1DReal, eflx_soil_grnd)  // soil/lake ground heat [W/m²]
-  DECLARE_DEVICE_VIEW(1DReal, qflx_evap_soi)   // soil evaporation [mm/s]
-  DECLARE_DEVICE_VIEW(1DReal, qflx_evap_tot)   // total evaporation [mm/s]
+  DECLARE_DEVICE_VIEW(1DReal, eflx_gnet)       // ELM: veg_ef%eflx_gnet — net ground heat flux [W/m²]
+  DECLARE_DEVICE_VIEW(1DReal, eflx_sh_tot)     // ELM: veg_ef%eflx_sh_tot — total sensible heat [W/m²]
+  DECLARE_DEVICE_VIEW(1DReal, eflx_sh_grnd)    // ELM: veg_ef%eflx_sh_grnd — ground sensible heat [W/m²]
+  DECLARE_DEVICE_VIEW(1DReal, eflx_soil_grnd)  // ELM: col_ef%eflx_soil_grnd — soil/lake ground heat [W/m²]
+  DECLARE_DEVICE_VIEW(1DReal, qflx_evap_soi)   // ELM: col_wf%qflx_evap_soi — soil evaporation [mm/s]
+  DECLARE_DEVICE_VIEW(1DReal, qflx_evap_tot)   // ELM: col_wf%qflx_evap_tot — total evaporation [mm/s]
 
   // ── Inter-kernel flow: LakeTemperature → LakeHydrology (column) ───────
 
-  DECLARE_DEVICE_VIEW(1DReal, qflx_snomelt)    // snow melt flux [mm/s]
-  DECLARE_DEVICE_VIEW(1DReal, qflx_snow_melt)  // snow melt [mm/s]
-  DECLARE_DEVICE_VIEW(1DReal, eflx_snomelt)    // snow melt energy [W/m²]
+  DECLARE_DEVICE_VIEW(1DReal, qflx_snomelt)    // ELM: col_wf%qflx_snomelt — snow melt flux [mm/s]
+  DECLARE_DEVICE_VIEW(1DReal, qflx_snow_melt)  // ELM: col_wf%qflx_snow_melt — snow melt [mm/s]
+  DECLARE_DEVICE_VIEW(1DReal, eflx_snomelt)    // ELM: col_ef%eflx_snomelt — snow melt energy [W/m²]
 
   // ── Constructors ──────────────────────────────────────────────────────
 

@@ -27,6 +27,7 @@ namespace ELMXX {
 ///
 /// Also refreshes h2ocan_col from the patch canopy, since the inventory
 /// needs it current and it has no other producer at this point in the step.
+// ELM: BalanceCheckMod :: BeginColWaterBalance / ColWaterBalanceCheck (water-inventory block)
 KOKKOS_INLINE_FUNCTION
 double ColumnWaterInventory(const BalanceCheckData &d, int c) {
   // p2c the patch canopy water. ELM uses subgridAveMod's p2c, a wtcol
@@ -65,6 +66,7 @@ double ColumnWaterInventory(const BalanceCheckData &d, int c) {
 
 /// Write the current inventory into `wbal_inv`. Drives the per-kernel water
 /// budget: call it between kernels and difference the results.
+// ELMxx-only: per-kernel water-budget diagnostic
 inline void WaterInventoryColumn(const BalanceCheckData &d) {
   Kokkos::parallel_for(
       "WaterInventory", d.numFilterC, KOKKOS_LAMBDA(const int fc) {
@@ -74,6 +76,7 @@ inline void WaterInventoryColumn(const BalanceCheckData &d) {
   Kokkos::fence();
 }
 
+// ELM: BalanceCheckMod :: BeginColWaterBalance
 inline void BeginColWaterBalanceColumn(const BalanceCheckData &d) {
   Kokkos::parallel_for(
       "BeginColWaterBalance", d.numFilterC, KOKKOS_LAMBDA(const int fc) {
@@ -106,6 +109,7 @@ inline void BeginColWaterBalanceColumn(const BalanceCheckData &d) {
 //   as fields and lets the caller decide, which also means a run that does
 //   not conserve still finishes and writes a tape showing where and by how
 //   much -- more useful than a stack trace.
+// ELM: BalanceCheckMod :: ColWaterBalanceCheck
 inline void ColWaterBalanceCheckColumn(const BalanceCheckData &d) {
   const double dt = d.dtime;
 

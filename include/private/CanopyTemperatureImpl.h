@@ -26,6 +26,7 @@ namespace ELMXX {
 ///           emg, htvp, z0mg, thv, zii.
 ///
 /// Natural soil/crop columns only — no urban/wetland/ice/lake branches.
+// ELM: CanopyTemperatureMod :: CanopyTemperature (column loop)
 KOKKOS_INLINE_FUNCTION
 void CanopyTemperatureColumn(int c, const NaturalColumnData &col) {
   using Kokkos::fmax;
@@ -165,6 +166,7 @@ void CanopyTemperatureColumn(int c, const NaturalColumnData &col) {
 ///           z0mv/z0hv/z0qv, forcing height adjustments, thm.
 ///
 /// Natural soil/crop patches only — no urban/wetland/ice/lake branches.
+// ELM: CanopyTemperatureMod :: CanopyTemperature (patch loop)
 KOKKOS_INLINE_FUNCTION
 void CanopyTemperaturePatch(int p,
                             const NaturalColumnData &col,

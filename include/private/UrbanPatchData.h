@@ -17,62 +17,62 @@ struct UrbanPatchData {
   int numPatches = 0;
   int numLandunits = 0;
 
-  DECLARE_DEVICE_VIEW(1DI4, patch_column)
-  DECLARE_DEVICE_VIEW(1DI4, patch_landunit)
-  DECLARE_DEVICE_VIEW(1DI4, frac_veg_nosno)
-  DECLARE_DEVICE_VIEW(1DI4, patch_active)
-  DECLARE_DEVICE_VIEW(1DI4, is_on_soil_col)
-  DECLARE_DEVICE_VIEW(1DI4, is_on_crop_col)
-  DECLARE_DEVICE_VIEW(1DI4, urbpoi)
+  DECLARE_DEVICE_VIEW(1DI4, patch_column) // ELM: veg_pp%column
+  DECLARE_DEVICE_VIEW(1DI4, patch_landunit) // ELM: veg_pp%landunit
+  DECLARE_DEVICE_VIEW(1DI4, frac_veg_nosno) // ELM: canopystate_vars%frac_veg_nosno_patch
+  DECLARE_DEVICE_VIEW(1DI4, patch_active) // ELM: veg_pp%active
+  DECLARE_DEVICE_VIEW(1DI4, is_on_soil_col) // ELM: veg_pp%is_on_soil_col
+  DECLARE_DEVICE_VIEW(1DI4, is_on_crop_col) // ELM: veg_pp%is_on_crop_col
+  DECLARE_DEVICE_VIEW(1DI4, urbpoi) // ELM: lun_pp%urbpoi
 
-  DECLARE_DEVICE_VIEW(1DR8, wtcol)
-  DECLARE_DEVICE_VIEW(1DR8, sabg_soil)
-  DECLARE_DEVICE_VIEW(1DR8, sabg_snow)
-  DECLARE_DEVICE_VIEW(1DR8, sabg)
-  DECLARE_DEVICE_VIEW(1DR8, dlrad)
-  DECLARE_DEVICE_VIEW(1DR8, ulrad)
-  DECLARE_DEVICE_VIEW(1DR8, cgrnds)
-  DECLARE_DEVICE_VIEW(1DR8, cgrndl)
-  DECLARE_DEVICE_VIEW(1DR8, eflx_sh_veg)
-  DECLARE_DEVICE_VIEW(1DR8, qflx_evap_veg)
-  DECLARE_DEVICE_VIEW(1DR8, qflx_tran_veg)
-  DECLARE_DEVICE_VIEW(1DR8, eflx_wasteheat)
-  DECLARE_DEVICE_VIEW(1DR8, eflx_heat_from_ac)
-  DECLARE_DEVICE_VIEW(1DR8, eflx_traffic)
+  DECLARE_DEVICE_VIEW(1DR8, wtcol) // ELM: veg_pp%wtcol
+  DECLARE_DEVICE_VIEW(1DR8, sabg_soil) // ELM: solarabs_vars%sabg_soil_patch
+  DECLARE_DEVICE_VIEW(1DR8, sabg_snow) // ELM: solarabs_vars%sabg_snow_patch
+  DECLARE_DEVICE_VIEW(1DR8, sabg) // ELM: solarabs_vars%sabg_patch, one urban column per surface
+  DECLARE_DEVICE_VIEW(1DR8, dlrad) // ELM: veg_ef%dlrad
+  DECLARE_DEVICE_VIEW(1DR8, ulrad) // ELM: veg_ef%ulrad
+  DECLARE_DEVICE_VIEW(1DR8, cgrnds) // ELM: veg_ef%cgrnds, one urban column per surface
+  DECLARE_DEVICE_VIEW(1DR8, cgrndl) // ELM: veg_ef%cgrndl, one urban column per surface
+  DECLARE_DEVICE_VIEW(1DR8, eflx_sh_veg) // ELM: veg_ef%eflx_sh_veg
+  DECLARE_DEVICE_VIEW(1DR8, qflx_evap_veg) // ELM: veg_wf%qflx_evap_veg
+  DECLARE_DEVICE_VIEW(1DR8, qflx_tran_veg) // ELM: veg_wf%qflx_tran_veg
+  DECLARE_DEVICE_VIEW(1DR8, eflx_wasteheat) // ELM: veg_ef%eflx_wasteheat
+  DECLARE_DEVICE_VIEW(1DR8, eflx_heat_from_ac) // ELM: veg_ef%eflx_heat_from_ac
+  DECLARE_DEVICE_VIEW(1DR8, eflx_traffic) // ELM: veg_ef%eflx_traffic
 
-  DECLARE_DEVICE_VIEW(1DR8, eflx_sh_grnd)
-  DECLARE_DEVICE_VIEW(1DR8, qflx_evap_soi)
-  DECLARE_DEVICE_VIEW(1DR8, qflx_ev_snow)
-  DECLARE_DEVICE_VIEW(1DR8, qflx_ev_soil)
-  DECLARE_DEVICE_VIEW(1DR8, qflx_ev_h2osfc)
-  DECLARE_DEVICE_VIEW(1DR8, eflx_lwrad_out)
-  DECLARE_DEVICE_VIEW(1DR8, eflx_lwrad_net)
-  DECLARE_DEVICE_VIEW(1DR8, eflx_lwrad_net_u)
-  DECLARE_DEVICE_VIEW(1DR8, qflx_snwcp_liq)
-  DECLARE_DEVICE_VIEW(1DR8, qflx_snwcp_ice)
+  DECLARE_DEVICE_VIEW(1DR8, eflx_sh_grnd) // ELM: veg_ef%eflx_sh_grnd
+  DECLARE_DEVICE_VIEW(1DR8, qflx_evap_soi) // ELM: veg_wf%qflx_evap_soi
+  DECLARE_DEVICE_VIEW(1DR8, qflx_ev_snow) // ELM: veg_wf%qflx_ev_snow
+  DECLARE_DEVICE_VIEW(1DR8, qflx_ev_soil) // ELM: veg_wf%qflx_ev_soil
+  DECLARE_DEVICE_VIEW(1DR8, qflx_ev_h2osfc) // ELM: veg_wf%qflx_ev_h2osfc
+  DECLARE_DEVICE_VIEW(1DR8, eflx_lwrad_out) // ELM: veg_ef%eflx_lwrad_out
+  DECLARE_DEVICE_VIEW(1DR8, eflx_lwrad_net) // ELM: veg_ef%eflx_lwrad_net
+  DECLARE_DEVICE_VIEW(1DR8, eflx_lwrad_net_u) // ELM: veg_ef%eflx_lwrad_net_u
+  DECLARE_DEVICE_VIEW(1DR8, qflx_snwcp_liq) // ELM: veg_wf%qflx_snwcp_liq
+  DECLARE_DEVICE_VIEW(1DR8, qflx_snwcp_ice) // ELM: veg_wf%qflx_snwcp_ice
 
-  DECLARE_DEVICE_VIEW(1DR8, eflx_sh_tot)
-  DECLARE_DEVICE_VIEW(1DR8, eflx_sh_tot_r)
-  DECLARE_DEVICE_VIEW(1DR8, eflx_sh_tot_u)
-  DECLARE_DEVICE_VIEW(1DR8, eflx_lh_tot)
-  DECLARE_DEVICE_VIEW(1DR8, eflx_lh_tot_r)
-  DECLARE_DEVICE_VIEW(1DR8, eflx_lh_tot_u)
-  DECLARE_DEVICE_VIEW(1DR8, eflx_lh_vege)
-  DECLARE_DEVICE_VIEW(1DR8, eflx_lh_vegt)
-  DECLARE_DEVICE_VIEW(1DR8, eflx_lh_grnd)
-  DECLARE_DEVICE_VIEW(1DR8, eflx_soil_grnd)
-  DECLARE_DEVICE_VIEW(1DR8, eflx_soil_grnd_r)
-  DECLARE_DEVICE_VIEW(1DR8, eflx_soil_grnd_u)
-  DECLARE_DEVICE_VIEW(1DR8, eflx_lwrad_net_r)
-  DECLARE_DEVICE_VIEW(1DR8, eflx_lwrad_out_r)
-  DECLARE_DEVICE_VIEW(1DR8, eflx_lwrad_out_u)
-  DECLARE_DEVICE_VIEW(1DR8, qflx_evap_tot)
-  DECLARE_DEVICE_VIEW(1DR8, qflx_evap_can)
-  DECLARE_DEVICE_VIEW(1DR8, qflx_evap_grnd)
-  DECLARE_DEVICE_VIEW(1DR8, qflx_sub_snow)
-  DECLARE_DEVICE_VIEW(1DR8, qflx_dew_snow)
-  DECLARE_DEVICE_VIEW(1DR8, qflx_dew_grnd)
-  DECLARE_DEVICE_VIEW(1DR8, errsoi_patch)
+  DECLARE_DEVICE_VIEW(1DR8, eflx_sh_tot) // ELM: veg_ef%eflx_sh_tot
+  DECLARE_DEVICE_VIEW(1DR8, eflx_sh_tot_r) // ELM: veg_ef%eflx_sh_tot_r
+  DECLARE_DEVICE_VIEW(1DR8, eflx_sh_tot_u) // ELM: veg_ef%eflx_sh_tot_u
+  DECLARE_DEVICE_VIEW(1DR8, eflx_lh_tot) // ELM: veg_ef%eflx_lh_tot
+  DECLARE_DEVICE_VIEW(1DR8, eflx_lh_tot_r) // ELM: veg_ef%eflx_lh_tot_r
+  DECLARE_DEVICE_VIEW(1DR8, eflx_lh_tot_u) // ELM: veg_ef%eflx_lh_tot_u
+  DECLARE_DEVICE_VIEW(1DR8, eflx_lh_vege) // ELM: veg_ef%eflx_lh_vege
+  DECLARE_DEVICE_VIEW(1DR8, eflx_lh_vegt) // ELM: veg_ef%eflx_lh_vegt
+  DECLARE_DEVICE_VIEW(1DR8, eflx_lh_grnd) // ELM: veg_ef%eflx_lh_grnd
+  DECLARE_DEVICE_VIEW(1DR8, eflx_soil_grnd) // ELM: veg_ef%eflx_soil_grnd
+  DECLARE_DEVICE_VIEW(1DR8, eflx_soil_grnd_r) // ELM: veg_ef%eflx_soil_grnd_r
+  DECLARE_DEVICE_VIEW(1DR8, eflx_soil_grnd_u) // ELM: veg_ef%eflx_soil_grnd_u
+  DECLARE_DEVICE_VIEW(1DR8, eflx_lwrad_net_r) // ELM: veg_ef%eflx_lwrad_net_r
+  DECLARE_DEVICE_VIEW(1DR8, eflx_lwrad_out_r) // ELM: veg_ef%eflx_lwrad_out_r
+  DECLARE_DEVICE_VIEW(1DR8, eflx_lwrad_out_u) // ELM: veg_ef%eflx_lwrad_out_u
+  DECLARE_DEVICE_VIEW(1DR8, qflx_evap_tot) // ELM: veg_wf%qflx_evap_tot
+  DECLARE_DEVICE_VIEW(1DR8, qflx_evap_can) // ELM: veg_wf%qflx_evap_can
+  DECLARE_DEVICE_VIEW(1DR8, qflx_evap_grnd) // ELM: veg_wf%qflx_evap_grnd
+  DECLARE_DEVICE_VIEW(1DR8, qflx_sub_snow) // ELM: veg_wf%qflx_sub_snow
+  DECLARE_DEVICE_VIEW(1DR8, qflx_dew_snow) // ELM: veg_wf%qflx_dew_snow
+  DECLARE_DEVICE_VIEW(1DR8, qflx_dew_grnd) // ELM: veg_wf%qflx_dew_grnd
+  DECLARE_DEVICE_VIEW(1DR8, errsoi_patch) // ELM: veg_ef%errsoi
 
   UrbanPatchData() = default;
 

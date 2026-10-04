@@ -36,6 +36,7 @@ KOKKOS_INLINE_FUNCTION constexpr int ElmSnowSlot(const int s) {
 
 /// Reverse the snow layers of a snow-dimensioned (C, NLEVSNO) view in place,
 /// converting between ELM's ordering and this one.
+// ELMxx-only: reverses snow-layer order between ELM (top first) and ELMxx (soil-adjacent first)
 template <class ViewT>
 inline void FlipSnowLayers(ViewT v, const int numColumns) {
   Kokkos::parallel_for("FlipSnowLayers", numColumns, KOKKOS_LAMBDA(const int c) {

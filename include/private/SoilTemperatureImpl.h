@@ -55,6 +55,7 @@ namespace SoilTempCon {
 
 /// Compute within-layer conductivity (thk), interface conductivity (tk),
 /// heat capacity (cv), and standing-water conductivity (tk_h2osfc).
+// ELM: SoilTemperatureMod :: SoilThermProp
 KOKKOS_INLINE_FUNCTION
 void SoilThermalProperties(
     int c,
@@ -184,6 +185,7 @@ void SoilThermalProperties(
 // 2. HeatDiffusionFluxAndFactor — fn and fact for one column
 // ═══════════════════════════════════════════════════════════════════════
 
+// ELM: SoilTemperatureMod :: ComputeHeatDiffFluxAndFactor
 KOKKOS_INLINE_FUNCTION
 void HeatDiffusionFluxAndFactor(
     int c,
@@ -263,6 +265,7 @@ void HeatDiffusionFluxAndFactor(
 // The 1e-6 floor is ELM's own `thin_sfclayer` (SoilTemperatureMod.F90:126) --
 // NOT SoilTempCon::THIN_SFCLAYER, which is 1e-10 and is the minimum snow heat
 // capacity, a different quantity that happens to share the name.
+// ELM: SoilTemperatureMod :: SoilTemperature (h2osfc thermal block)
 KOKKOS_INLINE_FUNCTION
 void H2osfcThermalScalars(int c, const SoilTemperatureData &d,
                           double &dz_h2osfc, double &c_h2osfc)
@@ -284,6 +287,7 @@ void H2osfcThermalScalars(int c, const SoilTemperatureData &d,
 // ═══════════════════════════════════════════════════════════════════════
 
 /// band[0]=sub2, band[1]=sub1, band[2]=diag, band[3]=super1, band[4]=super2
+// ELM: SoilTemperatureMod :: SetMatrix
 KOKKOS_INLINE_FUNCTION
 void AssemblePentadiagonalMatrixEx(
     int c,
@@ -441,6 +445,7 @@ void AssemblePentadiagonalMatrixEx(
 /// bedrock layers at their initial values -- which is what this did, and
 /// which the validation sweep caught as layers 11-15 disagreeing by exactly
 /// the amount ELM moved them.
+// ELM: SoilTemperatureMod :: SetMatrix
 KOKKOS_INLINE_FUNCTION
 void AssemblePentadiagonalMatrix(
     int c,
@@ -460,6 +465,7 @@ void AssemblePentadiagonalMatrix(
 // 4. AssembleRHSVector — RHS for one column
 // ═══════════════════════════════════════════════════════════════════════
 
+// ELM: SoilTemperatureMod :: SetRHSVec
 KOKKOS_INLINE_FUNCTION
 void AssembleRHSVectorEx(
     int c,
@@ -577,6 +583,7 @@ void AssembleRHSVectorEx(
 /// bedrock layers at their initial values -- which is what this did, and
 /// which the validation sweep caught as layers 11-15 disagreeing by exactly
 /// the amount ELM moved them.
+// ELM: SoilTemperatureMod :: SetRHSVec
 KOKKOS_INLINE_FUNCTION
 void AssembleRHSVector(
     int c,
@@ -596,6 +603,7 @@ void AssembleRHSVector(
 
 /// Build dense matrix from 5-band storage and solve via Gaussian elimination.
 /// Active rows are jtop..jbot (inclusive). Stack-allocated, GPU-safe.
+// ELM: SoilTemperatureMod :: SolveTemperature
 KOKKOS_INLINE_FUNCTION
 void SolvePentadiagonal(
     int jtop, int jbot,
@@ -669,6 +677,7 @@ void SolvePentadiagonal(
 // 6. PhaseChangeBeta — freeze/thaw corrections for one column
 // ═══════════════════════════════════════════════════════════════════════
 
+// ELM: SoilTemperatureMod :: Phasechange_beta
 KOKKOS_INLINE_FUNCTION
 void PhaseChangeBetaEx(
     int c,
@@ -945,6 +954,7 @@ void PhaseChangeBetaEx(
 }
 
 /// Convenience wrapper: processes all NLEVGRND soil layers.
+// ELM: SoilTemperatureMod :: Phasechange_beta
 KOKKOS_INLINE_FUNCTION
 void PhaseChangeBeta(
     int c,
@@ -985,6 +995,7 @@ void PhaseChangeBeta(
 // Index note: ELM's t_soisno(c,0)/h2osoi_ice(c,0)/fact(c,0) are the BOTTOM
 // snow layer, which is slot NLEVSNO-1 in the _p1 layout -- not the SSW slot,
 // which ELM's arrays do not have.
+// ELM: SoilTemperatureMod :: PhaseChangeH2osfc
 KOKKOS_INLINE_FUNCTION
 void PhaseChangeH2osfc(
     int c,
@@ -1098,6 +1109,7 @@ void PhaseChangeH2osfc(
 // 7. SoilTemperatureNonUrban — main orchestrator for one column
 // ═══════════════════════════════════════════════════════════════════════
 
+// ELM: SoilTemperatureMod :: SoilTemperature (non-urban columns)
 KOKKOS_INLINE_FUNCTION
 void SoilTemperatureNonUrban(int c, const SoilTemperatureData &d)
 {
@@ -1249,6 +1261,7 @@ void SoilTemperatureNonUrban(int c, const SoilTemperatureData &d)
 // For nonroad columns, layers > NLEVURB have thk=0, cv=0 (system truncated).
 // At the nonroad bottom layer, interface tk = thk (building boundary).
 
+// ELM: SoilTemperatureMod :: SoilThermProp (urban columns)
 KOKKOS_INLINE_FUNCTION
 void SoilThermalPropertiesUrban(
     int c,
@@ -1391,6 +1404,7 @@ void SoilThermalPropertiesUrban(
 //   - No CAPR adjustment on the top-layer fact
 //   - Bottom flux at NLEVURB uses building temperature BC
 
+// ELM: SoilTemperatureMod :: ComputeHeatDiffFluxAndFactor (urban roof and walls)
 KOKKOS_INLINE_FUNCTION
 void HeatDiffusionFluxAndFactorUrbanNonroad(
     int c,
@@ -1447,6 +1461,7 @@ void HeatDiffusionFluxAndFactorUrbanNonroad(
 //   - Road (imperv/perv): full nlevgrnd, same as natural except
 //     hs/dhsdT are pre-computed with urban ground-heat-flux overrides.
 
+// ELM: SoilTemperatureMod :: SoilTemperature (urban columns)
 KOKKOS_INLINE_FUNCTION
 void SoilTemperatureUrban(int c, const SoilTemperatureData &d)
 {

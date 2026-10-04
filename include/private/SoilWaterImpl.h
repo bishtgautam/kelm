@@ -34,6 +34,7 @@ namespace ELMXX {
 // Phase 3.1: Preprocessing - Compute Hydraulic Properties
 // ============================================================================
 
+// ELM: SoilWaterMovementMod :: soilwater_zengdecker2009 (hydraulic properties block)
 void ComputeHydraulicProperties(const SoilWaterData &d) {
   const int ncols = d.numCols;
   const int nlevbed = NLEVGRND;
@@ -129,6 +130,7 @@ void ComputeHydraulicProperties(const SoilWaterData &d) {
 // Phase 3.2: Build Tridiagonal System
 // ============================================================================
 
+// ELM: SoilWaterMovementMod :: soilwater_zengdecker2009 (tridiagonal setup block)
 void SetupHydrologyTridiagonal(const SoilWaterData &d, double dtime) {
   const int ncols = d.numCols;
   const int nlevbed = NLEVSOI;
@@ -418,6 +420,7 @@ void SetupHydrologyTridiagonal(const SoilWaterData &d, double dtime) {
 // Phase 3.3: Solve Tridiagonal System
 // ============================================================================
 
+// ELM: TridiagonalMod :: Tridiagonal_sr (called from soilwater_zengdecker2009)
 void SolveHydrologyTridiagonal(const SoilWaterData &d) {
   const int ncols = d.numCols;
   const int nlevbed = NLEVGRND;
@@ -481,6 +484,7 @@ void SolveHydrologyTridiagonal(const SoilWaterData &d) {
 // Phase 3.4: Update State
 // ============================================================================
 
+// ELM: SoilWaterMovementMod :: soilwater_zengdecker2009 (state update block)
 void UpdateSoilWater(const SoilWaterData &d, double dtime) {
   const int ncols = d.numCols;
   const int nlevbed = NLEVSOI;

@@ -12,6 +12,7 @@ namespace ELMXX {
 
 /// Launch the CanopySunShadeFractions kernel over all natural-vegetation
 /// patches.  Purely patch-level — no column kernels, no p2c reduction.
+// ELM: SurfaceRadiationMod :: CanopySunShadeFractions (driver)
 void ComputeCanopySunShadeFractions(_p_ELMxx &elm) {
   const int nPatches = elm.numNaturalPatches;
   const auto patch = elm.naturalPatch;

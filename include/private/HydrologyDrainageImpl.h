@@ -29,6 +29,7 @@
 namespace ELMXX {
 
 /// Host-level multi-pass HydrologyDrainage function.
+// ELM: HydrologyDrainageMod :: HydrologyDrainage
 static void HydrologyDrainageCommon(HydrologyDrainageData &d) {
   const int nfc    = d.numFilterC;
   const int nc     = d.numCols;
@@ -186,11 +187,13 @@ static void HydrologyDrainageCommon(HydrologyDrainageData &d) {
 // ======================================================================
 
 /// Natural-only HydrologyDrainage (soil/crop/wetland columns).
+// ELM: HydrologyDrainageMod :: HydrologyDrainage (natural columns)
 static void HydrologyDrainageNatural(HydrologyDrainageData &d) {
   HydrologyDrainageCommon(d);
 }
 
 /// Urban-only HydrologyDrainage.
+// ELM: HydrologyDrainageMod :: HydrologyDrainage (urban columns)
 static void HydrologyDrainageUrban(HydrologyDrainageData &d) {
   HydrologyDrainageCommon(d);
 }

@@ -17,6 +17,7 @@ namespace ELMXX {
 /// First zeros all output fields for every patch (matching Fortran's
 /// initialisation of shared fields).  Then computes the full kernel
 /// only for vegetated patches (frac_veg_nosno != 0).
+// ELM: CanopyFluxesMod :: CanopyFluxes (driver)
 void ComputeCanopyFluxes(_p_ELMxx &elm, const Real dtime) {
   const int nPatches = elm.numNaturalPatches;
   const auto col   = elm.naturalCol;

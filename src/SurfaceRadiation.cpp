@@ -11,6 +11,7 @@
 namespace ELMXX {
 
 /// Launch the SurfaceRadiation kernel over all natural-vegetation patches.
+// ELM: SurfaceRadiationMod :: SurfaceRadiation (driver)
 void ComputeSurfaceRadiation(_p_ELMxx &elm) {
   const int nPatches = elm.numNaturalPatches;
   const auto col   = elm.naturalCol;

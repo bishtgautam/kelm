@@ -24,6 +24,7 @@
 namespace ELMXX {
 
 /// Host-level RootWaterUpdate function.
+// ELM: SoilWaterMovementMod :: Compute_EffecRootFrac_And_VertTranSink_Default
 static void RootWaterUpdate(RootWaterUpdateData &d) {
   const int nfc = d.numFilterC;
 

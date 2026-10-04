@@ -6,6 +6,7 @@
 #include <Kokkos_Core.hpp>
 
 namespace ELMXX {
+// ELM: SnowHydrologyMod :: SnowWater (driver)
 void ComputeSnowWater(_p_ELMxx &elm, const Real dtime) {
   const auto col = elm.naturalCol;
   const auto patch = elm.naturalPatch;
@@ -46,6 +47,7 @@ void ComputeSnowWater(_p_ELMxx &elm, const Real dtime) {
   Kokkos::fence();
 }
 
+// ELM: SnowHydrologyMod :: SnowCompaction (driver)
 void ComputeSnowCompaction(_p_ELMxx &elm, const Real dtime) {
   const auto col = elm.naturalCol;
   Kokkos::parallel_for("SnowCompaction", elm.numNaturalColumns,
@@ -53,6 +55,7 @@ void ComputeSnowCompaction(_p_ELMxx &elm, const Real dtime) {
   Kokkos::fence();
 }
 
+// ELM: SnowHydrologyMod :: CombineSnowLayers + DivideSnowLayers (driver)
 void ComputeSnowLayers(_p_ELMxx &elm, const Real dtime) {
   const auto col = elm.naturalCol;
   Kokkos::parallel_for("SnowLayerCombineDivide", elm.numNaturalColumns,

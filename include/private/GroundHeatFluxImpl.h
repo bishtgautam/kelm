@@ -28,6 +28,7 @@
 
 namespace ELMXX {
 
+// ELM: SoilTemperatureMod :: ComputeGroundHeatFluxAndDeriv
 inline void ComputeGroundHeatFlux(const GroundHeatFluxData &d) {
   const double sb = d.sb;
 
@@ -130,6 +131,7 @@ inline void ComputeGroundHeatFlux(const GroundHeatFluxData &d) {
 ///
 /// All three are pure device work; they crossed only because the surrounding
 /// ground-heat-flux calculation lived on the host.
+// ELMxx-only: device-side terms needed before SoilTemperature (t_ssbef, qflx_top_soil, qflx_tran_veg_col)
 inline void ComputePreSoilTemperature(const GroundHeatFluxData &d) {
   Kokkos::parallel_for(
       "PreSoilTemperature", d.numCols, KOKKOS_LAMBDA(const int c) {

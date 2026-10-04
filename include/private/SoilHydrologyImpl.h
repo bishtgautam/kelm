@@ -39,6 +39,7 @@ namespace ELMXX {
 /// "allow jwt to equal zero when zwt is in top layer" block. Returns a
 /// 0-based layer index in [-1, nlevbed-1]; -1 corresponds to ELM's jwt==0
 /// (water table inside the top layer).
+// ELM: SoilHydrologyMod :: WaterTable / Drainage (jwt block)
 KOKKOS_INLINE_FUNCTION
 int ComputeJwt(const SoilHydrologyData &d, int c, int nlevbed) {
   int jwt = nlevbed - 1; // ELM: jwt = nlevbed, 1-based
@@ -53,6 +54,7 @@ int ComputeJwt(const SoilHydrologyData &d, int c, int nlevbed) {
 
 /// Analytical aquifer specific yield, ELM's
 ///   rous = watsat*(1 - (1 + 1e3*zwt/sucsat)^(-1/bsw)), floored at 0.02.
+// ELM: SoilHydrologyMod :: WaterTable / Drainage (rous block)
 KOKKOS_INLINE_FUNCTION
 double SpecificYield(const SoilHydrologyData &d, int c, int j, double zwt) {
   const double s = d.watsat(c, j) *
@@ -63,6 +65,7 @@ double SpecificYield(const SoilHydrologyData &d, int c, int j, double zwt) {
 
 /// Frost table index: ELM's "first frozen layer with an unfrozen layer above
 /// it". Returns a 0-based layer index.
+// ELM: SoilHydrologyMod :: WaterTable / Drainage (frost table block)
 KOKKOS_INLINE_FUNCTION
 int FrostTableIndex(const SoilHydrologyData &d, int c, int nlevbed) {
   int k_frz = (d.t_soisno(c, 0) > TFRZ) ? nlevbed - 1 : 0;
@@ -78,6 +81,7 @@ int FrostTableIndex(const SoilHydrologyData &d, int c, int nlevbed) {
 /// Locate the perched water table and write zwt_perched/frost_table.
 /// Shared by WaterTable and Drainage, which run the identical block.
 /// Returns k_perch so Drainage can reuse it for its drainage loop.
+// ELM: SoilHydrologyMod :: WaterTable / Drainage (perched water table block)
 KOKKOS_INLINE_FUNCTION
 int PerchedWaterTable(const SoilHydrologyData &d, int c, int nlevbed,
                       int k_frz) {
@@ -113,6 +117,7 @@ int PerchedWaterTable(const SoilHydrologyData &d, int c, int nlevbed,
 // ======================================================================
 // WaterTable — ELM SoilHydrologyMod.F90:746
 // ======================================================================
+// ELM: SoilHydrologyMod :: WaterTable
 inline void WaterTableColumn(const SoilHydrologyData &d) {
   const double dt = d.dtime;
 
@@ -193,6 +198,7 @@ inline void WaterTableColumn(const SoilHydrologyData &d) {
 // ======================================================================
 // Drainage — ELM SoilHydrologyMod.F90:1085
 // ======================================================================
+// ELM: SoilHydrologyMod :: Drainage
 inline void DrainageColumn(const SoilHydrologyData &d) {
   const double dt = d.dtime;
   const double watmin = d.watmin;

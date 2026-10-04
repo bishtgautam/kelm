@@ -116,6 +116,7 @@ void shape_interp(int bnd, const double *Cg, const double *F07,
 
 
 /// Run SNICAR-AD for one column. Writes albout(c,:) and flx_abs(c,:,:).
+// ELM: SnowSnicarMod :: SNICAR_AD_RT
 KOKKOS_INLINE_FUNCTION
 void SnicarAdRtColumn(const int c, const SnicarData &d,
                       const SnicarOptics &opt) {
@@ -469,6 +470,7 @@ void SnicarAdRtColumn(const int c, const SnicarData &d,
 
 
 /// Dispatch SNICAR-AD over all columns.
+// ELM: SnowSnicarMod :: SNICAR_AD_RT (column dispatch)
 inline void SnicarAdRt(const SnicarData &d, const SnicarOptics &opt) {
   Kokkos::parallel_for("SNICAR_AD_RT", d.numCols,
       KOKKOS_LAMBDA(const int c) { SnicarAdRtColumn(c, d, opt); });

@@ -22,6 +22,7 @@ constexpr double WIMP = 0.05;
 constexpr double SSI = 0.033;
 }
 
+// ELM: SnowHydrologyMod :: SnowWater
 KOKKOS_INLINE_FUNCTION
 void SnowWaterColumn(const int c, const NaturalColumnData &col,
                      const double dtime) {
@@ -163,6 +164,7 @@ void SnowWaterColumn(const int c, const NaturalColumnData &col,
   // here duplicated it. See plans/STATUS.md, G12.
 }
 
+// ELM: SnowHydrologyMod :: SnowCompaction
 KOKKOS_INLINE_FUNCTION
 void SnowCompactionColumn(const int c, const NaturalColumnData &col,
                           const double dtime) {
@@ -216,6 +218,7 @@ void SnowCompactionColumn(const int c, const NaturalColumnData &col,
 
 /// Enthalpy-conserving merge of snow element `l` into element `j`.
 /// SnowHydrologyMod.F90, subroutine Combo.
+// ELM: SnowHydrologyMod :: Combo
 KOKKOS_INLINE_FUNCTION
 void SnowCombo(double &dz_j, double &wliq_j, double &wice_j, double &t_j,
                const double dz_l, const double wliq_l, const double wice_l,
@@ -233,6 +236,7 @@ void SnowCombo(double &dz_j, double &wliq_j, double &wice_j, double &t_j,
 }
 
 /// Recompute z and zi over the active snow layers from dz.
+// ELM: SnowHydrologyMod :: CombineSnowLayers / DivideSnowLayers (z, zi reset block)
 KOKKOS_INLINE_FUNCTION
 void SnowResetDepths(const int c, const NaturalColumnData &col) {
   // Walks soil-adjacent -> top, which in ELM's z/zi ordering is descending.
@@ -263,6 +267,7 @@ void SnowResetDepths(const int c, const NaturalColumnData &col) {
 /// meltwater between layers (S3). That is a separate and much smaller effect.
 /// Deposition is what was missing entirely, and it is what SNICAR needs in
 /// order to darken the pack at all.
+// ELM: AerosolMod :: AerosolFluxes
 KOKKOS_INLINE_FUNCTION
 void AerosolFluxesColumn(const int c, const NaturalColumnData &col,
                          const double dtime) {
@@ -341,6 +346,7 @@ void AerosolFluxesColumn(const int c, const NaturalColumnData &col,
 
 /// CombineSnowLayers for natural (soil/crop) columns.
 /// Aerosol tracers are omitted — SNICAR is not ported.
+// ELM: SnowHydrologyMod :: CombineSnowLayers
 KOKKOS_INLINE_FUNCTION
 void SnowLayerCombineColumn(const int c, const NaturalColumnData &col,
                             const double dtime) {
@@ -530,6 +536,7 @@ void SnowLayerCombineColumn(const int c, const NaturalColumnData &col,
 }
 
 /// DivideSnowLayers for natural (non-lake) columns.
+// ELM: SnowHydrologyMod :: DivideSnowLayers
 KOKKOS_INLINE_FUNCTION
 void SnowLayerDivideColumn(const int c, const NaturalColumnData &col) {
   if (col.snl(c) >= 0) return;

@@ -39,6 +39,7 @@ namespace ELMXX {
 ///
 /// All patches are assumed non-urban (natural-vegetation columns in the
 /// ELMxx design exclude urban and lake).
+// ELM: SurfaceRadiationMod :: CanopySunShadeFractions
 KOKKOS_INLINE_FUNCTION
 void CanopySunShadeFractionsPatch(
     const int p,

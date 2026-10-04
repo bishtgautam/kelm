@@ -11,6 +11,7 @@
 namespace ELMXX {
 
 /// Launch the UrbanFluxes kernel over all urban landunits.
+// ELM: UrbanFluxesMod :: UrbanFluxes (driver)
 void ComputeUrbanFluxes(_p_ELMxx &elm) {
   const int nLandunits = elm.urban.numLandunits;
   if (nLandunits == 0) return;

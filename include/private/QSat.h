@@ -60,6 +60,7 @@ double horner9(const double c[9], double x) {
 /// @param esdT  (out) d(es)/dT [Pa/K]
 /// @param qs    (out) Saturation specific humidity [kg/kg]
 /// @param qsdT  (out) d(qs)/dT [1/K]
+// ELM: QSatMod :: QSat
 KOKKOS_INLINE_FUNCTION
 void QSat(double T, double p,
           double &es, double &esdT, double &qs, double &qsdT) {

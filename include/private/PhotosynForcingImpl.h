@@ -22,6 +22,7 @@ namespace PhotoForcCon {
 }
 
 /// ELM daylength: hours of daylight at this latitude and declination.
+// ELM: DaylengthMod :: daylength
 KOKKOS_INLINE_FUNCTION
 double Daylength(double lat, double decl) {
   using namespace PhotoForcCon;
@@ -34,6 +35,7 @@ double Daylength(double lat, double decl) {
   return 2.0 * SECS_PER_RADIAN * Kokkos::acos(temp);
 }
 
+// ELMxx-only: photosynthesis forcing terms (t10, daylength factor, O2/CO2 partial pressures) that ELM sets at several call sites
 inline void ComputePhotosynForcing(const PhotosynForcingData &d) {
   using namespace PhotoForcCon;
   const double decl = d.declin;

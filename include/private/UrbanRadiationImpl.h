@@ -112,6 +112,7 @@ WallDistrib DistributeFromWall(const Real radiation,
 ///
 /// Stores to UrbanData:
 ///   {roof,sunlitWall,shadedWall,imperviousRoad,perviousRoad}.{netLongwave,upwardLongwave}
+// ELM: UrbanRadiationMod :: net_longwave
 KOKKOS_INLINE_FUNCTION
 void UrbanLongwaveLandunit(const int l, const UrbanData& urban) {
 
@@ -279,6 +280,7 @@ void UrbanLongwaveLandunit(const int l, const UrbanData& urban) {
 /// @param surf    Per-surface radiation data (has sabsDir, sabsDif, sabg, fsa, fsa_u)
 /// @param solad   Direct beam forcing (numLandunits, NUMRAD)
 /// @param solai   Diffuse forcing    (numLandunits, NUMRAD)
+// ELM: UrbanRadiationMod :: UrbanRadiation (absorbed shortwave block)
 KOKKOS_INLINE_FUNCTION
 void UrbanShortwaveSurface(
     const int l,
@@ -307,6 +309,7 @@ void UrbanShortwaveSurface(
 ///
 /// Stores to UrbanData:
 ///   {roof,sunlitWall,shadedWall,imperviousRoad,perviousRoad}.{sabg,fsa,fsa_u}
+// ELM: UrbanRadiationMod :: UrbanRadiation (absorbed shortwave block)
 KOKKOS_INLINE_FUNCTION
 void UrbanShortwaveLandunit(const int l, const UrbanData& urban) {
   UrbanShortwaveSurface(l, urban.roof,           urban.forcSolad, urban.forcSolai);

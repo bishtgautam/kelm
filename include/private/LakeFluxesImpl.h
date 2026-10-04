@@ -48,6 +48,7 @@ namespace LakeCon {
 ///
 /// @param p   Dense lake-patch index (0-based)
 /// @param lake  LakeData struct with all views populated
+// ELM: LakeFluxesMod :: LakeFluxes
 KOKKOS_INLINE_FUNCTION
 void LakeFluxesPatch(int p, const LakeData &lake) {
   using namespace LakeCon;

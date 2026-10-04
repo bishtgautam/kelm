@@ -18,6 +18,7 @@ namespace ELMXX {
 
 /// Launch the full CanopyTemperature physics sequence over all natural-
 /// vegetation columns and patches.
+// ELM: CanopyTemperatureMod :: CanopyTemperature (driver)
 void ComputeCanopyTemperature(_p_ELMxx &elm) {
   const int nColumns = elm.numNaturalColumns;
   const int nPatches = elm.numNaturalPatches;

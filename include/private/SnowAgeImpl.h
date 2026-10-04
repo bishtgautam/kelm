@@ -23,6 +23,7 @@
 namespace ELMXX {
 
 /// Advance grain radius for one column over one timestep.
+// ELM: SnowSnicarMod :: SnowAge_grain
 KOKKOS_INLINE_FUNCTION
 void SnowAgeGrainColumn(const int c, const SnowAgeData &d,
                         const SnowAgeTables &t) {
@@ -156,6 +157,7 @@ void SnowAgeGrainColumn(const int c, const SnowAgeData &d,
 
 
 /// Dispatch grain aging over all columns.
+// ELM: SnowSnicarMod :: SnowAge_grain (column dispatch)
 inline void SnowAgeGrain(const SnowAgeData &d, const SnowAgeTables &t) {
   Kokkos::parallel_for("SnowAge_grain", d.numCols,
       KOKKOS_LAMBDA(const int c) { SnowAgeGrainColumn(c, d, t); });

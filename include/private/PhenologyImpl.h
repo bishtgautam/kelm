@@ -21,6 +21,7 @@
 
 namespace ELMXX {
 
+// ELM: SatellitePhenologyMod :: SatellitePhenology
 inline void ComputePhenology(const PhenologyData &d) {
   const int m1 = d.first_month;      // 0-based
   const int m2 = d.second_month;

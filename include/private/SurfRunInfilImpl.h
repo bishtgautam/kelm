@@ -33,6 +33,7 @@
 namespace ELMXX {
 
 /// Host-level multi-pass SurfaceRunoff + Infiltration function.
+// ELM: SoilHydrologyMod :: SurfaceRunoff + Infiltration
 static void SurfRunInfil(SurfRunInfilData &d) {
   const int nfc_h   = d.numFilterHydro;
   const int nfc_u   = d.numFilterUrban;
@@ -385,6 +386,7 @@ static void SurfRunInfil(SurfRunInfilData &d) {
 /// All columns in the workspace are natural (ISTSOIL, ISTCROP, ISTWET).
 /// No urban branching.  Uses hydrologyc filter to iterate over columns.
 /// Equivalent to Pass 1 + Pass 3 (soil/crop path) of the mixed function.
+// ELM: SoilHydrologyMod :: SurfaceRunoff + Infiltration (hydrologically active columns)
 static void SurfRunInfilHydroActive(SurfRunInfilData &d) {
   const int nfc_h   = d.numFilterHydro;
   const double dt   = d.dtime;
@@ -661,6 +663,7 @@ static void SurfRunInfilHydroActive(SurfRunInfilData &d) {
 /// ICOL_ROAD_PERV).  Uses urbanc filter for runoff and qflx_infl
 /// zeroing; uses hydrologyc filter for road_perv infiltration.
 /// Equivalent to Pass 2 + Pass 3 (road_perv path) + Pass 4.
+// ELM: SoilHydrologyMod :: SurfaceRunoff + Infiltration (urban columns)
 static void SurfRunInfilUrban(SurfRunInfilData &d) {
   const int nfc_h   = d.numFilterHydro;  // road_perv subset
   const int nfc_u   = d.numFilterUrban;

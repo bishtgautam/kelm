@@ -11,6 +11,7 @@
 namespace ELMXX {
 
 /// Launch the UrbanRadiation kernels over all urban landunits.
+// ELM: UrbanRadiationMod :: UrbanRadiation (driver)
 void ComputeUrbanRadiation(_p_ELMxx &elm) {
   const int nLandunits = elm.urban.numLandunits;
   if (nLandunits == 0) return;

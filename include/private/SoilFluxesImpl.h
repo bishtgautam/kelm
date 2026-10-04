@@ -32,6 +32,7 @@ namespace ELMXX {
 /// This is NOT a per-element KOKKOS_INLINE_FUNCTION — the multi-pass
 /// structure with cross-level reduction requires separate parallel_for
 /// passes coordinated from the host.
+// ELM: SoilFluxesMod :: SoilFluxes
 static void SoilFluxes(SoilFluxesData &d) {
   const int nfc = d.numFilterC;
   const int nfp = d.numFilterP;
@@ -411,6 +412,7 @@ static void SoilFluxes(SoilFluxesData &d) {
 ///   - Ground heat flux: emissivity-weighted LW formula
 ///   - Energy balance: full NLEVGRND loop (no wall/roof limit)
 ///   - Outgoing LW: full computation from T^4
+// ELM: SoilFluxesMod :: SoilFluxes (natural columns)
 static void SoilFluxesNatural(SoilFluxesData &d) {
   const int nfc = d.numFilterC;
   const int nfp = d.numFilterP;
@@ -788,6 +790,7 @@ static void SoilFluxesNatural(SoilFluxesData &d) {
 ///   - Ground heat flux: uses eflx_lwrad_net + anthropogenic heat
 ///   - Energy balance: NLEVURB limit for walls/roof, building heat
 ///   - Outgoing LW: add delta to existing values
+// ELM: SoilFluxesMod :: SoilFluxes (urban columns)
 static void SoilFluxesUrban(SoilFluxesData &d) {
   const int nfc = d.numFilterC;
   const int nfp = d.numFilterP;

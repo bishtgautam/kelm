@@ -54,6 +54,7 @@ namespace SurfAlbCon {
 /// Soil albedo only. Split out from the ground combine because SNICAR needs
 /// the underlying soil albedo as an INPUT -- ELM passes albsfc = albsoi -- so
 /// the two cannot happen in one pass once SNICAR is in the loop.
+// ELM: SurfaceAlbedoMod :: SoilAlbedo
 inline void ComputeSoilAlbedo(const SurfaceAlbedoData &d) {
   using namespace SurfAlbCon;
   Kokkos::parallel_for(
@@ -82,6 +83,7 @@ inline void ComputeSoilAlbedo(const SurfaceAlbedoData &d) {
 /// night is itself the answer SurfaceRadiation needs. Fusing it into
 /// ComputeGroundAlbedo -- which returns early when coszen <= 0 -- would leave
 /// the previous step's daytime albedo standing overnight.
+// ELM: SurfaceAlbedoMod :: SurfaceAlbedo (albsnd_hst / albsni_hst block)
 inline void ComputeSnowAlbedoHistory(const SurfaceAlbedoData &d) {
   using namespace SurfAlbCon;
   const bool use_snicar = d.use_snicar;
@@ -101,6 +103,7 @@ inline void ComputeSnowAlbedoHistory(const SurfaceAlbedoData &d) {
   Kokkos::fence();
 }
 
+// ELM: SurfaceAlbedoMod :: SurfaceAlbedo (ground albedo block)
 inline void ComputeGroundAlbedo(const SurfaceAlbedoData &d) {
   using namespace SurfAlbCon;
   const bool use_snicar = d.use_snicar;
@@ -123,6 +126,7 @@ inline void ComputeGroundAlbedo(const SurfaceAlbedoData &d) {
 /// Sellers canopy two-stream, per patch. Split out so the natural entry point
 /// can interleave SNICAR between the soil and ground albedo passes without
 /// duplicating this.
+// ELM: SurfaceAlbedoMod :: TwoStream
 inline void ComputeCanopyTwoStream(const SurfaceAlbedoData &d) {
   using namespace SurfAlbCon;
 
@@ -300,6 +304,7 @@ inline void ComputeCanopyTwoStream(const SurfaceAlbedoData &d) {
 
 /// Full surface albedo with the cold-start snow constant. Kept for callers
 /// and tests that have no SNICAR tables.
+// ELM: SurfaceAlbedoMod :: SurfaceAlbedo
 inline void ComputeSurfaceAlbedo(const SurfaceAlbedoData &d) {
   ComputeSoilAlbedo(d);
   ComputeGroundAlbedo(d);

@@ -143,6 +143,7 @@ struct PhotoOutput {
 };
 
 /// ELM's quadratic(), returning both roots. Numerically stable form.
+// ELM: quadraticMod :: quadratic
 KOKKOS_INLINE_FUNCTION
 void PhotoQuadratic(double a, double b, double c, double &r1, double &r2) {
   if (a == 0.0) { r1 = r2 = 0.0; return; }
@@ -154,6 +155,7 @@ void PhotoQuadratic(double a, double b, double c, double &r1, double &r2) {
 }
 
 /// Arrhenius temperature response, normalised to 25 C. ELM ft().
+// ELM: PhotosynthesisMod :: ft
 KOKKOS_INLINE_FUNCTION
 double PhotoFt(double tl, double ha) {
   return std::exp(ha / (PhotoCon::RGAS * 1.0e-3 * (ELMXX::TFRZ + 25.0)) *
@@ -161,6 +163,7 @@ double PhotoFt(double tl, double ha) {
 }
 
 /// High-temperature inhibition. ELM fth().
+// ELM: PhotosynthesisMod :: fth
 KOKKOS_INLINE_FUNCTION
 double PhotoFth(double tl, double hd, double se, double scaleFactor) {
   return scaleFactor /
@@ -168,6 +171,7 @@ double PhotoFth(double tl, double hd, double se, double scaleFactor) {
 }
 
 /// Scaling that makes fth() equal 1 at 25 C. ELM fth25().
+// ELM: PhotosynthesisMod :: fth25
 KOKKOS_INLINE_FUNCTION
 double PhotoFth25(double hd, double se) {
   return 1.0 + std::exp((-hd + se * (ELMXX::TFRZ + 25.0)) /
@@ -186,6 +190,7 @@ struct CiFuncState {
 
 /// The residual whose root is the intercellular CO2 concentration.
 /// ELM ci_func(). Returns fval; updates s.ac/aj/ap/ag/an/gs_mol.
+// ELM: PhotosynthesisMod :: ci_func
 KOKKOS_INLINE_FUNCTION
 double PhotoCiFunc(double ci, CiFuncState &s, double gb_mol, double je,
                    double cair, double oair, double lmr_z, double par_z,
@@ -232,6 +237,7 @@ double PhotoCiFunc(double ci, CiFuncState &s, double gb_mol, double je,
 /// after f0*f1 < 0, so the bracket is established by construction. On device
 /// there is nothing to abort to, so a lost bracket returns the better endpoint
 /// rather than diverging.
+// ELM: PhotosynthesisMod :: brent
 KOKKOS_INLINE_FUNCTION
 double PhotoBrent(double x1, double x2, double f1, double f2, double tol,
                   CiFuncState &s, double gb_mol, double je, double cair,
@@ -289,6 +295,7 @@ double PhotoBrent(double x1, double x2, double f1, double f2, double tol,
 
 /// Secant iteration on ci with a Brent fallback once a root is bracketed.
 /// ELM hybrid(). Returns the converged ci; s.gs_mol carries the conductance.
+// ELM: PhotosynthesisMod :: hybrid
 KOKKOS_INLINE_FUNCTION
 double PhotoHybrid(double x0, CiFuncState &s, double gb_mol, double je,
                    double cair, double oair, double lmr_z, double par_z,
@@ -343,6 +350,7 @@ double PhotoHybrid(double x0, CiFuncState &s, double gb_mol, double je,
 /// that, not the par_z test, is why ELM's rssun is identically 0 at night:
 /// laisun = tlai_z * fsun_z and fsun_z is 0 after dark. A port that returned
 /// rs_z unconditionally would put ~2e4 s/m there instead and look plausible.
+// ELM: PhotosynthesisMod :: Photosynthesis
 KOKKOS_INLINE_FUNCTION
 void PhotosynthesisPatch(const PhotoInput &in, const PhotoPftParams &pft,
                          const PhotoUniform &u, PhotoOutput &out) {

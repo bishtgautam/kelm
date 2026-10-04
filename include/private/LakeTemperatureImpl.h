@@ -45,6 +45,7 @@ namespace LakeTempCon {
 
 /// Compute snow/soil thermal conductivity (tk), heat capacity (cv),
 /// and top-soil-layer conductivity (tktopsoillay) for one lake column.
+// ELM: LakeTemperatureMod :: SoilThermProp_Lake
 KOKKOS_INLINE_FUNCTION
 void SoilThermPropLake(
     int c, // column index in views
@@ -158,6 +159,7 @@ void SoilThermPropLake(
 /// @param jtop  0-based top active level in combined column
 /// @param a, b, c1, r  tridiagonal coefficients (size NTOTAL)
 /// @param u  solution vector (size NTOTAL)
+// ELM: TridiagonalMod :: Tridiagonal_sr
 KOKKOS_INLINE_FUNCTION
 void SolveTridiagonal(
     int jtop,
@@ -194,6 +196,7 @@ void SolveTridiagonal(
 /// Apply phase-change corrections to temperatures and water states.
 /// Modifies t_lake, t_soisno, lake_icefrac, h2osoi_liq, h2osoi_ice,
 /// h2osno, snow_depth, cv, cv_lake in-place.
+// ELM: LakeTemperatureMod :: PhaseChange_Lake
 KOKKOS_INLINE_FUNCTION
 void PhaseChangeLake(
     int snl_val,
@@ -314,6 +317,7 @@ void PhaseChangeLake(
 // ═══════════════════════════════════════════════════════════════════════
 
 /// Apply top-down and bottom-up convective mixing to lake layers.
+// ELM: LakeTemperatureMod :: LakeTemperature (convective mixing block)
 KOKKOS_INLINE_FUNCTION
 void ConvectiveMixing(
     double *t_lake,          // NLEVLAK (in/out)
@@ -456,6 +460,7 @@ void ConvectiveMixing(
 /// @param c  Dense column index (0-based)
 /// @param p  Dense patch index (0-based)
 /// @param d  LakeTemperatureData with all views populated
+// ELM: LakeTemperatureMod :: LakeTemperature
 KOKKOS_INLINE_FUNCTION
 void LakeTemperatureColumn(int c, int p, const LakeTemperatureData &d) {
   using namespace LakeTempCon;

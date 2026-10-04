@@ -621,6 +621,7 @@ void dividesnowlayers_column(int c, const LakeHydrologyData &d) {
 // LakeHydrology — Multi-pass host function
 // ═══════════════════════════════════════════════════════════════════════
 
+// ELM: LakeHydrologyMod :: LakeHydrology
 static void LakeHydrology(LakeHydrologyData &d) {
   const int nc = d.numCols;
   const int np = d.numPatches;

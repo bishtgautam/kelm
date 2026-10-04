@@ -23,6 +23,7 @@ namespace ELMXX {
 /// and constant_zenith_angle_deg is -1 unless a driver explicitly overrides
 /// it (aquaplanet configurations do; ELMxx does not support those, and if it
 /// ever does this needs the same override).
+// ELM: shr_orb_mod :: shr_orb_cosz
 KOKKOS_INLINE_FUNCTION
 double OrbCosz(double jday, double lat, double lon, double declin) {
   return Kokkos::sin(lat) * Kokkos::sin(declin)
@@ -30,6 +31,7 @@ double OrbCosz(double jday, double lat, double lon, double declin) {
        * Kokkos::cos((jday - Kokkos::floor(jday)) * 2.0 * RPI + lon);
 }
 
+// ELMxx-only: device-side forcing derivations (ELM sets forc_rho in lnd_import_export and coszen with shr_orb_cosz)
 KOKKOS_INLINE_FUNCTION
 void ForcingDerived(const int c, const ForcingDerivedData &d) {
   // Air density from vapour pressure, as ELM's atmosphere import derives it.

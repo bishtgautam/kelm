@@ -23,6 +23,7 @@
 
 namespace ELMXX {
 
+// ELM: SoilMoistStressMod :: calc_root_moist_stress (clm45default branch)
 inline void ComputeRootStress(const RootStressData &d) {
   const double tcold = TFRZ + d.tc_stress;
   const double btran0 = d.btran0;

@@ -23,29 +23,29 @@ struct SharedKernelMetadata {
   int numFilterHydrologyC = 0;
   int numFilterUrbanC = 0;
 
-  DECLARE_DEVICE_VIEW(1DR8, forc_rain)
-  DECLARE_DEVICE_VIEW(1DR8, forc_snow)
-  DECLARE_DEVICE_VIEW(1DR8, qflx_floodg)
-  DECLARE_DEVICE_VIEW(1DR8, fover)
+  DECLARE_DEVICE_VIEW(1DR8, forc_rain) // ELM: top_af%rain
+  DECLARE_DEVICE_VIEW(1DR8, forc_snow) // ELM: top_af%snow
+  DECLARE_DEVICE_VIEW(1DR8, qflx_floodg) // ELM: atm2lnd_vars%forc_flood_grc
+  DECLARE_DEVICE_VIEW(1DR8, fover) // ELM: soilhydrology_vars%fover
 
-  DECLARE_DEVICE_VIEW(1DI4, filter_nolakec)
-  DECLARE_DEVICE_VIEW(1DI4, filter_nolakep)
-  DECLARE_DEVICE_VIEW(1DI4, filter_hydrologyc)
-  DECLARE_DEVICE_VIEW(1DI4, filter_urbanc)
+  DECLARE_DEVICE_VIEW(1DI4, filter_nolakec) // ELM: filter%nolakec
+  DECLARE_DEVICE_VIEW(1DI4, filter_nolakep) // ELM: filter%nolakep
+  DECLARE_DEVICE_VIEW(1DI4, filter_hydrologyc) // ELM: filter%hydrologyc
+  DECLARE_DEVICE_VIEW(1DI4, filter_urbanc) // ELM: filter%urbanc
 
   // SoilFluxes landunit-level flag (set externally)
-  DECLARE_DEVICE_VIEW(1DI4, urbpoi)
+  DECLARE_DEVICE_VIEW(1DI4, urbpoi) // ELM: lun_pp%urbpoi
 
   // SoilFluxes internal temporaries (allocated per natural column count)
-  DECLARE_DEVICE_VIEW(1DR8, t_grnd0)
-  DECLARE_DEVICE_VIEW(1DR8, tinc)
-  DECLARE_DEVICE_VIEW(1DR8, egsmax)
-  DECLARE_DEVICE_VIEW(1DR8, topsoil_evap_tot)
-  DECLARE_DEVICE_VIEW(1DR8, egirat)
+  DECLARE_DEVICE_VIEW(1DR8, t_grnd0) // ELM: SoilFluxes local t_grnd0
+  DECLARE_DEVICE_VIEW(1DR8, tinc) // ELM: SoilFluxes local tinc
+  DECLARE_DEVICE_VIEW(1DR8, egsmax) // ELM: SoilFluxes local egsmax
+  DECLARE_DEVICE_VIEW(1DR8, topsoil_evap_tot) // ELM: SoilFluxes local topsoil_evap_tot
+  DECLARE_DEVICE_VIEW(1DR8, egirat) // ELM: SoilFluxes local egirat
 
   // SoilTemperature temporaries (allocated per natural column count, P1 layers)
-  DECLARE_DEVICE_VIEW(2DR8, fact_out)
-  DECLARE_DEVICE_VIEW(2DR8, fn_out)
+  DECLARE_DEVICE_VIEW(2DR8, fact_out) // ELM: col_es%fact
+  DECLARE_DEVICE_VIEW(2DR8, fn_out) // ELM: SoilTemperature local fn
 
   SharedKernelMetadata() = default;
 

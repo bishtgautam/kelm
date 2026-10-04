@@ -29,11 +29,11 @@ namespace ELMXX {
 ///   roadFromWall           urbanparams_vars%vf_rw
 ///   otherWallFromWall      urbanparams_vars%vf_ww
 struct UrbanViewFactors {
-  DECLARE_DEVICE_VIEW(1DReal, skyFromRoad)        // vf_sr(l)
-  DECLARE_DEVICE_VIEW(1DReal, skyFromWall)        // vf_sw(l)
-  DECLARE_DEVICE_VIEW(1DReal, wallFromRoad)       // vf_wr(l)
-  DECLARE_DEVICE_VIEW(1DReal, roadFromWall)       // vf_rw(l)
-  DECLARE_DEVICE_VIEW(1DReal, otherWallFromWall)  // vf_ww(l)
+  DECLARE_DEVICE_VIEW(1DReal, skyFromRoad)        // ELM: urbanparams_vars%vf_sr — vf_sr(l)
+  DECLARE_DEVICE_VIEW(1DReal, skyFromWall)        // ELM: urbanparams_vars%vf_sw — vf_sw(l)
+  DECLARE_DEVICE_VIEW(1DReal, wallFromRoad)       // ELM: urbanparams_vars%vf_wr — vf_wr(l)
+  DECLARE_DEVICE_VIEW(1DReal, roadFromWall)       // ELM: urbanparams_vars%vf_rw — vf_rw(l)
+  DECLARE_DEVICE_VIEW(1DReal, otherWallFromWall)  // ELM: urbanparams_vars%vf_ww — vf_ww(l)
 
   UrbanViewFactors() = default;
 
@@ -62,29 +62,29 @@ struct UrbanSurfaceRadData {
 
   // ── Inputs ─────────────────────────────────────────────────────────
 
-  DECLARE_DEVICE_VIEW(1DReal, emissivity)     // effective (snow-blended) emissivity (L)
-  DECLARE_DEVICE_VIEW(1DReal, temperature)    // effective surface temperature [K] (L)
+  DECLARE_DEVICE_VIEW(1DReal, emissivity)     // ELM: em_* (per surface: em_roof, em_sunwall, em_shadewall, em_improad, em_perroad) — effective (snow-blended) emissivity (L)
+  DECLARE_DEVICE_VIEW(1DReal, temperature)    // ELM: t_* (per surface: t_roof, t_sunwall, t_shadewall, t_improad, t_perroad) — effective surface temperature [K] (L)
 
   // SW absorption factors: (numLandunits, NUMRAD)
   // Pre-computed by UrbanAlbedo; band 0=VIS, 1=NIR
-  DECLARE_DEVICE_VIEW(2DReal, sabsDir)        // sabs_*_dir_lun(l, ib)
-  DECLARE_DEVICE_VIEW(2DReal, sabsDif)        // sabs_*_dif_lun(l, ib)
+  DECLARE_DEVICE_VIEW(2DReal, sabsDir)        // ELM: solarabs_vars%sabs_*_dir_lun (per surface: sabs_roof, sabs_sunwall, sabs_shadewall, sabs_improad, sabs_perroad) + _dir — sabs_*_dir_lun(l, ib)
+  DECLARE_DEVICE_VIEW(2DReal, sabsDif)        // ELM: solarabs_vars%sabs_*_dif_lun (per surface: sabs_roof, sabs_sunwall, sabs_shadewall, sabs_improad, sabs_perroad) + _dif — sabs_*_dif_lun(l, ib)
 
   // ── Outputs — Radiation ────────────────────────────────────────────
 
-  DECLARE_DEVICE_VIEW(1DReal, netLongwave)    // lwnet per surface [W/m²]
-  DECLARE_DEVICE_VIEW(1DReal, upwardLongwave) // lwup per surface [W/m²]
-  DECLARE_DEVICE_VIEW(1DReal, sabg)           // absorbed shortwave [W/m²] (scalar sum)
-  DECLARE_DEVICE_VIEW(1DReal, fsa)            // total absorbed solar = sabg (urban: no veg)
-  DECLARE_DEVICE_VIEW(1DReal, fsa_u)          // urban-specific absorbed solar = fsa
+  DECLARE_DEVICE_VIEW(1DReal, netLongwave)    // ELM: net_longwave lwnet_* (per surface: lwnet_roof, lwnet_sunwall, lwnet_shadewall, lwnet_improad, lwnet_perroad) — lwnet per surface [W/m²]
+  DECLARE_DEVICE_VIEW(1DReal, upwardLongwave) // ELM: net_longwave lwup_* (per surface: lwup_roof, lwup_sunwall, lwup_shadewall, lwup_improad, lwup_perroad) — lwup per surface [W/m²]
+  DECLARE_DEVICE_VIEW(1DReal, sabg)           // ELM: solarabs_vars%sabg_patch, one urban column per surface — absorbed shortwave [W/m²] (scalar sum)
+  DECLARE_DEVICE_VIEW(1DReal, fsa)            // ELM: solarabs_vars%fsa_patch, one urban column per surface — total absorbed solar = sabg (urban: no veg)
+  DECLARE_DEVICE_VIEW(1DReal, fsa_u)          // ELM: solarabs_vars%fsa_u_patch, one urban column per surface — urban-specific absorbed solar = fsa
 
   // ── Outputs — Fluxes (written by UrbanFluxes kernel) ──────────────
 
-  DECLARE_DEVICE_VIEW(1DReal, cgrnds)         // dSH/dT derivative [W/m²/K]
-  DECLARE_DEVICE_VIEW(1DReal, cgrndl)         // dLH/dT derivative [W/m²/K]
-  DECLARE_DEVICE_VIEW(1DReal, eflxShGrnd)     // sensible heat flux [W/m²]
-  DECLARE_DEVICE_VIEW(1DReal, qflxEvapSoil)   // soil evaporation [mm/s]
-  DECLARE_DEVICE_VIEW(1DReal, qflxTranEvap)   // transpiration/evap [mm/s]
+  DECLARE_DEVICE_VIEW(1DReal, cgrnds)         // ELM: veg_ef%cgrnds, one urban column per surface — dSH/dT derivative [W/m²/K]
+  DECLARE_DEVICE_VIEW(1DReal, cgrndl)         // ELM: veg_ef%cgrndl, one urban column per surface — dLH/dT derivative [W/m²/K]
+  DECLARE_DEVICE_VIEW(1DReal, eflxShGrnd)     // ELM: veg_ef%eflx_sh_grnd, one urban column per surface — sensible heat flux [W/m²]
+  DECLARE_DEVICE_VIEW(1DReal, qflxEvapSoil)   // ELM: veg_wf%qflx_evap_soi, one urban column per surface — soil evaporation [mm/s]
+  DECLARE_DEVICE_VIEW(1DReal, qflxTranEvap)   // ELM: veg_wf%qflx_tran_veg, one urban column per surface — transpiration/evap [mm/s]
 
   // ── Constructor ────────────────────────────────────────────────────
 
@@ -143,68 +143,68 @@ struct UrbanData {
 
   // ── Canyon geometry ────────────────────────────────────────────────
 
-  DECLARE_DEVICE_VIEW(1DReal, canyonHWR)    // height-to-width ratio (L)
-  DECLARE_DEVICE_VIEW(1DReal, wtRoadPerv)   // fraction of road that is pervious (L)
+  DECLARE_DEVICE_VIEW(1DReal, canyonHWR)    // ELM: lun_pp%canyon_hwr — height-to-width ratio (L)
+  DECLARE_DEVICE_VIEW(1DReal, wtRoadPerv)   // ELM: lun_pp%wtroad_perv — fraction of road that is pervious (L)
 
   // ── View factors ───────────────────────────────────────────────────
 
-  UrbanViewFactors viewFactors;
+  UrbanViewFactors viewFactors; // ELM: vf_sr, vf_sw, vf_wr, vf_rw, vf_ww
 
   // ── Atmospheric forcing (per landunit) ─────────────────────────────
 
-  DECLARE_DEVICE_VIEW(1DReal, forcLwDown)   // downwelling longwave [W/m²] (L)
-  DECLARE_DEVICE_VIEW(2DReal, forcSolad)    // direct beam [W/m²] (L, NUMRAD)
-  DECLARE_DEVICE_VIEW(2DReal, forcSolai)    // diffuse [W/m²] (L, NUMRAD)
+  DECLARE_DEVICE_VIEW(1DReal, forcLwDown)   // ELM: top_af%lwrad (UrbanRadiation forc_lwrad) — downwelling longwave [W/m²] (L)
+  DECLARE_DEVICE_VIEW(2DReal, forcSolad)    // ELM: top_af%solad (UrbanRadiation forc_solad) — direct beam [W/m²] (L, NUMRAD)
+  DECLARE_DEVICE_VIEW(2DReal, forcSolai)    // ELM: top_af%solai (UrbanRadiation forc_solai) — diffuse [W/m²] (L, NUMRAD)
 
   // ── Per-surface radiation data (5 surface types) ───────────────────
 
-  UrbanSurfaceRadData roof;
-  UrbanSurfaceRadData sunlitWall;
-  UrbanSurfaceRadData shadedWall;
-  UrbanSurfaceRadData imperviousRoad;
-  UrbanSurfaceRadData perviousRoad;
+  UrbanSurfaceRadData roof; // ELM: _roof suffix of the per-surface variables
+  UrbanSurfaceRadData sunlitWall; // ELM: _sunwall suffix of the per-surface variables
+  UrbanSurfaceRadData shadedWall; // ELM: _shadewall suffix of the per-surface variables
+  UrbanSurfaceRadData imperviousRoad; // ELM: _improad suffix of the per-surface variables
+  UrbanSurfaceRadData perviousRoad; // ELM: _perroad suffix of the per-surface variables
 
   // ── Snow fraction (needed for emissivity blending) ─────────────────
   // em_effective = em_base * (1 - frac_sno) + SNOEM * frac_sno
   // Walls have no snow cover in ELM.
 
-  DECLARE_DEVICE_VIEW(1DReal, fracSnoRoof)     // col_ws%frac_sno for roof (L)
-  DECLARE_DEVICE_VIEW(1DReal, fracSnoImproad)  // col_ws%frac_sno for impervious road (L)
-  DECLARE_DEVICE_VIEW(1DReal, fracSnoPerroad)  // col_ws%frac_sno for pervious road (L)
+  DECLARE_DEVICE_VIEW(1DReal, fracSnoRoof)     // ELM: col_ws%frac_sno — for roof (L)
+  DECLARE_DEVICE_VIEW(1DReal, fracSnoImproad)  // ELM: col_ws%frac_sno — for impervious road (L)
+  DECLARE_DEVICE_VIEW(1DReal, fracSnoPerroad)  // ELM: col_ws%frac_sno — for pervious road (L)
 
   // ── Atmospheric forcing for fluxes (per landunit) ──────────────────
 
-  DECLARE_DEVICE_VIEW(1DReal, forcT)     // air temperature [K]
-  DECLARE_DEVICE_VIEW(1DReal, forcTh)    // potential temperature [K]
-  DECLARE_DEVICE_VIEW(1DReal, forcQ)     // specific humidity [kg/kg]
-  DECLARE_DEVICE_VIEW(1DReal, forcPbot)  // surface pressure [Pa]
-  DECLARE_DEVICE_VIEW(1DReal, forcRho)   // air density [kg/m³]
-  DECLARE_DEVICE_VIEW(1DReal, forcU)     // zonal wind [m/s]
-  DECLARE_DEVICE_VIEW(1DReal, forcV)     // meridional wind [m/s]
-  DECLARE_DEVICE_VIEW(1DReal, forcHgtU)  // wind measurement height [m]
-  DECLARE_DEVICE_VIEW(1DReal, forcHgtT)  // temperature measurement height [m]
+  DECLARE_DEVICE_VIEW(1DReal, forcT)     // ELM: top_as%tbot (UrbanFluxes forc_t) — air temperature [K]
+  DECLARE_DEVICE_VIEW(1DReal, forcTh)    // ELM: top_as%thbot (UrbanFluxes forc_th) — potential temperature [K]
+  DECLARE_DEVICE_VIEW(1DReal, forcQ)     // ELM: top_as%qbot (UrbanFluxes forc_q) — specific humidity [kg/kg]
+  DECLARE_DEVICE_VIEW(1DReal, forcPbot)  // ELM: top_as%pbot (UrbanFluxes forc_pbot) — surface pressure [Pa]
+  DECLARE_DEVICE_VIEW(1DReal, forcRho)   // ELM: top_as%rhobot (UrbanFluxes forc_rho) — air density [kg/m³]
+  DECLARE_DEVICE_VIEW(1DReal, forcU)     // ELM: top_as%ubot (UrbanFluxes forc_u) — zonal wind [m/s]
+  DECLARE_DEVICE_VIEW(1DReal, forcV)     // ELM: top_as%vbot (UrbanFluxes forc_v) — meridional wind [m/s]
+  DECLARE_DEVICE_VIEW(1DReal, forcHgtU)  // ELM: frictionvel_vars%forc_hgt_u_patch (UrbanFluxes forc_hgt_u) — wind measurement height [m]
+  DECLARE_DEVICE_VIEW(1DReal, forcHgtT)  // ELM: frictionvel_vars%forc_hgt_t_patch (UrbanFluxes forc_hgt_t) — temperature measurement height [m]
 
   // ── Urban geometry for fluxes ──────────────────────────────────────
 
-  DECLARE_DEVICE_VIEW(1DReal, z0Town)          // roughness length [m]
-  DECLARE_DEVICE_VIEW(1DReal, zDTown)          // displacement height [m]
-  DECLARE_DEVICE_VIEW(1DReal, htRoof)          // roof height [m]
-  DECLARE_DEVICE_VIEW(1DReal, wtRoof)          // roof area fraction [-]
-  DECLARE_DEVICE_VIEW(1DReal, windHgtCanyon)   // canyon wind measurement height [m]
+  DECLARE_DEVICE_VIEW(1DReal, z0Town)          // ELM: lun_pp%z_0_town — roughness length [m]
+  DECLARE_DEVICE_VIEW(1DReal, zDTown)          // ELM: lun_pp%z_d_town — displacement height [m]
+  DECLARE_DEVICE_VIEW(1DReal, htRoof)          // ELM: lun_pp%ht_roof — roof height [m]
+  DECLARE_DEVICE_VIEW(1DReal, wtRoof)          // ELM: lun_pp%wtlunit_roof — roof area fraction [-]
+  DECLARE_DEVICE_VIEW(1DReal, windHgtCanyon)   // ELM: urbanparams_vars%wind_hgt_canyon — canyon wind measurement height [m]
 
   // ── Per-surface wet fractions ──────────────────────────────────────
 
-  DECLARE_DEVICE_VIEW(1DReal, fwetRoof)        // fraction wet for roof [-]
-  DECLARE_DEVICE_VIEW(1DReal, fwetImproad)     // fraction wet for impervious road [-]
+  DECLARE_DEVICE_VIEW(1DReal, fwetRoof)        // ELM: UrbanFluxes local fwet_roof — fraction wet for roof [-]
+  DECLARE_DEVICE_VIEW(1DReal, fwetImproad)     // ELM: UrbanFluxes local fwet_road_imperv — fraction wet for impervious road [-]
 
   // ── Canyon air state (in/out) ──────────────────────────────────────
 
-  DECLARE_DEVICE_VIEW(1DReal, taf)    // canyon air temperature [K]
-  DECLARE_DEVICE_VIEW(1DReal, qaf)    // canyon air specific humidity [kg/kg]
+  DECLARE_DEVICE_VIEW(1DReal, taf)    // ELM: lun_es%taf — canyon air temperature [K]
+  DECLARE_DEVICE_VIEW(1DReal, qaf)    // ELM: lun_ws%qaf — canyon air specific humidity [kg/kg]
 
   // ── Landunit-level flux outputs ────────────────────────────────────
 
-  DECLARE_DEVICE_VIEW(1DReal, ustarUrban)  // friction velocity [m/s]
+  DECLARE_DEVICE_VIEW(1DReal, ustarUrban)  // ELM: UrbanFluxes local ustar — friction velocity [m/s]
 
   // ── Constructor ────────────────────────────────────────────────────
 

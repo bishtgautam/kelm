@@ -41,6 +41,7 @@ namespace ELMXX {
 ///
 /// All patches are assumed non-urban, non-lake, soil/crop (natural-vegetation
 /// columns in the ELMxx design exclude urban and lake).
+// ELM: CanopyHydrologyMod :: CanopyHydrology (interception and throughfall block)
 KOKKOS_INLINE_FUNCTION
 void CanopyInterceptionPatch(
     const int p,
@@ -143,6 +144,7 @@ void CanopyInterceptionPatch(
 ///              writes fwet/fdry)
 ///
 /// Fortran ref: CanopyHydrologyMod::FracWet
+// ELM: CanopyHydrologyMod :: FracWet
 KOKKOS_INLINE_FUNCTION
 void FracWetPatch(
     const int p,
@@ -199,6 +201,7 @@ void FracWetPatch(
 ///
 /// Assumes non-urban, non-lake, soil/crop columns (Phase 3.1 pilot).
 /// Wetland warm-reset and ice paths are stubbed with TODO markers.
+// ELM: CanopyHydrologyMod :: CanopyHydrology
 KOKKOS_INLINE_FUNCTION
 void CanopyHydrologyColumn(
     const int c,
@@ -418,6 +421,7 @@ void CanopyHydrologyColumn(
 /// ELMpy ref:   canopy_hydrology.py _frac_h2osfc (lines 140-215)
 ///
 /// Assumes all natural columns are soil/crop (Phase 3.1 pilot).
+// ELM: CanopyHydrologyMod :: FracH2OSfc
 KOKKOS_INLINE_FUNCTION
 void FracH2OSfcColumn(
     const int c,
