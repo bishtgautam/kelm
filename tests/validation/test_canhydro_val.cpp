@@ -5,7 +5,7 @@
 /// ELMxx results against Fortran at rtol = 1e-12 (non-iterative kernel).
 /// dtime = 1800.0 s (standard ELM half-hour timestep).
 
-#include "DiagnosticReader.h"
+#include "utils/DiagnosticReader.h"
 #include "ELMxx.h"
 #include "ValidationFixture.h"
 #include "VarSpec.h"

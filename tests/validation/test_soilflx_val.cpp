@@ -11,10 +11,10 @@
 ///   soilflx_in  — column + patch inputs + mapping/filters
 ///   soilflx_out — patch outputs + errsoi_col
 
-#include "DiagnosticReader.h"
-#include "private/Constants.h"
-#include "private/SoilFluxesData.h"
-#include "private/SoilFluxesImpl.h"
+#include "utils/DiagnosticReader.h"
+#include "main/Constants.h"
+#include "biogeophys/SoilFluxesData.h"
+#include "biogeophys/SoilFluxesImpl.h"
 
 #include <Kokkos_Core.hpp>
 #include <gtest/gtest.h>

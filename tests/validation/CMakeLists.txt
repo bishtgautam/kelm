@@ -67,7 +67,7 @@ endif()
 
 # Include paths
 include_directories(${PROJECT_SOURCE_DIR}/include)
-include_directories(${PROJECT_SOURCE_DIR}/include/private)
+include_directories(${PROJECT_SOURCE_DIR}/src)
 include_directories(${PROJECT_SOURCE_DIR}/externals/kokkos/tpls/gtest/gtest)
 
 set(VAL_TESTS
@@ -101,7 +101,7 @@ foreach(test ${VAL_TESTS})
         target_link_libraries(${test} PRIVATE elmxx kokkoscore gtest)
         target_include_directories(${test} PRIVATE
             ${PROJECT_SOURCE_DIR}/include
-            ${PROJECT_SOURCE_DIR}/include/private
+            ${PROJECT_SOURCE_DIR}/src
             ${CMAKE_CURRENT_SOURCE_DIR}
         )
         target_compile_definitions(${test} PRIVATE
@@ -117,7 +117,7 @@ if(EXISTS "${CMAKE_CURRENT_SOURCE_DIR}/test_snicar_val.cpp")
     target_link_libraries(test_snicar_val PRIVATE elmxx kokkoscore gtest)
     target_include_directories(test_snicar_val PRIVATE
         ${PROJECT_SOURCE_DIR}/include
-        ${PROJECT_SOURCE_DIR}/include/private
+        ${PROJECT_SOURCE_DIR}/src
         ${CMAKE_CURRENT_SOURCE_DIR}
     )
     target_compile_definitions(test_snicar_val PRIVATE
@@ -133,7 +133,7 @@ if(EXISTS "${CMAKE_CURRENT_SOURCE_DIR}/test_snicar_aer_val.cpp")
     target_link_libraries(test_snicar_aer_val PRIVATE elmxx kokkoscore gtest)
     target_include_directories(test_snicar_aer_val PRIVATE
         ${PROJECT_SOURCE_DIR}/include
-        ${PROJECT_SOURCE_DIR}/include/private
+        ${PROJECT_SOURCE_DIR}/src
         ${CMAKE_CURRENT_SOURCE_DIR}
     )
     target_compile_definitions(test_snicar_aer_val PRIVATE
@@ -154,7 +154,7 @@ if(EXISTS "${CMAKE_CURRENT_SOURCE_DIR}/test_snowage_val.cpp")
     target_link_libraries(test_snowage_val PRIVATE elmxx kokkoscore gtest)
     target_include_directories(test_snowage_val PRIVATE
         ${PROJECT_SOURCE_DIR}/include
-        ${PROJECT_SOURCE_DIR}/include/private
+        ${PROJECT_SOURCE_DIR}/src
         ${CMAKE_CURRENT_SOURCE_DIR}
     )
     target_compile_definitions(test_snowage_val PRIVATE
@@ -170,7 +170,7 @@ if(EXISTS "${CMAKE_CURRENT_SOURCE_DIR}/test_soilhydro_val.cpp")
     target_link_libraries(test_soilhydro_val PRIVATE elmxx kokkoscore gtest)
     target_include_directories(test_soilhydro_val PRIVATE
         ${PROJECT_SOURCE_DIR}/include
-        ${PROJECT_SOURCE_DIR}/include/private
+        ${PROJECT_SOURCE_DIR}/src
         ${CMAKE_CURRENT_SOURCE_DIR}
     )
     target_compile_definitions(test_soilhydro_val PRIVATE
@@ -191,7 +191,7 @@ target_link_libraries(integration_driver
 target_include_directories(integration_driver
     PRIVATE
     ${PROJECT_SOURCE_DIR}/include
-    ${PROJECT_SOURCE_DIR}/include/private
+    ${PROJECT_SOURCE_DIR}/src
 )
 set_source_files_properties(integration_driver.cpp PROPERTIES LANGUAGE CXX)
 
@@ -208,7 +208,7 @@ foreach(test ${LAKE_VAL_TESTS})
         target_link_libraries(${test} PRIVATE elmxx kokkoscore gtest)
         target_include_directories(${test} PRIVATE
             ${PROJECT_SOURCE_DIR}/include
-            ${PROJECT_SOURCE_DIR}/include/private
+            ${PROJECT_SOURCE_DIR}/src
             ${CMAKE_CURRENT_SOURCE_DIR}
         )
         target_compile_definitions(${test} PRIVATE

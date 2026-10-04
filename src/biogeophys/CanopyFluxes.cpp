@@ -1,0 +1,119 @@
+/// @file CanopyFluxes.cpp
+/// Kokkos parallel_for launch for CanopyFluxes (vegetated patches).
+///
+/// Single kernel: CanopyFluxesPatch — per-patch with frac_veg_nosno guard.
+///
+/// Invoked from the C API via ELMxxComputeCanopyFluxes().
+
+#include "main/ELMImpl.h"
+#include "biogeophys/CanopyFluxesImpl.h"
+
+#include <Kokkos_Core.hpp>
+
+namespace ELMXX {
+
+/// Launch CanopyFluxes over all natural-vegetation patches.
+///
+/// First zeros all output fields for every patch (matching Fortran's
+/// initialisation of shared fields).  Then computes the full kernel
+/// only for vegetated patches (frac_veg_nosno != 0).
+// ELM: CanopyFluxesMod :: CanopyFluxes (driver)
+void ComputeCanopyFluxes(_p_ELMxx &elm, const Real dtime) {
+  const int nPatches = elm.numNaturalPatches;
+  const auto col   = elm.naturalCol;
+  const auto patch = elm.naturalPatch;
+  // Captured by value: the lambda runs on device and cannot dereference elm.
+  const bool usePhoto = elm.usePhotosynthesis;
+  const PhotoUniform photoUniform = elm.photoUniform;
+
+  // ELM reduces the canopy displacement and roughness for sparse canopies
+  // before starting the canopy-flux iteration.  These are persistent patch
+  // state variables, so do this once per timestep rather than per Newton
+  // iteration.  (CanopyFluxesMod.F90, "Modify aerodynamic parameters for
+  // sparse/dense canopy".)
+  constexpr Real tlsai_crit = 2.0;
+  constexpr Real alpha_aero = 1.0;
+  const Real aero_denominator = 1.0 - alpha_aero * Kokkos::exp(-tlsai_crit);
+  Kokkos::parallel_for(
+      "CanopyFluxesAerodynamicAdjustment", nPatches,
+      KOKKOS_LAMBDA(const int p) {
+        if (patch.frac_veg_nosno(p) != 0) {
+          const int c = patch.patch_column(p);
+          const Real lt = Kokkos::fmin(patch.elai(p) + patch.esai(p), tlsai_crit);
+          const Real egvf = (1.0 - alpha_aero * Kokkos::exp(-lt)) /
+                            aero_denominator;
+          patch.displa(p) *= egvf;
+          patch.z0mv(p) = Kokkos::exp(egvf * Kokkos::log(patch.z0mv(p)) +
+                                      (1.0 - egvf) * Kokkos::log(col.z0mg(c)));
+          patch.z0hv(p) = patch.z0mv(p);
+          patch.z0qv(p) = patch.z0mv(p);
+        }
+      });
+
+  // Zero and compute outputs only for vegetated patches.
+  // Bare-ground patches are left untouched (BareGroundFluxes handles them).
+  Kokkos::parallel_for(
+      "CanopyFluxesPatch", nPatches,
+      KOKKOS_LAMBDA(const int p) {
+        if (patch.frac_veg_nosno(p) != 0) {
+          // Zero outputs for this vegetated patch
+          patch.ram1(p)             = 0.0;
+          patch.rb1(p)              = 0.0;
+          patch.ustar(p)           = 0.0;
+          patch.obu(p)             = 0.0;
+          patch.um_patch(p)        = 0.0;
+          patch.taux(p)             = 0.0;
+          patch.tauy(p)             = 0.0;
+          patch.eflx_sh_veg(p)    = 0.0;
+          patch.eflx_sh_grnd(p)   = 0.0;
+          patch.eflx_sh_tot(p)    = 0.0;
+          patch.eflx_sh_snow(p)   = 0.0;
+          patch.eflx_sh_soil(p)   = 0.0;
+          patch.eflx_sh_h2osfc(p) = 0.0;
+          patch.qflx_evap_veg(p)  = 0.0;
+          patch.qflx_evap_soi(p)  = 0.0;
+          patch.qflx_evap_tot(p)  = 0.0;
+          patch.qflx_tran_veg(p)  = 0.0;
+          patch.qflx_ev_snow(p)   = 0.0;
+          patch.qflx_ev_soil(p)   = 0.0;
+          patch.qflx_ev_h2osfc(p) = 0.0;
+          patch.dlrad(p)           = 0.0;
+          patch.ulrad(p)           = 0.0;
+          patch.cgrnds(p)          = 0.0;
+          patch.cgrndl(p)          = 0.0;
+          patch.cgrnd(p)           = 0.0;
+          patch.t_ref2m(p)         = 0.0;
+          patch.t_ref2m_r(p)       = 0.0;
+          patch.q_ref2m(p)         = 0.0;
+          patch.rh_ref2m(p)        = 0.0;
+          patch.rh_ref2m_r(p)      = 0.0;
+          patch.rssun(p)           = 0.0;
+          patch.rssha(p)           = 0.0;
+
+          CanopyFluxesPatch(p, col, patch, dtime, usePhoto, photoUniform);
+        } else {
+          // LEAFLESS PATCHES. ELM does this inside CanopyFluxes
+          // (CanopyFluxesMod.F90, the frac_veg_nosno == 0 branch): the canopy
+          // is switched off and the leaf is pinned to the air temperature.
+          //
+          // ELMxx skipped these patches entirely, so t_veg kept its 283 K
+          // InitCold value. t_veg sets qsatl, and saturation vapour pressure
+          // roughly doubles per 10 K, so a leaf 30 K too warm inflates the
+          // leaf-to-air humidity gradient enormously. On the 1x1_glc cold
+          // start that produced qflx_evap_soi = 1.4e-3 against ELM's 2.9e-5
+          // and stripped half the top soil layer in the first step (G6).
+          //
+          // Invisible to test_canflx_val, which skips frac_veg_nosno == 0
+          // patches -- the branch had no coverage at all.
+          // Only t_veg. ELM's branch also zeroes btran and sets rssun/rssha,
+          // but in ELM btran is computed inside CanopyFluxes, whereas ELMxx
+          // has a separate RootStress kernel that owns it -- zeroing it here
+          // clobbers that kernel's result and breaks test_rootstress_val.
+          const int c = patch.patch_column(p);
+          patch.t_veg(p) = col.forc_t_col(c);
+        }
+      });
+  Kokkos::fence();
+}
+
+} // namespace ELMXX

@@ -13,10 +13,10 @@
 ///   surfrun_out — surface runoff outputs, infiltration outputs
 ///   infil_mid   — intermediate Infiltration snapshots (existing)
 
-#include "DiagnosticReader.h"
-#include "private/Constants.h"
-#include "private/SurfRunInfilData.h"
-#include "private/SurfRunInfilImpl.h"
+#include "utils/DiagnosticReader.h"
+#include "main/Constants.h"
+#include "biogeophys/SurfRunInfilData.h"
+#include "biogeophys/SurfRunInfilImpl.h"
 
 #include <Kokkos_Core.hpp>
 #include <gtest/gtest.h>

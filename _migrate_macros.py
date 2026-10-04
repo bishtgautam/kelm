@@ -9,10 +9,10 @@ TYPE_MAP = {
 }
 
 files = [
-    ('include/private/SoilTemperatureData.h', 'SOILTEMP_DECLARE_DEVICE_VIEW', 'SOILTEMP_ALLOCATE_DEVICE_VIEW'),
-    ('include/private/SoilFluxesData.h', 'SOILFLX_DECLARE_DEVICE_VIEW', 'SOILFLX_ALLOCATE_DEVICE_VIEW'),
-    ('include/private/SurfRunInfilData.h', 'SURFRUNINFL_DECLARE_VIEW', 'SURFRUNINFL_ALLOCATE_VIEW'),
-    ('include/private/HydrologyDrainageData.h', 'HYDRODRAIN_DECLARE_VIEW', 'HYDRODRAIN_ALLOCATE_VIEW'),
+    ('src/biogeophys/SoilTemperatureData.h', 'SOILTEMP_DECLARE_DEVICE_VIEW', 'SOILTEMP_ALLOCATE_DEVICE_VIEW'),
+    ('src/biogeophys/SoilFluxesData.h', 'SOILFLX_DECLARE_DEVICE_VIEW', 'SOILFLX_ALLOCATE_DEVICE_VIEW'),
+    ('src/biogeophys/SurfRunInfilData.h', 'SURFRUNINFL_DECLARE_VIEW', 'SURFRUNINFL_ALLOCATE_VIEW'),
+    ('src/biogeophys/HydrologyDrainageData.h', 'HYDRODRAIN_DECLARE_VIEW', 'HYDRODRAIN_ALLOCATE_VIEW'),
 ]
 
 for fpath, decl_name, alloc_name in files:
@@ -25,9 +25,9 @@ for fpath, decl_name, alloc_name in files:
         line = lines[i]
 
         # Add KokkosViewMacros.h include after DataTypes.h
-        if '#include "private/DataTypes.h"' in line:
+        if '#include "utils/DataTypes.h"' in line:
             out.append(line)
-            out.append('#include "private/KokkosViewMacros.h"\n')
+            out.append('#include "utils/KokkosViewMacros.h"\n')
             i += 1
             continue
 

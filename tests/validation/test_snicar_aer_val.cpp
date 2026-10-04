@@ -25,11 +25,11 @@
 /// tests/data/snicar_optics_aerosol_5bnd.bin. Exits 77 (CTest: Skipped) if a
 /// reference file is missing, so absent data is never reported as Passed.
 
-#include "DiagnosticReader.h"
-#include "private/Constants.h"
-#include "private/SnicarData.h"
-#include "private/SnicarImpl.h"
-#include "private/SnicarOpticsLoader.h"
+#include "utils/DiagnosticReader.h"
+#include "main/Constants.h"
+#include "biogeophys/SnowSnicarRTData.h"
+#include "biogeophys/SnowSnicarRTImpl.h"
+#include "utils/SnowSnicarTablesLoader.h"
 
 #include <Kokkos_Core.hpp>
 #include <gtest/gtest.h>

@@ -15,7 +15,7 @@
 #include <cmath>
 #include <gtest/gtest.h>
 
-// Constants matching include/private/Constants.h
+// Constants matching src/main/Constants.h
 static constexpr int NUMRAD  = 2;
 static constexpr int NLEVSNO = 5;
 static constexpr int NLYR    = NLEVSNO + 1;
@@ -237,7 +237,7 @@ TEST_F(SurfaceRadiationTest, Snowy_OneLayer) {
   // SNICAR absorption: put all absorption in layer 0 (top snow) and soil
   // flx_absdv: (1, 6). These arrays are ELM-ORDERED -- SNICAR writes
   // snl_top = NLEVSNO+snl .. snl_btm = NLEVSNO-1, then the soil surface at
-  // NLEVSNO (SnicarImpl.h, HarvestSnicar). This case has snl = -1, so the one
+  // NLEVSNO (SnowSnicarRTImpl.h, HarvestSnicar). This case has snl = -1, so the one
   // active snow layer is index 4, NOT index 0: index 0 is the top of a FULL
   // five-layer pack and does not exist here. The values were on index 0 until
   // 2026-09-11, which only worked because SurfaceRadiation read these arrays

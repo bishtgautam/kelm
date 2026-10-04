@@ -5,10 +5,10 @@
 /// the single active lake column/patch, runs LakeHydrology, and
 /// compares all outputs against Fortran reference values.
 
-#include "DiagnosticReader.h"
-#include "private/Constants.h"
-#include "private/LakeHydrologyData.h"
-#include "private/LakeHydrologyImpl.h"
+#include "utils/DiagnosticReader.h"
+#include "main/Constants.h"
+#include "biogeophys/LakeHydrologyData.h"
+#include "biogeophys/LakeHydrologyImpl.h"
 
 #include <Kokkos_Core.hpp>
 #include <gtest/gtest.h>

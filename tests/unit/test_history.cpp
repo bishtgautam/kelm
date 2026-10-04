@@ -16,7 +16,7 @@
 /// tests to add".
 
 #include <ELMxx.h>
-#include <private/HistData.h>
+#include <main/HistData.h>
 
 #include <Kokkos_Core.hpp>
 #include <cmath>

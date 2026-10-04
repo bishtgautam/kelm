@@ -3,11 +3,11 @@
 /// contract.  ELM records the state on either side of the pair, so the two
 /// are validated together as one stage.
 
-#include "DiagnosticReader.h"
+#include "utils/DiagnosticReader.h"
 #include "ELMxx.h"
 #include "ValidationFixture.h"
 #include "VarSpec.h"
-#include "private/Constants.h"
+#include "main/Constants.h"
 
 #include <Kokkos_Core.hpp>
 #include <gtest/gtest.h>

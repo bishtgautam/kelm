@@ -18,7 +18,7 @@
 /// Wet fractions (fwetRoof, fwetImproad) are computed from snow_depth and
 /// h2osoi_liq1+h2osoi_ice1 using the Fortran formula.
 
-#include "DiagnosticReader.h"
+#include "utils/DiagnosticReader.h"
 #include "ELMxx.h"
 #include "UrbanValidationFixture.h"
 #include <Kokkos_Core.hpp>

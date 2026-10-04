@@ -1,5 +1,6 @@
 # Unit tests
 include_directories(${PROJECT_SOURCE_DIR}/include)
+include_directories(${PROJECT_SOURCE_DIR}/src)
 include_directories(${PROJECT_SOURCE_DIR}/externals/kokkos/tpls/gtest/gtest)
 
 # Find threading library for gtest

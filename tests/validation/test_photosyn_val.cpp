@@ -15,8 +15,8 @@
 /// sees direct PAR and a low resistance, the shaded leaf sees diffuse PAR and
 /// often sits at the Ball-Berry intercept.
 
-#include "DiagnosticReader.h"
-#include "private/PhotosynthesisImpl.h"
+#include "utils/DiagnosticReader.h"
+#include "biogeophys/PhotosynthesisImpl.h"
 
 #include <Kokkos_Core.hpp>
 #include <gtest/gtest.h>

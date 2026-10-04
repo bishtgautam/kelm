@@ -1656,7 +1656,7 @@ ELMXX_EXTERN void ELMxxGetQflxEvSnow(ELMxxType elm, double *values,
 
 /// Get the ground-flux partition of qflx_ev_snow into sublimation [mm/s]
 /// (P,). ELM's SoilFluxesMod computes this right after the heat solve;
-/// GroundHeatFluxImpl.h, ELMxx's port of that routine, does not -- these
+/// SoilTemperature_GroundHeatFluxImpl.h, ELMxx's port of that routine, does not -- these
 /// getters exist to check that directly against ELM's soilflx_out record.
 ELMXX_EXTERN void ELMxxGetQflxSubSnow(ELMxxType elm, double *values,
                                       int length, ELMxxErrorCode *status);
@@ -2959,7 +2959,7 @@ ELMXX_EXTERN void ELMxxHistoryActiveName(ELMxxType elm, int i, char *buf,
 
 /* ── Restart field registry (Stage 6) ───────────────────────────────────
  * Every piece of persistent state by name: the device views of the state
- * containers (generated list, src/RestartRegistry.inc) followed by one
+ * containers (generated list, src/main/RestartRegistry.inc) followed by one
  * "hist:<NAME>" accumulator per active history field. Index i is 0-based and
  * stable for a given configuration; match fields across files by NAME.
  * Data crosses as a flat row-major host double buffer of n1*max(n2,1)

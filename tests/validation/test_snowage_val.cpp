@@ -6,11 +6,11 @@
 /// snowage_out. Every input the kernel reads is seeded from the binary, so a
 /// failure here is the kernel and not its inputs.
 
-#include "DiagnosticReader.h"
-#include "private/Constants.h"
-#include "private/SnowAgeData.h"
-#include "private/SnowAgeImpl.h"
-#include "private/SnicarOpticsLoader.h"
+#include "utils/DiagnosticReader.h"
+#include "main/Constants.h"
+#include "biogeophys/SnowSnicarAgeData.h"
+#include "biogeophys/SnowSnicarAgeImpl.h"
+#include "utils/SnowSnicarTablesLoader.h"
 
 #include <Kokkos_Core.hpp>
 #include <gtest/gtest.h>

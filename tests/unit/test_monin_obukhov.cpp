@@ -8,7 +8,7 @@
 ///
 /// All expected values are hand-computed from the formula definitions.
 
-#include <private/MoninObukhov.h>
+#include <biogeophys/FrictionVelocity.h>
 
 #include <Kokkos_Core.hpp>
 #include <gtest/gtest.h>

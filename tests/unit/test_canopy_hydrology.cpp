@@ -18,7 +18,7 @@
 #include <cmath>
 #include <gtest/gtest.h>
 
-// Constants matching include/private/Constants.h
+// Constants matching src/main/Constants.h
 static constexpr double TFRZ = 273.15;
 
 // ---------------------------------------------------------------------------

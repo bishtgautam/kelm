@@ -6,11 +6,11 @@
 /// separately (root_stress_replay, bit-identical), so a mismatch here belongs
 /// to the solve rather than to its forcing.
 
-#include "DiagnosticReader.h"
+#include "utils/DiagnosticReader.h"
 #include "ELMxx.h"
 #include "ValidationFixture.h"
 #include "VarSpec.h"
-#include "private/Constants.h"
+#include "main/Constants.h"
 
 #include <Kokkos_Core.hpp>
 #include <gtest/gtest.h>

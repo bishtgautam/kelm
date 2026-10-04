@@ -22,10 +22,10 @@
 /// The soiltemp_mid:rvector and soiltemp_mid:t_soisno_solved each appear
 /// twice per timestep: occurrence 0 = non-urban, occurrence 1 = urban.
 
-#include "DiagnosticReader.h"
-#include "private/Constants.h"
-#include "private/SoilTemperatureData.h"
-#include "private/SoilTemperatureImpl.h"
+#include "utils/DiagnosticReader.h"
+#include "main/Constants.h"
+#include "biogeophys/SoilTemperatureData.h"
+#include "biogeophys/SoilTemperatureImpl.h"
 
 #include <Kokkos_Core.hpp>
 #include <gtest/gtest.h>

@@ -22,8 +22,8 @@
 /// by test_soiltemp_val, and what is checked here is that they survive the
 /// trip home.
 
-#include "private/DiagnosticReader.h"
-#include "private/Constants.h"
+#include "utils/DiagnosticReader.h"
+#include "main/Constants.h"
 #include "ELMxx.h"
 
 #include <Kokkos_Core.hpp>

@@ -17,11 +17,11 @@
 /// run with use_snicar_frc = .true., and is pointed at by
 /// ELMXX_SNICAR_DIAG_BINARY_PATH.
 
-#include "DiagnosticReader.h"
-#include "private/Constants.h"
-#include "private/SnicarData.h"
-#include "private/SnicarImpl.h"
-#include "private/SnicarOpticsLoader.h"
+#include "utils/DiagnosticReader.h"
+#include "main/Constants.h"
+#include "biogeophys/SnowSnicarRTData.h"
+#include "biogeophys/SnowSnicarRTImpl.h"
+#include "utils/SnowSnicarTablesLoader.h"
 
 #include <Kokkos_Core.hpp>
 #include <gtest/gtest.h>

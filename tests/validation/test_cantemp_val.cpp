@@ -14,7 +14,7 @@
 /// indexes watsat/sucsat/bsw over the full 0..NLEVGRND-1 range (its supercooling
 /// term), so layers 10-14 have to carry real values.
 
-#include "DiagnosticReader.h"
+#include "utils/DiagnosticReader.h"
 #include "ELMxx.h"
 #include "ValidationFixture.h"
 #include "VarSpec.h"

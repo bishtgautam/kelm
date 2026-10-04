@@ -5,11 +5,11 @@
 /// 30 timesteps (tools/root_stress_replay), so "matches ELM" and "matches the
 /// Fortran it replaces" are the same requirement here.
 
-#include "DiagnosticReader.h"
+#include "utils/DiagnosticReader.h"
 #include "ELMxx.h"
 #include "ValidationFixture.h"
 #include "VarSpec.h"
-#include "private/Constants.h"
+#include "main/Constants.h"
 
 #include <Kokkos_Core.hpp>
 #include <gtest/gtest.h>

@@ -12,7 +12,7 @@
 /// coupled model uses.
 
 #include "ELMxx.h"
-#include "private/Constants.h"
+#include "main/Constants.h"
 
 #include <Kokkos_Core.hpp>
 #include <gtest/gtest.h>

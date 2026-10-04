@@ -21,7 +21,7 @@
 /// Values are deliberately distinct and non-round so a dropped or
 /// double-counted term cannot coincidentally still add up.
 
-#include <private/BalanceCheckImpl.h>
+#include <biogeophys/BalanceCheckImpl.h>
 
 #include <Kokkos_Core.hpp>
 #include <cmath>

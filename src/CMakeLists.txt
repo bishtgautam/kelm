@@ -1,19 +1,19 @@
 set(ELMXX_SOURCES
-    ELMxx.cpp
-    ELMxxSharedKernels.cpp
-    ELMxxSetters.cpp
-    KokkosWrappers.cpp
-    SurfaceRadiation.cpp
-    UrbanRadiation.cpp
-    CanopyHydrology.cpp
-    SnowHydrology.cpp
-    CanopySunShadeFractions.cpp
-    CanopyTemperature.cpp
-    BareGroundFluxes.cpp
-    CanopyFluxes.cpp
-    UrbanFluxes.cpp
-    History.cpp
-    Restart.cpp
+    main/ELMxx.cpp
+    main/ELMxxSharedKernels.cpp
+    main/ELMxxSetters.cpp
+    utils/KokkosWrappers.cpp
+    biogeophys/SurfaceRadiation.cpp
+    biogeophys/UrbanRadiation.cpp
+    biogeophys/CanopyHydrology.cpp
+    biogeophys/SnowHydrology.cpp
+    biogeophys/CanopySunShadeFractions.cpp
+    biogeophys/CanopyTemperature.cpp
+    biogeophys/BareGroundFluxes.cpp
+    biogeophys/CanopyFluxes.cpp
+    biogeophys/UrbanFluxes.cpp
+    main/History.cpp
+    main/Restart.cpp
 )
 
 set(ELMXX_FORTRAN_SOURCES
@@ -29,7 +29,7 @@ target_include_directories(elmxx
     $<BUILD_INTERFACE:${PROJECT_SOURCE_DIR}/include>
     $<INSTALL_INTERFACE:include>
     PRIVATE
-    ${PROJECT_SOURCE_DIR}/include/private
+    ${PROJECT_SOURCE_DIR}/src
 )
 target_compile_features(elmxx PUBLIC cxx_std_17)
 

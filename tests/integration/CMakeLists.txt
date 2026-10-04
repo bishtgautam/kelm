@@ -10,7 +10,7 @@ if(NOT DEFINED ELMXX_DIAG_BINARY_PATH)
 endif()
 
 include_directories(${PROJECT_SOURCE_DIR}/include)
-include_directories(${PROJECT_SOURCE_DIR}/include/private)
+include_directories(${PROJECT_SOURCE_DIR}/src)
 include_directories(${PROJECT_SOURCE_DIR}/externals/kokkos/tpls/gtest/gtest)
 
 # Reuse ValidationFixture from the validation tests directory
@@ -30,7 +30,7 @@ add_executable(test_integration test_integration.cpp)
 target_link_libraries(test_integration PRIVATE elmxx kokkoscore gtest)
 target_include_directories(test_integration PRIVATE
     ${PROJECT_SOURCE_DIR}/include
-    ${PROJECT_SOURCE_DIR}/include/private
+    ${PROJECT_SOURCE_DIR}/src
     ${PROJECT_SOURCE_DIR}/tests/validation
 )
 target_compile_definitions(test_integration PRIVATE

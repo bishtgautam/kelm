@@ -13,7 +13,7 @@
 /// Values are non-round and mutually distinct so that a term dropped from one
 /// side and added to the other cannot coincidentally cancel.
 
-#include <private/BalanceCheckImpl.h>
+#include <biogeophys/BalanceCheckImpl.h>
 
 #include <Kokkos_Core.hpp>
 #include <cmath>

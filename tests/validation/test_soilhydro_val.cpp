@@ -25,10 +25,10 @@
 ///   watertable_in / watertable_out — WaterTable's state and fluxes
 ///   drainage_in   / drainage_out   — Drainage's, plus icefrac on the way out
 
-#include "DiagnosticReader.h"
-#include "private/Constants.h"
-#include "private/SoilHydrologyData.h"
-#include "private/SoilHydrologyImpl.h"
+#include "utils/DiagnosticReader.h"
+#include "main/Constants.h"
+#include "biogeophys/SoilHydrologyData.h"
+#include "biogeophys/SoilHydrologyImpl.h"
 
 #include <Kokkos_Core.hpp>
 #include <gtest/gtest.h>

@@ -8,7 +8,7 @@
 #ifndef ELMXX_TEST_UTILS_H
 #define ELMXX_TEST_UTILS_H
 
-#include "DiagnosticReader.h"
+#include "utils/DiagnosticReader.h"
 #include <cmath>
 #include <gtest/gtest.h>
 #include <map>

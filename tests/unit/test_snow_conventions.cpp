@@ -15,18 +15,18 @@
 /// physical placement of a marker across each boundary.
 ///
 /// SnowIndexing.h states the invariants in prose. Prose does not fail a build.
-#include "private/Constants.h"
-#include "private/SnowIndexing.h"
-#include "private/GroundHeatFluxData.h"
-#include "private/GroundHeatFluxImpl.h"
+#include "main/Constants.h"
+#include "main/SnowIndexing.h"
+#include "biogeophys/SoilTemperature_GroundHeatFluxData.h"
+#include "biogeophys/SoilTemperature_GroundHeatFluxImpl.h"
 
 #include <Kokkos_Core.hpp>
 #include <string>
 #include <vector>
 
 #include "ELMxx.h"
-#include "private/SnowAgeData.h"
-#include "private/SnicarData.h"
+#include "biogeophys/SnowSnicarAgeData.h"
+#include "biogeophys/SnowSnicarRTData.h"
 #include <gtest/gtest.h>
 
 using namespace ELMXX;

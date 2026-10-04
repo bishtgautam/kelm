@@ -5,8 +5,8 @@
 /// full-domain access.  All 2-D arrays use column-major (Fortran) layout.
 
 #include "DiagReaderC.h"
-#include "private/DiagnosticReader.h"
-#include "private/Topology.h"
+#include "utils/DiagnosticReader.h"
+#include "main/Topology.h"
 #include <algorithm>
 #include <cstring>
 #include <iostream>

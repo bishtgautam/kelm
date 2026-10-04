@@ -12,9 +12,9 @@
 #ifndef ELMXX_VALIDATION_FIXTURE_H
 #define ELMXX_VALIDATION_FIXTURE_H
 
-#include "DiagnosticReader.h"
+#include "utils/DiagnosticReader.h"
 #include "TestUtils.h"
-#include "Topology.h"
+#include "main/Topology.h"
 #include "VarSpec.h"
 #include "ELMxx.h"
 #include <algorithm>

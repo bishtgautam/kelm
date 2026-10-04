@@ -9,8 +9,8 @@
 #ifndef ELMXX_KOKKOS_VIEW_HELPERS_H
 #define ELMXX_KOKKOS_VIEW_HELPERS_H
 
-#include "DiagnosticReader.h" // DiagRecord
-#include "private/Constants.h" // NLEVSNO, NLEVGRND
+#include "utils/DiagnosticReader.h" // DiagRecord
+#include "main/Constants.h" // NLEVSNO, NLEVGRND
 #include <Kokkos_Core.hpp>
 #include <cstdint>
 #include <vector>

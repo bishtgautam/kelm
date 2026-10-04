@@ -9,8 +9,8 @@
 /// Phase 1: Natural-column SurfaceRadiation validation.
 /// Phase 2: Urban-landunit UrbanRadiation validation.
 
-#include "private/DiagnosticReader.h"
-#include "private/Topology.h"
+#include "utils/DiagnosticReader.h"
+#include "main/Topology.h"
 #include <ELMxx.h>
 #include <ELMxxMacros.h>
 #include <Kokkos_Core.hpp>

@@ -9,8 +9,8 @@
 ///
 /// Usage:  mpirun -n 1 elmxx_driver /path/to/elm_diagnostics.bin
 
-#include "private/DiagnosticReader.h"
-#include "private/Topology.h"
+#include "utils/DiagnosticReader.h"
+#include "main/Topology.h"
 #include <ELMxx.h>
 #include <ELMxxMacros.h>
 #include <Kokkos_Core.hpp>

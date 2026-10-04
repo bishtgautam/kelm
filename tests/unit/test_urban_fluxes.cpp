@@ -23,7 +23,7 @@
 #include <cmath>
 #include <gtest/gtest.h>
 
-// Matching include/private/Constants.h
+// Matching src/main/Constants.h
 static constexpr double CPAIR = 1004.64;
 
 // ---------------------------------------------------------------------------

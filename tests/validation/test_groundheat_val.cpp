@@ -23,9 +23,9 @@
 /// Reference: soiltemp_mid:{hs_top_snow, hs_soil, hs_h2osfc, dhsdT}.
 
 #include "ValidationFixture.h"
-#include "private/GroundHeatFluxData.h"
-#include "private/GroundHeatFluxImpl.h"
-#include "private/SnowIndexing.h"
+#include "biogeophys/SoilTemperature_GroundHeatFluxData.h"
+#include "biogeophys/SoilTemperature_GroundHeatFluxImpl.h"
+#include "main/SnowIndexing.h"
 
 #include <Kokkos_Core.hpp>
 #include <gtest/gtest.h>

@@ -13,9 +13,9 @@
 #ifndef ELMXX_URBAN_VALIDATION_FIXTURE_H
 #define ELMXX_URBAN_VALIDATION_FIXTURE_H
 
-#include "DiagnosticReader.h"
+#include "utils/DiagnosticReader.h"
 #include "TestUtils.h"
-#include "Topology.h"
+#include "main/Topology.h"
 #include "ELMxx.h"
 #include <algorithm>
 #include <cmath>

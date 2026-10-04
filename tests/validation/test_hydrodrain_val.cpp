@@ -15,10 +15,10 @@
 ///   hydrodrain_in  — column + topounit + gridcell inputs, filter
 ///   hydrodrain_out — column outputs (1D + 2D h2osoi_vol)
 
-#include "DiagnosticReader.h"
-#include "private/Constants.h"
-#include "private/HydrologyDrainageData.h"
-#include "private/HydrologyDrainageImpl.h"
+#include "utils/DiagnosticReader.h"
+#include "main/Constants.h"
+#include "biogeophys/HydrologyDrainageData.h"
+#include "biogeophys/HydrologyDrainageImpl.h"
 
 #include <Kokkos_Core.hpp>
 #include <gtest/gtest.h>

@@ -9,10 +9,10 @@
 /// views and invokes the kernel via Kokkos::parallel_for, bypassing
 /// the ELMxx C API.
 
-#include "DiagnosticReader.h"
-#include "private/Constants.h"
-#include "private/LakeData.h"
-#include "private/LakeFluxesImpl.h"
+#include "utils/DiagnosticReader.h"
+#include "main/Constants.h"
+#include "biogeophys/LakeData.h"
+#include "biogeophys/LakeFluxesImpl.h"
 
 #include <Kokkos_Core.hpp>
 #include <gtest/gtest.h>

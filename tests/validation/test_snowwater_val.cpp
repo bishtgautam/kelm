@@ -1,11 +1,11 @@
 /// @file test_snowwater_val.cpp
 /// Replay SnowWater against the ELM diagnostic contract.
 
-#include "DiagnosticReader.h"
+#include "utils/DiagnosticReader.h"
 #include "ELMxx.h"
 #include "ValidationFixture.h"
 #include "VarSpec.h"
-#include "private/Constants.h"
+#include "main/Constants.h"
 
 #include <Kokkos_Core.hpp>
 #include <gtest/gtest.h>

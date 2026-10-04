@@ -15,10 +15,10 @@
 /// SoilTemperatureData struct uses 21-element arrays (NLEVSNO + 1(SSW) + NLEVGRND).
 /// Helper functions handle the 20 ↔ 21 mapping.
 
-#include "DiagnosticReader.h"
-#include "private/Constants.h"
-#include "private/SoilTemperatureData.h"
-#include "private/SoilTemperatureImpl.h"
+#include "utils/DiagnosticReader.h"
+#include "main/Constants.h"
+#include "biogeophys/SoilTemperatureData.h"
+#include "biogeophys/SoilTemperatureImpl.h"
 
 #include <Kokkos_Core.hpp>
 #include <gtest/gtest.h>

@@ -21,7 +21,7 @@
 #include <cmath>
 #include <gtest/gtest.h>
 
-// Constants matching include/private/Constants.h
+// Constants matching src/main/Constants.h
 static constexpr double SB     = 5.670374419e-8;  // Stefan–Boltzmann [W/(m²·K⁴)]
 static constexpr int    NUMRAD = 2;
 

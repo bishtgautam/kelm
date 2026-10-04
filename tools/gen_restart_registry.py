@@ -12,12 +12,12 @@ DECLARE_DEVICE_VIEW(type, name) lines become fields; a member whose type is
 another struct defined in the same header (UrbanData's `roof`, `viewFactors`,
 ...) is expanded recursively into dotted paths.
 
-Output, one line per view, consumed by src/Restart.cpp:
+Output, one line per view, consumed by src/main/Restart.cpp:
 
     ELMXX_RESTART_FIELD("natcol:t_grnd", naturalCol.t_grnd)
 
 Usage:
-    gen_restart_registry.py            # rewrite src/RestartRegistry.inc
+    gen_restart_registry.py            # rewrite src/main/RestartRegistry.inc
     gen_restart_registry.py --check    # exit 1 if it would change
 """
 import os
@@ -25,8 +25,8 @@ import re
 import sys
 
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
-INC = os.path.join(ROOT, 'include', 'private')
-OUT = os.path.join(ROOT, 'src', 'RestartRegistry.inc')
+INC = os.path.join(ROOT, 'src', 'data_types')
+OUT = os.path.join(ROOT, 'src', 'main', 'RestartRegistry.inc')
 
 # (header, top-level struct, member of _p_ELMxx, tag used in field names).
 # Persistent state only: per-call scratch (SnicarData, SnowAgeData, the

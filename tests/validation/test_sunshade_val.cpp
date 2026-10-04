@@ -12,7 +12,7 @@
 /// Layout note: DiagnosticReader stores 2D data row-major; Kokkos LayoutLeft
 /// views expect column-major. Convert via to_layout_left().
 
-#include "DiagnosticReader.h"
+#include "utils/DiagnosticReader.h"
 #include "ELMxx.h"
 #include "ValidationFixture.h"
 #include "VarSpec.h"

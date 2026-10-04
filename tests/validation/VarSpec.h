@@ -9,7 +9,7 @@
 #ifndef ELMXX_VARSPEC_H
 #define ELMXX_VARSPEC_H
 
-#include "DiagnosticReader.h"
+#include "utils/DiagnosticReader.h"
 #include "ELMxx.h"
 #include "TestUtils.h"
 #include <gtest/gtest.h>

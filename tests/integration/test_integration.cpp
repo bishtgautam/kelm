@@ -28,21 +28,21 @@
 ///
 /// Revision: End-to-end driver with inter-step state chaining.
 
-#include "DiagnosticReader.h"
+#include "utils/DiagnosticReader.h"
 #include "ELMxx.h"
 #include "ValidationFixture.h"
 
 // Steps 9-12: use Data structs directly (no C-API)
-#include "private/SoilTemperatureData.h"
-#include "private/SoilTemperatureImpl.h"
-#include "private/SoilFluxesData.h"
-#include "private/SoilFluxesImpl.h"
-#include "private/SurfRunInfilData.h"
-#include "private/SurfRunInfilImpl.h"
-#include "private/RootWaterUpdateData.h"
-#include "private/RootWaterUpdateImpl.h"
-#include "private/HydrologyDrainageData.h"
-#include "private/HydrologyDrainageImpl.h"
+#include "biogeophys/SoilTemperatureData.h"
+#include "biogeophys/SoilTemperatureImpl.h"
+#include "biogeophys/SoilFluxesData.h"
+#include "biogeophys/SoilFluxesImpl.h"
+#include "biogeophys/SurfRunInfilData.h"
+#include "biogeophys/SurfRunInfilImpl.h"
+#include "biogeophys/RootWaterUpdateData.h"
+#include "biogeophys/RootWaterUpdateImpl.h"
+#include "biogeophys/HydrologyDrainageData.h"
+#include "biogeophys/HydrologyDrainageImpl.h"
 
 #include <Kokkos_Core.hpp>
 #include <gtest/gtest.h>

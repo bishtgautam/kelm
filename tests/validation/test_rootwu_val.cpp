@@ -10,10 +10,10 @@
 ///                patch_column, patch_wtcol, patch_active, nlevbed, filter
 ///   rootwu_out — rootr_col(2D), qflx_rootsoi(2D)
 
-#include "DiagnosticReader.h"
-#include "private/Constants.h"
-#include "private/RootWaterUpdateData.h"
-#include "private/RootWaterUpdateImpl.h"
+#include "utils/DiagnosticReader.h"
+#include "main/Constants.h"
+#include "biogeophys/RootWaterUpdateData.h"
+#include "biogeophys/RootWaterUpdateImpl.h"
 
 #include <Kokkos_Core.hpp>
 #include <gtest/gtest.h>
