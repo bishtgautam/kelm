@@ -102,6 +102,11 @@ struct _p_ELMxx {
   SnicarData  snicarDir;
   SnicarData  snicarDif;
   SnowAgeData snowAge;
+  // The same scratch for the lake surface's columns (Stage 6.5, L3).
+  SnicarData  lakeSnicarDir;
+  SnicarData  lakeSnicarDif;
+  SnowAgeData lakeSnowAge;
+  bool lakeSnicarScratchAllocated = false;
 
   bool snicarReady() const { return snicarOpticsSet && snowAgeTablesSet; }
 

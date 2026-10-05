@@ -98,6 +98,7 @@ struct LakeTemperatureData {
   DECLARE_DEVICE_VIEW(2DReal, h2osoi_ice_out)   // (numCols, NLEVTOT)
   DECLARE_DEVICE_VIEW(2DReal, frac_iceold)      // (numCols, NLEVTOT)
   DECLARE_DEVICE_VIEW(2DI4,   imelt)            // ELM: col_ef%imelt (numCols, NLEVTOT); snow slots written
+  DECLARE_DEVICE_VIEW(2DReal, qflx_snofrz_lyr)  // ELM: col_wf%qflx_snofrz_lyr (numCols, NLEVSNO), ELM order
 
   // ── Patch-level outputs (1D) ──
   DECLARE_DEVICE_VIEW(1DReal, eflx_sh_tot_out)
@@ -179,6 +180,7 @@ struct LakeTemperatureData {
     ALLOCATE_DEVICE_VIEW(h2osoi_ice_out,  Array2DReal, nCols, NLEVTOT)
     ALLOCATE_DEVICE_VIEW(frac_iceold,     Array2DReal, nCols, NLEVTOT)
     ALLOCATE_DEVICE_VIEW_INT(imelt,       Array2DI4,   nCols, NLEVTOT)
+    ALLOCATE_DEVICE_VIEW(qflx_snofrz_lyr, Array2DReal, nCols, NLEVSNO)
 
     // Patch 1D outputs
     ALLOCATE_DEVICE_VIEW(eflx_sh_tot_out,    Array1DReal, nPatches)

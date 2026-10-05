@@ -73,6 +73,19 @@ struct LakeColumnData {
   DECLARE_DEVICE_VIEW(2DI4,   imelt)       // ELM: col_ef%imelt (C, NLEVTOT)
   DECLARE_DEVICE_VIEW(2DReal, snw_rds)     // ELM: col_ws%snw_rds (C, NLEVSNO) [um]
   DECLARE_DEVICE_VIEW(1DI4,   do_capsnow)  // ELM: col_ws%do_capsnow
+  // Aerosol in the lake snow, per species (C, NLEVSNO), ELM order.
+  DECLARE_DEVICE_VIEW(2DReal, mss_bcphi) // ELM: aerosol_vars%mss_bcphi_col [kg/m2]
+  DECLARE_DEVICE_VIEW(2DReal, mss_bcpho) // ELM: aerosol_vars%mss_bcpho_col [kg/m2]
+  DECLARE_DEVICE_VIEW(2DReal, mss_ocphi) // ELM: aerosol_vars%mss_ocphi_col [kg/m2]
+  DECLARE_DEVICE_VIEW(2DReal, mss_ocpho) // ELM: aerosol_vars%mss_ocpho_col [kg/m2]
+  DECLARE_DEVICE_VIEW(2DReal, mss_dst1) // ELM: aerosol_vars%mss_dst1_col [kg/m2]
+  DECLARE_DEVICE_VIEW(2DReal, mss_dst2) // ELM: aerosol_vars%mss_dst2_col [kg/m2]
+  DECLARE_DEVICE_VIEW(2DReal, mss_dst3) // ELM: aerosol_vars%mss_dst3_col [kg/m2]
+  DECLARE_DEVICE_VIEW(2DReal, mss_dst4) // ELM: aerosol_vars%mss_dst4_col [kg/m2]
+  DECLARE_DEVICE_VIEW(2DReal, forc_aer)    // ELM: atm2lnd_vars%forc_aer_grc (C, 14) [kg/m2/s], gathered
+  DECLARE_DEVICE_VIEW(1DReal, flx_bc_dep)  // ELM: aerosol_vars%flx_bc_dep_col [kg/m2/s]
+  DECLARE_DEVICE_VIEW(1DReal, flx_oc_dep)  // ELM: aerosol_vars%flx_oc_dep_col [kg/m2/s]
+  DECLARE_DEVICE_VIEW(1DReal, flx_dst_dep) // ELM: aerosol_vars%flx_dst_dep_col [kg/m2/s]
   DECLARE_DEVICE_VIEW(1DI4,   in_snow_filter) // ELMxx-only: LakeHydrology's snow-filter membership (scratch)
 
   // ── Inter-kernel flows (column) ──────────────────────────────────────
@@ -86,6 +99,7 @@ struct LakeColumnData {
   DECLARE_DEVICE_VIEW(1DReal, qflx_snow_melt) // ELM: col_wf%qflx_snow_melt [mm/s]
   DECLARE_DEVICE_VIEW(1DReal, eflx_snomelt)   // ELM: col_ef%eflx_snomelt [W/m2]
   DECLARE_DEVICE_VIEW(1DReal, qflx_snofrz)    // ELM: col_wf%qflx_snofrz [mm/s]
+  DECLARE_DEVICE_VIEW(2DReal, qflx_snofrz_lyr) // ELM: col_wf%qflx_snofrz_lyr (C, NLEVSNO) [kg/m2/s]
   DECLARE_DEVICE_VIEW(2DReal, zi_lt)          // ELMxx-only: zi shifted to LakeTemperature's convention (C, NLEVTOT)
 
   // ── Diagnostics (column) ─────────────────────────────────────────────
@@ -140,6 +154,15 @@ struct LakeColumnData {
   DECLARE_DEVICE_VIEW(2DReal, albgri) // ELM: surfalb_vars%albgri_col
   DECLARE_DEVICE_VIEW(2DReal, albsod) // ELM: surfalb_vars%albsod_col
   DECLARE_DEVICE_VIEW(2DReal, albsoi) // ELM: surfalb_vars%albsoi_col
+  DECLARE_DEVICE_VIEW(2DReal, albsnd) // ELM: surfalb_vars%albsnd_col (SNICAR, direct)
+  DECLARE_DEVICE_VIEW(2DReal, albsni) // ELM: surfalb_vars%albsni_col (SNICAR, diffuse)
+  // SNICAR's per-layer absorbed fraction, weighted for a lake column
+  // (ELM SurfaceAlbedo, "subgridflag == 0 .or. is_lake" branch, frac_sno = 0):
+  // (C, NLEVSNO+1), slot i <-> ELM layer i - NLEVSNO + 1, like sabg_lyr.
+  DECLARE_DEVICE_VIEW(2DReal, flx_absdv) // ELM: surfalb_vars%flx_absdv_col
+  DECLARE_DEVICE_VIEW(2DReal, flx_absdn) // ELM: surfalb_vars%flx_absdn_col
+  DECLARE_DEVICE_VIEW(2DReal, flx_absiv) // ELM: surfalb_vars%flx_absiv_col
+  DECLARE_DEVICE_VIEW(2DReal, flx_absin) // ELM: surfalb_vars%flx_absin_col
 
   LakeColumnData() = default;
 
@@ -181,6 +204,18 @@ struct LakeColumnData {
     ALLOCATE_DEVICE_VIEW_INT(imelt,   Array2DI4,   nc, NLEVTOT)
     ALLOCATE_DEVICE_VIEW(snw_rds,     Array2DReal, nc, NLEVSNO)
     ALLOCATE_DEVICE_VIEW_INT(do_capsnow, Array1DI4, nc)
+    ALLOCATE_DEVICE_VIEW(mss_bcphi, Array2DReal, nc, NLEVSNO)
+    ALLOCATE_DEVICE_VIEW(mss_bcpho, Array2DReal, nc, NLEVSNO)
+    ALLOCATE_DEVICE_VIEW(mss_ocphi, Array2DReal, nc, NLEVSNO)
+    ALLOCATE_DEVICE_VIEW(mss_ocpho, Array2DReal, nc, NLEVSNO)
+    ALLOCATE_DEVICE_VIEW(mss_dst1, Array2DReal, nc, NLEVSNO)
+    ALLOCATE_DEVICE_VIEW(mss_dst2, Array2DReal, nc, NLEVSNO)
+    ALLOCATE_DEVICE_VIEW(mss_dst3, Array2DReal, nc, NLEVSNO)
+    ALLOCATE_DEVICE_VIEW(mss_dst4, Array2DReal, nc, NLEVSNO)
+    ALLOCATE_DEVICE_VIEW(forc_aer, Array2DReal, nc, 14)
+    ALLOCATE_DEVICE_VIEW(flx_bc_dep, Array1DReal, nc)
+    ALLOCATE_DEVICE_VIEW(flx_oc_dep, Array1DReal, nc)
+    ALLOCATE_DEVICE_VIEW(flx_dst_dep, Array1DReal, nc)
     ALLOCATE_DEVICE_VIEW_INT(in_snow_filter, Array1DI4, nc)
 
     ALLOCATE_DEVICE_VIEW(ks,             Array1DReal, nc)
@@ -193,6 +228,7 @@ struct LakeColumnData {
     ALLOCATE_DEVICE_VIEW(qflx_snow_melt, Array1DReal, nc)
     ALLOCATE_DEVICE_VIEW(eflx_snomelt,   Array1DReal, nc)
     ALLOCATE_DEVICE_VIEW(qflx_snofrz,    Array1DReal, nc)
+    ALLOCATE_DEVICE_VIEW(qflx_snofrz_lyr, Array2DReal, nc, NLEVSNO)
     ALLOCATE_DEVICE_VIEW(zi_lt,          Array2DReal, nc, NLEVTOT)
 
     ALLOCATE_DEVICE_VIEW(lake_icethick, Array1DReal, nc)
@@ -243,6 +279,12 @@ struct LakeColumnData {
     ALLOCATE_DEVICE_VIEW(albgri, Array2DReal, nc, NUMRAD)
     ALLOCATE_DEVICE_VIEW(albsod, Array2DReal, nc, NUMRAD)
     ALLOCATE_DEVICE_VIEW(albsoi, Array2DReal, nc, NUMRAD)
+    ALLOCATE_DEVICE_VIEW(albsnd, Array2DReal, nc, NUMRAD)
+    ALLOCATE_DEVICE_VIEW(albsni, Array2DReal, nc, NUMRAD)
+    ALLOCATE_DEVICE_VIEW(flx_absdv, Array2DReal, nc, NLEVSNO + 1)
+    ALLOCATE_DEVICE_VIEW(flx_absdn, Array2DReal, nc, NLEVSNO + 1)
+    ALLOCATE_DEVICE_VIEW(flx_absiv, Array2DReal, nc, NLEVSNO + 1)
+    ALLOCATE_DEVICE_VIEW(flx_absin, Array2DReal, nc, NLEVSNO + 1)
   }
 };
 

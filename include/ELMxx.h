@@ -2662,10 +2662,14 @@ ELMXX_EXTERN void ELMxxAllocateLakeSurface(ELMxxType elm, int numCols,
 /// driver pushes lakepatch:forc_hgt, forc_solad and forc_solai itself.
 /// ELMXX_ERR_INVALID_ARGUMENT if the shared precipitation is not allocated.
 ELMXX_EXTERN void ELMxxLakeGatherForcing(ELMxxType elm, ELMxxErrorCode *status);
-/// Lake ground and patch albedo (snow-free; SNICAR is not run on lake).
+/// Lake ground and patch albedo, and SNICAR's per-layer absorption factors
+/// for lake snow (frac_sno = 0 over lake, as ELM's).
 ELMXX_EXTERN void ELMxxComputeSurfaceAlbedoLake(ELMxxType elm, ELMxxErrorCode *status);
 /// Absorbed and reflected shortwave on lake patches.
 ELMXX_EXTERN void ELMxxComputeSurfaceRadiationLake(ELMxxType elm, ELMxxErrorCode *status);
+/// Snow grain aging on lake snow (ELM SnowAge_grain on the lake filters);
+/// a no-op without the SNICAR aging tables.
+ELMXX_EXTERN void ELMxxSnowAgeGrainLake(ELMxxType elm, ELMxxErrorCode *status);
 ELMXX_EXTERN void ELMxxComputeLakeFluxesLake(ELMxxType elm, ELMxxErrorCode *status);
 ELMXX_EXTERN void ELMxxComputeLakeTemperatureLake(ELMxxType elm, double dtime,
                                                   ELMxxErrorCode *status);

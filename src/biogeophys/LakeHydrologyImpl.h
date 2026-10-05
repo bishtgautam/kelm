@@ -59,6 +59,27 @@ void combo(double dz1, double wliq1, double wice1, double t1,
 }
 
 
+
+// ELMxx-only: aerosol species q (bcphi, bcpho, ocphi, ocpho, dst1-4 -- the
+// shared species order) of snow slot j. Lake snow carries them only on the
+// coupled path; laer(d) says whether this data does.
+KOKKOS_INLINE_FUNCTION bool laer(const LakeHydrologyData &d) {
+  return d.mss_bcphi.size() > 0;
+}
+KOKKOS_INLINE_FUNCTION double &lmss(const LakeHydrologyData &d, int q, int c, int j) {
+  switch (q) {
+    case 0: return d.mss_bcphi(c, j);
+    case 1: return d.mss_bcpho(c, j);
+    case 2: return d.mss_ocphi(c, j);
+    case 3: return d.mss_ocpho(c, j);
+    case 4: return d.mss_dst1(c, j);
+    case 5: return d.mss_dst2(c, j);
+    case 6: return d.mss_dst3(c, j);
+    default: return d.mss_dst4(c, j);
+  }
+}
+constexpr int LAKE_NAER = 8;
+
 // ═══════════════════════════════════════════════════════════════════════
 // snowwater_column — Liquid percolation through snow layers
 // ═══════════════════════════════════════════════════════════════════════
@@ -136,10 +157,17 @@ void snowwater_column(int c, const LakeHydrologyData &d) {
   // ── Liquid flow through snow layers ──
   double qin = 0.0;
   double qout = 0.0;
+  // ELM SnowWater: aerosol scavenged by the meltwater, species by species, in
+  // the same top-down cascade; what leaves a layer arrives in the next.
+  const bool aer = laer(d);
+  constexpr double scvng[LAKE_NAER] = {0.20, 0.03, 0.20, 0.03,
+                                       0.02, 0.02, 0.01, 0.01};
+  double qin_aer[LAKE_NAER] = {};
 
   for (int j = jtop; j < NLEVSNO; ++j) {
     // Add incoming water
     d.h2osoi_liq(c, j) += qin;
+    if (aer) for (int q = 0; q < LAKE_NAER; ++q) lmss(d, q, c, j) += qin_aer[q];
 
     // vol_liq[j] is deliberately NOT recomputed after adding qin: ELM's
     // SnowWater (which lake hydrology calls, LakeHydrologyMod.F90:487) takes
@@ -164,6 +192,18 @@ void snowwater_column(int c, const LakeHydrologyData &d) {
     }
     d.h2osoi_liq(c, j) -= qout;
     qin = qout;
+    if (aer) {
+      // ELM's guard: a defined snow layer can hold no mass at all.
+      const double mss_liqice =
+          Kokkos::fmax(d.h2osoi_liq(c, j) + d.h2osoi_ice(c, j), 1.0e-30);
+      for (int q = 0; q < LAKE_NAER; ++q) {
+        double &m = lmss(d, q, c, j);
+        double out = qout * scvng[q] * (m / mss_liqice);
+        if (out > m) out = m;
+        m -= out;
+        qin_aer[q] = out;
+      }
+    }
   }
 
   // ── Adjust layer thickness for expanded water ──
@@ -176,6 +216,20 @@ void snowwater_column(int c, const LakeHydrologyData &d) {
   d.qflx_snow_melt(c) += qout / dt;
   d.qflx_top_soil(c) = qout / dt
                         + (1.0 - d.frac_sno_eff(c)) * qrain;
+
+  // ELM AerosolMod :: AerosolFluxes, called at the end of SnowWater: the
+  // deposition goes into the TOP snow layer after the meltwater cascade
+  // (bulk mapping; MODAL_AER is not compiled in the twins).
+  if (aer) {
+    const double bc_phi = d.forc_aer(c, 0) + d.forc_aer(c, 2);
+    const double bc_pho = d.forc_aer(c, 1);
+    const double oc_phi = d.forc_aer(c, 3) + d.forc_aer(c, 5);
+    const double oc_pho = d.forc_aer(c, 4);
+    const double dep[LAKE_NAER] = {bc_phi, bc_pho, oc_phi, oc_pho,
+        d.forc_aer(c, 6) + d.forc_aer(c, 7), d.forc_aer(c, 8) + d.forc_aer(c, 9),
+        d.forc_aer(c, 10) + d.forc_aer(c, 11), d.forc_aer(c, 12) + d.forc_aer(c, 13)};
+    for (int q = 0; q < LAKE_NAER; ++q) lmss(d, q, c, jtop) += dep[q] * dt;
+  }
 }
 
 
@@ -258,6 +312,8 @@ void combinesnowlayers_column(int c, const LakeHydrologyData &d) {
         d.h2osoi_liq(c, jn) += d.h2osoi_liq(c, j);
         d.h2osoi_ice(c, jn) += d.h2osoi_ice(c, j);
         d.dz(c, jn) += d.dz(c, j);
+        // The aerosol goes down with the water -- only into snow, as ELM's.
+        if (laer(d)) for (int q = 0; q < LAKE_NAER; ++q) lmss(d, q, c, jn) += lmss(d, q, c, j);
       } else {
         // Bottom layer: transfer to soil
         d.qflx_sl_top_soil(c) =
@@ -272,6 +328,7 @@ void combinesnowlayers_column(int c, const LakeHydrologyData &d) {
           d.h2osoi_ice(c, ii)  = d.h2osoi_ice(c, ii - 1);
           d.snw_rds(c, ii)     = d.snw_rds(c, ii - 1);
           d.dz(c, ii)          = d.dz(c, ii - 1);
+          if (laer(d)) for (int q = 0; q < LAKE_NAER; ++q) lmss(d, q, c, ii) = lmss(d, q, c, ii - 1);
         }
       }
       snl_c += 1;
@@ -306,6 +363,9 @@ void combinesnowlayers_column(int c, const LakeHydrologyData &d) {
     d.snl(c) = 0;
     d.h2osno(c) = zwice;
     snl_c = 0;
+    if (laer(d))
+      for (int q = 0; q < LAKE_NAER; ++q)
+        for (int k = 0; k < NLEVSNO; ++k) lmss(d, q, c, k) = 0.0;
   }
   if (d.h2osno(c) <= 0.0) {
     d.snow_depth(c) = 0.0;
@@ -368,6 +428,8 @@ void combinesnowlayers_column(int c, const LakeHydrologyData &d) {
                              / total_mass;
         }
 
+        if (laer(d)) for (int q = 0; q < LAKE_NAER; ++q) lmss(d, q, c, jj) += lmss(d, q, c, ll);
+
         // Enthalpy-conserving combination
         double dzc, wliqc, wicec, tc;
         combo(d.dz(c, jj), d.h2osoi_liq(c, jj), d.h2osoi_ice(c, jj), d.t_soisno(c, jj),
@@ -387,6 +449,7 @@ void combinesnowlayers_column(int c, const LakeHydrologyData &d) {
             d.h2osoi_liq(c, k)  = d.h2osoi_liq(c, k - 1);
             d.snw_rds(c, k)     = d.snw_rds(c, k - 1);
             d.dz(c, k)          = d.dz(c, k - 1);
+            if (laer(d)) for (int q = 0; q < LAKE_NAER; ++q) lmss(d, q, c, k) = lmss(d, q, c, k - 1);
           }
         }
         snl_c += 1;
@@ -427,6 +490,9 @@ void dividesnowlayers_column(int c, const LakeHydrologyData &d) {
 
   // ── Copy to 1-based working arrays ──
   double dzsno[NLEVSNO], swice[NLEVSNO], swliq[NLEVSNO], tsno[NLEVSNO], rds[NLEVSNO];
+  // Aerosol travels with the ice and liquid through every split and cascade.
+  const bool aer = laer(d);
+  double maer[LAKE_NAER][NLEVSNO] = {};
   for (int k = 0; k < NLEVSNO; ++k) {
     dzsno[k] = 0.0; swice[k] = 0.0; swliq[k] = 0.0; tsno[k] = 0.0; rds[k] = 0.0;
   }
@@ -438,6 +504,7 @@ void dividesnowlayers_column(int c, const LakeHydrologyData &d) {
     swliq[k] = d.h2osoi_liq(c, j);
     tsno[k]  = d.t_soisno(c, j);
     rds[k]   = d.snw_rds(c, j);
+    if (aer) for (int q = 0; q < LAKE_NAER; ++q) maer[q][k] = lmss(d, q, c, j);
   }
 
   // ── 1 layer: possibly split into 2 ──
@@ -452,6 +519,7 @@ void dividesnowlayers_column(int c, const LakeHydrologyData &d) {
       dzsno[0] = dzsno[1];
       swice[0] = swice[1];
       swliq[0] = swliq[1];
+      for (int q = 0; q < LAKE_NAER; ++q) { maer[q][1] = maer[q][0] / 2.0; maer[q][0] = maer[q][1]; }
     }
   }
 
@@ -465,6 +533,11 @@ void dividesnowlayers_column(int c, const LakeHydrologyData &d) {
       double propor_keep = (0.02 + lsadz) / dzsno[0];
       swice[0] *= propor_keep;
       swliq[0] *= propor_keep;
+      for (int q = 0; q < LAKE_NAER; ++q) {
+        const double zaer = propor * maer[q][0];
+        maer[q][0] *= propor_keep;
+        maer[q][1] += zaer;
+      }
       dzsno[0] = 0.02 + lsadz;
       rds[1] = rds[0];
 
@@ -484,6 +557,7 @@ void dividesnowlayers_column(int c, const LakeHydrologyData &d) {
         dzsno[1] = dzsno[2];
         swice[1] = swice[2];
         swliq[1] = swliq[2];
+        for (int q = 0; q < LAKE_NAER; ++q) { maer[q][2] = maer[q][1] / 2.0; maer[q][1] = maer[q][2]; }
         tsno[2] = tsno[1] - dtdz * dzsno[1] / 2.0;
         if (tsno[2] >= TFRZ) {
           tsno[2] = tsno[1];
@@ -505,6 +579,11 @@ void dividesnowlayers_column(int c, const LakeHydrologyData &d) {
       double propor_keep = (0.05 + lsadz) / dzsno[1];
       swice[1] *= propor_keep;
       swliq[1] *= propor_keep;
+      for (int q = 0; q < LAKE_NAER; ++q) {
+        const double zaer = propor * maer[q][1];
+        maer[q][1] *= propor_keep;
+        maer[q][2] += zaer;
+      }
       dzsno[1] = 0.05 + lsadz;
       rds[2] = rds[1];
 
@@ -523,6 +602,7 @@ void dividesnowlayers_column(int c, const LakeHydrologyData &d) {
         dzsno[2] = dzsno[3];
         swice[2] = swice[3];
         swliq[2] = swliq[3];
+        for (int q = 0; q < LAKE_NAER; ++q) { maer[q][3] = maer[q][2] / 2.0; maer[q][2] = maer[q][3]; }
         tsno[3] = tsno[2] - dtdz * dzsno[2] / 2.0;
         if (tsno[3] >= TFRZ) {
           tsno[3] = tsno[2];
@@ -544,6 +624,11 @@ void dividesnowlayers_column(int c, const LakeHydrologyData &d) {
       double propor_keep = (0.11 + lsadz) / dzsno[2];
       swice[2] *= propor_keep;
       swliq[2] *= propor_keep;
+      for (int q = 0; q < LAKE_NAER; ++q) {
+        const double zaer = propor * maer[q][2];
+        maer[q][2] *= propor_keep;
+        maer[q][3] += zaer;
+      }
       dzsno[2] = 0.11 + lsadz;
       rds[3] = rds[2];
 
@@ -562,6 +647,7 @@ void dividesnowlayers_column(int c, const LakeHydrologyData &d) {
         dzsno[3] = dzsno[4];
         swice[3] = swice[4];
         swliq[3] = swliq[4];
+        for (int q = 0; q < LAKE_NAER; ++q) { maer[q][4] = maer[q][3] / 2.0; maer[q][3] = maer[q][4]; }
         tsno[4] = tsno[3] - dtdz * dzsno[3] / 2.0;
         if (tsno[4] >= TFRZ) {
           tsno[4] = tsno[3];
@@ -583,6 +669,11 @@ void dividesnowlayers_column(int c, const LakeHydrologyData &d) {
       double propor_keep = (0.23 + lsadz) / dzsno[3];
       swice[3] *= propor_keep;
       swliq[3] *= propor_keep;
+      for (int q = 0; q < LAKE_NAER; ++q) {
+        const double zaer = propor * maer[q][3];
+        maer[q][3] *= propor_keep;
+        maer[q][4] += zaer;
+      }
       dzsno[3] = 0.23 + lsadz;
       rds[4] = rds[3];
 
@@ -605,6 +696,7 @@ void dividesnowlayers_column(int c, const LakeHydrologyData &d) {
     d.h2osoi_liq(c, j)  = swliq[k];
     d.t_soisno(c, j)    = tsno[k];
     d.snw_rds(c, j)     = rds[k];
+    if (aer) for (int q = 0; q < LAKE_NAER; ++q) lmss(d, q, c, j) = maer[q][k];
   }
 
   // ── Reset z and zi ──
@@ -923,6 +1015,21 @@ static void LakeHydrology(LakeHydrologyData &d) {
           if (j_zi >= 0) d.zi(c, j_zi) = 0.0;
         }
       }
+    }
+
+    // ── ELM AerosolMod :: AerosolMasses (lakesnowc/lakenosnowc, after
+    // LakeHydrology): every snow slot above the pack holds no aerosol, so a
+    // slot that later goes live starts clean. Plus the deposition
+    // diagnostics, which ELM sets on every column, snow or not. ──
+    if (laer(d)) {
+      for (int k = 0; k < NLEVSNO; ++k)
+        if (k < d.snl(c) + NLEVSNO)
+          for (int q = 0; q < LAKE_NAER; ++q) lmss(d, q, c, k) = 0.0;
+      d.flx_bc_dep(c) = d.forc_aer(c, 0) + d.forc_aer(c, 1) + d.forc_aer(c, 2);
+      d.flx_oc_dep(c) = d.forc_aer(c, 3) + d.forc_aer(c, 4) + d.forc_aer(c, 5);
+      double dst = 0.0;
+      for (int k = 6; k < 14; ++k) dst += d.forc_aer(c, k);
+      d.flx_dst_dep(c) = dst;
     }
 
     // ── Step 16: Snow diagnostic sums ──

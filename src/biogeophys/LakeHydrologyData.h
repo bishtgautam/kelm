@@ -76,6 +76,21 @@ struct LakeHydrologyData {
   DECLARE_DEVICE_VIEW(2DI4,   imelt)         // (numCols, NLEVTOT)
   DECLARE_DEVICE_VIEW(1DI4,   in_snow_filter) // ELMxx-only: ELM filter_shlakesnowc membership, as built before SnowWater
 
+  // Aerosol in the lake snow (Stage 6.5 L3). Optional: left unallocated by
+  // the standalone constructor, and every aerosol step is skipped then.
+  DECLARE_DEVICE_VIEW(2DReal, mss_bcphi) // ELM: aerosol_vars%mss_bcphi_col (numCols, NLEVSNO), ELM order
+  DECLARE_DEVICE_VIEW(2DReal, mss_bcpho) // ELM: aerosol_vars%mss_bcpho_col (numCols, NLEVSNO), ELM order
+  DECLARE_DEVICE_VIEW(2DReal, mss_ocphi) // ELM: aerosol_vars%mss_ocphi_col (numCols, NLEVSNO), ELM order
+  DECLARE_DEVICE_VIEW(2DReal, mss_ocpho) // ELM: aerosol_vars%mss_ocpho_col (numCols, NLEVSNO), ELM order
+  DECLARE_DEVICE_VIEW(2DReal, mss_dst1) // ELM: aerosol_vars%mss_dst1_col (numCols, NLEVSNO), ELM order
+  DECLARE_DEVICE_VIEW(2DReal, mss_dst2) // ELM: aerosol_vars%mss_dst2_col (numCols, NLEVSNO), ELM order
+  DECLARE_DEVICE_VIEW(2DReal, mss_dst3) // ELM: aerosol_vars%mss_dst3_col (numCols, NLEVSNO), ELM order
+  DECLARE_DEVICE_VIEW(2DReal, mss_dst4) // ELM: aerosol_vars%mss_dst4_col (numCols, NLEVSNO), ELM order
+  DECLARE_DEVICE_VIEW(2DReal, forc_aer)    // ELM: atm2lnd_vars%forc_aer_grc (numCols, 14) [kg/m2/s]
+  DECLARE_DEVICE_VIEW(1DReal, flx_bc_dep)  // ELM: aerosol_vars%flx_bc_dep_col [kg/m2/s]
+  DECLARE_DEVICE_VIEW(1DReal, flx_oc_dep)  // ELM: aerosol_vars%flx_oc_dep_col [kg/m2/s]
+  DECLARE_DEVICE_VIEW(1DReal, flx_dst_dep) // ELM: aerosol_vars%flx_dst_dep_col [kg/m2/s]
+
   // ── Patch-level inputs (1D) ──
   DECLARE_DEVICE_VIEW(1DReal, qflx_evap_soi) // [mm/s]
   DECLARE_DEVICE_VIEW(1DReal, qflx_evap_tot) // [mm/s]

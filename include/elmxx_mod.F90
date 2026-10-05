@@ -8714,6 +8714,13 @@ module elmxx_mod
       integer(c_int)        :: status
     end subroutine ELMxxComputeSurfaceAlbedoLake_C
 
+    subroutine ELMxxSnowAgeGrainLake_C(elm, status) &
+        bind(C, name="ELMxxSnowAgeGrainLake")
+      import :: c_ptr, c_int
+      type(c_ptr), value    :: elm
+      integer(c_int)        :: status
+    end subroutine ELMxxSnowAgeGrainLake_C
+
     subroutine ELMxxComputeSurfaceRadiationLake_C(elm, status) &
         bind(C, name="ELMxxComputeSurfaceRadiationLake")
       import :: c_ptr, c_int
@@ -16578,6 +16585,12 @@ contains
     integer(c_int), intent(out) :: status
     call ELMxxComputeSurfaceAlbedoLake_C(elm%ptr, status)
   end subroutine ELMxxComputeSurfaceAlbedoLake
+
+  subroutine ELMxxSnowAgeGrainLake(elm, status)
+    type(ELMxxType), intent(in) :: elm
+    integer(c_int), intent(out) :: status
+    call ELMxxSnowAgeGrainLake_C(elm%ptr, status)
+  end subroutine ELMxxSnowAgeGrainLake
 
   subroutine ELMxxComputeSurfaceRadiationLake(elm, status)
     type(ELMxxType), intent(in) :: elm

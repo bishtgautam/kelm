@@ -216,7 +216,8 @@ void PhaseChangeLake(
     double &qflx_snow_melt,
     double &eflx_snomelt_out,
     double &qflx_snofrz_col,
-    int *imelt)             // NLEVSNO (out): 1 melting, 2 freezing, 0 neither
+    int *imelt,             // NLEVSNO (out): 1 melting, 2 freezing, 0 neither
+    double *qflx_snofrz_lyr) // NLEVSNO (out): per-layer refreeze [kg/m2/s]
 {
   constexpr double SMALLNUMBER = 1.0e-12;
 
@@ -226,7 +227,7 @@ void PhaseChangeLake(
   qflx_snofrz_col = 0.0;
   double lhabs = 0.0;
   // ELM resets every possible snow slot, in case snl changes over the step.
-  for (int j = 0; j < NLEVSNO; ++j) imelt[j] = 0;
+  for (int j = 0; j < NLEVSNO; ++j) { imelt[j] = 0; qflx_snofrz_lyr[j] = 0.0; }
 
   // ── Thin snow (no layers) + warm top lake layer ──
   if (snl_val == 0 && h2osno > 0.0 && t_lake[0] > TFRZ) {
@@ -303,7 +304,11 @@ void PhaseChangeLake(
     // Snow layer tracking
     if (j_f <= 0) {
       if (do_melt) { qflx_snomelt += melt_j / dtime; imelt[j] = 1; }
-      if (do_frz)  { qflx_snofrz_col += (-melt_j) / dtime; imelt[j] = 2; }
+      if (do_frz)  {
+        qflx_snofrz_col += (-melt_j) / dtime;
+        qflx_snofrz_lyr[j] = -melt_j / dtime;  // ELM: qflx_snofrz_lyr, SnowAge_grain reads it
+        imelt[j] = 2;
+      }
     }
 
     h2osoi_ice[j] -= melt_j;
@@ -895,13 +900,15 @@ void LakeTemperatureColumn(int c, int p, const LakeTemperatureData &d) {
 
   double qflx_snomelt_val, qflx_snow_melt_val, eflx_snomelt_val, qflx_snofrz_val;
   int imelt_l[NLEVSNO];
+  double snofrz_lyr_l[NLEVSNO];
   PhaseChangeLake(snl_val, dtime, dz_l, dz_lake_l,
                   t_lake, t_soisno, lake_icefrac,
                   h2osoi_liq, h2osoi_ice,
                   h2osno_val, snow_depth_val,
                   cv_ss, cv_lake,
                   qflx_snomelt_val, qflx_snow_melt_val,
-                  eflx_snomelt_val, qflx_snofrz_val, imelt_l);
+                  eflx_snomelt_val, qflx_snofrz_val, imelt_l,
+                  snofrz_lyr_l);
 
   // =====================================================================
   // 10) Convective mixing
@@ -1010,6 +1017,8 @@ void LakeTemperatureColumn(int c, int p, const LakeTemperatureData &d) {
   }
   // Snow slots only: LakeHydrology's melt compaction reads them.
   for (int j = 0; j < NLEVSNO; ++j) d.imelt(c, j) = imelt_l[j];
+  if (d.qflx_snofrz_lyr.size() > 0)
+    for (int j = 0; j < NLEVSNO; ++j) d.qflx_snofrz_lyr(c, j) = snofrz_lyr_l[j];
 
   // Patch 1D
   d.eflx_sh_tot_out(p)    = eflx_sh_tot;

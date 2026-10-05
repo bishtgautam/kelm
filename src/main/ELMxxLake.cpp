@@ -29,6 +29,8 @@
 #include "biogeophys/LakeFluxesImpl.h"
 #include "biogeophys/LakeTemperatureImpl.h"
 #include "biogeophys/LakeHydrologyImpl.h"
+#include "biogeophys/SnowSnicarRTImpl.h"
+#include "biogeophys/SnowSnicarAgeImpl.h"
 
 #include <Kokkos_Core.hpp>
 
@@ -206,6 +208,7 @@ LakeTemperatureData BuildLakeTemperatureLakeView(::_p_ELMxx *e, double dtime) {
   d.h2osoi_ice_out = c.h2osoi_ice;
   d.frac_iceold = c.frac_iceold;
   d.imelt = c.imelt;
+  d.qflx_snofrz_lyr = c.qflx_snofrz_lyr;
   d.eflx_sh_tot_out = p.eflx_sh_tot;
   d.eflx_sh_grnd_out = p.eflx_sh_grnd;
   d.eflx_soil_grnd_out = p.eflx_soil_grnd;
@@ -255,6 +258,18 @@ LakeHydrologyData BuildLakeHydrologyLakeView(::_p_ELMxx *e, double dtime) {
   d.lake_icefrac = c.lake_icefrac;
   d.imelt = c.imelt;
   d.in_snow_filter = c.in_snow_filter;
+  d.mss_bcphi = c.mss_bcphi;
+  d.mss_bcpho = c.mss_bcpho;
+  d.mss_ocphi = c.mss_ocphi;
+  d.mss_ocpho = c.mss_ocpho;
+  d.mss_dst1 = c.mss_dst1;
+  d.mss_dst2 = c.mss_dst2;
+  d.mss_dst3 = c.mss_dst3;
+  d.mss_dst4 = c.mss_dst4;
+  d.forc_aer = c.forc_aer;
+  d.flx_bc_dep = c.flx_bc_dep;
+  d.flx_oc_dep = c.flx_oc_dep;
+  d.flx_dst_dep = c.flx_dst_dep;
   d.qflx_evap_soi = p.qflx_evap_soi;
   d.qflx_evap_tot = p.qflx_evap_tot;
   d.eflx_sh_tot = p.eflx_sh_tot;
@@ -347,6 +362,7 @@ void ELMxxLakeGatherForcing(ELMxxType elm, ELMxxErrorCode *status) {
           lc.lat(c)        = nc.lat_rad(k);
           lc.coszen(c)     = nc.coszen(k);
           const int g = lc.col_gridcell(c);
+          for (int a = 0; a < 14; ++a) lc.forc_aer(c, a) = nc.forc_aer(k, a);
           lc.forc_rain(c) = have_precip ? rain(g) : 0.0;
           lc.forc_snow(c) = have_precip ? snow(g) : 0.0;
           lc.qflx_floodg(c) = 0.0;
@@ -362,11 +378,59 @@ void ELMxxLakeGatherForcing(ELMxxType elm, ELMxxErrorCode *status) {
   } catch (...) { *status = ELMXX_ERR_INTERNAL; }
 }
 
-// ELM: SurfaceAlbedoMod :: SoilAlbedo (lake branch) and SurfaceAlbedo's
-// non-vegetated patch path, for lake columns. Snow on the lake is NOT
-// ported: SNICAR does not run on lake columns yet, so frac_sno is taken as
-// zero and the ground albedo is the ice/water albedo. Exact on a snow-free
-// lake; see the plan, Stage 6.5 L3.
+// ELMxx-only: SNICAR/SnowAge scratch for the lake columns, allocated once.
+static void EnsureLakeSnicarScratch(::_p_ELMxx *elm) {
+  if (elm->lakeSnicarScratchAllocated) return;
+  const int nc = elm->numLakeColumns;
+  elm->lakeSnicarDir = ELMXX::SnicarData(nc, ELMXX::FLG_SLR_DIRECT,
+                                         ELMXX::SNOW_SHAPE_HEXAGONAL_PLATE);
+  elm->lakeSnicarDif = ELMXX::SnicarData(nc, ELMXX::FLG_SLR_DIFFUSE,
+                                         ELMXX::SNOW_SHAPE_HEXAGONAL_PLATE);
+  elm->lakeSnowAge   = ELMXX::SnowAgeData(nc, elm->dtime);
+  elm->lakeSnicarScratchAllocated = true;
+}
+
+// ELMxx-only: seed one SNICAR pass from the lake surface. Lake snow slots are
+// already ELM-ordered, so nothing is reflected (unlike the natural seeding).
+// albsfc is albsoi, as ELM passes for both flavours. The aerosol masses go in
+// as the pack holds them, in the shared species order; SnicarAdRt drops OC
+// from the radiation per DO_SNO_OC, as ELM does.
+static void SeedLakeSnicar(::_p_ELMxx *elm, ELMXX::SnicarData &sd) {
+  auto lc = elm->lakeCol;
+  auto nc = elm->naturalCol;
+  Kokkos::parallel_for("SeedLakeSnicar", elm->numLakeColumns,
+      KOKKOS_LAMBDA(const int c) {
+        sd.snl(c)    = lc.snl(c);
+        sd.coszen(c) = nc.coszen(lc.col_natcol(c));
+        sd.h2osno(c) = lc.h2osno(c);
+        for (int e = 0; e < NLEVSNO; ++e) {
+          sd.h2osno_liq(c, e) = lc.h2osoi_liq(c, e);
+          sd.h2osno_ice(c, e) = lc.h2osoi_ice(c, e);
+          sd.snw_rds(c, e)    = lc.snw_rds(c, e);
+          sd.mss_aer(c, e, 0) = lc.mss_bcphi(c, e);
+          sd.mss_aer(c, e, 1) = lc.mss_bcpho(c, e);
+          sd.mss_aer(c, e, 2) = lc.mss_ocphi(c, e);
+          sd.mss_aer(c, e, 3) = lc.mss_ocpho(c, e);
+          sd.mss_aer(c, e, 4) = lc.mss_dst1(c, e);
+          sd.mss_aer(c, e, 5) = lc.mss_dst2(c, e);
+          sd.mss_aer(c, e, 6) = lc.mss_dst3(c, e);
+          sd.mss_aer(c, e, 7) = lc.mss_dst4(c, e);
+        }
+        for (int ib = 0; ib < NUMRAD; ++ib) sd.albsfc(c, ib) = lc.albsoi(c, ib);
+      });
+  Kokkos::fence();
+}
+
+// ELM: SurfaceAlbedoMod :: SoilAlbedo (lake branch), the SNICAR call, and
+// SurfaceAlbedo's non-vegetated patch path, for lake columns.
+//
+// ELM's lake column keeps frac_sno = 0 under snow (no lake routine sets it;
+// verified on the glc_lake20 twin's restart), so the lake GROUND albedo is the
+// ice/water one even under snow, and SNICAR enters only through the per-layer
+// absorption factors -- by ELM's "subgridflag == 0 .or. is_lake" branch, which
+// with frac_sno = 0 is (1 - albsod) * flx_abs_snw / (1 - albsnd): the snow's
+// profile, rescaled to what the ground albedo lets in. Not the natural path's
+// (1 - albsnd) weighting.
 void ELMxxComputeSurfaceAlbedoLake(ELMxxType elm, ELMxxErrorCode *status) {
   if (!Ready(elm, status)) return;
   try {
@@ -385,11 +449,19 @@ void ELMxxComputeSurfaceAlbedoLake(ELMxxType elm, ELMxxErrorCode *status) {
             lc.albsoi(c, ib) = 0.0;
             lc.albgrd(c, ib) = 0.0;
             lc.albgri(c, ib) = 0.0;
+            lc.albsnd(c, ib) = 0.0;
+            lc.albsni(c, ib) = 0.0;
             lp.albd(p, ib) = 1.0;
             lp.albi(p, ib) = 1.0;
             lp.ftdd(p, ib) = 0.0;
             lp.ftid(p, ib) = 0.0;
             lp.ftii(p, ib) = 0.0;
+          }
+          for (int i = 0; i <= NLEVSNO; ++i) {
+            lc.flx_absdv(c, i) = 0.0;
+            lc.flx_absdn(c, i) = 0.0;
+            lc.flx_absiv(c, i) = 0.0;
+            lc.flx_absin(c, i) = 0.0;
           }
           if (cz <= 0.0) return;
           const double tg = lc.t_grnd(c);
@@ -413,7 +485,7 @@ void ELMxxComputeSurfaceAlbedoLake(ELMxxType elm, ELMxxErrorCode *status) {
             }
             lc.albsod(c, ib) = sod;
             lc.albsoi(c, ib) = soi;
-            lc.albgrd(c, ib) = sod; // frac_sno = 0: see the header comment
+            lc.albgrd(c, ib) = sod; // frac_sno = 0 over lake, as ELM's
             lc.albgri(c, ib) = soi;
             lp.albd(p, ib) = lc.albgrd(c, ib); // non-vegetated: ftdd 1, ftid 0, ftii 1
             lp.albi(p, ib) = lc.albgri(c, ib);
@@ -423,6 +495,34 @@ void ELMxxComputeSurfaceAlbedoLake(ELMxxType elm, ELMxxErrorCode *status) {
           }
         });
     Kokkos::fence();
+
+    // SNICAR over the lake columns, after SoilAlbedo (it needs albsoi as the
+    // surface under the snow). Without the optics tables, no factors: the
+    // radiation pass then takes ELM's redistribution fallback.
+    if (elm->snicarReady()) {
+      EnsureLakeSnicarScratch(elm);
+      SeedLakeSnicar(elm, elm->lakeSnicarDir);
+      SeedLakeSnicar(elm, elm->lakeSnicarDif);
+      ELMXX::SnicarAdRt(elm->lakeSnicarDir, elm->snicarOptics);
+      ELMXX::SnicarAdRt(elm->lakeSnicarDif, elm->snicarOptics);
+      auto dir = elm->lakeSnicarDir;
+      auto dif = elm->lakeSnicarDif;
+      Kokkos::parallel_for("HarvestLakeSnicar", elm->numLakeColumns,
+          KOKKOS_LAMBDA(const int c) {
+            if (!(nc.coszen(lc.col_natcol(c)) > 0.0)) return;
+            for (int ib = 0; ib < NUMRAD; ++ib) {
+              lc.albsnd(c, ib) = dir.albout(c, ib);
+              lc.albsni(c, ib) = dif.albout(c, ib);
+            }
+            for (int i = 0; i <= NLEVSNO; ++i) {
+              lc.flx_absdv(c, i) = (1.0 - lc.albsod(c, 0)) * dir.flx_abs(c, i, 0) / (1.0 - dir.albout(c, 0));
+              lc.flx_absdn(c, i) = (1.0 - lc.albsod(c, 1)) * dir.flx_abs(c, i, 1) / (1.0 - dir.albout(c, 1));
+              lc.flx_absiv(c, i) = (1.0 - lc.albsoi(c, 0)) * dif.flx_abs(c, i, 0) / (1.0 - dif.albout(c, 0));
+              lc.flx_absin(c, i) = (1.0 - lc.albsoi(c, 1)) * dif.flx_abs(c, i, 1) / (1.0 - dif.albout(c, 1));
+            }
+          });
+      Kokkos::fence();
+    }
     *status = ELMXX_SUCCESS;
   } catch (...) { *status = ELMXX_ERR_INTERNAL; }
 }
@@ -433,10 +533,12 @@ void ELMxxComputeSurfaceAlbedoLake(ELMxxType elm, ELMxxErrorCode *status) {
 // never a day/night test on the current coszen, which is the NEXT radiation
 // step's sun: at sunset that test dropped the step's last daylight (lake
 // SABG 0.7% low over a year, FSR exact, 2026-10-04).
-// Without snow layers all of sabg goes to ground layer 1. With snow layers
-// ELM splits it by SNICAR's per-layer factors, which do not exist for lake
-// yet; this takes ELM's own fallback for when they disagree with sabg (top
-// two layers, 0.6/0.4 or 0.75/0.25), then its shallow-snow rule for lakes.
+// Without snow layers all of sabg goes to ground layer 1. With them, ELM's
+// sequence: the SNICAR factors split it over the snow layers and ground layer
+// 1; if their active-layer sum misses sabg_snow (= sabg over lake) by more
+// than 1e-5 W/m2 -- always, when no SNICAR tables were given -- it falls back
+// to the top two layers (0.6/0.4 or 0.75/0.25); then, over a lake, snow
+// shallower than 0.1 m takes all of it in the top one or two layers.
 void ELMxxComputeSurfaceRadiationLake(ELMxxType elm, ELMxxErrorCode *status) {
   if (!Ready(elm, status)) return;
   try {
@@ -446,11 +548,12 @@ void ELMxxComputeSurfaceRadiationLake(ELMxxType elm, ELMxxErrorCode *status) {
         KOKKOS_LAMBDA(const int p) {
           const int c = lp.patch_column(p);
           double sabg = 0.0, fsr = 0.0;
+          double trd[NUMRAD], tri[NUMRAD];
           for (int ib = 0; ib < NUMRAD; ++ib) {
-            const double trd = lp.forc_solad(p, ib) * lp.ftdd(p, ib);
-            const double tri = lp.forc_solad(p, ib) * lp.ftid(p, ib)
-                             + lp.forc_solai(p, ib) * lp.ftii(p, ib);
-            sabg += trd * (1.0 - lc.albgrd(c, ib)) + tri * (1.0 - lc.albgri(c, ib));
+            trd[ib] = lp.forc_solad(p, ib) * lp.ftdd(p, ib);
+            tri[ib] = lp.forc_solad(p, ib) * lp.ftid(p, ib)
+                    + lp.forc_solai(p, ib) * lp.ftii(p, ib);
+            sabg += trd[ib] * (1.0 - lc.albgrd(c, ib)) + tri[ib] * (1.0 - lc.albgri(c, ib));
             fsr  += lp.albd(p, ib) * lp.forc_solad(p, ib) + lp.albi(p, ib) * lp.forc_solai(p, ib);
           }
           lp.sabg(p) = sabg;
@@ -462,20 +565,32 @@ void ELMxxComputeSurfaceRadiationLake(ELMxxType elm, ELMxxErrorCode *status) {
           lp.fsr_nir_i(p) = lp.albi(p, 1) * lp.forc_solai(p, 1);
 
           // sabg_lyr slot i <-> ELM layer i - NLEVSNO + 1; ELM layer 1 is
-          // slot NLEVSNO, ELM layer 0 is slot NLEVSNO - 1.
+          // slot NLEVSNO, ELM layer 0 is slot NLEVSNO - 1, the top snow
+          // layer (ELM snl+1) is slot snl + NLEVSNO.
           for (int i = 0; i <= NLEVSNO; ++i) lp.sabg_lyr(p, i) = 0.0;
           const int snl = lc.snl(c);
           if (snl == 0) {
             lp.sabg_lyr(p, NLEVSNO) = sabg;
-          } else if (snl == -1) {
-            lp.sabg_lyr(p, NLEVSNO - 1) = sabg * 0.6;
-            lp.sabg_lyr(p, NLEVSNO)     = sabg * 0.4;
-          } else {
-            lp.sabg_lyr(p, snl + NLEVSNO)     = sabg * 0.75;
-            lp.sabg_lyr(p, snl + NLEVSNO + 1) = sabg * 0.25;
+            return;
+          }
+          double sum = 0.0;
+          for (int i = 0; i <= NLEVSNO; ++i) {
+            lp.sabg_lyr(p, i) = lc.flx_absdv(c, i) * trd[0] + lc.flx_absdn(c, i) * trd[1]
+                              + lc.flx_absiv(c, i) * tri[0] + lc.flx_absin(c, i) * tri[1];
+            if (i >= snl + NLEVSNO) sum += lp.sabg_lyr(p, i);
+          }
+          if (Kokkos::fabs(sum - sabg) > 0.00001) {
+            for (int i = 0; i <= NLEVSNO; ++i) lp.sabg_lyr(p, i) = 0.0;
+            if (snl == -1) {
+              lp.sabg_lyr(p, NLEVSNO - 1) = sabg * 0.6;
+              lp.sabg_lyr(p, NLEVSNO)     = sabg * 0.4;
+            } else {
+              lp.sabg_lyr(p, snl + NLEVSNO)     = sabg * 0.75;
+              lp.sabg_lyr(p, snl + NLEVSNO + 1) = sabg * 0.25;
+            }
           }
           // ELM: shallow snow on a lake -- all of it in the top one or two layers.
-          if (snl < 0 && lc.snow_depth(c) < 0.10) {
+          if (lc.snow_depth(c) < 0.10) {
             for (int i = 0; i <= NLEVSNO; ++i) lp.sabg_lyr(p, i) = 0.0;
             if (snl == -1) {
               lp.sabg_lyr(p, NLEVSNO - 1) = sabg;
@@ -483,6 +598,58 @@ void ELMxxComputeSurfaceRadiationLake(ELMxxType elm, ELMxxErrorCode *status) {
               lp.sabg_lyr(p, snl + NLEVSNO)     = sabg * 0.75;
               lp.sabg_lyr(p, snl + NLEVSNO + 1) = sabg * 0.25;
             }
+          }
+        });
+    Kokkos::fence();
+    *status = ELMXX_SUCCESS;
+  } catch (...) { *status = ELMXX_ERR_INTERNAL; }
+}
+
+// ELM: SnowSnicarMod :: SnowAge_grain on the lake filters (lakesnowc /
+// lakenosnowc, as LakeHydrology leaves them), which ELM's driver calls right
+// after LakeHydrology. frac_sno is frac_sno_eff, as ELM's SnowAge_grain reads
+// (1 under lake snow). Lake slots are ELM-ordered: the slot past the pack,
+// NLEVSNO, is ground layer 1. A no-op without the aging tables.
+void ELMxxSnowAgeGrainLake(ELMxxType elm, ELMxxErrorCode *status) {
+  if (!Ready(elm, status)) return;
+  if (!elm->snicarReady()) { *status = ELMXX_SUCCESS; return; }
+  try {
+    EnsureLakeSnicarScratch(elm);
+    auto sa = elm->lakeSnowAge;
+    auto lc = elm->lakeCol;
+    auto lp = elm->lakePatch;
+    sa.dtime = elm->dtime;
+    Kokkos::parallel_for("SeedLakeSnowAge", elm->numLakeColumns,
+        KOKKOS_LAMBDA(const int c) {
+          const int p = c; // one patch per lake column, packed alike
+          sa.snl(c)            = lc.snl(c);
+          sa.filt_flag(c)      = (lc.snl(c) < 0) ? 1 : 2;
+          sa.do_capsnow(c)     = lc.do_capsnow(c);
+          sa.frac_sno(c)       = lc.frac_sno_eff(c);
+          sa.h2osno(c)         = lc.h2osno(c);
+          sa.qflx_snow_grnd(c) = lp.qflx_snow_grnd_patch(p);
+          sa.qflx_snwcp_ice(c) = lp.qflx_snwcp_ice(p);
+          for (int e = 0; e <= NLEVSNO; ++e) {
+            sa.dz(c, e)       = lc.dz(c, e);
+            sa.t_soisno(c, e) = lc.t_soisno(c, e);
+          }
+          for (int e = 0; e < NLEVSNO; ++e) {
+            sa.h2osoi_liq(c, e)      = lc.h2osoi_liq(c, e);
+            sa.h2osoi_ice(c, e)      = lc.h2osoi_ice(c, e);
+            sa.snw_rds(c, e)         = lc.snw_rds(c, e);
+            sa.qflx_snofrz_lyr(c, e) = lc.qflx_snofrz_lyr(c, e);
+          }
+        });
+    Kokkos::fence();
+    ELMXX::SnowAgeGrain(sa, elm->snowAgeTables);
+    Kokkos::parallel_for("HarvestLakeSnowAge", elm->numLakeColumns,
+        KOKKOS_LAMBDA(const int c) {
+          for (int e = 0; e < NLEVSNO; ++e) lc.snw_rds(c, e) = sa.snw_rds(c, e);
+          if (lc.snl(c) < 0) {
+            lc.snot_top(c)    = sa.snot_top(c);
+            lc.dTdz_top(c)    = sa.dTdz_top(c);
+            lc.snw_rds_top(c) = sa.snw_rds_top(c);
+            lc.sno_liq_top(c) = sa.sno_liq_top(c);
           }
         });
     Kokkos::fence();
