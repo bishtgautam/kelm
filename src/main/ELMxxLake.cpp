@@ -722,7 +722,11 @@ void ELMxxComputeBeginWaterBalanceLake(ELMxxType elm, ELMxxErrorCode *status) {
 
 // ELM: BalanceCheckMod :: ColWaterBalanceCheck, for lake columns. Terms that
 // are identically zero on a lake (h2osfc, irrigation, perched drainage,
-// lateral flow, ocean coupling) are omitted.
+// lateral flow, ocean coupling) are omitted. Also ELM BalanceCheck's patch
+// energy checks, for lake patches (not urban, no canopy: sabv = 0):
+//   errsol = fsa + fsr - incoming shortwave
+//   errseb = sabg_chk + forc_lwrad - eflx_lwrad_out - eflx_sh_tot
+//            - eflx_lh_tot - eflx_soil_grnd
 void ELMxxComputeWaterBalanceCheckLake(ELMxxType elm, double dtime,
                                        ELMxxErrorCode *status) {
   if (!Ready(elm, status)) return;
@@ -737,6 +741,11 @@ void ELMxxComputeWaterBalanceCheckLake(ELMxxType elm, double dtime,
                  - lp.qflx_evap_tot(p) - lc.qflx_surf(c) - lc.qflx_qrgwl(c)
                  - lc.qflx_drain(c) - lp.qflx_snwcp_ice(p)) * dtime;
           lc.dwb(c) = (lc.endwb(c) - lc.begwb(c)) / dtime;
+          lp.errsol(p) = lp.fsa(p) + lp.fsr(p)
+              - (lp.forc_solad(p, 0) + lp.forc_solad(p, 1)
+                 + lp.forc_solai(p, 0) + lp.forc_solai(p, 1));
+          lp.errseb(p) = lp.sabg_chk(p) + lc.forc_lwrad(c) - lp.eflx_lwrad_out(p)
+              - lp.eflx_sh_tot(p) - lp.eflx_lh_tot(p) - lp.eflx_soil_grnd(p);
         });
     Kokkos::fence();
     *status = ELMXX_SUCCESS;

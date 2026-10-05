@@ -157,6 +157,8 @@ Array1DReal LakeView(_p_ELMxx &e, LakeRule rule, const std::string &n) {
     if (n == "tauy") return p.tauy;
     if (n == "qflx_evap_soi") return p.qflx_evap_soi;
     if (n == "qflx_evap_tot") return p.qflx_evap_tot;
+    if (n == "errsol") return p.errsol;
+    if (n == "errseb") return p.errseb;
   }
   throw std::logic_error("LakeView: no lake field " + n);
 }
@@ -196,12 +198,13 @@ void RegisterLakeRules(_p_ELMxx &elm) {
   SetLakeRule(elm, "TAUY", R::PATCH, "tauy");
   SetLakeRule(elm, "QSOIL", R::PATCH, "qflx_evap_soi");
   SetLakeRule(elm, "QFLX_EVAP_TOT", R::PATCH, "qflx_evap_tot");
+  SetLakeRule(elm, "ERRSEB", R::PATCH, "errseb");
+  SetLakeRule(elm, "ERRSOL", R::PATCH, "errsol");
   // ELM over lake: 0 (set_lake=0, no vegetation, no h2osfc, or no snow
-  // balance terms). ERRSEB/ERRSOL are ~1e-16 in ELM; the lake energy
-  // balance check is not ported, so they are taken as zero.
+  // balance terms).
   for (const char *n : {"H2OCAN", "H2OCAN_COL", "QVEGE", "QVEGT", "SABV",
                         "ELAI", "ESAI", "LAISUN", "LAISHA", "QDRAI",
-                        "QDRAI_PERCH", "H2OSFC", "FSNO", "ERRSEB", "ERRSOL",
+                        "QDRAI_PERCH", "H2OSFC", "FSNO",
                         "ERRH2OSNO", "ERRH2OSNO_MAX", "ERRH2OSNO_MIN",
                         "SNOW_SOURCES", "SNOW_SINKS", "QFLX_H2OSFC_SURF",
                         "QFLX_H2OSFC_TO_ICE", "QFLX_SNWCP_ICE_COL",

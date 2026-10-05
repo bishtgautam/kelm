@@ -63,6 +63,8 @@ struct LakePatchData {
   DECLARE_DEVICE_VIEW(1DReal, rh_ref2m)       // ELM: veg_ws%rh_ref2m [%]
   DECLARE_DEVICE_VIEW(1DReal, t_veg)          // ELM: veg_es%t_veg [K]
   DECLARE_DEVICE_VIEW(1DReal, sabg_chk)       // ELMxx-only: LakeFluxes' sabg cross-check [W/m2]
+  DECLARE_DEVICE_VIEW(1DReal, errsol)         // ELM: veg_ef%errsol [W/m2]
+  DECLARE_DEVICE_VIEW(1DReal, errseb)         // ELM: veg_ef%errseb [W/m2]
 
   // ── Water fluxes ─────────────────────────────────────────────────────
   DECLARE_DEVICE_VIEW(1DReal, qflx_evap_soi)        // ELM: veg_wf%qflx_evap_soi [mm/s]
@@ -123,6 +125,8 @@ struct LakePatchData {
     ALLOCATE_DEVICE_VIEW(rh_ref2m,       Array1DReal, np)
     ALLOCATE_DEVICE_VIEW(t_veg,          Array1DReal, np)
     ALLOCATE_DEVICE_VIEW(sabg_chk,       Array1DReal, np)
+    ALLOCATE_DEVICE_VIEW(errsol,         Array1DReal, np)
+    ALLOCATE_DEVICE_VIEW(errseb,         Array1DReal, np)
 
     ALLOCATE_DEVICE_VIEW(qflx_evap_soi,        Array1DReal, np)
     ALLOCATE_DEVICE_VIEW(qflx_evap_tot,        Array1DReal, np)
