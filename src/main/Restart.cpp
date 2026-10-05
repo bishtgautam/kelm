@@ -43,6 +43,7 @@ using ELMXX::Real;
 
 struct RestartField {
   std::string name;
+  int kind = ELMXX_RESTART_KIND_TOPO; // ELMxxRestartKind: what the leading index runs over
   // n1, n2 (n2 = 0 for rank 1); both 0 when the view is not allocated.
   std::function<void(_p_ELMxx &, int &, int &)> extents;
   std::function<void(_p_ELMxx &, double *)> get;
@@ -82,12 +83,13 @@ template <class V> void CopyIn(const V &v, const double *buf) {
 }
 
 /// One field from an accessor `f(elm) -> View&`.
-template <class F> RestartField Make(const char *name, F f) {
+template <class F> RestartField Make(const char *name, int kind, F f) {
   using V = std::decay_t<decltype(f(std::declval<_p_ELMxx &>()))>;
   static_assert(V::rank == 1 || V::rank == 2,
                 "restart registry handles rank-1 and rank-2 views only");
   RestartField r;
   r.name = name;
+  r.kind = kind;
   r.extents = [f](_p_ELMxx &e, int &n1, int &n2) { Extents(f(e), n1, n2); };
   r.get = [f](_p_ELMxx &e, double *buf) { CopyOut(f(e), buf); };
   r.set = [f](_p_ELMxx &e, const double *buf) { CopyIn(f(e), buf); };
@@ -97,8 +99,9 @@ template <class F> RestartField Make(const char *name, F f) {
 const std::vector<RestartField> &StaticFields() {
   static const std::vector<RestartField> fields = [] {
     std::vector<RestartField> v;
-#define ELMXX_RESTART_FIELD(NAME, PATH)                                        \
-  v.push_back(Make(NAME, [](_p_ELMxx &e) -> auto & { return e.PATH; }));
+#define ELMXX_RESTART_FIELD(NAME, PATH, KIND)                                  \
+  v.push_back(Make(NAME, ELMXX_RESTART_KIND_##KIND,                            \
+                   [](_p_ELMxx &e) -> auto & { return e.PATH; }));
 #include "RestartRegistry.inc"
 #undef ELMXX_RESTART_FIELD
     return v;
@@ -114,6 +117,7 @@ std::vector<RestartField> AllFields(_p_ELMxx &elm) {
     const std::string nm = "hist:" + elm.hist.masterlist[k].name;
     RestartField r;
     r.name = nm;
+    r.kind = ELMXX_RESTART_KIND_CELL;
     r.extents = [k](_p_ELMxx &e, int &n1, int &n2) {
       Extents(e.hist.masterlist[k].hbuf, n1, n2);
     };
@@ -147,13 +151,17 @@ void ELMxxRestartFieldCount(ELMxxType elm, int *count, ELMxxErrorCode *status) {
 }
 
 void ELMxxRestartFieldInfo(ELMxxType elm, int i, char *name, int namelen,
-                           int *n1, int *n2, ELMxxErrorCode *status) {
+                           int *n1, int *n2, int *kind, ELMxxErrorCode *status) {
   if (!ELMXX::ValidateInputsWithData(elm, name, status)) return;
-  if (n1 == nullptr || n2 == nullptr) { *status = ELMXX_ERR_INVALID_ARGUMENT; return; }
+  if (n1 == nullptr || n2 == nullptr || kind == nullptr) {
+    *status = ELMXX_ERR_INVALID_ARGUMENT;
+    return;
+  }
   try {
     std::vector<RestartField> f;
     if (!ValidIndex(elm, i, f, status)) return;
     f[i].extents(*elm, *n1, *n2);
+    *kind = f[i].kind;
     if (namelen > 0) {
       std::strncpy(name, f[i].name.c_str(), namelen - 1);
       name[namelen - 1] = '\0';

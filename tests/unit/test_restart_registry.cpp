@@ -38,11 +38,15 @@ protected:
     EXPECT_EQ(ierr, ELMXX_SUCCESS);
     return n;
   }
-  std::string info(int i, int &n1, int &n2) {
+  std::string info(int i, int &n1, int &n2, int &kind) {
     char buf[256];
-    ELMxxRestartFieldInfo(elm, i, buf, sizeof(buf), &n1, &n2, &ierr);
+    ELMxxRestartFieldInfo(elm, i, buf, sizeof(buf), &n1, &n2, &kind, &ierr);
     EXPECT_EQ(ierr, ELMXX_SUCCESS);
     return buf;
+  }
+  std::string info(int i, int &n1, int &n2) {
+    int kind;
+    return info(i, n1, n2, kind);
   }
   int find(const std::string &name) {
     for (int i = 0, n = count(); i < n; ++i) {
@@ -140,10 +144,35 @@ TEST_F(RestartRegistryTest, HistoryAccumulatorsAndNacs) {
   EXPECT_EQ(ELMxxHistoryGetNacs(elm, &ierr), 17);
 }
 
+/// The writer maps each field to global positions by its kind, so a kind
+/// that disagrees with the field's real leading extent would scramble it.
+/// Every allocated natural field must be sized by its kind's count.
+TEST_F(RestartRegistryTest, KindMatchesLeadingExtent) {
+  int checked = 0;
+  for (int i = 0, n = count(); i < n; ++i) {
+    int n1, n2, kind;
+    const std::string nm = info(i, n1, n2, kind);
+    if (n1 == 0) continue;
+    if (kind == ELMXX_RESTART_KIND_NATCOL) { EXPECT_EQ(n1, NC) << nm; ++checked; }
+    if (kind == ELMXX_RESTART_KIND_NATPATCH) { EXPECT_EQ(n1, NP) << nm; ++checked; }
+  }
+  EXPECT_GT(checked, 300);
+
+  int n1, n2, kind;
+  info(find("natcol:t_grnd"), n1, n2, kind);
+  EXPECT_EQ(kind, ELMXX_RESTART_KIND_NATCOL);
+  info(find("natpatch:t_veg"), n1, n2, kind);
+  EXPECT_EQ(kind, ELMXX_RESTART_KIND_NATPATCH);
+  info(find("natcol:col_gridcell"), n1, n2, kind);
+  EXPECT_EQ(kind, ELMXX_RESTART_KIND_TOPO);
+  info(find("natpatch:patch_column"), n1, n2, kind);
+  EXPECT_EQ(kind, ELMXX_RESTART_KIND_TOPO);
+}
+
 TEST_F(RestartRegistryTest, RejectsBadIndexAndLength) {
-  int n1, n2;
+  int n1, n2, kind;
   char buf[64];
-  ELMxxRestartFieldInfo(elm, count(), buf, sizeof(buf), &n1, &n2, &ierr);
+  ELMxxRestartFieldInfo(elm, count(), buf, sizeof(buf), &n1, &n2, &kind, &ierr);
   EXPECT_EQ(ierr, ELMXX_ERR_INVALID_ARGUMENT);
   const int i = find("natcol:t_grnd");
   double v[NC + 1] = {0};

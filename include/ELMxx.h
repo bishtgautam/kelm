@@ -2967,8 +2967,23 @@ ELMXX_EXTERN void ELMxxHistoryActiveName(ELMxxType elm, int i, char *buf,
  * this configuration -- skip it. */
 ELMXX_EXTERN void ELMxxRestartFieldCount(ELMxxType elm, int *count,
                                          ELMxxErrorCode *status);
+/// What a restart field's leading index runs over. Rank-local packed order is
+/// mapped to a layout-independent global order per kind (elmxxRestMod.F90);
+/// TOPO fields hold rank-local indices and are not restarted.
+enum ELMxxRestartKind {
+  ELMXX_RESTART_KIND_TOPO = 0,
+  ELMXX_RESTART_KIND_CELL = 1,
+  ELMXX_RESTART_KIND_NATCOL = 2,
+  ELMXX_RESTART_KIND_NATPATCH = 3,
+  ELMXX_RESTART_KIND_URBLUN = 4,
+  ELMXX_RESTART_KIND_URBCOL = 5,
+  ELMXX_RESTART_KIND_URBPATCH = 6,
+  ELMXX_RESTART_KIND_LAKECOL = 7,
+  ELMXX_RESTART_KIND_LAKEPATCH = 8,
+  ELMXX_RESTART_KIND_LANDUNIT = 9
+};
 ELMXX_EXTERN void ELMxxRestartFieldInfo(ELMxxType elm, int i, char *name,
-                                        int namelen, int *n1, int *n2,
+                                        int namelen, int *n1, int *n2, int *kind,
                                         ELMxxErrorCode *status);
 ELMXX_EXTERN void ELMxxRestartFieldGet(ELMxxType elm, int i, double *buf,
                                        int length, ELMxxErrorCode *status);

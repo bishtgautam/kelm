@@ -8641,14 +8641,14 @@ module elmxx_mod
       integer(c_int)     :: status
     end subroutine ELMxxRestartFieldCount_C
 
-    subroutine ELMxxRestartFieldInfo_C(elm, i, name, namelen, n1, n2, status) &
+    subroutine ELMxxRestartFieldInfo_C(elm, i, name, namelen, n1, n2, kind, status) &
         bind(C, name="ELMxxRestartFieldInfo")
       import :: c_ptr, c_int
       type(c_ptr), value    :: elm
       integer(c_int), value :: i
       type(c_ptr), value    :: name
       integer(c_int), value :: namelen
-      integer(c_int)        :: n1, n2
+      integer(c_int)        :: n1, n2, kind
       integer(c_int)        :: status
     end subroutine ELMxxRestartFieldInfo_C
 
@@ -16408,14 +16408,14 @@ contains
   end subroutine ELMxxRestartFieldCount
 
   !> i is 0-based, as in the C API.
-  subroutine ELMxxRestartFieldInfo(elm, i, name, n1, n2, status)
+  subroutine ELMxxRestartFieldInfo(elm, i, name, n1, n2, kind, status)
     type(ELMxxType), intent(in) :: elm
     integer(c_int), intent(in) :: i
     character(len=*), intent(out) :: name
-    integer(c_int), intent(out) :: n1, n2, status
+    integer(c_int), intent(out) :: n1, n2, kind, status
     character(kind=c_char, len=len(name)+1), target :: cbuf
     integer :: n
-    call ELMxxRestartFieldInfo_C(elm%ptr, i, c_loc(cbuf), len(cbuf), n1, n2, status)
+    call ELMxxRestartFieldInfo_C(elm%ptr, i, c_loc(cbuf), len(cbuf), n1, n2, kind, status)
     name = ' '
     if (status == ELMXX_SUCCESS) then
       n = index(cbuf, c_null_char) - 1
