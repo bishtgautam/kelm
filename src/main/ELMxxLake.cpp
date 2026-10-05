@@ -371,10 +371,13 @@ void ELMxxComputeSurfaceAlbedoLake(ELMxxType elm, ELMxxErrorCode *status) {
   try {
     auto lc = elm->lakeCol;
     auto lp = elm->lakePatch;
+    auto nc = elm->naturalCol;
     Kokkos::parallel_for("SurfaceAlbedoLake", elm->numLakePatches,
         KOKKOS_LAMBDA(const int p) {
           const int c = lp.patch_column(p);
-          const double cz = lc.coszen(c);
+          // Straight from the cell's natural column, not the gathered copy:
+          // the albedo pass also runs at init, before any forcing gather.
+          const double cz = nc.coszen(lc.col_natcol(c));
           for (int ib = 0; ib < NUMRAD; ++ib) {
             // SurfaceAlbedo's initialization, for every column and patch.
             lc.albsod(c, ib) = 0.0;
@@ -556,6 +559,7 @@ void ELMxxComputeWaterBalanceCheckLake(ELMxxType elm, double dtime,
               - (lc.forc_rain(c) + lc.forc_snow(c) + lc.qflx_floodc(c)
                  - lp.qflx_evap_tot(p) - lc.qflx_surf(c) - lc.qflx_qrgwl(c)
                  - lc.qflx_drain(c) - lp.qflx_snwcp_ice(p)) * dtime;
+          lc.dwb(c) = (lc.endwb(c) - lc.begwb(c)) / dtime;
         });
     Kokkos::fence();
     *status = ELMXX_SUCCESS;

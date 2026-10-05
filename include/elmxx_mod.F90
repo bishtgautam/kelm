@@ -8673,6 +8673,16 @@ module elmxx_mod
     end subroutine ELMxxRestartFieldSet_C
 
     ! ---- Lake surface (Stage 6.5) ----
+    subroutine ELMxxHistorySetLandunitWeights_C(elm, lake_of_natcol, wt_nat, &
+        wt_lake, length, status) bind(C, name="ELMxxHistorySetLandunitWeights")
+      import :: c_ptr, c_int, c_double
+      type(c_ptr), value    :: elm
+      integer(c_int)        :: lake_of_natcol(*)
+      real(c_double)        :: wt_nat(*), wt_lake(*)
+      integer(c_int), value :: length
+      integer(c_int)        :: status
+    end subroutine ELMxxHistorySetLandunitWeights_C
+
     subroutine ELMxxAllocateLakeSurface_C(elm, numCols, numPatches, status) &
         bind(C, name="ELMxxAllocateLakeSurface")
       import :: c_ptr, c_int
@@ -16532,6 +16542,16 @@ contains
   end subroutine ELMxxHistorySetNacs
 
   ! ---- Lake surface (Stage 6.5) ----
+  subroutine ELMxxHistorySetLandunitWeights(elm, lake_of_natcol, wt_nat, &
+                                            wt_lake, length, status)
+    type(ELMxxType), intent(in) :: elm
+    integer(c_int), intent(in) :: lake_of_natcol(*), length
+    real(c_double), intent(in) :: wt_nat(*), wt_lake(*)
+    integer(c_int), intent(out) :: status
+    call ELMxxHistorySetLandunitWeights_C(elm%ptr, lake_of_natcol, wt_nat, &
+                                          wt_lake, length, status)
+  end subroutine ELMxxHistorySetLandunitWeights
+
   subroutine ELMxxAllocateLakeSurface(elm, numCols, numPatches, status)
     type(ELMxxType), intent(in) :: elm
     integer(c_int), intent(in) :: numCols, numPatches

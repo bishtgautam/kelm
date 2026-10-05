@@ -218,6 +218,32 @@ TEST_F(LakeSurfaceTest, TemperatureZiIsShiftedSharedZi) {
   EXPECT_EQ(zi[NLEVSNO], 0.0) << "snow/ground interface";
 }
 
+/// History over a cell that is part lake: the cell is ELM's landunit-weighted
+/// mean -- the lake surface's own value for a lake-defined field (TG), zero
+/// for one ELM zeroes over lake (H2OCAN), the natural value for one ELM
+/// leaves missing over lake (BTRAN).
+TEST_F(LakeSurfaceTest, HistoryBlendsLakeByLandunitWeight) {
+  Set("natpatch:wtcol", {1.0}); // PATCH_TO_COL activation checks sum(wtcol) = 1
+  Set("natcol:col_npfts", {1.0});
+  for (const char *n : {"TG", "H2OCAN", "BTRAN"}) {
+    ELMxxHistoryActivate(elm, n, &ierr);
+    ASSERT_EQ(ierr, ELMXX_SUCCESS) << n;
+  }
+  const int lake_of[1] = {0};
+  const double wn[1] = {0.8}, wl[1] = {0.2};
+  ELMxxHistorySetLandunitWeights(elm, lake_of, wn, wl, 1, &ierr);
+  ASSERT_EQ(ierr, ELMXX_SUCCESS);
+  Set("natcol:t_grnd", {300.0});
+  Set("lakecol:t_grnd", {280.0});
+  Set("natpatch:h2ocan", {0.5});
+  Set("natpatch:btran", {0.7});
+  ELMxxHistoryAccumulate(elm, &ierr);
+  ASSERT_EQ(ierr, ELMXX_SUCCESS);
+  EXPECT_DOUBLE_EQ(Get("hist:TG")[0], 0.8 * 300.0 + 0.2 * 280.0);
+  EXPECT_DOUBLE_EQ(Get("hist:H2OCAN")[0], 0.8 * 0.5);
+  EXPECT_DOUBLE_EQ(Get("hist:BTRAN")[0], 0.7);
+}
+
 /// One patch per lake column, packed alike: anything else is refused, since
 /// LakeHydrology indexes the patch by its column.
 TEST(LakeSurfaceAlloc, RefusesPatchCountUnlikeColumns) {

@@ -99,6 +99,7 @@ struct LakeColumnData {
   DECLARE_DEVICE_VIEW(1DReal, begwb)                 // ELM: col_ws%begwb [mm]
   DECLARE_DEVICE_VIEW(1DReal, endwb)                 // ELM: col_ws%endwb [mm]
   DECLARE_DEVICE_VIEW(1DReal, errh2o)                // ELM: col_wf%errh2o [mm]
+  DECLARE_DEVICE_VIEW(1DReal, dwb)                   // ELM: col_wf%dwb [mm/s]
   DECLARE_DEVICE_VIEW(1DReal, h2osoi_liq_depth_intg) // ELM: col_ws%h2osoi_liq_depth_intg [kg/m2]
   DECLARE_DEVICE_VIEW(1DReal, h2osoi_ice_depth_intg) // ELM: col_ws%h2osoi_ice_depth_intg [kg/m2]
   DECLARE_DEVICE_VIEW(1DReal, qflx_qrgwl)            // ELM: col_wf%qflx_qrgwl [mm/s]
@@ -202,6 +203,7 @@ struct LakeColumnData {
     ALLOCATE_DEVICE_VIEW(begwb,                 Array1DReal, nc)
     ALLOCATE_DEVICE_VIEW(endwb,                 Array1DReal, nc)
     ALLOCATE_DEVICE_VIEW(errh2o,                Array1DReal, nc)
+    ALLOCATE_DEVICE_VIEW(dwb,                   Array1DReal, nc)
     ALLOCATE_DEVICE_VIEW(h2osoi_liq_depth_intg, Array1DReal, nc)
     ALLOCATE_DEVICE_VIEW(h2osoi_ice_depth_intg, Array1DReal, nc)
     ALLOCATE_DEVICE_VIEW(qflx_qrgwl,            Array1DReal, nc)

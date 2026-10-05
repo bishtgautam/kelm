@@ -109,6 +109,111 @@ void CopyToBuffer(const std::string &s, char *buf, int buflen) {
   buf[n] = '\0';
 }
 
+void SetLakeRule(_p_ELMxx &elm, const std::string &name, LakeRule rule,
+                 const std::string &lake_name = "",
+                 const std::string &lake_name2 = "", double lake_const = 0.0) {
+  const auto it = elm.hist.by_name.find(name);
+  if (it == elm.hist.by_name.end()) {
+    throw std::logic_error("SetLakeRule: unknown field " + name);
+  }
+  HistFieldDef &f = elm.hist.masterlist[it->second];
+  f.lake_rule = rule;
+  f.lake_name = lake_name;
+  f.lake_name2 = lake_name2;
+  f.lake_const = lake_const;
+}
+
+/// lakeCol / lakePatch field by name. Resolved per accumulate call, never
+/// stored: the lake surface is allocated after the fields are registered.
+Array1DReal LakeView(_p_ELMxx &e, LakeRule rule, const std::string &n) {
+  if (rule == LakeRule::COL) {
+    auto &c = e.lakeCol;
+    if (n == "t_grnd") return c.t_grnd;
+    if (n == "h2osno") return c.h2osno;
+    if (n == "snow_depth") return c.snow_depth;
+    if (n == "frac_sno_eff") return c.frac_sno_eff;
+    if (n == "qflx_surf") return c.qflx_surf;
+    if (n == "errh2o") return c.errh2o;
+    if (n == "dwb") return c.dwb;
+    if (n == "qflx_qrgwl") return c.qflx_qrgwl;
+    if (n == "endwb") return c.endwb;
+    if (n == "begwb") return c.begwb;
+    if (n == "qflx_sl_top_soil") return c.qflx_sl_top_soil;
+    if (n == "forc_rain") return c.forc_rain;
+    if (n == "forc_snow") return c.forc_snow;
+  } else {
+    auto &p = e.lakePatch;
+    if (n == "t_veg") return p.t_veg;
+    if (n == "t_ref2m") return p.t_ref2m;
+    if (n == "q_ref2m") return p.q_ref2m;
+    if (n == "fsa") return p.fsa;
+    if (n == "fsr") return p.fsr;
+    if (n == "sabg") return p.sabg;
+    if (n == "eflx_lwrad_net") return p.eflx_lwrad_net;
+    if (n == "eflx_lwrad_out") return p.eflx_lwrad_out;
+    if (n == "eflx_sh_tot") return p.eflx_sh_tot;
+    if (n == "eflx_lh_tot") return p.eflx_lh_tot;
+    if (n == "taux") return p.taux;
+    if (n == "tauy") return p.tauy;
+    if (n == "qflx_evap_soi") return p.qflx_evap_soi;
+    if (n == "qflx_evap_tot") return p.qflx_evap_tot;
+  }
+  throw std::logic_error("LakeView: no lake field " + n);
+}
+
+/// Each field's value over the lake, from ELM's own h0 over a 100% lake cell
+/// (brazil_lake100, 2026-10-04): '_' (spval) -> NATURAL_ONLY, the default;
+/// identically 0 -> ZERO; a cold-start constant -> CONST; otherwise the lake
+/// surface's field. Lake patches are packed like lake columns (p == c).
+void RegisterLakeRules(_p_ELMxx &elm) {
+  using R = LakeRule;
+  for (const char *n : {"TG"}) SetLakeRule(elm, n, R::COL, "t_grnd");
+  SetLakeRule(elm, "H2OSNO", R::COL, "h2osno");
+  SetLakeRule(elm, "SNOW_DEPTH", R::COL, "snow_depth");
+  SetLakeRule(elm, "SNOWDP", R::COL, "snow_depth", "frac_sno_eff");
+  SetLakeRule(elm, "QOVER", R::COL, "qflx_surf");
+  SetLakeRule(elm, "ERRH2O", R::COL, "errh2o");
+  SetLakeRule(elm, "ERRH2O_MAX", R::COL, "errh2o");
+  SetLakeRule(elm, "ERRH2O_MIN", R::COL, "errh2o");
+  SetLakeRule(elm, "DWB", R::COL, "dwb");
+  SetLakeRule(elm, "QFLX_QRGWL", R::COL, "qflx_qrgwl");
+  SetLakeRule(elm, "ENDWB", R::COL, "endwb");
+  SetLakeRule(elm, "BEGWB", R::COL, "begwb");
+  SetLakeRule(elm, "QFLX_SL_TOP_SOIL", R::COL, "qflx_sl_top_soil");
+  SetLakeRule(elm, "RAIN", R::COL, "forc_rain");
+  SetLakeRule(elm, "SNOW", R::COL, "forc_snow");
+  SetLakeRule(elm, "TV", R::PATCH, "t_veg");
+  SetLakeRule(elm, "TSA", R::PATCH, "t_ref2m");
+  SetLakeRule(elm, "Q2M", R::PATCH, "q_ref2m");
+  SetLakeRule(elm, "FSA", R::PATCH, "fsa");
+  SetLakeRule(elm, "FSR", R::PATCH, "fsr");
+  SetLakeRule(elm, "SABG", R::PATCH, "sabg");
+  SetLakeRule(elm, "FIRA", R::PATCH, "eflx_lwrad_net");
+  SetLakeRule(elm, "FIRE", R::PATCH, "eflx_lwrad_out");
+  SetLakeRule(elm, "FSH", R::PATCH, "eflx_sh_tot");
+  SetLakeRule(elm, "EFLX_LH_TOT", R::PATCH, "eflx_lh_tot");
+  SetLakeRule(elm, "TAUX", R::PATCH, "taux");
+  SetLakeRule(elm, "TAUY", R::PATCH, "tauy");
+  SetLakeRule(elm, "QSOIL", R::PATCH, "qflx_evap_soi");
+  SetLakeRule(elm, "QFLX_EVAP_TOT", R::PATCH, "qflx_evap_tot");
+  // ELM over lake: 0 (set_lake=0, no vegetation, no h2osfc, or no snow
+  // balance terms). ERRSEB/ERRSOL are ~1e-16 in ELM; the lake energy
+  // balance check is not ported, so they are taken as zero.
+  for (const char *n : {"H2OCAN", "H2OCAN_COL", "QVEGE", "QVEGT", "SABV",
+                        "ELAI", "ESAI", "LAISUN", "LAISHA", "QDRAI",
+                        "QDRAI_PERCH", "H2OSFC", "FSNO", "ERRSEB", "ERRSOL",
+                        "ERRH2OSNO", "ERRH2OSNO_MAX", "ERRH2OSNO_MIN",
+                        "SNOW_SOURCES", "SNOW_SINKS", "QFLX_H2OSFC_SURF",
+                        "QFLX_H2OSFC_TO_ICE", "QFLX_SNWCP_ICE_COL",
+                        "H2OSNO_OLD", "SABG_CHK"}) {
+    SetLakeRule(elm, n, R::ZERO);
+  }
+  // ELM ColumnDataType InitCold's t_h2osfc, never updated over lake.
+  SetLakeRule(elm, "TH2OSFC", R::CONST, "", "", 274.0);
+  // NATURAL_ONLY (spval over lake): INT_SNOW, FSAT, FCOV, ZWT, SoilAlpha,
+  // BTRAN, SABG_PEN; and the deposition forcing, identical on every column.
+}
+
 } // namespace
 
 /// Called once from ELMxxCreate, right after naturalCol/naturalPatch are
@@ -378,6 +483,7 @@ void RegisterAllHistoryFields(_p_ELMxx &elm) {
   RegisterHistoryField(elm, "QVEGT", HistLevel::PATCH_TO_COL,
                        elm.naturalPatch.qflx_tran_veg, "mm/s",
                        "canopy transpiration", true);
+  RegisterLakeRules(elm);
 }
 
 /// One call per step: N tiny device kernels, one per active field. Never
@@ -389,6 +495,12 @@ void HistoryAccumulate(_p_ELMxx &elm) {
   Array1DI4 col_npfts = elm.naturalCol.col_npfts;
   Array1DI4 col_pfti = elm.naturalCol.col_pfti;
   Array1DReal wtcol = elm.naturalPatch.wtcol;
+  // Lake blending is on once the driver has set the landunit weights and
+  // the lake surface exists (plan Stage 6.5, L5).
+  const bool blend = elm.lakeSurfaceAllocated && elm.hist.wt_nat.size() > 0;
+  Array1DI4 lake_of = elm.hist.lake_of_natcol;
+  Array1DReal wn = elm.hist.wt_nat;
+  Array1DReal wl = elm.hist.wt_lake;
 
   for (size_t idx : elm.hist.active) {
     HistFieldDef &f = elm.hist.masterlist[idx];
@@ -397,31 +509,49 @@ void HistoryAccumulate(_p_ELMxx &elm) {
     Array1DReal src2 = f.source2;
     const bool is_product = (f.source2.data() != nullptr);
     const AvgFlag flag = f.avgflag;
+    const bool patch_level = (f.level == HistLevel::PATCH_TO_COL);
 
-    if (f.level == HistLevel::COL) {
-      Kokkos::parallel_for(
-          "HistoryAccumulateCol", elm.numNaturalColumns,
-          KOKKOS_LAMBDA(const int c) {
-            const Real val = is_product ? src(c) * src2(c) : src(c);
-            Combine(hbuf(c), val, flag, nacs);
-          });
-    } else { // PATCH_TO_COL
-      Kokkos::parallel_for(
-          "HistoryAccumulatePatchToCol", elm.numNaturalColumns,
-          KOKKOS_LAMBDA(const int c) {
+    const LakeRule rule = blend ? f.lake_rule : LakeRule::NATURAL_ONLY;
+    Array1DReal lsrc, lsrc2;
+    if (rule == LakeRule::COL || rule == LakeRule::PATCH) {
+      lsrc = LakeView(elm, rule, f.lake_name);
+      if (!f.lake_name2.empty()) lsrc2 = LakeView(elm, rule, f.lake_name2);
+    }
+    const bool lake_product = (lsrc2.data() != nullptr);
+    const double lconst = f.lake_const;
+
+    Kokkos::parallel_for(
+        "HistoryAccumulate", elm.numNaturalColumns,
+        KOKKOS_LAMBDA(const int c) {
+          Real val;
+          if (patch_level) {
             Real acc = 0.0;
             const int np = col_npfts(c);
             const int p0 = col_pfti(c);
             for (int pi = 0; pi < np; ++pi) {
               const int p = p0 + pi;
-              // wtcol(p) > 0.0 checked BEFORE the multiply: 0*NaN is NaN,
-              // so this is not the same as multiplying by wtcol and relying
-              // on a zero weight to exclude an inactive patch's src value.
               if (wtcol(p) > 0.0) acc += src(p) * wtcol(p);
             }
-            Combine(hbuf(c), acc, flag, nacs);
-          });
-    }
+            val = acc;
+          } else {
+            val = is_product ? src(c) * src2(c) : src(c);
+          }
+          if (rule != LakeRule::NATURAL_ONLY) {
+            const int lk = lake_of(c);
+            if (lk >= 0) {
+              Real lval = 0.0;
+              if (rule == LakeRule::CONST) {
+                lval = lconst;
+              } else if (rule != LakeRule::ZERO) {
+                lval = lake_product ? lsrc(lk) * lsrc2(lk) : lsrc(lk);
+              }
+              // ELM's c2g/p2g mean over the landunits holding a value.
+              const Real w = wn(c) + wl(c);
+              val = (w > 0.0) ? (wn(c) * val + wl(c) * lval) / w : val;
+            }
+          }
+          Combine(hbuf(c), val, flag, nacs);
+        });
   }
   elm.hist.nacs += 1;
 }
@@ -460,6 +590,35 @@ void ELMxxHistoryActivate(ELMxxType elm, const char *name,
   } catch (...) {
     *status = ELMXX_ERR_INTERNAL;
   }
+}
+
+void ELMxxHistorySetLandunitWeights(ELMxxType elm, const int *lake_of_natcol,
+                                    const double *wt_nat, const double *wt_lake,
+                                    int length, ELMxxErrorCode *status) {
+  if (!ELMXX::ValidateInputsWithData(elm, lake_of_natcol, status)) return;
+  if (wt_nat == nullptr || wt_lake == nullptr ||
+      length != elm->numNaturalColumns) {
+    *status = ELMXX_ERR_INVALID_ARGUMENT;
+    return;
+  }
+  try {
+    auto &h = elm->hist;
+    h.lake_of_natcol = ELMXX::Array1DI4("hist_lake_of_natcol", length);
+    h.wt_nat = ELMXX::Array1DReal("hist_wt_nat", length);
+    h.wt_lake = ELMXX::Array1DReal("hist_wt_lake", length);
+    auto lo = Kokkos::create_mirror_view(h.lake_of_natcol);
+    auto wn = Kokkos::create_mirror_view(h.wt_nat);
+    auto wl = Kokkos::create_mirror_view(h.wt_lake);
+    for (int c = 0; c < length; ++c) {
+      lo(c) = lake_of_natcol[c];
+      wn(c) = wt_nat[c];
+      wl(c) = wt_lake[c];
+    }
+    Kokkos::deep_copy(h.lake_of_natcol, lo);
+    Kokkos::deep_copy(h.wt_nat, wn);
+    Kokkos::deep_copy(h.wt_lake, wl);
+    *status = ELMXX_SUCCESS;
+  } catch (...) { *status = ELMXX_ERR_INTERNAL; }
 }
 
 int ELMxxHistoryActiveCount(ELMxxType elm, ELMxxErrorCode *status) {

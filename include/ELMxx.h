@@ -2979,6 +2979,18 @@ ELMXX_EXTERN void ELMxxHistoryActivateDefaults(ELMxxType elm,
 ELMXX_EXTERN void ELMxxHistoryActivate(ELMxxType elm, const char *name,
                                        ELMxxErrorCode *status);
 
+/// Lake blending for history (plan Stage 6.5, L5): per natural column (one
+/// per cell), the packed lake column of the same cell (-1 for none) and the
+/// natural and lake landunit weights on the cell. Each field's lake value
+/// follows its LakeRule (HistData.h); without this call a cell's value is its
+/// natural column's.
+ELMXX_EXTERN void ELMxxHistorySetLandunitWeights(ELMxxType elm,
+                                                 const int *lake_of_natcol,
+                                                 const double *wt_nat,
+                                                 const double *wt_lake,
+                                                 int length,
+                                                 ELMxxErrorCode *status);
+
 /// Number of currently-active history fields, in activation order.
 ELMXX_EXTERN int ELMxxHistoryActiveCount(ELMxxType elm, ELMxxErrorCode *status);
 
