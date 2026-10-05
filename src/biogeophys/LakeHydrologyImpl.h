@@ -805,6 +805,11 @@ static void LakeHydrology(LakeHydrologyData &d) {
   // Pass 4: Snow dynamics (per-column, inline sub-routines)
   // ================================================================
   Kokkos::parallel_for("LakeHydro_snow_physics", nc, KOKKOS_LAMBDA(const int c) {
+    // ELM builds filter_shlakesnowc here, before SnowWater, and never
+    // rebuilds it this step (CombineSnowLayers takes it inout but leaves
+    // it). Step 14 zeroes the empty snow slots of every column IN it.
+    d.in_snow_filter(c) = (d.snl(c) < 0) ? 1 : 0;
+
     // ── Step 7: SnowWater ──
     snowwater_column(c, d);
 
@@ -899,8 +904,13 @@ static void LakeHydrology(LakeHydrologyData &d) {
     }
 
     // ── Step 14: Zero empty snow layers ──
+    // Gated on membership of ELM's snow filter, not on the current snl: a
+    // pack that melts out this step (snl -> 0) is still in the filter, and
+    // ELM zeroes all its slots. Gating on snl < 0 left them stale (glc lake,
+    // Jan-Mar replay, 2026-10-04); harmless to the physics, which reads snow
+    // slots only above snl, but not ELM's state.
     int snl_c = d.snl(c);
-    if (snl_c < 0) {
+    if (d.in_snow_filter(c)) {
       for (int j_f = -NLEVSNO + 1; j_f <= 0; ++j_f) {
         int j = j_f + NLEVSNO - 1;
         if (j_f <= snl_c && snl_c > -NLEVSNO) {

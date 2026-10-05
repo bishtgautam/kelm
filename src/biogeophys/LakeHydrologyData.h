@@ -74,6 +74,7 @@ struct LakeHydrologyData {
   DECLARE_DEVICE_VIEW(2DReal, t_lake)        // (numCols, NLEVLAK) [K]
   DECLARE_DEVICE_VIEW(2DReal, lake_icefrac)  // (numCols, NLEVLAK)
   DECLARE_DEVICE_VIEW(2DI4,   imelt)         // (numCols, NLEVTOT)
+  DECLARE_DEVICE_VIEW(1DI4,   in_snow_filter) // ELMxx-only: ELM filter_shlakesnowc membership, as built before SnowWater
 
   // ── Patch-level inputs (1D) ──
   DECLARE_DEVICE_VIEW(1DReal, qflx_evap_soi) // [mm/s]
@@ -172,6 +173,7 @@ struct LakeHydrologyData {
     ALLOCATE_DEVICE_VIEW(t_lake,        Array2DReal, nc, NLEVLAK)
     ALLOCATE_DEVICE_VIEW(lake_icefrac,  Array2DReal, nc, NLEVLAK)
     ALLOCATE_DEVICE_VIEW_INT(imelt,     Array2DI4,   nc, NLEVTOT)
+    ALLOCATE_DEVICE_VIEW_INT(in_snow_filter, Array1DI4, nc)
 
     // Patch 1D inputs
     ALLOCATE_DEVICE_VIEW(qflx_evap_soi,  Array1DReal, np)

@@ -254,6 +254,7 @@ LakeHydrologyData BuildLakeHydrologyLakeView(::_p_ELMxx *e, double dtime) {
   d.t_lake = c.t_lake;
   d.lake_icefrac = c.lake_icefrac;
   d.imelt = c.imelt;
+  d.in_snow_filter = c.in_snow_filter;
   d.qflx_evap_soi = p.qflx_evap_soi;
   d.qflx_evap_tot = p.qflx_evap_tot;
   d.eflx_sh_tot = p.eflx_sh_tot;

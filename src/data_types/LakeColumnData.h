@@ -73,6 +73,7 @@ struct LakeColumnData {
   DECLARE_DEVICE_VIEW(2DI4,   imelt)       // ELM: col_ef%imelt (C, NLEVTOT)
   DECLARE_DEVICE_VIEW(2DReal, snw_rds)     // ELM: col_ws%snw_rds (C, NLEVSNO) [um]
   DECLARE_DEVICE_VIEW(1DI4,   do_capsnow)  // ELM: col_ws%do_capsnow
+  DECLARE_DEVICE_VIEW(1DI4,   in_snow_filter) // ELMxx-only: LakeHydrology's snow-filter membership (scratch)
 
   // ── Inter-kernel flows (column) ──────────────────────────────────────
   DECLARE_DEVICE_VIEW(1DReal, ks)             // ELM: lakestate_vars%ks_col
@@ -180,6 +181,7 @@ struct LakeColumnData {
     ALLOCATE_DEVICE_VIEW_INT(imelt,   Array2DI4,   nc, NLEVTOT)
     ALLOCATE_DEVICE_VIEW(snw_rds,     Array2DReal, nc, NLEVSNO)
     ALLOCATE_DEVICE_VIEW_INT(do_capsnow, Array1DI4, nc)
+    ALLOCATE_DEVICE_VIEW_INT(in_snow_filter, Array1DI4, nc)
 
     ALLOCATE_DEVICE_VIEW(ks,             Array1DReal, nc)
     ALLOCATE_DEVICE_VIEW(ws,             Array1DReal, nc)
