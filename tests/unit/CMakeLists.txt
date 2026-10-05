@@ -233,3 +233,17 @@ target_link_libraries(test_snow_balance
 )
 
 add_test(NAME SnowBalanceTests COMMAND test_snow_balance)
+
+# Lake surface on the coupled path (Stage 6.5): the lake kernels stepped on
+# persistent lakeCol/lakePatch state, seeded through the registry
+add_executable(test_lake_surface
+    test_lake_surface.cpp
+)
+
+target_link_libraries(test_lake_surface
+    elmxx
+    kokkoscore
+    gtest
+)
+
+add_test(NAME LakeSurfaceTests COMMAND test_lake_surface)

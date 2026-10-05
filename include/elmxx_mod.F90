@@ -8672,6 +8672,83 @@ module elmxx_mod
       integer(c_int)        :: status
     end subroutine ELMxxRestartFieldSet_C
 
+    ! ---- Lake surface (Stage 6.5) ----
+    subroutine ELMxxAllocateLakeSurface_C(elm, numCols, numPatches, status) &
+        bind(C, name="ELMxxAllocateLakeSurface")
+      import :: c_ptr, c_int
+      type(c_ptr), value    :: elm
+      integer(c_int), value :: numCols, numPatches
+      integer(c_int)        :: status
+    end subroutine ELMxxAllocateLakeSurface_C
+
+    subroutine ELMxxRestartFieldFind_C(elm, name, index, status) &
+        bind(C, name="ELMxxRestartFieldFind")
+      import :: c_ptr, c_int, c_char
+      type(c_ptr), value     :: elm
+      character(kind=c_char) :: name(*)
+      integer(c_int)         :: index
+      integer(c_int)         :: status
+    end subroutine ELMxxRestartFieldFind_C
+
+    subroutine ELMxxLakeGatherForcing_C(elm, status) &
+        bind(C, name="ELMxxLakeGatherForcing")
+      import :: c_ptr, c_int
+      type(c_ptr), value    :: elm
+      integer(c_int)        :: status
+    end subroutine ELMxxLakeGatherForcing_C
+
+    subroutine ELMxxComputeSurfaceAlbedoLake_C(elm, status) &
+        bind(C, name="ELMxxComputeSurfaceAlbedoLake")
+      import :: c_ptr, c_int
+      type(c_ptr), value    :: elm
+      integer(c_int)        :: status
+    end subroutine ELMxxComputeSurfaceAlbedoLake_C
+
+    subroutine ELMxxComputeSurfaceRadiationLake_C(elm, status) &
+        bind(C, name="ELMxxComputeSurfaceRadiationLake")
+      import :: c_ptr, c_int
+      type(c_ptr), value    :: elm
+      integer(c_int)        :: status
+    end subroutine ELMxxComputeSurfaceRadiationLake_C
+
+    subroutine ELMxxComputeLakeFluxesLake_C(elm, status) &
+        bind(C, name="ELMxxComputeLakeFluxesLake")
+      import :: c_ptr, c_int
+      type(c_ptr), value    :: elm
+      integer(c_int)        :: status
+    end subroutine ELMxxComputeLakeFluxesLake_C
+
+    subroutine ELMxxComputeLakeTemperatureLake_C(elm, dtime, status) &
+        bind(C, name="ELMxxComputeLakeTemperatureLake")
+      import :: c_ptr, c_int, c_double
+      type(c_ptr), value    :: elm
+      real(c_double), value :: dtime
+      integer(c_int)        :: status
+    end subroutine ELMxxComputeLakeTemperatureLake_C
+
+    subroutine ELMxxComputeLakeHydrologyLake_C(elm, dtime, status) &
+        bind(C, name="ELMxxComputeLakeHydrologyLake")
+      import :: c_ptr, c_int, c_double
+      type(c_ptr), value    :: elm
+      real(c_double), value :: dtime
+      integer(c_int)        :: status
+    end subroutine ELMxxComputeLakeHydrologyLake_C
+
+    subroutine ELMxxComputeBeginWaterBalanceLake_C(elm, status) &
+        bind(C, name="ELMxxComputeBeginWaterBalanceLake")
+      import :: c_ptr, c_int
+      type(c_ptr), value    :: elm
+      integer(c_int)        :: status
+    end subroutine ELMxxComputeBeginWaterBalanceLake_C
+
+    subroutine ELMxxComputeWaterBalanceCheckLake_C(elm, dtime, status) &
+        bind(C, name="ELMxxComputeWaterBalanceCheckLake")
+      import :: c_ptr, c_int, c_double
+      type(c_ptr), value    :: elm
+      real(c_double), value :: dtime
+      integer(c_int)        :: status
+    end subroutine ELMxxComputeWaterBalanceCheckLake_C
+
     function ELMxxHistoryGetNacs_C(elm, status) result(nacs) &
         bind(C, name="ELMxxHistoryGetNacs")
       import :: c_ptr, c_int
@@ -16453,5 +16530,72 @@ contains
     integer(c_int), intent(out) :: status
     call ELMxxHistorySetNacs_C(elm%ptr, nacs, status)
   end subroutine ELMxxHistorySetNacs
+
+  ! ---- Lake surface (Stage 6.5) ----
+  subroutine ELMxxAllocateLakeSurface(elm, numCols, numPatches, status)
+    type(ELMxxType), intent(in) :: elm
+    integer(c_int), intent(in) :: numCols, numPatches
+    integer(c_int), intent(out) :: status
+    call ELMxxAllocateLakeSurface_C(elm%ptr, numCols, numPatches, status)
+  end subroutine ELMxxAllocateLakeSurface
+
+  !> 0-based index of the registry field `name`, or -1.
+  subroutine ELMxxRestartFieldFind(elm, name, index, status)
+    type(ELMxxType), intent(in) :: elm
+    character(len=*), intent(in) :: name
+    integer(c_int), intent(out) :: index, status
+    call ELMxxRestartFieldFind_C(elm%ptr, trim(name)//c_null_char, index, status)
+  end subroutine ELMxxRestartFieldFind
+
+  subroutine ELMxxLakeGatherForcing(elm, status)
+    type(ELMxxType), intent(in) :: elm
+    integer(c_int), intent(out) :: status
+    call ELMxxLakeGatherForcing_C(elm%ptr, status)
+  end subroutine ELMxxLakeGatherForcing
+
+  subroutine ELMxxComputeSurfaceAlbedoLake(elm, status)
+    type(ELMxxType), intent(in) :: elm
+    integer(c_int), intent(out) :: status
+    call ELMxxComputeSurfaceAlbedoLake_C(elm%ptr, status)
+  end subroutine ELMxxComputeSurfaceAlbedoLake
+
+  subroutine ELMxxComputeSurfaceRadiationLake(elm, status)
+    type(ELMxxType), intent(in) :: elm
+    integer(c_int), intent(out) :: status
+    call ELMxxComputeSurfaceRadiationLake_C(elm%ptr, status)
+  end subroutine ELMxxComputeSurfaceRadiationLake
+
+  subroutine ELMxxComputeLakeFluxesLake(elm, status)
+    type(ELMxxType), intent(in) :: elm
+    integer(c_int), intent(out) :: status
+    call ELMxxComputeLakeFluxesLake_C(elm%ptr, status)
+  end subroutine ELMxxComputeLakeFluxesLake
+
+  subroutine ELMxxComputeLakeTemperatureLake(elm, dtime, status)
+    type(ELMxxType), intent(in) :: elm
+    real(c_double), intent(in) :: dtime
+    integer(c_int), intent(out) :: status
+    call ELMxxComputeLakeTemperatureLake_C(elm%ptr, dtime, status)
+  end subroutine ELMxxComputeLakeTemperatureLake
+
+  subroutine ELMxxComputeLakeHydrologyLake(elm, dtime, status)
+    type(ELMxxType), intent(in) :: elm
+    real(c_double), intent(in) :: dtime
+    integer(c_int), intent(out) :: status
+    call ELMxxComputeLakeHydrologyLake_C(elm%ptr, dtime, status)
+  end subroutine ELMxxComputeLakeHydrologyLake
+
+  subroutine ELMxxComputeBeginWaterBalanceLake(elm, status)
+    type(ELMxxType), intent(in) :: elm
+    integer(c_int), intent(out) :: status
+    call ELMxxComputeBeginWaterBalanceLake_C(elm%ptr, status)
+  end subroutine ELMxxComputeBeginWaterBalanceLake
+
+  subroutine ELMxxComputeWaterBalanceCheckLake(elm, dtime, status)
+    type(ELMxxType), intent(in) :: elm
+    real(c_double), intent(in) :: dtime
+    integer(c_int), intent(out) :: status
+    call ELMxxComputeWaterBalanceCheckLake_C(elm%ptr, dtime, status)
+  end subroutine ELMxxComputeWaterBalanceCheckLake
 
 end module elmxx_mod

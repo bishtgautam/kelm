@@ -14,6 +14,8 @@
 #include "data_types/UrbanData.h"
 #include "data_types/UrbanColumnData.h"
 #include "data_types/UrbanPatchData.h"
+#include "data_types/LakeColumnData.h"
+#include "data_types/LakePatchData.h"
 
 // Standalone kernel data structs kept for legacy standalone validation tests.
 // Shared kernels now operate on persistent surface-specific storage via
@@ -57,6 +59,9 @@ struct _p_ELMxx {
   UrbanData         urban;        // urban-only landunit views (5 surface types)
   UrbanColumnData   urbanCol;     // shared-kernel urban column state
   UrbanPatchData    urbanPatch;   // shared-kernel urban patch state
+  LakeColumnData    lakeCol;      // lake surface: column state (Stage 6.5)
+  LakePatchData     lakePatch;    // lake surface: patch state (Stage 6.5)
+  bool lakeSurfaceAllocated = false;
   SharedKernelMetadata shared;    // filters and cross-level forcing for common kernels
   HistoryData       hist;         // history-output masterlist and accumulation state
 
@@ -199,6 +204,17 @@ struct _p_ELMxx {
     numUrbanPatches = numUrbPatches;
     urbanCol = UrbanColumnData(numUrbCols);
     urbanPatch = UrbanPatchData(numUrbPatches, numUrbanLandunits);
+  }
+
+  /// Allocate the lake surface: lakeCol/lakePatch, the coupled path's lake
+  /// state (plan Stage 6.5, L-D1). Distinct from AllocateLakeState below,
+  /// which serves the standalone replay tests only.
+  void AllocateLakeSurface(int nCols, int nPatches) {
+    numLakeColumns = nCols;
+    numLakePatches = nPatches;
+    lakeCol   = LakeColumnData(nCols);
+    lakePatch = LakePatchData(nPatches);
+    lakeSurfaceAllocated = true;
   }
 
   /// Allocate persistent lake column/patch state.

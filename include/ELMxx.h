@@ -2646,6 +2646,37 @@ ELMXX_EXTERN void ELMxxAllocateLakeState(ELMxxType elm,
                                          ELMxxErrorCode *status);
 
 /* ===================================================================
+ *  Lake surface (coupled path, plan Stage 6.5)
+ *
+ *  lakeCol/lakePatch: the lake landunit's own containers, peers of the
+ *  natural and urban ones. Fields are seeded and read by name through the
+ *  restart registry ("lakecol:<field>", "lakepatch:<field>";
+ *  ELMxxRestartFieldFind + Get/Set). One patch per lake column, packed in
+ *  the same order: numPatches must equal numCols.
+ * =================================================================== */
+ELMXX_EXTERN void ELMxxAllocateLakeSurface(ELMxxType elm, int numCols,
+                                           int numPatches,
+                                           ELMxxErrorCode *status);
+/// Per-step forcing for lake columns, gathered from the natural column of the
+/// same cell (lakecol:col_natcol) and the shared per-cell precipitation; the
+/// driver pushes lakepatch:forc_hgt, forc_solad and forc_solai itself.
+/// ELMXX_ERR_INVALID_ARGUMENT if the shared precipitation is not allocated.
+ELMXX_EXTERN void ELMxxLakeGatherForcing(ELMxxType elm, ELMxxErrorCode *status);
+/// Lake ground and patch albedo (snow-free; SNICAR is not run on lake).
+ELMXX_EXTERN void ELMxxComputeSurfaceAlbedoLake(ELMxxType elm, ELMxxErrorCode *status);
+/// Absorbed and reflected shortwave on lake patches.
+ELMXX_EXTERN void ELMxxComputeSurfaceRadiationLake(ELMxxType elm, ELMxxErrorCode *status);
+ELMXX_EXTERN void ELMxxComputeLakeFluxesLake(ELMxxType elm, ELMxxErrorCode *status);
+ELMXX_EXTERN void ELMxxComputeLakeTemperatureLake(ELMxxType elm, double dtime,
+                                                  ELMxxErrorCode *status);
+ELMXX_EXTERN void ELMxxComputeLakeHydrologyLake(ELMxxType elm, double dtime,
+                                                ELMxxErrorCode *status);
+ELMXX_EXTERN void ELMxxComputeBeginWaterBalanceLake(ELMxxType elm, ELMxxErrorCode *status);
+/// lakecol:errh2o = endwb - begwb - net water input * dtime.
+ELMXX_EXTERN void ELMxxComputeWaterBalanceCheckLake(ELMxxType elm, double dtime,
+                                                    ELMxxErrorCode *status);
+
+/* ===================================================================
  *  LakeFluxes (LF)
  * =================================================================== */
 
@@ -2985,6 +3016,11 @@ enum ELMxxRestartKind {
 ELMXX_EXTERN void ELMxxRestartFieldInfo(ELMxxType elm, int i, char *name,
                                         int namelen, int *n1, int *n2, int *kind,
                                         ELMxxErrorCode *status);
+/// Index of the field named `name` ("lakecol:t_lake", ...), or -1 and
+/// ELMXX_ERR_INVALID_ARGUMENT if there is none. Lets the driver seed and read
+/// a container field by name through Get/Set, with no per-field setter.
+ELMXX_EXTERN void ELMxxRestartFieldFind(ELMxxType elm, const char *name,
+                                        int *index, ELMxxErrorCode *status);
 ELMXX_EXTERN void ELMxxRestartFieldGet(ELMxxType elm, int i, double *buf,
                                        int length, ELMxxErrorCode *status);
 ELMXX_EXTERN void ELMxxRestartFieldSet(ELMxxType elm, int i, const double *buf,

@@ -14,6 +14,7 @@ set(ELMXX_SOURCES
     biogeophys/UrbanFluxes.cpp
     main/History.cpp
     main/Restart.cpp
+    main/ELMxxLake.cpp
 )
 
 set(ELMXX_FORTRAN_SOURCES

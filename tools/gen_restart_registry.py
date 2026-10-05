@@ -47,8 +47,12 @@ CONTAINERS = [
     ('UrbanData.h',            'UrbanData',            'urban',        'urban'),
     ('UrbanColumnData.h',      'UrbanColumnData',      'urbanCol',     'urbcol'),
     ('UrbanPatchData.h',       'UrbanPatchData',       'urbanPatch',   'urbpatch'),
-    ('LakePersistentData.h',   'LakePersistentData',   'lakeState',    'lake'),
+    ('LakeColumnData.h',       'LakeColumnData',       'lakeCol',      'lakecol'),
+    ('LakePatchData.h',        'LakePatchData',        'lakePatch',    'lakepatch'),
 ]
+# LakePersistentData (lakeState) is NOT here: since Stage 6.5 the coupled path
+# holds lake state in lakeCol/lakePatch, and lakeState serves only the
+# standalone replay tests, like the per-kernel *Data structs.
 
 # (tag, first allocation extent) -> entity kind. Kind names match
 # ELMxxRestartKind in ELMxx.h.
@@ -68,13 +72,13 @@ KIND_OF_EXTENT = {
     ('urbcol',   'num_columns'):           'URBCOL',
     ('urbpatch', 'num_patches'):           'URBPATCH',
     ('urbpatch', 'num_landunits'):         'URBLUN',
-    ('lake',     'nCols'):                 'LAKECOL',
-    ('lake',     'nPatches'):              'LAKEPATCH',
+    ('lakecol',  'nc'):                    'LAKECOL',
+    ('lakepatch', 'np'):                   'LAKEPATCH',
 }
 
 # Views holding rank-local subgrid indices, whatever their extent.
 TOPO_VIEWS = {'col_gridcell', 'col_topounit', 'col_pfti',
-              'patch_column', 'patch_landunit'}
+              'patch_column', 'patch_landunit', 'col_natcol'}
 
 ALLOC = re.compile(r'ALLOCATE_DEVICE_VIEW\w*\(\s*(\w+)\s*,\s*\w+\s*,\s*(\w+)')
 

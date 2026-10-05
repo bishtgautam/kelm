@@ -170,6 +170,24 @@ void ELMxxRestartFieldInfo(ELMxxType elm, int i, char *name, int namelen,
   } catch (...) { *status = ELMXX_ERR_INTERNAL; }
 }
 
+void ELMxxRestartFieldFind(ELMxxType elm, const char *name, int *index,
+                           ELMxxErrorCode *status) {
+  if (!ELMXX::ValidateInputsWithData(elm, index, status)) return;
+  if (name == nullptr) { *status = ELMXX_ERR_INVALID_ARGUMENT; return; }
+  try {
+    const std::vector<RestartField> f = AllFields(*elm);
+    for (size_t k = 0; k < f.size(); ++k) {
+      if (f[k].name == name) {
+        *index = static_cast<int>(k);
+        *status = ELMXX_SUCCESS;
+        return;
+      }
+    }
+    *index = -1;
+    *status = ELMXX_ERR_INVALID_ARGUMENT;
+  } catch (...) { *status = ELMXX_ERR_INTERNAL; }
+}
+
 void ELMxxRestartFieldGet(ELMxxType elm, int i, double *buf, int length,
                           ELMxxErrorCode *status) {
   if (!ELMXX::ValidateInputsWithData(elm, buf, status)) return;
