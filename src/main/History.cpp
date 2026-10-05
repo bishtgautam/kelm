@@ -126,7 +126,7 @@ void SetLakeRule(_p_ELMxx &elm, const std::string &name, LakeRule rule,
 /// lakeCol / lakePatch field by name. Resolved per accumulate call, never
 /// stored: the lake surface is allocated after the fields are registered.
 Array1DReal LakeView(_p_ELMxx &e, LakeRule rule, const std::string &n) {
-  if (rule == LakeRule::COL) {
+  if (rule == LakeRule::COL || rule == LakeRule::LAKE_ONLY_COL) {
     auto &c = e.lakeCol;
     if (n == "t_grnd") return c.t_grnd;
     if (n == "h2osno") return c.h2osno;
@@ -141,6 +141,8 @@ Array1DReal LakeView(_p_ELMxx &e, LakeRule rule, const std::string &n) {
     if (n == "qflx_sl_top_soil") return c.qflx_sl_top_soil;
     if (n == "forc_rain") return c.forc_rain;
     if (n == "forc_snow") return c.forc_snow;
+    if (n == "lake_icethick") return c.lake_icethick;
+    if (n == "savedtke1") return c.savedtke1;
   } else {
     auto &p = e.lakePatch;
     if (n == "t_veg") return p.t_veg;
@@ -159,6 +161,7 @@ Array1DReal LakeView(_p_ELMxx &e, LakeRule rule, const std::string &n) {
     if (n == "qflx_evap_tot") return p.qflx_evap_tot;
     if (n == "errsol") return p.errsol;
     if (n == "errseb") return p.errseb;
+    if (n == "eflx_grnd_lake") return p.eflx_grnd_lake;
   }
   throw std::logic_error("LakeView: no lake field " + n);
 }
@@ -213,6 +216,9 @@ void RegisterLakeRules(_p_ELMxx &elm) {
   }
   // ELM ColumnDataType InitCold's t_h2osfc, never updated over lake.
   SetLakeRule(elm, "TH2OSFC", R::CONST, "", "", 274.0);
+  SetLakeRule(elm, "LAKEICETHICK", R::LAKE_ONLY_COL, "lake_icethick");
+  SetLakeRule(elm, "TKE1", R::LAKE_ONLY_COL, "savedtke1");
+  SetLakeRule(elm, "EFLX_GRND_LAKE", R::LAKE_ONLY_PATCH, "eflx_grnd_lake");
   // NATURAL_ONLY (spval over lake): INT_SNOW, FSAT, FCOV, ZWT, SoilAlpha,
   // BTRAN, SABG_PEN; and the deposition forcing, identical on every column.
 }
@@ -486,6 +492,21 @@ void RegisterAllHistoryFields(_p_ELMxx &elm) {
   RegisterHistoryField(elm, "QVEGT", HistLevel::PATCH_TO_COL,
                        elm.naturalPatch.qflx_tran_veg, "mm/s",
                        "canopy transpiration", true);
+  // Lake-only fields (ELM set_nolake=spval). Their natural source is a
+  // placeholder never read: the LAKE_ONLY rules take the lake surface's value,
+  // or spval where a cell has no lake. Off by default; the lake twins list
+  // them in elmxx_hist_fincl.
+  RegisterHistoryField(elm, "LAKEICETHICK", HistLevel::COL,
+                       elm.naturalCol.t_grnd, "m",
+                       "thickness of lake ice (including physical expansion on freezing)",
+                       false);
+  RegisterHistoryField(elm, "TKE1", HistLevel::COL, elm.naturalCol.t_grnd,
+                       "W/(mK)", "top lake level eddy thermal conductivity",
+                       false);
+  RegisterHistoryField(elm, "EFLX_GRND_LAKE", HistLevel::COL,
+                       elm.naturalCol.t_grnd, "W/m^2",
+                       "net heat flux into lake/snow surface, excluding light transmission",
+                       false);
   RegisterLakeRules(elm);
 }
 
@@ -514,9 +535,12 @@ void HistoryAccumulate(_p_ELMxx &elm) {
     const AvgFlag flag = f.avgflag;
     const bool patch_level = (f.level == HistLevel::PATCH_TO_COL);
 
-    const LakeRule rule = blend ? f.lake_rule : LakeRule::NATURAL_ONLY;
+    const bool lake_only = (f.lake_rule == LakeRule::LAKE_ONLY_COL ||
+                            f.lake_rule == LakeRule::LAKE_ONLY_PATCH);
+    const LakeRule rule = (blend || lake_only) ? f.lake_rule : LakeRule::NATURAL_ONLY;
     Array1DReal lsrc, lsrc2;
-    if (rule == LakeRule::COL || rule == LakeRule::PATCH) {
+    if (blend && rule != LakeRule::NATURAL_ONLY && rule != LakeRule::ZERO &&
+        rule != LakeRule::CONST) {
       lsrc = LakeView(elm, rule, f.lake_name);
       if (!f.lake_name2.empty()) lsrc2 = LakeView(elm, rule, f.lake_name2);
     }
@@ -539,7 +563,11 @@ void HistoryAccumulate(_p_ELMxx &elm) {
           } else {
             val = is_product ? src(c) * src2(c) : src(c);
           }
-          if (rule != LakeRule::NATURAL_ONLY) {
+          if (lake_only) {
+            // The cell value is the lake's, or missing without a lake.
+            const int lk = blend ? lake_of(c) : -1;
+            val = (lk >= 0) ? lsrc(lk) : SPVAL;
+          } else if (rule != LakeRule::NATURAL_ONLY) {
             const int lk = lake_of(c);
             if (lk >= 0) {
               Real lval = 0.0;

@@ -32,7 +32,10 @@ enum class HistLevel { COL, PATCH_TO_COL };
 ///   COL / PATCH   the lake surface's own field, lakeCol.<lake_name> /
 ///                 lakePatch.<lake_name>, resolved at accumulate time (the
 ///                 lake surface is allocated after registration).
-enum class LakeRule { NATURAL_ONLY, ZERO, CONST, COL, PATCH };
+///   LAKE_ONLY_COL / LAKE_ONLY_PATCH   a lake-only field (ELM set_nolake=
+///                 spval): the cell value IS the lake's, spval without lake.
+enum class LakeRule { NATURAL_ONLY, ZERO, CONST, COL, PATCH,
+                      LAKE_ONLY_COL, LAKE_ONLY_PATCH };
 
 /// How a step's value combines into hbuf — ELM's avgflag ('A','I','X','M').
 enum class AvgFlag { AVG, INST, MAX, MIN };
