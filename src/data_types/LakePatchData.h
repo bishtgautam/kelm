@@ -25,6 +25,9 @@ struct LakePatchData {
   DECLARE_DEVICE_VIEW(1DReal, forc_hgt)   // ELM: atm2lnd_vars%forc_hgt_grc — reference height [m]
   DECLARE_DEVICE_VIEW(2DReal, albd)       // ELM: surfalb_vars%albd_patch (P, NUMRAD)
   DECLARE_DEVICE_VIEW(2DReal, albi)       // ELM: surfalb_vars%albi_patch (P, NUMRAD)
+  DECLARE_DEVICE_VIEW(2DReal, ftdd)       // ELM: surfalb_vars%ftdd_patch (P, NUMRAD)
+  DECLARE_DEVICE_VIEW(2DReal, ftid)       // ELM: surfalb_vars%ftid_patch (P, NUMRAD)
+  DECLARE_DEVICE_VIEW(2DReal, ftii)       // ELM: surfalb_vars%ftii_patch (P, NUMRAD)
 
   // ── SurfaceRadiation outputs ─────────────────────────────────────────
   DECLARE_DEVICE_VIEW(1DReal, sabg)       // ELM: solarabs_vars%sabg_patch [W/m2]
@@ -85,6 +88,9 @@ struct LakePatchData {
     ALLOCATE_DEVICE_VIEW(forc_hgt,   Array1DReal, np)
     ALLOCATE_DEVICE_VIEW(albd,       Array2DReal, np, NUMRAD)
     ALLOCATE_DEVICE_VIEW(albi,       Array2DReal, np, NUMRAD)
+    ALLOCATE_DEVICE_VIEW(ftdd,       Array2DReal, np, NUMRAD)
+    ALLOCATE_DEVICE_VIEW(ftid,       Array2DReal, np, NUMRAD)
+    ALLOCATE_DEVICE_VIEW(ftii,       Array2DReal, np, NUMRAD)
 
     ALLOCATE_DEVICE_VIEW(sabg,       Array1DReal, np)
     ALLOCATE_DEVICE_VIEW(sabg_lyr,   Array2DReal, np, NLEVSNO + 1)

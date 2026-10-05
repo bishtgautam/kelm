@@ -180,7 +180,12 @@ void LakeFluxesPatch(int p, const LakeData &lake) {
   const double displa = 0.0;
   double um, obu;
   MoninObukIni(ur, thv, dthv, forc_hgt_u - displa, z0mg, um, obu);
-  double obuold = obu;
+  // ELM starts obuold at 0, so the first iteration never counts as a sign
+  // change. Starting it at MoninObukIni's obu did: when the first iteration
+  // flipped stability, nmozsgn reached 3 one iteration early and the loop
+  // stopped on the wrong side of the oscillation (ram1 2787 s/m vs ELM's
+  // 621; 5 steps of a brazil lake year, all Aug-Sep, 2026-10-04).
+  double obuold = 0.0;
   int nmozsgn = 0;
 
   // Iteration state

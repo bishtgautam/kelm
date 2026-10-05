@@ -17,6 +17,9 @@
 #include <Kokkos_Core.hpp>
 #include <gtest/gtest.h>
 
+#include <cstdio>
+#include <cstdlib>
+
 #include <cmath>
 #include <string>
 #include <vector>
@@ -94,7 +97,12 @@ protected:
     reader_ = std::make_unique<DiagnosticReader>(path);
 
     // Get lake topology from lakeflux_in at timestep 1
-    auto inputs = reader_->get_inputs("lakeflux", 1);
+    // Topology from the FIRST recorded step, not step 1: a binary recorded
+    // from a restart (a probe window) starts late, and asking for step 1
+    // skipped the whole suite -- which gtest still counts as passed.
+    const auto steps = reader_->timesteps();
+    if (steps.empty()) { reader_.reset(); return; }
+    auto inputs = reader_->get_inputs("lakeflux", steps.front());
 
     // filter_lakec: 1-based Fortran column indices
     auto flc_it = inputs.find("filter_lakec");
@@ -178,6 +186,7 @@ protected:
 
     auto inputs  = reader_->get_inputs("lakeflux", ts);
     auto outputs = reader_->get_outputs("lakeflux", ts);
+    ASSERT_FALSE(outputs.empty()) << "no lakeflux records at step " << ts;
 
     const int lc = lake_col_idx_;   // 0-based into full binary arrays
     const int lp = lake_patch_idx_;
@@ -330,6 +339,38 @@ TEST_F(LakeFluxValidation, Timestep10)  { validate_timestep(10);  }
 TEST_F(LakeFluxValidation, Timestep50)  { validate_timestep(50);  }
 TEST_F(LakeFluxValidation, Timestep100) { validate_timestep(100); }
 TEST_F(LakeFluxValidation, Timestep200) { validate_timestep(200); }
+
+// Every recorded step, stopping at the first that fails. Opt-in
+// (ELMXX_LAKE_SWEEP=1): the four fixed steps above are the CTest default,
+// and a long probe binary has thousands. The coupled lake twins showed an
+// August-September excursion (Stage 6.5); this is how to grade a window.
+TEST_F(LakeFluxValidation, SweepAll) {
+  if (!std::getenv("ELMXX_LAKE_SWEEP")) {
+    GTEST_SKIP() << "set ELMXX_LAKE_SWEEP=1 to replay every recorded step";
+  }
+  int n = 0;
+  // ELMXX_LAKE_SWEEP=<step>: replay that one step only.
+  const int only = std::atoi(std::getenv("ELMXX_LAKE_SWEEP"));
+  for (int ts : reader_->timesteps()) {
+    if (only > 0 && ts != only) continue;
+    if (reader_->get_outputs("lakeflux", ts).empty()) continue;
+    // ELMXX_LAKE_SWEEP=all: grade every step rather than stop at the first
+    // failure; "STEP n" tags the messages that follow for post-processing.
+    if (std::string(std::getenv("ELMXX_LAKE_SWEEP")) == "all") {
+      std::printf("STEP %d\n", ts);
+      validate_timestep(ts);
+      ++n;
+      continue;
+    }
+    validate_timestep(ts);
+    ++n;
+    if (HasFailure()) {
+      ADD_FAILURE() << "first failing step: " << ts;
+      return;
+    }
+  }
+  std::printf("  lakeflux: replayed %d steps\n", n);
+}
 
 // ─── main ───────────────────────────────────────────────────────────────
 

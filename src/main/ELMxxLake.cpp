@@ -386,6 +386,9 @@ void ELMxxComputeSurfaceAlbedoLake(ELMxxType elm, ELMxxErrorCode *status) {
             lc.albgri(c, ib) = 0.0;
             lp.albd(p, ib) = 1.0;
             lp.albi(p, ib) = 1.0;
+            lp.ftdd(p, ib) = 0.0;
+            lp.ftid(p, ib) = 0.0;
+            lp.ftii(p, ib) = 0.0;
           }
           if (cz <= 0.0) return;
           const double tg = lc.t_grnd(c);
@@ -413,6 +416,9 @@ void ELMxxComputeSurfaceAlbedoLake(ELMxxType elm, ELMxxErrorCode *status) {
             lc.albgri(c, ib) = soi;
             lp.albd(p, ib) = lc.albgrd(c, ib); // non-vegetated: ftdd 1, ftid 0, ftii 1
             lp.albi(p, ib) = lc.albgri(c, ib);
+            lp.ftdd(p, ib) = 1.0;
+            lp.ftid(p, ib) = 0.0;
+            lp.ftii(p, ib) = 1.0;
           }
         });
     Kokkos::fence();
@@ -421,8 +427,11 @@ void ELMxxComputeSurfaceAlbedoLake(ELMxxType elm, ELMxxErrorCode *status) {
 }
 
 // ELM: SurfaceRadiationMod :: SurfaceRadiation, for lake patches. No canopy
-// (fabd = fabi = 0); transmission is ftdd = 1, ftid = 0, ftii = 1 by day and
-// 0 by night, which is what SurfaceAlbedo leaves for a non-vegetated patch.
+// (fabd = fabi = 0). Transmission is whatever the LAST albedo pass left --
+// ftdd = 1, ftid = 0, ftii = 1 if the sun was up for this step, 0 if not --
+// never a day/night test on the current coszen, which is the NEXT radiation
+// step's sun: at sunset that test dropped the step's last daylight (lake
+// SABG 0.7% low over a year, FSR exact, 2026-10-04).
 // Without snow layers all of sabg goes to ground layer 1. With snow layers
 // ELM splits it by SNICAR's per-layer factors, which do not exist for lake
 // yet; this takes ELM's own fallback for when they disagree with sabg (top
@@ -435,11 +444,11 @@ void ELMxxComputeSurfaceRadiationLake(ELMxxType elm, ELMxxErrorCode *status) {
     Kokkos::parallel_for("SurfaceRadiationLake", elm->numLakePatches,
         KOKKOS_LAMBDA(const int p) {
           const int c = lp.patch_column(p);
-          const bool day = lc.coszen(c) > 0.0;
           double sabg = 0.0, fsr = 0.0;
           for (int ib = 0; ib < NUMRAD; ++ib) {
-            const double trd = day ? lp.forc_solad(p, ib) : 0.0;
-            const double tri = day ? lp.forc_solai(p, ib) : 0.0;
+            const double trd = lp.forc_solad(p, ib) * lp.ftdd(p, ib);
+            const double tri = lp.forc_solad(p, ib) * lp.ftid(p, ib)
+                             + lp.forc_solai(p, ib) * lp.ftii(p, ib);
             sabg += trd * (1.0 - lc.albgrd(c, ib)) + tri * (1.0 - lc.albgri(c, ib));
             fsr  += lp.albd(p, ib) * lp.forc_solad(p, ib) + lp.albi(p, ib) * lp.forc_solai(p, ib);
           }
