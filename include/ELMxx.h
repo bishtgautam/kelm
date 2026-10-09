@@ -675,6 +675,50 @@ ELMXX_EXTERN void ELMxxComputeUrbanFluxes(ELMxxType elm,
                                            ELMxxErrorCode *status);
 
 /* ===================================================================
+ *  UrbanAlbedo (plan Stage 6.7, U3)
+ *
+ *  Surface-indexed: `surf` is 0 roof, 1 sunlit wall, 2 shaded wall,
+ *  3 impervious road, 4 pervious road (Topology.h SURF_*); `beam` is
+ *  0 direct, 1 diffuse. 2-D arrays are (numUrbanLandunits, NUMRAD),
+ *  column-major, as the other urban 2-D setters.
+ * =================================================================== */
+
+/// Run UrbanAlbedo over all urban landunits. Writes the per-surface
+/// absorption factors UrbanRadiation reads (sabsDir/sabsDif).
+ELMXX_EXTERN void ELMxxComputeUrbanAlbedo(ELMxxType elm,
+                                          ELMxxErrorCode *status);
+
+/// Set the next-step cosine of the solar zenith angle per landunit (L,).
+ELMXX_EXTERN void ELMxxSetUrbanCoszen(ELMxxType elm, const double *values,
+                                      int length, ELMxxErrorCode *status);
+
+/// Set a surface's snow mass [mm] (L,). Roof and roads only.
+ELMXX_EXTERN void ELMxxSetUrbanH2osno(ELMxxType elm, int surf,
+                                      const double *values, int length,
+                                      ELMxxErrorCode *status);
+
+/// Set a surface's snow-free albedo (L, NUMRAD).
+ELMXX_EXTERN void ELMxxSetUrbanBaseAlbedo(ELMxxType elm, int surf, int beam,
+                                          const double *values,
+                                          const int size[2],
+                                          ELMxxErrorCode *status);
+
+/// Get a surface's absorbed solar per unit incident flux (L, NUMRAD).
+ELMXX_EXTERN void ELMxxGetUrbanSabs(ELMxxType elm, int surf, int beam,
+                                    double *values, const int size[2],
+                                    ELMxxErrorCode *status);
+
+/// Get a surface's column ground albedo, ELM albgrd/albgri (L, NUMRAD).
+ELMXX_EXTERN void ELMxxGetUrbanGrndAlbedo(ELMxxType elm, int surf, int beam,
+                                          double *values, const int size[2],
+                                          ELMxxErrorCode *status);
+
+/// Get a surface's patch albedo, ELM albd/albi (L, NUMRAD).
+ELMXX_EXTERN void ELMxxGetUrbanSurfAlbedo(ELMxxType elm, int surf, int beam,
+                                          double *values, const int size[2],
+                                          ELMxxErrorCode *status);
+
+/* ===================================================================
  *  Setters — UrbanFluxes inputs (landunit-level)
  * =================================================================== */
 

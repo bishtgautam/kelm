@@ -70,6 +70,21 @@ struct UrbanSurfaceRadData {
   DECLARE_DEVICE_VIEW(2DReal, sabsDir)        // ELM: solarabs_vars%sabs_*_dir_lun (per surface: sabs_roof, sabs_sunwall, sabs_shadewall, sabs_improad, sabs_perroad) + _dir — sabs_*_dir_lun(l, ib)
   DECLARE_DEVICE_VIEW(2DReal, sabsDif)        // ELM: solarabs_vars%sabs_*_dif_lun (per surface: sabs_roof, sabs_sunwall, sabs_shadewall, sabs_improad, sabs_perroad) + _dif — sabs_*_dif_lun(l, ib)
 
+  // Snow-free albedos, (numLandunits, NUMRAD): UrbanAlbedo inputs, from
+  // surfdata. ELM has one wall albedo; both wall surfaces carry it.
+  DECLARE_DEVICE_VIEW(2DReal, baseAlbedoDir)  // ELM: urbanparams_vars%alb_{roof,wall,improad,perroad}_dir(l, ib)
+  DECLARE_DEVICE_VIEW(2DReal, baseAlbedoDif)  // ELM: urbanparams_vars%alb_{roof,wall,improad,perroad}_dif(l, ib)
+
+  // ── Outputs — UrbanAlbedo (written by ComputeUrbanAlbedo) ─────────
+  // sabsDir/sabsDif above are UrbanAlbedo's main outputs. These two pairs are
+  // the surface's reflected solar per unit incident flux: the ground albedo
+  // of its column and the albedo of its patch. They differ only at night,
+  // where ELM leaves the column at 0 and the patch at its p2g sentinel.
+  DECLARE_DEVICE_VIEW(2DReal, grndAlbedoDir)  // ELM: surfalb_vars%albgrd_col(c, ib), the surface's column
+  DECLARE_DEVICE_VIEW(2DReal, grndAlbedoDif)  // ELM: surfalb_vars%albgri_col(c, ib)
+  DECLARE_DEVICE_VIEW(2DReal, surfAlbedoDir)  // ELM: surfalb_vars%albd_patch(p, ib), the surface's patch
+  DECLARE_DEVICE_VIEW(2DReal, surfAlbedoDif)  // ELM: surfalb_vars%albi_patch(p, ib)
+
   // ── Outputs — Radiation ────────────────────────────────────────────
 
   DECLARE_DEVICE_VIEW(1DReal, netLongwave)    // ELM: net_longwave lwnet_* (per surface: lwnet_roof, lwnet_sunwall, lwnet_shadewall, lwnet_improad, lwnet_perroad) — lwnet per surface [W/m²]
@@ -98,6 +113,14 @@ struct UrbanSurfaceRadData {
     ALLOCATE_DEVICE_VIEW(temperature, Array1DReal, numLandunits)
     ALLOCATE_DEVICE_VIEW(sabsDir,     Array2DReal, numLandunits, nBands)
     ALLOCATE_DEVICE_VIEW(sabsDif,     Array2DReal, numLandunits, nBands)
+    ALLOCATE_DEVICE_VIEW(baseAlbedoDir, Array2DReal, numLandunits, nBands)
+    ALLOCATE_DEVICE_VIEW(baseAlbedoDif, Array2DReal, numLandunits, nBands)
+
+    // Outputs — UrbanAlbedo
+    ALLOCATE_DEVICE_VIEW(grndAlbedoDir, Array2DReal, numLandunits, nBands)
+    ALLOCATE_DEVICE_VIEW(grndAlbedoDif, Array2DReal, numLandunits, nBands)
+    ALLOCATE_DEVICE_VIEW(surfAlbedoDir, Array2DReal, numLandunits, nBands)
+    ALLOCATE_DEVICE_VIEW(surfAlbedoDif, Array2DReal, numLandunits, nBands)
 
     // Outputs — Radiation
     ALLOCATE_DEVICE_VIEW(netLongwave,    Array1DReal, numLandunits)
@@ -172,6 +195,14 @@ struct UrbanData {
   DECLARE_DEVICE_VIEW(1DReal, fracSnoImproad)  // ELM: col_ws%frac_sno — for impervious road (L)
   DECLARE_DEVICE_VIEW(1DReal, fracSnoPerroad)  // ELM: col_ws%frac_sno — for pervious road (L)
 
+  // ── UrbanAlbedo inputs ─────────────────────────────────────────────
+  // Snow mass switches the urban snow albedo on (ELM: SnowAlbedo).
+
+  DECLARE_DEVICE_VIEW(1DReal, h2osnoRoof)      // ELM: col_ws%h2osno — for roof (L) [mm]
+  DECLARE_DEVICE_VIEW(1DReal, h2osnoImproad)   // ELM: col_ws%h2osno — for impervious road (L) [mm]
+  DECLARE_DEVICE_VIEW(1DReal, h2osnoPerroad)   // ELM: col_ws%h2osno — for pervious road (L) [mm]
+  DECLARE_DEVICE_VIEW(1DReal, coszen)          // ELM: UrbanAlbedo local coszen(l) = surfalb_vars%coszen_col(coli(l)), next-step cosine of the solar zenith angle (L)
+
   // ── Atmospheric forcing for fluxes (per landunit) ──────────────────
 
   DECLARE_DEVICE_VIEW(1DReal, forcT)     // ELM: top_as%tbot (UrbanFluxes forc_t) — air temperature [K]
@@ -234,6 +265,12 @@ struct UrbanData {
     ALLOCATE_DEVICE_VIEW(fracSnoRoof,    Array1DReal, nLandunits)
     ALLOCATE_DEVICE_VIEW(fracSnoImproad, Array1DReal, nLandunits)
     ALLOCATE_DEVICE_VIEW(fracSnoPerroad, Array1DReal, nLandunits)
+
+    // UrbanAlbedo inputs
+    ALLOCATE_DEVICE_VIEW(h2osnoRoof,    Array1DReal, nLandunits)
+    ALLOCATE_DEVICE_VIEW(h2osnoImproad, Array1DReal, nLandunits)
+    ALLOCATE_DEVICE_VIEW(h2osnoPerroad, Array1DReal, nLandunits)
+    ALLOCATE_DEVICE_VIEW(coszen,        Array1DReal, nLandunits)
 
     // Atmospheric forcing for fluxes
     ALLOCATE_DEVICE_VIEW(forcT,     Array1DReal, nLandunits)

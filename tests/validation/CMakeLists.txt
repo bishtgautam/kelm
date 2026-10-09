@@ -111,6 +111,28 @@ foreach(test ${VAL_TESTS})
     endif()
 endforeach()
 
+# ── Urban twin replays (plan Stage 6.7): the urban twin's own binary ──
+# ELMXX_URBAN_DIAG_BINARY_PATH: brazil_urban100 or nhcell_urban, recorded by
+# the instrumented ELM (urbanalb_in/out). Unset -> the test skips.
+if(ELMXX_URBAN_DIAG_BINARY_PATH)
+    message(STATUS "Urban validation tests enabled: ${ELMXX_URBAN_DIAG_BINARY_PATH}")
+endif()
+foreach(test test_urbanalb_val)
+    if(EXISTS "${CMAKE_CURRENT_SOURCE_DIR}/${test}.cpp")
+        add_executable(${test} ${test}.cpp)
+        target_link_libraries(${test} PRIVATE elmxx kokkoscore gtest)
+        target_include_directories(${test} PRIVATE
+            ${PROJECT_SOURCE_DIR}/include
+            ${PROJECT_SOURCE_DIR}/src
+            ${CMAKE_CURRENT_SOURCE_DIR}
+        )
+        target_compile_definitions(${test} PRIVATE
+            "ELMXX_URBAN_DIAG_BINARY_PATH=\"${ELMXX_URBAN_DIAG_BINARY_PATH}\""
+        )
+        add_test(NAME ${test} COMMAND ${test})
+    endif()
+endforeach()
+
 # ── SNICAR validation (separate reference binary + optics fixture) ──
 if(EXISTS "${CMAKE_CURRENT_SOURCE_DIR}/test_snicar_val.cpp")
     add_executable(test_snicar_val test_snicar_val.cpp)

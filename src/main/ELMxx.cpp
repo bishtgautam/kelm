@@ -35,6 +35,7 @@ namespace ELMXX {
 void ComputeSurfaceRadiation(_p_ELMxx &elm);
 void ComputeUrbanRadiation(_p_ELMxx &elm);
 void ComputeUrbanFluxes(_p_ELMxx &elm);
+void ComputeUrbanAlbedo(_p_ELMxx &elm);
 void ComputeCanopyHydrology(_p_ELMxx &elm, const Real dtime);
 void ComputeSnowWater(_p_ELMxx &elm, const Real dtime);
 void ComputeSnowCompaction(_p_ELMxx &elm, const Real dtime);
@@ -924,6 +925,105 @@ void ELMxxComputeSurfaceRadiation(ELMxxType elm, ELMxxErrorCode *status) {
 /* ===================================================================
  *  Physics — UrbanRadiation
  * =================================================================== */
+
+/* ===================================================================
+ *  UrbanAlbedo (plan Stage 6.7, U3)
+ * =================================================================== */
+
+namespace {
+
+/// The per-surface container for a C-API surface index (Topology.h SURF_*),
+/// or nullptr when out of range.
+ELMXX::UrbanSurfaceRadData *UrbanSurfaceByIndex(ELMxxType elm, int surf) {
+  switch (surf) {
+    case 0: return &elm->urban.roof;
+    case 1: return &elm->urban.sunlitWall;
+    case 2: return &elm->urban.shadedWall;
+    case 3: return &elm->urban.imperviousRoad;
+    case 4: return &elm->urban.perviousRoad;
+    default: return nullptr;
+  }
+}
+
+} // namespace
+
+void ELMxxComputeUrbanAlbedo(ELMxxType elm, ELMxxErrorCode *status) {
+  if (elm == nullptr || status == nullptr) {
+    if (status) *status = ELMXX_ERR_INVALID_ARGUMENT;
+    return;
+  }
+  try {
+    ELMXX::ComputeUrbanAlbedo(*elm);
+    *status = ELMXX_SUCCESS;
+  } catch (...) {
+    *status = ELMXX_ERR_INTERNAL;
+  }
+}
+
+void ELMxxSetUrbanCoszen(ELMxxType elm, const double *values, int length,
+                         ELMxxErrorCode *status) {
+  if (!ELMXX::ValidateInputsWithData(elm, values, status)) return;
+  ELMXX::SetView1D(elm->urban.coszen, values, length, status);
+}
+
+void ELMxxSetUrbanH2osno(ELMxxType elm, int surf, const double *values,
+                         int length, ELMxxErrorCode *status) {
+  if (!ELMXX::ValidateInputsWithData(elm, values, status)) return;
+  switch (surf) {
+    case 0: ELMXX::SetView1D(elm->urban.h2osnoRoof, values, length, status); return;
+    case 3: ELMXX::SetView1D(elm->urban.h2osnoImproad, values, length, status); return;
+    case 4: ELMXX::SetView1D(elm->urban.h2osnoPerroad, values, length, status); return;
+    default: *status = ELMXX_ERR_INVALID_ARGUMENT; return;  // walls hold no snow
+  }
+}
+
+void ELMxxSetUrbanBaseAlbedo(ELMxxType elm, int surf, int beam,
+                             const double *values, const int size[2],
+                             ELMxxErrorCode *status) {
+  if (!ELMXX::ValidateInputsWithSize(elm, values, size, status)) return;
+  auto *s = UrbanSurfaceByIndex(elm, surf);
+  if (s == nullptr || beam < 0 || beam > 1) {
+    *status = ELMXX_ERR_INVALID_ARGUMENT;
+    return;
+  }
+  ELMXX::SetView2D(beam == 0 ? s->baseAlbedoDir : s->baseAlbedoDif, values,
+                   size, status);
+}
+
+void ELMxxGetUrbanSabs(ELMxxType elm, int surf, int beam, double *values,
+                       const int size[2], ELMxxErrorCode *status) {
+  if (!ELMXX::ValidateInputsWithData(elm, values, status)) return;
+  auto *s = UrbanSurfaceByIndex(elm, surf);
+  if (s == nullptr || beam < 0 || beam > 1) {
+    *status = ELMXX_ERR_INVALID_ARGUMENT;
+    return;
+  }
+  ELMXX::GetView2D(beam == 0 ? s->sabsDir : s->sabsDif, values, size, status);
+}
+
+void ELMxxGetUrbanGrndAlbedo(ELMxxType elm, int surf, int beam, double *values,
+                             const int size[2], ELMxxErrorCode *status) {
+  if (!ELMXX::ValidateInputsWithData(elm, values, status)) return;
+  auto *s = UrbanSurfaceByIndex(elm, surf);
+  if (s == nullptr || beam < 0 || beam > 1) {
+    *status = ELMXX_ERR_INVALID_ARGUMENT;
+    return;
+  }
+  ELMXX::GetView2D(beam == 0 ? s->grndAlbedoDir : s->grndAlbedoDif, values,
+                   size, status);
+}
+
+void ELMxxGetUrbanSurfAlbedo(ELMxxType elm, int surf, int beam, double *values,
+                             const int size[2], ELMxxErrorCode *status) {
+  if (!ELMXX::ValidateInputsWithData(elm, values, status)) return;
+  auto *s = UrbanSurfaceByIndex(elm, surf);
+  if (s == nullptr || beam < 0 || beam > 1) {
+    *status = ELMXX_ERR_INVALID_ARGUMENT;
+    return;
+  }
+  ELMXX::GetView2D(beam == 0 ? s->surfAlbedoDir : s->surfAlbedoDif, values,
+                   size, status);
+}
 
 void ELMxxComputeUrbanRadiation(ELMxxType elm, ELMxxErrorCode *status) {
   if (elm == nullptr || status == nullptr) {

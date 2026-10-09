@@ -5,6 +5,7 @@ set(ELMXX_SOURCES
     utils/KokkosWrappers.cpp
     biogeophys/SurfaceRadiation.cpp
     biogeophys/UrbanRadiation.cpp
+    biogeophys/UrbanAlbedo.cpp
     biogeophys/CanopyHydrology.cpp
     biogeophys/SnowHydrology.cpp
     biogeophys/CanopySunShadeFractions.cpp

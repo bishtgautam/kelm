@@ -108,10 +108,13 @@ struct UrbanTopology {
   }
 
   /// Discover urban topology from the diagnostic reader at a given timestep.
-  /// Reads urbanrad inputs: filter_urbanl, ctype, lun_coli, lun_colf, patch_column.
-  static UrbanTopology discover(const DiagnosticReader &reader, int timestep) {
+  /// Reads `kernel` inputs: filter_urbanl, ctype, lun_coli, lun_colf,
+  /// patch_column. Both "urbanrad" and "urbanalb" record them; urbanalb's
+  /// filter is ELM's inactive_and_active one.
+  static UrbanTopology discover(const DiagnosticReader &reader, int timestep,
+                                const char *kernel = "urbanrad") {
     UrbanTopology u;
-    auto inp = reader.get_inputs("urbanrad", timestep);
+    auto inp = reader.get_inputs(kernel, timestep);
     if (inp.empty()) return u;
 
     // filter_urbanl: 1-based landunit indices
