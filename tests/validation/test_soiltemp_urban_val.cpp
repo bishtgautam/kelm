@@ -293,7 +293,11 @@ protected:
       set_1d(d.frac_sno_eff, 0, get_1d_at(inputs, "frac_sno_eff", ci));
       set_1d(d.frac_h2osfc, 0, get_1d_at(inputs, "frac_h2osfc", ci));
       set_1d(d.eflx_bot, 0, get_1d_at(inputs, "eflx_bot", ci));
-      set_1d(d.h2osno, 0, 0.0); // tropical: no significant snow
+      // h2osno from canhydro_out, the value SoilTemperature sees (nothing
+      // between them changes snow mass). It was hardcoded 0 "tropical", which
+      // the snowy nhcell_urban twin breaks: the pervious road's thin-snow
+      // slab then melts nothing and xmf misses its latent heat.
+      set_1d(d.h2osno, 0, snap_1d(ts, "canhydro_out:h2osno", ci));
 
       // ── 2D inputs from soiltemp_in (20→21) ──
       row = get_2d_row_ptr(inputs, "dz", ci, n2);
@@ -337,16 +341,15 @@ protected:
       const int nlevbed_val = snap_int(ts, "soiltemp_therm:nlevbed", ci);
       set_1d(d.nlevbed, 0, nlevbed_val);
 
-      // sucsat and bsw: safe defaults (only for supercooled water, T < TFRZ)
-      {
-        double sucsat_default[NLEVGRND], bsw_default[NLEVGRND];
-        for (int j = 0; j < NLEVGRND; ++j) {
-          sucsat_default[j] = 100.0;
-          bsw_default[j] = 5.0;
-        }
-        set_2d_row(d.sucsat, 0, sucsat_default, NLEVGRND);
-        set_2d_row(d.bsw, 0, bsw_default, NLEVGRND);
-      }
+      // sucsat and bsw, ELM's own (cantemp_in covers every non-lake column).
+      // They set the supercooled-water limit, so they matter exactly when a
+      // layer is below freezing: the 100/5 placeholders that stood here passed
+      // on brazil and missed 25 W/m2 of xmf on nhcell_urban's frozen
+      // pervious road. Roof and walls never reach the soil branch.
+      row = snap_2d_row(ts, "cantemp_in:sucsat", ci, n2);
+      if (row) set_2d_row(d.sucsat, 0, row, NLEVGRND);
+      row = snap_2d_row(ts, "cantemp_in:bsw", ci, n2);
+      if (row) set_2d_row(d.bsw, 0, row, NLEVGRND);
 
       // ── Column type / flags ──
       set_1d(d.col_itype, 0, info.col_itype);

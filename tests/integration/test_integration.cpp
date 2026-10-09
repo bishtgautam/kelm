@@ -811,15 +811,16 @@ protected:
   /// Matches Fortran/ELMpy formula (UrbanFluxesMod / urban_fluxes.py).
   static double compute_urban_fwet(double snow_depth, double h2osoi_liq1,
                                    double h2osoi_ice1) {
-    constexpr double PONDMX_URBAN = 0.0002; // m
+    // ELM: elm_varcon pondmx_urban, in mm (= kg/m2) like h2osoi_liq. It was
+    // 0.0002 "m" here, which saturates fwet on any wet surface.
+    constexpr double PONDMX_URBAN = 1.0;
     const double liq = h2osoi_liq1 + h2osoi_ice1;
     if (snow_depth > 0.0) {
       return std::min(snow_depth / 0.05, 1.0);
     } else {
       const double liq_clamped = std::max(0.0, liq);
-      return std::min(std::pow(liq_clamped, 2.0 / 3.0) /
-                          std::pow(PONDMX_URBAN, 2.0 / 3.0),
-                      1.0);
+      // ELM's literal, truncated: 2.0/3.0 is not what ELM computes.
+      return std::min(std::pow(liq_clamped / PONDMX_URBAN, 0.666666666666), 1.0);
     }
   }
 
@@ -945,6 +946,37 @@ protected:
         fwet_imp[l] = compute_urban_fwet(full_sd[c], full_liq[c], full_ice[c]);
       }
       ELMxxSetUrbanFwetImproad(elm, fwet_imp.data(), numUrbanLandunits_, &ierr);
+      ASSERT_EQ(ierr, ELMXX_SUCCESS);
+    }
+
+    // ── Ground humidity (ELM's qg/dqgdT: urban CanopyTemperature is not
+    //    an ELMxx kernel yet) and the pervious road's partition inputs ──
+    {
+      const auto full_qg    = get_1d(inputs, "qg");
+      const auto full_dqgdt = get_1d(inputs, "dqgdT");
+      const auto full_alpha = get_1d(inputs, "soilalpha_u");
+      const auto full_fsno  = get_1d(inputs, "frac_sno");
+      std::vector<double> qg(numUrbanLandunits_), dq(numUrbanLandunits_);
+      for (int s = 0; s < NUM_URBAN_SURF; ++s) {
+        for (int l = 0; l < numUrbanLandunits_; ++l) {
+          const int c = urban_col_by_surf_[l * NUM_URBAN_SURF + s];
+          qg[l] = full_qg[c];
+          dq[l] = full_dqgdt[c];
+        }
+        ELMxxSetUrbanQg(elm, s, qg.data(), numUrbanLandunits_, &ierr);
+        ASSERT_EQ(ierr, ELMXX_SUCCESS);
+        ELMxxSetUrbanDqgdT(elm, s, dq.data(), numUrbanLandunits_, &ierr);
+        ASSERT_EQ(ierr, ELMXX_SUCCESS);
+      }
+      std::vector<double> alpha(numUrbanLandunits_), fsno(numUrbanLandunits_);
+      for (int l = 0; l < numUrbanLandunits_; ++l) {
+        const int c = urban_col_by_surf_[l * NUM_URBAN_SURF + SURF_PERROAD];
+        alpha[l] = full_alpha[c];
+        fsno[l]  = full_fsno[c];
+      }
+      ELMxxSetUrbanSoilalphaU(elm, alpha.data(), numUrbanLandunits_, &ierr);
+      ASSERT_EQ(ierr, ELMXX_SUCCESS);
+      ELMxxSetUrbanFracSnoPerRoad(elm, fsno.data(), numUrbanLandunits_, &ierr);
       ASSERT_EQ(ierr, ELMXX_SUCCESS);
     }
   }
@@ -2078,7 +2110,7 @@ protected:
       sd.use_modified_infil = true;
       sd.pc = 0.5;
       sd.mu = 0.5;
-      sd.pondmx_urban = 10.0;
+      sd.pondmx_urban = 1.0;  // ELM: elm_varcon pondmx_urban
 
       kv::bulk_int(sd.snl, snl_vec);
       kv::bulk_int(sd.nlevbed, get_int(inputs, "nlevbed"));

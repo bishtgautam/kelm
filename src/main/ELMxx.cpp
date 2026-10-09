@@ -966,6 +966,28 @@ void ELMxxSetUrbanCoszen(ELMxxType elm, const double *values, int length,
   ELMXX::SetView1D(elm->urban.coszen, values, length, status);
 }
 
+void ELMxxSetUrbanQg(ELMxxType elm, int surf, const double *values,
+                     int length, ELMxxErrorCode *status) {
+  if (!ELMXX::ValidateInputsWithData(elm, values, status)) return;
+  auto *s = UrbanSurfaceByIndex(elm, surf);
+  if (s == nullptr) { *status = ELMXX_ERR_INVALID_ARGUMENT; return; }
+  ELMXX::SetView1D(s->qg, values, length, status);
+}
+
+void ELMxxSetUrbanDqgdT(ELMxxType elm, int surf, const double *values,
+                        int length, ELMxxErrorCode *status) {
+  if (!ELMXX::ValidateInputsWithData(elm, values, status)) return;
+  auto *s = UrbanSurfaceByIndex(elm, surf);
+  if (s == nullptr) { *status = ELMXX_ERR_INVALID_ARGUMENT; return; }
+  ELMXX::SetView1D(s->dqgdT, values, length, status);
+}
+
+void ELMxxSetUrbanSoilalphaU(ELMxxType elm, const double *values, int length,
+                             ELMxxErrorCode *status) {
+  if (!ELMXX::ValidateInputsWithData(elm, values, status)) return;
+  ELMXX::SetView1D(elm->urban.soilalphaUPerroad, values, length, status);
+}
+
 void ELMxxSetUrbanH2osno(ELMxxType elm, int surf, const double *values,
                          int length, ELMxxErrorCode *status) {
   if (!ELMXX::ValidateInputsWithData(elm, values, status)) return;

@@ -19,6 +19,7 @@
 ///   friction velocity.
 
 #include "ELMxx.h"
+#include "biogeophys/QSat.h"
 #include <Kokkos_Core.hpp>
 #include <cmath>
 #include <gtest/gtest.h>
@@ -35,6 +36,7 @@ protected:
   ELMxxType elm_       = nullptr;
   ELMxxErrorCode ierr_ = ELMXX_SUCCESS;
   static constexpr int nLun_ = 1;
+  double pbot_ = 101325.0;  // last SetAtmoForcing pressure, for qg
 
   void SetUp() override {
     ELMxxCreate(1, 1, nLun_, &elm_, &ierr_);
@@ -53,6 +55,7 @@ protected:
     ELMxxSetUrbanForcTh(elm_,   &Th,   nLun_, &ierr_); ASSERT_EQ(ierr_, ELMXX_SUCCESS);
     ELMxxSetUrbanForcQ(elm_,    &Q,    nLun_, &ierr_); ASSERT_EQ(ierr_, ELMXX_SUCCESS);
     ELMxxSetUrbanForcPbot(elm_, &Pbot, nLun_, &ierr_); ASSERT_EQ(ierr_, ELMXX_SUCCESS);
+    pbot_ = Pbot;
     ELMxxSetUrbanForcRho(elm_,  &rho,  nLun_, &ierr_); ASSERT_EQ(ierr_, ELMXX_SUCCESS);
     ELMxxSetUrbanForcU(elm_,    &U,    nLun_, &ierr_); ASSERT_EQ(ierr_, ELMXX_SUCCESS);
     ELMxxSetUrbanForcV(elm_,    &V,    nLun_, &ierr_); ASSERT_EQ(ierr_, ELMXX_SUCCESS);
@@ -82,6 +85,20 @@ protected:
     ELMxxSetUrbanTempShadeWall(elm_, &tShadewall, nLun_, &ierr_); ASSERT_EQ(ierr_, ELMXX_SUCCESS);
     ELMxxSetUrbanTempImpRoad(elm_,   &tImproad,   nLun_, &ierr_); ASSERT_EQ(ierr_, ELMXX_SUCCESS);
     ELMxxSetUrbanTempPerRoad(elm_,   &tPerroad,   nLun_, &ierr_); ASSERT_EQ(ierr_, ELMXX_SUCCESS);
+
+    // Ground humidity: saturated at each surface's temperature, snow-free
+    // and with a wet pervious road. UrbanFluxes takes qg/dqgdT as inputs
+    // (ELM's, from CanopyTemperature); these scenarios predate that and
+    // assumed this saturated case.
+    const double t[5] = {tRoof, tSunwall, tShadewall, tImproad, tPerroad};
+    for (int s = 0; s < 5; ++s) {
+      double es, esdT, qs, qsdT;
+      ELMXX::QSat(t[s], pbot_, es, esdT, qs, qsdT);
+      ELMxxSetUrbanQg(elm_, s, &qs, nLun_, &ierr_);      ASSERT_EQ(ierr_, ELMXX_SUCCESS);
+      ELMxxSetUrbanDqgdT(elm_, s, &qsdT, nLun_, &ierr_); ASSERT_EQ(ierr_, ELMXX_SUCCESS);
+    }
+    const double alpha = 1.0;
+    ELMxxSetUrbanSoilalphaU(elm_, &alpha, nLun_, &ierr_); ASSERT_EQ(ierr_, ELMXX_SUCCESS);
   }
 
   /// Set wet fractions and initial canyon air state.

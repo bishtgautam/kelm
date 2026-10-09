@@ -188,13 +188,13 @@ struct SurfaceRunoffInfiltrationData {
   SurfaceRunoffInfiltrationData()
       : numCols(0), numGridcells(0), numFilterHydro(0), numFilterUrban(0),
         origflag(1), h2osfcflag(1), e_ice(6.0), pc(0.5), mu(0.5),
-        dtime(0.0), pondmx_urban(10.0), use_modified_infil(false) {}
+        dtime(0.0), pondmx_urban(1.0), use_modified_infil(false) {}
 
   explicit SurfaceRunoffInfiltrationData(int nc, int ng, int nfc_h, int nfc_u, double dt)
       : numCols(nc), numGridcells(ng),
         numFilterHydro(nfc_h), numFilterUrban(nfc_u),
         origflag(1), h2osfcflag(1), e_ice(6.0), pc(0.5), mu(0.5),
-        dtime(dt), pondmx_urban(10.0), use_modified_infil(false) {
+        dtime(dt), pondmx_urban(1.0), use_modified_infil(false) {
 
     // ── Column metadata ──
     ALLOCATE_DEVICE_VIEW_UNINIT(ctype, Array1DI4, nc)

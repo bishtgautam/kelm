@@ -70,6 +70,11 @@ struct UrbanSurfaceRadData {
   DECLARE_DEVICE_VIEW(2DReal, sabsDir)        // ELM: solarabs_vars%sabs_*_dir_lun (per surface: sabs_roof, sabs_sunwall, sabs_shadewall, sabs_improad, sabs_perroad) + _dir — sabs_*_dir_lun(l, ib)
   DECLARE_DEVICE_VIEW(2DReal, sabsDif)        // ELM: solarabs_vars%sabs_*_dif_lun (per surface: sabs_roof, sabs_sunwall, sabs_shadewall, sabs_improad, sabs_perroad) + _dif — sabs_*_dif_lun(l, ib)
 
+  // Ground humidity, from CanopyTemperature's urban branch (UrbanFluxes
+  // inputs; unused on the walls, which exchange no moisture).
+  DECLARE_DEVICE_VIEW(1DReal, qg)             // ELM: col_ws%qg, the surface's column [kg/kg]
+  DECLARE_DEVICE_VIEW(1DReal, dqgdT)          // ELM: col_ws%dqgdT, the surface's column [1/K]
+
   // Snow-free albedos, (numLandunits, NUMRAD): UrbanAlbedo inputs, from
   // surfdata. ELM has one wall albedo; both wall surfaces carry it.
   DECLARE_DEVICE_VIEW(2DReal, baseAlbedoDir)  // ELM: urbanparams_vars%alb_{roof,wall,improad,perroad}_dir(l, ib)
@@ -84,6 +89,12 @@ struct UrbanSurfaceRadData {
   DECLARE_DEVICE_VIEW(2DReal, grndAlbedoDif)  // ELM: surfalb_vars%albgri_col(c, ib)
   DECLARE_DEVICE_VIEW(2DReal, surfAlbedoDir)  // ELM: surfalb_vars%albd_patch(p, ib), the surface's patch
   DECLARE_DEVICE_VIEW(2DReal, surfAlbedoDif)  // ELM: surfalb_vars%albi_patch(p, ib)
+
+  // ── Thermal properties of the surface's layers (L, NLEVURB) ───────
+  // Roof and walls: every layer. Impervious road: its top nlevImproad
+  // layers; below, and on the pervious road, the soil properties apply.
+  DECLARE_DEVICE_VIEW(2DReal, tkLayer)        // ELM: urbanparams_vars%tk_{roof,wall,improad}(l, j) [W/m/K]
+  DECLARE_DEVICE_VIEW(2DReal, cvLayer)        // ELM: urbanparams_vars%cv_{roof,wall,improad}(l, j) [J/m3/K]
 
   // ── Outputs — Radiation ────────────────────────────────────────────
 
@@ -113,6 +124,8 @@ struct UrbanSurfaceRadData {
     ALLOCATE_DEVICE_VIEW(temperature, Array1DReal, numLandunits)
     ALLOCATE_DEVICE_VIEW(sabsDir,     Array2DReal, numLandunits, nBands)
     ALLOCATE_DEVICE_VIEW(sabsDif,     Array2DReal, numLandunits, nBands)
+    ALLOCATE_DEVICE_VIEW(qg,            Array1DReal, numLandunits)
+    ALLOCATE_DEVICE_VIEW(dqgdT,         Array1DReal, numLandunits)
     ALLOCATE_DEVICE_VIEW(baseAlbedoDir, Array2DReal, numLandunits, nBands)
     ALLOCATE_DEVICE_VIEW(baseAlbedoDif, Array2DReal, numLandunits, nBands)
 
@@ -121,6 +134,9 @@ struct UrbanSurfaceRadData {
     ALLOCATE_DEVICE_VIEW(grndAlbedoDif, Array2DReal, numLandunits, nBands)
     ALLOCATE_DEVICE_VIEW(surfAlbedoDir, Array2DReal, numLandunits, nBands)
     ALLOCATE_DEVICE_VIEW(surfAlbedoDif, Array2DReal, numLandunits, nBands)
+
+    ALLOCATE_DEVICE_VIEW(tkLayer, Array2DReal, numLandunits, NLEVURB)
+    ALLOCATE_DEVICE_VIEW(cvLayer, Array2DReal, numLandunits, NLEVURB)
 
     // Outputs — Radiation
     ALLOCATE_DEVICE_VIEW(netLongwave,    Array1DReal, numLandunits)
@@ -222,11 +238,21 @@ struct UrbanData {
   DECLARE_DEVICE_VIEW(1DReal, htRoof)          // ELM: lun_pp%ht_roof — roof height [m]
   DECLARE_DEVICE_VIEW(1DReal, wtRoof)          // ELM: lun_pp%wtlunit_roof — roof area fraction [-]
   DECLARE_DEVICE_VIEW(1DReal, windHgtCanyon)   // ELM: urbanparams_vars%wind_hgt_canyon — canyon wind measurement height [m]
+  DECLARE_DEVICE_VIEW(1DReal, thickRoof)       // ELM: urbanparams_vars%thick_roof — total roof thickness [m]
+  DECLARE_DEVICE_VIEW(1DReal, thickWall)       // ELM: urbanparams_vars%thick_wall — total wall thickness [m]
+  DECLARE_DEVICE_VIEW(1DI4,   nlevImproad)     // ELM: urbanparams_vars%nlev_improad — impervious road layers with tk/cv_improad [-]
+
+  // ── Building and anthropogenic heat parameters ─────────────────────
+
+  DECLARE_DEVICE_VIEW(1DReal, tBuildingMin)      // ELM: urbanparams_vars%t_building_min — heating set point [K]
+  DECLARE_DEVICE_VIEW(1DReal, tBuildingMax)      // ELM: urbanparams_vars%t_building_max — air-conditioning set point [K]
+  DECLARE_DEVICE_VIEW(1DReal, eflxTrafficFactor) // ELM: urbanparams_vars%eflx_traffic_factor — 0 unless urban_traffic [-]
 
   // ── Per-surface wet fractions ──────────────────────────────────────
 
   DECLARE_DEVICE_VIEW(1DReal, fwetRoof)        // ELM: UrbanFluxes local fwet_roof — fraction wet for roof [-]
   DECLARE_DEVICE_VIEW(1DReal, fwetImproad)     // ELM: UrbanFluxes local fwet_road_imperv — fraction wet for impervious road [-]
+  DECLARE_DEVICE_VIEW(1DReal, soilalphaUPerroad) // ELM: soilstate_vars%soilalpha_u_col, pervious road — 0 when the soil column holds no liquid water [-]
 
   // ── Canyon air state (in/out) ──────────────────────────────────────
 
@@ -289,10 +315,19 @@ struct UrbanData {
     ALLOCATE_DEVICE_VIEW(htRoof,        Array1DReal, nLandunits)
     ALLOCATE_DEVICE_VIEW(wtRoof,        Array1DReal, nLandunits)
     ALLOCATE_DEVICE_VIEW(windHgtCanyon, Array1DReal, nLandunits)
+    ALLOCATE_DEVICE_VIEW(thickRoof,     Array1DReal, nLandunits)
+    ALLOCATE_DEVICE_VIEW(thickWall,     Array1DReal, nLandunits)
+    ALLOCATE_DEVICE_VIEW(nlevImproad,   Array1DI4,   nLandunits)
+
+    // Building and anthropogenic heat
+    ALLOCATE_DEVICE_VIEW(tBuildingMin,      Array1DReal, nLandunits)
+    ALLOCATE_DEVICE_VIEW(tBuildingMax,      Array1DReal, nLandunits)
+    ALLOCATE_DEVICE_VIEW(eflxTrafficFactor, Array1DReal, nLandunits)
 
     // Wet fractions
     ALLOCATE_DEVICE_VIEW(fwetRoof,    Array1DReal, nLandunits)
     ALLOCATE_DEVICE_VIEW(fwetImproad, Array1DReal, nLandunits)
+    ALLOCATE_DEVICE_VIEW(soilalphaUPerroad, Array1DReal, nLandunits)
 
     // Canyon air state
     ALLOCATE_DEVICE_VIEW(taf, Array1DReal, nLandunits)

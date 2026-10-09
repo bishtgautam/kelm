@@ -146,7 +146,9 @@ struct _p_ELMxx {
   double e_ice            = 6.0;  // Ice impedance exponent (elm_varcon)
   double pc               = 0.5;  // SurfaceRunoffInfiltration: ponding threshold
   double mu               = 0.5;  // SurfaceRunoffInfiltration: h2osfc outflow exponent
-  double pondmx_urban     = 10.0; // SurfaceRunoffInfiltration: urban max ponding [mm]
+  // ELM's elm_varcon value; it was 10.0 here, latent while urban hydrology
+  // has never run coupled (no replay reaches an urban ponding branch).
+  double pondmx_urban     = 1.0;  // ELM: elm_varcon pondmx_urban, urban max ponding [mm]
   // Drainage: read from the pft params file, absent there in this project's
   // cases, so ELM's fallback applies (pftvarcon.F90:1034).
   double rsub_top_globalmax = 10.0; // max topographic baseflow [mm/s]

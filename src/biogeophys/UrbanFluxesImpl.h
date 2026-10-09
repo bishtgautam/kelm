@@ -107,21 +107,17 @@ void UrbanFluxesLandunit(int l, const UrbanData &urban) {
   double um, obu;
   MoninObukIni(ur, thv, dthv, zldis, z0TownVal, um, obu);
 
-  // ── Compute saturation humidity for surfaces ─────────────────────
-  double esRoof, esdTRoof, qsRoof, qsdTRoof;
-  QSat(tRoof, forcPVal, esRoof, esdTRoof, qsRoof, qsdTRoof);
-
-  double esSunwall, esdTSunwall, qsSunwall, qsdTSunwall;
-  QSat(tSunwall, forcPVal, esSunwall, esdTSunwall, qsSunwall, qsdTSunwall);
-
-  double esShadewall, esdTShadewall, qsShadewall, qsdTShadewall;
-  QSat(tShadewall, forcPVal, esShadewall, esdTShadewall, qsShadewall, qsdTShadewall);
-
-  double esImproad, esdTImproad, qsImproad, qsdTImproad;
-  QSat(tImproad, forcPVal, esImproad, esdTImproad, qsImproad, qsdTImproad);
-
-  double esPerroad, esdTPerroad, qsPerroad, qsdTPerroad;
-  QSat(tPerroad, forcPVal, esPerroad, esdTPerroad, qsPerroad, qsdTPerroad);
+  // ── Ground humidity of the surfaces that exchange moisture ───────
+  // ELM's qg/dqgdT from CanopyTemperature, NOT qsat(t_grnd): under snow qg
+  // is the snow/soil blend, and on the pervious road it carries the soil's
+  // relative humidity. Walls exchange no moisture and need none.
+  // ELM: UrbanFluxesMod :: UrbanFluxes inputs col_ws%qg, col_ws%dqgdT
+  const double qsRoof      = urban.roof.qg(l);
+  const double qsdTRoof    = urban.roof.dqgdT(l);
+  const double qsImproad   = urban.imperviousRoad.qg(l);
+  const double qsdTImproad = urban.imperviousRoad.dqgdT(l);
+  const double qsPerroad   = urban.perviousRoad.qg(l);
+  const double qsdTPerroad = urban.perviousRoad.dqgdT(l);
 
   // ── Canyon wind ──────────────────────────────────────────────────
   const double canyonUWind = ComputeCanyonUWind(
@@ -315,8 +311,11 @@ void UrbanFluxesLandunit(int l, const UrbanData &urban) {
   {
     const double dqhPerv = qaf - qsPerroad;
     urban.perviousRoad.eflxShGrnd(l) = -forcRhoVal * CPAIR * wtusRoadPervUnscl * (taf - tPerroad);
-    if (dqhPerv > 0.0) {
-      // Condensation → soil evaporation bucket
+    // Soil term if dew, or snow, or no liquid water in the soil column.
+    // ELM: UrbanFluxesMod :: UrbanFluxes, "Evaporation assigned to soil term"
+    if (dqhPerv > 0.0 || urban.fracSnoPerroad(l) > 0.0 ||
+        urban.soilalphaUPerroad(l) <= 0.0) {
+      // Condensation, snow or dry soil → soil evaporation bucket
       urban.perviousRoad.qflxEvapSoil(l) = -forcRhoVal * wtuqRoadPervUnscl * dqhPerv;
       urban.perviousRoad.qflxTranEvap(l) = 0.0;
     } else {

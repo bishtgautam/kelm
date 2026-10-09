@@ -42,9 +42,8 @@ double compute_urban_fwet(double snow_depth, double h2osoi_liq1,
     return std::min(snow_depth / 0.05, 1.0);
   } else {
     const double liq_clamped = std::max(0.0, liq);
-    return std::min(std::pow(liq_clamped, 2.0 / 3.0) /
-                        std::pow(PONDMX_URBAN, 2.0 / 3.0),
-                    1.0);
+    // ELM's literal, truncated: 2.0/3.0 is not what ELM computes.
+    return std::min(std::pow(liq_clamped / PONDMX_URBAN, 0.666666666666), 1.0);
   }
 }
 
@@ -230,6 +229,30 @@ protected:
             compute_urban_fwet(full_sd[c], full_liq[c], full_ice[c]);
       }
       ELMxxSetUrbanFwetImproad(elm, fwet_improad.data(), nLU, &ierr);
+      ASSERT_EQ(ierr, ELMXX_SUCCESS);
+    }
+
+    // ── Ground humidity (ELM's qg/dqgdT from CanopyTemperature) and the
+    //    pervious road's evaporation-partition inputs ──
+    {
+      const auto full_qg    = get_1d(inputs, "qg");
+      const auto full_dqgdt = get_1d(inputs, "dqgdT");
+      const std::vector<int> *colIdx[5] = {&roof_col_idx_, &sunwall_col_idx_,
+                                           &shadewall_col_idx_, &improad_col_idx_,
+                                           &perroad_col_idx_};
+      for (int s = 0; s < 5; ++s) {
+        auto qg = extract_surface_col(full_qg, *colIdx[s]);
+        auto dq = extract_surface_col(full_dqgdt, *colIdx[s]);
+        ELMxxSetUrbanQg(elm, s, qg.data(), nLU, &ierr);
+        ASSERT_EQ(ierr, ELMXX_SUCCESS);
+        ELMxxSetUrbanDqgdT(elm, s, dq.data(), nLU, &ierr);
+        ASSERT_EQ(ierr, ELMXX_SUCCESS);
+      }
+      auto alpha = extract_surface_col(get_1d(inputs, "soilalpha_u"), perroad_col_idx_);
+      ELMxxSetUrbanSoilalphaU(elm, alpha.data(), nLU, &ierr);
+      ASSERT_EQ(ierr, ELMXX_SUCCESS);
+      auto fsno = extract_surface_col(get_1d(inputs, "frac_sno"), perroad_col_idx_);
+      ELMxxSetUrbanFracSnoPerRoad(elm, fsno.data(), nLU, &ierr);
       ASSERT_EQ(ierr, ELMXX_SUCCESS);
     }
 

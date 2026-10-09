@@ -27,6 +27,10 @@ namespace ELMXX {
 constexpr int    LW_MAX_ITERATIONS        = 50;
 constexpr double LW_CONVERGENCE_THRESHOLD = 0.001;  // W/m²
 
+// ELM: UrbanRadiationMod :: UrbanRadiation parameter snoem ("should use value
+// from Biogeophysics1" -- ELM's own note; it is 0.97 there too)
+constexpr double URBAN_SNOW_EMISSIVITY = 0.97;
+
 // ── Stack-local helper structs ──────────────────────────────────────────
 
 /// Longwave flux components for a single surface.
@@ -122,9 +126,15 @@ void UrbanLongwaveLandunit(const int l, const UrbanData& urban) {
   const Real wt_perv   = urban.wtRoadPerv(l);
   const Real wt_imperv = 1.0 - wt_perv;
 
-  const Real em_roof      = urban.roof.emissivity(l);
-  const Real em_improad   = urban.imperviousRoad.emissivity(l);
-  const Real em_perroad   = urban.perviousRoad.emissivity(l);
+  // Snow on the roof and roads blends their emissivity toward snow's; walls
+  // hold none. `emissivity` is the snow-free surfdata value.
+  // ELM: UrbanRadiationMod :: UrbanRadiation, em_{roof,improad,perroad}_s
+  const Real em_roof    = urban.roof.emissivity(l) * (1.0 - urban.fracSnoRoof(l)) +
+                          URBAN_SNOW_EMISSIVITY * urban.fracSnoRoof(l);
+  const Real em_improad = urban.imperviousRoad.emissivity(l) * (1.0 - urban.fracSnoImproad(l)) +
+                          URBAN_SNOW_EMISSIVITY * urban.fracSnoImproad(l);
+  const Real em_perroad = urban.perviousRoad.emissivity(l) * (1.0 - urban.fracSnoPerroad(l)) +
+                          URBAN_SNOW_EMISSIVITY * urban.fracSnoPerroad(l);
   const Real em_sunwall   = urban.sunlitWall.emissivity(l);
   const Real em_shadewall = urban.shadedWall.emissivity(l);
 

@@ -692,6 +692,20 @@ ELMXX_EXTERN void ELMxxComputeUrbanAlbedo(ELMxxType elm,
 ELMXX_EXTERN void ELMxxSetUrbanCoszen(ELMxxType elm, const double *values,
                                       int length, ELMxxErrorCode *status);
 
+/// Set a surface's ground humidity qg [kg/kg] (L,), UrbanFluxes' input.
+ELMXX_EXTERN void ELMxxSetUrbanQg(ELMxxType elm, int surf,
+                                  const double *values, int length,
+                                  ELMxxErrorCode *status);
+
+/// Set a surface's dqg/dT [1/K] (L,), UrbanFluxes' input.
+ELMXX_EXTERN void ELMxxSetUrbanDqgdT(ELMxxType elm, int surf,
+                                     const double *values, int length,
+                                     ELMxxErrorCode *status);
+
+/// Set the pervious road's soilalpha_u [-] (L,), UrbanFluxes' input.
+ELMXX_EXTERN void ELMxxSetUrbanSoilalphaU(ELMxxType elm, const double *values,
+                                          int length, ELMxxErrorCode *status);
+
 /// Set a surface's snow mass [mm] (L,). Roof and roads only.
 ELMXX_EXTERN void ELMxxSetUrbanH2osno(ELMxxType elm, int surf,
                                       const double *values, int length,
