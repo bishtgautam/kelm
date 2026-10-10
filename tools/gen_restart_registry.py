@@ -45,10 +45,9 @@ CONTAINERS = [
     ('NaturalColumnData.h',    'NaturalColumnData',    'naturalCol',   'natcol'),
     ('NaturalPatchData.h',     'NaturalPatchData',     'naturalPatch', 'natpatch'),
     ('SharedKernelMetadata.h', 'SharedKernelMetadata', 'shared',       'shared'),
+    # The urban surface: landunit fields and one record per surface (roof,
+    # walls, roads), every view indexed by urban landunit (plan B, §7.6).
     ('UrbanData.h',            'UrbanData',            'urban',        'urban'),
-    # The urban surface's columns/patches share the natural layout (Stage 6.7).
-    ('NaturalColumnData.h',    'NaturalColumnData',    'urbanCol',     'urbcol'),
-    ('NaturalPatchData.h',     'NaturalPatchData',     'urbanPatch',   'urbpatch'),
     ('LakeColumnData.h',       'LakeColumnData',       'lakeCol',      'lakecol'),
     ('LakePatchData.h',        'LakePatchData',        'lakePatch',    'lakepatch'),
 ]
@@ -71,12 +70,9 @@ KIND_OF_EXTENT = {
     ('shared',   'num_filter_urbanc'):     'TOPO',
     ('urban',    'nLandunits'):            'URBLUN',
     ('urban',    'numLandunits'):          'URBLUN',
-    ('urbcol',   'numColumns'):            'URBCOL',
-    ('urbpatch', 'numPatches'):            'URBPATCH',
     # Shared surface structs (ThermalLayerData, SnowSoilColumnData) take
     # their entity count as `n`; the container they sit in says what it is.
     ('natcol',   'n'):                     'NATCOL',
-    ('urbcol',   'n'):                     'URBCOL',
     ('urban',    'n'):                     'URBLUN',
     ('lakecol',  'nc'):                    'LAKECOL',
     ('lakepatch', 'np'):                   'LAKEPATCH',
@@ -85,8 +81,7 @@ KIND_OF_EXTENT = {
 # Views holding rank-local subgrid indices, whatever their extent.
 TOPO_VIEWS = {'col_gridcell', 'col_topounit', 'col_pfti',
               'patch_column', 'patch_landunit', 'col_natcol', 'col_landunit',
-              'natcol', 'gridcell', 'colRoof', 'colSunwall', 'colShadewall',
-              'colImproad', 'colPerroad'}
+              'natcol', 'gridcell'}
 
 ALLOC = re.compile(r'ALLOCATE_DEVICE_VIEW\w*\(\s*(\w+)\s*,\s*\w+\s*,\s*(\w+)')
 

@@ -129,20 +129,20 @@ void UrbanLongwaveLandunit(const int l, const UrbanData& urban) {
   // Snow on the roof and roads blends their emissivity toward snow's; walls
   // hold none. `emissivity` is the snow-free surfdata value.
   // ELM: UrbanRadiationMod :: UrbanRadiation, em_{roof,improad,perroad}_s
-  const Real em_roof    = urban.roof.emissivity(l) * (1.0 - urban.fracSnoRoof(l)) +
+  const Real em_roof    = urban.roof.rad.emissivity(l) * (1.0 - urban.fracSnoRoof(l)) +
                           URBAN_SNOW_EMISSIVITY * urban.fracSnoRoof(l);
-  const Real em_improad = urban.imperviousRoad.emissivity(l) * (1.0 - urban.fracSnoImproad(l)) +
+  const Real em_improad = urban.imperviousRoad.rad.emissivity(l) * (1.0 - urban.fracSnoImproad(l)) +
                           URBAN_SNOW_EMISSIVITY * urban.fracSnoImproad(l);
-  const Real em_perroad = urban.perviousRoad.emissivity(l) * (1.0 - urban.fracSnoPerroad(l)) +
+  const Real em_perroad = urban.perviousRoad.rad.emissivity(l) * (1.0 - urban.fracSnoPerroad(l)) +
                           URBAN_SNOW_EMISSIVITY * urban.fracSnoPerroad(l);
-  const Real em_sunwall   = urban.sunlitWall.emissivity(l);
-  const Real em_shadewall = urban.shadedWall.emissivity(l);
+  const Real em_sunwall   = urban.sunlitWall.rad.emissivity(l);
+  const Real em_shadewall = urban.shadedWall.rad.emissivity(l);
 
-  const Real t_roof       = urban.roof.temperature(l);
-  const Real t_improad    = urban.imperviousRoad.temperature(l);
-  const Real t_perroad    = urban.perviousRoad.temperature(l);
-  const Real t_sunwall    = urban.sunlitWall.temperature(l);
-  const Real t_shadewall  = urban.shadedWall.temperature(l);
+  const Real t_roof       = urban.roof.rad.temperature(l);
+  const Real t_improad    = urban.imperviousRoad.rad.temperature(l);
+  const Real t_perroad    = urban.perviousRoad.rad.temperature(l);
+  const Real t_sunwall    = urban.sunlitWall.rad.temperature(l);
+  const Real t_shadewall  = urban.shadedWall.rad.temperature(l);
 
   const Real vf_sr = urban.viewFactors.skyFromRoad(l);
   const Real vf_sw = urban.viewFactors.skyFromWall(l);
@@ -153,8 +153,8 @@ void UrbanLongwaveLandunit(const int l, const UrbanData& urban) {
   // ── Roof: no canyon interaction ───────────────────────────────────
   const Real lwup_roof = em_roof * SB * Kokkos::pow(t_roof, 4.0)
                        + (1.0 - em_roof) * lwdown;
-  urban.roof.upwardLongwave(l) = lwup_roof;
-  urban.roof.netLongwave(l)    = lwup_roof - lwdown;
+  urban.roof.rad.upwardLongwave(l) = lwup_roof;
+  urban.roof.rad.netLongwave(l)    = lwup_roof - lwdown;
 
   // ── Canyon: atmospheric LW partitioned by view factors ────────────
   const Real lw_to_road = lwdown * vf_sr;
@@ -268,15 +268,15 @@ void UrbanLongwaveLandunit(const int l, const UrbanData& urban) {
   }
 
   // ── Store outputs ─────────────────────────────────────────────────
-  urban.imperviousRoad.netLongwave(l) = lwnet_improad;
-  urban.perviousRoad.netLongwave(l)   = lwnet_perroad;
-  urban.sunlitWall.netLongwave(l)     = lwnet_sunwall;
-  urban.shadedWall.netLongwave(l)     = lwnet_shadewall;
+  urban.imperviousRoad.rad.netLongwave(l) = lwnet_improad;
+  urban.perviousRoad.rad.netLongwave(l)   = lwnet_perroad;
+  urban.sunlitWall.rad.netLongwave(l)     = lwnet_sunwall;
+  urban.shadedWall.rad.netLongwave(l)     = lwnet_shadewall;
 
-  urban.imperviousRoad.upwardLongwave(l) = lwup_improad;
-  urban.perviousRoad.upwardLongwave(l)   = lwup_perroad;
-  urban.sunlitWall.upwardLongwave(l)     = lwup_sunwall;
-  urban.shadedWall.upwardLongwave(l)     = lwup_shadewall;
+  urban.imperviousRoad.rad.upwardLongwave(l) = lwup_improad;
+  urban.perviousRoad.rad.upwardLongwave(l)   = lwup_perroad;
+  urban.sunlitWall.rad.upwardLongwave(l)     = lwup_sunwall;
+  urban.shadedWall.rad.upwardLongwave(l)     = lwup_shadewall;
 }
 
 // ── Per-surface SW helper ───────────────────────────────────────────────
@@ -322,11 +322,11 @@ void UrbanShortwaveSurface(
 // ELM: UrbanRadiationMod :: UrbanRadiation (absorbed shortwave block)
 KOKKOS_INLINE_FUNCTION
 void UrbanShortwaveLandunit(const int l, const UrbanData& urban) {
-  UrbanShortwaveSurface(l, urban.roof,           urban.forcSolad, urban.forcSolai);
-  UrbanShortwaveSurface(l, urban.sunlitWall,     urban.forcSolad, urban.forcSolai);
-  UrbanShortwaveSurface(l, urban.shadedWall,     urban.forcSolad, urban.forcSolai);
-  UrbanShortwaveSurface(l, urban.imperviousRoad, urban.forcSolad, urban.forcSolai);
-  UrbanShortwaveSurface(l, urban.perviousRoad,   urban.forcSolad, urban.forcSolai);
+  UrbanShortwaveSurface(l, urban.roof.rad,           urban.forcSolad, urban.forcSolai);
+  UrbanShortwaveSurface(l, urban.sunlitWall.rad,     urban.forcSolad, urban.forcSolai);
+  UrbanShortwaveSurface(l, urban.shadedWall.rad,     urban.forcSolad, urban.forcSolai);
+  UrbanShortwaveSurface(l, urban.imperviousRoad.rad, urban.forcSolad, urban.forcSolai);
+  UrbanShortwaveSurface(l, urban.perviousRoad.rad,   urban.forcSolad, urban.forcSolai);
 }
 
 } // namespace ELMXX

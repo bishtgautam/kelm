@@ -261,26 +261,26 @@ void UrbanAlbedoLandunit(const int l, const UrbanData& urban,
       const UrbanIncident incDif = UrbanIncidentDiffuse(sdif, vf_sr, vf_sw);
 
       const Real albRoofDir = UrbanAlbedoWithSnow(
-          urban.roof.baseAlbedoDir(l, ib), urban.fracSnoRoof(l),
+          urban.roof.rad.baseAlbedoDir(l, ib), urban.fracSnoRoof(l),
           urban.h2osnoRoof(l), coszen, ib);
       const Real albRoofDif = UrbanAlbedoWithSnow(
-          urban.roof.baseAlbedoDif(l, ib), urban.fracSnoRoof(l),
+          urban.roof.rad.baseAlbedoDif(l, ib), urban.fracSnoRoof(l),
           urban.h2osnoRoof(l), coszen, ib);
       const Real albImproadDir = UrbanAlbedoWithSnow(
-          urban.imperviousRoad.baseAlbedoDir(l, ib), urban.fracSnoImproad(l),
+          urban.imperviousRoad.rad.baseAlbedoDir(l, ib), urban.fracSnoImproad(l),
           urban.h2osnoImproad(l), coszen, ib);
       const Real albImproadDif = UrbanAlbedoWithSnow(
-          urban.imperviousRoad.baseAlbedoDif(l, ib), urban.fracSnoImproad(l),
+          urban.imperviousRoad.rad.baseAlbedoDif(l, ib), urban.fracSnoImproad(l),
           urban.h2osnoImproad(l), coszen, ib);
       const Real albPerroadDir = UrbanAlbedoWithSnow(
-          urban.perviousRoad.baseAlbedoDir(l, ib), urban.fracSnoPerroad(l),
+          urban.perviousRoad.rad.baseAlbedoDir(l, ib), urban.fracSnoPerroad(l),
           urban.h2osnoPerroad(l), coszen, ib);
       const Real albPerroadDif = UrbanAlbedoWithSnow(
-          urban.perviousRoad.baseAlbedoDif(l, ib), urban.fracSnoPerroad(l),
+          urban.perviousRoad.rad.baseAlbedoDif(l, ib), urban.fracSnoPerroad(l),
           urban.h2osnoPerroad(l), coszen, ib);
       // Walls hold no snow; ELM has one wall albedo for both.
-      const Real albWallDir = urban.sunlitWall.baseAlbedoDir(l, ib);
-      const Real albWallDif = urban.sunlitWall.baseAlbedoDif(l, ib);
+      const Real albWallDir = urban.sunlitWall.rad.baseAlbedoDir(l, ib);
+      const Real albWallDif = urban.sunlitWall.rad.baseAlbedoDif(l, ib);
 
       const UrbanCanyonSolar dir = UrbanCanyonReflect(
           incDir, albImproadDir, albPerroadDir, albWallDir, hwr, wtPerv,
@@ -305,41 +305,41 @@ void UrbanAlbedoLandunit(const int l, const UrbanData& urban,
       sabsRoofDif = sdif - srefRoofDif;
     }
 
-    urban.roof.sabsDir(l, ib)           = sabsRoofDir;
-    urban.roof.sabsDif(l, ib)           = sabsRoofDif;
-    urban.sunlitWall.sabsDir(l, ib)     = sabsSunwallDir;
-    urban.sunlitWall.sabsDif(l, ib)     = sabsSunwallDif;
-    urban.shadedWall.sabsDir(l, ib)     = sabsShadewallDir;
-    urban.shadedWall.sabsDif(l, ib)     = sabsShadewallDif;
-    urban.imperviousRoad.sabsDir(l, ib) = sabsImproadDir;
-    urban.imperviousRoad.sabsDif(l, ib) = sabsImproadDif;
-    urban.perviousRoad.sabsDir(l, ib)   = sabsPerroadDir;
-    urban.perviousRoad.sabsDif(l, ib)   = sabsPerroadDif;
+    urban.roof.rad.sabsDir(l, ib)           = sabsRoofDir;
+    urban.roof.rad.sabsDif(l, ib)           = sabsRoofDif;
+    urban.sunlitWall.rad.sabsDir(l, ib)     = sabsSunwallDir;
+    urban.sunlitWall.rad.sabsDif(l, ib)     = sabsSunwallDif;
+    urban.shadedWall.rad.sabsDir(l, ib)     = sabsShadewallDir;
+    urban.shadedWall.rad.sabsDif(l, ib)     = sabsShadewallDif;
+    urban.imperviousRoad.rad.sabsDir(l, ib) = sabsImproadDir;
+    urban.imperviousRoad.rad.sabsDif(l, ib) = sabsImproadDif;
+    urban.perviousRoad.rad.sabsDir(l, ib)   = sabsPerroadDir;
+    urban.perviousRoad.rad.sabsDif(l, ib)   = sabsPerroadDif;
 
     // Column albedo: the reflected fraction when anything in the call is
     // sunlit, else 0. Patch albedo: the same, else the sentinel.
     const Real g = anySolar ? 1.0 : 0.0;
-    urban.roof.grndAlbedoDir(l, ib)           = g * srefRoofDir;
-    urban.roof.grndAlbedoDif(l, ib)           = g * srefRoofDif;
-    urban.sunlitWall.grndAlbedoDir(l, ib)     = g * srefSunwallDir;
-    urban.sunlitWall.grndAlbedoDif(l, ib)     = g * srefSunwallDif;
-    urban.shadedWall.grndAlbedoDir(l, ib)     = g * srefShadewallDir;
-    urban.shadedWall.grndAlbedoDif(l, ib)     = g * srefShadewallDif;
-    urban.imperviousRoad.grndAlbedoDir(l, ib) = g * srefImproadDir;
-    urban.imperviousRoad.grndAlbedoDif(l, ib) = g * srefImproadDif;
-    urban.perviousRoad.grndAlbedoDir(l, ib)   = g * srefPerroadDir;
-    urban.perviousRoad.grndAlbedoDif(l, ib)   = g * srefPerroadDif;
+    urban.roof.rad.grndAlbedoDir(l, ib)           = g * srefRoofDir;
+    urban.roof.rad.grndAlbedoDif(l, ib)           = g * srefRoofDif;
+    urban.sunlitWall.rad.grndAlbedoDir(l, ib)     = g * srefSunwallDir;
+    urban.sunlitWall.rad.grndAlbedoDif(l, ib)     = g * srefSunwallDif;
+    urban.shadedWall.rad.grndAlbedoDir(l, ib)     = g * srefShadewallDir;
+    urban.shadedWall.rad.grndAlbedoDif(l, ib)     = g * srefShadewallDif;
+    urban.imperviousRoad.rad.grndAlbedoDir(l, ib) = g * srefImproadDir;
+    urban.imperviousRoad.rad.grndAlbedoDif(l, ib) = g * srefImproadDif;
+    urban.perviousRoad.rad.grndAlbedoDir(l, ib)   = g * srefPerroadDir;
+    urban.perviousRoad.rad.grndAlbedoDif(l, ib)   = g * srefPerroadDif;
 
-    urban.roof.surfAlbedoDir(l, ib)           = srefRoofDir;
-    urban.roof.surfAlbedoDif(l, ib)           = srefRoofDif;
-    urban.sunlitWall.surfAlbedoDir(l, ib)     = srefSunwallDir;
-    urban.sunlitWall.surfAlbedoDif(l, ib)     = srefSunwallDif;
-    urban.shadedWall.surfAlbedoDir(l, ib)     = srefShadewallDir;
-    urban.shadedWall.surfAlbedoDif(l, ib)     = srefShadewallDif;
-    urban.imperviousRoad.surfAlbedoDir(l, ib) = srefImproadDir;
-    urban.imperviousRoad.surfAlbedoDif(l, ib) = srefImproadDif;
-    urban.perviousRoad.surfAlbedoDir(l, ib)   = srefPerroadDir;
-    urban.perviousRoad.surfAlbedoDif(l, ib)   = srefPerroadDif;
+    urban.roof.rad.surfAlbedoDir(l, ib)           = srefRoofDir;
+    urban.roof.rad.surfAlbedoDif(l, ib)           = srefRoofDif;
+    urban.sunlitWall.rad.surfAlbedoDir(l, ib)     = srefSunwallDir;
+    urban.sunlitWall.rad.surfAlbedoDif(l, ib)     = srefSunwallDif;
+    urban.shadedWall.rad.surfAlbedoDir(l, ib)     = srefShadewallDir;
+    urban.shadedWall.rad.surfAlbedoDif(l, ib)     = srefShadewallDif;
+    urban.imperviousRoad.rad.surfAlbedoDir(l, ib) = srefImproadDir;
+    urban.imperviousRoad.rad.surfAlbedoDif(l, ib) = srefImproadDif;
+    urban.perviousRoad.rad.surfAlbedoDir(l, ib)   = srefPerroadDir;
+    urban.perviousRoad.rad.surfAlbedoDif(l, ib)   = srefPerroadDif;
   }
 }
 

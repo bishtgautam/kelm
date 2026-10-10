@@ -44,8 +44,6 @@ struct _p_ELMxx {
   int numNaturalColumns;
   int numNaturalPatches;
   int numUrbanLandunits;
-  int numUrbanColumns   = 0;
-  int numUrbanPatches   = 0;
   int numLakeColumns   = 0;
   int numLakePatches   = 0;
   int numTopounits     = 0;
@@ -54,30 +52,32 @@ struct _p_ELMxx {
   // --- Per-surface-type data ---
   NaturalColumnData naturalCol;   // column-level views for natural vegetation
   NaturalPatchData  naturalPatch; // patch-level views for natural vegetation
-  UrbanData         urban;        // urban surface: landunit views (5 surface types)
-  // The urban surface's columns and patches (plan Stage 6.7, U-D1): five
-  // columns per packed urban landunit k, 5k..5k+4 in ELM's column order
-  // (roof, sunlit wall, shaded wall, impervious road, pervious road), one
-  // patch per column (p = c). They share the natural layout because ELM's
-  // urban columns ARE soil/snow columns in ELM's own column types (col_es,
-  // col_ws): the same layer stack, the same snow convention (separate snow
-  // and soil, reversed snow index, SnowIndexing.h). So the validated column
-  // kernels -- SoilTemperature, SnowWater/Compaction/Combine/Divide,
-  // SoilWater/WaterTable/Drainage on the pervious road -- run on urban
-  // columns unchanged, as U-D2(a) asks. Allocated by AllocateUrbanSurface.
-  NaturalColumnData urbanCol;     // urban surface: column state (Stage 6.7)
-  NaturalPatchData  urbanPatch;   // urban surface: patch state (Stage 6.7)
+  // The urban surface (plan B, docs/data_structures.md §7): one record per
+  // packed urban landunit, each of ELM's five urban columns (roof, sunlit
+  // wall, shaded wall, impervious road, pervious road) and its single patch
+  // a member of `urban` (urban.roof, ...), indexed by landunit k.
+  UrbanData         urban;
   bool urbanSurfaceAllocated = false;
   bool urbanPhysicsOn = false;   // the urban step has run (history reads urban values only then)
-  /// The urban surface's active-only filters and per-call kernel scratch:
-  /// rebuilt at init (ELMxxUrbanBuildFilters), never restarted, so it is
-  /// not a registry container.
+  /// The urban surface's active-landunit filter, the constant topology the
+  /// column kernels' builders read (inside one surface record the column,
+  /// patch and landunit index are the same), and kernel scratch: per-call
+  /// temporaries, and stand-ins for members a surface does not carry (a
+  /// wall's snow and water, the roof's and walls' road soil), which the
+  /// validated column kernels still read as zero water / spval soil. Rebuilt
+  /// at init (ELMxxUrbanBuildFilters), never restarted, so it is not a
+  /// registry container.
   struct UrbanAux {
     bool built = false;
-    int numNoLakeC = 0;      // active urban columns (ELM filter_urbanc)
-    int numNoLakeP = 0;      // their patches (p = c)
-    int numHydrologyC = 0;   // active pervious roads (urban hydrologyc)
-    Array1DI4 filter_nolakec, filter_nolakep, filter_hydrologyc;
+    int numActive = 0;       // active urban landunits (ELM filter_urbanc, per surface)
+    Array1DI4 filter_active; // their packed indices
+    Array1DI4 ident;         // k -> k: column = patch = landunit inside a record
+    Array1DI4 itype[5];      // ELM col_pp%itype per surface: 71..75
+    Array1DI4 oneI, zeroI;   // constant 1 / 0 per landunit
+    Array1DReal oneR;        // constant 1.0 per landunit (wtcol)
+    SnowSoilColumnData    wallSnow[2];   // sunlit, shaded wall: no snow (snl 0, frac_sno_eff 1)
+    UrbanSurfaceWaterData wallWater[2];  // sunlit, shaded wall: no water
+    UrbanRoadSoilData     noRoadSoil[3]; // roof, sunlit, shaded wall: spval soil properties
     Array1DR8 t_grnd0, tinc, egsmax, topsoil_evap_tot, egirat;
     Array2DR8 fact_out, fn_out;
   } urbanAux;
@@ -227,15 +227,9 @@ struct _p_ELMxx {
                            newHydrologyC, newUrbanC);
   }
 
-  /// Allocate the urban surface's columns and patches (plan Stage 6.7,
-  /// U-D1): five columns per urban landunit, one patch per column.
-  void AllocateUrbanSurface(int nCols, int nPatches) {
-    numUrbanColumns = nCols;
-    numUrbanPatches = nPatches;
-    urbanCol   = NaturalColumnData(nCols);
-    urbanPatch = NaturalPatchData(nPatches);
-    urbanSurfaceAllocated = true;
-  }
+  /// Mark the urban surface records (allocated with `urban`) as coupled:
+  /// the driver seeds them next and then builds urbanAux.
+  void AllocateUrbanSurface() { urbanSurfaceAllocated = true; }
 
   /// Allocate the lake surface: lakeCol/lakePatch, the coupled path's lake
   /// state (plan Stage 6.5, L-D1). Distinct from AllocateLakeState below,

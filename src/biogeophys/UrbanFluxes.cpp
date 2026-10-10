@@ -23,35 +23,35 @@ void ComputeUrbanFluxes(_p_ELMxx &elm) {
       "UrbanFluxes_ZeroInit", nLandunits,
       KOKKOS_LAMBDA(const int l) {
         // Per-surface: cgrnds, cgrndl, eflxShGrnd, qflxEvapSoil, qflxTranEvap
-        urban.roof.cgrnds(l)       = 0.0;
-        urban.roof.cgrndl(l)       = 0.0;
-        urban.roof.eflxShGrnd(l)   = 0.0;
-        urban.roof.qflxEvapSoil(l) = 0.0;
-        urban.roof.qflxTranEvap(l) = 0.0;
+        urban.roof.rad.cgrnds(l)       = 0.0;
+        urban.roof.rad.cgrndl(l)       = 0.0;
+        urban.roof.rad.eflxShGrnd(l)   = 0.0;
+        urban.roof.rad.qflxEvapSoil(l) = 0.0;
+        urban.roof.rad.qflxTranEvap(l) = 0.0;
 
-        urban.sunlitWall.cgrnds(l)       = 0.0;
-        urban.sunlitWall.cgrndl(l)       = 0.0;
-        urban.sunlitWall.eflxShGrnd(l)   = 0.0;
-        urban.sunlitWall.qflxEvapSoil(l) = 0.0;
-        urban.sunlitWall.qflxTranEvap(l) = 0.0;
+        urban.sunlitWall.rad.cgrnds(l)       = 0.0;
+        urban.sunlitWall.rad.cgrndl(l)       = 0.0;
+        urban.sunlitWall.rad.eflxShGrnd(l)   = 0.0;
+        urban.sunlitWall.rad.qflxEvapSoil(l) = 0.0;
+        urban.sunlitWall.rad.qflxTranEvap(l) = 0.0;
 
-        urban.shadedWall.cgrnds(l)       = 0.0;
-        urban.shadedWall.cgrndl(l)       = 0.0;
-        urban.shadedWall.eflxShGrnd(l)   = 0.0;
-        urban.shadedWall.qflxEvapSoil(l) = 0.0;
-        urban.shadedWall.qflxTranEvap(l) = 0.0;
+        urban.shadedWall.rad.cgrnds(l)       = 0.0;
+        urban.shadedWall.rad.cgrndl(l)       = 0.0;
+        urban.shadedWall.rad.eflxShGrnd(l)   = 0.0;
+        urban.shadedWall.rad.qflxEvapSoil(l) = 0.0;
+        urban.shadedWall.rad.qflxTranEvap(l) = 0.0;
 
-        urban.imperviousRoad.cgrnds(l)       = 0.0;
-        urban.imperviousRoad.cgrndl(l)       = 0.0;
-        urban.imperviousRoad.eflxShGrnd(l)   = 0.0;
-        urban.imperviousRoad.qflxEvapSoil(l) = 0.0;
-        urban.imperviousRoad.qflxTranEvap(l) = 0.0;
+        urban.imperviousRoad.rad.cgrnds(l)       = 0.0;
+        urban.imperviousRoad.rad.cgrndl(l)       = 0.0;
+        urban.imperviousRoad.rad.eflxShGrnd(l)   = 0.0;
+        urban.imperviousRoad.rad.qflxEvapSoil(l) = 0.0;
+        urban.imperviousRoad.rad.qflxTranEvap(l) = 0.0;
 
-        urban.perviousRoad.cgrnds(l)       = 0.0;
-        urban.perviousRoad.cgrndl(l)       = 0.0;
-        urban.perviousRoad.eflxShGrnd(l)   = 0.0;
-        urban.perviousRoad.qflxEvapSoil(l) = 0.0;
-        urban.perviousRoad.qflxTranEvap(l) = 0.0;
+        urban.perviousRoad.rad.cgrnds(l)       = 0.0;
+        urban.perviousRoad.rad.cgrndl(l)       = 0.0;
+        urban.perviousRoad.rad.eflxShGrnd(l)   = 0.0;
+        urban.perviousRoad.rad.qflxEvapSoil(l) = 0.0;
+        urban.perviousRoad.rad.qflxTranEvap(l) = 0.0;
 
         urban.ustarUrban(l) = 0.0;
         urban.ramu(l) = 0.0;

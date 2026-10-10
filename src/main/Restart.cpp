@@ -109,33 +109,41 @@ const std::vector<RestartField> &StaticFields() {
   return fields;
 }
 
-/// The full list for this model right now: the static containers, then one
+/// The full list for this model right now is the static containers, then one
 /// "hist:<NAME>" accumulator per active history field, in activation order.
-std::vector<RestartField> AllFields(_p_ELMxx &elm) {
-  std::vector<RestartField> v = StaticFields();
-  for (size_t k : elm.hist.active) {
-    const std::string nm = "hist:" + elm.hist.masterlist[k].name;
-    RestartField r;
-    r.name = nm;
-    r.kind = ELMXX_RESTART_KIND_CELL;
-    r.extents = [k](_p_ELMxx &e, int &n1, int &n2) {
-      Extents(e.hist.masterlist[k].hbuf, n1, n2);
-    };
-    r.get = [k](_p_ELMxx &e, double *buf) { CopyOut(e.hist.masterlist[k].hbuf, buf); };
-    r.set = [k](_p_ELMxx &e, const double *buf) { CopyIn(e.hist.masterlist[k].hbuf, buf); };
-    v.push_back(std::move(r));
-  }
-  return v;
+/// Field indices run over that list; it is never materialized (a copy of the
+/// static part per call made every lookup O(registry), and the per-step
+/// urban trace makes hundreds of lookups a step).
+int FieldCount(_p_ELMxx &elm) {
+  return static_cast<int>(StaticFields().size() + elm.hist.active.size());
 }
 
-bool ValidIndex(_p_ELMxx *elm, int i, std::vector<RestartField> &fields,
-                ELMxxErrorCode *status) {
-  fields = AllFields(*elm);
-  if (i < 0 || i >= static_cast<int>(fields.size())) {
-    *status = ELMXX_ERR_INVALID_ARGUMENT;
-    return false;
+/// The h-th active history accumulator as a registry field.
+RestartField HistField(_p_ELMxx &elm, size_t h) {
+  const size_t k = elm.hist.active[h];
+  RestartField r;
+  r.name = "hist:" + elm.hist.masterlist[k].name;
+  r.kind = ELMXX_RESTART_KIND_CELL;
+  r.extents = [k](_p_ELMxx &e, int &n1, int &n2) {
+    Extents(e.hist.masterlist[k].hbuf, n1, n2);
+  };
+  r.get = [k](_p_ELMxx &e, double *buf) { CopyOut(e.hist.masterlist[k].hbuf, buf); };
+  r.set = [k](_p_ELMxx &e, const double *buf) { CopyIn(e.hist.masterlist[k].hbuf, buf); };
+  return r;
+}
+
+/// Field i, or nullptr when out of range. A history accumulator is built into
+/// `scratch`; a static field is returned in place.
+const RestartField *FieldAt(_p_ELMxx &elm, int i, RestartField &scratch) {
+  const auto &st = StaticFields();
+  const int ns = static_cast<int>(st.size());
+  if (i >= 0 && i < ns) return &st[i];
+  const int h = i - ns;
+  if (h >= 0 && h < static_cast<int>(elm.hist.active.size())) {
+    scratch = HistField(elm, static_cast<size_t>(h));
+    return &scratch;
   }
-  return true;
+  return nullptr;
 }
 
 } // namespace
@@ -145,7 +153,7 @@ extern "C" {
 void ELMxxRestartFieldCount(ELMxxType elm, int *count, ELMxxErrorCode *status) {
   if (!ELMXX::ValidateInputsWithData(elm, count, status)) return;
   try {
-    *count = static_cast<int>(AllFields(*elm).size());
+    *count = FieldCount(*elm);
     *status = ELMXX_SUCCESS;
   } catch (...) { *status = ELMXX_ERR_INTERNAL; }
 }
@@ -158,12 +166,13 @@ void ELMxxRestartFieldInfo(ELMxxType elm, int i, char *name, int namelen,
     return;
   }
   try {
-    std::vector<RestartField> f;
-    if (!ValidIndex(elm, i, f, status)) return;
-    f[i].extents(*elm, *n1, *n2);
-    *kind = f[i].kind;
+    RestartField scratch;
+    const RestartField *f = FieldAt(*elm, i, scratch);
+    if (f == nullptr) { *status = ELMXX_ERR_INVALID_ARGUMENT; return; }
+    f->extents(*elm, *n1, *n2);
+    *kind = f->kind;
     if (namelen > 0) {
-      std::strncpy(name, f[i].name.c_str(), namelen - 1);
+      std::strncpy(name, f->name.c_str(), namelen - 1);
       name[namelen - 1] = '\0';
     }
     *status = ELMXX_SUCCESS;
@@ -175,10 +184,17 @@ void ELMxxRestartFieldFind(ELMxxType elm, const char *name, int *index,
   if (!ELMXX::ValidateInputsWithData(elm, index, status)) return;
   if (name == nullptr) { *status = ELMXX_ERR_INVALID_ARGUMENT; return; }
   try {
-    const std::vector<RestartField> f = AllFields(*elm);
-    for (size_t k = 0; k < f.size(); ++k) {
-      if (f[k].name == name) {
+    const auto &st = StaticFields();
+    for (size_t k = 0; k < st.size(); ++k) {
+      if (st[k].name == name) {
         *index = static_cast<int>(k);
+        *status = ELMXX_SUCCESS;
+        return;
+      }
+    }
+    for (size_t h = 0; h < elm->hist.active.size(); ++h) {
+      if ("hist:" + elm->hist.masterlist[elm->hist.active[h]].name == name) {
+        *index = static_cast<int>(st.size() + h);
         *status = ELMXX_SUCCESS;
         return;
       }
@@ -192,12 +208,13 @@ void ELMxxRestartFieldGet(ELMxxType elm, int i, double *buf, int length,
                           ELMxxErrorCode *status) {
   if (!ELMXX::ValidateInputsWithData(elm, buf, status)) return;
   try {
-    std::vector<RestartField> f;
-    if (!ValidIndex(elm, i, f, status)) return;
+    RestartField scratch;
+    const RestartField *f = FieldAt(*elm, i, scratch);
+    if (f == nullptr) { *status = ELMXX_ERR_INVALID_ARGUMENT; return; }
     int n1 = 0, n2 = 0;
-    f[i].extents(*elm, n1, n2);
+    f->extents(*elm, n1, n2);
     if (length != n1 * (n2 > 0 ? n2 : 1)) { *status = ELMXX_ERR_INVALID_ARGUMENT; return; }
-    f[i].get(*elm, buf);
+    f->get(*elm, buf);
     *status = ELMXX_SUCCESS;
   } catch (...) { *status = ELMXX_ERR_INTERNAL; }
 }
@@ -206,12 +223,13 @@ void ELMxxRestartFieldSet(ELMxxType elm, int i, const double *buf, int length,
                           ELMxxErrorCode *status) {
   if (!ELMXX::ValidateInputsWithData(elm, buf, status)) return;
   try {
-    std::vector<RestartField> f;
-    if (!ValidIndex(elm, i, f, status)) return;
+    RestartField scratch;
+    const RestartField *f = FieldAt(*elm, i, scratch);
+    if (f == nullptr) { *status = ELMXX_ERR_INVALID_ARGUMENT; return; }
     int n1 = 0, n2 = 0;
-    f[i].extents(*elm, n1, n2);
+    f->extents(*elm, n1, n2);
     if (length != n1 * (n2 > 0 ? n2 : 1)) { *status = ELMXX_ERR_INVALID_ARGUMENT; return; }
-    f[i].set(*elm, buf);
+    f->set(*elm, buf);
     *status = ELMXX_SUCCESS;
   } catch (...) { *status = ELMXX_ERR_INTERNAL; }
 }

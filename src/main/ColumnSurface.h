@@ -4,12 +4,15 @@
 ///
 /// ELM runs SoilTemperature, SoilFluxes, the snow kernels and the soil
 /// hydrology over every soil-like column, urban ones included, through
-/// filters. ELMxx keeps natural and urban columns in separate containers of
-/// the same layout (naturalCol/naturalPatch, urbanCol/urbanPatch), so one
-/// builder per kernel serves both: it reads the container, the column count
+/// filters. ELMxx keeps natural columns in naturalCol/naturalPatch and each
+/// urban surface in its own record (urban.roof, ...; plan B), so one builder
+/// per kernel serves both: it reads the surface's views, the column count
 /// and the filters from a ColumnSurfaceRef rather than from naturalCol and
-/// the shared metadata directly. Cell-level forcing (precipitation, flood)
-/// stays shared: both surfaces index it by cell.
+/// the shared metadata directly. For an urban surface the ref is a bundle of
+/// that record's views in the natural layout (UrbanSurfaceViews), with
+/// column = patch = landunit; nothing is stored in natural types.
+/// Cell-level forcing (precipitation, flood) stays shared: both surfaces
+/// index it by cell.
 // ELMxx-only: no ELM counterpart (ELM has one column array for all types)
 #ifndef ELMXX_COLUMN_SURFACE_H
 #define ELMXX_COLUMN_SURFACE_H
@@ -36,6 +39,11 @@ struct ColumnSurfaceRef {
   Array1DR8 t_grnd0, tinc, egsmax, topsoil_evap_tot, egirat;
   Array2DR8 fact_out, fn_out;
 };
+
+/// Urban surface s (0 roof, 1 sunlit wall, 2 shaded wall, 3 impervious road,
+/// 4 pervious road) as a ColumnSurfaceRef: its record's views, one column and
+/// one patch per urban landunit (ELMxxUrban.cpp).
+ColumnSurfaceRef UrbanSurfaceViews(_p_ELMxx &e, int s);
 
 } // namespace ELMXX
 

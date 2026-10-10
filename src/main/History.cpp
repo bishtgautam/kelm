@@ -9,6 +9,7 @@
 
 #include "ELMxx.h"
 #include "main/ELMImpl.h"
+#include "main/ColumnSurface.h"
 #include "utils/GetViewHelpers.h"
 #include "main/HistData.h"
 #include "utils/Validation.h"
@@ -182,12 +183,18 @@ void SetUrbanRule(_p_ELMxx &elm, const std::string &name, UrbanRule rule,
   f.urban_name2 = urban_name2;
 }
 
-/// urbanCol / urbanPatch field by name, resolved per accumulate call (the
-/// urban surface is allocated after the fields are registered). Patches are
-/// packed like columns (p = c), so both index by urban column.
-Array1DReal UrbanView(_p_ELMxx &e, UrbanRule rule, const std::string &n) {
+/// Urban surface s's field by name (s in ELM's column order: roof, sunlit
+/// wall, shaded wall, impervious road, pervious road), indexed by urban
+/// landunit; resolved per accumulate call (the urban surface is coupled
+/// after the fields are registered). A wall's snow and water fields read its
+/// stand-ins (zero, as ELM's wall columns hold); the aerosol deposition
+/// totals, a cell flux ELM writes on every column, read the roof's.
+Array1DReal UrbanView(_p_ELMxx &e, UrbanRule rule, const std::string &n, int s) {
+  const bool wall = (s == 1 || s == 2);
+  const bool dep = (n == "flx_bc_dep" || n == "flx_oc_dep" || n == "flx_dst_dep");
+  const ColumnSurfaceRef r = UrbanSurfaceViews(e, (wall && dep) ? 0 : s);
   if (rule == UrbanRule::COL || rule == UrbanRule::URBAN_ONLY_COL) {
-    auto &c = e.urbanCol;
+    auto &c = r.col;
     if (n == "t_grnd") return c.t_grnd;
     if (n == "h2osno") return c.snowsoil.h2osno;
     if (n == "snow_depth") return c.snowsoil.snow_depth;
@@ -218,7 +225,7 @@ Array1DReal UrbanView(_p_ELMxx &e, UrbanRule rule, const std::string &n) {
     if (n == "flx_oc_dep") return c.snowsoil.flx_oc_dep;
     if (n == "flx_dst_dep") return c.snowsoil.flx_dst_dep;
   } else {
-    auto &p = e.urbanPatch;
+    auto &p = r.patch;
     if (n == "t_veg") return p.t_veg;
     if (n == "t_ref2m") return p.t_ref2m;
     if (n == "q_ref2m") return p.q_ref2m;
@@ -727,13 +734,15 @@ void HistoryAccumulate(_p_ELMxx &elm) {
                                 ? f.urban_rule : UrbanRule::UNSET;
     const bool urban_only = (urule == UrbanRule::URBAN_ONLY_COL ||
                              urule == UrbanRule::URBAN_ONLY_PATCH);
-    Array1DReal usrc, usrc2;
+    Array1DReal usrc[5], usrc2[5];
+    const bool urban_product = !f.urban_name2.empty();
     if (urb && (urule == UrbanRule::COL || urule == UrbanRule::PATCH ||
                 urban_only)) {
-      usrc = UrbanView(elm, urule, f.urban_name);
-      if (!f.urban_name2.empty()) usrc2 = UrbanView(elm, urule, f.urban_name2);
+      for (int s = 0; s < 5; ++s) {
+        usrc[s] = UrbanView(elm, urule, f.urban_name, s);
+        if (urban_product) usrc2[s] = UrbanView(elm, urule, f.urban_name2, s);
+      }
     }
-    const bool urban_product = (usrc2.data() != nullptr);
     Array1DReal uscale = (f.urban_scale == UrbanScale::URBANF) ? elm.hist.urb_col_sf
                        : (f.urban_scale == UrbanScale::URBANS) ? elm.hist.urb_col_ss
                        : Array1DReal();
@@ -778,7 +787,7 @@ void HistoryAccumulate(_p_ELMxx &elm) {
               } else {
                 for (int s = 0; s < 5; ++s) {
                   const int uc = 5 * k + s;
-                  const Real v = urban_product ? usrc(uc) * usrc2(uc) : usrc(uc);
+                  const Real v = urban_product ? usrc[s](k) * usrc2[s](k) : usrc[s](k);
                   if (!(ucw(uc) != 0.0) || v == SPVAL) continue;
                   lv += v * (scaled ? uscale(uc) : 1.0) * ucw(uc);
                   sw += ucw(uc);
