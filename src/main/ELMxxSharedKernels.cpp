@@ -159,7 +159,7 @@ void ELMxxInitSF(ELMxxType elm, int numCols, int numPatches,
     return;
   }
   try {
-    elm->EnsureSharedMetadata(0, 0, numFilterC, numFilterP, 0, 0);
+    elm->EnsureSharedMetadata(0, 0, numFilterC, numFilterP, 0);
     elm->soilFluxes = ELMXX::SoilFluxesData(numCols, numPatches,
                         numLandunits, numFilterC, numFilterP, dtime);
     *status = ELMXX_SUCCESS;
@@ -338,8 +338,7 @@ void ELMxxInitSRI(ELMxxType elm, int numCols, int numGridcells,
     return;
   }
   try {
-    elm->EnsureSharedMetadata(0, numGridcells, 0, 0, numFilterHydro,
-                              numFilterUrban);
+    elm->EnsureSharedMetadata(0, numGridcells, 0, 0, numFilterHydro);
     elm->surfRunInfil = ELMXX::SurfaceRunoffInfiltrationData(numCols, numGridcells,
                           numFilterHydro, numFilterUrban, dtime);
     *status = ELMXX_SUCCESS;
@@ -428,8 +427,6 @@ void ELMxxSetSRI_FilterUrbanc(ELMxxType elm, const int *values, int length,
                               ELMxxErrorCode *status) {
   if (!ELMXX::ValidateInputsWithData(elm, values, status)) return;
   ELMXX::SetView1D(elm->surfRunInfil.filter_urbanc, values, length, status);
-  if (*status != ELMXX_SUCCESS) return;
-  ELMXX::SetView1D(elm->shared.filter_urbanc, values, length, status);
 }
 
 // Getters
@@ -476,7 +473,7 @@ void ELMxxInitRWU(ELMxxType elm, int numCols, int numPatches,
     return;
   }
   try {
-    elm->EnsureSharedMetadata(0, 0, 0, 0, numFilterC, 0);
+    elm->EnsureSharedMetadata(0, 0, 0, 0, numFilterC);
     elm->rootWaterUpdate = ELMXX::RootWaterUpdateData(numCols, numPatches, numFilterC);
     *status = ELMXX_SUCCESS;
   } catch (...) { *status = ELMXX_ERR_INTERNAL; }
@@ -548,7 +545,7 @@ void ELMxxInitHD(ELMxxType elm, int numCols, int numTopounits,
     return;
   }
   try {
-    elm->EnsureSharedMetadata(numTopounits, numGridcells, numFilterC, 0, 0, 0);
+    elm->EnsureSharedMetadata(numTopounits, numGridcells, numFilterC, 0, 0);
     elm->hydrologyDrainage = ELMXX::HydrologyDrainageData(
         numCols, numTopounits, numGridcells, numFilterC, dtime);
     *status = ELMXX_SUCCESS;

@@ -506,19 +506,15 @@ static void SoilFluxesNatural(SoilFluxesData &d) {
       KOKKOS_LAMBDA(const int p) {
         d.eflx_sh_tot(p)      = 0.0;
         d.eflx_sh_tot_r(p)    = 0.0;
-        d.eflx_sh_tot_u(p)    = 0.0;
         d.eflx_lh_tot(p)      = 0.0;
         d.eflx_lh_tot_r(p)    = 0.0;
-        d.eflx_lh_tot_u(p)    = 0.0;
         d.eflx_lh_vege(p)     = 0.0;
         d.eflx_lh_vegt(p)     = 0.0;
         d.eflx_lh_grnd(p)     = 0.0;
         d.eflx_soil_grnd(p)   = 0.0;
         d.eflx_soil_grnd_r(p) = 0.0;
-        d.eflx_soil_grnd_u(p) = 0.0;
         d.eflx_lwrad_net_r(p) = 0.0;
         d.eflx_lwrad_out_r(p) = 0.0;
-        d.eflx_lwrad_out_u(p) = 0.0;
         d.qflx_evap_tot(p)    = 0.0;
         d.qflx_evap_can(p)    = 0.0;
         d.qflx_evap_grnd(p)   = 0.0;

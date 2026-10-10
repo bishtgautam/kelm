@@ -192,18 +192,18 @@ struct _p_ELMxx {
   /// Allocate cross-level forcing and active filters for shared kernels.
   void AllocateSharedMetadata(int numTopos, int numGrid,
                               int numNoLakeC, int numNoLakeP,
-                              int numHydrologyC, int numUrbanC) {
+                              int numHydrologyC) {
     numTopounits = numTopos;
     numGridcells = numGrid;
     shared = SharedKernelMetadata(numTopos, numGrid, numNoLakeC, numNoLakeP,
-                                  numHydrologyC, numUrbanC);
+                                  numHydrologyC);
   }
 
   /// Grow shared metadata storage as shared-kernel init routines discover
   /// filters and cross-level forcing dimensions.
   void EnsureSharedMetadata(int numTopos, int numGrid,
                             int numNoLakeC, int numNoLakeP,
-                            int numHydrologyC, int numUrbanC) {
+                            int numHydrologyC) {
     const int newTopos = numTopos > numTopounits ? numTopos : numTopounits;
     const int newGrid = numGrid > numGridcells ? numGrid : numGridcells;
     const int newNoLakeC = numNoLakeC > shared.numFilterNoLakeC
@@ -212,19 +212,16 @@ struct _p_ELMxx {
                                ? numNoLakeP : shared.numFilterNoLakeP;
     const int newHydrologyC = numHydrologyC > shared.numFilterHydrologyC
                                   ? numHydrologyC : shared.numFilterHydrologyC;
-    const int newUrbanC = numUrbanC > shared.numFilterUrbanC
-                              ? numUrbanC : shared.numFilterUrbanC;
 
     const bool changed = newTopos != numTopounits ||
                          newGrid != numGridcells ||
                          newNoLakeC != shared.numFilterNoLakeC ||
                          newNoLakeP != shared.numFilterNoLakeP ||
-                         newHydrologyC != shared.numFilterHydrologyC ||
-                         newUrbanC != shared.numFilterUrbanC;
+                         newHydrologyC != shared.numFilterHydrologyC;
     if (!changed) return;
 
     AllocateSharedMetadata(newTopos, newGrid, newNoLakeC, newNoLakeP,
-                           newHydrologyC, newUrbanC);
+                           newHydrologyC);
   }
 
   /// Mark the urban surface records (allocated with `urban`) as coupled:

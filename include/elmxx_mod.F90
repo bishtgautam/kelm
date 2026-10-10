@@ -7847,13 +7847,13 @@ module elmxx_mod
     ! ── Shared-metadata + global col/lun setters ─────────────────────────────
 
     subroutine ELMxxInitSharedMetadata_C(elm, numTopounits, numGridcells, &
-        numNolakec, numNolakep, numHydrologyCols, numUrbanCols, dtime, status) &
+        numNolakec, numNolakep, numHydrologyCols, dtime, status) &
         bind(C, name="ELMxxInitSharedMetadata")
       import :: c_double, c_int, c_ptr
       type(c_ptr), value    :: elm
       integer(c_int), value :: numTopounits, numGridcells
       integer(c_int), value :: numNolakec, numNolakep
-      integer(c_int), value :: numHydrologyCols, numUrbanCols
+      integer(c_int), value :: numHydrologyCols
       real(c_double), value :: dtime
       integer(c_int)        :: status
     end subroutine ELMxxInitSharedMetadata_C
@@ -7903,14 +7903,6 @@ module elmxx_mod
       integer(c_int)        :: status
     end subroutine ELMxxSetLunItype_C
 
-    subroutine ELMxxSetLunUrbpoi_C(elm, values, length, status) &
-        bind(C, name="ELMxxSetLunUrbpoi")
-      import :: c_int, c_ptr
-      type(c_ptr), value    :: elm
-      type(c_ptr), value    :: values
-      integer(c_int), value :: length
-      integer(c_int)        :: status
-    end subroutine ELMxxSetLunUrbpoi_C
 
     subroutine ELMxxSetColTopounit_C(elm, values, length, status) &
         bind(C, name="ELMxxSetColTopounit")
@@ -7966,14 +7958,6 @@ module elmxx_mod
       integer(c_int)        :: status
     end subroutine ELMxxSetSharedFilterHydrologyc_C
 
-    subroutine ELMxxSetSharedFilterUrbanc_C(elm, values, length, status) &
-        bind(C, name="ELMxxSetSharedFilterUrbanc")
-      import :: c_int, c_ptr
-      type(c_ptr), value    :: elm
-      type(c_ptr), value    :: values
-      integer(c_int), value :: length
-      integer(c_int)        :: status
-    end subroutine ELMxxSetSharedFilterUrbanc_C
 
     ! ── Natural-domain compute wrappers ────────────────────────────────────────
 
@@ -8359,14 +8343,6 @@ module elmxx_mod
       integer(c_int), value :: length
       integer(c_int)        :: status
     end subroutine ELMxxSetSharedQflxFloodg_C
-    subroutine ELMxxSetSharedUrbpoi_C(elm, values, length, status) &
-        bind(C, name="ELMxxSetSharedUrbpoi")
-      import :: c_ptr, c_int
-      type(c_ptr), value    :: elm
-      type(c_ptr), value    :: values
-      integer(c_int), value :: length
-      integer(c_int)        :: status
-    end subroutine ELMxxSetSharedUrbpoi_C
     subroutine ELMxxSetTSoisnoP1_C(elm, values, sz, status) &
         bind(C, name="ELMxxSetTSoisnoP1")
       import :: c_ptr, c_int
@@ -15898,15 +15874,15 @@ contains
   ! ── Shared-metadata + global col/lun setters ───────────────────────────────
 
   subroutine ELMxxInitSharedMetadata(elm, numTopounits, numGridcells, &
-      numNolakec, numNolakep, numHydrologyCols, numUrbanCols, dtime, status)
+      numNolakec, numNolakep, numHydrologyCols, dtime, status)
     type(ELMxxType), intent(in)  :: elm
     integer(c_int),  intent(in)  :: numTopounits, numGridcells
     integer(c_int),  intent(in)  :: numNolakec, numNolakep
-    integer(c_int),  intent(in)  :: numHydrologyCols, numUrbanCols
+    integer(c_int),  intent(in)  :: numHydrologyCols
     real(c_double),  intent(in)  :: dtime
     integer(c_int),  intent(out) :: status
     call ELMxxInitSharedMetadata_C(elm%ptr, numTopounits, numGridcells, &
-        numNolakec, numNolakep, numHydrologyCols, numUrbanCols, dtime, status)
+        numNolakec, numNolakep, numHydrologyCols, dtime, status)
   end subroutine ELMxxInitSharedMetadata
 
   subroutine ELMxxSetColItype(elm, values, length, status)
@@ -15949,13 +15925,6 @@ contains
     call ELMxxSetLunItype_C(elm%ptr, c_loc(values), length, status)
   end subroutine ELMxxSetLunItype
 
-  subroutine ELMxxSetLunUrbpoi(elm, values, length, status)
-    type(ELMxxType),       intent(in)  :: elm
-    integer(c_int), target, intent(in) :: values(*)
-    integer(c_int),        intent(in)  :: length
-    integer(c_int),        intent(out) :: status
-    call ELMxxSetLunUrbpoi_C(elm%ptr, c_loc(values), length, status)
-  end subroutine ELMxxSetLunUrbpoi
 
   subroutine ELMxxSetColTopounit(elm, values, length, status)
     type(ELMxxType),       intent(in)  :: elm
@@ -16005,13 +15974,6 @@ contains
     call ELMxxSetSharedFilterHydrologyc_C(elm%ptr, c_loc(values), length, status)
   end subroutine ELMxxSetSharedFilterHydrologyc
 
-  subroutine ELMxxSetSharedFilterUrbanc(elm, values, length, status)
-    type(ELMxxType),       intent(in)  :: elm
-    integer(c_int), target, intent(in) :: values(*)
-    integer(c_int),        intent(in)  :: length
-    integer(c_int),        intent(out) :: status
-    call ELMxxSetSharedFilterUrbanc_C(elm%ptr, c_loc(values), length, status)
-  end subroutine ELMxxSetSharedFilterUrbanc
 
   ! ── Natural-domain compute wrappers ──────────────────────────────────────────
 
@@ -16346,13 +16308,6 @@ contains
     integer(c_int), intent(out) :: status
     call ELMxxSetSharedQflxFloodg_C(elm%ptr, c_loc(values), length, status)
   end subroutine ELMxxSetSharedQflxFloodg
-  subroutine ELMxxSetSharedUrbpoi(elm, values, length, status)
-    type(ELMxxType), intent(in) :: elm
-    integer(c_int), target, intent(in) :: values(*)
-    integer(c_int), intent(in) :: length
-    integer(c_int), intent(out) :: status
-    call ELMxxSetSharedUrbpoi_C(elm%ptr, c_loc(values), length, status)
-  end subroutine ELMxxSetSharedUrbpoi
   subroutine ELMxxSetTSoisnoP1(elm, values, sz, status)
     type(ELMxxType), intent(in) :: elm
     real(c_double), target, intent(in) :: values(*)

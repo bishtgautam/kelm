@@ -287,35 +287,24 @@ struct NaturalPatchData {
   DECLARE_DEVICE_VIEW(1DI4,   is_on_soil_col) // ELM: veg_pp%is_on_soil_col — patch on natural soil column
   DECLARE_DEVICE_VIEW(1DI4,   is_on_crop_col) // ELM: veg_pp%is_on_crop_col — patch on crop column
 
-  // ── Urban flux inputs ─────────────────────────────────────────
-
-  DECLARE_DEVICE_VIEW(1DReal, eflx_wasteheat)    // ELM: veg_ef%eflx_wasteheat — [W/m²]
-  DECLARE_DEVICE_VIEW(1DReal, eflx_heat_from_ac) // ELM: veg_ef%eflx_heat_from_ac — [W/m²]
-  DECLARE_DEVICE_VIEW(1DReal, eflx_traffic)      // ELM: veg_ef%eflx_traffic — [W/m²]
-
   // ── SoilFluxes in/out ─────────────────────────────────────────
 
   DECLARE_DEVICE_VIEW(1DReal, eflx_lwrad_out)    // ELM: veg_ef%eflx_lwrad_out — [W/m²]
   DECLARE_DEVICE_VIEW(1DReal, eflx_lwrad_net)    // ELM: veg_ef%eflx_lwrad_net — [W/m²]
-  DECLARE_DEVICE_VIEW(1DReal, eflx_lwrad_net_u)  // ELM: veg_ef%eflx_lwrad_net_u — [W/m²]
   DECLARE_DEVICE_VIEW(1DReal, qflx_snwcp_liq)    // ELM: veg_wf%qflx_snwcp_liq — [mm/s]
   DECLARE_DEVICE_VIEW(1DReal, qflx_snwcp_ice)    // ELM: veg_wf%qflx_snwcp_ice — [mm/s]
 
   // ── SoilFluxes outputs ────────────────────────────────────────
 
   DECLARE_DEVICE_VIEW(1DReal, eflx_sh_tot_r)     // ELM: veg_ef%eflx_sh_tot_r — [W/m²]
-  DECLARE_DEVICE_VIEW(1DReal, eflx_sh_tot_u)     // ELM: veg_ef%eflx_sh_tot_u — [W/m²]
   DECLARE_DEVICE_VIEW(1DReal, eflx_lh_tot_r)     // ELM: veg_ef%eflx_lh_tot_r — [W/m²]
-  DECLARE_DEVICE_VIEW(1DReal, eflx_lh_tot_u)     // ELM: veg_ef%eflx_lh_tot_u — [W/m²]
   DECLARE_DEVICE_VIEW(1DReal, eflx_lh_vege)      // ELM: veg_ef%eflx_lh_vege — [W/m²]
   DECLARE_DEVICE_VIEW(1DReal, eflx_lh_vegt)      // ELM: veg_ef%eflx_lh_vegt — [W/m²]
   DECLARE_DEVICE_VIEW(1DReal, eflx_lh_grnd)      // ELM: veg_ef%eflx_lh_grnd — [W/m²]
   DECLARE_DEVICE_VIEW(1DReal, eflx_soil_grnd)    // ELM: veg_ef%eflx_soil_grnd — [W/m²]
   DECLARE_DEVICE_VIEW(1DReal, eflx_soil_grnd_r)  // ELM: veg_ef%eflx_soil_grnd_r — [W/m²]
-  DECLARE_DEVICE_VIEW(1DReal, eflx_soil_grnd_u)  // ELM: veg_ef%eflx_soil_grnd_u — [W/m²]
   DECLARE_DEVICE_VIEW(1DReal, eflx_lwrad_net_r)  // ELM: veg_ef%eflx_lwrad_net_r — [W/m²]
   DECLARE_DEVICE_VIEW(1DReal, eflx_lwrad_out_r)  // ELM: veg_ef%eflx_lwrad_out_r — [W/m²]
-  DECLARE_DEVICE_VIEW(1DReal, eflx_lwrad_out_u)  // ELM: veg_ef%eflx_lwrad_out_u — [W/m²]
   DECLARE_DEVICE_VIEW(1DReal, qflx_evap_can)     // ELM: veg_wf%qflx_evap_can — [mm/s]
   DECLARE_DEVICE_VIEW(1DReal, qflx_evap_grnd)    // ELM: veg_wf%qflx_evap_grnd — [mm/s]
   DECLARE_DEVICE_VIEW(1DReal, qflx_sub_snow)     // ELM: veg_wf%qflx_sub_snow — [mm/s]
@@ -506,32 +495,22 @@ struct NaturalPatchData {
     ALLOCATE_DEVICE_VIEW_INT(is_on_soil_col, Array1DI4,   numPatches)
     ALLOCATE_DEVICE_VIEW_INT(is_on_crop_col, Array1DI4,   numPatches)
 
-    // ── Urban flux inputs ──
-    ALLOCATE_DEVICE_VIEW(eflx_wasteheat,    Array1DReal, numPatches)
-    ALLOCATE_DEVICE_VIEW(eflx_heat_from_ac, Array1DReal, numPatches)
-    ALLOCATE_DEVICE_VIEW(eflx_traffic,      Array1DReal, numPatches)
-
     // ── SoilFluxes in/out ──
     ALLOCATE_DEVICE_VIEW(eflx_lwrad_out,    Array1DReal, numPatches)
     ALLOCATE_DEVICE_VIEW(eflx_lwrad_net,    Array1DReal, numPatches)
-    ALLOCATE_DEVICE_VIEW(eflx_lwrad_net_u,  Array1DReal, numPatches)
     ALLOCATE_DEVICE_VIEW(qflx_snwcp_liq,    Array1DReal, numPatches)
     ALLOCATE_DEVICE_VIEW(qflx_snwcp_ice,    Array1DReal, numPatches)
 
     // ── SoilFluxes outputs ──
     ALLOCATE_DEVICE_VIEW(eflx_sh_tot_r,     Array1DReal, numPatches)
-    ALLOCATE_DEVICE_VIEW(eflx_sh_tot_u,     Array1DReal, numPatches)
     ALLOCATE_DEVICE_VIEW(eflx_lh_tot_r,     Array1DReal, numPatches)
-    ALLOCATE_DEVICE_VIEW(eflx_lh_tot_u,     Array1DReal, numPatches)
     ALLOCATE_DEVICE_VIEW(eflx_lh_vege,      Array1DReal, numPatches)
     ALLOCATE_DEVICE_VIEW(eflx_lh_vegt,      Array1DReal, numPatches)
     ALLOCATE_DEVICE_VIEW(eflx_lh_grnd,      Array1DReal, numPatches)
     ALLOCATE_DEVICE_VIEW(eflx_soil_grnd,    Array1DReal, numPatches)
     ALLOCATE_DEVICE_VIEW(eflx_soil_grnd_r,  Array1DReal, numPatches)
-    ALLOCATE_DEVICE_VIEW(eflx_soil_grnd_u,  Array1DReal, numPatches)
     ALLOCATE_DEVICE_VIEW(eflx_lwrad_net_r,  Array1DReal, numPatches)
     ALLOCATE_DEVICE_VIEW(eflx_lwrad_out_r,  Array1DReal, numPatches)
-    ALLOCATE_DEVICE_VIEW(eflx_lwrad_out_u,  Array1DReal, numPatches)
     ALLOCATE_DEVICE_VIEW(qflx_evap_can,     Array1DReal, numPatches)
     ALLOCATE_DEVICE_VIEW(qflx_evap_grnd,    Array1DReal, numPatches)
     ALLOCATE_DEVICE_VIEW(qflx_sub_snow,     Array1DReal, numPatches)

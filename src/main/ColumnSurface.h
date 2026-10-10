@@ -26,13 +26,10 @@ struct ColumnSurfaceRef {
   NaturalPatchData patch;
   int nc = 0;              // columns in col
   int np = 0;              // patches in patch
-  int numLandunits = 0;    // extent of urbpoi
   int numFilterNoLakeC = 0;
   int numFilterNoLakeP = 0;
   int numFilterHydrologyC = 0;
-  int numFilterUrbanC = 0;
-  Array1DI4 filter_nolakec, filter_nolakep, filter_hydrologyc, filter_urbanc;
-  Array1DI4 urbpoi;        // indexed by patch_landunit
+  Array1DI4 filter_nolakec, filter_nolakep, filter_hydrologyc;
   // Per-call kernel temporaries, sized for this surface's columns.
   Array1DR8 t_grnd0, tinc, egsmax, topsoil_evap_tot, egirat;
   Array2DR8 fact_out, fn_out;

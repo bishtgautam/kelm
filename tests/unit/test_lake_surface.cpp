@@ -38,7 +38,7 @@ protected:
   void SetUp() override {
     ELMxxCreate(1, 1, 0, &elm, &ierr);
     ASSERT_EQ(ierr, ELMXX_SUCCESS);
-    ELMxxInitSharedMetadata(elm, 1, 1, 1, 1, 1, 0, DT, &ierr);
+    ELMxxInitSharedMetadata(elm, 1, 1, 1, 1, 1, DT, &ierr);
     ASSERT_EQ(ierr, ELMXX_SUCCESS);
     ELMxxAllocateLakeSurface(elm, 1, 1, &ierr);
     ASSERT_EQ(ierr, ELMXX_SUCCESS);

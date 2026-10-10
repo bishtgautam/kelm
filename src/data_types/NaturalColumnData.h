@@ -170,7 +170,6 @@ struct NaturalColumnData {
   DECLARE_DEVICE_VIEW(1DI4, col_is_crop)       // ELMxx-only: lun_pp%itype == istcrop, at column level; 0/1: crop column
   DECLARE_DEVICE_VIEW(1DI4, col_active)        // ELM: col_pp%active — 0/1: active column
   DECLARE_DEVICE_VIEW(1DI4, lun_itype)         // ELM: lun_pp%itype — landunit type at column level
-  DECLARE_DEVICE_VIEW(1DI4, lun_urbpoi)        // ELM: lun_pp%urbpoi — 0/1: urban landunit
   DECLARE_DEVICE_VIEW(1DI4, col_topounit)      // ELM: col_pp%topounit — column→topounit (0-based)
   DECLARE_DEVICE_VIEW(1DI4, col_gridcell)      // ELM: col_pp%gridcell — column→gridcell (0-based)
   DECLARE_DEVICE_VIEW(1DI4, col_npfts)         // ELM: col_pp%npfts — patches per column
@@ -232,7 +231,6 @@ struct NaturalColumnData {
   // ── SoilTemperature outputs ──────────────────────────────────────────
 
   DECLARE_DEVICE_VIEW(1DReal, xmf)             // ELM: col_ef%xmf — phase-change heat flux [W/m²]
-  DECLARE_DEVICE_VIEW(1DReal, eflx_building_heat) // ELM: col_ef%eflx_building_heat — urban building heat [W/m²]
   DECLARE_DEVICE_VIEW(2DReal, fact)            // ELM: col_es%fact — (C, NLEVTOT) dt/cv factor (used by SoilFluxes)
   DECLARE_DEVICE_VIEW(2DReal, t_soisno_p1)     // ELM: col_es%t_soisno — SoilTemperature snow+SSW+soil temperature [K]
   DECLARE_DEVICE_VIEW(2DReal, h2osoi_liq_p1)   // ELM: col_ws%h2osoi_liq — SoilTemperature liquid water [kg/m²]
@@ -312,7 +310,6 @@ struct NaturalColumnData {
   DECLARE_DEVICE_VIEW(1DReal, qflx_lnd2ocn)    // ELM: col_wf%qflx_lnd2ocn — land-ocean flux [mm/s]
   DECLARE_DEVICE_VIEW(1DReal, qflx_qrgwl)      // ELM: col_wf%qflx_qrgwl — groundwater recharge [mm/s]
   DECLARE_DEVICE_VIEW(1DReal, qflx_runoff)     // ELM: col_wf%qflx_runoff — total runoff [mm/s]
-  DECLARE_DEVICE_VIEW(1DReal, qflx_runoff_u)   // ELM: col_wf%qflx_runoff_u — urban runoff [mm/s]
   DECLARE_DEVICE_VIEW(1DReal, qflx_runoff_r)   // ELM: col_wf%qflx_runoff_r — rural runoff [mm/s]
   DECLARE_DEVICE_VIEW(1DReal, qflx_snwcp_ice_out) // ELM: col_wf%qflx_snwcp_ice — snow capping ice output [mm/s]
   DECLARE_DEVICE_VIEW(1DReal, qflx_glcice_frz) // ELM: col_wf%qflx_glcice_frz — glacier ice [mm/s]
@@ -423,7 +420,6 @@ struct NaturalColumnData {
     ALLOCATE_DEVICE_VIEW_INT(col_is_crop,   Array1DI4,   numColumns)
     ALLOCATE_DEVICE_VIEW_INT(col_active,    Array1DI4,   numColumns)
     ALLOCATE_DEVICE_VIEW_INT(lun_itype,     Array1DI4,   numColumns)
-    ALLOCATE_DEVICE_VIEW_INT(lun_urbpoi,    Array1DI4,   numColumns)
     ALLOCATE_DEVICE_VIEW_INT(col_topounit,  Array1DI4,   numColumns)
     ALLOCATE_DEVICE_VIEW_INT(col_gridcell,  Array1DI4,   numColumns)
     ALLOCATE_DEVICE_VIEW_INT(col_npfts,     Array1DI4,   numColumns)
@@ -470,7 +466,6 @@ struct NaturalColumnData {
 
     // ── SoilTemperature outputs ──
     ALLOCATE_DEVICE_VIEW(xmf,             Array1DReal, numColumns)
-    ALLOCATE_DEVICE_VIEW(eflx_building_heat, Array1DReal, numColumns)
     ALLOCATE_DEVICE_VIEW(fact,            Array2DReal, numColumns, NLEVTOT)
     ALLOCATE_DEVICE_VIEW(t_soisno_p1,     Array2DReal, numColumns, NLEVTOT_P1)
     ALLOCATE_DEVICE_VIEW(h2osoi_liq_p1,   Array2DReal, numColumns, NLEVTOT_P1)
@@ -538,7 +533,6 @@ struct NaturalColumnData {
     ALLOCATE_DEVICE_VIEW(qflx_lnd2ocn,    Array1DReal, numColumns)
     ALLOCATE_DEVICE_VIEW(qflx_qrgwl,      Array1DReal, numColumns)
     ALLOCATE_DEVICE_VIEW(qflx_runoff,     Array1DReal, numColumns)
-    ALLOCATE_DEVICE_VIEW(qflx_runoff_u,   Array1DReal, numColumns)
     ALLOCATE_DEVICE_VIEW(qflx_runoff_r,   Array1DReal, numColumns)
     ALLOCATE_DEVICE_VIEW(qflx_snwcp_ice_out, Array1DReal, numColumns)
     ALLOCATE_DEVICE_VIEW(qflx_glcice_frz, Array1DReal, numColumns)

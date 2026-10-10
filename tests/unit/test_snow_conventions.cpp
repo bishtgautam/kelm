@@ -216,7 +216,7 @@ std::vector<double> SnwRdsAfterRefreezeIn(int snl, int elm_slot_of_refreeze) {
   // discriminate anything -- which is how the first draft of it "passed"
   // against broken code.
   constexpr double kDtime = 1800.0;
-  ELMxxInitSharedMetadata(elm, 1, 1, 1, 1, 1, 0, kDtime, &ierr);
+  ELMxxInitSharedMetadata(elm, 1, 1, 1, 1, 1, kDtime, &ierr);
   EXPECT_EQ(ierr, ELMXX_SUCCESS);
 
   int snl_v[1] = {snl};

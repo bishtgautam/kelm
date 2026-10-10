@@ -3071,16 +3071,12 @@ ELMXX::ColumnSurfaceRef NaturalSurfaceRef(ELMxxType elm) {
   s.patch = elm->naturalPatch;
   s.nc = elm->numNaturalColumns;
   s.np = elm->numNaturalPatches;
-  s.numLandunits = elm->numLandunits;
   s.numFilterNoLakeC = elm->shared.numFilterNoLakeC;
   s.numFilterNoLakeP = elm->shared.numFilterNoLakeP;
   s.numFilterHydrologyC = elm->shared.numFilterHydrologyC;
-  s.numFilterUrbanC = elm->shared.numFilterUrbanC;
   s.filter_nolakec = elm->shared.filter_nolakec;
   s.filter_nolakep = elm->shared.filter_nolakep;
   s.filter_hydrologyc = elm->shared.filter_hydrologyc;
-  s.filter_urbanc = elm->shared.filter_urbanc;
-  s.urbpoi = elm->shared.urbpoi;
   s.t_grnd0 = elm->shared.t_grnd0;
   s.tinc = elm->shared.tinc;
   s.egsmax = elm->shared.egsmax;
@@ -3229,7 +3225,6 @@ ELMXX::SoilTemperatureData BuildSoilTemperatureView(ELMxxType elm, const ELMXX::
   d.qflx_snomelt = s.col.snowsoil.qflx_snomelt;
   d.qflx_snow_melt = s.col.snowsoil.qflx_snow_melt;
   d.t_grnd_out = s.col.t_grnd;
-  d.eflx_building_heat = s.col.eflx_building_heat;
   d.fact_out = s.fact_out;
   d.fn_out = s.fn_out;
 
@@ -3388,7 +3383,6 @@ ELMXX::SoilFluxesData BuildSoilFluxesView(ELMxxType elm, const ELMXX::ColumnSurf
 
   d.numCols = s.nc;
   d.numPatches = s.np;
-  d.numLandunits = s.numLandunits;
   d.numFilterC = s.numFilterNoLakeC;
   d.numFilterP = s.numFilterNoLakeP;
   d.dtime = elm->dtime;
@@ -3407,7 +3401,6 @@ ELMXX::SoilFluxesData BuildSoilFluxesView(ELMxxType elm, const ELMXX::ColumnSurf
   d.xmf = s.col.xmf;
   d.xmf_h2osfc = s.col.xmf_h2osfc;
   d.c_h2osfc = s.col.c_h2osfc;
-  d.eflx_building_heat = s.col.eflx_building_heat;
   d.eflx_h2osfc_to_snow = s.col.eflx_h2osfc_to_snow;
   d.forc_lwrad = s.col.forc_lwrad_col;
   d.do_capsnow = s.col.snowsoil.do_capsnow;
@@ -3444,11 +3437,7 @@ ELMXX::SoilFluxesData BuildSoilFluxesView(ELMxxType elm, const ELMXX::ColumnSurf
   d.eflx_sh_veg = s.patch.eflx_sh_veg;
   d.qflx_evap_veg = s.patch.qflx_evap_veg;
   d.qflx_tran_veg = s.patch.qflx_tran_veg;
-  d.eflx_wasteheat = s.patch.eflx_wasteheat;
-  d.eflx_heat_from_ac = s.patch.eflx_heat_from_ac;
-  d.eflx_traffic = s.patch.eflx_traffic;
 
-  d.urbpoi = s.urbpoi;
   d.filter_nolakec = s.filter_nolakec;
   d.filter_nolakep = s.filter_nolakep;
 
@@ -3459,25 +3448,20 @@ ELMXX::SoilFluxesData BuildSoilFluxesView(ELMxxType elm, const ELMXX::ColumnSurf
   d.qflx_ev_h2osfc = s.patch.qflx_ev_h2osfc;
   d.eflx_lwrad_out = s.patch.eflx_lwrad_out;
   d.eflx_lwrad_net = s.patch.eflx_lwrad_net;
-  d.eflx_lwrad_net_u = s.patch.eflx_lwrad_net_u;
   d.qflx_snwcp_liq = s.patch.qflx_snwcp_liq;
   d.qflx_snwcp_ice = s.patch.qflx_snwcp_ice;
 
   d.eflx_sh_tot = s.patch.eflx_sh_tot;
   d.eflx_sh_tot_r = s.patch.eflx_sh_tot_r;
-  d.eflx_sh_tot_u = s.patch.eflx_sh_tot_u;
   d.eflx_lh_tot = s.patch.eflx_lh_tot;
   d.eflx_lh_tot_r = s.patch.eflx_lh_tot_r;
-  d.eflx_lh_tot_u = s.patch.eflx_lh_tot_u;
   d.eflx_lh_vege = s.patch.eflx_lh_vege;
   d.eflx_lh_vegt = s.patch.eflx_lh_vegt;
   d.eflx_lh_grnd = s.patch.eflx_lh_grnd;
   d.eflx_soil_grnd = s.patch.eflx_soil_grnd;
   d.eflx_soil_grnd_r = s.patch.eflx_soil_grnd_r;
-  d.eflx_soil_grnd_u = s.patch.eflx_soil_grnd_u;
   d.eflx_lwrad_net_r = s.patch.eflx_lwrad_net_r;
   d.eflx_lwrad_out_r = s.patch.eflx_lwrad_out_r;
-  d.eflx_lwrad_out_u = s.patch.eflx_lwrad_out_u;
   d.qflx_evap_tot = s.patch.qflx_evap_tot;
   d.qflx_evap_can = s.patch.qflx_evap_can;
   d.qflx_snwcp_ice_col = s.col.qflx_snwcp_ice_col;
@@ -3517,7 +3501,7 @@ ELMXX::SurfaceRunoffInfiltrationData BuildSurfaceRunoffInfiltrationView(ELMxxTyp
   d.numCols = s.nc;
   d.numGridcells = elm->shared.numGridcells;
   d.numFilterHydro = s.numFilterHydrologyC;
-  d.numFilterUrban = s.numFilterUrbanC;
+  d.numFilterUrban = 0;   // natural: no urban columns
 
   d.origflag = elm->origflag;
   d.h2osfcflag = elm->h2osfcflag;
@@ -3564,7 +3548,6 @@ ELMXX::SurfaceRunoffInfiltrationData BuildSurfaceRunoffInfiltrationView(ELMxxTyp
 
   d.fover = elm->shared.fover;
   d.filter_hydrologyc = s.filter_hydrologyc;
-  d.filter_urbanc = s.filter_urbanc;
 
   d.qflx_surf = s.col.qflx_surf;
   d.fsat = s.col.fsat;
@@ -3720,7 +3703,6 @@ ELMXX::SoilHydrologyData BuildSoilHydrologyView(ELMxxType elm, const ELMXX::Colu
   d.filter_hydrologyc = s.filter_hydrologyc;
   d.nlevbed = s.col.nlevbed;
   d.snl = s.col.snowsoil.snl;
-  d.lun_urbpoi = s.col.lun_urbpoi;
 
   d.dz = s.col.thermal.dz_soi;
   d.z = s.col.thermal.zc_soi;
@@ -3772,7 +3754,6 @@ ELMXX::HydrologyDrainageData BuildHydrologyDrainageView(ELMxxType elm, const ELM
 
   d.ctype = s.col.col_itype;
   d.lun_itype = s.col.lun_itype;
-  d.lun_urbpoi = s.col.lun_urbpoi;
   d.col_is_soil = s.col.col_is_soil;
   d.col_is_crop = s.col.col_is_crop;
   d.col_active = s.col.col_active;
@@ -3822,7 +3803,6 @@ ELMXX::HydrologyDrainageData BuildHydrologyDrainageView(ELMxxType elm, const ELM
   d.h2osoi_vol = s.col.h2osoi_vol;
   d.endwb = s.col.endwb;
   d.qflx_runoff = s.col.qflx_runoff;
-  d.qflx_runoff_u = s.col.qflx_runoff_u;
   d.qflx_runoff_r = s.col.qflx_runoff_r;
   d.qflx_glcice_frz = s.col.qflx_glcice_frz;
   d.qflx_irr_demand = s.col.qflx_irr_demand;
@@ -3858,7 +3838,7 @@ void ELMxxComputeSoilTemperatureNatural(ELMxxType elm, ELMxxErrorCode *status) {
     return;
   }
   try {
-    elm->shared.EnsureKernelTemporaries(elm->numNaturalColumns, elm->numLandunits);
+    elm->shared.EnsureKernelTemporaries(elm->numNaturalColumns);
     const int nc = elm->numNaturalColumns;
     ExpandSoilTemperatureState(NaturalSurfaceRef(elm));
     auto d = BuildSoilTemperatureView(elm, NaturalSurfaceRef(elm));
@@ -3878,7 +3858,7 @@ void ELMxxComputeSoilFluxesNatural(ELMxxType elm, ELMxxErrorCode *status) {
     return;
   }
   try {
-    elm->shared.EnsureKernelTemporaries(elm->numNaturalColumns, elm->numLandunits);
+    elm->shared.EnsureKernelTemporaries(elm->numNaturalColumns);
     RefreshCombinedFromSplit(elm);
     auto d = BuildSoilFluxesView(elm, NaturalSurfaceRef(elm));
     ELMXX::SoilFluxesNatural(d);

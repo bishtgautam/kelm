@@ -9,19 +9,16 @@
 
 namespace ELMXX {
 
-/// Shared metadata used by surface-specific wrappers for common kernels.
-///
-/// This struct owns cross-level forcing and active filter arrays that do not
-/// belong to a single surface-specific persistent state struct. It is intended
-/// to live on `_p_ELMxx` and replace the metadata currently hidden inside the
-/// standalone kernel workspaces.
+/// The natural surface's kernel metadata: cell-level forcing (shared with the
+/// urban surface, which indexes it by cell), the natural active filters and
+/// the natural column kernels' scratch. The urban surface has its own
+/// filters and scratch (urbanAux).
 struct SharedKernelMetadata {
   int numTopounits = 0;
   int numGridcells = 0;
   int numFilterNoLakeC = 0;
   int numFilterNoLakeP = 0;
   int numFilterHydrologyC = 0;
-  int numFilterUrbanC = 0;
 
   DECLARE_DEVICE_VIEW(1DR8, forc_rain) // ELM: top_af%rain
   DECLARE_DEVICE_VIEW(1DR8, forc_snow) // ELM: top_af%snow
@@ -31,10 +28,6 @@ struct SharedKernelMetadata {
   DECLARE_DEVICE_VIEW(1DI4, filter_nolakec) // ELM: filter%nolakec
   DECLARE_DEVICE_VIEW(1DI4, filter_nolakep) // ELM: filter%nolakep
   DECLARE_DEVICE_VIEW(1DI4, filter_hydrologyc) // ELM: filter%hydrologyc
-  DECLARE_DEVICE_VIEW(1DI4, filter_urbanc) // ELM: filter%urbanc
-
-  // SoilFluxes landunit-level flag (set externally)
-  DECLARE_DEVICE_VIEW(1DI4, urbpoi) // ELM: lun_pp%urbpoi
 
   // SoilFluxes internal temporaries (allocated per natural column count)
   DECLARE_DEVICE_VIEW(1DR8, t_grnd0) // ELM: SoilFluxes local t_grnd0
@@ -51,13 +44,12 @@ struct SharedKernelMetadata {
 
   SharedKernelMetadata(int num_topounits, int num_gridcells,
                        int num_filter_nolakec, int num_filter_nolakep,
-                       int num_filter_hydrologyc, int num_filter_urbanc)
+                       int num_filter_hydrologyc)
       : numTopounits(num_topounits),
         numGridcells(num_gridcells),
         numFilterNoLakeC(num_filter_nolakec),
         numFilterNoLakeP(num_filter_nolakep),
-        numFilterHydrologyC(num_filter_hydrologyc),
-        numFilterUrbanC(num_filter_urbanc) {
+        numFilterHydrologyC(num_filter_hydrologyc) {
     if (num_topounits > 0) {
       ALLOCATE_DEVICE_VIEW_UNINIT(forc_rain, Array1DR8, num_topounits)
       ALLOCATE_DEVICE_VIEW_UNINIT(forc_snow, Array1DR8, num_topounits)
@@ -72,13 +64,11 @@ struct SharedKernelMetadata {
       ALLOCATE_DEVICE_VIEW_UNINIT(filter_nolakep, Array1DI4, num_filter_nolakep)
     if (num_filter_hydrologyc > 0)
       ALLOCATE_DEVICE_VIEW_UNINIT(filter_hydrologyc, Array1DI4, num_filter_hydrologyc)
-    if (num_filter_urbanc > 0)
-      ALLOCATE_DEVICE_VIEW_UNINIT(filter_urbanc, Array1DI4, num_filter_urbanc)
   }
 
-  /// Allocate kernel-internal temporaries for the given column and landunit
-  /// counts. Called once when shared kernels are first configured.
-  void EnsureKernelTemporaries(int numCols, int numLandunits) {
+  /// Allocate kernel-internal temporaries for the given column count.
+  /// Called once when shared kernels are first configured.
+  void EnsureKernelTemporaries(int numCols) {
     if (fact_out.extent(0) == 0 && numCols > 0) {
       ALLOCATE_DEVICE_VIEW_UNINIT(t_grnd0,          Array1DR8, numCols)
       ALLOCATE_DEVICE_VIEW_UNINIT(tinc,             Array1DR8, numCols)
@@ -87,9 +77,6 @@ struct SharedKernelMetadata {
       ALLOCATE_DEVICE_VIEW_UNINIT(egirat,           Array1DR8, numCols)
       ALLOCATE_DEVICE_VIEW_UNINIT(fact_out, Array2DR8, numCols, NLEVTOT_P1)
       ALLOCATE_DEVICE_VIEW_UNINIT(fn_out,   Array2DR8, numCols, NLEVTOT_P1)
-    }
-    if (urbpoi.extent(0) == 0 && numLandunits > 0) {
-      ALLOCATE_DEVICE_VIEW_UNINIT(urbpoi, Array1DI4, numLandunits)
     }
   }
 };

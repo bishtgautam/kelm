@@ -1508,7 +1508,7 @@ contains
   subroutine init_shared_kernels(ts0)
     integer(c_int), intent(in) :: ts0
     integer(c_int), allocatable :: ivals(:), bi(:)
-    integer :: i, nFull, numTopos, numGrid, numNLC, numNLP, numHC, numUC
+    integer :: i, nFull, numTopos, numGrid, numNLC, numNLP, numHC
 
     ! ── SoilTemperature: count non-urban cols from soiltemp_therm snapshot ──
     nFull = ELMxxDiagGetFullDim1(diagReader, ts0, &
@@ -1587,9 +1587,8 @@ contains
     numNLC   = max(sfNFC, hdNFC)
     numNLP   = sfNFP
     numHC    = max(sriNFH, rwuNFC)
-    numUC    = sriNFU
     call ELMxxInitSharedMetadata(elm, numTopos, numGrid, numNLC, numNLP, &
-                                 numHC, numUC, DTIME, status)
+                                 numHC, DTIME, status)
     if (status /= ELMXX_SUCCESS) call ELMxxError(mpi_rank, __LINE__, status)
 
     ! ── Initialize shared kernel objects ──────────────────────────────────
@@ -1673,11 +1672,6 @@ contains
              'lun_itype'//c_null_char, 0_c_int, ibufF, nFull)
       if (rc == 0) &
         ELMxxCallA(ELMxxSetLunItype(elm, ibufF, nFull, status))
-
-      rc = ELMxxDiagGetFull1DInt(diagReader, ts0, 'hydrodrain'//c_null_char, &
-             'lun_urbpoi'//c_null_char, 0_c_int, ibufF, nFull)
-      if (rc == 0) &
-        ELMxxCallA(ELMxxSetLunUrbpoi(elm, ibufF, nFull, status))
 
       rc = ELMxxDiagGetFull1DInt(diagReader, ts0, 'hydrodrain'//c_null_char, &
              'col_is_soil'//c_null_char, 0_c_int, ibufF, nFull)

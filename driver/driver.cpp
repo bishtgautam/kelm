@@ -906,9 +906,8 @@ static void initSharedKernels(Ctx &c) {
     int numNLC   = std::max(c.sfNFC, c.hdNFC);
     int numNLP   = c.sfNFP;
     int numHC    = std::max(c.sriNFH, c.rwuNFC);
-    int numUC    = c.sriNFU;
     ELMxxCall(ELMxxInitSharedMetadata(c.elm, numTopos, numGrid,
-                                       numNLC, numNLP, numHC, numUC,
+                                       numNLC, numNLP, numHC,
                                        DTIME, &c.ierr), &c.ierr);
   }
 
@@ -974,7 +973,6 @@ static void initSharedKernels(Ctx &c) {
 
     set1DI("ctype",       ELMxxSetColItype);
     set1DI("lun_itype",   ELMxxSetLunItype);
-    set1DI("lun_urbpoi",  ELMxxSetLunUrbpoi);
     set1DI("col_is_soil", ELMxxSetColIsSoil);
     set1DI("col_is_crop", ELMxxSetColIsCrop);
     set1DI("col_active",  ELMxxSetColActive);

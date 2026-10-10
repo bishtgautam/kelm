@@ -1962,7 +1962,6 @@ ELMXX_EXTERN void ELMxxSetColIsSoil(ELMxxType elm, const int *values, int length
 ELMXX_EXTERN void ELMxxSetColIsCrop(ELMxxType elm, const int *values, int length, ELMxxErrorCode *status);
 ELMXX_EXTERN void ELMxxSetColActive(ELMxxType elm, const int *values, int length, ELMxxErrorCode *status);
 ELMXX_EXTERN void ELMxxSetLunItype(ELMxxType elm, const int *values, int length, ELMxxErrorCode *status);
-ELMXX_EXTERN void ELMxxSetLunUrbpoi(ELMxxType elm, const int *values, int length, ELMxxErrorCode *status);
 ELMXX_EXTERN void ELMxxSetColTopounit(ELMxxType elm, const int *values, int length, ELMxxErrorCode *status);
 ELMXX_EXTERN void ELMxxSetColGridcell(ELMxxType elm, const int *values, int length, ELMxxErrorCode *status);
 ELMXX_EXTERN void ELMxxSetColNpfts(ELMxxType elm, const int *values, int length, ELMxxErrorCode *status);
@@ -2019,7 +2018,6 @@ ELMXX_EXTERN void ELMxxSetEflxBot(ELMxxType elm, const double *values, int lengt
  * =================================================================== */
 
 ELMXX_EXTERN void ELMxxSetXmf(ELMxxType elm, const double *values, int length, ELMxxErrorCode *status);
-ELMXX_EXTERN void ELMxxSetEflxBuildingHeat(ELMxxType elm, const double *values, int length, ELMxxErrorCode *status);
 ELMXX_EXTERN void ELMxxSetFact(ELMxxType elm, const double *values, const int size[2], ELMxxErrorCode *status);
 ELMXX_EXTERN void ELMxxSetTssbef(ELMxxType elm, const double *values, const int size[2], ELMxxErrorCode *status);
 ELMXX_EXTERN void ELMxxSetTSoisnoP1(ELMxxType elm, const double *values, const int size[2], ELMxxErrorCode *status);
@@ -2104,7 +2102,6 @@ ELMXX_EXTERN void ELMxxSetQflxRsubSat(ELMxxType elm, const double *values, int l
 ELMXX_EXTERN void ELMxxSetQflxLnd2ocn(ELMxxType elm, const double *values, int length, ELMxxErrorCode *status);
 ELMXX_EXTERN void ELMxxSetQflxQrgwl(ELMxxType elm, const double *values, int length, ELMxxErrorCode *status);
 ELMXX_EXTERN void ELMxxSetQflxRunoff(ELMxxType elm, const double *values, int length, ELMxxErrorCode *status);
-ELMXX_EXTERN void ELMxxSetQflxRunoffU(ELMxxType elm, const double *values, int length, ELMxxErrorCode *status);
 ELMXX_EXTERN void ELMxxSetQflxRunoffR(ELMxxType elm, const double *values, int length, ELMxxErrorCode *status);
 ELMXX_EXTERN void ELMxxSetQflxSnwcpIceOut(ELMxxType elm, const double *values, int length, ELMxxErrorCode *status);
 ELMXX_EXTERN void ELMxxSetQflxGlciceFrz(ELMxxType elm, const double *values, int length, ELMxxErrorCode *status);
@@ -2132,9 +2129,6 @@ ELMXX_EXTERN void ELMxxSetCgrnds(ELMxxType elm, const double *values, int length
 ELMXX_EXTERN void ELMxxSetCgrndl(ELMxxType elm, const double *values, int length, ELMxxErrorCode *status);
 ELMXX_EXTERN void ELMxxSetEflxShVeg(ELMxxType elm, const double *values, int length, ELMxxErrorCode *status);
 ELMXX_EXTERN void ELMxxSetQflxEvapVeg(ELMxxType elm, const double *values, int length, ELMxxErrorCode *status);
-ELMXX_EXTERN void ELMxxSetEflxWasteheat(ELMxxType elm, const double *values, int length, ELMxxErrorCode *status);
-ELMXX_EXTERN void ELMxxSetEflxHeatFromAc(ELMxxType elm, const double *values, int length, ELMxxErrorCode *status);
-ELMXX_EXTERN void ELMxxSetEflxTraffic(ELMxxType elm, const double *values, int length, ELMxxErrorCode *status);
 ELMXX_EXTERN void ELMxxSetEflxShGrnd(ELMxxType elm, const double *values, int length, ELMxxErrorCode *status);
 ELMXX_EXTERN void ELMxxSetQflxEvapSoi(ELMxxType elm, const double *values, int length, ELMxxErrorCode *status);
 ELMXX_EXTERN void ELMxxSetQflxEvapGrnd(ELMxxType elm, const double *values, int length, ELMxxErrorCode *status);
@@ -2146,7 +2140,6 @@ ELMXX_EXTERN void ELMxxSetQflxEvSoil(ELMxxType elm, const double *values, int le
 ELMXX_EXTERN void ELMxxSetQflxEvH2osfc(ELMxxType elm, const double *values, int length, ELMxxErrorCode *status);
 ELMXX_EXTERN void ELMxxSetEflxLwradOut(ELMxxType elm, const double *values, int length, ELMxxErrorCode *status);
 ELMXX_EXTERN void ELMxxSetEflxLwradNet(ELMxxType elm, const double *values, int length, ELMxxErrorCode *status);
-ELMXX_EXTERN void ELMxxSetEflxLwradNetU(ELMxxType elm, const double *values, int length, ELMxxErrorCode *status);
 ELMXX_EXTERN void ELMxxSetQflxSnwcpLiq(ELMxxType elm, const double *values, int length, ELMxxErrorCode *status);
 ELMXX_EXTERN void ELMxxSetQflxSnwcpIce(ELMxxType elm, const double *values, int length, ELMxxErrorCode *status);
 /// Root fraction by layer (P, NLEVGRND). Static after init.
@@ -2240,14 +2233,12 @@ ELMXX_EXTERN void ELMxxSetRootrPatch(ELMxxType elm, const double *values, const 
 ELMXX_EXTERN void ELMxxInitSharedMetadata(ELMxxType elm,
     int numTopounits, int numGridcells,
     int numFilterNoLakeC, int numFilterNoLakeP,
-    int numFilterHydrologyC, int numFilterUrbanC,
+    int numFilterHydrologyC,
     double dtime, ELMxxErrorCode *status);
 
-ELMXX_EXTERN void ELMxxSetSharedUrbpoi(ELMxxType elm, const int *values, int length, ELMxxErrorCode *status);
 ELMXX_EXTERN void ELMxxSetSharedFilterNolakec(ELMxxType elm, const int *values, int length, ELMxxErrorCode *status);
 ELMXX_EXTERN void ELMxxSetSharedFilterNolakep(ELMxxType elm, const int *values, int length, ELMxxErrorCode *status);
 ELMXX_EXTERN void ELMxxSetSharedFilterHydrologyc(ELMxxType elm, const int *values, int length, ELMxxErrorCode *status);
-ELMXX_EXTERN void ELMxxSetSharedFilterUrbanc(ELMxxType elm, const int *values, int length, ELMxxErrorCode *status);
 ELMXX_EXTERN void ELMxxSetSharedFover(ELMxxType elm, const double *values, int length, ELMxxErrorCode *status);
 ELMXX_EXTERN void ELMxxSetSharedForcRain(ELMxxType elm, const double *values, int length, ELMxxErrorCode *status);
 ELMXX_EXTERN void ELMxxSetSharedForcSnow(ELMxxType elm, const double *values, int length, ELMxxErrorCode *status);

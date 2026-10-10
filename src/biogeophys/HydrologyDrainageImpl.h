@@ -30,7 +30,11 @@ namespace ELMXX {
 
 /// Host-level multi-pass HydrologyDrainage function.
 // ELM: HydrologyDrainageMod :: HydrologyDrainage
-static void HydrologyDrainageCommon(HydrologyDrainageData &d) {
+//
+// `urban`: 1 on the urban surface, 0 on the natural one (whose data carry no
+// urban flags); -1 reads d.lun_urbpoi per column (the standalone replay of
+// all column types).
+static void HydrologyDrainageCommon(HydrologyDrainageData &d, int urban = -1) {
   const int nfc    = d.numFilterC;
   const int nc     = d.numCols;
   const double dt  = d.dtime;
@@ -122,7 +126,7 @@ static void HydrologyDrainageCommon(HydrologyDrainageData &d) {
 
   Kokkos::deep_copy(d.qflx_glcice_frz, 0.0);
   Kokkos::deep_copy(d.qflx_runoff, 0.0);
-  Kokkos::deep_copy(d.qflx_runoff_u, 0.0);
+  if (urban != 0) Kokkos::deep_copy(d.qflx_runoff_u, 0.0);
   Kokkos::deep_copy(d.qflx_runoff_r, 0.0);
   Kokkos::deep_copy(d.qflx_irr_demand, 0.0);
 
@@ -141,6 +145,7 @@ static void HydrologyDrainageCommon(HydrologyDrainageData &d) {
         const int lt = d.lun_itype(c);
         const int t0 = d.col_topounit(c);  // 0-based topounit index
         const int g0 = d.col_gridcell(c);   // 0-based gridcell index
+        const bool urbpoi_c = (urban < 0) ? (d.lun_urbpoi(c) != 0) : (urban != 0);
 
         // ── Wetland / ice / ice_mec adjustments ──
         if (lt == ISTWET || lt == ISTICE || lt == ISTICE_MEC) {
@@ -155,7 +160,7 @@ static void HydrologyDrainageCommon(HydrologyDrainageData &d) {
                            - d.qflx_evap_tot(c) - d.qflx_snwcp_ice(c)
                            - (d.endwb(c) - d.begwb(c)) / dt;
 
-        } else if (d.lun_urbpoi(c) && ct != ICOL_ROAD_PERV) {
+        } else if (urbpoi_c && ct != ICOL_ROAD_PERV) {
           // ── Urban non-pervious ──
           d.qflx_drain_perched(c) = 0.0;
           d.qflx_h2osfc_surf(c)   = 0.0;
@@ -173,7 +178,7 @@ static void HydrologyDrainageCommon(HydrologyDrainageData &d) {
         }
 
         // ── Urban / rural runoff split ──
-        if (d.lun_urbpoi(c)) {
+        if (urbpoi_c) {
           d.qflx_runoff_u(c) = d.qflx_runoff(c);
         } else if (d.col_is_soil(c) || d.col_is_crop(c)) {
           d.qflx_runoff_r(c) = d.qflx_runoff(c);
@@ -189,13 +194,13 @@ static void HydrologyDrainageCommon(HydrologyDrainageData &d) {
 /// Natural-only HydrologyDrainage (soil/crop/wetland columns).
 // ELM: HydrologyDrainageMod :: HydrologyDrainage (natural columns)
 static void HydrologyDrainageNatural(HydrologyDrainageData &d) {
-  HydrologyDrainageCommon(d);
+  HydrologyDrainageCommon(d, 0);
 }
 
 /// Urban-only HydrologyDrainage.
 // ELM: HydrologyDrainageMod :: HydrologyDrainage (urban columns)
 static void HydrologyDrainageUrban(HydrologyDrainageData &d) {
-  HydrologyDrainageCommon(d);
+  HydrologyDrainageCommon(d, 1);
 }
 
 } // namespace ELMXX
