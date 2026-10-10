@@ -44,6 +44,9 @@ struct ColumnSurfaceRef {
 /// 4 pervious road) as a ColumnSurfaceRef: its record's views, one column and
 /// one patch per urban landunit (ELMxxUrban.cpp).
 ColumnSurfaceRef UrbanSurfaceViews(_p_ELMxx &e, int s);
+/// Surface s's urban-only column and patch state (`energy`), which the
+/// natural-layout views do not carry.
+UrbanSurfaceEnergyData UrbanSurfaceEnergy(_p_ELMxx &e, int s);
 
 } // namespace ELMXX
 

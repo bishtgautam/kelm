@@ -292,13 +292,6 @@ struct NaturalPatchData {
   DECLARE_DEVICE_VIEW(1DReal, eflx_wasteheat)    // ELM: veg_ef%eflx_wasteheat — [W/m²]
   DECLARE_DEVICE_VIEW(1DReal, eflx_heat_from_ac) // ELM: veg_ef%eflx_heat_from_ac — [W/m²]
   DECLARE_DEVICE_VIEW(1DReal, eflx_traffic)      // ELM: veg_ef%eflx_traffic — [W/m²]
-  // Urban patches only (Stage 6.7: urbanPatch shares this layout).
-  DECLARE_DEVICE_VIEW(1DReal, eflx_anthro)       // ELM: veg_ef%eflx_anthro — urban anthropogenic heat [W/m²]
-  DECLARE_DEVICE_VIEW(1DReal, eflx_gnet)         // ELM: veg_ef%eflx_gnet — urban net ground heat flux [W/m²]
-  DECLARE_DEVICE_VIEW(1DReal, dgnetdT)           // ELM: veg_ef%dgnetdT — d(eflx_gnet)/dT [W/m²/K]
-  DECLARE_DEVICE_VIEW(1DReal, fsa_u)             // ELM: solarabs_vars%fsa_u_patch — urban absorbed solar [W/m²]
-  DECLARE_DEVICE_VIEW(1DReal, t_ref2m_u)         // ELM: veg_es%t_ref2m_u — urban 2 m air temperature [K]
-  DECLARE_DEVICE_VIEW(1DReal, rh_ref2m_u)        // ELM: veg_ws%rh_ref2m_u — urban 2 m relative humidity [%]
 
   // ── SoilFluxes in/out ─────────────────────────────────────────
 
@@ -517,12 +510,6 @@ struct NaturalPatchData {
     ALLOCATE_DEVICE_VIEW(eflx_wasteheat,    Array1DReal, numPatches)
     ALLOCATE_DEVICE_VIEW(eflx_heat_from_ac, Array1DReal, numPatches)
     ALLOCATE_DEVICE_VIEW(eflx_traffic,      Array1DReal, numPatches)
-    ALLOCATE_DEVICE_VIEW(eflx_anthro,       Array1DReal, numPatches)
-    ALLOCATE_DEVICE_VIEW(eflx_gnet,         Array1DReal, numPatches)
-    ALLOCATE_DEVICE_VIEW(dgnetdT,           Array1DReal, numPatches)
-    ALLOCATE_DEVICE_VIEW(fsa_u,             Array1DReal, numPatches)
-    ALLOCATE_DEVICE_VIEW(t_ref2m_u,         Array1DReal, numPatches)
-    ALLOCATE_DEVICE_VIEW(rh_ref2m_u,        Array1DReal, numPatches)
 
     // ── SoilFluxes in/out ──
     ALLOCATE_DEVICE_VIEW(eflx_lwrad_out,    Array1DReal, numPatches)

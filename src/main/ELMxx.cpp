@@ -3209,9 +3209,8 @@ ELMXX::SoilTemperatureData BuildSoilTemperatureView(ELMxxType elm, const ELMXX::
   d.col_is_crop = s.col.col_is_crop;
   d.lun_itype = s.col.lun_itype;
 
-  d.t_building = s.col.t_building;
-  d.thk_urban = s.col.thk_urban;
-  d.cv_urban = s.col.cv_urban;
+  // t_building, thk_urban, cv_urban: urban only, set by the urban glue
+  // from the surface record (UrbanSoilTemperature).
 
   d.t_soisno_out = s.col.t_soisno_p1;
   d.t_h2osfc_out = s.col.t_h2osfc;

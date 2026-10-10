@@ -2013,13 +2013,6 @@ ELMXX_EXTERN void ELMxxSetDhsdT(ELMxxType elm, const double *values, int length,
 ELMXX_EXTERN void ELMxxSetSabgLyrCol(ELMxxType elm, const double *values, const int size[2], ELMxxErrorCode *status);
 ELMXX_EXTERN void ELMxxSetEflxBot(ELMxxType elm, const double *values, int length, ELMxxErrorCode *status);
 
-/* ===================================================================
- *  Setters — urban thermal
- * =================================================================== */
-
-ELMXX_EXTERN void ELMxxSetTBuilding(ELMxxType elm, const double *values, int length, ELMxxErrorCode *status);
-ELMXX_EXTERN void ELMxxSetThkUrban(ELMxxType elm, const double *values, const int size[2], ELMxxErrorCode *status);
-ELMXX_EXTERN void ELMxxSetCvUrban(ELMxxType elm, const double *values, const int size[2], ELMxxErrorCode *status);
 
 /* ===================================================================
  *  Setters — SoilTemperature outputs (intermediate)

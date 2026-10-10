@@ -494,9 +494,21 @@ As built (2026-10-10), for owner review:
 - **Builders keep one form.** Rather than a second, typed builder per kernel,
   `UrbanSurfaceRef(e, s)` hands the unchanged builders a `ColumnSurfaceRef`
   bundle of the record's views in the natural layout (§4.2). Nothing is
-  stored in natural types. The cost: `NaturalColumnData`/`NaturalPatchData`
-  keep the urban-only members (`eflx_urban_ac`, `soilalpha_u`, ...), because
-  the bundle has their type. Typed builders would remove both.
+  stored in natural types. The urban-only fields U-D5 had added to
+  `NaturalColumnData`/`NaturalPatchData` were removed 2026-10-10 (17:
+  `t_building`, `thk_urban`, `cv_urban`, `eflx_urban_ac/heat`, `soilalpha_u`,
+  `watdry`, `watopt`, `rootfr/rootr_road_perv`, `col_landunit`; patch
+  `eflx_anthro`, `eflx_gnet`, `dgnetdT`, `fsa_u`, `t_ref2m_u`, `rh_ref2m_u`).
+  The urban glue and history now read them from the record (`energy`, road
+  soil), and set the SoilTemperature kernel's urban inputs after the builder
+  runs.
+- **Still in the natural types:** ELM fields every column/patch carries in
+  ELM and the shared kernels read or write on every surface, though only
+  urban sets them non-zero: `eflx_building_heat`, `lun_urbpoi`,
+  `qflx_runoff_u`, patch `eflx_wasteheat`/`heat_from_ac`/`traffic` and the
+  `_u` flux splits, plus `shared.urbpoi`/`filter_urbanc`. Removing them
+  means the natural builders supply zero stand-ins and the shared kernels'
+  urban branches read the record, or typed builders.
 - **Stand-ins.** Walls' snow/water and the roof's/walls' road soil are
   zero/`spval` scratch in `urbanAux`, which the validated kernels read as
   "none". They are never restarted, and the restart closure shows they carry

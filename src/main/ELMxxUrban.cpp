@@ -98,6 +98,13 @@ const ThermalLayerData &Thermal(const UrbanData &u, int s) {
   default:     return u.perviousRoad.thermal;
   }
 }
+/// The road soil surface s reads: the roads' own, the stand-in elsewhere.
+const UrbanRoadSoilData &RoadSoil(const _p_ELMxx &e, int s) {
+  return (s == S_IMPR) ? e.urban.imperviousRoadSoil
+       : (s == S_PERR) ? e.urban.perviousRoadSoil
+       : e.urbanAux.noRoadSoil[s];
+}
+
 /// The roof's or a road's record (s in WET).
 const UrbanSurfaceData &Wet(const UrbanData &u, int s) {
   return (s == S_ROOF) ? u.roof : (s == S_IMPR) ? u.imperviousRoad : u.perviousRoad;
@@ -118,9 +125,7 @@ ColumnSurfaceRef UrbanSurfaceRef(_p_ELMxx &e, int s) {
   const UrbanSurfaceEnergyData &en = Energy(u, s);
   const UrbanSurfaceWaterData &wa = wall ? a.wallWater[s - 1] : Wet(u, s).water;
   const SnowSoilColumnData &ss = wall ? a.wallSnow[s - 1] : Wet(u, s).snowsoil;
-  const UrbanRoadSoilData &rs = (s == S_IMPR) ? u.imperviousRoadSoil
-                              : (s == S_PERR) ? u.perviousRoadSoil
-                              : a.noRoadSoil[s];
+  const UrbanRoadSoilData &rs = RoadSoil(e, s);
   ColumnSurfaceRef r;
   NaturalColumnData &c = r.col;
   NaturalPatchData &p = r.patch;
@@ -155,13 +160,8 @@ ColumnSurfaceRef UrbanSurfaceRef(_p_ELMxx &e, int s) {
   c.dhsdT = en.dhsdT;
   c.sabg_lyr_col = en.sabg_lyr_col;
   c.eflx_bot = en.eflx_bot;
-  c.t_building = en.t_building;
-  c.thk_urban = en.thk_urban;
-  c.cv_urban = en.cv_urban;
   c.xmf = en.xmf;
   c.eflx_building_heat = en.eflx_building_heat;
-  c.eflx_urban_ac = en.eflx_urban_ac;
-  c.eflx_urban_heat = en.eflx_urban_heat;
   c.errsoi_col = en.errsoi_col;
   c.albgrd = en.albgrd;
   c.albgri = en.albgri;
@@ -231,8 +231,6 @@ ColumnSurfaceRef UrbanSurfaceRef(_p_ELMxx &e, int s) {
   c.tkdry = rs.tkdry;
   c.tksatu = rs.tksatu;
   c.csol = rs.csol;
-  c.watdry = rs.watdry;
-  c.watopt = rs.watopt;
   c.smpmin = rs.smpmin;
   c.hkdepth = rs.hkdepth;
   c.wtfact = rs.wtfact;
@@ -240,9 +238,6 @@ ColumnSurfaceRef UrbanSurfaceRef(_p_ELMxx &e, int s) {
   c.eff_porosity = rs.eff_porosity;
   c.icefrac = rs.icefrac;
   c.fracice = rs.fracice;
-  c.rootfr_road_perv = rs.rootfr_road_perv;
-  c.rootr_road_perv = rs.rootr_road_perv;
-  c.soilalpha_u = rs.soilalpha_u;
   c.wa = rs.wa;
   c.zwt = rs.zwt;
   c.zwt_perched = rs.zwt_perched;
@@ -263,7 +258,6 @@ ColumnSurfaceRef UrbanSurfaceRef(_p_ELMxx &e, int s) {
   c.col_gridcell = u.gridcell;
   c.col_topounit = u.gridcell;
   c.col_itype = a.itype[s];
-  c.col_landunit = a.ident;
   c.col_pfti = a.ident;
   c.col_npfts = a.oneI;
   c.col_is_soil = a.zeroI;
@@ -283,11 +277,8 @@ ColumnSurfaceRef UrbanSurfaceRef(_p_ELMxx &e, int s) {
   p.cgrnd = en.cgrnd;
   p.cgrndl = en.cgrndl;
   p.cgrnds = en.cgrnds;
-  p.dgnetdT = en.dgnetdT;
   p.dlrad = en.dlrad;
   p.ulrad = en.ulrad;
-  p.eflx_anthro = en.eflx_anthro;
-  p.eflx_gnet = en.eflx_gnet;
   p.eflx_heat_from_ac = en.eflx_heat_from_ac;
   p.eflx_wasteheat = en.eflx_wasteheat;
   p.eflx_traffic = en.eflx_traffic;
@@ -319,7 +310,6 @@ ColumnSurfaceRef UrbanSurfaceRef(_p_ELMxx &e, int s) {
   p.errsoi_patch = en.errsoi_patch;
   p.errsol = en.errsol;
   p.fsa = en.fsa;
-  p.fsa_u = en.fsa_u;
   p.fsr = en.fsr;
   p.fsr_nir_d = en.fsr_nir_d;
   p.fsr_nir_i = en.fsr_nir_i;
@@ -329,14 +319,12 @@ ColumnSurfaceRef UrbanSurfaceRef(_p_ELMxx &e, int s) {
   p.q_ref2m = en.q_ref2m;
   p.ram1 = en.ram1;
   p.rh_ref2m = en.rh_ref2m;
-  p.rh_ref2m_u = en.rh_ref2m_u;
   p.sabg = en.sabg;
   p.sabg_chk = en.sabg_chk;
   p.sabg_snow = en.sabg_snow;
   p.sabg_soil = en.sabg_soil;
   p.sabv = en.sabv;
   p.t_ref2m = en.t_ref2m;
-  p.t_ref2m_u = en.t_ref2m_u;
   p.t_veg = en.t_veg;
   p.taux = en.taux;
   p.tauy = en.tauy;
@@ -401,6 +389,7 @@ ColumnSurfaceRef UrbanSurfaceRef(_p_ELMxx &e, int s) {
 
 /// Surface s's views as history reads them (ColumnSurface.h).
 ColumnSurfaceRef UrbanSurfaceViews(_p_ELMxx &e, int s) { return UrbanSurfaceRef(e, s); }
+UrbanSurfaceEnergyData UrbanSurfaceEnergy(_p_ELMxx &e, int s) { return Energy(e.urban, s); }
 
 // ═══════════════════════════════════════════════════════════════════════
 // Init: filters, constant topology, stand-ins, scratch
@@ -462,28 +451,6 @@ void UrbanBuildFilters(_p_ELMxx &e) {
     a.noRoadSoil[i] = r;
   }
 
-  // The heat solve's _p1 slots below a roof's or wall's layers (it has
-  // nlevurb of the NLEVGRND soil slots): spval, as ELM leaves them, and never
-  // written (the expand/collapse run over the surface's own layers). On a
-  // restart the file's values replace these.
-  for (int s = 0; s < NSURF; ++s) {
-    if (Thermal(e.urban, s).nlev == NLEVGRND) continue;
-    const int nlev = Thermal(e.urban, s).nlev;
-    const auto en = Energy(e.urban, s);
-    const bool wet = (s == S_ROOF);
-    const auto wa = wet ? Wet(e.urban, s).water : UrbanSurfaceWaterData();
-    Kokkos::parallel_for("UrbanDeepP1", nl, KOKKOS_LAMBDA(const int k) {
-      for (int j = nlev; j < NLEVGRND; ++j) {
-        en.t_soisno_p1(k, NLEVSNO + 1 + j) = SPVAL;
-        if (wet) {
-          wa.h2osoi_liq_p1(k, NLEVSNO + 1 + j) = SPVAL;
-          wa.h2osoi_ice_p1(k, NLEVSNO + 1 + j) = SPVAL;
-        }
-      }
-    });
-  }
-  Kokkos::fence();
-
   a.t_grnd0 = Array1DR8("urb_t_grnd0", n);
   a.tinc = Array1DR8("urb_tinc", n);
   a.egsmax = Array1DR8("urb_egsmax", n);
@@ -525,6 +492,28 @@ void UrbanCopyCellStatics(_p_ELMxx &e) {
       en.eflx_bot(k) = 0.0;
     });
   }
+  // The heat solve's _p1 slots below a roof's or wall's layers (it has
+  // nlevurb of the NLEVGRND soil slots): spval, as ELM leaves them, and never
+  // written (the expand/collapse run over the surface's own layers). Set at
+  // the first urban step, so a run without urban physics keeps them 0; on a
+  // continue run they equal the restart's.
+  for (int s = 0; s < NSURF; ++s) {
+    if (Thermal(u, s).nlev == NLEVGRND) continue;
+    const int nlev = Thermal(u, s).nlev;
+    const auto en = Energy(u, s);
+    const bool wet = (s == S_ROOF);
+    const auto wa = wet ? Wet(u, s).water : UrbanSurfaceWaterData();
+    Kokkos::parallel_for("UrbanDeepP1", nl, KOKKOS_LAMBDA(const int k) {
+      for (int j = nlev; j < NLEVGRND; ++j) {
+        en.t_soisno_p1(k, NLEVSNO + 1 + j) = SPVAL;
+        if (wet) {
+          wa.h2osoi_liq_p1(k, NLEVSNO + 1 + j) = SPVAL;
+          wa.h2osoi_ice_p1(k, NLEVSNO + 1 + j) = SPVAL;
+        }
+      }
+    });
+  }
+
   for (int s : WET) {
     const auto ss = Wet(u, s).snowsoil;
     const auto wa = Wet(u, s).water;
@@ -703,6 +692,7 @@ void UrbanCanopyTemperature(_p_ELMxx &e) {
     const ColumnSurfaceRef r = UrbanSurfaceRef(e, s);
     const auto col = r.col;
     const auto pch = r.patch;
+    const auto rs = RoadSoil(e, s);
     RefreshCombinedFromSplitCol(col, e.numUrbanLandunits);
     Kokkos::parallel_for("UrbanCanopyTemperature", a.numActive,
         KOKKOS_LAMBDA(const int f) {
@@ -744,23 +734,23 @@ void UrbanCanopyTemperature(_p_ELMxx &e) {
                                                     col.snowsoil.h2osoi_ice_soi(c, j) / (dzj * DENICE));
                 const double effp = col.watsat(c, j) - vol_ice;
                 const double vol_liq = Kokkos::fmin(effp, col.snowsoil.h2osoi_liq_soi(c, j) / (dzj * DENH2O));
-                fac = Kokkos::fmin(Kokkos::fmax(vol_liq - col.watdry(c, j), 0.0) /
-                                   (col.watopt(c, j) - col.watdry(c, j)), 1.0);
+                fac = Kokkos::fmin(Kokkos::fmax(vol_liq - rs.watdry(c, j), 0.0) /
+                                   (rs.watopt(c, j) - rs.watdry(c, j)), 1.0);
               }
-              col.rootr_road_perv(c, j) = col.rootfr_road_perv(c, j) * fac;
-              hr += col.rootr_road_perv(c, j);
+              rs.rootr_road_perv(c, j) = rs.rootfr_road_perv(c, j) * fac;
+              hr += rs.rootr_road_perv(c, j);
             }
             qred = (1.0 - fsno) * hr + fsno;
             if (hr > 0.0) {
-              for (int j = 0; j < NLEVSOI; ++j) col.rootr_road_perv(c, j) /= hr;
+              for (int j = 0; j < NLEVSOI; ++j) rs.rootr_road_perv(c, j) /= hr;
             }
-            col.soilalpha_u(c) = qred;
+            rs.soilalpha_u(c) = qred;
           } else if (ct == ICOL_SUNWALL || ct == ICOL_SHADEWALL) {
             qred = 0.0;
-            col.soilalpha_u(c) = SPVAL;
+            rs.soilalpha_u(c) = SPVAL;
           } else {                                        // roof, impervious road
             qred = 1.0;
-            col.soilalpha_u(c) = SPVAL;
+            rs.soilalpha_u(c) = SPVAL;
           }
 
           const double pbot = col.forc_pbot_col(c);
@@ -869,6 +859,8 @@ void UrbanFluxesCoupled(_p_ELMxx &e) {
     const auto col = r.col;
     const auto pch = r.patch;
     const UrbanSurfaceRadData S = Rad(u, s);
+    const UrbanSurfaceEnergyData en = Energy(u, s);
+    const auto rs = RoadSoil(e, s);
     const bool perv = (s == S_PERR);
     Kokkos::parallel_for("UrbanFluxesPost", a.numActive, KOKKOS_LAMBDA(const int f) {
       const int k = a.filter_active(f);
@@ -895,15 +887,15 @@ void UrbanFluxesCoupled(_p_ELMxx &e) {
         pch.qflx_evap_veg(p) = pch.qflx_tran_veg(p);
       }
       for (int j = 0; j < NLEVGRND; ++j)
-        pch.rootr_patch(p, j) = perv ? col.rootr_road_perv(c, j) : 0.0;
+        pch.rootr_patch(p, j) = perv ? rs.rootr_road_perv(c, j) : 0.0;
       // 2 m values are the canyon air's.
       pch.t_ref2m(p)   = u.taf(k);
       pch.q_ref2m(p)   = u.qaf(k);
-      pch.t_ref2m_u(p) = u.taf(k);
+      en.t_ref2m_u(p) = u.taf(k);
       double es, esdT, qs, qsdT;
       QSat(pch.t_ref2m(p), u.forcPbot(k), es, esdT, qs, qsdT);
       pch.rh_ref2m(p)   = Kokkos::fmin(100.0, pch.q_ref2m(p) / qs * 100.0);
-      pch.rh_ref2m_u(p) = pch.rh_ref2m(p);
+      en.rh_ref2m_u(p) = pch.rh_ref2m(p);
       pch.t_veg(p) = u.forcT(k);
     });
   }
@@ -976,10 +968,11 @@ void UrbanSoilTemperature(_p_ELMxx &e) {
     const auto col = refs[s].col;
     const auto pch = refs[s].patch;
     const UrbanSurfaceRadData S = Rad(u, s);
+    const UrbanSurfaceEnergyData en = Energy(u, s);
     Kokkos::parallel_for("UrbanGroundHeatAndThermProp", a.numActive,
         KOKKOS_LAMBDA(const int f) {
           const int c = a.filter_active(f);
-          const int k = col.col_landunit(c);
+          const int k = c;                  // column = landunit inside a record
           const int p = col.col_pfti(c);
           const int ct = col.col_itype(c);
           const int snl = col.snowsoil.snl(c);
@@ -996,15 +989,15 @@ void UrbanSoilTemperature(_p_ELMxx &e) {
           const double gnet = pch.sabg(p) + pch.dlrad(p) - pch.eflx_lwrad_net(p)
               - (pch.eflx_sh_grnd(p) + pch.qflx_evap_soi(p) * htvp + pch.qflx_tran_veg(p) * HVAP)
               + pch.eflx_wasteheat(p) + pch.eflx_heat_from_ac(p) + pch.eflx_traffic(p);
-          pch.eflx_gnet(p) = gnet;
-          pch.eflx_anthro(p) = pch.eflx_wasteheat(p) + pch.eflx_traffic(p);
+          en.eflx_gnet(p) = gnet;
+          en.eflx_anthro(p) = pch.eflx_wasteheat(p) + pch.eflx_traffic(p);
           const double tg = col.t_grnd(c);
           const double dlwrad_emit = 4.0 * col.emg(c) * sb * tg * tg * tg;
-          pch.dgnetdT(p) = -pch.cgrnd(p) - dlwrad_emit;
+          en.dgnetdT(p) = -pch.cgrnd(p) - dlwrad_emit;
           col.hs_soil(c) = gnet;
           col.hs_top_snow(c) = gnet;
           col.hs_h2osfc(c) = gnet;
-          col.dhsdT(c) = pch.dgnetdT(p);
+          col.dhsdT(c) = en.dgnetdT(p);
           // Absorbed solar goes to the top active layer (_p1 slots: snow
           // ELM-ordered, soil layer 1 past the standing-water node).
           for (int j = 0; j < NLEVTOT; ++j) col.sabg_lyr_col(c, j) = 0.0;
@@ -1014,7 +1007,7 @@ void UrbanSoilTemperature(_p_ELMxx &e) {
           // ── Urban layer thermal properties for the first nlevurb layers:
           //    roof and walls prescribed; impervious road prescribed over its
           //    top nlev_improad layers; soil (Johansen, de Vries) otherwise.
-          col.t_building(c) = u.tBuilding(k);
+          en.t_building(c) = u.tBuilding(k);
           for (int js = 0; js < NLEVURB; ++js) {
             const double dzj = col.thermal.dz_soi(c, js);
             const bool prescribed = IsRoofOrWall(ct) ||
@@ -1047,8 +1040,8 @@ void UrbanSoilTemperature(_p_ELMxx &e) {
             }
             // Thin snow on a layerless column adds to layer 1's capacity.
             if (js == 0 && snl == 0 && col.snowsoil.h2osno(c) > 0.0) cv += CPICE * col.snowsoil.h2osno(c);
-            col.thk_urban(c, js) = thk;
-            col.cv_urban(c, js) = cv;
+            en.thk_urban(c, js) = thk;
+            en.cv_urban(c, js) = cv;
           }
           col.xmf_h2osfc(c) = 0.0;
           col.eflx_h2osfc_to_snow(c) = 0.0;
@@ -1065,6 +1058,10 @@ void UrbanSoilTemperature(_p_ELMxx &e) {
   for (int s = 0; s < NSURF; ++s) {
     ExpandSoilTemperatureState(refs[s]);
     auto d = BuildSoilTemperatureView(Handle(e), refs[s]);
+    const UrbanSurfaceEnergyData &en = Energy(u, s);
+    d.t_building = en.t_building;   // the building boundary and prescribed layers
+    d.thk_urban = en.thk_urban;
+    d.cv_urban = en.cv_urban;
     Kokkos::parallel_for("SoilTemperatureUrban", a.numActive, KOKKOS_LAMBDA(const int f) {
       SoilTemperatureUrban(a.filter_active(f), d);
     });
@@ -1074,13 +1071,12 @@ void UrbanSoilTemperature(_p_ELMxx &e) {
 
   // Air conditioning / heating from the building heat flux.
   for (int s = 0; s < NSURF; ++s) {
-    const auto col = refs[s].col;
+    const auto en = Energy(u, s);
     Kokkos::parallel_for("UrbanAcHeat", a.numActive, KOKKOS_LAMBDA(const int f) {
-      const int c = a.filter_active(f);
-      const int k = col.col_landunit(c);
-      const double bh = col.eflx_building_heat(c);
-      col.eflx_urban_ac(c)   = (u.coolOn(k) != 0) ? Kokkos::fabs(bh) : 0.0;
-      col.eflx_urban_heat(c) = (u.coolOn(k) == 0 && u.heatOn(k) != 0) ? Kokkos::fabs(bh) : 0.0;
+      const int k = a.filter_active(f);
+      const double bh = en.eflx_building_heat(k);
+      en.eflx_urban_ac(k)   = (u.coolOn(k) != 0) ? Kokkos::fabs(bh) : 0.0;
+      en.eflx_urban_heat(k) = (u.coolOn(k) == 0 && u.heatOn(k) != 0) ? Kokkos::fabs(bh) : 0.0;
     });
   }
   Kokkos::fence();

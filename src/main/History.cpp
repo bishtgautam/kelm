@@ -218,9 +218,9 @@ Array1DReal UrbanView(_p_ELMxx &e, UrbanRule rule, const std::string &n, int s) 
     if (n == "qflx_sl_top_soil") return c.snowsoil.qflx_sl_top_soil;
     if (n == "qflx_h2osfc_to_ice") return c.qflx_h2osfc_to_ice;
     if (n == "qflx_snwcp_ice_col") return c.qflx_snwcp_ice_col;
-    if (n == "t_building") return c.t_building;
-    if (n == "eflx_urban_ac") return c.eflx_urban_ac;
-    if (n == "eflx_urban_heat") return c.eflx_urban_heat;
+    if (n == "t_building") return UrbanSurfaceEnergy(e, s).t_building;
+    if (n == "eflx_urban_ac") return UrbanSurfaceEnergy(e, s).eflx_urban_ac;
+    if (n == "eflx_urban_heat") return UrbanSurfaceEnergy(e, s).eflx_urban_heat;
     if (n == "flx_bc_dep") return c.snowsoil.flx_bc_dep;
     if (n == "flx_oc_dep") return c.snowsoil.flx_oc_dep;
     if (n == "flx_dst_dep") return c.snowsoil.flx_dst_dep;
@@ -243,7 +243,7 @@ Array1DReal UrbanView(_p_ELMxx &e, UrbanRule rule, const std::string &n, int s) 
     if (n == "qflx_tran_veg") return p.qflx_tran_veg;
     if (n == "eflx_wasteheat") return p.eflx_wasteheat;
     if (n == "eflx_heat_from_ac") return p.eflx_heat_from_ac;
-    if (n == "t_ref2m_u") return p.t_ref2m_u;
+    if (n == "t_ref2m_u") return UrbanSurfaceEnergy(e, s).t_ref2m_u;
     if (n == "eflx_sh_tot_u") return p.eflx_sh_tot_u;
     if (n == "eflx_lwrad_net_u") return p.eflx_lwrad_net_u;
     if (n == "forc_rain") return p.forc_rain;

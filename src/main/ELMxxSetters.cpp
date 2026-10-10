@@ -275,19 +275,6 @@ void ELMxxSetTSoisnoSoi(ELMxxType elm, const double *v, const int sz[2], ELMxxEr
 { ELMXX::SetView2D(elm->naturalCol.thermal.t_soisno_soi, v, sz, s); }
 
 // =====================================================================
-//  Urban thermal
-// =====================================================================
-
-void ELMxxSetTBuilding(ELMxxType elm, const double *v, int n, ELMxxErrorCode *s)
-{ ELMXX::SetView1D(elm->naturalCol.t_building, v, n, s); }
-
-void ELMxxSetThkUrban(ELMxxType elm, const double *v, const int sz[2], ELMxxErrorCode *s)
-{ ELMXX::SetView2D(elm->naturalCol.thk_urban, v, sz, s); }
-
-void ELMxxSetCvUrban(ELMxxType elm, const double *v, const int sz[2], ELMxxErrorCode *s)
-{ ELMXX::SetView2D(elm->naturalCol.cv_urban, v, sz, s); }
-
-// =====================================================================
 //  SoilTemperature outputs (intermediate)
 // =====================================================================
 
