@@ -168,7 +168,8 @@ Array1DReal LakeView(_p_ELMxx &e, LakeRule rule, const std::string &n) {
 
 void SetUrbanRule(_p_ELMxx &elm, const std::string &name, UrbanRule rule,
                   UrbanScale scale = UrbanScale::UNITY,
-                  const std::string &urban_name = "", double urban_const = 0.0) {
+                  const std::string &urban_name = "", double urban_const = 0.0,
+                  const std::string &urban_name2 = "") {
   const auto it = elm.hist.by_name.find(name);
   if (it == elm.hist.by_name.end()) {
     throw std::logic_error("SetUrbanRule: unknown field " + name);
@@ -178,13 +179,129 @@ void SetUrbanRule(_p_ELMxx &elm, const std::string &name, UrbanRule rule,
   f.urban_scale = scale;
   f.urban_name = urban_name;
   f.urban_const = urban_const;
+  f.urban_name2 = urban_name2;
 }
 
 /// urbanCol / urbanPatch field by name, resolved per accumulate call (the
-/// urban surface is allocated after the fields are registered).
+/// urban surface is allocated after the fields are registered). Patches are
+/// packed like columns (p = c), so both index by urban column.
 Array1DReal UrbanView(_p_ELMxx &e, UrbanRule rule, const std::string &n) {
-  (void)e; (void)rule;
+  if (rule == UrbanRule::COL || rule == UrbanRule::URBAN_ONLY_COL) {
+    auto &c = e.urbanCol;
+    if (n == "t_grnd") return c.t_grnd;
+    if (n == "h2osno") return c.h2osno;
+    if (n == "snow_depth") return c.snow_depth;
+    if (n == "frac_sno") return c.frac_sno;
+    if (n == "frac_sno_eff") return c.frac_sno_eff;
+    if (n == "t_h2osfc") return c.t_h2osfc;
+    if (n == "qflx_surf") return c.qflx_surf;
+    if (n == "errh2o") return c.errh2o;
+    if (n == "dwb") return c.dwb;
+    if (n == "errh2osno") return c.errh2osno;
+    if (n == "qflx_drain") return c.qflx_drain;
+    if (n == "qflx_drain_perched") return c.qflx_drain_perched;
+    if (n == "qflx_evap_tot_col") return c.qflx_evap_tot_col;
+    if (n == "qflx_h2osfc_surf") return c.qflx_h2osfc_surf;
+    if (n == "qflx_qrgwl") return c.qflx_qrgwl;
+    if (n == "endwb") return c.endwb;
+    if (n == "begwb") return c.begwb;
+    if (n == "snow_sources") return c.snow_sources;
+    if (n == "snow_sinks") return c.snow_sinks;
+    if (n == "h2osno_old") return c.h2osno_old;
+    if (n == "qflx_sl_top_soil") return c.qflx_sl_top_soil;
+    if (n == "qflx_h2osfc_to_ice") return c.qflx_h2osfc_to_ice;
+    if (n == "qflx_snwcp_ice_col") return c.qflx_snwcp_ice_col;
+    if (n == "t_building") return c.t_building;
+    if (n == "eflx_urban_ac") return c.eflx_urban_ac;
+    if (n == "eflx_urban_heat") return c.eflx_urban_heat;
+    if (n == "flx_bc_dep") return c.flx_bc_dep;
+    if (n == "flx_oc_dep") return c.flx_oc_dep;
+    if (n == "flx_dst_dep") return c.flx_dst_dep;
+  } else {
+    auto &p = e.urbanPatch;
+    if (n == "t_veg") return p.t_veg;
+    if (n == "t_ref2m") return p.t_ref2m;
+    if (n == "q_ref2m") return p.q_ref2m;
+    if (n == "taux") return p.taux;
+    if (n == "tauy") return p.tauy;
+    if (n == "errseb") return p.errseb;
+    if (n == "fsa") return p.fsa;
+    if (n == "fsr") return p.fsr;
+    if (n == "sabg") return p.sabg;
+    if (n == "eflx_lwrad_net") return p.eflx_lwrad_net;
+    if (n == "eflx_lwrad_out") return p.eflx_lwrad_out;
+    if (n == "eflx_sh_tot") return p.eflx_sh_tot;
+    if (n == "eflx_lh_tot") return p.eflx_lh_tot;
+    if (n == "qflx_evap_soi") return p.qflx_evap_soi;
+    if (n == "qflx_tran_veg") return p.qflx_tran_veg;
+    if (n == "eflx_wasteheat") return p.eflx_wasteheat;
+    if (n == "eflx_heat_from_ac") return p.eflx_heat_from_ac;
+    if (n == "t_ref2m_u") return p.t_ref2m_u;
+    if (n == "eflx_sh_tot_u") return p.eflx_sh_tot_u;
+    if (n == "eflx_lwrad_net_u") return p.eflx_lwrad_net_u;
+    if (n == "forc_rain") return p.forc_rain;
+    if (n == "forc_snow") return p.forc_snow;
+  }
   throw std::logic_error("UrbanView: no urban field " + n);
+}
+
+/// Each field's value over urban, from ELM's own h0 over a 100% urban cell
+/// (brazil_urban100, January): '_' (spval) -> NATURAL_ONLY; identically 0
+/// -> ZERO; otherwise the urban surface's field, averaged over the
+/// landunit's columns with the c2l_scale_type ELM's hist_addfld gives it.
+void RegisterUrbanRules(_p_ELMxx &elm) {
+  using R = UrbanRule;
+  using S = UrbanScale;
+  SetUrbanRule(elm, "TG", R::COL, S::URBANS, "t_grnd");
+  for (auto nm : {std::make_pair("H2OSNO", "h2osno"), std::make_pair("SNOW_DEPTH", "snow_depth"),
+                  std::make_pair("FSNO", "frac_sno"), std::make_pair("QOVER", "qflx_surf"),
+                  std::make_pair("DWB", "dwb"), std::make_pair("ERRH2OSNO", "errh2osno"),
+                  std::make_pair("ERRH2OSNO_MAX", "errh2osno"), std::make_pair("ERRH2OSNO_MIN", "errh2osno"),
+                  std::make_pair("QDRAI", "qflx_drain"), std::make_pair("QDRAI_PERCH", "qflx_drain_perched"),
+                  std::make_pair("QFLX_EVAP_TOT", "qflx_evap_tot_col")})
+    SetUrbanRule(elm, nm.first, R::COL, S::URBANF, nm.second);
+  SetUrbanRule(elm, "SNOWDP", R::COL, S::URBANF, "snow_depth", 0.0, "frac_sno_eff");
+  for (auto nm : {std::make_pair("TH2OSFC", "t_h2osfc"), std::make_pair("ERRH2O", "errh2o"),
+                  std::make_pair("ERRH2O_MAX", "errh2o"), std::make_pair("ERRH2O_MIN", "errh2o"),
+                  std::make_pair("ENDWB", "endwb"), std::make_pair("BEGWB", "begwb"),
+                  std::make_pair("QFLX_QRGWL", "qflx_qrgwl"), std::make_pair("QFLX_H2OSFC_SURF", "qflx_h2osfc_surf"),
+                  std::make_pair("SNOW_SOURCES", "snow_sources"), std::make_pair("SNOW_SINKS", "snow_sinks"),
+                  std::make_pair("H2OSNO_OLD", "h2osno_old"), std::make_pair("QFLX_SL_TOP_SOIL", "qflx_sl_top_soil"),
+                  std::make_pair("QFLX_H2OSFC_TO_ICE", "qflx_h2osfc_to_ice"),
+                  std::make_pair("QFLX_SNWCP_ICE_COL", "qflx_snwcp_ice_col")})
+    SetUrbanRule(elm, nm.first, R::COL, S::UNITY, nm.second);
+  for (auto nm : {std::make_pair("TV", "t_veg"), std::make_pair("TSA", "t_ref2m"),
+                  std::make_pair("Q2M", "q_ref2m"), std::make_pair("TAUX", "taux"),
+                  std::make_pair("TAUY", "tauy"), std::make_pair("ERRSEB", "errseb")})
+    SetUrbanRule(elm, nm.first, R::PATCH, S::UNITY, nm.second);
+  for (auto nm : {std::make_pair("FSA", "fsa"), std::make_pair("FSR", "fsr"),
+                  std::make_pair("SABG", "sabg"), std::make_pair("FIRA", "eflx_lwrad_net"),
+                  std::make_pair("FIRE", "eflx_lwrad_out"), std::make_pair("FSH", "eflx_sh_tot"),
+                  std::make_pair("EFLX_LH_TOT", "eflx_lh_tot"), std::make_pair("QSOIL", "qflx_evap_soi"),
+                  std::make_pair("QVEGT", "qflx_tran_veg")})
+    SetUrbanRule(elm, nm.first, R::PATCH, S::URBANF, nm.second);
+  for (const char *n : {"H2OCAN", "H2OCAN_COL", "ELAI", "ESAI", "LAISUN", "LAISHA",
+                        "SABV", "QVEGE", "H2OSFC", "SABG_CHK"})
+    SetUrbanRule(elm, n, R::ZERO);
+  for (const char *n : {"INT_SNOW", "FSAT", "FCOV", "ZWT", "SoilAlpha", "ERRSOL",
+                        "BTRAN", "SABG_PEN", "LAKEICETHICK", "TKE1", "EFLX_GRND_LAKE"})
+    SetUrbanRule(elm, n, R::NATURAL_ONLY);
+  // The cell's forcing, the same on every column (ELM writes it per topounit).
+  SetUrbanRule(elm, "RAIN", R::PATCH, S::UNITY, "forc_rain");
+  SetUrbanRule(elm, "SNOW", R::PATCH, S::UNITY, "forc_snow");
+  SetUrbanRule(elm, "BCDEP", R::COL, S::UNITY, "flx_bc_dep");
+  SetUrbanRule(elm, "OCDEP", R::COL, S::UNITY, "flx_oc_dep");
+  SetUrbanRule(elm, "DSTDEP", R::COL, S::UNITY, "flx_dst_dep");
+  // Urban-only fields (ELM set_nourb=spval).
+  SetUrbanRule(elm, "TBUILD", R::URBAN_ONLY_COL, S::UNITY, "t_building");
+  SetUrbanRule(elm, "URBAN_AC", R::URBAN_ONLY_COL, S::URBANF, "eflx_urban_ac");
+  SetUrbanRule(elm, "URBAN_HEAT", R::URBAN_ONLY_COL, S::URBANF, "eflx_urban_heat");
+  SetUrbanRule(elm, "TG_U", R::URBAN_ONLY_COL, S::URBANS, "t_grnd");
+  SetUrbanRule(elm, "WASTEHEAT", R::URBAN_ONLY_PATCH, S::URBANF, "eflx_wasteheat");
+  SetUrbanRule(elm, "HEAT_FROM_AC", R::URBAN_ONLY_PATCH, S::URBANF, "eflx_heat_from_ac");
+  SetUrbanRule(elm, "TSA_U", R::URBAN_ONLY_PATCH, S::UNITY, "t_ref2m_u");
+  SetUrbanRule(elm, "FSH_U", R::URBAN_ONLY_PATCH, S::URBANF, "eflx_sh_tot_u");
+  SetUrbanRule(elm, "FIRA_U", R::URBAN_ONLY_PATCH, S::URBANF, "eflx_lwrad_net_u");
 }
 
 /// Each field's value over the lake, from ELM's own h0 over a 100% lake cell
@@ -529,6 +646,28 @@ void RegisterAllHistoryFields(_p_ELMxx &elm) {
                        "net heat flux into lake/snow surface, excluding light transmission",
                        false);
   RegisterLakeRules(elm);
+  // Urban-only fields (ELM set_nourb=spval): placeholder natural sources,
+  // never read; the URBAN_ONLY rules take the urban surface's value, or
+  // spval where a cell has no urban. Off by default.
+  RegisterHistoryField(elm, "TBUILD", HistLevel::COL, elm.naturalCol.t_grnd, "K",
+                       "internal urban building temperature", false);
+  RegisterHistoryField(elm, "URBAN_AC", HistLevel::COL, elm.naturalCol.t_grnd, "W/m^2",
+                       "urban air conditioning flux", false);
+  RegisterHistoryField(elm, "URBAN_HEAT", HistLevel::COL, elm.naturalCol.t_grnd, "W/m^2",
+                       "urban heating flux", false);
+  RegisterHistoryField(elm, "WASTEHEAT", HistLevel::COL, elm.naturalCol.t_grnd, "W/m^2",
+                       "sensible heat flux from heating/cooling sources of urban waste heat", false);
+  RegisterHistoryField(elm, "HEAT_FROM_AC", HistLevel::COL, elm.naturalCol.t_grnd, "W/m^2",
+                       "sensible heat flux put into canyon due to heat removed from air conditioning", false);
+  RegisterHistoryField(elm, "TSA_U", HistLevel::COL, elm.naturalCol.t_grnd, "K",
+                       "Urban 2m air temperature", false);
+  RegisterHistoryField(elm, "TG_U", HistLevel::COL, elm.naturalCol.t_grnd, "K",
+                       "Urban ground temperature", false);
+  RegisterHistoryField(elm, "FSH_U", HistLevel::COL, elm.naturalCol.t_grnd, "W/m^2",
+                       "Urban sensible heat", false);
+  RegisterHistoryField(elm, "FIRA_U", HistLevel::COL, elm.naturalCol.t_grnd, "W/m^2",
+                       "Urban net infrared (longwave) radiation", false);
+  RegisterUrbanRules(elm);
 }
 
 /// One call per step: N tiny device kernels, one per active field. Never
@@ -576,14 +715,19 @@ void HistoryAccumulate(_p_ELMxx &elm) {
     const bool lake_product = (lsrc2.data() != nullptr);
     const double lconst = f.lake_const;
 
-    const UrbanRule urule = f.urban_rule;
+    // Until the urban step runs, an urban landunit holds only its cold start:
+    // every rule that would read it is UNSET (spval), never a stale value.
+    const UrbanRule urule = (elm.urbanPhysicsOn || f.urban_rule == UrbanRule::NATURAL_ONLY)
+                                ? f.urban_rule : UrbanRule::UNSET;
     const bool urban_only = (urule == UrbanRule::URBAN_ONLY_COL ||
                              urule == UrbanRule::URBAN_ONLY_PATCH);
-    Array1DReal usrc;
+    Array1DReal usrc, usrc2;
     if (urb && (urule == UrbanRule::COL || urule == UrbanRule::PATCH ||
                 urban_only)) {
       usrc = UrbanView(elm, urule, f.urban_name);
+      if (!f.urban_name2.empty()) usrc2 = UrbanView(elm, urule, f.urban_name2);
     }
+    const bool urban_product = (usrc2.data() != nullptr);
     Array1DReal uscale = (f.urban_scale == UrbanScale::URBANF) ? elm.hist.urb_col_sf
                        : (f.urban_scale == UrbanScale::URBANS) ? elm.hist.urb_col_ss
                        : Array1DReal();
@@ -612,10 +756,12 @@ void HistoryAccumulate(_p_ELMxx &elm) {
           // Inactive (0-weight) landunits contribute nothing, as in ELM.
           Real unum = 0.0, uden = 0.0;
           bool unset = false;
+          bool ucell = false;   // the cell carries urban weight
           if (urb) {
             for (int i = uptr(c); i < uptr(c + 1); ++i) {
               const int k = uidx(i);
               if (!(wu(k) > 0.0)) continue;
+              ucell = true;
               if (urule == UrbanRule::UNSET) { unset = true; continue; }
               if (urule == UrbanRule::NATURAL_ONLY) continue;
               Real lv = 0.0, sw = 0.0;
@@ -625,7 +771,7 @@ void HistoryAccumulate(_p_ELMxx &elm) {
               } else {
                 for (int s = 0; s < 5; ++s) {
                   const int uc = 5 * k + s;
-                  const Real v = usrc(uc);
+                  const Real v = urban_product ? usrc(uc) * usrc2(uc) : usrc(uc);
                   if (!(ucw(uc) != 0.0) || v == SPVAL) continue;
                   lv += v * (scaled ? uscale(uc) : 1.0) * ucw(uc);
                   sw += ucw(uc);
@@ -653,7 +799,10 @@ void HistoryAccumulate(_p_ELMxx &elm) {
             // only when another landunit contributes, so a natural-only cell
             // keeps its natural value bit for bit.
             const int lk = (rule != LakeRule::NATURAL_ONLY) ? lake_of(c) : -1;
-            if (lk >= 0 || uden > 0.0) {
+            if (ucell && lk < 0 && !(uden > 0.0) && !(wn(c) > 0.0)) {
+              // No landunit of an urban cell holds a value (ELM: spval).
+              val = SPVAL;
+            } else if (lk >= 0 || uden > 0.0) {
               Real num = 0.0, den = 0.0;
               if (wn(c) > 0.0) { num = wn(c) * val; den = wn(c); }
               if (lk >= 0) {

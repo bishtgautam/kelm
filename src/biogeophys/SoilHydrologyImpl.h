@@ -396,7 +396,11 @@ inline void DrainageColumn(const SoilHydrologyData &d) {
             0.0);
         d.h2osoi_liq(c, 0) -= xs1;
 
-        if (d.h2osfcflag == 1) {
+        const bool urban_c = (d.lun_urbpoi.extent(0) > 0) && d.lun_urbpoi(c) != 0;
+        if (urban_c) {
+          // ELM: the pervious road holds no surface water; to drainage.
+          d.qflx_rsub_sat(c) = xs1 / dt;
+        } else if (d.h2osfcflag == 1) {
           // Send it up to surface water rather than to drainage.
           d.h2osfc(c) += xs1;
           d.qflx_rsub_sat(c) = 0.0;

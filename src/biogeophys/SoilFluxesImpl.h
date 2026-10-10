@@ -1052,6 +1052,48 @@ static void SoilFluxesUrban(SoilFluxesData &d) {
         }
       });
   Kokkos::fence();
+
+  // ════════════════════════════════════════════════════════════════════
+  // Pass 7: column p2c of the evaporation family, snow capping and canopy
+  // water -- the natural variant's Pass 7 (ELM's elm_drv_patch2col), which
+  // the coupled urban surface's balance check and hydrology read. Only when
+  // the column views exist (the coupled path; no replay calls this).
+  // ════════════════════════════════════════════════════════════════════
+  if (d.qflx_evap_tot_col.extent(0) == 0) return;
+  Kokkos::parallel_for("SoilFlxUrb_ZeroColP2C", nfc,
+      KOKKOS_LAMBDA(const int fc) {
+        const int c = d.filter_nolakec(fc);
+        d.qflx_snwcp_ice_col(c) = 0.0;
+        d.qflx_snwcp_liq_col(c) = 0.0;
+        d.qflx_evap_tot_col(c) = 0.0;
+        d.h2ocan_col(c) = 0.0;
+        d.qflx_evap_grnd_col(c) = 0.0;
+        d.qflx_sub_snow_col(c) = 0.0;
+        d.qflx_dew_snow_col(c) = 0.0;
+        d.qflx_dew_grnd_col(c) = 0.0;
+        d.qflx_ev_soil_col(c) = 0.0;
+        d.qflx_ev_h2osfc_col(c) = 0.0;
+      });
+  Kokkos::fence();
+  Kokkos::parallel_for("SoilFlxUrb_P2C", nfp,
+      KOKKOS_LAMBDA(const int fp) {
+        const int p = d.filter_nolakep(fp);
+        const int c = d.patch_column(p);
+        if (d.patch_active(p) && d.wtcol(p) > 0.0) {
+          const double w = d.wtcol(p);
+          Kokkos::atomic_add(&d.qflx_snwcp_ice_col(c), d.qflx_snwcp_ice(p) * w);
+          Kokkos::atomic_add(&d.qflx_snwcp_liq_col(c), d.qflx_snwcp_liq(p) * w);
+          Kokkos::atomic_add(&d.qflx_evap_tot_col(c), d.qflx_evap_tot(p) * w);
+          Kokkos::atomic_add(&d.h2ocan_col(c), d.h2ocan(p) * w);
+          Kokkos::atomic_add(&d.qflx_evap_grnd_col(c), d.qflx_evap_grnd(p) * w);
+          Kokkos::atomic_add(&d.qflx_sub_snow_col(c), d.qflx_sub_snow(p) * w);
+          Kokkos::atomic_add(&d.qflx_dew_snow_col(c), d.qflx_dew_snow(p) * w);
+          Kokkos::atomic_add(&d.qflx_dew_grnd_col(c), d.qflx_dew_grnd(p) * w);
+          Kokkos::atomic_add(&d.qflx_ev_soil_col(c), d.qflx_ev_soil(p) * w);
+          Kokkos::atomic_add(&d.qflx_ev_h2osfc_col(c), d.qflx_ev_h2osfc(p) * w);
+        }
+      });
+  Kokkos::fence();
 }
 
 } // namespace ELMXX

@@ -206,7 +206,8 @@ KOKKOS_INLINE_FUNCTION
 void CanopyHydrologyColumn(
     const int c,
     const NaturalColumnData &col,
-    const Real dtime) {
+    const Real dtime,
+    const bool urbpoi = false) {   // ELM: lun_pp%urbpoi (urban surface, Stage 6.7)
 
   // --- Read column inputs ---
   const int  do_capsnow    = col.do_capsnow(c);
@@ -294,8 +295,12 @@ void CanopyHydrologyColumn(
       int_snow = Kokkos::fmin(1.0e8, temp_intsnow);
     }
 
-    // -- update snow_depth (subgridflag==1, non-urban) --
-    if (frac_sno > 0.0) {
+    // -- update snow_depth: subgridflag==1 and non-urban spreads the new
+    //    snow over the snow-covered fraction; urban columns take ELM's
+    //    else branch, a uniform layer --
+    if (urbpoi) {
+      snow_depth = snow_depth + newsnow / bifall;
+    } else if (frac_sno > 0.0) {
       snow_depth = snow_depth + newsnow / (bifall * frac_sno);
     } else {
       snow_depth = 0.0;
@@ -316,9 +321,9 @@ void CanopyHydrologyColumn(
     const Real temp_intsnow = newsnow / cos_term;
     int_snow = Kokkos::fmin(1.0e8, temp_intsnow);
 
-    // snow_depth (subgridflag==1, non-urban)
+    // snow_depth (subgridflag==1, non-urban; urban: ELM's else branch)
     const Real z_avg = newsnow / bifall;
-    snow_depth = (frac_sno > 0.0) ? z_avg / frac_sno : newsnow / bifall;
+    snow_depth = (!urbpoi && frac_sno > 0.0) ? z_avg / frac_sno : newsnow / bifall;
 
     // update h2osno / int_snow
     h2osno   += newsnow;
@@ -344,9 +349,8 @@ void CanopyHydrologyColumn(
   // TODO: wetland warm override (ltype == ISTWET && t_grnd > TFRZ → zero snow)
   // Skipped for Phase 3.1 pilot (no wetland columns in 2×1 Brazil)
 
-  // -- frac_sno_eff: for soil/crop = frac_sno; for others = 1.0 --
-  // All natural columns in Phase 3.1 are soil/crop
-  frac_sno_eff = frac_sno;
+  // -- frac_sno_eff: for soil/crop = frac_sno; for others (urban) = 1.0 --
+  frac_sno_eff = urbpoi ? 1.0 : frac_sno;
 
   // -- new snow layer initialisation --
   // ELM CanopyHydrologyMod: the condition alone is not the whole block. ELM

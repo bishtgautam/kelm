@@ -68,6 +68,19 @@ struct _p_ELMxx {
   NaturalColumnData urbanCol;     // urban surface: column state (Stage 6.7)
   NaturalPatchData  urbanPatch;   // urban surface: patch state (Stage 6.7)
   bool urbanSurfaceAllocated = false;
+  bool urbanPhysicsOn = false;   // the urban step has run (history reads urban values only then)
+  /// The urban surface's active-only filters and per-call kernel scratch:
+  /// rebuilt at init (ELMxxUrbanBuildFilters), never restarted, so it is
+  /// not a registry container.
+  struct UrbanAux {
+    bool built = false;
+    int numNoLakeC = 0;      // active urban columns (ELM filter_urbanc)
+    int numNoLakeP = 0;      // their patches (p = c)
+    int numHydrologyC = 0;   // active pervious roads (urban hydrologyc)
+    Array1DI4 filter_nolakec, filter_nolakep, filter_hydrologyc;
+    Array1DR8 t_grnd0, tinc, egsmax, topsoil_evap_tot, egirat;
+    Array2DR8 fact_out, fn_out;
+  } urbanAux;
   LakeColumnData    lakeCol;      // lake surface: column state (Stage 6.5)
   LakePatchData     lakePatch;    // lake surface: patch state (Stage 6.5)
   bool lakeSurfaceAllocated = false;

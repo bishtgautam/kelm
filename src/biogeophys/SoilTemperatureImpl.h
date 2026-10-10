@@ -1547,20 +1547,27 @@ void SoilTemperatureUrban(int c, const SoilTemperatureData &d)
 
   // Nonroad: only NLEVURB soil layers; Road: all NLEVGRND
   const int nlevsoil_pc = is_nonroad ? NLEVURB : NLEVGRND;
-  // Urban snowmelt is discarded: ELM's PhaseChange does compute it for urban
-  // columns, but nothing downstream in ELMxx's urban path consumes it, and
-  // urbanCol has no counterpart view to write it into.
+  // ELM's PhaseChange computes snowmelt on urban columns too; the coupled
+  // urban snow hydrology consumes it (Stage 6.7). The replay tests allocate
+  // no such views, so write only where they exist.
   double xmf_val, urban_snomelt, urban_snow_melt;
   PhaseChangeBetaEx(c, d, fact, t_new, liq_new, ice_new, xmf_val,
                     urban_snomelt, urban_snow_melt, nlevsoil_pc);
+  if (d.qflx_snomelt.extent(0) > 0) d.qflx_snomelt(c) = urban_snomelt;
+  if (d.qflx_snow_melt.extent(0) > 0) d.qflx_snow_melt(c) = urban_snow_melt;
 
   // ── Step 8: Post-solve ──────────────────────────────────────────
-  // eflx_building_heat for nonroad
+  // eflx_building_heat for nonroad. ELM re-forms the pre-solve flux here
+  // from the start-of-step temperature, tk*(t_building - tssbef)/dzp
+  // (SoilTemperature, "fn(c,j) = tk(c,j) * (t_building(l) - tssbef(c,j))"),
+  // not the solver's fn, which carries cnfac*T. d.t_soisno is that
+  // start-of-step temperature.
   if (is_nonroad) {
     const int jbot_urb = FIRST_SOIL + NLEVURB - 1;
     const double dzp = d.zi(c, jbot_urb + 1) - d.z(c, jbot_urb);
     if (dzp > 1.0e-10) {
-      const double fn_pre = fn[jbot_urb]; // pre-solve flux
+      const double fn_pre = tk[jbot_urb]
+                          * (d.t_building(c) - d.t_soisno(c, jbot_urb)) / dzp;
       const double fn_post = tk[jbot_urb]
                            * (d.t_building(c) - t_new[jbot_urb]) / dzp;
       d.eflx_building_heat(c) = CNFAC * fn_pre + (1.0 - CNFAC) * fn_post;

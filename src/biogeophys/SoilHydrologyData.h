@@ -37,6 +37,7 @@ struct SoilHydrologyData {
   DECLARE_DEVICE_VIEW(1DI4, filter_hydrologyc)
   DECLARE_DEVICE_VIEW(1DI4, nlevbed)
   DECLARE_DEVICE_VIEW(1DI4, snl)
+  DECLARE_DEVICE_VIEW(1DI4, lun_urbpoi)   // ELM: lun_pp%urbpoi -- Drainage's urban branch (optional)
   // NOTE: deliberately no `jwt` here. ELM's WaterTable/Drainage each compute
   // jwt locally as "layer above the water table"; ELMxx's persistent
   // naturalCol.jwt is owned by SoilWater and uses the *other* convention

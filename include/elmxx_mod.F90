@@ -8695,6 +8695,121 @@ module elmxx_mod
       integer(c_int)        :: status
     end subroutine ELMxxHistorySetUrbanWeights_C
 
+    ! ---- Urban surface, coupled path (Stage 6.7) ----
+    subroutine ELMxxUrbanBuildFilters_C(elm, status) bind(C, name="ELMxxUrbanBuildFilters")
+      import :: c_ptr, c_int
+      type(c_ptr), value     :: elm
+      integer(c_int)         :: status
+    end subroutine ELMxxUrbanBuildFilters_C
+
+    subroutine ELMxxUrbanGatherForcing_C(elm, status) bind(C, name="ELMxxUrbanGatherForcing")
+      import :: c_ptr, c_int
+      type(c_ptr), value     :: elm
+      integer(c_int)         :: status
+    end subroutine ELMxxUrbanGatherForcing_C
+
+    subroutine ELMxxComputeBeginWaterBalanceUrban_C(elm, status) bind(C, name="ELMxxComputeBeginWaterBalanceUrban")
+      import :: c_ptr, c_int
+      type(c_ptr), value     :: elm
+      integer(c_int)         :: status
+    end subroutine ELMxxComputeBeginWaterBalanceUrban_C
+
+    subroutine ELMxxComputeUrbanRadiationUrban_C(elm, status) bind(C, name="ELMxxComputeUrbanRadiationUrban")
+      import :: c_ptr, c_int
+      type(c_ptr), value     :: elm
+      integer(c_int)         :: status
+    end subroutine ELMxxComputeUrbanRadiationUrban_C
+
+    subroutine ELMxxComputeCanopyTemperatureUrban_C(elm, status) bind(C, name="ELMxxComputeCanopyTemperatureUrban")
+      import :: c_ptr, c_int
+      type(c_ptr), value     :: elm
+      integer(c_int)         :: status
+    end subroutine ELMxxComputeCanopyTemperatureUrban_C
+
+    subroutine ELMxxComputeUrbanFluxesUrban_C(elm, status) bind(C, name="ELMxxComputeUrbanFluxesUrban")
+      import :: c_ptr, c_int
+      type(c_ptr), value     :: elm
+      integer(c_int)         :: status
+    end subroutine ELMxxComputeUrbanFluxesUrban_C
+
+    subroutine ELMxxComputeSoilTemperatureUrban_C(elm, status) bind(C, name="ELMxxComputeSoilTemperatureUrban")
+      import :: c_ptr, c_int
+      type(c_ptr), value     :: elm
+      integer(c_int)         :: status
+    end subroutine ELMxxComputeSoilTemperatureUrban_C
+
+    subroutine ELMxxComputeWaterTableUrban_C(elm, status) bind(C, name="ELMxxComputeWaterTableUrban")
+      import :: c_ptr, c_int
+      type(c_ptr), value     :: elm
+      integer(c_int)         :: status
+    end subroutine ELMxxComputeWaterTableUrban_C
+
+    subroutine ELMxxComputeWaterBalanceCheckUrban_C(elm, status) bind(C, name="ELMxxComputeWaterBalanceCheckUrban")
+      import :: c_ptr, c_int
+      type(c_ptr), value     :: elm
+      integer(c_int)         :: status
+    end subroutine ELMxxComputeWaterBalanceCheckUrban_C
+
+    subroutine ELMxxComputeSurfaceAlbedoUrban_C(elm, status) bind(C, name="ELMxxComputeSurfaceAlbedoUrban")
+      import :: c_ptr, c_int
+      type(c_ptr), value     :: elm
+      integer(c_int)         :: status
+    end subroutine ELMxxComputeSurfaceAlbedoUrban_C
+
+    subroutine ELMxxComputeCanopyHydrologyUrban_C(elm, dtime, status) bind(C, name="ELMxxComputeCanopyHydrologyUrban")
+      import :: c_ptr, c_int, c_double
+      type(c_ptr), value     :: elm
+      real(c_double), value  :: dtime
+      integer(c_int)         :: status
+    end subroutine ELMxxComputeCanopyHydrologyUrban_C
+
+    subroutine ELMxxComputeSnowWaterUrban_C(elm, dtime, status) bind(C, name="ELMxxComputeSnowWaterUrban")
+      import :: c_ptr, c_int, c_double
+      type(c_ptr), value     :: elm
+      real(c_double), value  :: dtime
+      integer(c_int)         :: status
+    end subroutine ELMxxComputeSnowWaterUrban_C
+
+    subroutine ELMxxComputeSoilWaterUrban_C(elm, dtime, status) bind(C, name="ELMxxComputeSoilWaterUrban")
+      import :: c_ptr, c_int, c_double
+      type(c_ptr), value     :: elm
+      real(c_double), value  :: dtime
+      integer(c_int)         :: status
+    end subroutine ELMxxComputeSoilWaterUrban_C
+
+    subroutine ELMxxComputeSnowLayersUrban_C(elm, dtime, status) bind(C, name="ELMxxComputeSnowLayersUrban")
+      import :: c_ptr, c_int, c_double
+      type(c_ptr), value     :: elm
+      real(c_double), value  :: dtime
+      integer(c_int)         :: status
+    end subroutine ELMxxComputeSnowLayersUrban_C
+
+    subroutine ELMxxComputeSoilFluxesUrban_C(elm, status) bind(C, name="ELMxxComputeSoilFluxesUrban")
+      import :: c_ptr, c_int
+      type(c_ptr), value     :: elm
+      integer(c_int)         :: status
+    end subroutine ELMxxComputeSoilFluxesUrban_C
+
+    subroutine ELMxxComputeSurfaceRunoffInfiltrationUrban_C(elm, status) bind(C, name="ELMxxComputeSurfaceRunoffInfiltrationUrban")
+      import :: c_ptr, c_int
+      type(c_ptr), value     :: elm
+      integer(c_int)         :: status
+    end subroutine ELMxxComputeSurfaceRunoffInfiltrationUrban_C
+
+    subroutine ELMxxComputeHydrologyDrainageUrban_C(elm, status) bind(C, name="ELMxxComputeHydrologyDrainageUrban")
+      import :: c_ptr, c_int
+      type(c_ptr), value     :: elm
+      integer(c_int)         :: status
+    end subroutine ELMxxComputeHydrologyDrainageUrban_C
+
+    subroutine ELMxxAllocateUrbanSurface_C(elm, numCols, numPatches, status) &
+        bind(C, name="ELMxxAllocateUrbanSurface")
+      import :: c_ptr, c_int
+      type(c_ptr), value    :: elm
+      integer(c_int), value :: numCols, numPatches
+      integer(c_int)        :: status
+    end subroutine ELMxxAllocateUrbanSurface_C
+
     subroutine ELMxxAllocateLakeSurface_C(elm, numCols, numPatches, status) &
         bind(C, name="ELMxxAllocateLakeSurface")
       import :: c_ptr, c_int
@@ -16582,6 +16697,119 @@ contains
     call ELMxxHistorySetUrbanWeights_C(elm%ptr, lun_ptr, lun_idx, nidx, &
          wt_urb_lun, col_wt, col_sf, col_ss, nurb, length, status)
   end subroutine ELMxxHistorySetUrbanWeights
+
+  subroutine ELMxxUrbanBuildFilters(elm, status)
+    type(ELMxxType), intent(in) :: elm
+    integer(c_int), intent(out) :: status
+    call ELMxxUrbanBuildFilters_C(elm%ptr, status)
+  end subroutine ELMxxUrbanBuildFilters
+
+  subroutine ELMxxUrbanGatherForcing(elm, status)
+    type(ELMxxType), intent(in) :: elm
+    integer(c_int), intent(out) :: status
+    call ELMxxUrbanGatherForcing_C(elm%ptr, status)
+  end subroutine ELMxxUrbanGatherForcing
+
+  subroutine ELMxxComputeBeginWaterBalanceUrban(elm, status)
+    type(ELMxxType), intent(in) :: elm
+    integer(c_int), intent(out) :: status
+    call ELMxxComputeBeginWaterBalanceUrban_C(elm%ptr, status)
+  end subroutine ELMxxComputeBeginWaterBalanceUrban
+
+  subroutine ELMxxComputeUrbanRadiationUrban(elm, status)
+    type(ELMxxType), intent(in) :: elm
+    integer(c_int), intent(out) :: status
+    call ELMxxComputeUrbanRadiationUrban_C(elm%ptr, status)
+  end subroutine ELMxxComputeUrbanRadiationUrban
+
+  subroutine ELMxxComputeCanopyTemperatureUrban(elm, status)
+    type(ELMxxType), intent(in) :: elm
+    integer(c_int), intent(out) :: status
+    call ELMxxComputeCanopyTemperatureUrban_C(elm%ptr, status)
+  end subroutine ELMxxComputeCanopyTemperatureUrban
+
+  subroutine ELMxxComputeUrbanFluxesUrban(elm, status)
+    type(ELMxxType), intent(in) :: elm
+    integer(c_int), intent(out) :: status
+    call ELMxxComputeUrbanFluxesUrban_C(elm%ptr, status)
+  end subroutine ELMxxComputeUrbanFluxesUrban
+
+  subroutine ELMxxComputeSoilTemperatureUrban(elm, status)
+    type(ELMxxType), intent(in) :: elm
+    integer(c_int), intent(out) :: status
+    call ELMxxComputeSoilTemperatureUrban_C(elm%ptr, status)
+  end subroutine ELMxxComputeSoilTemperatureUrban
+
+  subroutine ELMxxComputeWaterTableUrban(elm, status)
+    type(ELMxxType), intent(in) :: elm
+    integer(c_int), intent(out) :: status
+    call ELMxxComputeWaterTableUrban_C(elm%ptr, status)
+  end subroutine ELMxxComputeWaterTableUrban
+
+  subroutine ELMxxComputeWaterBalanceCheckUrban(elm, status)
+    type(ELMxxType), intent(in) :: elm
+    integer(c_int), intent(out) :: status
+    call ELMxxComputeWaterBalanceCheckUrban_C(elm%ptr, status)
+  end subroutine ELMxxComputeWaterBalanceCheckUrban
+
+  subroutine ELMxxComputeSurfaceAlbedoUrban(elm, status)
+    type(ELMxxType), intent(in) :: elm
+    integer(c_int), intent(out) :: status
+    call ELMxxComputeSurfaceAlbedoUrban_C(elm%ptr, status)
+  end subroutine ELMxxComputeSurfaceAlbedoUrban
+
+  subroutine ELMxxComputeCanopyHydrologyUrban(elm, dtime, status)
+    type(ELMxxType), intent(in) :: elm
+    real(c_double), intent(in) :: dtime
+    integer(c_int), intent(out) :: status
+    call ELMxxComputeCanopyHydrologyUrban_C(elm%ptr, dtime, status)
+  end subroutine ELMxxComputeCanopyHydrologyUrban
+
+  subroutine ELMxxComputeSnowWaterUrban(elm, dtime, status)
+    type(ELMxxType), intent(in) :: elm
+    real(c_double), intent(in) :: dtime
+    integer(c_int), intent(out) :: status
+    call ELMxxComputeSnowWaterUrban_C(elm%ptr, dtime, status)
+  end subroutine ELMxxComputeSnowWaterUrban
+
+  subroutine ELMxxComputeSoilWaterUrban(elm, dtime, status)
+    type(ELMxxType), intent(in) :: elm
+    real(c_double), intent(in) :: dtime
+    integer(c_int), intent(out) :: status
+    call ELMxxComputeSoilWaterUrban_C(elm%ptr, dtime, status)
+  end subroutine ELMxxComputeSoilWaterUrban
+
+  subroutine ELMxxComputeSnowLayersUrban(elm, dtime, status)
+    type(ELMxxType), intent(in) :: elm
+    real(c_double), intent(in) :: dtime
+    integer(c_int), intent(out) :: status
+    call ELMxxComputeSnowLayersUrban_C(elm%ptr, dtime, status)
+  end subroutine ELMxxComputeSnowLayersUrban
+
+  subroutine ELMxxComputeSoilFluxesUrban(elm, status)
+    type(ELMxxType), intent(in) :: elm
+    integer(c_int), intent(out) :: status
+    call ELMxxComputeSoilFluxesUrban_C(elm%ptr, status)
+  end subroutine ELMxxComputeSoilFluxesUrban
+
+  subroutine ELMxxComputeSurfaceRunoffInfiltrationUrban(elm, status)
+    type(ELMxxType), intent(in) :: elm
+    integer(c_int), intent(out) :: status
+    call ELMxxComputeSurfaceRunoffInfiltrationUrban_C(elm%ptr, status)
+  end subroutine ELMxxComputeSurfaceRunoffInfiltrationUrban
+
+  subroutine ELMxxComputeHydrologyDrainageUrban(elm, status)
+    type(ELMxxType), intent(in) :: elm
+    integer(c_int), intent(out) :: status
+    call ELMxxComputeHydrologyDrainageUrban_C(elm%ptr, status)
+  end subroutine ELMxxComputeHydrologyDrainageUrban
+
+  subroutine ELMxxAllocateUrbanSurface(elm, numCols, numPatches, status)
+    type(ELMxxType), intent(in) :: elm
+    integer(c_int), intent(in) :: numCols, numPatches
+    integer(c_int), intent(out) :: status
+    call ELMxxAllocateUrbanSurface_C(elm%ptr, numCols, numPatches, status)
+  end subroutine ELMxxAllocateUrbanSurface
 
   subroutine ELMxxAllocateLakeSurface(elm, numCols, numPatches, status)
     type(ELMxxType), intent(in) :: elm

@@ -3715,6 +3715,7 @@ ELMXX::SoilHydrologyData BuildSoilHydrologyView(ELMxxType elm, const ELMXX::Colu
   d.filter_hydrologyc = s.filter_hydrologyc;
   d.nlevbed = s.col.nlevbed;
   d.snl = s.col.snl;
+  d.lun_urbpoi = s.col.lun_urbpoi;
 
   d.dz = s.col.dz_soi;
   d.z = s.col.zc_soi;

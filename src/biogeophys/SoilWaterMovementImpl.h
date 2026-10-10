@@ -35,8 +35,10 @@ namespace ELMXX {
 // ============================================================================
 
 // ELM: SoilWaterMovementMod :: soilwater_zengdecker2009 (hydraulic properties block)
-void ComputeHydraulicProperties(const SoilWaterData &d) {
+inline void ComputeHydraulicProperties(const SoilWaterData &d) {
   const int ncols = d.numCols;
+  const int filt_n = d.numFilter;
+  auto filt = d.filter;
   const int nlevbed = NLEVGRND;
 
   auto h2osoi_liq = d.h2osoi_liq;
@@ -56,7 +58,9 @@ void ComputeHydraulicProperties(const SoilWaterData &d) {
   auto zi = d.zi;
 
   Kokkos::parallel_for(
-      "ComputeHydraulicProperties", ncols, KOKKOS_LAMBDA(const int c) {
+      "ComputeHydraulicProperties", (d.numFilter >= 0) ? d.numFilter : ncols,
+      KOKKOS_LAMBDA(const int ic) {
+        const int c = (filt_n >= 0) ? filt(ic) : ic;
         // Convert water table depth from m to mm
         const double zwtmm = zwt(c) * 1000.0;
 
@@ -131,8 +135,10 @@ void ComputeHydraulicProperties(const SoilWaterData &d) {
 // ============================================================================
 
 // ELM: SoilWaterMovementMod :: soilwater_zengdecker2009 (tridiagonal setup block)
-void SetupHydrologyTridiagonal(const SoilWaterData &d, double dtime) {
+inline void SetupHydrologyTridiagonal(const SoilWaterData &d, double dtime) {
   const int ncols = d.numCols;
+  const int filt_n = d.numFilter;
+  auto filt = d.filter;
   const int nlevbed = NLEVSOI;
 
   auto h2osoi_liq = d.h2osoi_liq;
@@ -159,7 +165,9 @@ void SetupHydrologyTridiagonal(const SoilWaterData &d, double dtime) {
   auto rmx = d.rmx;
 
   Kokkos::parallel_for(
-      "SetupHydrologyTridiagonal", ncols, KOKKOS_LAMBDA(const int c) {
+      "SetupHydrologyTridiagonal", (d.numFilter >= 0) ? d.numFilter : ncols,
+      KOKKOS_LAMBDA(const int ic) {
+        const int c = (filt_n >= 0) ? filt(ic) : ic;
         const double zwtmm = zwt(c) * 1000.0;
         const int jwt_l = jwt(c);
 
@@ -421,8 +429,10 @@ void SetupHydrologyTridiagonal(const SoilWaterData &d, double dtime) {
 // ============================================================================
 
 // ELM: TridiagonalMod :: Tridiagonal_sr (called from soilwater_zengdecker2009)
-void SolveHydrologyTridiagonal(const SoilWaterData &d) {
+inline void SolveHydrologyTridiagonal(const SoilWaterData &d) {
   const int ncols = d.numCols;
+  const int filt_n = d.numFilter;
+  auto filt = d.filter;
   const int nlevbed = NLEVGRND;
 
   auto jwt = d.jwt;
@@ -433,7 +443,9 @@ void SolveHydrologyTridiagonal(const SoilWaterData &d) {
   auto dwat = d.dwat;
 
   Kokkos::parallel_for(
-      "SolveHydrologyTridiagonal", ncols, KOKKOS_LAMBDA(const int c) {
+      "SolveHydrologyTridiagonal", (d.numFilter >= 0) ? d.numFilter : ncols,
+      KOKKOS_LAMBDA(const int ic) {
+        const int c = (filt_n >= 0) ? filt(ic) : ic;
         // Determine number of active layers (including aquifer if needed)
         const int nlayers = NLEVGRND;
 
@@ -485,8 +497,10 @@ void SolveHydrologyTridiagonal(const SoilWaterData &d) {
 // ============================================================================
 
 // ELM: SoilWaterMovementMod :: soilwater_zengdecker2009 (state update block)
-void UpdateSoilWater(const SoilWaterData &d, double dtime) {
+inline void UpdateSoilWater(const SoilWaterData &d, double dtime) {
   const int ncols = d.numCols;
+  const int filt_n = d.numFilter;
+  auto filt = d.filter;
   const int nlevbed = NLEVSOI;
 
   auto h2osoi_liq = d.h2osoi_liq;
@@ -509,7 +523,9 @@ void UpdateSoilWater(const SoilWaterData &d, double dtime) {
   auto dwat = d.dwat;
 
   Kokkos::parallel_for(
-      "UpdateSoilWater", ncols, KOKKOS_LAMBDA(const int c) {
+      "UpdateSoilWater", (d.numFilter >= 0) ? d.numFilter : ncols,
+      KOKKOS_LAMBDA(const int ic) {
+        const int c = (filt_n >= 0) ? filt(ic) : ic;
         const double zwtmm = zwt(c) * 1000.0;
         const int jwt_l = jwt(c);
 

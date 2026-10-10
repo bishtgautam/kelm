@@ -92,6 +92,7 @@ struct HistFieldDef {
   UrbanRule urban_rule = UrbanRule::UNSET;
   UrbanScale urban_scale = UrbanScale::UNITY;
   std::string urban_name;  // COL/PATCH: urbanCol/urbanPatch field
+  std::string urban_name2; // optional second factor, as source2
   double urban_const = 0.0;
 };
 

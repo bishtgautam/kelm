@@ -16,6 +16,7 @@ set(ELMXX_SOURCES
     main/History.cpp
     main/Restart.cpp
     main/ELMxxLake.cpp
+    main/ELMxxUrban.cpp
 )
 
 set(ELMXX_FORTRAN_SOURCES

@@ -21,6 +21,11 @@ namespace ELMXX {
 
 struct SoilWaterData {
   int numCols;   ///< number of natural columns
+  /// Optional column filter (ELM: filter_hydrologyc). numFilter < 0 runs
+  /// every column 0..numCols-1, the natural path; the urban surface passes
+  /// its pervious-road columns, the only urban columns ELM solves Richards on.
+  int numFilter = -1;
+  DECLARE_DEVICE_VIEW(1DI4, filter);
 
   // -- Soil hydraulic properties, (ncol, NLEVGRND) --
   DECLARE_DEVICE_VIEW(2DR8, watsat);

@@ -3070,6 +3070,36 @@ ELMXX_EXTERN void ELMxxHistorySetUrbanWeights(ELMxxType elm, const int *lun_ptr,
                                               int length,
                                               ELMxxErrorCode *status);
 
+/* ===================================================================
+ *  The urban surface on the coupled path (plan Stage 6.7)
+ *
+ *  ELMxxAllocateUrbanSurface: urbanCol/urbanPatch, five columns per urban
+ *  landunit (5k+s, ELM column order), one patch per column; then seed by
+ *  name through the restart registry ("urbcol:...", "urbpatch:...",
+ *  "urban:...") and call ELMxxUrbanBuildFilters. Each step, in ELM's driver
+ *  order, the Compute*Urban entry points run the urban branch of each
+ *  module on the active urban landunits; all are no-ops without an urban
+ *  surface. ELMxxComputeSoilFluxesUrban, ...SurfaceRunoffInfiltrationUrban
+ *  and ...HydrologyDrainageUrban are declared with the shared kernels.
+ * =================================================================== */
+ELMXX_EXTERN void ELMxxAllocateUrbanSurface(ELMxxType elm, int numCols, int numPatches,
+                                            ELMxxErrorCode *status);
+ELMXX_EXTERN void ELMxxUrbanBuildFilters(ELMxxType elm, ELMxxErrorCode *status);
+ELMXX_EXTERN void ELMxxUrbanGatherForcing(ELMxxType elm, ELMxxErrorCode *status);
+ELMXX_EXTERN void ELMxxComputeBeginWaterBalanceUrban(ELMxxType elm, ELMxxErrorCode *status);
+ELMXX_EXTERN void ELMxxComputeUrbanRadiationUrban(ELMxxType elm, ELMxxErrorCode *status);
+ELMXX_EXTERN void ELMxxComputeCanopyTemperatureUrban(ELMxxType elm, ELMxxErrorCode *status);
+ELMXX_EXTERN void ELMxxComputeUrbanFluxesUrban(ELMxxType elm, ELMxxErrorCode *status);
+ELMXX_EXTERN void ELMxxComputeSoilTemperatureUrban(ELMxxType elm, ELMxxErrorCode *status);
+ELMXX_EXTERN void ELMxxComputeWaterTableUrban(ELMxxType elm, ELMxxErrorCode *status);
+ELMXX_EXTERN void ELMxxComputeWaterBalanceCheckUrban(ELMxxType elm, ELMxxErrorCode *status);
+ELMXX_EXTERN void ELMxxComputeSurfaceAlbedoUrban(ELMxxType elm, ELMxxErrorCode *status);
+ELMXX_EXTERN void ELMxxComputeCanopyHydrologyUrban(ELMxxType elm, double dtime, ELMxxErrorCode *status);
+ELMXX_EXTERN void ELMxxComputeSnowWaterUrban(ELMxxType elm, double dtime, ELMxxErrorCode *status);
+ELMXX_EXTERN void ELMxxComputeSoilWaterUrban(ELMxxType elm, double dtime, ELMxxErrorCode *status);
+ELMXX_EXTERN void ELMxxComputeSnowLayersUrban(ELMxxType elm, double dtime, ELMxxErrorCode *status);
+
+
 /// Number of currently-active history fields, in activation order.
 ELMXX_EXTERN int ELMxxHistoryActiveCount(ELMxxType elm, ELMxxErrorCode *status);
 
