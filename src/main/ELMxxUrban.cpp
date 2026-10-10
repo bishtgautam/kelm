@@ -1161,39 +1161,23 @@ void UrbanCanopyHydrology(_p_ELMxx &e, double dtime) {
 // UrbanRadiation (coupled)
 // ═══════════════════════════════════════════════════════════════════════
 
-/// Surface temperatures (t_grnd as the previous step left it -- ELM runs
-/// UrbanRadiation before CanopyTemperature) and snow fractions into each
-/// record's `rad`; the kernel; then per surface the patch outputs ELM's
-/// UrbanRadiation writes, and the reflected solar SurfaceRadiation computes
-/// for urban patches from UrbanAlbedo's patch albedos.
+/// The kernel reads each surface's t_grnd (as the previous step left it --
+/// ELM runs UrbanRadiation before CanopyTemperature), emissivity and snow
+/// fraction from its record and writes its longwave and absorbed solar there;
+/// then per surface what else ELM's UrbanRadiation writes, and the reflected
+/// solar SurfaceRadiation computes for urban patches from UrbanAlbedo's patch
+/// albedos.
 // ELM: UrbanRadiationMod :: UrbanRadiation; SurfaceRadiationMod :: SurfaceRadiation (urban fsr)
 void UrbanRadiationCoupled(_p_ELMxx &e) {
   auto u = e.urban;
   const int nl = e.numUrbanLandunits;
-  Kokkos::parallel_for("UrbanRadiationPrep", nl, KOKKOS_LAMBDA(const int k) {
-    if (u.active(k) == 0) return;
-    u.roof.rad.temperature(k)           = u.roof.energy.t_grnd(k);
-    u.sunlitWall.rad.temperature(k)     = u.sunlitWall.energy.t_grnd(k);
-    u.shadedWall.rad.temperature(k)     = u.shadedWall.energy.t_grnd(k);
-    u.imperviousRoad.rad.temperature(k) = u.imperviousRoad.energy.t_grnd(k);
-    u.perviousRoad.rad.temperature(k)   = u.perviousRoad.energy.t_grnd(k);
-    u.fracSnoRoof(k)    = u.roof.snowsoil.frac_sno(k);
-    u.fracSnoImproad(k) = u.imperviousRoad.snowsoil.frac_sno(k);
-    u.fracSnoPerroad(k) = u.perviousRoad.snowsoil.frac_sno(k);
-  });
-  Kokkos::fence();
-
   ComputeUrbanRadiation(e);
 
   for (int s = 0; s < NSURF; ++s) {
-    const UrbanSurfaceRadData S = Rad(u, s);
     const UrbanSurfaceEnergyData en = Energy(u, s);
-    Kokkos::parallel_for("UrbanRadiationScatter", nl, KOKKOS_LAMBDA(const int k) {
+    Kokkos::parallel_for("UrbanRadiationPatch", nl, KOKKOS_LAMBDA(const int k) {
       if (u.active(k) == 0) return;
-      en.eflx_lwrad_out(k)   = S.upwardLongwave(k);
-      en.eflx_lwrad_net(k)   = S.netLongwave(k);
-      en.eflx_lwrad_net_u(k) = S.netLongwave(k);
-      en.sabg(k)  = S.sabg(k);
+      en.eflx_lwrad_net_u(k) = en.eflx_lwrad_net(k);
       en.sabv(k)  = 0.0;
       en.fsa(k)   = en.sabv(k) + en.sabg(k);
       en.fsa_u(k) = en.fsa(k);
@@ -1344,20 +1328,6 @@ void UrbanFluxesCoupled(_p_ELMxx &e) {
 
   Kokkos::parallel_for("UrbanFluxesPrep", nl, KOKKOS_LAMBDA(const int k) {
     if (u.active(k) == 0) return;
-    u.roof.rad.temperature(k)           = u.roof.energy.t_grnd(k);
-    u.sunlitWall.rad.temperature(k)     = u.sunlitWall.energy.t_grnd(k);
-    u.shadedWall.rad.temperature(k)     = u.shadedWall.energy.t_grnd(k);
-    u.imperviousRoad.rad.temperature(k) = u.imperviousRoad.energy.t_grnd(k);
-    u.perviousRoad.rad.temperature(k)   = u.perviousRoad.energy.t_grnd(k);
-    u.roof.rad.qg(k) = u.roof.energy.qg(k);  u.roof.rad.dqgdT(k) = u.roof.energy.dqgdT(k);
-    u.imperviousRoad.rad.qg(k) = u.imperviousRoad.energy.qg(k);
-    u.imperviousRoad.rad.dqgdT(k) = u.imperviousRoad.energy.dqgdT(k);
-    u.perviousRoad.rad.qg(k) = u.perviousRoad.energy.qg(k);
-    u.perviousRoad.rad.dqgdT(k) = u.perviousRoad.energy.dqgdT(k);
-    u.sunlitWall.rad.qg(k) = u.sunlitWall.energy.qg(k);
-    u.sunlitWall.rad.dqgdT(k) = u.sunlitWall.energy.dqgdT(k);
-    u.shadedWall.rad.qg(k) = u.shadedWall.energy.qg(k);
-    u.shadedWall.rad.dqgdT(k) = u.shadedWall.energy.dqgdT(k);
     // ELM's fwet from snow depth, else from the top layer's water against
     // pondmx_urban (ELM's literal 0.666666666666 exponent).
     for (int s = 0; s < 2; ++s) {
@@ -1372,8 +1342,6 @@ void UrbanFluxesCoupled(_p_ELMxx &e) {
       }
       if (s == 0) u.fwetRoof(k) = fwet; else u.fwetImproad(k) = fwet;
     }
-    u.fracSnoPerroad(k) = u.perviousRoad.snowsoil.frac_sno(k);
-    u.soilalphaUPerroad(k) = u.perviousRoadSoil.soilalpha_u(k);
   });
   Kokkos::fence();
 
@@ -1381,10 +1349,10 @@ void UrbanFluxesCoupled(_p_ELMxx &e) {
 
   for (int s = 0; s < NSURF; ++s) {
     const UrbanSurfaceRef r = MakeUrbanSurfaceRef(e, s);
-    const UrbanSurfaceRadData S = Rad(u, s);
     const UrbanSurfaceEnergyData en = Energy(u, s);
     const auto rs = RoadSoil(e, s);
     const bool perv = (s == S_PERR);
+    const bool wall = (s == S_SUNW || s == S_SHDW);
     Kokkos::parallel_for("UrbanFluxesPost", a.numActive, KOKKOS_LAMBDA(const int f) {
       const int k = a.filter_active(f);
       const int c = k;
@@ -1393,22 +1361,16 @@ void UrbanFluxesCoupled(_p_ELMxx &e) {
       r.energy.ram1(p)  = u.ramu(k);
       r.energy.ulrad(p) = 0.0;
       r.energy.dlrad(p) = 0.0;
-      r.energy.cgrnds(p) = S.cgrnds(k);
-      r.energy.cgrndl(p) = S.cgrndl(k);
       r.energy.cgrnd(p)  = r.energy.cgrnds(p) + r.energy.cgrndl(p) * r.energy.htvp(c);
       r.energy.taux(p) = -rho * u.forcU(k) / u.ramu(k);
       r.energy.tauy(p) = -rho * u.forcV(k) / u.ramu(k);
-      r.energy.eflx_sh_grnd(p)   = S.eflxShGrnd(k);
       r.energy.eflx_sh_snow(p)   = 0.0;
       r.energy.eflx_sh_soil(p)   = 0.0;
       r.energy.eflx_sh_h2osfc(p) = 0.0;
       r.energy.eflx_sh_tot(p)    = r.energy.eflx_sh_grnd(p);
       r.energy.eflx_sh_tot_u(p)  = r.energy.eflx_sh_tot(p);
-      r.water.qflx_evap_soi(p)  = S.qflxEvapSoil(k);
-      if (perv) {
-        r.water.qflx_tran_veg(p) = S.qflxTranEvap(k);
-        r.water.qflx_evap_veg(p) = r.water.qflx_tran_veg(p);
-      }
+      if (wall) r.water.qflx_evap_soi(p) = 0.0;  // walls exchange no moisture
+      if (perv) r.water.qflx_evap_veg(p) = r.water.qflx_tran_veg(p);
       for (int j = 0; j < NLEVGRND; ++j)
         r.water.rootr_patch(p, j) = perv ? rs.rootr_road_perv(c, j) : 0.0;
       // 2 m values are the canyon air's.
@@ -1856,9 +1818,9 @@ void UrbanBalanceCheck(_p_ELMxx &e) {
 // ═══════════════════════════════════════════════════════════════════════
 
 /// Next-step albedo: coszen from the cell's natural column (the albedo
-/// pass's own, L-G2), snow mass and fraction per surface; the kernel; then
-/// the patch and column albedos ELM's UrbanAlbedo writes, which next step's
-/// radiation reads for the reflected solar.
+/// pass's own, L-G2); the kernel reads each surface's snow mass and fraction
+/// from its record and writes there the patch and column albedos, which next
+/// step's radiation reads for the reflected solar.
 // ELM: UrbanAlbedoMod :: UrbanAlbedo
 void UrbanSurfaceAlbedo(_p_ELMxx &e) {
   auto u = e.urban;
@@ -1867,31 +1829,10 @@ void UrbanSurfaceAlbedo(_p_ELMxx &e) {
   Kokkos::parallel_for("UrbanAlbedoPrep", nl, KOKKOS_LAMBDA(const int k) {
     if (u.active(k) == 0) return;
     u.coszen(k) = nat.coszen(u.natcol(k));
-    u.h2osnoRoof(k)    = u.roof.snowsoil.h2osno(k);
-    u.h2osnoImproad(k) = u.imperviousRoad.snowsoil.h2osno(k);
-    u.h2osnoPerroad(k) = u.perviousRoad.snowsoil.h2osno(k);
-    u.fracSnoRoof(k)    = u.roof.snowsoil.frac_sno(k);
-    u.fracSnoImproad(k) = u.imperviousRoad.snowsoil.frac_sno(k);
-    u.fracSnoPerroad(k) = u.perviousRoad.snowsoil.frac_sno(k);
   });
   Kokkos::fence();
 
   ComputeUrbanAlbedo(e);
-
-  for (int s = 0; s < NSURF; ++s) {
-    const UrbanSurfaceRadData S = Rad(u, s);
-    const UrbanSurfaceEnergyData en = Energy(u, s);
-    Kokkos::parallel_for("UrbanAlbedoScatter", nl, KOKKOS_LAMBDA(const int k) {
-      if (u.active(k) == 0) return;
-      for (int b = 0; b < NUMRAD; ++b) {
-        en.albd(k, b) = S.surfAlbedoDir(k, b);
-        en.albi(k, b) = S.surfAlbedoDif(k, b);
-        en.albgrd(k, b) = S.grndAlbedoDir(k, b);
-        en.albgri(k, b) = S.grndAlbedoDif(k, b);
-      }
-    });
-  }
-  Kokkos::fence();
 }
 
 } // namespace ELMXX

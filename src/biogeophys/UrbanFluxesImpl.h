@@ -78,11 +78,11 @@ void UrbanFluxesLandunit(int l, const UrbanData &urban) {
   const double wtRoadPervVal    = urban.wtRoadPerv(l);
 
   // ── Surface temperatures ─────────────────────────────────────────
-  const double tRoof      = urban.roof.rad.temperature(l);
-  const double tSunwall   = urban.sunlitWall.rad.temperature(l);
-  const double tShadewall = urban.shadedWall.rad.temperature(l);
-  const double tImproad   = urban.imperviousRoad.rad.temperature(l);
-  const double tPerroad   = urban.perviousRoad.rad.temperature(l);
+  const double tRoof      = urban.roof.energy.t_grnd(l);
+  const double tSunwall   = urban.sunlitWall.energy.t_grnd(l);
+  const double tShadewall = urban.shadedWall.energy.t_grnd(l);
+  const double tImproad   = urban.imperviousRoad.energy.t_grnd(l);
+  const double tPerroad   = urban.perviousRoad.energy.t_grnd(l);
 
   // ── Wet fractions ────────────────────────────────────────────────
   const double fwetRoofVal    = urban.fwetRoof(l);
@@ -112,12 +112,12 @@ void UrbanFluxesLandunit(int l, const UrbanData &urban) {
   // is the snow/soil blend, and on the pervious road it carries the soil's
   // relative humidity. Walls exchange no moisture and need none.
   // ELM: UrbanFluxesMod :: UrbanFluxes inputs col_ws%qg, col_ws%dqgdT
-  const double qsRoof      = urban.roof.rad.qg(l);
-  const double qsdTRoof    = urban.roof.rad.dqgdT(l);
-  const double qsImproad   = urban.imperviousRoad.rad.qg(l);
-  const double qsdTImproad = urban.imperviousRoad.rad.dqgdT(l);
-  const double qsPerroad   = urban.perviousRoad.rad.qg(l);
-  const double qsdTPerroad = urban.perviousRoad.rad.dqgdT(l);
+  const double qsRoof      = urban.roof.energy.qg(l);
+  const double qsdTRoof    = urban.roof.energy.dqgdT(l);
+  const double qsImproad   = urban.imperviousRoad.energy.qg(l);
+  const double qsdTImproad = urban.imperviousRoad.energy.dqgdT(l);
+  const double qsPerroad   = urban.perviousRoad.energy.qg(l);
+  const double qsdTPerroad = urban.perviousRoad.energy.dqgdT(l);
 
   // ── Canyon wind ──────────────────────────────────────────────────
   const double canyonUWind = ComputeCanyonUWind(
@@ -259,84 +259,80 @@ void UrbanFluxesLandunit(int l, const UrbanData &urban) {
                        + wtuqSunwall + wtuqShadewall;
 
   // Roof
-  urban.roof.rad.cgrnds(l) = forcRhoVal * CPAIR
+  urban.roof.energy.cgrnds(l) = forcRhoVal * CPAIR
       * (wtas + wtusRoadPerv + wtusRoadImperv + wtusSunwall + wtusShadewall)
       * (wtusRoofUnscl / wts_sum);
-  urban.roof.rad.cgrndl(l) = forcRhoVal
+  urban.roof.energy.cgrndl(l) = forcRhoVal
       * (wtaq + wtuqRoadPerv + wtuqRoadImperv + wtuqSunwall + wtuqShadewall)
       * (wtuqRoofUnscl / wtq_sum) * qsdTRoof;
 
   // Pervious road
-  urban.perviousRoad.rad.cgrnds(l) = forcRhoVal * CPAIR
+  urban.perviousRoad.energy.cgrnds(l) = forcRhoVal * CPAIR
       * (wtas + wtusRoof + wtusRoadImperv + wtusSunwall + wtusShadewall)
       * (wtusRoadPervUnscl / wts_sum);
-  urban.perviousRoad.rad.cgrndl(l) = forcRhoVal
+  urban.perviousRoad.energy.cgrndl(l) = forcRhoVal
       * (wtaq + wtuqRoof + wtuqRoadImperv + wtuqSunwall + wtuqShadewall)
       * (wtuqRoadPervUnscl / wtq_sum) * qsdTPerroad;
 
   // Impervious road
-  urban.imperviousRoad.rad.cgrnds(l) = forcRhoVal * CPAIR
+  urban.imperviousRoad.energy.cgrnds(l) = forcRhoVal * CPAIR
       * (wtas + wtusRoof + wtusRoadPerv + wtusSunwall + wtusShadewall)
       * (wtusRoadImpervUnscl / wts_sum);
-  urban.imperviousRoad.rad.cgrndl(l) = forcRhoVal
+  urban.imperviousRoad.energy.cgrndl(l) = forcRhoVal
       * (wtaq + wtuqRoof + wtuqRoadPerv + wtuqSunwall + wtuqShadewall)
       * (wtuqRoadImpervUnscl / wtq_sum) * qsdTImproad;
 
   // Sunlit wall
-  urban.sunlitWall.rad.cgrnds(l) = forcRhoVal * CPAIR
+  urban.sunlitWall.energy.cgrnds(l) = forcRhoVal * CPAIR
       * (wtas + wtusRoof + wtusRoadPerv + wtusRoadImperv + wtusShadewall)
       * (wtusSunwallUnscl / wts_sum);
-  urban.sunlitWall.rad.cgrndl(l) = forcRhoVal
+  urban.sunlitWall.energy.cgrndl(l) = forcRhoVal
       * (wtaq + wtuqRoof + wtuqRoadPerv + wtuqRoadImperv + wtuqShadewall)
       * (wtuqSunwallUnscl / wtq_sum);
 
   // Shaded wall
-  urban.shadedWall.rad.cgrnds(l) = forcRhoVal * CPAIR
+  urban.shadedWall.energy.cgrnds(l) = forcRhoVal * CPAIR
       * (wtas + wtusRoof + wtusRoadPerv + wtusRoadImperv + wtusSunwall)
       * (wtusShadewallUnscl / wts_sum);
-  urban.shadedWall.rad.cgrndl(l) = forcRhoVal
+  urban.shadedWall.energy.cgrndl(l) = forcRhoVal
       * (wtaq + wtuqRoof + wtuqRoadPerv + wtuqRoadImperv + wtuqSunwall)
       * (wtuqShadewallUnscl / wtq_sum);
 
   // ── Per-surface heat fluxes ──────────────────────────────────────
 
   // Roof
-  urban.roof.rad.eflxShGrnd(l)   = -forcRhoVal * CPAIR * wtusRoofUnscl * (taf - tRoof);
-  urban.roof.rad.qflxEvapSoil(l) = -forcRhoVal * wtuqRoofUnscl * (qaf - qsRoof);
-  urban.roof.rad.qflxTranEvap(l) = 0.0;
+  urban.roof.energy.eflx_sh_grnd(l)   = -forcRhoVal * CPAIR * wtusRoofUnscl * (taf - tRoof);
+  urban.roof.water.qflx_evap_soi(l) = -forcRhoVal * wtuqRoofUnscl * (qaf - qsRoof);
+  urban.roof.water.qflx_tran_veg(l) = 0.0;
 
   // Impervious road
-  urban.imperviousRoad.rad.eflxShGrnd(l)   = -forcRhoVal * CPAIR * wtusRoadImpervUnscl * (taf - tImproad);
-  urban.imperviousRoad.rad.qflxEvapSoil(l) = -forcRhoVal * wtuqRoadImpervUnscl * (qaf - qsImproad);
-  urban.imperviousRoad.rad.qflxTranEvap(l) = 0.0;
+  urban.imperviousRoad.energy.eflx_sh_grnd(l)   = -forcRhoVal * CPAIR * wtusRoadImpervUnscl * (taf - tImproad);
+  urban.imperviousRoad.water.qflx_evap_soi(l) = -forcRhoVal * wtuqRoadImpervUnscl * (qaf - qsImproad);
+  urban.imperviousRoad.water.qflx_tran_veg(l) = 0.0;
 
   // Pervious road (with evap/transpiration partition)
   {
     const double dqhPerv = qaf - qsPerroad;
-    urban.perviousRoad.rad.eflxShGrnd(l) = -forcRhoVal * CPAIR * wtusRoadPervUnscl * (taf - tPerroad);
+    urban.perviousRoad.energy.eflx_sh_grnd(l) = -forcRhoVal * CPAIR * wtusRoadPervUnscl * (taf - tPerroad);
     // Soil term if dew, or snow, or no liquid water in the soil column.
     // ELM: UrbanFluxesMod :: UrbanFluxes, "Evaporation assigned to soil term"
-    if (dqhPerv > 0.0 || urban.fracSnoPerroad(l) > 0.0 ||
-        urban.soilalphaUPerroad(l) <= 0.0) {
+    if (dqhPerv > 0.0 || urban.perviousRoad.snowsoil.frac_sno(l) > 0.0 ||
+        urban.perviousRoadSoil.soilalpha_u(l) <= 0.0) {
       // Condensation, snow or dry soil → soil evaporation bucket
-      urban.perviousRoad.rad.qflxEvapSoil(l) = -forcRhoVal * wtuqRoadPervUnscl * dqhPerv;
-      urban.perviousRoad.rad.qflxTranEvap(l) = 0.0;
+      urban.perviousRoad.water.qflx_evap_soi(l) = -forcRhoVal * wtuqRoadPervUnscl * dqhPerv;
+      urban.perviousRoad.water.qflx_tran_veg(l) = 0.0;
     } else {
       // Evaporation → transpiration bucket
-      urban.perviousRoad.rad.qflxEvapSoil(l) = 0.0;
-      urban.perviousRoad.rad.qflxTranEvap(l) = -forcRhoVal * wtuqRoadPervUnscl * dqhPerv;
+      urban.perviousRoad.water.qflx_evap_soi(l) = 0.0;
+      urban.perviousRoad.water.qflx_tran_veg(l) = -forcRhoVal * wtuqRoadPervUnscl * dqhPerv;
     }
   }
 
   // Sunlit wall (no moisture)
-  urban.sunlitWall.rad.eflxShGrnd(l)   = -forcRhoVal * CPAIR * wtusSunwallUnscl * (taf - tSunwall);
-  urban.sunlitWall.rad.qflxEvapSoil(l) = 0.0;
-  urban.sunlitWall.rad.qflxTranEvap(l) = 0.0;
+  urban.sunlitWall.energy.eflx_sh_grnd(l)   = -forcRhoVal * CPAIR * wtusSunwallUnscl * (taf - tSunwall);
 
   // Shaded wall (no moisture)
-  urban.shadedWall.rad.eflxShGrnd(l)   = -forcRhoVal * CPAIR * wtusShadewallUnscl * (taf - tShadewall);
-  urban.shadedWall.rad.qflxEvapSoil(l) = 0.0;
-  urban.shadedWall.rad.qflxTranEvap(l) = 0.0;
+  urban.shadedWall.energy.eflx_sh_grnd(l)   = -forcRhoVal * CPAIR * wtusShadewallUnscl * (taf - tShadewall);
 
   // ── Store canyon air and landunit outputs ─────────────────────────
   urban.taf(l) = taf;

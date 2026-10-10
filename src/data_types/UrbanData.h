@@ -64,8 +64,6 @@ struct UrbanSurfaceRadData {
 
   // ── Inputs ─────────────────────────────────────────────────────────
 
-  DECLARE_DEVICE_VIEW(1DReal, emissivity)     // ELM: em_* (per surface: em_roof, em_sunwall, em_shadewall, em_improad, em_perroad) — effective (snow-blended) emissivity (L)
-  DECLARE_DEVICE_VIEW(1DReal, temperature)    // ELM: t_* (per surface: t_roof, t_sunwall, t_shadewall, t_improad, t_perroad) — effective surface temperature [K] (L)
 
   // SW absorption factors: (numLandunits, NUMRAD)
   // Pre-computed by UrbanAlbedo; band 0=VIS, 1=NIR
@@ -74,8 +72,6 @@ struct UrbanSurfaceRadData {
 
   // Ground humidity, from CanopyTemperature's urban branch (UrbanFluxes
   // inputs; unused on the walls, which exchange no moisture).
-  DECLARE_DEVICE_VIEW(1DReal, qg)             // ELM: col_ws%qg, the surface's column [kg/kg]
-  DECLARE_DEVICE_VIEW(1DReal, dqgdT)          // ELM: col_ws%dqgdT, the surface's column [1/K]
 
   // Snow-free albedos, (numLandunits, NUMRAD): UrbanAlbedo inputs, from
   // surfdata. ELM has one wall albedo; both wall surfaces carry it.
@@ -87,10 +83,6 @@ struct UrbanSurfaceRadData {
   // the surface's reflected solar per unit incident flux: the ground albedo
   // of its column and the albedo of its patch. They differ only at night,
   // where ELM leaves the column at 0 and the patch at its p2g sentinel.
-  DECLARE_DEVICE_VIEW(2DReal, grndAlbedoDir)  // ELM: surfalb_vars%albgrd_col(c, ib), the surface's column
-  DECLARE_DEVICE_VIEW(2DReal, grndAlbedoDif)  // ELM: surfalb_vars%albgri_col(c, ib)
-  DECLARE_DEVICE_VIEW(2DReal, surfAlbedoDir)  // ELM: surfalb_vars%albd_patch(p, ib), the surface's patch
-  DECLARE_DEVICE_VIEW(2DReal, surfAlbedoDif)  // ELM: surfalb_vars%albi_patch(p, ib)
 
   // ── Thermal properties of the surface's layers (L, NLEVURB) ───────
   // Roof and walls: every layer. Impervious road: its top nlevImproad
@@ -100,19 +92,9 @@ struct UrbanSurfaceRadData {
 
   // ── Outputs — Radiation ────────────────────────────────────────────
 
-  DECLARE_DEVICE_VIEW(1DReal, netLongwave)    // ELM: net_longwave lwnet_* (per surface: lwnet_roof, lwnet_sunwall, lwnet_shadewall, lwnet_improad, lwnet_perroad) — lwnet per surface [W/m²]
-  DECLARE_DEVICE_VIEW(1DReal, upwardLongwave) // ELM: net_longwave lwup_* (per surface: lwup_roof, lwup_sunwall, lwup_shadewall, lwup_improad, lwup_perroad) — lwup per surface [W/m²]
-  DECLARE_DEVICE_VIEW(1DReal, sabg)           // ELM: solarabs_vars%sabg_patch, one urban column per surface — absorbed shortwave [W/m²] (scalar sum)
-  DECLARE_DEVICE_VIEW(1DReal, fsa)            // ELM: solarabs_vars%fsa_patch, one urban column per surface — total absorbed solar = sabg (urban: no veg)
-  DECLARE_DEVICE_VIEW(1DReal, fsa_u)          // ELM: solarabs_vars%fsa_u_patch, one urban column per surface — urban-specific absorbed solar = fsa
 
   // ── Outputs — Fluxes (written by UrbanFluxes kernel) ──────────────
 
-  DECLARE_DEVICE_VIEW(1DReal, cgrnds)         // ELM: veg_ef%cgrnds, one urban column per surface — dSH/dT derivative [W/m²/K]
-  DECLARE_DEVICE_VIEW(1DReal, cgrndl)         // ELM: veg_ef%cgrndl, one urban column per surface — dLH/dT derivative [W/m²/K]
-  DECLARE_DEVICE_VIEW(1DReal, eflxShGrnd)     // ELM: veg_ef%eflx_sh_grnd, one urban column per surface — sensible heat flux [W/m²]
-  DECLARE_DEVICE_VIEW(1DReal, qflxEvapSoil)   // ELM: veg_wf%qflx_evap_soi, one urban column per surface — soil evaporation [mm/s]
-  DECLARE_DEVICE_VIEW(1DReal, qflxTranEvap)   // ELM: veg_wf%qflx_tran_veg, one urban column per surface — transpiration/evap [mm/s]
 
   // ── Constructor ────────────────────────────────────────────────────
 
@@ -122,37 +104,19 @@ struct UrbanSurfaceRadData {
     const int nBands = NUMRAD;  // VIS, NIR
 
     // Inputs
-    ALLOCATE_DEVICE_VIEW(emissivity,  Array1DReal, numLandunits)
-    ALLOCATE_DEVICE_VIEW(temperature, Array1DReal, numLandunits)
     ALLOCATE_DEVICE_VIEW(sabsDir,     Array2DReal, numLandunits, nBands)
     ALLOCATE_DEVICE_VIEW(sabsDif,     Array2DReal, numLandunits, nBands)
-    ALLOCATE_DEVICE_VIEW(qg,            Array1DReal, numLandunits)
-    ALLOCATE_DEVICE_VIEW(dqgdT,         Array1DReal, numLandunits)
     ALLOCATE_DEVICE_VIEW(baseAlbedoDir, Array2DReal, numLandunits, nBands)
     ALLOCATE_DEVICE_VIEW(baseAlbedoDif, Array2DReal, numLandunits, nBands)
 
     // Outputs — UrbanAlbedo
-    ALLOCATE_DEVICE_VIEW(grndAlbedoDir, Array2DReal, numLandunits, nBands)
-    ALLOCATE_DEVICE_VIEW(grndAlbedoDif, Array2DReal, numLandunits, nBands)
-    ALLOCATE_DEVICE_VIEW(surfAlbedoDir, Array2DReal, numLandunits, nBands)
-    ALLOCATE_DEVICE_VIEW(surfAlbedoDif, Array2DReal, numLandunits, nBands)
 
     ALLOCATE_DEVICE_VIEW(tkLayer, Array2DReal, numLandunits, NLEVURB)
     ALLOCATE_DEVICE_VIEW(cvLayer, Array2DReal, numLandunits, NLEVURB)
 
     // Outputs — Radiation
-    ALLOCATE_DEVICE_VIEW(netLongwave,    Array1DReal, numLandunits)
-    ALLOCATE_DEVICE_VIEW(upwardLongwave, Array1DReal, numLandunits)
-    ALLOCATE_DEVICE_VIEW(sabg,           Array1DReal, numLandunits)
-    ALLOCATE_DEVICE_VIEW(fsa,            Array1DReal, numLandunits)
-    ALLOCATE_DEVICE_VIEW(fsa_u,          Array1DReal, numLandunits)
 
     // Outputs — Fluxes
-    ALLOCATE_DEVICE_VIEW(cgrnds,       Array1DReal, numLandunits)
-    ALLOCATE_DEVICE_VIEW(cgrndl,       Array1DReal, numLandunits)
-    ALLOCATE_DEVICE_VIEW(eflxShGrnd,   Array1DReal, numLandunits)
-    ALLOCATE_DEVICE_VIEW(qflxEvapSoil, Array1DReal, numLandunits)
-    ALLOCATE_DEVICE_VIEW(qflxTranEvap, Array1DReal, numLandunits)
   }
 };
 
@@ -729,16 +693,10 @@ struct UrbanData {
   // em_effective = em_base * (1 - frac_sno) + SNOEM * frac_sno
   // Walls have no snow cover in ELM.
 
-  DECLARE_DEVICE_VIEW(1DReal, fracSnoRoof)     // ELM: col_ws%frac_sno — for roof (L)
-  DECLARE_DEVICE_VIEW(1DReal, fracSnoImproad)  // ELM: col_ws%frac_sno — for impervious road (L)
-  DECLARE_DEVICE_VIEW(1DReal, fracSnoPerroad)  // ELM: col_ws%frac_sno — for pervious road (L)
 
   // ── UrbanAlbedo inputs ─────────────────────────────────────────────
   // Snow mass switches the urban snow albedo on (ELM: SnowAlbedo).
 
-  DECLARE_DEVICE_VIEW(1DReal, h2osnoRoof)      // ELM: col_ws%h2osno — for roof (L) [mm]
-  DECLARE_DEVICE_VIEW(1DReal, h2osnoImproad)   // ELM: col_ws%h2osno — for impervious road (L) [mm]
-  DECLARE_DEVICE_VIEW(1DReal, h2osnoPerroad)   // ELM: col_ws%h2osno — for pervious road (L) [mm]
   DECLARE_DEVICE_VIEW(1DReal, coszen)          // ELM: UrbanAlbedo local coszen(l) = surfalb_vars%coszen_col(coli(l)), next-step cosine of the solar zenith angle (L)
 
   // ── Atmospheric forcing for fluxes (per landunit) ──────────────────
@@ -776,7 +734,6 @@ struct UrbanData {
 
   DECLARE_DEVICE_VIEW(1DReal, fwetRoof)        // ELM: UrbanFluxes local fwet_roof — fraction wet for roof [-]
   DECLARE_DEVICE_VIEW(1DReal, fwetImproad)     // ELM: UrbanFluxes local fwet_road_imperv — fraction wet for impervious road [-]
-  DECLARE_DEVICE_VIEW(1DReal, soilalphaUPerroad) // ELM: soilstate_vars%soilalpha_u_col, pervious road — 0 when the soil column holds no liquid water [-]
 
   // ── Canyon air state (in/out) ──────────────────────────────────────
 
@@ -829,14 +786,8 @@ struct UrbanData {
     ALLOCATE_DEVICE_VIEW(forcSolai,  Array2DReal, nLandunits, nBands)
 
     // Snow fractions
-    ALLOCATE_DEVICE_VIEW(fracSnoRoof,    Array1DReal, nLandunits)
-    ALLOCATE_DEVICE_VIEW(fracSnoImproad, Array1DReal, nLandunits)
-    ALLOCATE_DEVICE_VIEW(fracSnoPerroad, Array1DReal, nLandunits)
 
     // UrbanAlbedo inputs
-    ALLOCATE_DEVICE_VIEW(h2osnoRoof,    Array1DReal, nLandunits)
-    ALLOCATE_DEVICE_VIEW(h2osnoImproad, Array1DReal, nLandunits)
-    ALLOCATE_DEVICE_VIEW(h2osnoPerroad, Array1DReal, nLandunits)
     ALLOCATE_DEVICE_VIEW(coszen,        Array1DReal, nLandunits)
 
     // Atmospheric forcing for fluxes
@@ -870,7 +821,6 @@ struct UrbanData {
     // Wet fractions
     ALLOCATE_DEVICE_VIEW(fwetRoof,    Array1DReal, nLandunits)
     ALLOCATE_DEVICE_VIEW(fwetImproad, Array1DReal, nLandunits)
-    ALLOCATE_DEVICE_VIEW(soilalphaUPerroad, Array1DReal, nLandunits)
 
     // Canyon air state
     ALLOCATE_DEVICE_VIEW(taf, Array1DReal, nLandunits)
