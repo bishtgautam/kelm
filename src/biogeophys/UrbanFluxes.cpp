@@ -54,6 +54,7 @@ void ComputeUrbanFluxes(_p_ELMxx &elm) {
         urban.perviousRoad.qflxTranEvap(l) = 0.0;
 
         urban.ustarUrban(l) = 0.0;
+        urban.ramu(l) = 0.0;
       });
   Kokkos::fence();
 
@@ -61,6 +62,7 @@ void ComputeUrbanFluxes(_p_ELMxx &elm) {
   Kokkos::parallel_for(
       "UrbanFluxes", nLandunits,
       KOKKOS_LAMBDA(const int l) {
+        if (urban.active(l) == 0) return;   // ELM: filter_urbanl is active-only
         UrbanFluxesLandunit(l, urban);
       });
   Kokkos::fence();

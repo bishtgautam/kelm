@@ -302,6 +302,16 @@ struct NaturalColumnData {
 
   DECLARE_DEVICE_VIEW(1DReal, xmf)             // ELM: col_ef%xmf — phase-change heat flux [W/m²]
   DECLARE_DEVICE_VIEW(1DReal, eflx_building_heat) // ELM: col_ef%eflx_building_heat — urban building heat [W/m²]
+  // ── Urban columns only (Stage 6.7: urbanCol shares this layout) ──────
+  // Unused on natural columns. ELM keeps them on every column type.
+  DECLARE_DEVICE_VIEW(1DI4,   col_landunit)     // ELM: col_pp%landunit — urban: the column's packed urban landunit (urban.*)
+  DECLARE_DEVICE_VIEW(1DReal, eflx_urban_ac)    // ELM: col_ef%eflx_urban_ac — urban air conditioning flux [W/m²]
+  DECLARE_DEVICE_VIEW(1DReal, eflx_urban_heat)  // ELM: col_ef%eflx_urban_heat — urban heating flux [W/m²]
+  DECLARE_DEVICE_VIEW(1DReal, soilalpha_u)      // ELM: soilstate_vars%soilalpha_u_col — pervious-road humidity factor [-]
+  DECLARE_DEVICE_VIEW(2DReal, watdry)           // ELM: soilstate_vars%watdry_col — (C, NLEVGRND) water content at wilting [v/v]
+  DECLARE_DEVICE_VIEW(2DReal, watopt)           // ELM: soilstate_vars%watopt_col — (C, NLEVGRND) optimal water content [v/v]
+  DECLARE_DEVICE_VIEW(2DReal, rootfr_road_perv) // ELM: soilstate_vars%rootfr_road_perv_col — (C, NLEVGRND) pervious-road root fraction
+  DECLARE_DEVICE_VIEW(2DReal, rootr_road_perv)  // ELM: soilstate_vars%rootr_road_perv_col — (C, NLEVGRND) effective pervious-road root fraction
   DECLARE_DEVICE_VIEW(2DReal, fact)            // ELM: col_es%fact — (C, NLEVTOT) dt/cv factor (used by SoilFluxes)
   DECLARE_DEVICE_VIEW(2DReal, t_soisno_p1)     // ELM: col_es%t_soisno — SoilTemperature snow+SSW+soil temperature [K]
   DECLARE_DEVICE_VIEW(2DReal, h2osoi_liq_p1)   // ELM: col_ws%h2osoi_liq — SoilTemperature liquid water [kg/m²]
@@ -592,6 +602,14 @@ struct NaturalColumnData {
     // ── SoilTemperature outputs ──
     ALLOCATE_DEVICE_VIEW(xmf,             Array1DReal, numColumns)
     ALLOCATE_DEVICE_VIEW(eflx_building_heat, Array1DReal, numColumns)
+    ALLOCATE_DEVICE_VIEW(col_landunit,     Array1DI4,   numColumns)
+    ALLOCATE_DEVICE_VIEW(eflx_urban_ac,    Array1DReal, numColumns)
+    ALLOCATE_DEVICE_VIEW(eflx_urban_heat,  Array1DReal, numColumns)
+    ALLOCATE_DEVICE_VIEW(soilalpha_u,      Array1DReal, numColumns)
+    ALLOCATE_DEVICE_VIEW(watdry,           Array2DReal, numColumns, NLEVGRND)
+    ALLOCATE_DEVICE_VIEW(watopt,           Array2DReal, numColumns, NLEVGRND)
+    ALLOCATE_DEVICE_VIEW(rootfr_road_perv, Array2DReal, numColumns, NLEVGRND)
+    ALLOCATE_DEVICE_VIEW(rootr_road_perv,  Array2DReal, numColumns, NLEVGRND)
     ALLOCATE_DEVICE_VIEW(fact,            Array2DReal, numColumns, NLEVTOT)
     ALLOCATE_DEVICE_VIEW(t_soisno_p1,     Array2DReal, numColumns, NLEVTOT_P1)
     ALLOCATE_DEVICE_VIEW(h2osoi_liq_p1,   Array2DReal, numColumns, NLEVTOT_P1)

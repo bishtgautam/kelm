@@ -140,11 +140,14 @@ void UrbanFluxesLandunit(int l, const UrbanData &urban) {
   double wtusSunwall = 0.0, wtuqSunwall = 0.0;
   double wtusShadewall = 0.0, wtuqShadewall = 0.0;
 
-  double ustar_val = 0.0, rahu = 0.0, rawu = 0.0;
+  double ustar_val = 0.0, rahu = 0.0, rawu = 0.0, ramu = 0.0;
 
   for (int iter = 0; iter < 3; ++iter) {
     // Friction velocity (URBANxx uses z0h == z0m for urban, forc_hgt_t == forc_hgt_u)
     ustar_val = ComputeUstar(um, zldis, z0TownVal, obu);
+    // ELM forms ramu here, from this iteration's ustar and the um the
+    // stability update below has not yet changed (taux/tauy read it).
+    ramu = 1.0 / (ustar_val * ustar_val / um);
 
     // Scalar transfer coefficients
     const double temp1 = ComputeScalarTransferCoeff(zldis, z0TownVal, obu);
@@ -339,6 +342,7 @@ void UrbanFluxesLandunit(int l, const UrbanData &urban) {
   urban.taf(l) = taf;
   urban.qaf(l) = qaf;
   urban.ustarUrban(l) = ustar_val;
+  urban.ramu(l) = ramu;
 }
 
 } // namespace ELMXX

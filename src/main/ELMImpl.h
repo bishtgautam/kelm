@@ -12,8 +12,6 @@
 #include "biogeophys/PhotosynthesisImpl.h"
 #include "data_types/SharedKernelMetadata.h"
 #include "data_types/UrbanData.h"
-#include "data_types/UrbanColumnData.h"
-#include "data_types/UrbanPatchData.h"
 #include "data_types/LakeColumnData.h"
 #include "data_types/LakePatchData.h"
 
@@ -56,9 +54,20 @@ struct _p_ELMxx {
   // --- Per-surface-type data ---
   NaturalColumnData naturalCol;   // column-level views for natural vegetation
   NaturalPatchData  naturalPatch; // patch-level views for natural vegetation
-  UrbanData         urban;        // urban-only landunit views (5 surface types)
-  UrbanColumnData   urbanCol;     // shared-kernel urban column state
-  UrbanPatchData    urbanPatch;   // shared-kernel urban patch state
+  UrbanData         urban;        // urban surface: landunit views (5 surface types)
+  // The urban surface's columns and patches (plan Stage 6.7, U-D1): five
+  // columns per packed urban landunit k, 5k..5k+4 in ELM's column order
+  // (roof, sunlit wall, shaded wall, impervious road, pervious road), one
+  // patch per column (p = c). They share the natural layout because ELM's
+  // urban columns ARE soil/snow columns in ELM's own column types (col_es,
+  // col_ws): the same layer stack, the same snow convention (separate snow
+  // and soil, reversed snow index, SnowIndexing.h). So the validated column
+  // kernels -- SoilTemperature, SnowWater/Compaction/Combine/Divide,
+  // SoilWater/WaterTable/Drainage on the pervious road -- run on urban
+  // columns unchanged, as U-D2(a) asks. Allocated by AllocateUrbanSurface.
+  NaturalColumnData urbanCol;     // urban surface: column state (Stage 6.7)
+  NaturalPatchData  urbanPatch;   // urban surface: patch state (Stage 6.7)
+  bool urbanSurfaceAllocated = false;
   LakeColumnData    lakeCol;      // lake surface: column state (Stage 6.5)
   LakePatchData     lakePatch;    // lake surface: patch state (Stage 6.5)
   bool lakeSurfaceAllocated = false;
@@ -205,12 +214,14 @@ struct _p_ELMxx {
                            newHydrologyC, newUrbanC);
   }
 
-  /// Allocate persistent urban column/patch state for shared kernels.
-  void AllocateUrbanSharedState(int numUrbCols, int numUrbPatches) {
-    numUrbanColumns = numUrbCols;
-    numUrbanPatches = numUrbPatches;
-    urbanCol = UrbanColumnData(numUrbCols);
-    urbanPatch = UrbanPatchData(numUrbPatches, numUrbanLandunits);
+  /// Allocate the urban surface's columns and patches (plan Stage 6.7,
+  /// U-D1): five columns per urban landunit, one patch per column.
+  void AllocateUrbanSurface(int nCols, int nPatches) {
+    numUrbanColumns = nCols;
+    numUrbanPatches = nPatches;
+    urbanCol   = NaturalColumnData(nCols);
+    urbanPatch = NaturalPatchData(nPatches);
+    urbanSurfaceAllocated = true;
   }
 
   /// Allocate the lake surface: lakeCol/lakePatch, the coupled path's lake

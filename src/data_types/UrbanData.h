@@ -262,6 +262,27 @@ struct UrbanData {
   // ── Landunit-level flux outputs ────────────────────────────────────
 
   DECLARE_DEVICE_VIEW(1DReal, ustarUrban)  // ELM: UrbanFluxes local ustar — friction velocity [m/s]
+  DECLARE_DEVICE_VIEW(1DReal, ramu)        // ELM: UrbanFluxes local ramu — aerodynamic resistance for momentum [s/m]
+
+  // ── Coupled path (Stage 6.7): maps, flags and landunit state ──────
+  // Packed urban landunit k owns urbanCol columns 5k..5k+4 (roof, sunlit
+  // wall, shaded wall, impervious road, pervious road), one urbanPatch patch
+  // each (p = c); colRoof..colPerroad are that map, explicit.
+  DECLARE_DEVICE_VIEW(1DI4,   urbpoi)      // ELM: lun_pp%urbpoi — 1 on every urban landunit (SoilFluxes indexes it by patch_landunit)
+  DECLARE_DEVICE_VIEW(1DI4,   active)      // ELM: lun_pp%active — 0 on a 0%-weight density type: no physics runs there
+  DECLARE_DEVICE_VIEW(1DI4,   natcol)      // ELMxx-only: packed natural column of the same cell (forcing source)
+  DECLARE_DEVICE_VIEW(1DI4,   gridcell)    // ELM: lun_pp%gridcell — rank-local cell, 0-based
+  DECLARE_DEVICE_VIEW(1DI4,   colRoof)     // ELMxx-only: urbanCol column of the roof
+  DECLARE_DEVICE_VIEW(1DI4,   colSunwall)  // ELMxx-only: urbanCol column of the sunlit wall
+  DECLARE_DEVICE_VIEW(1DI4,   colShadewall)// ELMxx-only: urbanCol column of the shaded wall
+  DECLARE_DEVICE_VIEW(1DI4,   colImproad)  // ELMxx-only: urbanCol column of the impervious road
+  DECLARE_DEVICE_VIEW(1DI4,   colPerroad)  // ELMxx-only: urbanCol column of the pervious road
+  DECLARE_DEVICE_VIEW(1DReal, tBuilding)   // ELM: lun_es%t_building — internal building temperature [K]
+  DECLARE_DEVICE_VIEW(1DI4,   coolOn)      // ELM: SoilTemperature local cool_on
+  DECLARE_DEVICE_VIEW(1DI4,   heatOn)      // ELM: SoilTemperature local heat_on
+  DECLARE_DEVICE_VIEW(1DReal, eflxWasteheat)   // ELM: lun_ef%eflx_wasteheat — [W/m²]
+  DECLARE_DEVICE_VIEW(1DReal, eflxHeatFromAc)  // ELM: lun_ef%eflx_heat_from_ac — [W/m²]
+  DECLARE_DEVICE_VIEW(1DReal, eflxTraffic)     // ELM: lun_ef%eflx_traffic — [W/m²]
 
   // ── Constructor ────────────────────────────────────────────────────
 
@@ -335,6 +356,28 @@ struct UrbanData {
 
     // Flux outputs
     ALLOCATE_DEVICE_VIEW(ustarUrban, Array1DReal, nLandunits)
+    ALLOCATE_DEVICE_VIEW(ramu,       Array1DReal, nLandunits)
+
+    // Coupled path
+    ALLOCATE_DEVICE_VIEW(urbpoi,       Array1DI4,   nLandunits)
+    ALLOCATE_DEVICE_VIEW(active,       Array1DI4,   nLandunits)
+    ALLOCATE_DEVICE_VIEW(natcol,       Array1DI4,   nLandunits)
+    ALLOCATE_DEVICE_VIEW(gridcell,     Array1DI4,   nLandunits)
+    ALLOCATE_DEVICE_VIEW(colRoof,      Array1DI4,   nLandunits)
+    ALLOCATE_DEVICE_VIEW(colSunwall,   Array1DI4,   nLandunits)
+    ALLOCATE_DEVICE_VIEW(colShadewall, Array1DI4,   nLandunits)
+    ALLOCATE_DEVICE_VIEW(colImproad,   Array1DI4,   nLandunits)
+    ALLOCATE_DEVICE_VIEW(colPerroad,   Array1DI4,   nLandunits)
+    ALLOCATE_DEVICE_VIEW(tBuilding,    Array1DReal, nLandunits)
+    ALLOCATE_DEVICE_VIEW(coolOn,       Array1DI4,   nLandunits)
+    ALLOCATE_DEVICE_VIEW(heatOn,       Array1DI4,   nLandunits)
+    ALLOCATE_DEVICE_VIEW(eflxWasteheat,  Array1DReal, nLandunits)
+    ALLOCATE_DEVICE_VIEW(eflxHeatFromAc, Array1DReal, nLandunits)
+    ALLOCATE_DEVICE_VIEW(eflxTraffic,    Array1DReal, nLandunits)
+    // Every landunit is urban and, until the driver says otherwise, active:
+    // the replay tests never set these.
+    Kokkos::deep_copy(urbpoi, 1);
+    Kokkos::deep_copy(active, 1);
   }
 };
 

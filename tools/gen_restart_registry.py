@@ -45,8 +45,9 @@ CONTAINERS = [
     ('NaturalPatchData.h',     'NaturalPatchData',     'naturalPatch', 'natpatch'),
     ('SharedKernelMetadata.h', 'SharedKernelMetadata', 'shared',       'shared'),
     ('UrbanData.h',            'UrbanData',            'urban',        'urban'),
-    ('UrbanColumnData.h',      'UrbanColumnData',      'urbanCol',     'urbcol'),
-    ('UrbanPatchData.h',       'UrbanPatchData',       'urbanPatch',   'urbpatch'),
+    # The urban surface's columns/patches share the natural layout (Stage 6.7).
+    ('NaturalColumnData.h',    'NaturalColumnData',    'urbanCol',     'urbcol'),
+    ('NaturalPatchData.h',     'NaturalPatchData',     'urbanPatch',   'urbpatch'),
     ('LakeColumnData.h',       'LakeColumnData',       'lakeCol',      'lakecol'),
     ('LakePatchData.h',        'LakePatchData',        'lakePatch',    'lakepatch'),
 ]
@@ -69,16 +70,17 @@ KIND_OF_EXTENT = {
     ('shared',   'num_filter_urbanc'):     'TOPO',
     ('urban',    'nLandunits'):            'URBLUN',
     ('urban',    'numLandunits'):          'URBLUN',
-    ('urbcol',   'num_columns'):           'URBCOL',
-    ('urbpatch', 'num_patches'):           'URBPATCH',
-    ('urbpatch', 'num_landunits'):         'URBLUN',
+    ('urbcol',   'numColumns'):            'URBCOL',
+    ('urbpatch', 'numPatches'):            'URBPATCH',
     ('lakecol',  'nc'):                    'LAKECOL',
     ('lakepatch', 'np'):                   'LAKEPATCH',
 }
 
 # Views holding rank-local subgrid indices, whatever their extent.
 TOPO_VIEWS = {'col_gridcell', 'col_topounit', 'col_pfti',
-              'patch_column', 'patch_landunit', 'col_natcol'}
+              'patch_column', 'patch_landunit', 'col_natcol', 'col_landunit',
+              'natcol', 'gridcell', 'colRoof', 'colSunwall', 'colShadewall',
+              'colImproad', 'colPerroad'}
 
 ALLOC = re.compile(r'ALLOCATE_DEVICE_VIEW\w*\(\s*(\w+)\s*,\s*\w+\s*,\s*(\w+)')
 

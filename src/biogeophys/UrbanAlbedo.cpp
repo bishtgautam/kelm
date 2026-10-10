@@ -23,14 +23,17 @@ void ComputeUrbanAlbedo(_p_ELMxx &elm) {
   Kokkos::parallel_reduce(
       "UrbanAlbedoNumSolar", nLandunits,
       KOKKOS_LAMBDA(const int l, int &n) {
-        if (urban.coszen(l) > 0.0) n += 1;
+        if (urban.active(l) != 0 && urban.coszen(l) > 0.0) n += 1;
       },
       numSolar);
   const bool anySolar = numSolar > 0;
 
   Kokkos::parallel_for(
       "UrbanAlbedo", nLandunits,
-      KOKKOS_LAMBDA(const int l) { UrbanAlbedoLandunit(l, urban, anySolar); });
+      KOKKOS_LAMBDA(const int l) {
+        if (urban.active(l) == 0) return;   // ELM: filter_urbanl is active-only
+        UrbanAlbedoLandunit(l, urban, anySolar);
+      });
   Kokkos::fence();
 }
 

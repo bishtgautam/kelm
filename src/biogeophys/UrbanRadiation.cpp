@@ -21,6 +21,7 @@ void ComputeUrbanRadiation(_p_ELMxx &elm) {
   Kokkos::parallel_for(
       "UrbanRadiation", nLandunits,
       KOKKOS_LAMBDA(const int l) {
+        if (urban.active(l) == 0) return;   // ELM: filter_urbanl is active-only
         UrbanLongwaveLandunit(l, urban);
         UrbanShortwaveLandunit(l, urban);
       });

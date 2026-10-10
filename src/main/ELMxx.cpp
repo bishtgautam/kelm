@@ -26,6 +26,7 @@
 #include "biogeochem/SatellitePhenologyImpl.h"
 #include "biogeophys/HydrologyDrainageImpl.h"
 #include "biogeophys/BalanceCheckImpl.h"
+#include "main/ColumnSurface.h"
 #include "biogeophys/LakeFluxesImpl.h"
 #include "biogeophys/LakeTemperatureImpl.h"
 #include "biogeophys/LakeHydrologyImpl.h"
@@ -3060,130 +3061,182 @@ void ELMxxComputeCanopyFluxes(ELMxxType elm, double dtime,
 
 } // extern "C" — close for C++ helpers
 
-static ELMXX::SoilWaterData BuildSoilWaterNaturalView(ELMxxType elm) {
+/* ===================================================================
+ *  Column surfaces (natural, urban) for the column kernels' builders
+ * =================================================================== */
+
+ELMXX::ColumnSurfaceRef NaturalSurfaceRef(ELMxxType elm) {
+  ELMXX::ColumnSurfaceRef s;
+  s.col = elm->naturalCol;
+  s.patch = elm->naturalPatch;
+  s.nc = elm->numNaturalColumns;
+  s.np = elm->numNaturalPatches;
+  s.numLandunits = elm->numLandunits;
+  s.numFilterNoLakeC = elm->shared.numFilterNoLakeC;
+  s.numFilterNoLakeP = elm->shared.numFilterNoLakeP;
+  s.numFilterHydrologyC = elm->shared.numFilterHydrologyC;
+  s.numFilterUrbanC = elm->shared.numFilterUrbanC;
+  s.filter_nolakec = elm->shared.filter_nolakec;
+  s.filter_nolakep = elm->shared.filter_nolakep;
+  s.filter_hydrologyc = elm->shared.filter_hydrologyc;
+  s.filter_urbanc = elm->shared.filter_urbanc;
+  s.urbpoi = elm->shared.urbpoi;
+  s.t_grnd0 = elm->shared.t_grnd0;
+  s.tinc = elm->shared.tinc;
+  s.egsmax = elm->shared.egsmax;
+  s.topsoil_evap_tot = elm->shared.topsoil_evap_tot;
+  s.egirat = elm->shared.egirat;
+  s.fact_out = elm->shared.fact_out;
+  s.fn_out = elm->shared.fn_out;
+  return s;
+}
+
+void RefreshCombinedFromSplitCol(const ELMXX::NaturalColumnData &c0, int nc) {
+  const auto col = c0;
+  Kokkos::parallel_for("RefreshCombinedFromSplitCol", nc, KOKKOS_LAMBDA(const int c) {
+    for (int j = 0; j < ELMXX::NLEVSNO; ++j) {
+      const int sj = ELMXX::ElmSnowSlot(j);
+      col.t_soisno(c, j)   = col.t_soisno_sno(c, sj);
+      col.h2osoi_liq(c, j) = col.h2osoi_liq_sno(c, sj);
+      col.h2osoi_ice(c, j) = col.h2osoi_ice_sno(c, sj);
+      col.dz(c, j)         = col.dz_sno(c, sj);
+    }
+    for (int j = 0; j < ELMXX::NLEVGRND; ++j) {
+      col.t_soisno(c, ELMXX::NLEVSNO + j)   = col.t_soisno_soi(c, j);
+      col.h2osoi_liq(c, ELMXX::NLEVSNO + j) = col.h2osoi_liq_soi(c, j);
+      col.h2osoi_ice(c, ELMXX::NLEVSNO + j) = col.h2osoi_ice_soi(c, j);
+      col.dz(c, ELMXX::NLEVSNO + j)         = col.dz_soi(c, j);
+    }
+  });
+  Kokkos::fence();
+}
+
+ELMXX::SoilWaterData BuildSoilWaterView(ELMxxType elm, const ELMXX::ColumnSurfaceRef &s) {
+  (void)elm;
   ELMXX::SoilWaterData d;
 
-  d.numCols = elm->numNaturalColumns;
+  d.numCols = s.nc;
 
-  d.watsat = elm->naturalCol.watsat_soi;
-  d.hksat  = elm->naturalCol.hksat;
-  d.bsw    = elm->naturalCol.bsw;
-  d.sucsat = elm->naturalCol.sucsat;
+  d.watsat = s.col.watsat_soi;
+  d.hksat  = s.col.hksat;
+  d.bsw    = s.col.bsw;
+  d.sucsat = s.col.sucsat;
 
   // SOIL-ONLY geometry. Not dz_p1/z_p1/zi_p1: those carry a standing-water
   // slot between the snow and the soil, so soil layer j sits one slot further
   // down there. Mixing the two shifts the column with no error.
-  d.dz = elm->naturalCol.dz_soi;
-  d.zc = elm->naturalCol.zc_soi;
-  d.zi = elm->naturalCol.zi_soi;
+  d.dz = s.col.dz_soi;
+  d.zc = s.col.zc_soi;
+  d.zi = s.col.zi_soi;
 
-  d.h2osoi_liq   = elm->naturalCol.h2osoi_liq_soi;
-  d.h2osoi_ice   = elm->naturalCol.h2osoi_ice_soi;
-  d.h2osoi_vol   = elm->naturalCol.h2osoi_vol;
-  d.eff_porosity = elm->naturalCol.eff_porosity;
+  d.h2osoi_liq   = s.col.h2osoi_liq_soi;
+  d.h2osoi_ice   = s.col.h2osoi_ice_soi;
+  d.h2osoi_vol   = s.col.h2osoi_vol;
+  d.eff_porosity = s.col.eff_porosity;
 
-  d.hk  = elm->naturalCol.hk;
-  d.smp = elm->naturalCol.smp;
-  d.jwt = elm->naturalCol.jwt;
-  d.zwt = elm->naturalCol.zwt;
+  d.hk  = s.col.hk;
+  d.smp = s.col.smp;
+  d.jwt = s.col.jwt;
+  d.zwt = s.col.zwt;
 
-  d.qflx_infl    = elm->naturalCol.qflx_infl;
-  d.qflx_rootsoi = elm->naturalCol.qflx_rootsoi;
+  d.qflx_infl    = s.col.qflx_infl;
+  d.qflx_rootsoi = s.col.qflx_rootsoi;
 
-  d.qcharge      = elm->naturalCol.qcharge;
-  d.qflx_deficit = elm->naturalCol.qflx_deficit;
+  d.qcharge      = s.col.qcharge;
+  d.qflx_deficit = s.col.qflx_deficit;
 
-  d.amx  = elm->naturalCol.sw_amx;
-  d.bmx  = elm->naturalCol.sw_bmx;
-  d.cmx  = elm->naturalCol.sw_cmx;
-  d.rmx  = elm->naturalCol.sw_rmx;
-  d.dwat = elm->naturalCol.sw_dwat;
+  d.amx  = s.col.sw_amx;
+  d.bmx  = s.col.sw_bmx;
+  d.cmx  = s.col.sw_cmx;
+  d.rmx  = s.col.sw_rmx;
+  d.dwat = s.col.sw_dwat;
 
   return d;
 }
 
-static ELMXX::SoilTemperatureData BuildSoilTemperatureNaturalView(ELMxxType elm) {
+ELMXX::SoilTemperatureData BuildSoilTemperatureView(ELMxxType elm, const ELMXX::ColumnSurfaceRef &s) {
   ELMXX::SoilTemperatureData d;
 
-  d.numCols = elm->numNaturalColumns;
+  d.numCols = s.nc;
   d.dtime = elm->dtime;
 
-  d.dz = elm->naturalCol.dz_p1;
-  d.z = elm->naturalCol.z_p1;
-  d.zi = elm->naturalCol.zi_p1;
+  d.dz = s.col.dz_p1;
+  d.z = s.col.z_p1;
+  d.zi = s.col.zi_p1;
 
-  d.snl = elm->naturalCol.snl;
-  d.t_h2osfc = elm->naturalCol.t_h2osfc;
-  d.h2osno = elm->naturalCol.h2osno;
-  d.snow_depth = elm->naturalCol.snow_depth;
-  d.qflx_snofrz_lyr = elm->naturalCol.qflx_snofrz_lyr;
-  d.imelt = elm->naturalCol.imelt;
-  d.frac_sno_eff = elm->naturalCol.frac_sno_eff;
-  d.frac_h2osfc = elm->naturalCol.frac_h2osfc;
-  d.h2osfc = elm->naturalCol.h2osfc;
-  d.int_snow = elm->naturalCol.int_snow;
+  d.snl = s.col.snl;
+  d.t_h2osfc = s.col.t_h2osfc;
+  d.h2osno = s.col.h2osno;
+  d.snow_depth = s.col.snow_depth;
+  d.qflx_snofrz_lyr = s.col.qflx_snofrz_lyr;
+  d.imelt = s.col.imelt;
+  d.frac_sno_eff = s.col.frac_sno_eff;
+  d.frac_h2osfc = s.col.frac_h2osfc;
+  d.h2osfc = s.col.h2osfc;
+  d.int_snow = s.col.int_snow;
   // dz_h2osfc/c_h2osfc are now written by the kernel, not read by it: ELM
   // recomputes both inside SoilTemperature every step. The dz_h2osfc view had
   // no producer other than the 0.0 that elmxx_soil_kernel_init seeds, which
   // is what made c_h2osfc zero and the standing-water solve meaningless (G20).
-  d.dz_h2osfc = elm->naturalCol.dz_h2osfc;
-  d.c_h2osfc = elm->naturalCol.c_h2osfc;
+  d.dz_h2osfc = s.col.dz_h2osfc;
+  d.c_h2osfc = s.col.c_h2osfc;
 
-  d.t_soisno = elm->naturalCol.t_soisno_p1;
-  d.h2osoi_liq = elm->naturalCol.h2osoi_liq_p1;
-  d.h2osoi_ice = elm->naturalCol.h2osoi_ice_p1;
+  d.t_soisno = s.col.t_soisno_p1;
+  d.h2osoi_liq = s.col.h2osoi_liq_p1;
+  d.h2osoi_ice = s.col.h2osoi_ice_p1;
 
-  d.watsat = elm->naturalCol.watsat;
-  d.tkmg = elm->naturalCol.tkmg;
-  d.tkdry = elm->naturalCol.tkdry;
-  d.tksatu = elm->naturalCol.tksatu;
-  d.csol = elm->naturalCol.csol;
-  d.sucsat = elm->naturalCol.sucsat;
-  d.bsw = elm->naturalCol.bsw;
-  d.nlevbed = elm->naturalCol.nlevbed;
+  d.watsat = s.col.watsat;
+  d.tkmg = s.col.tkmg;
+  d.tkdry = s.col.tkdry;
+  d.tksatu = s.col.tksatu;
+  d.csol = s.col.csol;
+  d.sucsat = s.col.sucsat;
+  d.bsw = s.col.bsw;
+  d.nlevbed = s.col.nlevbed;
 
-  d.hs_soil = elm->naturalCol.hs_soil;
-  d.hs_top_snow = elm->naturalCol.hs_top_snow;
-  d.hs_h2osfc = elm->naturalCol.hs_h2osfc;
-  d.dhsdT = elm->naturalCol.dhsdT;
-  d.sabg_lyr = elm->naturalCol.sabg_lyr_col;
-  d.eflx_bot = elm->naturalCol.eflx_bot;
+  d.hs_soil = s.col.hs_soil;
+  d.hs_top_snow = s.col.hs_top_snow;
+  d.hs_h2osfc = s.col.hs_h2osfc;
+  d.dhsdT = s.col.dhsdT;
+  d.sabg_lyr = s.col.sabg_lyr_col;
+  d.eflx_bot = s.col.eflx_bot;
 
-  d.col_itype = elm->naturalCol.col_itype;
-  d.col_is_soil = elm->naturalCol.col_is_soil;
-  d.col_is_crop = elm->naturalCol.col_is_crop;
-  d.lun_itype = elm->naturalCol.lun_itype;
+  d.col_itype = s.col.col_itype;
+  d.col_is_soil = s.col.col_is_soil;
+  d.col_is_crop = s.col.col_is_crop;
+  d.lun_itype = s.col.lun_itype;
 
-  d.t_building = elm->naturalCol.t_building;
-  d.thk_urban = elm->naturalCol.thk_urban;
-  d.cv_urban = elm->naturalCol.cv_urban;
+  d.t_building = s.col.t_building;
+  d.thk_urban = s.col.thk_urban;
+  d.cv_urban = s.col.cv_urban;
 
-  d.t_soisno_out = elm->naturalCol.t_soisno_p1;
-  d.t_h2osfc_out = elm->naturalCol.t_h2osfc;
-  d.h2osoi_liq_out = elm->naturalCol.h2osoi_liq_p1;
-  d.h2osoi_ice_out = elm->naturalCol.h2osoi_ice_p1;
-  d.xmf = elm->naturalCol.xmf;
+  d.t_soisno_out = s.col.t_soisno_p1;
+  d.t_h2osfc_out = s.col.t_h2osfc;
+  d.h2osoi_liq_out = s.col.h2osoi_liq_p1;
+  d.h2osoi_ice_out = s.col.h2osoi_ice_p1;
+  d.xmf = s.col.xmf;
   // PhaseChangeH2osfc is ELM's only producer of these two, and it had no port
   // at all -- so SoilFluxes' errsoi has been reading them with no producer.
   // Inert while h2osfc == 0; not inert on 1x1_glc.
-  d.xmf_h2osfc = elm->naturalCol.xmf_h2osfc;
-  d.qflx_h2osfc_to_ice = elm->naturalCol.qflx_h2osfc_to_ice;
-  d.eflx_h2osfc_to_snow = elm->naturalCol.eflx_h2osfc_to_snow;
+  d.xmf_h2osfc = s.col.xmf_h2osfc;
+  d.qflx_h2osfc_to_ice = s.col.qflx_h2osfc_to_ice;
+  d.eflx_h2osfc_to_snow = s.col.eflx_h2osfc_to_snow;
   // PhaseChange is ELM's only producer of these (SoilTemperatureMod.F90:1563,
   // 1623). SnowWater reads qflx_snomelt to build qflx_top_soil and
   // CanopyHydrology reads qflx_snow_melt; both had been reading zeros.
-  d.qflx_snomelt = elm->naturalCol.qflx_snomelt;
-  d.qflx_snow_melt = elm->naturalCol.qflx_snow_melt;
-  d.t_grnd_out = elm->naturalCol.t_grnd;
-  d.eflx_building_heat = elm->naturalCol.eflx_building_heat;
-  d.fact_out = elm->shared.fact_out;
-  d.fn_out = elm->shared.fn_out;
+  d.qflx_snomelt = s.col.qflx_snomelt;
+  d.qflx_snow_melt = s.col.qflx_snow_melt;
+  d.t_grnd_out = s.col.t_grnd;
+  d.eflx_building_heat = s.col.eflx_building_heat;
+  d.fact_out = s.fact_out;
+  d.fn_out = s.fn_out;
 
   return d;
 }
 
-static void ExpandSoilTemperatureNaturalState(ELMxxType elm) {
-  const int nc = elm->numNaturalColumns;
+void ExpandSoilTemperatureState(const ELMXX::ColumnSurfaceRef &s) {
+  const int nc = s.nc;
+  const auto col = s.col;
 
   // Counterpart of the collapse below. SoilTemperature works in the _p1
   // layout -- snow[0..NLEVSNO-1], a standing-surface-water node at NLEVSNO,
@@ -3198,21 +3251,21 @@ static void ExpandSoilTemperatureNaturalState(ELMxxType elm) {
         constexpr int nlevgrnd = ELMXX::NLEVGRND;
         for (int j = 0; j < nlevsno; ++j) {
           const int sj = ELMXX::ElmSnowSlot(j);   // _p1 is ELM-ordered
-          elm->naturalCol.t_soisno_p1(c, j)   = elm->naturalCol.t_soisno_sno(c, sj);
-          elm->naturalCol.h2osoi_liq_p1(c, j) = elm->naturalCol.h2osoi_liq_sno(c, sj);
-          elm->naturalCol.h2osoi_ice_p1(c, j) = elm->naturalCol.h2osoi_ice_sno(c, sj);
+          col.t_soisno_p1(c, j)   = col.t_soisno_sno(c, sj);
+          col.h2osoi_liq_p1(c, j) = col.h2osoi_liq_sno(c, sj);
+          col.h2osoi_ice_p1(c, j) = col.h2osoi_ice_sno(c, sj);
         }
         // The standing-surface-water node: liquid is h2osfc, no ice, and it
         // sits at the surface-water temperature.
-        elm->naturalCol.t_soisno_p1(c, nlevsno)   = elm->naturalCol.t_h2osfc(c);
-        elm->naturalCol.h2osoi_liq_p1(c, nlevsno) = elm->naturalCol.h2osfc(c);
-        elm->naturalCol.h2osoi_ice_p1(c, nlevsno) = 0.0;
+        col.t_soisno_p1(c, nlevsno)   = col.t_h2osfc(c);
+        col.h2osoi_liq_p1(c, nlevsno) = col.h2osfc(c);
+        col.h2osoi_ice_p1(c, nlevsno) = 0.0;
 
         for (int j = 0; j < nlevgrnd; ++j) {
           const int pj = nlevsno + 1 + j;
-          elm->naturalCol.t_soisno_p1(c, pj)   = elm->naturalCol.t_soisno_soi(c, j);
-          elm->naturalCol.h2osoi_liq_p1(c, pj) = elm->naturalCol.h2osoi_liq_soi(c, j);
-          elm->naturalCol.h2osoi_ice_p1(c, pj) = elm->naturalCol.h2osoi_ice_soi(c, j);
+          col.t_soisno_p1(c, pj)   = col.t_soisno_soi(c, j);
+          col.h2osoi_liq_p1(c, pj) = col.h2osoi_liq_soi(c, j);
+          col.h2osoi_ice_p1(c, pj) = col.h2osoi_ice_soi(c, j);
         }
 
         // GEOMETRY (G2b, restored). dz_p1/z_p1/zi_p1 are otherwise written
@@ -3239,53 +3292,55 @@ static void ExpandSoilTemperatureNaturalState(ELMxxType elm) {
         // of new snow and moved the top-layer temperature 1.6e-2 K in one
         // snowfall step from identical state (2026-10-04 probe). dz_p1 stays
         // the current thickness, as ELM's dz does.
-        elm->naturalCol.zi_p1(c, nlevsno) = 0.0;
-        const int nsnow = -elm->naturalCol.snl(c);
+        col.zi_p1(c, nlevsno) = 0.0;
+        const int nsnow = -col.snl(c);
         for (int sslot = 0; sslot < nsnow; ++sslot) {
           const int e = ELMXX::ElmSnowSlot(sslot);   // _p1 is ELM-ordered
-          const double dzs = elm->naturalCol.dz_sno(c, sslot);
+          const double dzs = col.dz_sno(c, sslot);
           const double dz_geom = (sslot == nsnow - 1)
-              ? dzs - elm->naturalCol.dz_snowf_top(c) : dzs;
-          elm->naturalCol.dz_p1(c, e) = dzs;
-          elm->naturalCol.z_p1(c, e)  = elm->naturalCol.zi_p1(c, e + 1) - 0.5 * dz_geom;
-          elm->naturalCol.zi_p1(c, e) = elm->naturalCol.zi_p1(c, e + 1) - dz_geom;
+              ? dzs - col.dz_snowf_top(c) : dzs;
+          col.dz_p1(c, e) = dzs;
+          col.z_p1(c, e)  = col.zi_p1(c, e + 1) - 0.5 * dz_geom;
+          col.zi_p1(c, e) = col.zi_p1(c, e + 1) - dz_geom;
         }
-        elm->naturalCol.dz_snowf_top(c) = 0.0;
+        col.dz_snowf_top(c) = 0.0;
         for (int sslot = nsnow; sslot < nlevsno; ++sslot) {
           const int e = ELMXX::ElmSnowSlot(sslot);
-          elm->naturalCol.dz_p1(c, e) = 0.0;
-          elm->naturalCol.z_p1(c, e)  = 0.0;
-          elm->naturalCol.zi_p1(c, e) = 0.0;
+          col.dz_p1(c, e) = 0.0;
+          col.z_p1(c, e)  = 0.0;
+          col.zi_p1(c, e) = 0.0;
         }
-        const double dz_ssw = elm->naturalCol.h2osfc(c) / 1000.0;
-        elm->naturalCol.dz_p1(c, nlevsno) = dz_ssw;
-        elm->naturalCol.z_p1(c, nlevsno)  = 0.5 * dz_ssw;
+        const double dz_ssw = col.h2osfc(c) / 1000.0;
+        col.dz_p1(c, nlevsno) = dz_ssw;
+        col.z_p1(c, nlevsno)  = 0.5 * dz_ssw;
 
       });
   Kokkos::fence();
 }
 
-static void CollapseSoilTemperatureNaturalState(ELMxxType elm) {
-  const int nc = elm->numNaturalColumns;
+void CollapseSoilTemperatureState(const ELMXX::ColumnSurfaceRef &s) {
+  const int nc = s.nc;
+  const auto col = s.col;
+  const auto fact_out = s.fact_out;
 
   Kokkos::parallel_for("CollapseSoilTemperatureNatural", nc,
       KOKKOS_LAMBDA(const int c) {
         constexpr int nlevsno = ELMXX::NLEVSNO;
         constexpr int nlevgrnd = ELMXX::NLEVGRND;
         for (int j = 0; j < nlevsno; ++j) {
-          elm->naturalCol.t_soisno(c, j) = elm->naturalCol.t_soisno_p1(c, j);
-          elm->naturalCol.h2osoi_liq(c, j) = elm->naturalCol.h2osoi_liq_p1(c, j);
-          elm->naturalCol.h2osoi_ice(c, j) = elm->naturalCol.h2osoi_ice_p1(c, j);
-          elm->naturalCol.fact(c, j) = elm->shared.fact_out(c, j);
+          col.t_soisno(c, j) = col.t_soisno_p1(c, j);
+          col.h2osoi_liq(c, j) = col.h2osoi_liq_p1(c, j);
+          col.h2osoi_ice(c, j) = col.h2osoi_ice_p1(c, j);
+          col.fact(c, j) = fact_out(c, j);
         }
 
         for (int j = 0; j < nlevgrnd; ++j) {
           const int old_idx = nlevsno + j;
           const int new_idx = nlevsno + 1 + j;
-          elm->naturalCol.t_soisno(c, old_idx) = elm->naturalCol.t_soisno_p1(c, new_idx);
-          elm->naturalCol.h2osoi_liq(c, old_idx) = elm->naturalCol.h2osoi_liq_p1(c, new_idx);
-          elm->naturalCol.h2osoi_ice(c, old_idx) = elm->naturalCol.h2osoi_ice_p1(c, new_idx);
-          elm->naturalCol.fact(c, old_idx) = elm->shared.fact_out(c, new_idx);
+          col.t_soisno(c, old_idx) = col.t_soisno_p1(c, new_idx);
+          col.h2osoi_liq(c, old_idx) = col.h2osoi_liq_p1(c, new_idx);
+          col.h2osoi_ice(c, old_idx) = col.h2osoi_ice_p1(c, new_idx);
+          col.fact(c, old_idx) = fact_out(c, new_idx);
         }
 
         // Scatter to the split views as well. Without this SoilTemperature's
@@ -3294,9 +3349,9 @@ static void CollapseSoilTemperatureNaturalState(ELMxxType elm) {
         // device carried two disagreeing copies of the soil column.
         for (int j = 0; j < nlevsno; ++j) {
           const int sj = ELMXX::ElmSnowSlot(j);   // _p1 is ELM-ordered
-          elm->naturalCol.t_soisno_sno(c, sj)   = elm->naturalCol.t_soisno_p1(c, j);
-          elm->naturalCol.h2osoi_liq_sno(c, sj) = elm->naturalCol.h2osoi_liq_p1(c, j);
-          elm->naturalCol.h2osoi_ice_sno(c, sj) = elm->naturalCol.h2osoi_ice_p1(c, j);
+          col.t_soisno_sno(c, sj)   = col.t_soisno_p1(c, j);
+          col.h2osoi_liq_sno(c, sj) = col.h2osoi_liq_p1(c, j);
+          col.h2osoi_ice_sno(c, sj) = col.h2osoi_ice_p1(c, j);
         }
         // Soil temperature AND water both come back. Water used to be
         // deliberately excluded, because _p1 was then pushed from the host
@@ -3315,47 +3370,47 @@ static void CollapseSoilTemperatureNaturalState(ELMxxType elm) {
         // _soi and solves on top of it, which is ELM's own sequence.
         for (int j = 0; j < nlevgrnd; ++j) {
           const int new_idx = nlevsno + 1 + j;
-          elm->naturalCol.t_soisno_soi(c, j)   = elm->naturalCol.t_soisno_p1(c, new_idx);
-          elm->naturalCol.h2osoi_liq_soi(c, j) = elm->naturalCol.h2osoi_liq_p1(c, new_idx);
-          elm->naturalCol.h2osoi_ice_soi(c, j) = elm->naturalCol.h2osoi_ice_p1(c, new_idx);
+          col.t_soisno_soi(c, j)   = col.t_soisno_p1(c, new_idx);
+          col.h2osoi_liq_soi(c, j) = col.h2osoi_liq_p1(c, new_idx);
+          col.h2osoi_ice_soi(c, j) = col.h2osoi_ice_p1(c, new_idx);
         }
       });
   Kokkos::fence();
 }
 
-static ELMXX::SoilFluxesData BuildSoilFluxesNaturalView(ELMxxType elm) {
+ELMXX::SoilFluxesData BuildSoilFluxesView(ELMxxType elm, const ELMXX::ColumnSurfaceRef &s) {
   ELMXX::SoilFluxesData d;
 
-  d.numCols = elm->numNaturalColumns;
-  d.numPatches = elm->numNaturalPatches;
-  d.numLandunits = elm->numLandunits;
-  d.numFilterC = elm->shared.numFilterNoLakeC;
-  d.numFilterP = elm->shared.numFilterNoLakeP;
+  d.numCols = s.nc;
+  d.numPatches = s.np;
+  d.numLandunits = s.numLandunits;
+  d.numFilterC = s.numFilterNoLakeC;
+  d.numFilterP = s.numFilterNoLakeP;
   d.dtime = elm->dtime;
 
-  d.snl = elm->naturalCol.snl;
-  d.col_itype = elm->naturalCol.col_itype;
-  d.frac_sno_eff = elm->naturalCol.frac_sno_eff;
-  d.frac_sno = elm->naturalCol.frac_sno;
-  d.frac_h2osfc = elm->naturalCol.frac_h2osfc;
-  d.h2osfc = elm->naturalCol.h2osfc;
-  d.t_grnd = elm->naturalCol.t_grnd;
-  d.t_h2osfc = elm->naturalCol.t_h2osfc;
-  d.t_h2osfc_bef = elm->naturalCol.t_h2osfc_bef;
-  d.emg = elm->naturalCol.emg;
-  d.htvp = elm->naturalCol.htvp;
-  d.xmf = elm->naturalCol.xmf;
-  d.xmf_h2osfc = elm->naturalCol.xmf_h2osfc;
-  d.c_h2osfc = elm->naturalCol.c_h2osfc;
-  d.eflx_building_heat = elm->naturalCol.eflx_building_heat;
-  d.eflx_h2osfc_to_snow = elm->naturalCol.eflx_h2osfc_to_snow;
-  d.forc_lwrad = elm->naturalCol.forc_lwrad_col;
-  d.do_capsnow = elm->naturalCol.do_capsnow;
-  d.col_npfts = elm->naturalCol.col_npfts;
-  d.col_pfti = elm->naturalCol.col_pfti;
+  d.snl = s.col.snl;
+  d.col_itype = s.col.col_itype;
+  d.frac_sno_eff = s.col.frac_sno_eff;
+  d.frac_sno = s.col.frac_sno;
+  d.frac_h2osfc = s.col.frac_h2osfc;
+  d.h2osfc = s.col.h2osfc;
+  d.t_grnd = s.col.t_grnd;
+  d.t_h2osfc = s.col.t_h2osfc;
+  d.t_h2osfc_bef = s.col.t_h2osfc_bef;
+  d.emg = s.col.emg;
+  d.htvp = s.col.htvp;
+  d.xmf = s.col.xmf;
+  d.xmf_h2osfc = s.col.xmf_h2osfc;
+  d.c_h2osfc = s.col.c_h2osfc;
+  d.eflx_building_heat = s.col.eflx_building_heat;
+  d.eflx_h2osfc_to_snow = s.col.eflx_h2osfc_to_snow;
+  d.forc_lwrad = s.col.forc_lwrad_col;
+  d.do_capsnow = s.col.do_capsnow;
+  d.col_npfts = s.col.col_npfts;
+  d.col_pfti = s.col.col_pfti;
 
-  d.h2osoi_ice = elm->naturalCol.h2osoi_ice;
-  d.h2osoi_liq = elm->naturalCol.h2osoi_liq;
+  d.h2osoi_ice = s.col.h2osoi_ice;
+  d.h2osoi_liq = s.col.h2osoi_liq;
   // t_ssbef, NOT tssbef. Two arrays existed: t_ssbef is the one the model
   // maintains -- CanopyTemperature and ComputePreSoilTemperature both write
   // it, and ELMxxGetTSsbef reads it -- while tssbef was written only by
@@ -3363,101 +3418,101 @@ static ELMXX::SoilFluxesData BuildSoilFluxesNaturalView(ELMxxType elm) {
   // the unwritten one, so t_grnd0 came out 0 and tinc became t_grnd itself
   // (267.55 instead of -6.45). The correction tinc*cgrndl then ADDED
   // 1.35e-03 to a 5.9e-05 evaporation, which is the whole of G6.
-  d.tssbef = elm->naturalCol.t_ssbef;
-  d.t_soisno = elm->naturalCol.t_soisno;
-  d.fact = elm->naturalCol.fact;
+  d.tssbef = s.col.t_ssbef;
+  d.t_soisno = s.col.t_soisno;
+  d.fact = s.col.fact;
 
-  d.patch_column = elm->naturalPatch.patch_column;
-  d.patch_landunit = elm->naturalPatch.patch_landunit;
-  d.frac_veg_nosno = elm->naturalPatch.frac_veg_nosno;
-  d.patch_active = elm->naturalPatch.patch_active;
-  d.is_on_soil_col = elm->naturalPatch.is_on_soil_col;
-  d.is_on_crop_col = elm->naturalPatch.is_on_crop_col;
-  d.wtcol = elm->naturalPatch.wtcol;
-  d.sabg_soil = elm->naturalPatch.sabg_soil;
-  d.sabg_snow = elm->naturalPatch.sabg_snow;
-  d.sabg = elm->naturalPatch.sabg;
-  d.dlrad = elm->naturalPatch.dlrad;
-  d.ulrad = elm->naturalPatch.ulrad;
-  d.cgrnds = elm->naturalPatch.cgrnds;
-  d.cgrndl = elm->naturalPatch.cgrndl;
-  d.eflx_sh_veg = elm->naturalPatch.eflx_sh_veg;
-  d.qflx_evap_veg = elm->naturalPatch.qflx_evap_veg;
-  d.qflx_tran_veg = elm->naturalPatch.qflx_tran_veg;
-  d.eflx_wasteheat = elm->naturalPatch.eflx_wasteheat;
-  d.eflx_heat_from_ac = elm->naturalPatch.eflx_heat_from_ac;
-  d.eflx_traffic = elm->naturalPatch.eflx_traffic;
+  d.patch_column = s.patch.patch_column;
+  d.patch_landunit = s.patch.patch_landunit;
+  d.frac_veg_nosno = s.patch.frac_veg_nosno;
+  d.patch_active = s.patch.patch_active;
+  d.is_on_soil_col = s.patch.is_on_soil_col;
+  d.is_on_crop_col = s.patch.is_on_crop_col;
+  d.wtcol = s.patch.wtcol;
+  d.sabg_soil = s.patch.sabg_soil;
+  d.sabg_snow = s.patch.sabg_snow;
+  d.sabg = s.patch.sabg;
+  d.dlrad = s.patch.dlrad;
+  d.ulrad = s.patch.ulrad;
+  d.cgrnds = s.patch.cgrnds;
+  d.cgrndl = s.patch.cgrndl;
+  d.eflx_sh_veg = s.patch.eflx_sh_veg;
+  d.qflx_evap_veg = s.patch.qflx_evap_veg;
+  d.qflx_tran_veg = s.patch.qflx_tran_veg;
+  d.eflx_wasteheat = s.patch.eflx_wasteheat;
+  d.eflx_heat_from_ac = s.patch.eflx_heat_from_ac;
+  d.eflx_traffic = s.patch.eflx_traffic;
 
-  d.urbpoi = elm->shared.urbpoi;
-  d.filter_nolakec = elm->shared.filter_nolakec;
-  d.filter_nolakep = elm->shared.filter_nolakep;
+  d.urbpoi = s.urbpoi;
+  d.filter_nolakec = s.filter_nolakec;
+  d.filter_nolakep = s.filter_nolakep;
 
-  d.eflx_sh_grnd = elm->naturalPatch.eflx_sh_grnd;
-  d.qflx_evap_soi = elm->naturalPatch.qflx_evap_soi;
-  d.qflx_ev_snow = elm->naturalPatch.qflx_ev_snow;
-  d.qflx_ev_soil = elm->naturalPatch.qflx_ev_soil;
-  d.qflx_ev_h2osfc = elm->naturalPatch.qflx_ev_h2osfc;
-  d.eflx_lwrad_out = elm->naturalPatch.eflx_lwrad_out;
-  d.eflx_lwrad_net = elm->naturalPatch.eflx_lwrad_net;
-  d.eflx_lwrad_net_u = elm->naturalPatch.eflx_lwrad_net_u;
-  d.qflx_snwcp_liq = elm->naturalPatch.qflx_snwcp_liq;
-  d.qflx_snwcp_ice = elm->naturalPatch.qflx_snwcp_ice;
+  d.eflx_sh_grnd = s.patch.eflx_sh_grnd;
+  d.qflx_evap_soi = s.patch.qflx_evap_soi;
+  d.qflx_ev_snow = s.patch.qflx_ev_snow;
+  d.qflx_ev_soil = s.patch.qflx_ev_soil;
+  d.qflx_ev_h2osfc = s.patch.qflx_ev_h2osfc;
+  d.eflx_lwrad_out = s.patch.eflx_lwrad_out;
+  d.eflx_lwrad_net = s.patch.eflx_lwrad_net;
+  d.eflx_lwrad_net_u = s.patch.eflx_lwrad_net_u;
+  d.qflx_snwcp_liq = s.patch.qflx_snwcp_liq;
+  d.qflx_snwcp_ice = s.patch.qflx_snwcp_ice;
 
-  d.eflx_sh_tot = elm->naturalPatch.eflx_sh_tot;
-  d.eflx_sh_tot_r = elm->naturalPatch.eflx_sh_tot_r;
-  d.eflx_sh_tot_u = elm->naturalPatch.eflx_sh_tot_u;
-  d.eflx_lh_tot = elm->naturalPatch.eflx_lh_tot;
-  d.eflx_lh_tot_r = elm->naturalPatch.eflx_lh_tot_r;
-  d.eflx_lh_tot_u = elm->naturalPatch.eflx_lh_tot_u;
-  d.eflx_lh_vege = elm->naturalPatch.eflx_lh_vege;
-  d.eflx_lh_vegt = elm->naturalPatch.eflx_lh_vegt;
-  d.eflx_lh_grnd = elm->naturalPatch.eflx_lh_grnd;
-  d.eflx_soil_grnd = elm->naturalPatch.eflx_soil_grnd;
-  d.eflx_soil_grnd_r = elm->naturalPatch.eflx_soil_grnd_r;
-  d.eflx_soil_grnd_u = elm->naturalPatch.eflx_soil_grnd_u;
-  d.eflx_lwrad_net_r = elm->naturalPatch.eflx_lwrad_net_r;
-  d.eflx_lwrad_out_r = elm->naturalPatch.eflx_lwrad_out_r;
-  d.eflx_lwrad_out_u = elm->naturalPatch.eflx_lwrad_out_u;
-  d.qflx_evap_tot = elm->naturalPatch.qflx_evap_tot;
-  d.qflx_evap_can = elm->naturalPatch.qflx_evap_can;
-  d.qflx_snwcp_ice_col = elm->naturalCol.qflx_snwcp_ice_col;
-  d.qflx_snwcp_liq_col = elm->naturalCol.qflx_snwcp_liq_col;
-  d.qflx_evap_tot_col = elm->naturalCol.qflx_evap_tot_col;
-  d.h2ocan = elm->naturalPatch.h2ocan;
-  d.h2ocan_col = elm->naturalCol.h2ocan_col;
-  d.qflx_evap_grnd = elm->naturalPatch.qflx_evap_grnd;
-  d.qflx_sub_snow = elm->naturalPatch.qflx_sub_snow;
-  d.qflx_dew_snow = elm->naturalPatch.qflx_dew_snow;
-  d.qflx_dew_grnd = elm->naturalPatch.qflx_dew_grnd;
+  d.eflx_sh_tot = s.patch.eflx_sh_tot;
+  d.eflx_sh_tot_r = s.patch.eflx_sh_tot_r;
+  d.eflx_sh_tot_u = s.patch.eflx_sh_tot_u;
+  d.eflx_lh_tot = s.patch.eflx_lh_tot;
+  d.eflx_lh_tot_r = s.patch.eflx_lh_tot_r;
+  d.eflx_lh_tot_u = s.patch.eflx_lh_tot_u;
+  d.eflx_lh_vege = s.patch.eflx_lh_vege;
+  d.eflx_lh_vegt = s.patch.eflx_lh_vegt;
+  d.eflx_lh_grnd = s.patch.eflx_lh_grnd;
+  d.eflx_soil_grnd = s.patch.eflx_soil_grnd;
+  d.eflx_soil_grnd_r = s.patch.eflx_soil_grnd_r;
+  d.eflx_soil_grnd_u = s.patch.eflx_soil_grnd_u;
+  d.eflx_lwrad_net_r = s.patch.eflx_lwrad_net_r;
+  d.eflx_lwrad_out_r = s.patch.eflx_lwrad_out_r;
+  d.eflx_lwrad_out_u = s.patch.eflx_lwrad_out_u;
+  d.qflx_evap_tot = s.patch.qflx_evap_tot;
+  d.qflx_evap_can = s.patch.qflx_evap_can;
+  d.qflx_snwcp_ice_col = s.col.qflx_snwcp_ice_col;
+  d.qflx_snwcp_liq_col = s.col.qflx_snwcp_liq_col;
+  d.qflx_evap_tot_col = s.col.qflx_evap_tot_col;
+  d.h2ocan = s.patch.h2ocan;
+  d.h2ocan_col = s.col.h2ocan_col;
+  d.qflx_evap_grnd = s.patch.qflx_evap_grnd;
+  d.qflx_sub_snow = s.patch.qflx_sub_snow;
+  d.qflx_dew_snow = s.patch.qflx_dew_snow;
+  d.qflx_dew_grnd = s.patch.qflx_dew_grnd;
   // Column counterparts of the ground-evaporation family (Pass 7's p2c).
   // These are the views SurfaceRunoffInfiltration's Infiltration and dew/sublimation
   // renewal read; ComputeSnowWater used to be their only producer.
-  d.qflx_evap_grnd_col = elm->naturalCol.qflx_evap_grnd_col;
-  d.qflx_sub_snow_col = elm->naturalCol.qflx_sub_snow;
-  d.qflx_dew_snow_col = elm->naturalCol.qflx_dew_snow;
-  d.qflx_dew_grnd_col = elm->naturalCol.qflx_dew_grnd;
-  d.qflx_ev_soil_col = elm->naturalCol.qflx_ev_soil_col;
-  d.qflx_ev_h2osfc_col = elm->naturalCol.qflx_ev_h2osfc_col;
-  d.errsoi_patch = elm->naturalPatch.errsoi_patch;
+  d.qflx_evap_grnd_col = s.col.qflx_evap_grnd_col;
+  d.qflx_sub_snow_col = s.col.qflx_sub_snow;
+  d.qflx_dew_snow_col = s.col.qflx_dew_snow;
+  d.qflx_dew_grnd_col = s.col.qflx_dew_grnd;
+  d.qflx_ev_soil_col = s.col.qflx_ev_soil_col;
+  d.qflx_ev_h2osfc_col = s.col.qflx_ev_h2osfc_col;
+  d.errsoi_patch = s.patch.errsoi_patch;
 
-  d.errsoi_col = elm->naturalCol.errsoi_col;
+  d.errsoi_col = s.col.errsoi_col;
 
-  d.t_grnd0 = elm->shared.t_grnd0;
-  d.tinc = elm->shared.tinc;
-  d.egsmax = elm->shared.egsmax;
-  d.topsoil_evap_tot = elm->shared.topsoil_evap_tot;
-  d.egirat = elm->shared.egirat;
+  d.t_grnd0 = s.t_grnd0;
+  d.tinc = s.tinc;
+  d.egsmax = s.egsmax;
+  d.topsoil_evap_tot = s.topsoil_evap_tot;
+  d.egirat = s.egirat;
 
   return d;
 }
 
-static ELMXX::SurfaceRunoffInfiltrationData BuildSurfaceRunoffInfiltrationView(ELMxxType elm) {
+ELMXX::SurfaceRunoffInfiltrationData BuildSurfaceRunoffInfiltrationView(ELMxxType elm, const ELMXX::ColumnSurfaceRef &s) {
   ELMXX::SurfaceRunoffInfiltrationData d;
 
-  d.numCols = elm->numNaturalColumns;
+  d.numCols = s.nc;
   d.numGridcells = elm->shared.numGridcells;
-  d.numFilterHydro = elm->shared.numFilterHydrologyC;
-  d.numFilterUrban = elm->shared.numFilterUrbanC;
+  d.numFilterHydro = s.numFilterHydrologyC;
+  d.numFilterUrban = s.numFilterUrbanC;
 
   d.origflag = elm->origflag;
   d.h2osfcflag = elm->h2osfcflag;
@@ -3468,185 +3523,186 @@ static ELMXX::SurfaceRunoffInfiltrationData BuildSurfaceRunoffInfiltrationView(E
   d.pondmx_urban = elm->pondmx_urban;
   d.use_modified_infil = elm->use_modified_infil;
 
-  d.ctype = elm->naturalCol.col_itype;
-  d.col_gridcell = elm->naturalCol.col_gridcell;
-  d.snl = elm->naturalCol.snl;
-  d.nlevbed = elm->naturalCol.nlevbed;
-  d.col_is_soil = elm->naturalCol.col_is_soil;
-  d.col_is_crop = elm->naturalCol.col_is_crop;
+  d.ctype = s.col.col_itype;
+  d.col_gridcell = s.col.col_gridcell;
+  d.snl = s.col.snl;
+  d.nlevbed = s.col.nlevbed;
+  d.col_is_soil = s.col.col_is_soil;
+  d.col_is_crop = s.col.col_is_crop;
 
-  d.dz = elm->naturalCol.dz_soi;
-  d.watsat = elm->naturalCol.watsat_soi;
-  d.hksat = elm->naturalCol.hksat;
-  d.h2osoi_liq = elm->naturalCol.h2osoi_liq_soi;
-  d.h2osoi_ice = elm->naturalCol.h2osoi_ice_soi;
+  d.dz = s.col.dz_soi;
+  d.watsat = s.col.watsat_soi;
+  d.hksat = s.col.hksat;
+  d.h2osoi_liq = s.col.h2osoi_liq_soi;
+  d.h2osoi_ice = s.col.h2osoi_ice_soi;
 
-  d.wtfact = elm->naturalCol.wtfact;
-  d.zwt = elm->naturalCol.zwt;
-  d.zwt_perched = elm->naturalCol.zwt_perched;
-  d.frost_table = elm->naturalCol.frost_table;
-  d.h2osfc_thresh = elm->naturalCol.h2osfc_thresh;
-  d.topo_slope = elm->naturalCol.topo_slope;
-  d.h2osfc = elm->naturalCol.h2osfc;
-  d.frac_h2osfc = elm->naturalCol.frac_h2osfc;
-  d.frac_h2osfc_act = elm->naturalCol.frac_h2osfc_act;
-  d.frac_sno_eff = elm->naturalCol.frac_sno_eff;
+  d.wtfact = s.col.wtfact;
+  d.zwt = s.col.zwt;
+  d.zwt_perched = s.col.zwt_perched;
+  d.frost_table = s.col.frost_table;
+  d.h2osfc_thresh = s.col.h2osfc_thresh;
+  d.topo_slope = s.col.topo_slope;
+  d.h2osfc = s.col.h2osfc;
+  d.frac_h2osfc = s.col.frac_h2osfc;
+  d.frac_h2osfc_act = s.col.frac_h2osfc_act;
+  d.frac_sno_eff = s.col.frac_sno_eff;
 
-  d.qflx_top_soil = elm->naturalCol.qflx_top_soil;
-  d.qflx_evap_grnd = elm->naturalCol.qflx_evap_grnd_col;
-  d.qflx_sub_snow  = elm->naturalCol.qflx_sub_snow;
-  d.qflx_dew_snow  = elm->naturalCol.qflx_dew_snow;
-  d.qflx_dew_grnd  = elm->naturalCol.qflx_dew_grnd;
-  d.qflx_floodc = elm->naturalCol.qflx_floodc;
-  d.qflx_snow_h2osfc = elm->naturalCol.qflx_snow_h2osfc;
-  d.qflx_ev_soil = elm->naturalCol.qflx_ev_soil_col;
-  d.qflx_ev_h2osfc = elm->naturalCol.qflx_ev_h2osfc_col;
+  d.qflx_top_soil = s.col.qflx_top_soil;
+  d.qflx_evap_grnd = s.col.qflx_evap_grnd_col;
+  d.qflx_sub_snow  = s.col.qflx_sub_snow;
+  d.qflx_dew_snow  = s.col.qflx_dew_snow;
+  d.qflx_dew_grnd  = s.col.qflx_dew_grnd;
+  d.qflx_floodc = s.col.qflx_floodc;
+  d.qflx_snow_h2osfc = s.col.qflx_snow_h2osfc;
+  d.qflx_ev_soil = s.col.qflx_ev_soil_col;
+  d.qflx_ev_h2osfc = s.col.qflx_ev_h2osfc_col;
 
   d.fover = elm->shared.fover;
-  d.filter_hydrologyc = elm->shared.filter_hydrologyc;
-  d.filter_urbanc = elm->shared.filter_urbanc;
+  d.filter_hydrologyc = s.filter_hydrologyc;
+  d.filter_urbanc = s.filter_urbanc;
 
-  d.qflx_surf = elm->naturalCol.qflx_surf;
-  d.fsat = elm->naturalCol.fsat;
-  d.fcov = elm->naturalCol.fcov;
-  d.fracice = elm->naturalCol.fracice;
-  d.icefrac = elm->naturalCol.icefrac;
-  d.eff_porosity = elm->naturalCol.eff_porosity;
-  d.qflx_infl = elm->naturalCol.qflx_infl;
-  d.qflx_h2osfc_surf = elm->naturalCol.qflx_h2osfc_surf;
-  d.qflx_gross_infl_soil = elm->naturalCol.qflx_gross_infl_soil;
-  d.qflx_gross_evap_soil = elm->naturalCol.qflx_gross_evap_soil;
+  d.qflx_surf = s.col.qflx_surf;
+  d.fsat = s.col.fsat;
+  d.fcov = s.col.fcov;
+  d.fracice = s.col.fracice;
+  d.icefrac = s.col.icefrac;
+  d.eff_porosity = s.col.eff_porosity;
+  d.qflx_infl = s.col.qflx_infl;
+  d.qflx_h2osfc_surf = s.col.qflx_h2osfc_surf;
+  d.qflx_gross_infl_soil = s.col.qflx_gross_infl_soil;
+  d.qflx_gross_evap_soil = s.col.qflx_gross_evap_soil;
 
   return d;
 }
 
-static ELMXX::RootWaterUpdateData BuildRootWaterUpdateNaturalView(ELMxxType elm) {
+ELMXX::RootWaterUpdateData BuildRootWaterUpdateView(ELMxxType elm, const ELMXX::ColumnSurfaceRef &s) {
+  (void)elm;
   ELMXX::RootWaterUpdateData d;
 
-  d.numCols = elm->numNaturalColumns;
-  d.numPatches = elm->numNaturalPatches;
-  d.numFilterC = elm->shared.numFilterHydrologyC;
+  d.numCols = s.nc;
+  d.numPatches = s.np;
+  d.numFilterC = s.numFilterHydrologyC;
 
-  d.nlevbed = elm->naturalCol.nlevbed;
-  d.npfts = elm->naturalCol.col_npfts;
-  d.pfti = elm->naturalCol.col_pfti;
+  d.nlevbed = s.col.nlevbed;
+  d.npfts = s.col.col_npfts;
+  d.pfti = s.col.col_pfti;
 
-  d.rootr_patch = elm->naturalPatch.rootr_patch;
-  d.qflx_tran_veg_patch = elm->naturalPatch.qflx_tran_veg;
-  d.patch_wtcol = elm->naturalPatch.wtcol;
-  d.patch_active = elm->naturalPatch.patch_active;
+  d.rootr_patch = s.patch.rootr_patch;
+  d.qflx_tran_veg_patch = s.patch.qflx_tran_veg;
+  d.patch_wtcol = s.patch.wtcol;
+  d.patch_active = s.patch.patch_active;
 
-  d.qflx_tran_veg_col = elm->naturalCol.qflx_tran_veg_col;
-  d.filter_hydrologyc = elm->shared.filter_hydrologyc;
+  d.qflx_tran_veg_col = s.col.qflx_tran_veg_col;
+  d.filter_hydrologyc = s.filter_hydrologyc;
 
-  d.rootr_col = elm->naturalCol.rootr_col;
-  d.qflx_rootsoi = elm->naturalCol.qflx_rootsoi;
+  d.rootr_col = s.col.rootr_col;
+  d.qflx_rootsoi = s.col.qflx_rootsoi;
 
   return d;
 }
 
-static ELMXX::BalanceCheckData BuildBalanceCheckNaturalView(ELMxxType elm) {
+ELMXX::BalanceCheckData BuildBalanceCheckView(ELMxxType elm, const ELMXX::ColumnSurfaceRef &s) {
   ELMXX::BalanceCheckData d;
 
-  d.numCols = elm->numNaturalColumns;
-  d.numFilterC = elm->shared.numFilterNoLakeC;
+  d.numCols = s.nc;
+  d.numFilterC = s.numFilterNoLakeC;
 
-  d.filter_nolakec = elm->shared.filter_nolakec;
-  d.ctype = elm->naturalCol.col_itype;
-  d.col_npfts = elm->naturalCol.col_npfts;
-  d.col_pfti = elm->naturalCol.col_pfti;
+  d.filter_nolakec = s.filter_nolakec;
+  d.ctype = s.col.col_itype;
+  d.col_npfts = s.col.col_npfts;
+  d.col_pfti = s.col.col_pfti;
 
-  d.h2ocan = elm->naturalPatch.h2ocan;
-  d.wtcol = elm->naturalPatch.wtcol;
+  d.h2ocan = s.patch.h2ocan;
+  d.wtcol = s.patch.wtcol;
 
-  d.h2ocan_col = elm->naturalCol.h2ocan_col;
-  d.h2osno = elm->naturalCol.h2osno;
-  d.h2osfc = elm->naturalCol.h2osfc;
-  d.wa = elm->naturalCol.wa;
-  d.h2osoi_liq = elm->naturalCol.h2osoi_liq_soi;
-  d.h2osoi_ice = elm->naturalCol.h2osoi_ice_soi;
-  d.total_plant_stored_h2o = elm->naturalCol.total_plant_stored_h2o;
+  d.h2ocan_col = s.col.h2ocan_col;
+  d.h2osno = s.col.h2osno;
+  d.h2osfc = s.col.h2osfc;
+  d.wa = s.col.wa;
+  d.h2osoi_liq = s.col.h2osoi_liq_soi;
+  d.h2osoi_ice = s.col.h2osoi_ice_soi;
+  d.total_plant_stored_h2o = s.col.total_plant_stored_h2o;
 
-  d.begwb = elm->naturalCol.begwb;
+  d.begwb = s.col.begwb;
 
   // ── ColWaterBalanceCheck ──
-  d.numFilterP = elm->shared.numFilterNoLakeP;
+  d.numFilterP = s.numFilterNoLakeP;
   d.numTopounits = elm->numTopounits;
   d.numGridcells = elm->numGridcells;
   d.dtime = elm->dtime;
 
-  d.filter_nolakep = elm->shared.filter_nolakep;
-  d.col_active = elm->naturalCol.col_active;
-  d.col_topounit = elm->naturalCol.col_topounit;
-  d.col_gridcell = elm->naturalCol.col_gridcell;
-  d.patch_active = elm->naturalPatch.patch_active;
-  d.patch_column = elm->naturalPatch.patch_column;
+  d.filter_nolakep = s.filter_nolakep;
+  d.col_active = s.col.col_active;
+  d.col_topounit = s.col.col_topounit;
+  d.col_gridcell = s.col.col_gridcell;
+  d.patch_active = s.patch.patch_active;
+  d.patch_column = s.patch.patch_column;
 
-  d.endwb = elm->naturalCol.endwb;
+  d.endwb = s.col.endwb;
   d.forc_rain = elm->shared.forc_rain;
   d.forc_snow = elm->shared.forc_snow;
   d.qflx_floodg = elm->shared.qflx_floodg;
-  d.qflx_evap_tot = elm->naturalCol.qflx_evap_tot_col;
-  d.qflx_surf = elm->naturalCol.qflx_surf;
-  d.qflx_h2osfc_surf = elm->naturalCol.qflx_h2osfc_surf;
-  d.qflx_qrgwl = elm->naturalCol.qflx_qrgwl;
-  d.qflx_drain = elm->naturalCol.qflx_drain;
-  d.qflx_drain_perched = elm->naturalCol.qflx_drain_perched;
-  d.qflx_snwcp_ice = elm->naturalCol.qflx_snwcp_ice_col;
-  d.qflx_lnd2ocn = elm->naturalCol.qflx_lnd2ocn;
+  d.qflx_evap_tot = s.col.qflx_evap_tot_col;
+  d.qflx_surf = s.col.qflx_surf;
+  d.qflx_h2osfc_surf = s.col.qflx_h2osfc_surf;
+  d.qflx_qrgwl = s.col.qflx_qrgwl;
+  d.qflx_drain = s.col.qflx_drain;
+  d.qflx_drain_perched = s.col.qflx_drain_perched;
+  d.qflx_snwcp_ice = s.col.qflx_snwcp_ice_col;
+  d.qflx_lnd2ocn = s.col.qflx_lnd2ocn;
 
-  d.errh2o = elm->naturalCol.errh2o;
-  d.dwb = elm->naturalCol.dwb;
-  d.wbal_inv = elm->naturalCol.wbal_inv;
+  d.errh2o = s.col.errh2o;
+  d.dwb = s.col.dwb;
+  d.wbal_inv = s.col.wbal_inv;
 
   // ── Snow mass balance ──
-  d.snl = elm->naturalCol.snl;
-  d.do_capsnow = elm->naturalCol.do_capsnow;
-  d.h2osno_old = elm->naturalCol.h2osno_old;
-  d.frac_sno_eff = elm->naturalCol.frac_sno_eff;
-  d.qflx_prec_grnd = elm->naturalCol.qflx_prec_grnd_col;
-  d.qflx_snow_grnd = elm->naturalCol.qflx_snow_grnd;
-  d.qflx_rain_grnd = elm->naturalCol.qflx_rain_grnd;
-  d.qflx_snow_h2osfc = elm->naturalCol.qflx_snow_h2osfc;
-  d.qflx_h2osfc_to_ice = elm->naturalCol.qflx_h2osfc_to_ice;
-  d.qflx_dew_snow = elm->naturalCol.qflx_dew_snow;
-  d.qflx_dew_grnd = elm->naturalCol.qflx_dew_grnd;
-  d.qflx_sub_snow = elm->naturalCol.qflx_sub_snow;
-  d.qflx_evap_grnd = elm->naturalCol.qflx_evap_grnd_col;
-  d.qflx_snow_melt = elm->naturalCol.qflx_snow_melt;
-  d.qflx_snwcp_liq = elm->naturalCol.qflx_snwcp_liq_col;
-  d.qflx_sl_top_soil = elm->naturalCol.qflx_sl_top_soil;
+  d.snl = s.col.snl;
+  d.do_capsnow = s.col.do_capsnow;
+  d.h2osno_old = s.col.h2osno_old;
+  d.frac_sno_eff = s.col.frac_sno_eff;
+  d.qflx_prec_grnd = s.col.qflx_prec_grnd_col;
+  d.qflx_snow_grnd = s.col.qflx_snow_grnd;
+  d.qflx_rain_grnd = s.col.qflx_rain_grnd;
+  d.qflx_snow_h2osfc = s.col.qflx_snow_h2osfc;
+  d.qflx_h2osfc_to_ice = s.col.qflx_h2osfc_to_ice;
+  d.qflx_dew_snow = s.col.qflx_dew_snow;
+  d.qflx_dew_grnd = s.col.qflx_dew_grnd;
+  d.qflx_sub_snow = s.col.qflx_sub_snow;
+  d.qflx_evap_grnd = s.col.qflx_evap_grnd_col;
+  d.qflx_snow_melt = s.col.qflx_snow_melt;
+  d.qflx_snwcp_liq = s.col.qflx_snwcp_liq_col;
+  d.qflx_sl_top_soil = s.col.qflx_sl_top_soil;
 
-  d.errh2osno = elm->naturalCol.errh2osno;
-  d.snow_sources = elm->naturalCol.snow_sources;
-  d.snow_sinks = elm->naturalCol.snow_sinks;
+  d.errh2osno = s.col.errh2osno;
+  d.snow_sources = s.col.snow_sources;
+  d.snow_sinks = s.col.snow_sinks;
 
-  d.forc_lwrad = elm->naturalCol.forc_lwrad_col;
-  d.forc_solad = elm->naturalPatch.forc_solad;
-  d.forc_solai = elm->naturalPatch.forc_solai;
-  d.fsa = elm->naturalPatch.fsa;
-  d.fsr = elm->naturalPatch.fsr;
-  d.sabv = elm->naturalPatch.sabv;
-  d.sabg_chk = elm->naturalPatch.sabg_chk;
-  d.eflx_lwrad_out = elm->naturalPatch.eflx_lwrad_out;
-  d.eflx_lwrad_net = elm->naturalPatch.eflx_lwrad_net;
-  d.eflx_sh_tot = elm->naturalPatch.eflx_sh_tot;
-  d.eflx_lh_tot = elm->naturalPatch.eflx_lh_tot;
-  d.eflx_soil_grnd = elm->naturalPatch.eflx_soil_grnd;
+  d.forc_lwrad = s.col.forc_lwrad_col;
+  d.forc_solad = s.patch.forc_solad;
+  d.forc_solai = s.patch.forc_solai;
+  d.fsa = s.patch.fsa;
+  d.fsr = s.patch.fsr;
+  d.sabv = s.patch.sabv;
+  d.sabg_chk = s.patch.sabg_chk;
+  d.eflx_lwrad_out = s.patch.eflx_lwrad_out;
+  d.eflx_lwrad_net = s.patch.eflx_lwrad_net;
+  d.eflx_sh_tot = s.patch.eflx_sh_tot;
+  d.eflx_lh_tot = s.patch.eflx_lh_tot;
+  d.eflx_soil_grnd = s.patch.eflx_soil_grnd;
 
-  d.errsol = elm->naturalPatch.errsol;
-  d.errlon = elm->naturalPatch.errlon;
-  d.errseb = elm->naturalPatch.errseb;
-  d.netrad = elm->naturalPatch.netrad;
+  d.errsol = s.patch.errsol;
+  d.errlon = s.patch.errlon;
+  d.errseb = s.patch.errseb;
+  d.netrad = s.patch.netrad;
 
   return d;
 }
 
-static ELMXX::SoilHydrologyData BuildSoilHydrologyNaturalView(ELMxxType elm) {
+ELMXX::SoilHydrologyData BuildSoilHydrologyView(ELMxxType elm, const ELMXX::ColumnSurfaceRef &s) {
   ELMXX::SoilHydrologyData d;
 
-  d.numCols = elm->numNaturalColumns;
-  d.numFilterC = elm->shared.numFilterHydrologyC;
+  d.numCols = s.nc;
+  d.numFilterC = s.numFilterHydrologyC;
   d.dtime = elm->dtime;
 
   d.origflag = elm->origflag;
@@ -3656,90 +3712,89 @@ static ELMXX::SoilHydrologyData BuildSoilHydrologyNaturalView(ELMxxType elm) {
   d.pondmx = 0.0;   // elm_varcon.F90:104
   d.rsub_top_globalmax = elm->rsub_top_globalmax;
 
-  d.filter_hydrologyc = elm->shared.filter_hydrologyc;
-  d.nlevbed = elm->naturalCol.nlevbed;
-  d.snl = elm->naturalCol.snl;
+  d.filter_hydrologyc = s.filter_hydrologyc;
+  d.nlevbed = s.col.nlevbed;
+  d.snl = s.col.snl;
 
-  d.dz = elm->naturalCol.dz_soi;
-  d.z = elm->naturalCol.zc_soi;
-  d.zi = elm->naturalCol.zi_soi;
+  d.dz = s.col.dz_soi;
+  d.z = s.col.zc_soi;
+  d.zi = s.col.zi_soi;
 
-  d.watsat = elm->naturalCol.watsat_soi;
-  d.sucsat = elm->naturalCol.sucsat;
-  d.bsw = elm->naturalCol.bsw;
-  d.hksat = elm->naturalCol.hksat;
-  d.eff_porosity = elm->naturalCol.eff_porosity;
-  d.hkdepth = elm->naturalCol.hkdepth;
-  d.topo_slope = elm->naturalCol.topo_slope;
+  d.watsat = s.col.watsat_soi;
+  d.sucsat = s.col.sucsat;
+  d.bsw = s.col.bsw;
+  d.hksat = s.col.hksat;
+  d.eff_porosity = s.col.eff_porosity;
+  d.hkdepth = s.col.hkdepth;
+  d.topo_slope = s.col.topo_slope;
 
-  d.h2osoi_liq = elm->naturalCol.h2osoi_liq_soi;
-  d.h2osoi_ice = elm->naturalCol.h2osoi_ice_soi;
-  d.h2osoi_vol = elm->naturalCol.h2osoi_vol;
-  d.icefrac = elm->naturalCol.icefrac;
-  d.t_soisno = elm->naturalCol.t_soisno_soi;
-  d.zwt = elm->naturalCol.zwt;
-  d.zwt_perched = elm->naturalCol.zwt_perched;
-  d.frost_table = elm->naturalCol.frost_table;
-  d.wa = elm->naturalCol.wa;
-  d.h2osfc = elm->naturalCol.h2osfc;
+  d.h2osoi_liq = s.col.h2osoi_liq_soi;
+  d.h2osoi_ice = s.col.h2osoi_ice_soi;
+  d.h2osoi_vol = s.col.h2osoi_vol;
+  d.icefrac = s.col.icefrac;
+  d.t_soisno = s.col.t_soisno_soi;
+  d.zwt = s.col.zwt;
+  d.zwt_perched = s.col.zwt_perched;
+  d.frost_table = s.col.frost_table;
+  d.wa = s.col.wa;
+  d.h2osfc = s.col.h2osfc;
 
-  d.qcharge = elm->naturalCol.qcharge;
-  d.frac_h2osfc = elm->naturalCol.frac_h2osfc;
-  d.qflx_dew_grnd = elm->naturalCol.qflx_dew_grnd;
-  d.qflx_dew_snow = elm->naturalCol.qflx_dew_snow;
-  d.qflx_sub_snow = elm->naturalCol.qflx_sub_snow;
-  d.qflx_drain = elm->naturalCol.qflx_drain;
-  d.qflx_drain_perched = elm->naturalCol.qflx_drain_perched;
-  d.qflx_rsub_sat = elm->naturalCol.qflx_rsub_sat;
-  d.qflx_lnd2ocn = elm->naturalCol.qflx_lnd2ocn;
-  d.qflx_qrgwl = elm->naturalCol.qflx_qrgwl;
-  d.qflx_snwcp_ice = elm->naturalCol.qflx_snwcp_ice_col;
-  d.qflx_snwcp_liq = elm->naturalCol.qflx_snwcp_liq_col;
+  d.qcharge = s.col.qcharge;
+  d.frac_h2osfc = s.col.frac_h2osfc;
+  d.qflx_dew_grnd = s.col.qflx_dew_grnd;
+  d.qflx_dew_snow = s.col.qflx_dew_snow;
+  d.qflx_sub_snow = s.col.qflx_sub_snow;
+  d.qflx_drain = s.col.qflx_drain;
+  d.qflx_drain_perched = s.col.qflx_drain_perched;
+  d.qflx_rsub_sat = s.col.qflx_rsub_sat;
+  d.qflx_lnd2ocn = s.col.qflx_lnd2ocn;
+  d.qflx_qrgwl = s.col.qflx_qrgwl;
+  d.qflx_snwcp_ice = s.col.qflx_snwcp_ice_col;
+  d.qflx_snwcp_liq = s.col.qflx_snwcp_liq_col;
 
   return d;
 }
 
-static ELMXX::HydrologyDrainageData BuildHydrologyDrainageNaturalView(
-    ELMxxType elm) {
+ELMXX::HydrologyDrainageData BuildHydrologyDrainageView(ELMxxType elm, const ELMXX::ColumnSurfaceRef &s) {
   ELMXX::HydrologyDrainageData d;
 
-  d.numCols = elm->numNaturalColumns;
+  d.numCols = s.nc;
   d.numTopounits = elm->shared.numTopounits;
   d.numGridcells = elm->shared.numGridcells;
-  d.numFilterC = elm->shared.numFilterNoLakeC;
+  d.numFilterC = s.numFilterNoLakeC;
   d.dtime = elm->dtime;
 
-  d.ctype = elm->naturalCol.col_itype;
-  d.lun_itype = elm->naturalCol.lun_itype;
-  d.lun_urbpoi = elm->naturalCol.lun_urbpoi;
-  d.col_is_soil = elm->naturalCol.col_is_soil;
-  d.col_is_crop = elm->naturalCol.col_is_crop;
-  d.col_active = elm->naturalCol.col_active;
-  d.col_topounit = elm->naturalCol.col_topounit;
-  d.col_gridcell = elm->naturalCol.col_gridcell;
+  d.ctype = s.col.col_itype;
+  d.lun_itype = s.col.lun_itype;
+  d.lun_urbpoi = s.col.lun_urbpoi;
+  d.col_is_soil = s.col.col_is_soil;
+  d.col_is_crop = s.col.col_is_crop;
+  d.col_active = s.col.col_active;
+  d.col_topounit = s.col.col_topounit;
+  d.col_gridcell = s.col.col_gridcell;
 
-  d.h2ocan = elm->naturalCol.h2ocan_col;
-  d.h2osno = elm->naturalCol.h2osno;
-  d.h2osfc = elm->naturalCol.h2osfc;
-  d.wa = elm->naturalCol.wa;
-  d.begwb = elm->naturalCol.begwb;
-  d.total_plant_stored_h2o = elm->naturalCol.total_plant_stored_h2o;
+  d.h2ocan = s.col.h2ocan_col;
+  d.h2osno = s.col.h2osno;
+  d.h2osfc = s.col.h2osfc;
+  d.wa = s.col.wa;
+  d.begwb = s.col.begwb;
+  d.total_plant_stored_h2o = s.col.total_plant_stored_h2o;
 
-  d.dz = elm->naturalCol.dz_soi;
-  d.h2osoi_liq = elm->naturalCol.h2osoi_liq_soi;
-  d.h2osoi_ice = elm->naturalCol.h2osoi_ice_soi;
+  d.dz = s.col.dz_soi;
+  d.h2osoi_liq = s.col.h2osoi_liq_soi;
+  d.h2osoi_ice = s.col.h2osoi_ice_soi;
 
-  d.qflx_evap_tot = elm->naturalCol.qflx_evap_tot_col;
-  d.qflx_irrig = elm->naturalCol.qflx_irrig;
-  d.f_surf_col = elm->naturalCol.f_surf_col;
+  d.qflx_evap_tot = s.col.qflx_evap_tot_col;
+  d.qflx_irrig = s.col.qflx_irrig;
+  d.f_surf_col = s.col.f_surf_col;
 
   d.forc_rain = elm->shared.forc_rain;
   d.forc_snow = elm->shared.forc_snow;
   d.qflx_floodg = elm->shared.qflx_floodg;
-  d.filter_nolakec = elm->shared.filter_nolakec;
+  d.filter_nolakec = s.filter_nolakec;
 
-  d.h2osoi_liq_depth_intg = elm->naturalCol.h2osoi_liq_depth_intg;
-  d.h2osoi_ice_depth_intg = elm->naturalCol.h2osoi_ice_depth_intg;
+  d.h2osoi_liq_depth_intg = s.col.h2osoi_liq_depth_intg;
+  d.h2osoi_ice_depth_intg = s.col.h2osoi_ice_depth_intg;
   // These aliased the *_in slots until 2026-09-01, which was correct only
   // while nothing on the coupled path produced them: the *_in slots are fed
   // by ELMxxSet* setters that exist for the isolated replay harness and that
@@ -3748,262 +3803,23 @@ static ELMXX::HydrologyDrainageData BuildHydrologyDrainageNaturalView(
   // three, and the WaterTable/Drainage port now produces the rest, so point
   // at the real state. The replay test is unaffected -- it builds its own
   // HydrologyDrainageData and calls HydrologyDrainageNatural directly.
-  d.qflx_drain = elm->naturalCol.qflx_drain;
-  d.qflx_drain_perched = elm->naturalCol.qflx_drain_perched;
-  d.qflx_surf = elm->naturalCol.qflx_surf;
-  d.qflx_h2osfc_surf = elm->naturalCol.qflx_h2osfc_surf;
-  d.qflx_infl = elm->naturalCol.qflx_infl;
-  d.qflx_rsub_sat = elm->naturalCol.qflx_rsub_sat;
-  d.qflx_lnd2ocn = elm->naturalCol.qflx_lnd2ocn;
-  d.qflx_qrgwl = elm->naturalCol.qflx_qrgwl;
-  d.qflx_snwcp_ice = elm->naturalCol.qflx_snwcp_ice_col;
+  d.qflx_drain = s.col.qflx_drain;
+  d.qflx_drain_perched = s.col.qflx_drain_perched;
+  d.qflx_surf = s.col.qflx_surf;
+  d.qflx_h2osfc_surf = s.col.qflx_h2osfc_surf;
+  d.qflx_infl = s.col.qflx_infl;
+  d.qflx_rsub_sat = s.col.qflx_rsub_sat;
+  d.qflx_lnd2ocn = s.col.qflx_lnd2ocn;
+  d.qflx_qrgwl = s.col.qflx_qrgwl;
+  d.qflx_snwcp_ice = s.col.qflx_snwcp_ice_col;
 
-  d.h2osoi_vol = elm->naturalCol.h2osoi_vol;
-  d.endwb = elm->naturalCol.endwb;
-  d.qflx_runoff = elm->naturalCol.qflx_runoff;
-  d.qflx_runoff_u = elm->naturalCol.qflx_runoff_u;
-  d.qflx_runoff_r = elm->naturalCol.qflx_runoff_r;
-  d.qflx_glcice_frz = elm->naturalCol.qflx_glcice_frz;
-  d.qflx_irr_demand = elm->naturalCol.qflx_irr_demand;
-
-  return d;
-}
-
-/* ===================================================================
- *  Urban shared-kernel compute — Build*UrbanView helpers
- * =================================================================== */
-
-static ELMXX::SoilFluxesData BuildSoilFluxesUrbanView(ELMxxType elm) {
-  ELMXX::SoilFluxesData d;
-
-  d.numCols = elm->numUrbanColumns;
-  d.numPatches = elm->numUrbanPatches;
-  d.numLandunits = elm->numUrbanLandunits;
-  d.numFilterC = elm->shared.numFilterNoLakeC;
-  d.numFilterP = elm->shared.numFilterNoLakeP;
-  d.dtime = elm->dtime;
-
-  d.snl = elm->urbanCol.snl;
-  d.col_itype = elm->urbanCol.ctype;
-  d.frac_sno_eff = elm->urbanCol.frac_sno_eff;
-  d.frac_sno = elm->urbanCol.frac_sno;
-  d.frac_h2osfc = elm->urbanCol.frac_h2osfc;
-  d.h2osfc = elm->urbanCol.h2osfc;
-  d.t_grnd = elm->urbanCol.t_grnd;
-  d.t_h2osfc = elm->urbanCol.t_h2osfc;
-  d.t_h2osfc_bef = elm->urbanCol.t_h2osfc_bef;
-  d.emg = elm->urbanCol.emg;
-  d.htvp = elm->urbanCol.htvp;
-  d.xmf = elm->urbanCol.xmf;
-  d.xmf_h2osfc = elm->urbanCol.xmf_h2osfc;
-  d.c_h2osfc = elm->urbanCol.c_h2osfc;
-  d.eflx_building_heat = elm->urbanCol.eflx_building_heat;
-  d.eflx_h2osfc_to_snow = elm->urbanCol.eflx_h2osfc_to_snow;
-  d.forc_lwrad = elm->urbanCol.forc_lwrad_col;
-  d.do_capsnow = elm->urbanCol.do_capsnow;
-  d.col_npfts = elm->urbanCol.col_npfts;
-  d.col_pfti = elm->urbanCol.col_pfti;
-
-  d.h2osoi_ice = elm->urbanCol.h2osoi_ice;
-  d.h2osoi_liq = elm->urbanCol.h2osoi_liq;
-  d.tssbef = elm->urbanCol.tssbef;
-  d.t_soisno = elm->urbanCol.t_soisno;
-  d.fact = elm->urbanCol.fact;
-
-  d.patch_column = elm->urbanPatch.patch_column;
-  d.patch_landunit = elm->urbanPatch.patch_landunit;
-  d.frac_veg_nosno = elm->urbanPatch.frac_veg_nosno;
-  d.patch_active = elm->urbanPatch.patch_active;
-  d.is_on_soil_col = elm->urbanPatch.is_on_soil_col;
-  d.is_on_crop_col = elm->urbanPatch.is_on_crop_col;
-  d.wtcol = elm->urbanPatch.wtcol;
-  d.sabg_soil = elm->urbanPatch.sabg_soil;
-  d.sabg_snow = elm->urbanPatch.sabg_snow;
-  d.sabg = elm->urbanPatch.sabg;
-  d.dlrad = elm->urbanPatch.dlrad;
-  d.ulrad = elm->urbanPatch.ulrad;
-  d.cgrnds = elm->urbanPatch.cgrnds;
-  d.cgrndl = elm->urbanPatch.cgrndl;
-  d.eflx_sh_veg = elm->urbanPatch.eflx_sh_veg;
-  d.qflx_evap_veg = elm->urbanPatch.qflx_evap_veg;
-  d.qflx_tran_veg = elm->urbanPatch.qflx_tran_veg;
-  d.eflx_wasteheat = elm->urbanPatch.eflx_wasteheat;
-  d.eflx_heat_from_ac = elm->urbanPatch.eflx_heat_from_ac;
-  d.eflx_traffic = elm->urbanPatch.eflx_traffic;
-
-  d.urbpoi = elm->urbanPatch.urbpoi;
-  d.filter_nolakec = elm->shared.filter_nolakec;
-  d.filter_nolakep = elm->shared.filter_nolakep;
-
-  d.eflx_sh_grnd = elm->urbanPatch.eflx_sh_grnd;
-  d.qflx_evap_soi = elm->urbanPatch.qflx_evap_soi;
-  d.qflx_ev_snow = elm->urbanPatch.qflx_ev_snow;
-  d.qflx_ev_soil = elm->urbanPatch.qflx_ev_soil;
-  d.qflx_ev_h2osfc = elm->urbanPatch.qflx_ev_h2osfc;
-  d.eflx_lwrad_out = elm->urbanPatch.eflx_lwrad_out;
-  d.eflx_lwrad_net = elm->urbanPatch.eflx_lwrad_net;
-  d.eflx_lwrad_net_u = elm->urbanPatch.eflx_lwrad_net_u;
-  d.qflx_snwcp_liq = elm->urbanPatch.qflx_snwcp_liq;
-  d.qflx_snwcp_ice = elm->urbanPatch.qflx_snwcp_ice;
-
-  d.eflx_sh_tot = elm->urbanPatch.eflx_sh_tot;
-  d.eflx_sh_tot_r = elm->urbanPatch.eflx_sh_tot_r;
-  d.eflx_sh_tot_u = elm->urbanPatch.eflx_sh_tot_u;
-  d.eflx_lh_tot = elm->urbanPatch.eflx_lh_tot;
-  d.eflx_lh_tot_r = elm->urbanPatch.eflx_lh_tot_r;
-  d.eflx_lh_tot_u = elm->urbanPatch.eflx_lh_tot_u;
-  d.eflx_lh_vege = elm->urbanPatch.eflx_lh_vege;
-  d.eflx_lh_vegt = elm->urbanPatch.eflx_lh_vegt;
-  d.eflx_lh_grnd = elm->urbanPatch.eflx_lh_grnd;
-  d.eflx_soil_grnd = elm->urbanPatch.eflx_soil_grnd;
-  d.eflx_soil_grnd_r = elm->urbanPatch.eflx_soil_grnd_r;
-  d.eflx_soil_grnd_u = elm->urbanPatch.eflx_soil_grnd_u;
-  d.eflx_lwrad_net_r = elm->urbanPatch.eflx_lwrad_net_r;
-  d.eflx_lwrad_out_r = elm->urbanPatch.eflx_lwrad_out_r;
-  d.eflx_lwrad_out_u = elm->urbanPatch.eflx_lwrad_out_u;
-  d.qflx_evap_tot = elm->urbanPatch.qflx_evap_tot;
-  d.qflx_evap_can = elm->urbanPatch.qflx_evap_can;
-  d.qflx_evap_grnd = elm->urbanPatch.qflx_evap_grnd;
-  d.qflx_sub_snow = elm->urbanPatch.qflx_sub_snow;
-  d.qflx_dew_snow = elm->urbanPatch.qflx_dew_snow;
-  d.qflx_dew_grnd = elm->urbanPatch.qflx_dew_grnd;
-  d.errsoi_patch = elm->urbanPatch.errsoi_patch;
-
-  d.errsoi_col = elm->urbanCol.errsoi_col;
-
-  d.t_grnd0 = elm->shared.t_grnd0;
-  d.tinc = elm->shared.tinc;
-  d.egsmax = elm->shared.egsmax;
-  d.topsoil_evap_tot = elm->shared.topsoil_evap_tot;
-  d.egirat = elm->shared.egirat;
-
-  return d;
-}
-
-static ELMXX::SurfaceRunoffInfiltrationData BuildSurfaceRunoffInfiltrationUrbanView(ELMxxType elm) {
-  ELMXX::SurfaceRunoffInfiltrationData d;
-
-  d.numCols = elm->numUrbanColumns;
-  d.numGridcells = elm->shared.numGridcells;
-  d.numFilterHydro = elm->shared.numFilterHydrologyC;
-  d.numFilterUrban = elm->shared.numFilterUrbanC;
-
-  d.origflag = elm->origflag;
-  d.h2osfcflag = elm->h2osfcflag;
-  d.e_ice = elm->e_ice;
-  d.pc = elm->pc;
-  d.mu = elm->mu;
-  d.dtime = elm->dtime;
-  d.pondmx_urban = elm->pondmx_urban;
-  d.use_modified_infil = elm->use_modified_infil;
-
-  d.ctype = elm->urbanCol.ctype;
-  d.col_gridcell = elm->urbanCol.col_gridcell;
-  d.snl = elm->urbanCol.snl;
-  d.nlevbed = elm->urbanCol.nlevbed;
-  d.col_is_soil = elm->urbanCol.col_is_soil;
-  d.col_is_crop = elm->urbanCol.col_is_crop;
-
-  d.dz = elm->urbanCol.dz_soi;
-  d.watsat = elm->urbanCol.watsat_soi;
-  d.hksat = elm->urbanCol.hksat;
-  d.h2osoi_liq = elm->urbanCol.h2osoi_liq_soi;
-  d.h2osoi_ice = elm->urbanCol.h2osoi_ice_soi;
-
-  d.wtfact = elm->urbanCol.wtfact;
-  d.zwt = elm->urbanCol.zwt;
-  d.zwt_perched = elm->urbanCol.zwt_perched;
-  d.frost_table = elm->urbanCol.frost_table;
-  d.h2osfc_thresh = elm->urbanCol.h2osfc_thresh;
-  d.topo_slope = elm->urbanCol.topo_slope;
-  d.h2osfc = elm->urbanCol.h2osfc;
-  d.frac_h2osfc = elm->urbanCol.frac_h2osfc;
-  d.frac_h2osfc_act = elm->urbanCol.frac_h2osfc_act;
-  d.frac_sno_eff = elm->urbanCol.frac_sno_eff;
-
-  d.qflx_top_soil = elm->urbanCol.qflx_top_soil;
-  d.qflx_evap_grnd = elm->urbanCol.qflx_evap_grnd;
-  d.qflx_floodc = elm->urbanCol.qflx_floodc;
-  d.qflx_snow_h2osfc = elm->urbanCol.qflx_snow_h2osfc;
-  d.qflx_ev_soil = elm->urbanCol.qflx_ev_soil;
-  d.qflx_ev_h2osfc = elm->urbanCol.qflx_ev_h2osfc;
-
-  d.fover = elm->shared.fover;
-  d.filter_hydrologyc = elm->shared.filter_hydrologyc;
-  d.filter_urbanc = elm->shared.filter_urbanc;
-
-  d.qflx_surf = elm->urbanCol.qflx_surf;
-  d.fsat = elm->urbanCol.fsat;
-  d.fcov = elm->urbanCol.fcov;
-  d.fracice = elm->urbanCol.fracice;
-  d.icefrac = elm->urbanCol.icefrac;
-  d.eff_porosity = elm->urbanCol.eff_porosity;
-  d.qflx_infl = elm->urbanCol.qflx_infl;
-  d.qflx_h2osfc_surf = elm->urbanCol.qflx_h2osfc_surf;
-  d.qflx_gross_infl_soil = elm->urbanCol.qflx_gross_infl_soil;
-  d.qflx_gross_evap_soil = elm->urbanCol.qflx_gross_evap_soil;
-
-  return d;
-}
-
-static ELMXX::HydrologyDrainageData BuildHydrologyDrainageUrbanView(
-    ELMxxType elm) {
-  ELMXX::HydrologyDrainageData d;
-
-  d.numCols = elm->numUrbanColumns;
-  d.numTopounits = elm->shared.numTopounits;
-  d.numGridcells = elm->shared.numGridcells;
-  d.numFilterC = elm->shared.numFilterNoLakeC;
-  d.dtime = elm->dtime;
-
-  d.ctype = elm->urbanCol.ctype;
-  d.lun_itype = elm->urbanCol.lun_itype;
-  d.lun_urbpoi = elm->urbanCol.lun_urbpoi;
-  d.col_is_soil = elm->urbanCol.col_is_soil;
-  d.col_is_crop = elm->urbanCol.col_is_crop;
-  d.col_active = elm->urbanCol.col_active;
-  d.col_topounit = elm->urbanCol.col_topounit;
-  d.col_gridcell = elm->urbanCol.col_gridcell;
-
-  d.h2ocan = elm->urbanCol.h2ocan;
-  d.h2osno = elm->urbanCol.h2osno;
-  d.h2osfc = elm->urbanCol.h2osfc;
-  d.wa = elm->urbanCol.wa;
-  d.begwb = elm->urbanCol.begwb;
-  d.total_plant_stored_h2o = elm->urbanCol.total_plant_stored_h2o;
-
-  d.dz = elm->urbanCol.dz_soi;
-  d.h2osoi_liq = elm->urbanCol.h2osoi_liq_soi;
-  d.h2osoi_ice = elm->urbanCol.h2osoi_ice_soi;
-
-  d.qflx_evap_tot = elm->urbanCol.qflx_evap_tot;
-  d.qflx_irrig = elm->urbanCol.qflx_irrig;
-  d.f_surf_col = elm->urbanCol.f_surf_col;
-
-  d.forc_rain = elm->shared.forc_rain;
-  d.forc_snow = elm->shared.forc_snow;
-  d.qflx_floodg = elm->shared.qflx_floodg;
-  d.filter_nolakec = elm->shared.filter_nolakec;
-
-  d.h2osoi_liq_depth_intg = elm->urbanCol.h2osoi_liq_depth_intg;
-  d.h2osoi_ice_depth_intg = elm->urbanCol.h2osoi_ice_depth_intg;
-  d.qflx_drain = elm->urbanCol.qflx_drain;
-  d.qflx_drain_perched = elm->urbanCol.qflx_drain_perched;
-  d.qflx_surf = elm->urbanCol.qflx_surf;
-  d.qflx_h2osfc_surf = elm->urbanCol.qflx_h2osfc_surf;
-  d.qflx_infl = elm->urbanCol.qflx_infl;
-  d.qflx_rsub_sat = elm->urbanCol.qflx_rsub_sat;
-  d.qflx_lnd2ocn = elm->urbanCol.qflx_lnd2ocn;
-  d.qflx_qrgwl = elm->urbanCol.qflx_qrgwl;
-  d.qflx_snwcp_ice = elm->urbanCol.qflx_snwcp_ice;
-
-  d.h2osoi_vol = elm->urbanCol.h2osoi_vol;
-  d.endwb = elm->urbanCol.endwb;
-  d.qflx_runoff = elm->urbanCol.qflx_runoff;
-  d.qflx_runoff_u = elm->urbanCol.qflx_runoff_u;
-  d.qflx_runoff_r = elm->urbanCol.qflx_runoff_r;
-  d.qflx_glcice_frz = elm->urbanCol.qflx_glcice_frz;
-  d.qflx_irr_demand = elm->urbanCol.qflx_irr_demand;
+  d.h2osoi_vol = s.col.h2osoi_vol;
+  d.endwb = s.col.endwb;
+  d.qflx_runoff = s.col.qflx_runoff;
+  d.qflx_runoff_u = s.col.qflx_runoff_u;
+  d.qflx_runoff_r = s.col.qflx_runoff_r;
+  d.qflx_glcice_frz = s.col.qflx_glcice_frz;
+  d.qflx_irr_demand = s.col.qflx_irr_demand;
 
   return d;
 }
@@ -4021,7 +3837,7 @@ void ELMxxComputeSoilWaterNatural(ELMxxType elm, double dtime,
     return;
   }
   try {
-    auto d = BuildSoilWaterNaturalView(elm);
+    auto d = BuildSoilWaterView(elm, NaturalSurfaceRef(elm));
     ELMXX::ComputeHydraulicProperties(d);
     ELMXX::SetupHydrologyTridiagonal(d, dtime);
     ELMXX::SolveHydrologyTridiagonal(d);
@@ -4038,14 +3854,14 @@ void ELMxxComputeSoilTemperatureNatural(ELMxxType elm, ELMxxErrorCode *status) {
   try {
     elm->shared.EnsureKernelTemporaries(elm->numNaturalColumns, elm->numLandunits);
     const int nc = elm->numNaturalColumns;
-    ExpandSoilTemperatureNaturalState(elm);
-    auto d = BuildSoilTemperatureNaturalView(elm);
+    ExpandSoilTemperatureState(NaturalSurfaceRef(elm));
+    auto d = BuildSoilTemperatureView(elm, NaturalSurfaceRef(elm));
     Kokkos::parallel_for("SoilTemperatureNatural", nc,
         KOKKOS_LAMBDA(const int c) {
           ELMXX::SoilTemperatureNonUrban(c, d);
         });
     Kokkos::fence();
-    CollapseSoilTemperatureNaturalState(elm);
+    CollapseSoilTemperatureState(NaturalSurfaceRef(elm));
     *status = ELMXX_SUCCESS;
   } catch (...) { *status = ELMXX_ERR_INTERNAL; }
 }
@@ -4058,7 +3874,7 @@ void ELMxxComputeSoilFluxesNatural(ELMxxType elm, ELMxxErrorCode *status) {
   try {
     elm->shared.EnsureKernelTemporaries(elm->numNaturalColumns, elm->numLandunits);
     RefreshCombinedFromSplit(elm);
-    auto d = BuildSoilFluxesNaturalView(elm);
+    auto d = BuildSoilFluxesView(elm, NaturalSurfaceRef(elm));
     ELMXX::SoilFluxesNatural(d);
     *status = ELMXX_SUCCESS;
   } catch (...) { *status = ELMXX_ERR_INTERNAL; }
@@ -4070,7 +3886,7 @@ void ELMxxComputeSurfaceRunoffInfiltration(ELMxxType elm, ELMxxErrorCode *status
     return;
   }
   try {
-    auto d = BuildSurfaceRunoffInfiltrationView(elm);
+    auto d = BuildSurfaceRunoffInfiltrationView(elm, NaturalSurfaceRef(elm));
     ELMXX::SurfaceRunoffInfiltration(d);
     *status = ELMXX_SUCCESS;
   } catch (...) { *status = ELMXX_ERR_INTERNAL; }
@@ -4571,7 +4387,7 @@ void ELMxxComputeRootWaterUpdateNatural(ELMxxType elm, ELMxxErrorCode *status) {
     return;
   }
   try {
-    auto d = BuildRootWaterUpdateNaturalView(elm);
+    auto d = BuildRootWaterUpdateView(elm, NaturalSurfaceRef(elm));
     ELMXX::RootWaterUpdate(d);
     *status = ELMXX_SUCCESS;
   } catch (...) { *status = ELMXX_ERR_INTERNAL; }
@@ -4583,7 +4399,7 @@ void ELMxxComputeBeginWaterBalanceNatural(ELMxxType elm, ELMxxErrorCode *status)
     return;
   }
   try {
-    auto d = BuildBalanceCheckNaturalView(elm);
+    auto d = BuildBalanceCheckView(elm, NaturalSurfaceRef(elm));
     ELMXX::BeginColWaterBalanceColumn(d);
     *status = ELMXX_SUCCESS;
   } catch (...) { *status = ELMXX_ERR_INTERNAL; }
@@ -4593,7 +4409,7 @@ void ELMxxGetWaterInventoryNatural(ELMxxType elm, double *values, int length,
                                   ELMxxErrorCode *status) {
   if (!ELMXX::ValidateInputsWithData(elm, values, status)) return;
   try {
-    auto d = BuildBalanceCheckNaturalView(elm);
+    auto d = BuildBalanceCheckView(elm, NaturalSurfaceRef(elm));
     ELMXX::WaterInventoryColumn(d);
     ELMXX::GetView1D(elm->naturalCol.wbal_inv, values, length, status);
   } catch (...) { *status = ELMXX_ERR_INTERNAL; }
@@ -4605,7 +4421,7 @@ void ELMxxComputeWaterBalanceCheckNatural(ELMxxType elm, ELMxxErrorCode *status)
     return;
   }
   try {
-    auto d = BuildBalanceCheckNaturalView(elm);
+    auto d = BuildBalanceCheckView(elm, NaturalSurfaceRef(elm));
     ELMXX::ColWaterBalanceCheckColumn(d);
     *status = ELMXX_SUCCESS;
   } catch (...) { *status = ELMXX_ERR_INTERNAL; }
@@ -4617,7 +4433,7 @@ void ELMxxComputeWaterTableNatural(ELMxxType elm, ELMxxErrorCode *status) {
     return;
   }
   try {
-    auto d = BuildSoilHydrologyNaturalView(elm);
+    auto d = BuildSoilHydrologyView(elm, NaturalSurfaceRef(elm));
     ELMXX::WaterTableColumn(d);
     *status = ELMXX_SUCCESS;
   } catch (...) { *status = ELMXX_ERR_INTERNAL; }
@@ -4631,50 +4447,10 @@ void ELMxxComputeHydrologyDrainageNatural(ELMxxType elm, ELMxxErrorCode *status)
   try {
     // ELM calls Drainage first thing in HydrologyDrainageMod (line 151),
     // before the volume/end-water-balance/flux-adjustment passes below.
-    auto sh = BuildSoilHydrologyNaturalView(elm);
+    auto sh = BuildSoilHydrologyView(elm, NaturalSurfaceRef(elm));
     ELMXX::DrainageColumn(sh);
-    auto d = BuildHydrologyDrainageNaturalView(elm);
+    auto d = BuildHydrologyDrainageView(elm, NaturalSurfaceRef(elm));
     ELMXX::HydrologyDrainageNatural(d);
-    *status = ELMXX_SUCCESS;
-  } catch (...) { *status = ELMXX_ERR_INTERNAL; }
-}
-
-void ELMxxComputeSoilFluxesUrban(ELMxxType elm, ELMxxErrorCode *status) {
-  if (elm == nullptr || status == nullptr) {
-    if (status) *status = ELMXX_ERR_INVALID_ARGUMENT;
-    return;
-  }
-  try {
-    if (elm->numUrbanColumns <= 0) { *status = ELMXX_SUCCESS; return; }
-    elm->shared.EnsureKernelTemporaries(elm->numUrbanColumns, elm->numUrbanLandunits);
-    auto d = BuildSoilFluxesUrbanView(elm);
-    ELMXX::SoilFluxesUrban(d);
-    *status = ELMXX_SUCCESS;
-  } catch (...) { *status = ELMXX_ERR_INTERNAL; }
-}
-
-void ELMxxComputeSurfaceRunoffInfiltrationUrban(ELMxxType elm, ELMxxErrorCode *status) {
-  if (elm == nullptr || status == nullptr) {
-    if (status) *status = ELMXX_ERR_INVALID_ARGUMENT;
-    return;
-  }
-  try {
-    if (elm->numUrbanColumns <= 0) { *status = ELMXX_SUCCESS; return; }
-    auto d = BuildSurfaceRunoffInfiltrationUrbanView(elm);
-    ELMXX::SurfaceRunoffInfiltrationUrban(d);
-    *status = ELMXX_SUCCESS;
-  } catch (...) { *status = ELMXX_ERR_INTERNAL; }
-}
-
-void ELMxxComputeHydrologyDrainageUrban(ELMxxType elm, ELMxxErrorCode *status) {
-  if (elm == nullptr || status == nullptr) {
-    if (status) *status = ELMXX_ERR_INVALID_ARGUMENT;
-    return;
-  }
-  try {
-    if (elm->numUrbanColumns <= 0) { *status = ELMXX_SUCCESS; return; }
-    auto d = BuildHydrologyDrainageUrbanView(elm);
-    ELMXX::HydrologyDrainageUrban(d);
     *status = ELMXX_SUCCESS;
   } catch (...) { *status = ELMXX_ERR_INTERNAL; }
 }
