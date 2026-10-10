@@ -467,8 +467,6 @@ void ELMxxSetQflxRunoff(ELMxxType elm, const double *v, int n, ELMxxErrorCode *s
 { ELMXX::SetView1D(elm->naturalCol.qflx_runoff, v, n, s); }
 
 
-void ELMxxSetQflxRunoffR(ELMxxType elm, const double *v, int n, ELMxxErrorCode *s)
-{ ELMXX::SetView1D(elm->naturalCol.qflx_runoff_r, v, n, s); }
 
 void ELMxxSetQflxSnwcpIceOut(ELMxxType elm, const double *v, int n, ELMxxErrorCode *s)
 { ELMXX::SetView1D(elm->naturalCol.qflx_snwcp_ice_out, v, n, s); }

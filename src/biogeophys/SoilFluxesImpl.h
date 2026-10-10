@@ -505,16 +505,11 @@ static void SoilFluxesNatural(SoilFluxesData &d) {
   Kokkos::parallel_for("SoilFlxNat_ZeroPatchOut", np,
       KOKKOS_LAMBDA(const int p) {
         d.eflx_sh_tot(p)      = 0.0;
-        d.eflx_sh_tot_r(p)    = 0.0;
         d.eflx_lh_tot(p)      = 0.0;
-        d.eflx_lh_tot_r(p)    = 0.0;
         d.eflx_lh_vege(p)     = 0.0;
         d.eflx_lh_vegt(p)     = 0.0;
         d.eflx_lh_grnd(p)     = 0.0;
         d.eflx_soil_grnd(p)   = 0.0;
-        d.eflx_soil_grnd_r(p) = 0.0;
-        d.eflx_lwrad_net_r(p) = 0.0;
-        d.eflx_lwrad_out_r(p) = 0.0;
         d.qflx_evap_tot(p)    = 0.0;
         d.qflx_evap_can(p)    = 0.0;
         d.qflx_evap_grnd(p)   = 0.0;
@@ -578,15 +573,12 @@ static void SoilFluxesNatural(SoilFluxesData &d) {
             - emg_c * SB * t_grnd0_c * t_grnd0_c * t_grnd0_c * (4.0 * tinc_c)
             - (d.eflx_sh_grnd(p) + d.qflx_evap_soi(p) * htvp_c);
 
-        d.eflx_soil_grnd_r(p) = d.eflx_soil_grnd(p);
 
         // ── Total fluxes ──
         d.eflx_sh_tot(p) = d.eflx_sh_veg(p) + d.eflx_sh_grnd(p);
         d.qflx_evap_tot(p) = d.qflx_evap_veg(p) + d.qflx_evap_soi(p);
         d.eflx_lh_tot(p) = HVAP * d.qflx_evap_veg(p) + htvp_c * d.qflx_evap_soi(p);
 
-        d.eflx_lh_tot_r(p) = d.eflx_lh_tot(p);
-        d.eflx_sh_tot_r(p) = d.eflx_sh_tot(p);
 
         // ── Evaporation partitioning ──
         const double ev_snow = d.qflx_ev_snow(p);
@@ -661,8 +653,6 @@ static void SoilFluxesNatural(SoilFluxesData &d) {
               + 4.0 * emg_c * SB * t_grnd0_c * t_grnd0_c * t_grnd0_c * tinc_c;
 
           d.eflx_lwrad_net(p) = d.eflx_lwrad_out(p) - forc_lw;
-          d.eflx_lwrad_net_r(p) = d.eflx_lwrad_out(p) - forc_lw;
-          d.eflx_lwrad_out_r(p) = d.eflx_lwrad_out(p);
         }
       });
   Kokkos::fence();

@@ -38,7 +38,6 @@ namespace ELMXX {
 ///   sabg_soil            solarabs_vars%sabg_soil_patch   SolarAbsorbedType.F90
 ///   sabg_snow            solarabs_vars%sabg_snow_patch   SolarAbsorbedType.F90
 ///   sabg_pen             solarabs_vars%sabg_pen_patch    SolarAbsorbedType.F90
-///   fsa_r                solarabs_vars%fsa_r_patch       SolarAbsorbedType.F90
 ///   sabg_lyr             solarabs_vars%sabg_lyr_patch    SolarAbsorbedType.F90
 ///   parveg               local variable (→ parveg_ln)   SurfaceRadiationMod.F90
 ///   fsr_vis_d            surfrad_vars%fsr_vis_d_patch    SurfaceRadiationMod.F90
@@ -231,10 +230,8 @@ struct NaturalPatchData {
   DECLARE_DEVICE_VIEW(1DReal, dlrad)             // ELM: energyflux_vars%dlrad_patch — downward LW below canopy [W/m²]
   DECLARE_DEVICE_VIEW(1DReal, ulrad)             // ELM: energyflux_vars%ulrad_patch — upward LW above surface [W/m²]
   DECLARE_DEVICE_VIEW(1DReal, t_ref2m)           // ELM: temperature_vars%t_ref2m_patch — 2-m air temp [K]
-  DECLARE_DEVICE_VIEW(1DReal, t_ref2m_r)         // ELM: temperature_vars%t_ref2m_r_patch — rural 2-m temp [K]
   DECLARE_DEVICE_VIEW(1DReal, q_ref2m)           // ELM: waterstate_vars%q_ref2m_patch — 2-m spec humidity [kg/kg]
   DECLARE_DEVICE_VIEW(1DReal, rh_ref2m)          // ELM: waterstate_vars%rh_ref2m_patch — 2-m RH [%]
-  DECLARE_DEVICE_VIEW(1DReal, rh_ref2m_r)        // ELM: waterstate_vars%rh_ref2m_r_patch — rural 2-m RH [%]
 
   // ── SurfaceRadiation outputs ─────────────────────────────────────────
 
@@ -259,7 +256,6 @@ struct NaturalPatchData {
   DECLARE_DEVICE_VIEW(1DReal, errseb) // ELM: veg_ef%errseb
   DECLARE_DEVICE_VIEW(1DReal, netrad) // ELM: veg_ef%netrad
   DECLARE_DEVICE_VIEW(1DReal, sabg_pen)     // ELM: solarabs_vars%sabg_pen_patch — penetrating [W/m²]
-  DECLARE_DEVICE_VIEW(1DReal, fsa_r)        // ELM: solarabs_vars%fsa_r_patch — rural absorbed [W/m²]
 
   // Sunlit fraction  [canopystate_type]
   DECLARE_DEVICE_VIEW(1DReal, fsun)         // ELM: canopystate_vars%fsun_patch — [0–1]
@@ -296,15 +292,10 @@ struct NaturalPatchData {
 
   // ── SoilFluxes outputs ────────────────────────────────────────
 
-  DECLARE_DEVICE_VIEW(1DReal, eflx_sh_tot_r)     // ELM: veg_ef%eflx_sh_tot_r — [W/m²]
-  DECLARE_DEVICE_VIEW(1DReal, eflx_lh_tot_r)     // ELM: veg_ef%eflx_lh_tot_r — [W/m²]
   DECLARE_DEVICE_VIEW(1DReal, eflx_lh_vege)      // ELM: veg_ef%eflx_lh_vege — [W/m²]
   DECLARE_DEVICE_VIEW(1DReal, eflx_lh_vegt)      // ELM: veg_ef%eflx_lh_vegt — [W/m²]
   DECLARE_DEVICE_VIEW(1DReal, eflx_lh_grnd)      // ELM: veg_ef%eflx_lh_grnd — [W/m²]
   DECLARE_DEVICE_VIEW(1DReal, eflx_soil_grnd)    // ELM: veg_ef%eflx_soil_grnd — [W/m²]
-  DECLARE_DEVICE_VIEW(1DReal, eflx_soil_grnd_r)  // ELM: veg_ef%eflx_soil_grnd_r — [W/m²]
-  DECLARE_DEVICE_VIEW(1DReal, eflx_lwrad_net_r)  // ELM: veg_ef%eflx_lwrad_net_r — [W/m²]
-  DECLARE_DEVICE_VIEW(1DReal, eflx_lwrad_out_r)  // ELM: veg_ef%eflx_lwrad_out_r — [W/m²]
   DECLARE_DEVICE_VIEW(1DReal, qflx_evap_can)     // ELM: veg_wf%qflx_evap_can — [mm/s]
   DECLARE_DEVICE_VIEW(1DReal, qflx_evap_grnd)    // ELM: veg_wf%qflx_evap_grnd — [mm/s]
   DECLARE_DEVICE_VIEW(1DReal, qflx_sub_snow)     // ELM: veg_wf%qflx_sub_snow — [mm/s]
@@ -452,10 +443,8 @@ struct NaturalPatchData {
     ALLOCATE_DEVICE_VIEW(dlrad,            Array1DReal, numPatches)
     ALLOCATE_DEVICE_VIEW(ulrad,            Array1DReal, numPatches)
     ALLOCATE_DEVICE_VIEW(t_ref2m,          Array1DReal, numPatches)
-    ALLOCATE_DEVICE_VIEW(t_ref2m_r,        Array1DReal, numPatches)
     ALLOCATE_DEVICE_VIEW(q_ref2m,          Array1DReal, numPatches)
     ALLOCATE_DEVICE_VIEW(rh_ref2m,         Array1DReal, numPatches)
-    ALLOCATE_DEVICE_VIEW(rh_ref2m_r,       Array1DReal, numPatches)
 
     // Outputs — absorbed / reflected
     ALLOCATE_DEVICE_VIEW(fsa,       Array1DReal, numPatches)
@@ -470,7 +459,6 @@ struct NaturalPatchData {
     ALLOCATE_DEVICE_VIEW(netrad,            Array1DReal, numPatches)
     ALLOCATE_DEVICE_VIEW(sabg_snow, Array1DReal, numPatches)
     ALLOCATE_DEVICE_VIEW(sabg_pen,  Array1DReal, numPatches)
-    ALLOCATE_DEVICE_VIEW(fsa_r,     Array1DReal, numPatches)
     ALLOCATE_DEVICE_VIEW(fsun,      Array1DReal, numPatches)
 
     // Layer absorption
@@ -502,15 +490,10 @@ struct NaturalPatchData {
     ALLOCATE_DEVICE_VIEW(qflx_snwcp_ice,    Array1DReal, numPatches)
 
     // ── SoilFluxes outputs ──
-    ALLOCATE_DEVICE_VIEW(eflx_sh_tot_r,     Array1DReal, numPatches)
-    ALLOCATE_DEVICE_VIEW(eflx_lh_tot_r,     Array1DReal, numPatches)
     ALLOCATE_DEVICE_VIEW(eflx_lh_vege,      Array1DReal, numPatches)
     ALLOCATE_DEVICE_VIEW(eflx_lh_vegt,      Array1DReal, numPatches)
     ALLOCATE_DEVICE_VIEW(eflx_lh_grnd,      Array1DReal, numPatches)
     ALLOCATE_DEVICE_VIEW(eflx_soil_grnd,    Array1DReal, numPatches)
-    ALLOCATE_DEVICE_VIEW(eflx_soil_grnd_r,  Array1DReal, numPatches)
-    ALLOCATE_DEVICE_VIEW(eflx_lwrad_net_r,  Array1DReal, numPatches)
-    ALLOCATE_DEVICE_VIEW(eflx_lwrad_out_r,  Array1DReal, numPatches)
     ALLOCATE_DEVICE_VIEW(qflx_evap_can,     Array1DReal, numPatches)
     ALLOCATE_DEVICE_VIEW(qflx_evap_grnd,    Array1DReal, numPatches)
     ALLOCATE_DEVICE_VIEW(qflx_sub_snow,     Array1DReal, numPatches)

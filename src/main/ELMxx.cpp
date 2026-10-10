@@ -415,7 +415,7 @@ void ELMxxGetSabgPen(ELMxxType elm, double *values, int length,
 void ELMxxGetFsaR(ELMxxType elm, double *values, int length,
                   ELMxxErrorCode *status) {
   if (!ELMXX::ValidateInputsWithData(elm, values, status)) return;
-  ELMXX::GetView1D(elm->naturalPatch.fsa_r, values, length, status);
+  ELMXX::GetView1D(elm->naturalPatch.fsa, values, length, status);
 }
 
 void ELMxxGetFsun(ELMxxType elm, double *values, int length,
@@ -2771,7 +2771,7 @@ void ELMxxGetTRef2m(ELMxxType elm, double *values, int length,
 void ELMxxGetTRef2mR(ELMxxType elm, double *values, int length,
                      ELMxxErrorCode *status) {
   if (!ELMXX::ValidateInputsWithData(elm, values, status)) return;
-  ELMXX::GetView1D(elm->naturalPatch.t_ref2m_r, values, length, status);
+  ELMXX::GetView1D(elm->naturalPatch.t_ref2m, values, length, status);
 }
 
 void ELMxxGetQRef2m(ELMxxType elm, double *values, int length,
@@ -2789,7 +2789,7 @@ void ELMxxGetRhRef2m(ELMxxType elm, double *values, int length,
 void ELMxxGetRhRef2mR(ELMxxType elm, double *values, int length,
                       ELMxxErrorCode *status) {
   if (!ELMXX::ValidateInputsWithData(elm, values, status)) return;
-  ELMXX::GetView1D(elm->naturalPatch.rh_ref2m_r, values, length, status);
+  ELMXX::GetView1D(elm->naturalPatch.rh_ref2m, values, length, status);
 }
 
 /* ===================================================================
@@ -3464,16 +3464,11 @@ ELMXX::SoilFluxesData BuildSoilFluxesView(ELMxxType elm, const ELMXX::ColumnSurf
   d.qflx_snwcp_ice = s.patch.qflx_snwcp_ice;
 
   d.eflx_sh_tot = s.patch.eflx_sh_tot;
-  d.eflx_sh_tot_r = s.patch.eflx_sh_tot_r;
   d.eflx_lh_tot = s.patch.eflx_lh_tot;
-  d.eflx_lh_tot_r = s.patch.eflx_lh_tot_r;
   d.eflx_lh_vege = s.patch.eflx_lh_vege;
   d.eflx_lh_vegt = s.patch.eflx_lh_vegt;
   d.eflx_lh_grnd = s.patch.eflx_lh_grnd;
   d.eflx_soil_grnd = s.patch.eflx_soil_grnd;
-  d.eflx_soil_grnd_r = s.patch.eflx_soil_grnd_r;
-  d.eflx_lwrad_net_r = s.patch.eflx_lwrad_net_r;
-  d.eflx_lwrad_out_r = s.patch.eflx_lwrad_out_r;
   d.qflx_evap_tot = s.patch.qflx_evap_tot;
   d.qflx_evap_can = s.patch.qflx_evap_can;
   d.qflx_snwcp_ice_col = s.col.qflx_snwcp_ice_col;
@@ -3815,7 +3810,6 @@ ELMXX::HydrologyDrainageData BuildHydrologyDrainageView(ELMxxType elm, const ELM
   d.h2osoi_vol = s.col.h2osoi_vol;
   d.endwb = s.col.endwb;
   d.qflx_runoff = s.col.qflx_runoff;
-  d.qflx_runoff_r = s.col.qflx_runoff_r;
   d.qflx_glcice_frz = s.col.qflx_glcice_frz;
   d.qflx_irr_demand = s.col.qflx_irr_demand;
 

@@ -83,10 +83,8 @@ void ComputeCanopyFluxes(_p_ELMxx &elm, const Real dtime) {
           patch.cgrndl(p)          = 0.0;
           patch.cgrnd(p)           = 0.0;
           patch.t_ref2m(p)         = 0.0;
-          patch.t_ref2m_r(p)       = 0.0;
           patch.q_ref2m(p)         = 0.0;
           patch.rh_ref2m(p)        = 0.0;
-          patch.rh_ref2m_r(p)      = 0.0;
           patch.rssun(p)           = 0.0;
           patch.rssha(p)           = 0.0;
 

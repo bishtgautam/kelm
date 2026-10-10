@@ -284,7 +284,8 @@ protected:
     check_1d_col("qflx_qrgwl", d.qflx_qrgwl);
     check_1d_col("qflx_runoff", d.qflx_runoff);
     check_1d_col("qflx_runoff_u", d.qflx_runoff_u);
-    check_1d_col("qflx_runoff_r", d.qflx_runoff_r);
+    // The natural surface is all rural: ELM's rural runoff is its runoff.
+    check_1d_col("qflx_runoff_r", d.qflx_runoff);
     check_1d_col("qflx_snwcp_ice", d.qflx_snwcp_ice);
     check_1d_col("qflx_glcice_frz", d.qflx_glcice_frz);
     check_1d_col("qflx_irr_demand", d.qflx_irr_demand);

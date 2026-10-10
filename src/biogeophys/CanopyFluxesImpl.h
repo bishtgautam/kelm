@@ -572,7 +572,6 @@ void CanopyFluxesPatch(int p,
   // ── 2-m diagnostics ───────────────────────────────────────────────
   const double t_ref2m_val = thm + temp1_val * dth_val * (1.0 / temp12m_val - 1.0 / temp1_val);
   patch.t_ref2m(p)   = t_ref2m_val;
-  patch.t_ref2m_r(p) = t_ref2m_val;
 
   const double q_ref2m_val = forc_q + temp2_val * dqh_val * (1.0 / temp22m_val - 1.0 / temp2_val);
   patch.q_ref2m(p) = q_ref2m_val;
@@ -582,7 +581,6 @@ void CanopyFluxesPatch(int p,
   QSat(t_ref2m_val, forc_pbot, es_2m, esdT_2m, qs_2m, qsdT_2m);
   const double rh_ref2m_val = fmin(100.0, q_ref2m_val / qs_2m * 100.0);
   patch.rh_ref2m(p)   = rh_ref2m_val;
-  patch.rh_ref2m_r(p) = rh_ref2m_val;
 
   // ── Downward / upward longwave radiation ──────────────────────────
   patch.dlrad(p) = (1.0 - emv) * emg * forc_lwrad

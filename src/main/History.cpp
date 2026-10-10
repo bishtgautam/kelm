@@ -653,26 +653,26 @@ void RegisterAllHistoryFields(_p_ELMxx &elm) {
                        "net heat flux into lake/snow surface, excluding light transmission",
                        false);
   RegisterLakeRules(elm);
-  // Urban-only fields (ELM set_nourb=spval): placeholder natural sources,
-  // never read; the URBAN_ONLY rules take the urban surface's value, or
+  // Urban-only fields (ELM set_nourb=spval): no natural source (Array1DReal()
+  // registers none); the urban rules take the urban surface's value, or
   // spval where a cell has no urban. Off by default.
-  RegisterHistoryField(elm, "TBUILD", HistLevel::COL, elm.naturalCol.t_grnd, "K",
+  RegisterHistoryField(elm, "TBUILD", HistLevel::COL, Array1DReal(), "K",
                        "internal urban building temperature", false);
-  RegisterHistoryField(elm, "URBAN_AC", HistLevel::COL, elm.naturalCol.t_grnd, "W/m^2",
+  RegisterHistoryField(elm, "URBAN_AC", HistLevel::COL, Array1DReal(), "W/m^2",
                        "urban air conditioning flux", false);
-  RegisterHistoryField(elm, "URBAN_HEAT", HistLevel::COL, elm.naturalCol.t_grnd, "W/m^2",
+  RegisterHistoryField(elm, "URBAN_HEAT", HistLevel::COL, Array1DReal(), "W/m^2",
                        "urban heating flux", false);
-  RegisterHistoryField(elm, "WASTEHEAT", HistLevel::COL, elm.naturalCol.t_grnd, "W/m^2",
+  RegisterHistoryField(elm, "WASTEHEAT", HistLevel::COL, Array1DReal(), "W/m^2",
                        "sensible heat flux from heating/cooling sources of urban waste heat", false);
-  RegisterHistoryField(elm, "HEAT_FROM_AC", HistLevel::COL, elm.naturalCol.t_grnd, "W/m^2",
+  RegisterHistoryField(elm, "HEAT_FROM_AC", HistLevel::COL, Array1DReal(), "W/m^2",
                        "sensible heat flux put into canyon due to heat removed from air conditioning", false);
-  RegisterHistoryField(elm, "TSA_U", HistLevel::COL, elm.naturalCol.t_grnd, "K",
+  RegisterHistoryField(elm, "TSA_U", HistLevel::COL, Array1DReal(), "K",
                        "Urban 2m air temperature", false);
-  RegisterHistoryField(elm, "TG_U", HistLevel::COL, elm.naturalCol.t_grnd, "K",
+  RegisterHistoryField(elm, "TG_U", HistLevel::COL, Array1DReal(), "K",
                        "Urban ground temperature", false);
-  RegisterHistoryField(elm, "FSH_U", HistLevel::COL, elm.naturalCol.t_grnd, "W/m^2",
+  RegisterHistoryField(elm, "FSH_U", HistLevel::COL, Array1DReal(), "W/m^2",
                        "Urban sensible heat", false);
-  RegisterHistoryField(elm, "FIRA_U", HistLevel::COL, elm.naturalCol.t_grnd, "W/m^2",
+  RegisterHistoryField(elm, "FIRA_U", HistLevel::COL, Array1DReal(), "W/m^2",
                        "Urban net infrared (longwave) radiation", false);
   RegisterUrbanRules(elm);
 }
@@ -705,6 +705,8 @@ void HistoryAccumulate(_p_ELMxx &elm) {
     HistFieldDef &f = elm.hist.masterlist[idx];
     Array1DReal hbuf = f.hbuf;
     Array1DReal src = f.source;
+    // No natural source: an urban-only field (its natural value is unused).
+    const bool no_natural = (src.data() == nullptr);
     Array1DReal src2 = f.source2;
     const bool is_product = (f.source2.data() != nullptr);
     const AvgFlag flag = f.avgflag;
@@ -748,7 +750,9 @@ void HistoryAccumulate(_p_ELMxx &elm) {
         "HistoryAccumulate", elm.numNaturalColumns,
         KOKKOS_LAMBDA(const int c) {
           Real val;
-          if (patch_level) {
+          if (no_natural) {
+            val = 0.0;
+          } else if (patch_level) {
             Real acc = 0.0;
             const int np = col_npfts(c);
             const int p0 = col_pfti(c);

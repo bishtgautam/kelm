@@ -2102,7 +2102,6 @@ ELMXX_EXTERN void ELMxxSetQflxRsubSat(ELMxxType elm, const double *values, int l
 ELMXX_EXTERN void ELMxxSetQflxLnd2ocn(ELMxxType elm, const double *values, int length, ELMxxErrorCode *status);
 ELMXX_EXTERN void ELMxxSetQflxQrgwl(ELMxxType elm, const double *values, int length, ELMxxErrorCode *status);
 ELMXX_EXTERN void ELMxxSetQflxRunoff(ELMxxType elm, const double *values, int length, ELMxxErrorCode *status);
-ELMXX_EXTERN void ELMxxSetQflxRunoffR(ELMxxType elm, const double *values, int length, ELMxxErrorCode *status);
 ELMXX_EXTERN void ELMxxSetQflxSnwcpIceOut(ELMxxType elm, const double *values, int length, ELMxxErrorCode *status);
 ELMXX_EXTERN void ELMxxSetQflxGlciceFrz(ELMxxType elm, const double *values, int length, ELMxxErrorCode *status);
 ELMXX_EXTERN void ELMxxSetQflxIrrDemand(ELMxxType elm, const double *values, int length, ELMxxErrorCode *status);

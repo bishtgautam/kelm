@@ -211,9 +211,6 @@ void BareGroundFluxesPatch(int p,
   QSat(t_ref2m_val, forc_pbot, es_2m, esdT_2m, qs_2m, qsdT_2m);
   patch.rh_ref2m(p) = fmin(100.0, q_ref2m_val / qs_2m * 100.0);
 
-  // Rural 2-m diagnostics (natural soil/crop → always written)
-  patch.t_ref2m_r(p)  = t_ref2m_val;
-  patch.rh_ref2m_r(p) = patch.rh_ref2m(p);
 }
 
 } // namespace ELMXX

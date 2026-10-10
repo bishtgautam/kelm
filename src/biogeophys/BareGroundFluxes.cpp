@@ -50,10 +50,8 @@ void ComputeBareGroundFluxes(_p_ELMxx &elm) {
           patch.cgrndl(p)         = 0.0;
           patch.cgrnd(p)          = 0.0;
           patch.t_ref2m(p)        = 0.0;
-          patch.t_ref2m_r(p)      = 0.0;
           patch.q_ref2m(p)        = 0.0;
           patch.rh_ref2m(p)       = 0.0;
-          patch.rh_ref2m_r(p)     = 0.0;
 
           BareGroundFluxesPatch(p, col, patch);
         }

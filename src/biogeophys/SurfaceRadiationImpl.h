@@ -58,7 +58,6 @@ void SurfaceRadiationPatch(
   Real l_sabg      = 0.0;
   Real l_sabg_soil = 0.0;
   Real l_sabg_snow = 0.0;
-  Real l_fsa_r     = 0.0;
   Real l_parveg    = 0.0;
 
   Real trd[NUMRAD] = {0.0, 0.0};
@@ -75,8 +74,6 @@ void SurfaceRadiationPatch(
       l_parveg = cad_ib + cai_ib; // PAR = VIS band
     }
 
-    // fsa_r: all patches assumed soil/crop in Phase 1
-    l_fsa_r += cad_ib + cai_ib;
 
     // Transmitted = solar fluxes incident on ground
     trd[ib] = patch.forc_solad(p, ib) * patch.ftdd(p, ib);
@@ -98,7 +95,6 @@ void SurfaceRadiationPatch(
                       + tri[ib] * (1.0 - col.albgri(c, ib));
     l_sabg  += absrad;
     l_fsa   += absrad;
-    l_fsa_r += absrad;
 
     // No snow layers → sabg_snow = sabg_soil = sabg (after band loop)
     // (handled below, after the band accumulation is complete)
@@ -218,7 +214,6 @@ void SurfaceRadiationPatch(
   patch.sabg(p)      = l_sabg;
   patch.sabg_soil(p) = l_sabg_soil;
   patch.sabg_snow(p) = l_sabg_snow;
-  patch.fsa_r(p)     = l_fsa_r;
   patch.parveg(p)    = l_parveg;
 
   // fsun: pass-through (already set via setter before compute)

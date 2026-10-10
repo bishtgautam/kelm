@@ -310,7 +310,6 @@ struct NaturalColumnData {
   DECLARE_DEVICE_VIEW(1DReal, qflx_lnd2ocn)    // ELM: col_wf%qflx_lnd2ocn — land-ocean flux [mm/s]
   DECLARE_DEVICE_VIEW(1DReal, qflx_qrgwl)      // ELM: col_wf%qflx_qrgwl — groundwater recharge [mm/s]
   DECLARE_DEVICE_VIEW(1DReal, qflx_runoff)     // ELM: col_wf%qflx_runoff — total runoff [mm/s]
-  DECLARE_DEVICE_VIEW(1DReal, qflx_runoff_r)   // ELM: col_wf%qflx_runoff_r — rural runoff [mm/s]
   DECLARE_DEVICE_VIEW(1DReal, qflx_snwcp_ice_out) // ELM: col_wf%qflx_snwcp_ice — snow capping ice output [mm/s]
   DECLARE_DEVICE_VIEW(1DReal, qflx_glcice_frz) // ELM: col_wf%qflx_glcice_frz — glacier ice [mm/s]
   DECLARE_DEVICE_VIEW(1DReal, qflx_irr_demand) // ELM: col_wf%qflx_irr_demand — irrigation demand [mm/s]
@@ -533,7 +532,6 @@ struct NaturalColumnData {
     ALLOCATE_DEVICE_VIEW(qflx_lnd2ocn,    Array1DReal, numColumns)
     ALLOCATE_DEVICE_VIEW(qflx_qrgwl,      Array1DReal, numColumns)
     ALLOCATE_DEVICE_VIEW(qflx_runoff,     Array1DReal, numColumns)
-    ALLOCATE_DEVICE_VIEW(qflx_runoff_r,   Array1DReal, numColumns)
     ALLOCATE_DEVICE_VIEW(qflx_snwcp_ice_out, Array1DReal, numColumns)
     ALLOCATE_DEVICE_VIEW(qflx_glcice_frz, Array1DReal, numColumns)
     ALLOCATE_DEVICE_VIEW(qflx_irr_demand, Array1DReal, numColumns)
