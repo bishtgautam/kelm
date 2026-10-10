@@ -3053,6 +3053,23 @@ ELMXX_EXTERN void ELMxxHistorySetLandunitWeights(ELMxxType elm,
                                                  int length,
                                                  ELMxxErrorCode *status);
 
+/// Urban blending for history (plan Stage 6.7, U6). Per natural column (one
+/// per cell, `length` of them) the cell's packed urban landunits as a CSR
+/// list: lun_idx[lun_ptr[c] .. lun_ptr[c+1]-1], nidx entries in all. Per
+/// packed urban landunit (nurb) its weight on the cell; per urban column
+/// (5*nurb, landunit k owning columns 5k..5k+4: roof, sunlit wall, shaded
+/// wall, impervious road, pervious road) its weight on the landunit and
+/// ELM's urbanf/urbans c2l scale factors. Each field's urban value follows
+/// its UrbanRule (HistData.h). Call after ELMxxHistorySetLandunitWeights.
+ELMXX_EXTERN void ELMxxHistorySetUrbanWeights(ELMxxType elm, const int *lun_ptr,
+                                              const int *lun_idx, int nidx,
+                                              const double *wt_urb_lun,
+                                              const double *col_wt,
+                                              const double *col_sf,
+                                              const double *col_ss, int nurb,
+                                              int length,
+                                              ELMxxErrorCode *status);
+
 /// Number of currently-active history fields, in activation order.
 ELMXX_EXTERN int ELMxxHistoryActiveCount(ELMxxType elm, ELMxxErrorCode *status);
 

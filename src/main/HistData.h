@@ -37,6 +37,29 @@ enum class HistLevel { COL, PATCH_TO_COL };
 enum class LakeRule { NATURAL_ONLY, ZERO, CONST, COL, PATCH,
                       LAKE_ONLY_COL, LAKE_ONLY_PATCH };
 
+/// What a field is over the URBAN landunits (plan Stage 6.7, U6), so a
+/// cell's value is ELM's landunit-weighted mean over natural + lake + urban.
+/// The rules mirror LakeRule and are read off ELM's own h0 over a 100% urban
+/// cell (brazil_urban100), not guessed.
+///   UNSET         no urban value yet: the cell value is spval wherever the
+///                 cell carries urban weight -- never a natural+lake mean
+///                 mislabelled as the cell's (the first cut of U6).
+///   NATURAL_ONLY  ELM's value is missing (spval) over urban: urban is
+///                 excluded from the cell mean.
+///   ZERO / CONST  ELM's urban value is zero / a constant (urban_const).
+///   COL / PATCH   the urban surface's own field, urbanCol.<urban_name> /
+///                 urbanPatch.<urban_name>, averaged over the landunit's
+///                 columns by ELM's c2l with urban_scale (subgridAveMod
+///                 create_scale_c2l); a column holding spval is skipped.
+///   URBAN_ONLY_COL / URBAN_ONLY_PATCH   an urban-only field (ELM
+///                 set_nourb=spval): the cell value IS the urban landunits'
+///                 mean, spval without urban.
+enum class UrbanRule { UNSET, NATURAL_ONLY, ZERO, CONST, COL, PATCH,
+                       URBAN_ONLY_COL, URBAN_ONLY_PATCH };
+
+/// ELM's c2l_scale_type for an urban column (subgridAveMod create_scale_c2l).
+enum class UrbanScale { UNITY, URBANF, URBANS };
+
 /// How a step's value combines into hbuf — ELM's avgflag ('A','I','X','M').
 enum class AvgFlag { AVG, INST, MAX, MIN };
 
@@ -66,6 +89,10 @@ struct HistFieldDef {
   std::string lake_name;  // COL/PATCH: lakeCol/lakePatch field
   std::string lake_name2; // optional second factor, as source2
   double lake_const = 0.0;
+  UrbanRule urban_rule = UrbanRule::UNSET;
+  UrbanScale urban_scale = UrbanScale::UNITY;
+  std::string urban_name;  // COL/PATCH: urbanCol/urbanPatch field
+  double urban_const = 0.0;
 };
 
 /// Per-model history state: the masterlist and which of it is active.
@@ -78,6 +105,15 @@ struct HistoryData {
   // none) and the two landunit weights on the cell. Unset -> natural only.
   Array1DI4 lake_of_natcol;
   Array1DReal wt_nat, wt_lake;
+  // Per natural column (= per cell), the cell's packed urban landunits as a
+  // CSR list: urb_lun_idx(urb_lun_ptr(c) .. urb_lun_ptr(c+1)-1). Packed urban
+  // landunit k owns urban columns 5k..5k+4 (roof, sunlit wall, shaded wall,
+  // impervious road, pervious road), one patch each (p = c). Per landunit its
+  // weight on the cell; per urban column its weight on the landunit and
+  // ELM's urbanf/urbans c2l scale factors. Unset -> no urban in the mean.
+  Array1DI4 urb_lun_ptr, urb_lun_idx;
+  Array1DReal wt_urb_lun;
+  Array1DReal urb_col_wt, urb_col_sf, urb_col_ss;
 };
 
 /// Combine one step's value into hbuf per avgflag — ELM's hist_update_hbuf

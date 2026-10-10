@@ -166,6 +166,27 @@ Array1DReal LakeView(_p_ELMxx &e, LakeRule rule, const std::string &n) {
   throw std::logic_error("LakeView: no lake field " + n);
 }
 
+void SetUrbanRule(_p_ELMxx &elm, const std::string &name, UrbanRule rule,
+                  UrbanScale scale = UrbanScale::UNITY,
+                  const std::string &urban_name = "", double urban_const = 0.0) {
+  const auto it = elm.hist.by_name.find(name);
+  if (it == elm.hist.by_name.end()) {
+    throw std::logic_error("SetUrbanRule: unknown field " + name);
+  }
+  HistFieldDef &f = elm.hist.masterlist[it->second];
+  f.urban_rule = rule;
+  f.urban_scale = scale;
+  f.urban_name = urban_name;
+  f.urban_const = urban_const;
+}
+
+/// urbanCol / urbanPatch field by name, resolved per accumulate call (the
+/// urban surface is allocated after the fields are registered).
+Array1DReal UrbanView(_p_ELMxx &e, UrbanRule rule, const std::string &n) {
+  (void)e; (void)rule;
+  throw std::logic_error("UrbanView: no urban field " + n);
+}
+
 /// Each field's value over the lake, from ELM's own h0 over a 100% lake cell
 /// (brazil_lake100, 2026-10-04): '_' (spval) -> NATURAL_ONLY, the default;
 /// identically 0 -> ZERO; a cold-start constant -> CONST; otherwise the lake
@@ -521,10 +542,18 @@ void HistoryAccumulate(_p_ELMxx &elm) {
   Array1DReal wtcol = elm.naturalPatch.wtcol;
   // Lake blending is on once the driver has set the landunit weights and
   // the lake surface exists (plan Stage 6.5, L5).
-  const bool blend = elm.lakeSurfaceAllocated && elm.hist.wt_nat.size() > 0;
+  const bool weights = elm.hist.wt_nat.size() > 0;
+  const bool blend = elm.lakeSurfaceAllocated && weights;
   Array1DI4 lake_of = elm.hist.lake_of_natcol;
   Array1DReal wn = elm.hist.wt_nat;
   Array1DReal wl = elm.hist.wt_lake;
+  // Urban blending is on once the driver has set the urban landunit lists
+  // (plan Stage 6.7, U6).
+  const bool urb = weights && elm.hist.urb_lun_ptr.size() > 0;
+  Array1DI4 uptr = elm.hist.urb_lun_ptr;
+  Array1DI4 uidx = elm.hist.urb_lun_idx;
+  Array1DReal wu = elm.hist.wt_urb_lun;
+  Array1DReal ucw = elm.hist.urb_col_wt;
 
   for (size_t idx : elm.hist.active) {
     HistFieldDef &f = elm.hist.masterlist[idx];
@@ -547,6 +576,20 @@ void HistoryAccumulate(_p_ELMxx &elm) {
     const bool lake_product = (lsrc2.data() != nullptr);
     const double lconst = f.lake_const;
 
+    const UrbanRule urule = f.urban_rule;
+    const bool urban_only = (urule == UrbanRule::URBAN_ONLY_COL ||
+                             urule == UrbanRule::URBAN_ONLY_PATCH);
+    Array1DReal usrc;
+    if (urb && (urule == UrbanRule::COL || urule == UrbanRule::PATCH ||
+                urban_only)) {
+      usrc = UrbanView(elm, urule, f.urban_name);
+    }
+    Array1DReal uscale = (f.urban_scale == UrbanScale::URBANF) ? elm.hist.urb_col_sf
+                       : (f.urban_scale == UrbanScale::URBANS) ? elm.hist.urb_col_ss
+                       : Array1DReal();
+    const bool scaled = (uscale.data() != nullptr);
+    const double uconst = f.urban_const;
+
     Kokkos::parallel_for(
         "HistoryAccumulate", elm.numNaturalColumns,
         KOKKOS_LAMBDA(const int c) {
@@ -563,22 +606,69 @@ void HistoryAccumulate(_p_ELMxx &elm) {
           } else {
             val = is_product ? src(c) * src2(c) : src(c);
           }
+
+          // The urban landunits' contribution: ELM's c2l over each landunit's
+          // five columns (spval columns skipped), then l2g by wtgcell.
+          // Inactive (0-weight) landunits contribute nothing, as in ELM.
+          Real unum = 0.0, uden = 0.0;
+          bool unset = false;
+          if (urb) {
+            for (int i = uptr(c); i < uptr(c + 1); ++i) {
+              const int k = uidx(i);
+              if (!(wu(k) > 0.0)) continue;
+              if (urule == UrbanRule::UNSET) { unset = true; continue; }
+              if (urule == UrbanRule::NATURAL_ONLY) continue;
+              Real lv = 0.0, sw = 0.0;
+              if (urule == UrbanRule::ZERO || urule == UrbanRule::CONST) {
+                lv = (urule == UrbanRule::CONST) ? uconst : 0.0;
+                sw = 1.0;
+              } else {
+                for (int s = 0; s < 5; ++s) {
+                  const int uc = 5 * k + s;
+                  const Real v = usrc(uc);
+                  if (!(ucw(uc) != 0.0) || v == SPVAL) continue;
+                  lv += v * (scaled ? uscale(uc) : 1.0) * ucw(uc);
+                  sw += ucw(uc);
+                }
+                if (sw > 0.0) lv /= sw;
+              }
+              if (sw > 0.0) {
+                unum += wu(k) * lv;
+                uden += wu(k);
+              }
+            }
+          }
+
           if (lake_only) {
             // The cell value is the lake's, or missing without a lake.
             const int lk = blend ? lake_of(c) : -1;
             val = (lk >= 0) ? lsrc(lk) : SPVAL;
-          } else if (rule != LakeRule::NATURAL_ONLY) {
-            const int lk = lake_of(c);
-            if (lk >= 0) {
-              Real lval = 0.0;
-              if (rule == LakeRule::CONST) {
-                lval = lconst;
-              } else if (rule != LakeRule::ZERO) {
-                lval = lake_product ? lsrc(lk) * lsrc2(lk) : lsrc(lk);
+          } else if (urban_only) {
+            val = (uden > 0.0) ? unum / uden : SPVAL;
+          } else if (unset) {
+            // No urban value for this field yet: never a mislabelled mean.
+            val = SPVAL;
+          } else {
+            // ELM's c2g/p2g mean over the landunits holding a value. Applied
+            // only when another landunit contributes, so a natural-only cell
+            // keeps its natural value bit for bit.
+            const int lk = (rule != LakeRule::NATURAL_ONLY) ? lake_of(c) : -1;
+            if (lk >= 0 || uden > 0.0) {
+              Real num = 0.0, den = 0.0;
+              if (wn(c) > 0.0) { num = wn(c) * val; den = wn(c); }
+              if (lk >= 0) {
+                Real lval = 0.0;
+                if (rule == LakeRule::CONST) {
+                  lval = lconst;
+                } else if (rule != LakeRule::ZERO) {
+                  lval = lake_product ? lsrc(lk) * lsrc2(lk) : lsrc(lk);
+                }
+                num += wl(c) * lval;
+                den += wl(c);
               }
-              // ELM's c2g/p2g mean over the landunits holding a value.
-              const Real w = wn(c) + wl(c);
-              val = (w > 0.0) ? (wn(c) * val + wl(c) * lval) / w : val;
+              num += unum;
+              den += uden;
+              val = (den > 0.0) ? num / den : val;
             }
           }
           Combine(hbuf(c), val, flag, nacs);
@@ -648,6 +738,50 @@ void ELMxxHistorySetLandunitWeights(ELMxxType elm, const int *lake_of_natcol,
     Kokkos::deep_copy(h.lake_of_natcol, lo);
     Kokkos::deep_copy(h.wt_nat, wn);
     Kokkos::deep_copy(h.wt_lake, wl);
+    *status = ELMXX_SUCCESS;
+  } catch (...) { *status = ELMXX_ERR_INTERNAL; }
+}
+
+void ELMxxHistorySetUrbanWeights(ELMxxType elm, const int *lun_ptr,
+                                 const int *lun_idx, int nidx,
+                                 const double *wt_urb_lun, const double *col_wt,
+                                 const double *col_sf, const double *col_ss,
+                                 int nurb, int length, ELMxxErrorCode *status) {
+  if (!ELMXX::ValidateInputsWithData(elm, lun_ptr, status)) return;
+  if (length != elm->numNaturalColumns || nurb < 0 || nidx < 0 ||
+      (nidx > 0 && lun_idx == nullptr) ||
+      (nurb > 0 && (wt_urb_lun == nullptr || col_wt == nullptr ||
+                    col_sf == nullptr || col_ss == nullptr)) ||
+      lun_ptr[0] != 0 || lun_ptr[length] != nidx) {
+    *status = ELMXX_ERR_INVALID_ARGUMENT;
+    return;
+  }
+  for (int i = 0; i < nidx; ++i) {
+    if (lun_idx[i] < 0 || lun_idx[i] >= nurb) {
+      *status = ELMXX_ERR_INVALID_ARGUMENT;
+      return;
+    }
+  }
+  try {
+    auto &h = elm->hist;
+    auto copy_i = [](ELMXX::Array1DI4 &v, const char *nm, const int *a, int n) {
+      v = ELMXX::Array1DI4(std::string(nm), n > 0 ? n : 1);
+      auto m = Kokkos::create_mirror_view(v);
+      for (int i = 0; i < n; ++i) m(i) = a[i];
+      Kokkos::deep_copy(v, m);
+    };
+    auto copy_r = [](ELMXX::Array1DReal &v, const char *nm, const double *a, int n) {
+      v = ELMXX::Array1DReal(std::string(nm), n > 0 ? n : 1);
+      auto m = Kokkos::create_mirror_view(v);
+      for (int i = 0; i < n; ++i) m(i) = a[i];
+      Kokkos::deep_copy(v, m);
+    };
+    copy_i(h.urb_lun_ptr, "hist_urb_lun_ptr", lun_ptr, length + 1);
+    copy_i(h.urb_lun_idx, "hist_urb_lun_idx", lun_idx, nidx);
+    copy_r(h.wt_urb_lun, "hist_wt_urb_lun", wt_urb_lun, nurb);
+    copy_r(h.urb_col_wt, "hist_urb_col_wt", col_wt, 5 * nurb);
+    copy_r(h.urb_col_sf, "hist_urb_col_sf", col_sf, 5 * nurb);
+    copy_r(h.urb_col_ss, "hist_urb_col_ss", col_ss, 5 * nurb);
     *status = ELMXX_SUCCESS;
   } catch (...) { *status = ELMXX_ERR_INTERNAL; }
 }
