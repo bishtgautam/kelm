@@ -44,6 +44,8 @@ using namespace elmxx;
 using namespace ELMXX;
 
 static constexpr double RTOL = 1.0e-7;
+// Absolute layer-temperature tolerance [K]; see the t_soisno check.
+static constexpr double ATOL_T = 1.0e-9;
 
 // ── Kokkos helpers (shared) ─────────────────────────────────────────
 
@@ -439,6 +441,22 @@ protected:
               expect_near(actual21[NLEVSNO + 1 + j], row[NLEVSNO + j],
                           col_tag + ":t_soisno_soil[" + std::to_string(j) + "]");
             }
+          }
+
+          // Absolute check, per layer. RTOL on a ~274 K temperature allows
+          // 2.7e-5 K, while ELM moves a bedrock layer ~1e-6 K per step, so the
+          // relative check passed a road solve that stopped at nlevbed and
+          // never updated layers 11-15. Report each layer's ELM movement
+          // alongside: a layer whose error equals its movement was not solved.
+          const double *tin = get_2d_row_ptr(inputs, "t_soisno", ci, n2);
+          for (int j = 0; j < nlev_check; ++j) {
+            const double expected = row[NLEVSNO + j];
+            if (std::fabs(expected) >= 1.0e+35) continue;
+            const double err = std::fabs(actual21[NLEVSNO + 1 + j] - expected);
+            const double moved = tin ? std::fabs(expected - tin[NLEVSNO + j]) : 0.0;
+            EXPECT_LT(err, ATOL_T)
+                << col_tag << ":t_soisno_soil[" << j << "] abs err=" << err
+                << " K, ELM moved the layer " << moved << " K this step";
           }
         }
       }

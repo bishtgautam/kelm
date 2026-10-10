@@ -1481,8 +1481,12 @@ void SoilTemperatureUrban(int c, const SoilTemperatureData &d)
                            col_type == ICOL_SUNWALL ||
                            col_type == ICOL_SHADEWALL);
 
-  // Effective nlevbed: NLEVURB for nonroad, d.nlevbed(c) for road
-  const int nlevbed_eff = is_nonroad ? NLEVURB : d.nlevbed(c);
+  // Bottom of the solve: NLEVURB for roof/walls, NLEVGRND for roads -- ELM's
+  // jbot (SoilTemperatureMod.F90:328-333). Not nlevbed: that only selects
+  // bedrock thermal properties (SoilThermPropUrban). Bounding roads by nlevbed
+  // froze their five bedrock layers and insulated layer 10, the same defect
+  // the natural wrapper had (see AssemblePentadiagonalMatrix).
+  const int nlevbed_eff = is_nonroad ? NLEVURB : NLEVGRND;
 
   // ── Step 1: Thermal properties (with urban overrides) ───────────
   double tk[N21], cv[N21];
