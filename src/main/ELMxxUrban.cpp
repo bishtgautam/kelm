@@ -220,6 +220,11 @@ void UrbanGatherForcing(_p_ELMxx &e) {
         for (int s = 0; s < 5; ++s) {
           const int c = cols[s];
           const int p = col.col_pfti(c);
+          // ELM elm_drv_init: the snow layers' ice fraction at the start of
+          // the step, which compaction's non-soil melt branch reads.
+          for (int sl = 0; sl < -col.snl(c); ++sl)
+            col.frac_iceold(c, ElmSnowSlot(sl)) = col.h2osoi_ice_sno(c, sl) /
+                (col.h2osoi_liq_sno(c, sl) + col.h2osoi_ice_sno(c, sl));
           col.forc_t_col(c)     = nat.forc_t_col(nc);
           col.forc_th_col(c)    = nat.forc_th_col(nc);
           col.forc_q_col(c)     = nat.forc_q_col(nc);
@@ -856,7 +861,7 @@ void UrbanSnowLayers(_p_ELMxx &e, double dtime) {
   const auto col = e.urbanCol;
   Kokkos::parallel_for("UrbanSnowLayers", a.numNoLakeC, KOKKOS_LAMBDA(const int f) {
     const int c = a.filter_nolakec(f);
-    SnowCompactionColumn(c, col, dtime);
+    SnowCompactionColumn(c, col, dtime, /*soil=*/false);
     CombineSnowLayersColumn(c, col, dtime);
     DivideSnowLayersColumn(c, col);
 

@@ -167,7 +167,8 @@ void SnowWaterColumn(const int c, const NaturalColumnData &col,
 // ELM: SnowHydrologyMod :: SnowCompaction
 KOKKOS_INLINE_FUNCTION
 void SnowCompactionColumn(const int c, const NaturalColumnData &col,
-                          const double dtime) {
+                          const double dtime,
+                          const bool soil = true) {   // ELM: col_pp%is_soil .or. is_crop
   constexpr double c2 = 23.0e-3;
   constexpr double c3 = 2.777e-6;
   constexpr double c4 = 0.04;
@@ -195,7 +196,13 @@ void SnowCompactionColumn(const int c, const NaturalColumnData &col,
       // are soil columns, so it takes the swe_old/int_snow branch — not the
       // frac_iceold branch, which applies only to non-soil columns.
       double ddz3 = 0.0;
-      if (col.imelt(c, ElmSnowSlot(j)) == 1) {
+      if (col.imelt(c, ElmSnowSlot(j)) == 1 && !soil) {
+        // Non-soil columns (urban): ELM's frac_iceold branch, from the ice
+        // fraction at the start of the step (elm_drv_init).
+        const double fio = col.frac_iceold(c, ElmSnowSlot(j));
+        const double fi = col.h2osoi_ice_sno(c, j) / wx;
+        ddz3 = -1.0 / dtime * Kokkos::fmax(0.0, (fio - fi) / fio);
+      } else if (col.imelt(c, ElmSnowSlot(j)) == 1) {
         ddz3 = Kokkos::fmax(0.0, Kokkos::fmin(1.0, (col.swe_old(c, ElmSnowSlot(j)) - wx) / wx));
         if ((col.swe_old(c, ElmSnowSlot(j)) - wx) > 0.0) {
           double wsum = 0.0;

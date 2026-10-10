@@ -1433,11 +1433,15 @@ void ComputeHeatDiffFluxAndFactorUrbanNonroad(
     fact[j] = dt / Kokkos::fmax(cv[j], 1.0e-30);
   }
 
-  // fn: standard temperature-gradient flux for non-bottom layers
+  // fn: standard temperature-gradient flux for non-bottom layers. The
+  // bottom snow layer's neighbour is soil layer 1, past the standing-water
+  // node (SoilTempCon::below) -- j + 1 here put a roof under its first snow
+  // layer against the SSW slot (nhcell roofs, 0.5 K at their first layer).
   for (int j = j_top; j < j_bot; ++j) {
-    const double dz_iface = d.z(c, j + 1) - d.z(c, j);
+    const int jn = below(j);
+    const double dz_iface = d.z(c, jn) - d.z(c, j);
     if (dz_iface > 1.0e-10) {
-      fn[j] = tk[j] * (d.t_soisno(c, j + 1) - d.t_soisno(c, j)) / dz_iface;
+      fn[j] = tk[j] * (d.t_soisno(c, jn) - d.t_soisno(c, j)) / dz_iface;
     }
   }
 

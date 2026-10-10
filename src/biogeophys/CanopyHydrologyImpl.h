@@ -372,7 +372,8 @@ void CanopyHydrologyColumn(
     col.t_soisno_sno(c, NEW_SNOW_SLOT)   = Kokkos::fmin(TFRZ, forc_t_c);
     col.h2osoi_ice_sno(c, NEW_SNOW_SLOT) = h2osno;
     col.h2osoi_liq_sno(c, NEW_SNOW_SLOT) = 0.0;
-    col.frac_iceold(c, NEW_SNOW_SLOT)    = 1.0;
+    // frac_iceold is ELM-ordered over NLEVTOT, like swe_old and imelt.
+    col.frac_iceold(c, ElmSnowSlot(NEW_SNOW_SLOT)) = 1.0;
     col.snw_rds(c, NEW_SNOW_SLOT)        = SNW_RDS_MIN;
   }
 
