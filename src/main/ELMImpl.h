@@ -170,8 +170,15 @@ struct _p_ELMxx {
   // frac_h2osfc == 0, which is every step any reference binary recorded.
   int    use_modified_infil = 0;  // SurfaceRunoffInfiltration: modified infiltration
   double e_ice            = 6.0;  // Ice impedance exponent (elm_varcon)
-  double pc               = 0.5;  // SurfaceRunoffInfiltration: ponding threshold
-  double mu               = 0.5;  // SurfaceRunoffInfiltration: h2osfc outflow exponent
+  // Infiltration's percolation threshold and connectivity exponent. ELM sets
+  // pc = pc_grid(g) (SoilHydrologyMod.F90:451), read from surfdata 'pc' or
+  // defaulted to 0.4 (SoilHydrologyType.F90:567-569) -- the same pc that
+  // h2osfc_thresh is built from -- and takes mu from elm_varcon (:45). These
+  // were 0.5/0.5, which only matters once h2osfc exceeds h2osfc_thresh: no
+  // twin reached that until nhcell_urban's March melt (U-N1), where ELM
+  // drains 45 mm in the step frac_h2osfc crosses 0.4 and ELMxx kept it.
+  double pc               = 0.4;    // SurfaceRunoffInfiltration: percolation threshold
+  double mu               = 0.13889; // SurfaceRunoffInfiltration: connectivity exponent (elm_varcon mu)
   // ELM's elm_varcon value; it was 10.0 here, latent while urban hydrology
   // has never run coupled (no replay reaches an urban ponding branch).
   double pondmx_urban     = 1.0;  // ELM: elm_varcon pondmx_urban, urban max ponding [mm]

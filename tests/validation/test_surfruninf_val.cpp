@@ -177,8 +177,8 @@ protected:
     d.e_ice = e_ice;
     d.h2osfcflag = 1;
     d.use_modified_infil = false;  // ELM default; only matters when frac_h2osfc > 0
-    d.pc = 0.5;
-    d.mu = 0.5;
+    d.pc = 0.4;      // ELM pc_grid default (SoilHydrologyType.F90:569)
+    d.mu = 0.13889;  // ELM elm_varcon mu
     d.pondmx_urban = 1.0;  // ELM: elm_varcon pondmx_urban
 
     // ── Load column metadata ──

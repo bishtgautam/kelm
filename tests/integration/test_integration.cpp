@@ -2108,8 +2108,8 @@ protected:
       sd.e_ice = e_ice;
       sd.h2osfcflag = 1;
       sd.use_modified_infil = true;
-      sd.pc = 0.5;
-      sd.mu = 0.5;
+      sd.pc = 0.4;      // ELM pc_grid default (SoilHydrologyType.F90:569)
+      sd.mu = 0.13889;  // ELM elm_varcon mu
       sd.pondmx_urban = 1.0;  // ELM: elm_varcon pondmx_urban
 
       kv::bulk_int(sd.snl, snl_vec);
