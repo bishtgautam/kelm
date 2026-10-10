@@ -124,7 +124,7 @@ struct UrbanSurfaceRadData {
 /// `thermal`: the surface energy balance, the layer heat solve's combined and
 /// SoilTemperature (_p1) layouts, and the patch's radiative and turbulent
 /// fluxes. One record is one ELM urban column and its single patch (wtcol 1),
-/// indexed by urban landunit (docs/data_structures.md §7.3).
+/// indexed by urban landunit (docs/data_structures.md §4.2).
 // ELMxx-only: ELM keeps these in col_es/col_ef and veg_es/veg_ef for every column type
 struct UrbanSurfaceEnergyData {
 
@@ -484,7 +484,7 @@ struct UrbanSurfaceWaterData {
 /// What only the roads need: the soil thermal properties below the
 /// impervious layers, the pervious road's hydraulic properties, roots and
 /// humidity factor, and its water table and aquifer. The impervious road
-/// carries the hydraulic and water-table groups unused (§7.9).
+/// carries the hydraulic and water-table groups unused.
 // ELMxx-only: ELM keeps these in soilstate_vars/soilhydrology_vars for every column type
 struct UrbanRoadSoilData {
 
@@ -650,7 +650,7 @@ struct UrbanData {
   // ── Per-surface radiation data (5 surface types) ───────────────────
 
   // One record per surface: ELM's five urban columns (and their patches),
-  // indexed by landunit k. Plan B, docs/data_structures.md §7.
+  // indexed by landunit k. docs/data_structures.md §4.2.
   UrbanSurfaceData roof;           // ELM: _roof suffix of the per-surface variables; column itype 71
   UrbanWallData    sunlitWall;     // ELM: _sunwall suffix of the per-surface variables; itype 72
   UrbanWallData    shadedWall;     // ELM: _shadewall suffix of the per-surface variables; itype 73

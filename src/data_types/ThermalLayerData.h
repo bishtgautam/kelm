@@ -8,7 +8,7 @@
 namespace ELMXX {
 
 /// The ground or building-material layer stack of one surface: layer
-/// temperatures and layer geometry (docs/data_structures.md §7.2).
+/// temperatures and layer geometry (docs/data_structures.md §3).
 ///
 /// Every surface has one: the natural column, the roof, both walls and both
 /// roads. Embedded as member `thermal` where it is needed (C-like

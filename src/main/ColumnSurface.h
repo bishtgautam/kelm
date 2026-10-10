@@ -6,7 +6,7 @@
 /// ELM runs SoilTemperature, SoilFluxes, the snow kernels and the soil
 /// hydrology over every soil-like column, urban ones included, through
 /// filters. ELMxx keeps natural columns in naturalCol/naturalPatch and each
-/// urban surface in its own record (urban.roof, ...; plan B). The kernels'
+/// urban surface in its own record (urban.roof, ...). The kernels'
 /// per-kernel data structs are shared; their builders are not: these build
 /// them from naturalCol/naturalPatch and the shared metadata, and the urban
 /// builders (Build*ViewUrban) from an UrbanSurfaceRef. Cell-level forcing

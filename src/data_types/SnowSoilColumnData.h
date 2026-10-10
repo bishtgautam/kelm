@@ -8,7 +8,7 @@
 namespace ELMXX {
 
 /// Snow, layer water, and the water fluxes the snow and hydrology kernels
-/// move, for a surface that holds them (docs/data_structures.md §7.2).
+/// move, for a surface that holds them (docs/data_structures.md §3).
 ///
 /// The natural column, the roof and both roads have one; the walls do not,
 /// because a wall never holds snow or water. Embedded as member `snowsoil`

@@ -37,7 +37,7 @@ namespace ELMXX {
 ///   sub_surf_abs_SW      solarabs_vars%sub_surf_abs_SW_col  SolarAbsorbedType.F90
 struct NaturalColumnData {
 
-  // ── Shared surface structs (docs/data_structures.md §7) ─────────────
+  // ── Shared surface structs (docs/data_structures.md §3) ─────────────
   // The soil layer stack and the snow/water state, in the structs every
   // surface that has them embeds (urban roof, walls and roads too).
   ThermalLayerData   thermal;   // layer temperatures and geometry, NLEVGRND layers

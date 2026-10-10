@@ -1,6 +1,6 @@
 /// @file UrbanSurface.h
 /// One urban surface record as the urban column kernels' view builders see
-/// it (docs/data_structures.md §4.2, §7.4).
+/// it (docs/data_structures.md §4.4).
 ///
 /// The urban counterpart of ColumnSurfaceRef (natural columns only): the
 /// views of one surface record of `urban` (roof, sunlit wall, shaded wall,

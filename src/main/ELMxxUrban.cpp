@@ -1,6 +1,6 @@
 /// @file ELMxxUrban.cpp
-/// The urban landunit on the coupled path (plan Stage 6.7; plan B,
-/// docs/data_structures.md §7).
+/// The urban landunit on the coupled path
+/// (docs/data_structures.md §4).
 ///
 /// The urban surface is one container, `urban` (UrbanData): one record per
 /// packed urban landunit, with ELM's five urban columns -- roof, sunlit
@@ -175,7 +175,7 @@ UrbanSurfaceRef MakeUrbanSurfaceRef(_p_ELMxx &e, int s) { return MakeUrbanSurfac
 // ═══════════════════════════════════════════════════════════════════════
 // The column kernels' view builders for an urban surface record: the
 // natural builders' (ELMxx.cpp) assignments, each field taken from the
-// record member that holds it (docs/data_structures.md §7.4). Kept in step
+// record member that holds it (docs/data_structures.md §4.4). Kept in step
 // with the natural builders by construction: generated from them.
 // ═══════════════════════════════════════════════════════════════════════
 

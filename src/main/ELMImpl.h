@@ -56,7 +56,7 @@ struct _p_ELMxx {
   // --- Per-surface-type data ---
   NaturalColumnData naturalCol;   // column-level views for natural vegetation
   NaturalPatchData  naturalPatch; // patch-level views for natural vegetation
-  // The urban surface (plan B, docs/data_structures.md §7): one record per
+  // The urban surface (docs/data_structures.md §4): one record per
   // packed urban landunit, each of ELM's five urban columns (roof, sunlit
   // wall, shaded wall, impervious road, pervious road) and its single patch
   // a member of `urban` (urban.roof, ...), indexed by landunit k.
