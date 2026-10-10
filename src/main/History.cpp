@@ -294,11 +294,16 @@ void RegisterUrbanRules(_p_ELMxx &elm) {
   SetUrbanRule(elm, "DSTDEP", R::COL, S::UNITY, "flx_dst_dep");
   // Urban-only fields (ELM set_nourb=spval).
   SetUrbanRule(elm, "TBUILD", R::URBAN_ONLY_COL, S::UNITY, "t_building");
-  SetUrbanRule(elm, "URBAN_AC", R::URBAN_ONLY_COL, S::URBANF, "eflx_urban_ac");
-  SetUrbanRule(elm, "URBAN_HEAT", R::URBAN_ONLY_COL, S::URBANF, "eflx_urban_heat");
+  // ELM set_nourb=0: cell means with zero over natural and lake.
+  SetUrbanRule(elm, "URBAN_AC", R::COL, S::URBANF, "eflx_urban_ac");
+  SetUrbanRule(elm, "URBAN_HEAT", R::COL, S::URBANF, "eflx_urban_heat");
+  SetUrbanRule(elm, "WASTEHEAT", R::PATCH, S::URBANF, "eflx_wasteheat");
+  SetUrbanRule(elm, "HEAT_FROM_AC", R::PATCH, S::URBANF, "eflx_heat_from_ac");
+  for (const char *n : {"URBAN_AC", "URBAN_HEAT", "WASTEHEAT", "HEAT_FROM_AC"}) {
+    elm.hist.masterlist[elm.hist.by_name.at(n)].natural_zero = true;
+    SetLakeRule(elm, n, LakeRule::ZERO);
+  }
   SetUrbanRule(elm, "TG_U", R::URBAN_ONLY_COL, S::URBANS, "t_grnd");
-  SetUrbanRule(elm, "WASTEHEAT", R::URBAN_ONLY_PATCH, S::URBANF, "eflx_wasteheat");
-  SetUrbanRule(elm, "HEAT_FROM_AC", R::URBAN_ONLY_PATCH, S::URBANF, "eflx_heat_from_ac");
   SetUrbanRule(elm, "TSA_U", R::URBAN_ONLY_PATCH, S::UNITY, "t_ref2m_u");
   SetUrbanRule(elm, "FSH_U", R::URBAN_ONLY_PATCH, S::URBANF, "eflx_sh_tot_u");
   SetUrbanRule(elm, "FIRA_U", R::URBAN_ONLY_PATCH, S::URBANF, "eflx_lwrad_net_u");
@@ -702,6 +707,7 @@ void HistoryAccumulate(_p_ELMxx &elm) {
     const bool is_product = (f.source2.data() != nullptr);
     const AvgFlag flag = f.avgflag;
     const bool patch_level = (f.level == HistLevel::PATCH_TO_COL);
+    const bool natural_zero = f.natural_zero;
 
     const bool lake_only = (f.lake_rule == LakeRule::LAKE_ONLY_COL ||
                             f.lake_rule == LakeRule::LAKE_ONLY_PATCH);
@@ -750,6 +756,7 @@ void HistoryAccumulate(_p_ELMxx &elm) {
           } else {
             val = is_product ? src(c) * src2(c) : src(c);
           }
+          if (natural_zero) val = 0.0;
 
           // The urban landunits' contribution: ELM's c2l over each landunit's
           // five columns (spval columns skipped), then l2g by wtgcell.

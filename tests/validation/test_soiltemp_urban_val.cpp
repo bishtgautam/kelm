@@ -476,6 +476,7 @@ TEST_F(SoilTempUrbanValidation, Timestep10)  { validate_timestep(10);  }
 TEST_F(SoilTempUrbanValidation, Timestep50)  { validate_timestep(50);  }
 TEST_F(SoilTempUrbanValidation, Timestep100) { validate_timestep(100); }
 TEST_F(SoilTempUrbanValidation, Timestep200) { validate_timestep(200); }
+TEST_F(SoilTempUrbanValidation, Timestep123) { validate_timestep(123); }
 
 // ─── main ────────────────────────────────────────────────────────────
 

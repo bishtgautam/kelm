@@ -848,8 +848,9 @@ void UrbanWaterTable(_p_ELMxx &e) {
 
 /// Compaction, combine, divide on the urban snow, then the tail of
 /// HydrologyNoDrainage: t_grnd re-weighted from the settled layers and the
-/// volumetric water updated (roof and walls over nlevurb).
-// ELM: SnowHydrologyMod :: SnowCompaction, CombineSnowLayers, DivideSnowLayers; HydrologyNoDrainage (t_grnd, h2osoi_vol)
+/// volumetric water updated (roof and walls over nlevurb); then ELM's
+/// driver-level Bonan snow fraction for urban columns.
+// ELM: SnowHydrologyMod :: SnowCompaction, CombineSnowLayers, DivideSnowLayers; HydrologyNoDrainage (t_grnd, h2osoi_vol); elm_driver (urban frac_sno)
 void UrbanSnowLayers(_p_ELMxx &e, double dtime) {
   const auto a = e.urbanAux;
   const auto col = e.urbanCol;
@@ -875,6 +876,13 @@ void UrbanSnowLayers(_p_ELMxx &e, double dtime) {
       col.h2osoi_vol(c, j) = col.h2osoi_liq_soi(c, j) / (dzj * DENH2O)
                            + col.h2osoi_ice_soi(c, j) / (dzj * DENICE);
     }
+
+    // ELM's driver, right after LakeHydrology (elm_driver.F90, "Fraction of
+    // soil covered by snow"): urban columns take Bonan (1996),
+    // frac_sno = min(snow_depth/0.05, 1). Nothing urban runs between the end
+    // of HydrologyNoDrainage and that point, and the t_grnd above uses
+    // frac_sno_eff (1 on urban), so it lands here unchanged.
+    col.frac_sno(c) = Kokkos::fmin(col.snow_depth(c) / 0.05, 1.0);
   });
   Kokkos::fence();
 }

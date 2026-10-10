@@ -93,6 +93,9 @@ struct HistFieldDef {
   UrbanScale urban_scale = UrbanScale::UNITY;
   std::string urban_name;  // COL/PATCH: urbanCol/urbanPatch field
   std::string urban_name2; // optional second factor, as source2
+  // ELM set_nourb=0: a cell mean in which every non-urban landunit counts
+  // as zero (URBAN_AC, URBAN_HEAT, WASTEHEAT, HEAT_FROM_AC).
+  bool natural_zero = false;
   double urban_const = 0.0;
 };
 

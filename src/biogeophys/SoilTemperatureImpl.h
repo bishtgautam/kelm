@@ -1354,7 +1354,12 @@ void SoilThermPropUrban(
 
     for (int j = j_start; j <= j_end; ++j) {
       if (j < j_end) {
-        const int jn = j + 1;
+        // The bottom snow layer's neighbour is soil layer 1, past the
+        // standing-water node (SoilTempCon::below), as in SoilThermProp. This
+        // was j + 1 -- the SSW slot, at z = 0 -- so a road under its first
+        // snow layer got a wrong snow/soil interface conductivity: open item
+        // U-S1, 0.97 K on nhcell's pervious road at its first snow layer.
+        const int jn = below(j);
         const double dz_span = d.z(c, jn) - d.z(c, j);
         if (dz_span > 1.0e-10) {
           const double dz_lower = d.zi(c, j + 1) - d.z(c, j);
