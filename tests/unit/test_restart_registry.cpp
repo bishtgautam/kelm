@@ -112,7 +112,7 @@ TEST_F(RestartRegistryTest, SetReachesLiveState) {
 
 /// 2D views flatten row-major (buf[i*n2 + j]), independent of layout.
 TEST_F(RestartRegistryTest, TwoDimensionalFieldShape) {
-  const int i = find("natcol:t_soisno_soi");
+  const int i = find("natcol:thermal.t_soisno_soi");
   ASSERT_GE(i, 0);
   int n1, n2;
   info(i, n1, n2);

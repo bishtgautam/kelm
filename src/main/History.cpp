@@ -189,10 +189,10 @@ Array1DReal UrbanView(_p_ELMxx &e, UrbanRule rule, const std::string &n) {
   if (rule == UrbanRule::COL || rule == UrbanRule::URBAN_ONLY_COL) {
     auto &c = e.urbanCol;
     if (n == "t_grnd") return c.t_grnd;
-    if (n == "h2osno") return c.h2osno;
-    if (n == "snow_depth") return c.snow_depth;
-    if (n == "frac_sno") return c.frac_sno;
-    if (n == "frac_sno_eff") return c.frac_sno_eff;
+    if (n == "h2osno") return c.snowsoil.h2osno;
+    if (n == "snow_depth") return c.snowsoil.snow_depth;
+    if (n == "frac_sno") return c.snowsoil.frac_sno;
+    if (n == "frac_sno_eff") return c.snowsoil.frac_sno_eff;
     if (n == "t_h2osfc") return c.t_h2osfc;
     if (n == "qflx_surf") return c.qflx_surf;
     if (n == "errh2o") return c.errh2o;
@@ -208,15 +208,15 @@ Array1DReal UrbanView(_p_ELMxx &e, UrbanRule rule, const std::string &n) {
     if (n == "snow_sources") return c.snow_sources;
     if (n == "snow_sinks") return c.snow_sinks;
     if (n == "h2osno_old") return c.h2osno_old;
-    if (n == "qflx_sl_top_soil") return c.qflx_sl_top_soil;
+    if (n == "qflx_sl_top_soil") return c.snowsoil.qflx_sl_top_soil;
     if (n == "qflx_h2osfc_to_ice") return c.qflx_h2osfc_to_ice;
     if (n == "qflx_snwcp_ice_col") return c.qflx_snwcp_ice_col;
     if (n == "t_building") return c.t_building;
     if (n == "eflx_urban_ac") return c.eflx_urban_ac;
     if (n == "eflx_urban_heat") return c.eflx_urban_heat;
-    if (n == "flx_bc_dep") return c.flx_bc_dep;
-    if (n == "flx_oc_dep") return c.flx_oc_dep;
-    if (n == "flx_dst_dep") return c.flx_dst_dep;
+    if (n == "flx_bc_dep") return c.snowsoil.flx_bc_dep;
+    if (n == "flx_oc_dep") return c.snowsoil.flx_oc_dep;
+    if (n == "flx_dst_dep") return c.snowsoil.flx_dst_dep;
   } else {
     auto &p = e.urbanPatch;
     if (n == "t_veg") return p.t_veg;
@@ -387,20 +387,20 @@ void RegisterAllHistoryFields(_p_ELMxx &elm) {
   // ── Column-level state ────────────────────────────────────────────────
   RegisterHistoryField(elm, "TG", HistLevel::COL, elm.naturalCol.t_grnd, "K",
                        "ground temperature", true);
-  RegisterHistoryField(elm, "H2OSNO", HistLevel::COL, elm.naturalCol.h2osno,
+  RegisterHistoryField(elm, "H2OSNO", HistLevel::COL, elm.naturalCol.snowsoil.h2osno,
                        "mm", "snow water equivalent", true);
   RegisterHistoryField(elm, "SNOW_DEPTH", HistLevel::COL,
-                       elm.naturalCol.snow_depth, "m",
+                       elm.naturalCol.snowsoil.snow_depth, "m",
                        "snow height of snow covered area", true);
   // SNOWDP is a genuinely different quantity from SNOW_DEPTH: ELM's
   // snowdp = snow_depth * frac_sno_eff (HydrologyNoDrainageMod.F90). It has
   // to be accumulated as a per-step product -- see HistData.h's source2.
-  RegisterHistoryField(elm, "SNOWDP", HistLevel::COL, elm.naturalCol.snow_depth,
+  RegisterHistoryField(elm, "SNOWDP", HistLevel::COL, elm.naturalCol.snowsoil.snow_depth,
                        "m", "gridcell mean snow height", true, AvgFlag::AVG,
-                       elm.naturalCol.frac_sno_eff);
-  RegisterHistoryField(elm, "FSNO", HistLevel::COL, elm.naturalCol.frac_sno,
+                       elm.naturalCol.snowsoil.frac_sno_eff);
+  RegisterHistoryField(elm, "FSNO", HistLevel::COL, elm.naturalCol.snowsoil.frac_sno,
                        "1", "fraction of ground covered by snow", true);
-  RegisterHistoryField(elm, "INT_SNOW", HistLevel::COL, elm.naturalCol.int_snow,
+  RegisterHistoryField(elm, "INT_SNOW", HistLevel::COL, elm.naturalCol.snowsoil.int_snow,
                        "mm", "accumulated swe (vegetated landunits only)", true);
   RegisterHistoryField(elm, "H2OSFC", HistLevel::COL, elm.naturalCol.h2osfc,
                        "mm", "surface water depth", true);
@@ -479,7 +479,7 @@ void RegisterAllHistoryFields(_p_ELMxx &elm) {
                        elm.naturalCol.h2osno_old, "mm",
                        "snow water at the start of the step", false);
   RegisterHistoryField(elm, "QFLX_SL_TOP_SOIL", HistLevel::COL,
-                       elm.naturalCol.qflx_sl_top_soil, "mm/s",
+                       elm.naturalCol.snowsoil.qflx_sl_top_soil, "mm/s",
                        "top snow layer eliminated into the soil", false);
   RegisterHistoryField(elm, "QFLX_H2OSFC_TO_ICE", HistLevel::COL,
                        elm.naturalCol.qflx_h2osfc_to_ice, "mm/s",
@@ -511,13 +511,13 @@ void RegisterAllHistoryFields(_p_ELMxx &elm) {
   // and nothing anywhere reports a zero. A tape with BCDEP identically zero
   // says the coupler field is not arriving.
   RegisterHistoryField(elm, "BCDEP", HistLevel::COL,
-                       elm.naturalCol.flx_bc_dep, "kg/m^2/s",
+                       elm.naturalCol.snowsoil.flx_bc_dep, "kg/m^2/s",
                        "total black carbon deposition", false);
   RegisterHistoryField(elm, "OCDEP", HistLevel::COL,
-                       elm.naturalCol.flx_oc_dep, "kg/m^2/s",
+                       elm.naturalCol.snowsoil.flx_oc_dep, "kg/m^2/s",
                        "total organic carbon deposition", false);
   RegisterHistoryField(elm, "DSTDEP", HistLevel::COL,
-                       elm.naturalCol.flx_dst_dep, "kg/m^2/s",
+                       elm.naturalCol.snowsoil.flx_dst_dep, "kg/m^2/s",
                        "total dust deposition", false);
 
   // ── Diagnostic-only fields, default OFF ──────────────────────────────

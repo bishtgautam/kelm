@@ -127,7 +127,7 @@ protected:
   /// Forcing as the driver leaves it: the natural column's and the shared
   /// per-cell precipitation, which ELMxxLakeGatherForcing copies.
   void Force(double tbot, double rain, double snow, double sw) {
-    Set("natcol:forc_t_col", {tbot});
+    Set("natcol:snowsoil.forc_t_col", {tbot});
     Set("natcol:forc_th_col", {tbot});
     Set("natcol:forc_q_col", {tbot > 273.15 ? 0.008 : 0.002});
     Set("natcol:forc_pbot_col", {1.0e5});

@@ -100,25 +100,25 @@ void ELMxxDestroy(ELMxxType *elm, ELMxxErrorCode *status) {
 void ELMxxSetSnl(ELMxxType elm, const int *values, int length,
                  ELMxxErrorCode *status) {
   if (!ELMXX::ValidateInputsWithData(elm, values, status)) return;
-  ELMXX::SetView1D(elm->naturalCol.snl, values, length, status);
+  ELMXX::SetView1D(elm->naturalCol.snowsoil.snl, values, length, status);
 }
 
 void ELMxxSetSnowDepth(ELMxxType elm, const double *values, int length,
                        ELMxxErrorCode *status) {
   if (!ELMXX::ValidateInputsWithData(elm, values, status)) return;
-  ELMXX::SetView1D(elm->naturalCol.snow_depth, values, length, status);
+  ELMXX::SetView1D(elm->naturalCol.snowsoil.snow_depth, values, length, status);
 }
 
 void ELMxxSetFracSno(ELMxxType elm, const double *values, int length,
                      ELMxxErrorCode *status) {
   if (!ELMXX::ValidateInputsWithData(elm, values, status)) return;
-  ELMXX::SetView1D(elm->naturalCol.frac_sno, values, length, status);
+  ELMXX::SetView1D(elm->naturalCol.snowsoil.frac_sno, values, length, status);
 }
 
 void ELMxxSetForcAer(ELMxxType elm, const double *values, const int size[2],
                      ELMxxErrorCode *status) {
   if (!ELMXX::ValidateInputsWithSize(elm, values, size, status)) return;
-  ELMXX::SetView2D(elm->naturalCol.forc_aer, values, size, status);
+  ELMXX::SetView2D(elm->naturalCol.snowsoil.forc_aer, values, size, status);
 }
 
 void ELMxxSetAlbgrd(ELMxxType elm, const double *values, const int size[2],
@@ -1300,19 +1300,19 @@ void ELMxxGetUrbanQflxTranEvapPerRoad(ELMxxType elm, double *values, int length,
 void ELMxxSetH2osno(ELMxxType elm, const double *values, int length,
                     ELMxxErrorCode *status) {
   if (!ELMXX::ValidateInputsWithData(elm, values, status)) return;
-  ELMXX::SetView1D(elm->naturalCol.h2osno, values, length, status);
+  ELMXX::SetView1D(elm->naturalCol.snowsoil.h2osno, values, length, status);
 }
 
 void ELMxxSetIntSnow(ELMxxType elm, const double *values, int length,
                      ELMxxErrorCode *status) {
   if (!ELMXX::ValidateInputsWithData(elm, values, status)) return;
-  ELMXX::SetView1D(elm->naturalCol.int_snow, values, length, status);
+  ELMXX::SetView1D(elm->naturalCol.snowsoil.int_snow, values, length, status);
 }
 
 void ELMxxSetFracSnoEff(ELMxxType elm, const double *values, int length,
                         ELMxxErrorCode *status) {
   if (!ELMXX::ValidateInputsWithData(elm, values, status)) return;
-  ELMXX::SetView1D(elm->naturalCol.frac_sno_eff, values, length, status);
+  ELMXX::SetView1D(elm->naturalCol.snowsoil.frac_sno_eff, values, length, status);
 }
 
 void ELMxxSetH2osfc(ELMxxType elm, const double *values, int length,
@@ -1330,7 +1330,7 @@ void ELMxxSetMicroSigma(ELMxxType elm, const double *values, int length,
 void ELMxxSetNMelt(ELMxxType elm, const double *values, int length,
                    ELMxxErrorCode *status) {
   if (!ELMXX::ValidateInputsWithData(elm, values, status)) return;
-  ELMXX::SetView1D(elm->naturalCol.n_melt, values, length, status);
+  ELMXX::SetView1D(elm->naturalCol.snowsoil.n_melt, values, length, status);
 }
 
 void ELMxxSetTGrnd(ELMxxType elm, const double *values, int length,
@@ -1342,31 +1342,31 @@ void ELMxxSetTGrnd(ELMxxType elm, const double *values, int length,
 void ELMxxSetDoCapsnow(ELMxxType elm, const int *values, int length,
                        ELMxxErrorCode *status) {
   if (!ELMXX::ValidateInputsWithData(elm, values, status)) return;
-  ELMXX::SetView1D(elm->naturalCol.do_capsnow, values, length, status);
+  ELMXX::SetView1D(elm->naturalCol.snowsoil.do_capsnow, values, length, status);
 }
 
 void ELMxxSetQflxSnowMelt(ELMxxType elm, const double *values, int length,
                           ELMxxErrorCode *status) {
   if (!ELMXX::ValidateInputsWithData(elm, values, status)) return;
-  ELMXX::SetView1D(elm->naturalCol.qflx_snow_melt, values, length, status);
+  ELMXX::SetView1D(elm->naturalCol.snowsoil.qflx_snow_melt, values, length, status);
 }
 
 void ELMxxSetQflxSnomelt(ELMxxType elm, const double *values, int length,
                          ELMxxErrorCode *status) {
   if (!ELMXX::ValidateInputsWithData(elm, values, status)) return;
-  ELMXX::SetView1D(elm->naturalCol.qflx_snomelt, values, length, status);
+  ELMXX::SetView1D(elm->naturalCol.snowsoil.qflx_snomelt, values, length, status);
 }
 
 void ELMxxSetQflxRainGrnd(ELMxxType elm, const double *values, int length,
                           ELMxxErrorCode *status) {
   if (!ELMXX::ValidateInputsWithData(elm, values, status)) return;
-  ELMXX::SetView1D(elm->naturalCol.qflx_rain_grnd, values, length, status);
+  ELMXX::SetView1D(elm->naturalCol.snowsoil.qflx_rain_grnd, values, length, status);
 }
 
 void ELMxxSetForcTCol(ELMxxType elm, const double *values, int length,
                       ELMxxErrorCode *status) {
   if (!ELMXX::ValidateInputsWithData(elm, values, status)) return;
-  ELMXX::SetView1D(elm->naturalCol.forc_t_col, values, length, status);
+  ELMXX::SetView1D(elm->naturalCol.snowsoil.forc_t_col, values, length, status);
 }
 
 /* ===================================================================
@@ -1440,31 +1440,31 @@ void ELMxxSetPatchItype(ELMxxType elm, const int *values, int length,
 void ELMxxGetH2osno(ELMxxType elm, double *values, int length,
                     ELMxxErrorCode *status) {
   if (!ELMXX::ValidateInputsWithData(elm, values, status)) return;
-  ELMXX::GetView1D(elm->naturalCol.h2osno, values, length, status);
+  ELMXX::GetView1D(elm->naturalCol.snowsoil.h2osno, values, length, status);
 }
 
 void ELMxxGetSnowDepth(ELMxxType elm, double *values, int length,
                        ELMxxErrorCode *status) {
   if (!ELMXX::ValidateInputsWithData(elm, values, status)) return;
-  ELMXX::GetView1D(elm->naturalCol.snow_depth, values, length, status);
+  ELMXX::GetView1D(elm->naturalCol.snowsoil.snow_depth, values, length, status);
 }
 
 void ELMxxGetIntSnow(ELMxxType elm, double *values, int length,
                      ELMxxErrorCode *status) {
   if (!ELMXX::ValidateInputsWithData(elm, values, status)) return;
-  ELMXX::GetView1D(elm->naturalCol.int_snow, values, length, status);
+  ELMXX::GetView1D(elm->naturalCol.snowsoil.int_snow, values, length, status);
 }
 
 void ELMxxGetFracSno(ELMxxType elm, double *values, int length,
                      ELMxxErrorCode *status) {
   if (!ELMXX::ValidateInputsWithData(elm, values, status)) return;
-  ELMXX::GetView1D(elm->naturalCol.frac_sno, values, length, status);
+  ELMXX::GetView1D(elm->naturalCol.snowsoil.frac_sno, values, length, status);
 }
 
 void ELMxxGetFracSnoEff(ELMxxType elm, double *values, int length,
                         ELMxxErrorCode *status) {
   if (!ELMXX::ValidateInputsWithData(elm, values, status)) return;
-  ELMXX::GetView1D(elm->naturalCol.frac_sno_eff, values, length, status);
+  ELMXX::GetView1D(elm->naturalCol.snowsoil.frac_sno_eff, values, length, status);
 }
 
 void ELMxxGetFracH2osfc(ELMxxType elm, double *values, int length,
@@ -1482,19 +1482,19 @@ void ELMxxGetH2osfc(ELMxxType elm, double *values, int length,
 void ELMxxGetQflxRainGrnd(ELMxxType elm, double *values, int length,
                           ELMxxErrorCode *status) {
   if (!ELMXX::ValidateInputsWithData(elm, values, status)) return;
-  ELMXX::GetView1D(elm->naturalCol.qflx_rain_grnd, values, length, status);
+  ELMXX::GetView1D(elm->naturalCol.snowsoil.qflx_rain_grnd, values, length, status);
 }
 
 void ELMxxGetQflxSnowGrnd(ELMxxType elm, double *values, int length,
                           ELMxxErrorCode *status) {
   if (!ELMXX::ValidateInputsWithData(elm, values, status)) return;
-  ELMXX::GetView1D(elm->naturalCol.qflx_snow_grnd, values, length, status);
+  ELMXX::GetView1D(elm->naturalCol.snowsoil.qflx_snow_grnd, values, length, status);
 }
 
 void ELMxxGetSnl(ELMxxType elm, int *values, int length,
                  ELMxxErrorCode *status) {
   if (!ELMXX::ValidateInputsWithData(elm, values, status)) return;
-  ELMXX::GetView1D(elm->naturalCol.snl, values, length, status);
+  ELMXX::GetView1D(elm->naturalCol.snowsoil.snl, values, length, status);
 }
 
 /* ===================================================================
@@ -1629,13 +1629,13 @@ void ELMxxUpdateGroundTemperatureNatural(ELMxxType elm,
     const auto col = elm->naturalCol;
     Kokkos::parallel_for("UpdateGroundTemperature", elm->numNaturalColumns,
         KOKKOS_LAMBDA(const int c) {
-          const int snl = col.snl(c);
+          const int snl = col.snowsoil.snl(c);
           const double fh = col.frac_h2osfc(c);
-          const double t_soil1 = col.t_soisno_soi(c, 0);
+          const double t_soil1 = col.thermal.t_soisno_soi(c, 0);
           const double t_ssw = col.t_h2osfc(c);
           if (snl < 0) {
-            const double fs = col.frac_sno_eff(c);
-            const double t_top = col.t_soisno_sno(c, -snl - 1);   // H7 top
+            const double fs = col.snowsoil.frac_sno_eff(c);
+            const double t_top = col.snowsoil.t_soisno_sno(c, -snl - 1);   // H7 top
             col.t_grnd(c) = fs * t_top + (1.0 - fs - fh) * t_soil1 + fh * t_ssw;
           } else {
             col.t_grnd(c) = (1.0 - fh) * t_soil1 + fh * t_ssw;
@@ -1815,13 +1815,13 @@ void GatherFromSplit(ELMxxType elm, ELMXX::Array2DReal combined,
 
 void RefreshCombinedFromSplit(ELMxxType elm) {
   GatherFromSplit(elm, elm->naturalCol.t_soisno,
-                  elm->naturalCol.t_soisno_sno, elm->naturalCol.t_soisno_soi);
+                  elm->naturalCol.snowsoil.t_soisno_sno, elm->naturalCol.thermal.t_soisno_soi);
   GatherFromSplit(elm, elm->naturalCol.h2osoi_liq,
-                  elm->naturalCol.h2osoi_liq_sno, elm->naturalCol.h2osoi_liq_soi);
+                  elm->naturalCol.snowsoil.h2osoi_liq_sno, elm->naturalCol.snowsoil.h2osoi_liq_soi);
   GatherFromSplit(elm, elm->naturalCol.h2osoi_ice,
-                  elm->naturalCol.h2osoi_ice_sno, elm->naturalCol.h2osoi_ice_soi);
+                  elm->naturalCol.snowsoil.h2osoi_ice_sno, elm->naturalCol.snowsoil.h2osoi_ice_soi);
   GatherFromSplit(elm, elm->naturalCol.dz,
-                  elm->naturalCol.dz_sno, elm->naturalCol.dz_soi);
+                  elm->naturalCol.snowsoil.dz_sno, elm->naturalCol.thermal.dz_soi);
 }
 } // namespace
 
@@ -1831,7 +1831,7 @@ void ELMxxSetTSoisno(ELMxxType elm, const double *values, const int size[2],
   ELMXX::SetView2D(elm->naturalCol.t_soisno, values, size, status);
   if (*status == ELMXX_SUCCESS)
     FanOutToSplit(elm, elm->naturalCol.t_soisno,
-                  elm->naturalCol.t_soisno_sno, elm->naturalCol.t_soisno_soi);
+                  elm->naturalCol.snowsoil.t_soisno_sno, elm->naturalCol.thermal.t_soisno_soi);
 }
 
 void ELMxxSetH2osoiLiq(ELMxxType elm, const double *values, const int size[2],
@@ -1840,7 +1840,7 @@ void ELMxxSetH2osoiLiq(ELMxxType elm, const double *values, const int size[2],
   ELMXX::SetView2D(elm->naturalCol.h2osoi_liq, values, size, status);
   if (*status == ELMXX_SUCCESS)
     FanOutToSplit(elm, elm->naturalCol.h2osoi_liq,
-                  elm->naturalCol.h2osoi_liq_sno, elm->naturalCol.h2osoi_liq_soi);
+                  elm->naturalCol.snowsoil.h2osoi_liq_sno, elm->naturalCol.snowsoil.h2osoi_liq_soi);
 }
 
 void ELMxxSetH2osoiIce(ELMxxType elm, const double *values, const int size[2],
@@ -1849,7 +1849,7 @@ void ELMxxSetH2osoiIce(ELMxxType elm, const double *values, const int size[2],
   ELMXX::SetView2D(elm->naturalCol.h2osoi_ice, values, size, status);
   if (*status == ELMXX_SUCCESS)
     FanOutToSplit(elm, elm->naturalCol.h2osoi_ice,
-                  elm->naturalCol.h2osoi_ice_sno, elm->naturalCol.h2osoi_ice_soi);
+                  elm->naturalCol.snowsoil.h2osoi_ice_sno, elm->naturalCol.snowsoil.h2osoi_ice_soi);
 }
 
 void ELMxxSetDz(ELMxxType elm, const double *values, const int size[2],
@@ -1858,14 +1858,14 @@ void ELMxxSetDz(ELMxxType elm, const double *values, const int size[2],
   ELMXX::SetView2D(elm->naturalCol.dz, values, size, status);
   if (*status == ELMXX_SUCCESS)
     FanOutToSplit(elm, elm->naturalCol.dz,
-                  elm->naturalCol.dz_sno, elm->naturalCol.dz_soi);
+                  elm->naturalCol.snowsoil.dz_sno, elm->naturalCol.thermal.dz_soi);
 }
 
 void ELMxxGetH2osoiLiq(ELMxxType elm, double *values, const int size[2],
                        ELMxxErrorCode *status) {
   if (!ELMXX::ValidateInputsWithData(elm, values, status)) return;
   GatherFromSplit(elm, elm->naturalCol.h2osoi_liq,
-                  elm->naturalCol.h2osoi_liq_sno, elm->naturalCol.h2osoi_liq_soi);
+                  elm->naturalCol.snowsoil.h2osoi_liq_sno, elm->naturalCol.snowsoil.h2osoi_liq_soi);
   ELMXX::GetView2D(elm->naturalCol.h2osoi_liq, values, size, status);
 }
 
@@ -1873,7 +1873,7 @@ void ELMxxGetH2osoiIce(ELMxxType elm, double *values, const int size[2],
                        ELMxxErrorCode *status) {
   if (!ELMXX::ValidateInputsWithData(elm, values, status)) return;
   GatherFromSplit(elm, elm->naturalCol.h2osoi_ice,
-                  elm->naturalCol.h2osoi_ice_sno, elm->naturalCol.h2osoi_ice_soi);
+                  elm->naturalCol.snowsoil.h2osoi_ice_sno, elm->naturalCol.snowsoil.h2osoi_ice_soi);
   ELMXX::GetView2D(elm->naturalCol.h2osoi_ice, values, size, status);
 }
 
@@ -1881,78 +1881,78 @@ void ELMxxGetDz(ELMxxType elm, double *values, const int size[2],
                 ELMxxErrorCode *status) {
   if (!ELMXX::ValidateInputsWithData(elm, values, status)) return;
   GatherFromSplit(elm, elm->naturalCol.dz,
-                  elm->naturalCol.dz_sno, elm->naturalCol.dz_soi);
+                  elm->naturalCol.snowsoil.dz_sno, elm->naturalCol.thermal.dz_soi);
   ELMXX::GetView2D(elm->naturalCol.dz, values, size, status);
 }
 
 void ELMxxGetMssBcphi(ELMxxType elm, double *values, const int size[2],
                  ELMxxErrorCode *status) {
   if (!ELMXX::ValidateInputsWithData(elm, values, status)) return;
-  ELMXX::FlipSnowLayers(elm->naturalCol.mss_bcphi, elm->numNaturalColumns);
-  ELMXX::GetView2D(elm->naturalCol.mss_bcphi, values, size, status);
-  ELMXX::FlipSnowLayers(elm->naturalCol.mss_bcphi, elm->numNaturalColumns);
+  ELMXX::FlipSnowLayers(elm->naturalCol.snowsoil.mss_bcphi, elm->numNaturalColumns);
+  ELMXX::GetView2D(elm->naturalCol.snowsoil.mss_bcphi, values, size, status);
+  ELMXX::FlipSnowLayers(elm->naturalCol.snowsoil.mss_bcphi, elm->numNaturalColumns);
 }
 
 void ELMxxGetMssBcpho(ELMxxType elm, double *values, const int size[2],
                  ELMxxErrorCode *status) {
   if (!ELMXX::ValidateInputsWithData(elm, values, status)) return;
-  ELMXX::FlipSnowLayers(elm->naturalCol.mss_bcpho, elm->numNaturalColumns);
-  ELMXX::GetView2D(elm->naturalCol.mss_bcpho, values, size, status);
-  ELMXX::FlipSnowLayers(elm->naturalCol.mss_bcpho, elm->numNaturalColumns);
+  ELMXX::FlipSnowLayers(elm->naturalCol.snowsoil.mss_bcpho, elm->numNaturalColumns);
+  ELMXX::GetView2D(elm->naturalCol.snowsoil.mss_bcpho, values, size, status);
+  ELMXX::FlipSnowLayers(elm->naturalCol.snowsoil.mss_bcpho, elm->numNaturalColumns);
 }
 
 void ELMxxGetMssOcphi(ELMxxType elm, double *values, const int size[2],
                  ELMxxErrorCode *status) {
   if (!ELMXX::ValidateInputsWithData(elm, values, status)) return;
-  ELMXX::FlipSnowLayers(elm->naturalCol.mss_ocphi, elm->numNaturalColumns);
-  ELMXX::GetView2D(elm->naturalCol.mss_ocphi, values, size, status);
-  ELMXX::FlipSnowLayers(elm->naturalCol.mss_ocphi, elm->numNaturalColumns);
+  ELMXX::FlipSnowLayers(elm->naturalCol.snowsoil.mss_ocphi, elm->numNaturalColumns);
+  ELMXX::GetView2D(elm->naturalCol.snowsoil.mss_ocphi, values, size, status);
+  ELMXX::FlipSnowLayers(elm->naturalCol.snowsoil.mss_ocphi, elm->numNaturalColumns);
 }
 
 void ELMxxGetMssOcpho(ELMxxType elm, double *values, const int size[2],
                  ELMxxErrorCode *status) {
   if (!ELMXX::ValidateInputsWithData(elm, values, status)) return;
-  ELMXX::FlipSnowLayers(elm->naturalCol.mss_ocpho, elm->numNaturalColumns);
-  ELMXX::GetView2D(elm->naturalCol.mss_ocpho, values, size, status);
-  ELMXX::FlipSnowLayers(elm->naturalCol.mss_ocpho, elm->numNaturalColumns);
+  ELMXX::FlipSnowLayers(elm->naturalCol.snowsoil.mss_ocpho, elm->numNaturalColumns);
+  ELMXX::GetView2D(elm->naturalCol.snowsoil.mss_ocpho, values, size, status);
+  ELMXX::FlipSnowLayers(elm->naturalCol.snowsoil.mss_ocpho, elm->numNaturalColumns);
 }
 
 void ELMxxGetMssDst1(ELMxxType elm, double *values, const int size[2],
                  ELMxxErrorCode *status) {
   if (!ELMXX::ValidateInputsWithData(elm, values, status)) return;
-  ELMXX::FlipSnowLayers(elm->naturalCol.mss_dst1, elm->numNaturalColumns);
-  ELMXX::GetView2D(elm->naturalCol.mss_dst1, values, size, status);
-  ELMXX::FlipSnowLayers(elm->naturalCol.mss_dst1, elm->numNaturalColumns);
+  ELMXX::FlipSnowLayers(elm->naturalCol.snowsoil.mss_dst1, elm->numNaturalColumns);
+  ELMXX::GetView2D(elm->naturalCol.snowsoil.mss_dst1, values, size, status);
+  ELMXX::FlipSnowLayers(elm->naturalCol.snowsoil.mss_dst1, elm->numNaturalColumns);
 }
 
 void ELMxxGetMssDst2(ELMxxType elm, double *values, const int size[2],
                  ELMxxErrorCode *status) {
   if (!ELMXX::ValidateInputsWithData(elm, values, status)) return;
-  ELMXX::FlipSnowLayers(elm->naturalCol.mss_dst2, elm->numNaturalColumns);
-  ELMXX::GetView2D(elm->naturalCol.mss_dst2, values, size, status);
-  ELMXX::FlipSnowLayers(elm->naturalCol.mss_dst2, elm->numNaturalColumns);
+  ELMXX::FlipSnowLayers(elm->naturalCol.snowsoil.mss_dst2, elm->numNaturalColumns);
+  ELMXX::GetView2D(elm->naturalCol.snowsoil.mss_dst2, values, size, status);
+  ELMXX::FlipSnowLayers(elm->naturalCol.snowsoil.mss_dst2, elm->numNaturalColumns);
 }
 
 void ELMxxGetMssDst3(ELMxxType elm, double *values, const int size[2],
                  ELMxxErrorCode *status) {
   if (!ELMXX::ValidateInputsWithData(elm, values, status)) return;
-  ELMXX::FlipSnowLayers(elm->naturalCol.mss_dst3, elm->numNaturalColumns);
-  ELMXX::GetView2D(elm->naturalCol.mss_dst3, values, size, status);
-  ELMXX::FlipSnowLayers(elm->naturalCol.mss_dst3, elm->numNaturalColumns);
+  ELMXX::FlipSnowLayers(elm->naturalCol.snowsoil.mss_dst3, elm->numNaturalColumns);
+  ELMXX::GetView2D(elm->naturalCol.snowsoil.mss_dst3, values, size, status);
+  ELMXX::FlipSnowLayers(elm->naturalCol.snowsoil.mss_dst3, elm->numNaturalColumns);
 }
 
 void ELMxxGetMssDst4(ELMxxType elm, double *values, const int size[2],
                  ELMxxErrorCode *status) {
   if (!ELMXX::ValidateInputsWithData(elm, values, status)) return;
-  ELMXX::FlipSnowLayers(elm->naturalCol.mss_dst4, elm->numNaturalColumns);
-  ELMXX::GetView2D(elm->naturalCol.mss_dst4, values, size, status);
-  ELMXX::FlipSnowLayers(elm->naturalCol.mss_dst4, elm->numNaturalColumns);
+  ELMXX::FlipSnowLayers(elm->naturalCol.snowsoil.mss_dst4, elm->numNaturalColumns);
+  ELMXX::GetView2D(elm->naturalCol.snowsoil.mss_dst4, values, size, status);
+  ELMXX::FlipSnowLayers(elm->naturalCol.snowsoil.mss_dst4, elm->numNaturalColumns);
 }
 
 void ELMxxGetQflxSnowMelt(ELMxxType elm, double *values, int length,
                            ELMxxErrorCode *status) {
   if (!ELMXX::ValidateInputsWithData(elm, values, status)) return;
-  ELMXX::GetView1D(elm->naturalCol.qflx_snow_melt, values, length, status);
+  ELMXX::GetView1D(elm->naturalCol.snowsoil.qflx_snow_melt, values, length, status);
 }
 
 void ELMxxGetQflxInflCol(ELMxxType elm, double *values, int length,
@@ -1964,7 +1964,7 @@ void ELMxxGetQflxInflCol(ELMxxType elm, double *values, int length,
 void ELMxxGetQflxTopSoilCol(ELMxxType elm, double *values, int length,
                       ELMxxErrorCode *status) {
   if (!ELMXX::ValidateInputsWithData(elm, values, status)) return;
-  ELMXX::GetView1D(elm->naturalCol.qflx_top_soil, values, length, status);
+  ELMXX::GetView1D(elm->naturalCol.snowsoil.qflx_top_soil, values, length, status);
 }
 
 void ELMxxGetFsat(ELMxxType elm, double *values, int length,
@@ -2018,7 +2018,7 @@ void ELMxxGetQflxDrainCol(ELMxxType elm, double *values, int length,
 void ELMxxGetQflxTopSoil(ELMxxType elm, double *values, int length,
                          ELMxxErrorCode *status) {
   if (!ELMXX::ValidateInputsWithData(elm, values, status)) return;
-  ELMXX::GetView1D(elm->naturalCol.qflx_top_soil, values, length, status);
+  ELMXX::GetView1D(elm->naturalCol.snowsoil.qflx_top_soil, values, length, status);
 }
 
 void ELMxxSetWatsat(ELMxxType elm, const double *values, const int size[2],
@@ -2168,55 +2168,55 @@ void FlipRowsToElmOrder(double *values, const int size[2]) {
 void ELMxxGetTSoisnoSno(ELMxxType elm, double *values, const int size[2],
                         ELMxxErrorCode *status) {
   if (!ELMXX::ValidateInputsWithData(elm, values, status)) return;
-  ELMXX::GetView2D(elm->naturalCol.t_soisno_sno, values, size, status);
+  ELMXX::GetView2D(elm->naturalCol.snowsoil.t_soisno_sno, values, size, status);
   if (*status == ELMXX_SUCCESS) FlipRowsToElmOrder(values, size);
 }
 
 void ELMxxGetH2osoiLiqSno(ELMxxType elm, double *values, const int size[2],
                           ELMxxErrorCode *status) {
   if (!ELMXX::ValidateInputsWithData(elm, values, status)) return;
-  ELMXX::GetView2D(elm->naturalCol.h2osoi_liq_sno, values, size, status);
+  ELMXX::GetView2D(elm->naturalCol.snowsoil.h2osoi_liq_sno, values, size, status);
   if (*status == ELMXX_SUCCESS) FlipRowsToElmOrder(values, size);
 }
 
 void ELMxxGetH2osoiIceSno(ELMxxType elm, double *values, const int size[2],
                           ELMxxErrorCode *status) {
   if (!ELMXX::ValidateInputsWithData(elm, values, status)) return;
-  ELMXX::GetView2D(elm->naturalCol.h2osoi_ice_sno, values, size, status);
+  ELMXX::GetView2D(elm->naturalCol.snowsoil.h2osoi_ice_sno, values, size, status);
   if (*status == ELMXX_SUCCESS) FlipRowsToElmOrder(values, size);
 }
 
 void ELMxxGetDzSno(ELMxxType elm, double *values, const int size[2],
                    ELMxxErrorCode *status) {
   if (!ELMXX::ValidateInputsWithData(elm, values, status)) return;
-  ELMXX::GetView2D(elm->naturalCol.dz_sno, values, size, status);
+  ELMXX::GetView2D(elm->naturalCol.snowsoil.dz_sno, values, size, status);
   if (*status == ELMXX_SUCCESS) FlipRowsToElmOrder(values, size);
 }
 
 void ELMxxGetSnwRds(ELMxxType elm, double *values, const int size[2],
                     ELMxxErrorCode *status) {
   if (!ELMXX::ValidateInputsWithData(elm, values, status)) return;
-  ELMXX::GetView2D(elm->naturalCol.snw_rds, values, size, status);
+  ELMXX::GetView2D(elm->naturalCol.snowsoil.snw_rds, values, size, status);
   if (*status == ELMXX_SUCCESS) FlipRowsToElmOrder(values, size);
 }
 
 void ELMxxGetH2osoiLiqSoi(ELMxxType elm, double *values, const int size[2],
                           ELMxxErrorCode *status) {
   if (!ELMXX::ValidateInputsWithData(elm, values, status)) return;
-  ELMXX::GetView2D(elm->naturalCol.h2osoi_liq_soi, values, size, status);
+  ELMXX::GetView2D(elm->naturalCol.snowsoil.h2osoi_liq_soi, values, size, status);
 }
 
 void ELMxxGetH2osoiIceSoi(ELMxxType elm, double *values, const int size[2],
                           ELMxxErrorCode *status) {
   if (!ELMXX::ValidateInputsWithData(elm, values, status)) return;
-  ELMXX::GetView2D(elm->naturalCol.h2osoi_ice_soi, values, size, status);
+  ELMXX::GetView2D(elm->naturalCol.snowsoil.h2osoi_ice_soi, values, size, status);
 }
 
 void ELMxxGetTSoisno(ELMxxType elm, double *values, const int size[2],
                      ELMxxErrorCode *status) {
   if (!ELMXX::ValidateInputsWithData(elm, values, status)) return;
   GatherFromSplit(elm, elm->naturalCol.t_soisno,
-                  elm->naturalCol.t_soisno_sno, elm->naturalCol.t_soisno_soi);
+                  elm->naturalCol.snowsoil.t_soisno_sno, elm->naturalCol.thermal.t_soisno_soi);
   ELMXX::GetView2D(elm->naturalCol.t_soisno, values, size, status);
 }
 
@@ -2242,7 +2242,7 @@ void ELMxxGetDhsdT(ELMxxType elm, double *values, int n, ELMxxErrorCode *status)
 
 void ELMxxGetSweOld(ELMxxType elm, double *values, const int size[2], ELMxxErrorCode *status) {
   if (!ELMXX::ValidateInputsWithData(elm, values, status)) return;
-  ELMXX::GetView2D(elm->naturalCol.swe_old, values, size, status);
+  ELMXX::GetView2D(elm->naturalCol.snowsoil.swe_old, values, size, status);
 }
 
 /// imelt as REAL, so the existing 2-D diagnostic writer can carry it.
@@ -2254,8 +2254,8 @@ void ELMxxGetImeltReal(ELMxxType elm, double *values, const int size[2], ELMxxEr
   const int nc = elm->numNaturalColumns;
   const int nl = ELMXX::NLEVTOT;
   if (size[0] != nc || size[1] != nl) { *status = ELMXX_ERR_SIZE_MISMATCH; return; }
-  auto h = Kokkos::create_mirror_view(elm->naturalCol.imelt);
-  Kokkos::deep_copy(h, elm->naturalCol.imelt);
+  auto h = Kokkos::create_mirror_view(elm->naturalCol.snowsoil.imelt);
+  Kokkos::deep_copy(h, elm->naturalCol.snowsoil.imelt);
   for (int j = 0; j < nl; ++j)
     for (int c = 0; c < nc; ++c) values[j * nc + c] = static_cast<double>(h(c, j));
   *status = ELMXX_SUCCESS;
@@ -2268,7 +2268,7 @@ void ELMxxGetForcRhoCol(ELMxxType elm, double *values, int n, ELMxxErrorCode *st
 
 void ELMxxGetQflxEvapGrndCol(ELMxxType elm, double *values, int n, ELMxxErrorCode *status) {
   if (!ELMXX::ValidateInputsWithData(elm, values, status)) return;
-  ELMXX::GetView1D(elm->naturalCol.qflx_evap_grnd_col, values, n, status);
+  ELMXX::GetView1D(elm->naturalCol.snowsoil.qflx_evap_grnd_col, values, n, status);
 }
 
 void ELMxxGetQflxEvapGrnd(ELMxxType elm, double *values, int n, ELMxxErrorCode *status) {
@@ -2718,7 +2718,7 @@ void ELMxxGetQflxDewSnow(ELMxxType elm, double *values, int length,
 void ELMxxGetQflxDewSnowCol(ELMxxType elm, double *values, int length,
                             ELMxxErrorCode *status) {
   if (!ELMXX::ValidateInputsWithData(elm, values, status)) return;
-  ELMXX::GetView1D(elm->naturalCol.qflx_dew_snow, values, length, status);
+  ELMXX::GetView1D(elm->naturalCol.snowsoil.qflx_dew_snow, values, length, status);
 }
 
 
@@ -3096,16 +3096,16 @@ void RefreshCombinedFromSplitCol(const ELMXX::NaturalColumnData &c0, int nc) {
   Kokkos::parallel_for("RefreshCombinedFromSplitCol", nc, KOKKOS_LAMBDA(const int c) {
     for (int j = 0; j < ELMXX::NLEVSNO; ++j) {
       const int sj = ELMXX::ElmSnowSlot(j);
-      col.t_soisno(c, j)   = col.t_soisno_sno(c, sj);
-      col.h2osoi_liq(c, j) = col.h2osoi_liq_sno(c, sj);
-      col.h2osoi_ice(c, j) = col.h2osoi_ice_sno(c, sj);
-      col.dz(c, j)         = col.dz_sno(c, sj);
+      col.t_soisno(c, j)   = col.snowsoil.t_soisno_sno(c, sj);
+      col.h2osoi_liq(c, j) = col.snowsoil.h2osoi_liq_sno(c, sj);
+      col.h2osoi_ice(c, j) = col.snowsoil.h2osoi_ice_sno(c, sj);
+      col.dz(c, j)         = col.snowsoil.dz_sno(c, sj);
     }
     for (int j = 0; j < ELMXX::NLEVGRND; ++j) {
-      col.t_soisno(c, ELMXX::NLEVSNO + j)   = col.t_soisno_soi(c, j);
-      col.h2osoi_liq(c, ELMXX::NLEVSNO + j) = col.h2osoi_liq_soi(c, j);
-      col.h2osoi_ice(c, ELMXX::NLEVSNO + j) = col.h2osoi_ice_soi(c, j);
-      col.dz(c, ELMXX::NLEVSNO + j)         = col.dz_soi(c, j);
+      col.t_soisno(c, ELMXX::NLEVSNO + j)   = col.thermal.t_soisno_soi(c, j);
+      col.h2osoi_liq(c, ELMXX::NLEVSNO + j) = col.snowsoil.h2osoi_liq_soi(c, j);
+      col.h2osoi_ice(c, ELMXX::NLEVSNO + j) = col.snowsoil.h2osoi_ice_soi(c, j);
+      col.dz(c, ELMXX::NLEVSNO + j)         = col.thermal.dz_soi(c, j);
     }
   });
   Kokkos::fence();
@@ -3125,12 +3125,12 @@ ELMXX::SoilWaterData BuildSoilWaterView(ELMxxType elm, const ELMXX::ColumnSurfac
   // SOIL-ONLY geometry. Not dz_p1/z_p1/zi_p1: those carry a standing-water
   // slot between the snow and the soil, so soil layer j sits one slot further
   // down there. Mixing the two shifts the column with no error.
-  d.dz = s.col.dz_soi;
-  d.zc = s.col.zc_soi;
-  d.zi = s.col.zi_soi;
+  d.dz = s.col.thermal.dz_soi;
+  d.zc = s.col.thermal.zc_soi;
+  d.zi = s.col.thermal.zi_soi;
 
-  d.h2osoi_liq   = s.col.h2osoi_liq_soi;
-  d.h2osoi_ice   = s.col.h2osoi_ice_soi;
+  d.h2osoi_liq   = s.col.snowsoil.h2osoi_liq_soi;
+  d.h2osoi_ice   = s.col.snowsoil.h2osoi_ice_soi;
   d.h2osoi_vol   = s.col.h2osoi_vol;
   d.eff_porosity = s.col.eff_porosity;
 
@@ -3164,16 +3164,16 @@ ELMXX::SoilTemperatureData BuildSoilTemperatureView(ELMxxType elm, const ELMXX::
   d.z = s.col.z_p1;
   d.zi = s.col.zi_p1;
 
-  d.snl = s.col.snl;
+  d.snl = s.col.snowsoil.snl;
   d.t_h2osfc = s.col.t_h2osfc;
-  d.h2osno = s.col.h2osno;
-  d.snow_depth = s.col.snow_depth;
+  d.h2osno = s.col.snowsoil.h2osno;
+  d.snow_depth = s.col.snowsoil.snow_depth;
   d.qflx_snofrz_lyr = s.col.qflx_snofrz_lyr;
-  d.imelt = s.col.imelt;
-  d.frac_sno_eff = s.col.frac_sno_eff;
+  d.imelt = s.col.snowsoil.imelt;
+  d.frac_sno_eff = s.col.snowsoil.frac_sno_eff;
   d.frac_h2osfc = s.col.frac_h2osfc;
   d.h2osfc = s.col.h2osfc;
-  d.int_snow = s.col.int_snow;
+  d.int_snow = s.col.snowsoil.int_snow;
   // dz_h2osfc/c_h2osfc are now written by the kernel, not read by it: ELM
   // recomputes both inside SoilTemperature every step. The dz_h2osfc view had
   // no producer other than the 0.0 that elmxx_soil_kernel_init seeds, which
@@ -3224,8 +3224,8 @@ ELMXX::SoilTemperatureData BuildSoilTemperatureView(ELMxxType elm, const ELMXX::
   // PhaseChange is ELM's only producer of these (SoilTemperatureMod.F90:1563,
   // 1623). SnowWater reads qflx_snomelt to build qflx_top_soil and
   // CanopyHydrology reads qflx_snow_melt; both had been reading zeros.
-  d.qflx_snomelt = s.col.qflx_snomelt;
-  d.qflx_snow_melt = s.col.qflx_snow_melt;
+  d.qflx_snomelt = s.col.snowsoil.qflx_snomelt;
+  d.qflx_snow_melt = s.col.snowsoil.qflx_snow_melt;
   d.t_grnd_out = s.col.t_grnd;
   d.eflx_building_heat = s.col.eflx_building_heat;
   d.fact_out = s.fact_out;
@@ -3251,9 +3251,9 @@ void ExpandSoilTemperatureState(const ELMXX::ColumnSurfaceRef &s) {
         constexpr int nlevgrnd = ELMXX::NLEVGRND;
         for (int j = 0; j < nlevsno; ++j) {
           const int sj = ELMXX::ElmSnowSlot(j);   // _p1 is ELM-ordered
-          col.t_soisno_p1(c, j)   = col.t_soisno_sno(c, sj);
-          col.h2osoi_liq_p1(c, j) = col.h2osoi_liq_sno(c, sj);
-          col.h2osoi_ice_p1(c, j) = col.h2osoi_ice_sno(c, sj);
+          col.t_soisno_p1(c, j)   = col.snowsoil.t_soisno_sno(c, sj);
+          col.h2osoi_liq_p1(c, j) = col.snowsoil.h2osoi_liq_sno(c, sj);
+          col.h2osoi_ice_p1(c, j) = col.snowsoil.h2osoi_ice_sno(c, sj);
         }
         // The standing-surface-water node: liquid is h2osfc, no ice, and it
         // sits at the surface-water temperature.
@@ -3263,9 +3263,9 @@ void ExpandSoilTemperatureState(const ELMXX::ColumnSurfaceRef &s) {
 
         for (int j = 0; j < nlevgrnd; ++j) {
           const int pj = nlevsno + 1 + j;
-          col.t_soisno_p1(c, pj)   = col.t_soisno_soi(c, j);
-          col.h2osoi_liq_p1(c, pj) = col.h2osoi_liq_soi(c, j);
-          col.h2osoi_ice_p1(c, pj) = col.h2osoi_ice_soi(c, j);
+          col.t_soisno_p1(c, pj)   = col.thermal.t_soisno_soi(c, j);
+          col.h2osoi_liq_p1(c, pj) = col.snowsoil.h2osoi_liq_soi(c, j);
+          col.h2osoi_ice_p1(c, pj) = col.snowsoil.h2osoi_ice_soi(c, j);
         }
 
         // GEOMETRY (G2b, restored). dz_p1/z_p1/zi_p1 are otherwise written
@@ -3293,17 +3293,17 @@ void ExpandSoilTemperatureState(const ELMXX::ColumnSurfaceRef &s) {
         // snowfall step from identical state (2026-10-04 probe). dz_p1 stays
         // the current thickness, as ELM's dz does.
         col.zi_p1(c, nlevsno) = 0.0;
-        const int nsnow = -col.snl(c);
+        const int nsnow = -col.snowsoil.snl(c);
         for (int sslot = 0; sslot < nsnow; ++sslot) {
           const int e = ELMXX::ElmSnowSlot(sslot);   // _p1 is ELM-ordered
-          const double dzs = col.dz_sno(c, sslot);
+          const double dzs = col.snowsoil.dz_sno(c, sslot);
           const double dz_geom = (sslot == nsnow - 1)
-              ? dzs - col.dz_snowf_top(c) : dzs;
+              ? dzs - col.snowsoil.dz_snowf_top(c) : dzs;
           col.dz_p1(c, e) = dzs;
           col.z_p1(c, e)  = col.zi_p1(c, e + 1) - 0.5 * dz_geom;
           col.zi_p1(c, e) = col.zi_p1(c, e + 1) - dz_geom;
         }
-        col.dz_snowf_top(c) = 0.0;
+        col.snowsoil.dz_snowf_top(c) = 0.0;
         for (int sslot = nsnow; sslot < nlevsno; ++sslot) {
           const int e = ELMXX::ElmSnowSlot(sslot);
           col.dz_p1(c, e) = 0.0;
@@ -3349,9 +3349,9 @@ void CollapseSoilTemperatureState(const ELMXX::ColumnSurfaceRef &s) {
         // device carried two disagreeing copies of the soil column.
         for (int j = 0; j < nlevsno; ++j) {
           const int sj = ELMXX::ElmSnowSlot(j);   // _p1 is ELM-ordered
-          col.t_soisno_sno(c, sj)   = col.t_soisno_p1(c, j);
-          col.h2osoi_liq_sno(c, sj) = col.h2osoi_liq_p1(c, j);
-          col.h2osoi_ice_sno(c, sj) = col.h2osoi_ice_p1(c, j);
+          col.snowsoil.t_soisno_sno(c, sj)   = col.t_soisno_p1(c, j);
+          col.snowsoil.h2osoi_liq_sno(c, sj) = col.h2osoi_liq_p1(c, j);
+          col.snowsoil.h2osoi_ice_sno(c, sj) = col.h2osoi_ice_p1(c, j);
         }
         // Soil temperature AND water both come back. Water used to be
         // deliberately excluded, because _p1 was then pushed from the host
@@ -3370,9 +3370,9 @@ void CollapseSoilTemperatureState(const ELMXX::ColumnSurfaceRef &s) {
         // _soi and solves on top of it, which is ELM's own sequence.
         for (int j = 0; j < nlevgrnd; ++j) {
           const int new_idx = nlevsno + 1 + j;
-          col.t_soisno_soi(c, j)   = col.t_soisno_p1(c, new_idx);
-          col.h2osoi_liq_soi(c, j) = col.h2osoi_liq_p1(c, new_idx);
-          col.h2osoi_ice_soi(c, j) = col.h2osoi_ice_p1(c, new_idx);
+          col.thermal.t_soisno_soi(c, j)   = col.t_soisno_p1(c, new_idx);
+          col.snowsoil.h2osoi_liq_soi(c, j) = col.h2osoi_liq_p1(c, new_idx);
+          col.snowsoil.h2osoi_ice_soi(c, j) = col.h2osoi_ice_p1(c, new_idx);
         }
       });
   Kokkos::fence();
@@ -3388,10 +3388,10 @@ ELMXX::SoilFluxesData BuildSoilFluxesView(ELMxxType elm, const ELMXX::ColumnSurf
   d.numFilterP = s.numFilterNoLakeP;
   d.dtime = elm->dtime;
 
-  d.snl = s.col.snl;
+  d.snl = s.col.snowsoil.snl;
   d.col_itype = s.col.col_itype;
-  d.frac_sno_eff = s.col.frac_sno_eff;
-  d.frac_sno = s.col.frac_sno;
+  d.frac_sno_eff = s.col.snowsoil.frac_sno_eff;
+  d.frac_sno = s.col.snowsoil.frac_sno;
   d.frac_h2osfc = s.col.frac_h2osfc;
   d.h2osfc = s.col.h2osfc;
   d.t_grnd = s.col.t_grnd;
@@ -3405,7 +3405,7 @@ ELMXX::SoilFluxesData BuildSoilFluxesView(ELMxxType elm, const ELMXX::ColumnSurf
   d.eflx_building_heat = s.col.eflx_building_heat;
   d.eflx_h2osfc_to_snow = s.col.eflx_h2osfc_to_snow;
   d.forc_lwrad = s.col.forc_lwrad_col;
-  d.do_capsnow = s.col.do_capsnow;
+  d.do_capsnow = s.col.snowsoil.do_capsnow;
   d.col_npfts = s.col.col_npfts;
   d.col_pfti = s.col.col_pfti;
 
@@ -3487,10 +3487,10 @@ ELMXX::SoilFluxesData BuildSoilFluxesView(ELMxxType elm, const ELMXX::ColumnSurf
   // Column counterparts of the ground-evaporation family (Pass 7's p2c).
   // These are the views SurfaceRunoffInfiltration's Infiltration and dew/sublimation
   // renewal read; ComputeSnowWater used to be their only producer.
-  d.qflx_evap_grnd_col = s.col.qflx_evap_grnd_col;
-  d.qflx_sub_snow_col = s.col.qflx_sub_snow;
-  d.qflx_dew_snow_col = s.col.qflx_dew_snow;
-  d.qflx_dew_grnd_col = s.col.qflx_dew_grnd;
+  d.qflx_evap_grnd_col = s.col.snowsoil.qflx_evap_grnd_col;
+  d.qflx_sub_snow_col = s.col.snowsoil.qflx_sub_snow;
+  d.qflx_dew_snow_col = s.col.snowsoil.qflx_dew_snow;
+  d.qflx_dew_grnd_col = s.col.snowsoil.qflx_dew_grnd;
   d.qflx_ev_soil_col = s.col.qflx_ev_soil_col;
   d.qflx_ev_h2osfc_col = s.col.qflx_ev_h2osfc_col;
   d.errsoi_patch = s.patch.errsoi_patch;
@@ -3525,16 +3525,16 @@ ELMXX::SurfaceRunoffInfiltrationData BuildSurfaceRunoffInfiltrationView(ELMxxTyp
 
   d.ctype = s.col.col_itype;
   d.col_gridcell = s.col.col_gridcell;
-  d.snl = s.col.snl;
+  d.snl = s.col.snowsoil.snl;
   d.nlevbed = s.col.nlevbed;
   d.col_is_soil = s.col.col_is_soil;
   d.col_is_crop = s.col.col_is_crop;
 
-  d.dz = s.col.dz_soi;
+  d.dz = s.col.thermal.dz_soi;
   d.watsat = s.col.watsat_soi;
   d.hksat = s.col.hksat;
-  d.h2osoi_liq = s.col.h2osoi_liq_soi;
-  d.h2osoi_ice = s.col.h2osoi_ice_soi;
+  d.h2osoi_liq = s.col.snowsoil.h2osoi_liq_soi;
+  d.h2osoi_ice = s.col.snowsoil.h2osoi_ice_soi;
 
   d.wtfact = s.col.wtfact;
   d.zwt = s.col.zwt;
@@ -3545,13 +3545,13 @@ ELMXX::SurfaceRunoffInfiltrationData BuildSurfaceRunoffInfiltrationView(ELMxxTyp
   d.h2osfc = s.col.h2osfc;
   d.frac_h2osfc = s.col.frac_h2osfc;
   d.frac_h2osfc_act = s.col.frac_h2osfc_act;
-  d.frac_sno_eff = s.col.frac_sno_eff;
+  d.frac_sno_eff = s.col.snowsoil.frac_sno_eff;
 
-  d.qflx_top_soil = s.col.qflx_top_soil;
-  d.qflx_evap_grnd = s.col.qflx_evap_grnd_col;
-  d.qflx_sub_snow  = s.col.qflx_sub_snow;
-  d.qflx_dew_snow  = s.col.qflx_dew_snow;
-  d.qflx_dew_grnd  = s.col.qflx_dew_grnd;
+  d.qflx_top_soil = s.col.snowsoil.qflx_top_soil;
+  d.qflx_evap_grnd = s.col.snowsoil.qflx_evap_grnd_col;
+  d.qflx_sub_snow  = s.col.snowsoil.qflx_sub_snow;
+  d.qflx_dew_snow  = s.col.snowsoil.qflx_dew_snow;
+  d.qflx_dew_grnd  = s.col.snowsoil.qflx_dew_grnd;
   d.qflx_floodc = s.col.qflx_floodc;
   d.qflx_snow_h2osfc = s.col.qflx_snow_h2osfc;
   d.qflx_ev_soil = s.col.qflx_ev_soil_col;
@@ -3616,11 +3616,11 @@ ELMXX::BalanceCheckData BuildBalanceCheckView(ELMxxType elm, const ELMXX::Column
   d.wtcol = s.patch.wtcol;
 
   d.h2ocan_col = s.col.h2ocan_col;
-  d.h2osno = s.col.h2osno;
+  d.h2osno = s.col.snowsoil.h2osno;
   d.h2osfc = s.col.h2osfc;
   d.wa = s.col.wa;
-  d.h2osoi_liq = s.col.h2osoi_liq_soi;
-  d.h2osoi_ice = s.col.h2osoi_ice_soi;
+  d.h2osoi_liq = s.col.snowsoil.h2osoi_liq_soi;
+  d.h2osoi_ice = s.col.snowsoil.h2osoi_ice_soi;
   d.total_plant_stored_h2o = s.col.total_plant_stored_h2o;
 
   d.begwb = s.col.begwb;
@@ -3656,22 +3656,22 @@ ELMXX::BalanceCheckData BuildBalanceCheckView(ELMxxType elm, const ELMXX::Column
   d.wbal_inv = s.col.wbal_inv;
 
   // ── Snow mass balance ──
-  d.snl = s.col.snl;
-  d.do_capsnow = s.col.do_capsnow;
+  d.snl = s.col.snowsoil.snl;
+  d.do_capsnow = s.col.snowsoil.do_capsnow;
   d.h2osno_old = s.col.h2osno_old;
-  d.frac_sno_eff = s.col.frac_sno_eff;
+  d.frac_sno_eff = s.col.snowsoil.frac_sno_eff;
   d.qflx_prec_grnd = s.col.qflx_prec_grnd_col;
-  d.qflx_snow_grnd = s.col.qflx_snow_grnd;
-  d.qflx_rain_grnd = s.col.qflx_rain_grnd;
+  d.qflx_snow_grnd = s.col.snowsoil.qflx_snow_grnd;
+  d.qflx_rain_grnd = s.col.snowsoil.qflx_rain_grnd;
   d.qflx_snow_h2osfc = s.col.qflx_snow_h2osfc;
   d.qflx_h2osfc_to_ice = s.col.qflx_h2osfc_to_ice;
-  d.qflx_dew_snow = s.col.qflx_dew_snow;
-  d.qflx_dew_grnd = s.col.qflx_dew_grnd;
-  d.qflx_sub_snow = s.col.qflx_sub_snow;
-  d.qflx_evap_grnd = s.col.qflx_evap_grnd_col;
-  d.qflx_snow_melt = s.col.qflx_snow_melt;
+  d.qflx_dew_snow = s.col.snowsoil.qflx_dew_snow;
+  d.qflx_dew_grnd = s.col.snowsoil.qflx_dew_grnd;
+  d.qflx_sub_snow = s.col.snowsoil.qflx_sub_snow;
+  d.qflx_evap_grnd = s.col.snowsoil.qflx_evap_grnd_col;
+  d.qflx_snow_melt = s.col.snowsoil.qflx_snow_melt;
   d.qflx_snwcp_liq = s.col.qflx_snwcp_liq_col;
-  d.qflx_sl_top_soil = s.col.qflx_sl_top_soil;
+  d.qflx_sl_top_soil = s.col.snowsoil.qflx_sl_top_soil;
 
   d.errh2osno = s.col.errh2osno;
   d.snow_sources = s.col.snow_sources;
@@ -3714,12 +3714,12 @@ ELMXX::SoilHydrologyData BuildSoilHydrologyView(ELMxxType elm, const ELMXX::Colu
 
   d.filter_hydrologyc = s.filter_hydrologyc;
   d.nlevbed = s.col.nlevbed;
-  d.snl = s.col.snl;
+  d.snl = s.col.snowsoil.snl;
   d.lun_urbpoi = s.col.lun_urbpoi;
 
-  d.dz = s.col.dz_soi;
-  d.z = s.col.zc_soi;
-  d.zi = s.col.zi_soi;
+  d.dz = s.col.thermal.dz_soi;
+  d.z = s.col.thermal.zc_soi;
+  d.zi = s.col.thermal.zi_soi;
 
   d.watsat = s.col.watsat_soi;
   d.sucsat = s.col.sucsat;
@@ -3729,11 +3729,11 @@ ELMXX::SoilHydrologyData BuildSoilHydrologyView(ELMxxType elm, const ELMXX::Colu
   d.hkdepth = s.col.hkdepth;
   d.topo_slope = s.col.topo_slope;
 
-  d.h2osoi_liq = s.col.h2osoi_liq_soi;
-  d.h2osoi_ice = s.col.h2osoi_ice_soi;
+  d.h2osoi_liq = s.col.snowsoil.h2osoi_liq_soi;
+  d.h2osoi_ice = s.col.snowsoil.h2osoi_ice_soi;
   d.h2osoi_vol = s.col.h2osoi_vol;
   d.icefrac = s.col.icefrac;
-  d.t_soisno = s.col.t_soisno_soi;
+  d.t_soisno = s.col.thermal.t_soisno_soi;
   d.zwt = s.col.zwt;
   d.zwt_perched = s.col.zwt_perched;
   d.frost_table = s.col.frost_table;
@@ -3742,9 +3742,9 @@ ELMXX::SoilHydrologyData BuildSoilHydrologyView(ELMxxType elm, const ELMXX::Colu
 
   d.qcharge = s.col.qcharge;
   d.frac_h2osfc = s.col.frac_h2osfc;
-  d.qflx_dew_grnd = s.col.qflx_dew_grnd;
-  d.qflx_dew_snow = s.col.qflx_dew_snow;
-  d.qflx_sub_snow = s.col.qflx_sub_snow;
+  d.qflx_dew_grnd = s.col.snowsoil.qflx_dew_grnd;
+  d.qflx_dew_snow = s.col.snowsoil.qflx_dew_snow;
+  d.qflx_sub_snow = s.col.snowsoil.qflx_sub_snow;
   d.qflx_drain = s.col.qflx_drain;
   d.qflx_drain_perched = s.col.qflx_drain_perched;
   d.qflx_rsub_sat = s.col.qflx_rsub_sat;
@@ -3775,15 +3775,15 @@ ELMXX::HydrologyDrainageData BuildHydrologyDrainageView(ELMxxType elm, const ELM
   d.col_gridcell = s.col.col_gridcell;
 
   d.h2ocan = s.col.h2ocan_col;
-  d.h2osno = s.col.h2osno;
+  d.h2osno = s.col.snowsoil.h2osno;
   d.h2osfc = s.col.h2osfc;
   d.wa = s.col.wa;
   d.begwb = s.col.begwb;
   d.total_plant_stored_h2o = s.col.total_plant_stored_h2o;
 
-  d.dz = s.col.dz_soi;
-  d.h2osoi_liq = s.col.h2osoi_liq_soi;
-  d.h2osoi_ice = s.col.h2osoi_ice_soi;
+  d.dz = s.col.thermal.dz_soi;
+  d.h2osoi_liq = s.col.snowsoil.h2osoi_liq_soi;
+  d.h2osoi_ice = s.col.snowsoil.h2osoi_ice_soi;
 
   d.qflx_evap_tot = s.col.qflx_evap_tot_col;
   d.qflx_irrig = s.col.qflx_irrig;
@@ -3905,9 +3905,9 @@ static ELMXX::RootStressData BuildRootStressNaturalView(ELMxxType elm) {
   d.smpsc        = elm->naturalPatch.smpsc;
   d.smpso        = elm->naturalPatch.smpso;
 
-  d.h2osoi_liq = elm->naturalCol.h2osoi_liq_soi;
-  d.h2osoi_ice = elm->naturalCol.h2osoi_ice_soi;
-  d.dz         = elm->naturalCol.dz_soi;
+  d.h2osoi_liq = elm->naturalCol.snowsoil.h2osoi_liq_soi;
+  d.h2osoi_ice = elm->naturalCol.snowsoil.h2osoi_ice_soi;
+  d.dz         = elm->naturalCol.thermal.dz_soi;
   d.t_soisno   = elm->naturalCol.t_soisno;   // NLEVTOT; kernel offsets by NLEVSNO
   d.frac_veg_nosno = elm->naturalPatch.frac_veg_nosno;
   d.watsat     = elm->naturalCol.watsat_soi;
@@ -3956,8 +3956,8 @@ void ELMxxComputeSatellitePhenologyNatural(ELMxxType elm, int first_month, int s
     d.phen_active  = elm->naturalPatch.phen_active;
     d.patch_column = elm->naturalPatch.patch_column;
     d.woody        = elm->naturalPatch.woody;
-    d.snow_depth   = elm->naturalCol.snow_depth;
-    d.frac_sno     = elm->naturalCol.frac_sno;
+    d.snow_depth   = elm->naturalCol.snowsoil.snow_depth;
+    d.frac_sno     = elm->naturalCol.snowsoil.frac_sno;
     d.elai = elm->naturalPatch.elai;
     d.esai = elm->naturalPatch.esai;
     d.htop = elm->naturalPatch.htop;
@@ -4013,7 +4013,7 @@ void ELMxxComputeForcingDerivedNatural(ELMxxType elm, double jday, double declin
     d.declin      = declin;
     d.compute_rho = (compute_rho != 0);
 
-    d.forc_t    = elm->naturalCol.forc_t_col;
+    d.forc_t    = elm->naturalCol.snowsoil.forc_t_col;
     d.forc_pbot = elm->naturalCol.forc_pbot_col;
     d.forc_q    = elm->naturalCol.forc_q_col;
     d.lat_rad   = elm->naturalCol.lat_rad;
@@ -4038,8 +4038,8 @@ static ELMXX::SurfaceAlbedoData BuildSurfaceAlbedoNaturalView(ELMxxType elm) {
   d.coszen     = elm->naturalCol.coszen;
   d.soil_color = elm->naturalCol.soil_color;
   d.h2osoi_vol = elm->naturalCol.h2osoi_vol;
-  d.frac_sno   = elm->naturalCol.frac_sno;
-  d.h2osno     = elm->naturalCol.h2osno;
+  d.frac_sno   = elm->naturalCol.snowsoil.frac_sno;
+  d.h2osno     = elm->naturalCol.snowsoil.h2osno;
 
   d.patch_column = elm->naturalPatch.patch_column;
   d.elai  = elm->naturalPatch.elai;
@@ -4137,27 +4137,27 @@ void SeedSnicar(ELMxxType elm, ELMXX::SnicarData &sd) {
   auto &col = elm->naturalCol;
   const int nc = elm->numNaturalColumns;
   Kokkos::parallel_for("SeedSnicar", nc, KOKKOS_LAMBDA(const int c) {
-    sd.snl(c)    = col.snl(c);
+    sd.snl(c)    = col.snowsoil.snl(c);
     sd.coszen(c) = col.coszen(c);
-    sd.h2osno(c) = col.h2osno(c);
+    sd.h2osno(c) = col.snowsoil.h2osno(c);
     for (int j = 0; j < ELMXX::NLEVSNO; ++j) {
       const int e = ELMXX::ElmSnowSlot(j);
-      sd.h2osno_liq(c, e) = col.h2osoi_liq_sno(c, j);
-      sd.h2osno_ice(c, e) = col.h2osoi_ice_sno(c, j);
-      sd.snw_rds(c, e)    = col.snw_rds(c, j);
+      sd.h2osno_liq(c, e) = col.snowsoil.h2osoi_liq_sno(c, j);
+      sd.h2osno_ice(c, e) = col.snowsoil.h2osoi_ice_sno(c, j);
+      sd.snw_rds(c, e)    = col.snowsoil.snw_rds(c, j);
       // The aerosol masses cross the same H7 -> ELM boundary as the water
       // and the grain radius, and in the same species order the deposition
       // and the optics fixture use.
-      sd.mss_aer(c, e, 0) = col.mss_bcphi(c, j);
-      sd.mss_aer(c, e, 1) = col.mss_bcpho(c, j);
+      sd.mss_aer(c, e, 0) = col.snowsoil.mss_bcphi(c, j);
+      sd.mss_aer(c, e, 1) = col.snowsoil.mss_bcpho(c, j);
       // OC is passed as the pack holds it; SnicarAdRt drops it from the
       // radiation per DO_SNO_OC (SnowSnicarRTData.h), as ELM does.
-      sd.mss_aer(c, e, 2) = col.mss_ocphi(c, j);
-      sd.mss_aer(c, e, 3) = col.mss_ocpho(c, j);
-      sd.mss_aer(c, e, 4) = col.mss_dst1(c, j);
-      sd.mss_aer(c, e, 5) = col.mss_dst2(c, j);
-      sd.mss_aer(c, e, 6) = col.mss_dst3(c, j);
-      sd.mss_aer(c, e, 7) = col.mss_dst4(c, j);
+      sd.mss_aer(c, e, 2) = col.snowsoil.mss_ocphi(c, j);
+      sd.mss_aer(c, e, 3) = col.snowsoil.mss_ocpho(c, j);
+      sd.mss_aer(c, e, 4) = col.snowsoil.mss_dst1(c, j);
+      sd.mss_aer(c, e, 5) = col.snowsoil.mss_dst2(c, j);
+      sd.mss_aer(c, e, 6) = col.snowsoil.mss_dst3(c, j);
+      sd.mss_aer(c, e, 7) = col.snowsoil.mss_dst4(c, j);
     }
     for (int ib = 0; ib < ELMXX::NUMRAD; ++ib)
       sd.albsfc(c, ib) = col.albsoi(c, ib);
@@ -4221,20 +4221,20 @@ void ELMxxSnowAgeGrainNatural(ELMxxType elm, ELMxxErrorCode *status) {
     // whether it has snow layers. Lake columns are a separate filter in ELM
     // and are not part of this call.
     Kokkos::parallel_for("SeedSnowAge", nc, KOKKOS_LAMBDA(const int c) {
-      sa.snl(c)            = col.snl(c);
-      sa.filt_flag(c)      = (col.snl(c) < 0) ? 1 : 2;
-      sa.do_capsnow(c)     = col.do_capsnow(c);
-      sa.frac_sno(c)       = col.frac_sno_eff(c);
-      sa.h2osno(c)         = col.h2osno(c);
-      sa.qflx_snow_grnd(c) = col.qflx_snow_grnd(c);
+      sa.snl(c)            = col.snowsoil.snl(c);
+      sa.filt_flag(c)      = (col.snowsoil.snl(c) < 0) ? 1 : 2;
+      sa.do_capsnow(c)     = col.snowsoil.do_capsnow(c);
+      sa.frac_sno(c)       = col.snowsoil.frac_sno_eff(c);
+      sa.h2osno(c)         = col.snowsoil.h2osno(c);
+      sa.qflx_snow_grnd(c) = col.snowsoil.qflx_snow_grnd(c);
       sa.qflx_snwcp_ice(c) = col.qflx_snwcp_ice_col(c);
       for (int j = 0; j < ELMXX::NLEVSNO; ++j) {
         const int e = ELMXX::ElmSnowSlot(j);
-        sa.dz(c, e)              = col.dz_sno(c, j);
-        sa.t_soisno(c, e)        = col.t_soisno_sno(c, j);
-        sa.h2osoi_liq(c, e)      = col.h2osoi_liq_sno(c, j);
-        sa.h2osoi_ice(c, e)      = col.h2osoi_ice_sno(c, j);
-        sa.snw_rds(c, e)         = col.snw_rds(c, j);
+        sa.dz(c, e)              = col.snowsoil.dz_sno(c, j);
+        sa.t_soisno(c, e)        = col.snowsoil.t_soisno_sno(c, j);
+        sa.h2osoi_liq(c, e)      = col.snowsoil.h2osoi_liq_sno(c, j);
+        sa.h2osoi_ice(c, e)      = col.snowsoil.h2osoi_ice_sno(c, j);
+        sa.snw_rds(c, e)         = col.snowsoil.snw_rds(c, j);
         // NOT reflected, unlike every other line above. Their sources are the
         // H7 _sno views; qflx_snofrz_lyr is already ELM-ordered, because
         // SoilTemperature writes it from the _p1 snow half
@@ -4247,8 +4247,8 @@ void ELMxxSnowAgeGrainNatural(ELMxxType elm, ELMxxErrorCode *status) {
       }
       // The slot past the pack is the first SOIL layer -- the bottom snow
       // layer interpolates its gradient against it.
-      sa.dz(c, ELMXX::NLEVSNO)       = col.dz_soi(c, 0);
-      sa.t_soisno(c, ELMXX::NLEVSNO) = col.t_soisno_soi(c, 0);
+      sa.dz(c, ELMXX::NLEVSNO)       = col.thermal.dz_soi(c, 0);
+      sa.t_soisno(c, ELMXX::NLEVSNO) = col.thermal.t_soisno_soi(c, 0);
     });
     Kokkos::fence();
 
@@ -4257,7 +4257,7 @@ void ELMxxSnowAgeGrainNatural(ELMxxType elm, ELMxxErrorCode *status) {
     // Reflect the updated radius back into H7 order.
     Kokkos::parallel_for("HarvestSnowAge", nc, KOKKOS_LAMBDA(const int c) {
       for (int j = 0; j < ELMXX::NLEVSNO; ++j)
-        col.snw_rds(c, j) = sa.snw_rds(c, ELMXX::ElmSnowSlot(j));
+        col.snowsoil.snw_rds(c, j) = sa.snw_rds(c, ELMXX::ElmSnowSlot(j));
     });
     Kokkos::fence();
     *status = ELMXX_SUCCESS;
@@ -4307,7 +4307,7 @@ static ELMXX::GroundHeatFluxData BuildGroundHeatFluxNaturalView(ELMxxType elm) {
 
   d.npfts      = elm->naturalCol.col_npfts;
   d.pfti       = elm->naturalCol.col_pfti;
-  d.snl        = elm->naturalCol.snl;
+  d.snl        = elm->naturalCol.snowsoil.snl;
   d.emg        = elm->naturalCol.emg;
   d.htvp       = elm->naturalCol.htvp;
   d.t_grnd     = elm->naturalCol.t_grnd;
@@ -4321,7 +4321,7 @@ static ELMXX::GroundHeatFluxData BuildGroundHeatFluxNaturalView(ELMxxType elm) {
   d.sabg_soil      = elm->naturalPatch.sabg_soil;
   d.sabg_snow  = elm->naturalPatch.sabg_snow;
   d.sabg_chk   = elm->naturalPatch.sabg_chk;
-  d.frac_sno_eff = elm->naturalCol.frac_sno_eff;
+  d.frac_sno_eff = elm->naturalCol.snowsoil.frac_sno_eff;
   d.dlrad          = elm->naturalPatch.dlrad;
   d.cgrnd          = elm->naturalPatch.cgrnd;
   d.eflx_sh_soil   = elm->naturalPatch.eflx_sh_soil;
@@ -4339,8 +4339,8 @@ static ELMXX::GroundHeatFluxData BuildGroundHeatFluxNaturalView(ELMxxType elm) {
   d.sabg_lyr_col = elm->naturalCol.sabg_lyr_col;
 
   d.t_ssbef           = elm->naturalCol.t_ssbef;
-  d.qflx_top_soil     = elm->naturalCol.qflx_top_soil;
-  d.qflx_rain_grnd    = elm->naturalCol.qflx_rain_grnd;
+  d.qflx_top_soil     = elm->naturalCol.snowsoil.qflx_top_soil;
+  d.qflx_rain_grnd    = elm->naturalCol.snowsoil.qflx_rain_grnd;
   d.qflx_tran_veg     = elm->naturalPatch.qflx_tran_veg;
   d.qflx_tran_veg_col = elm->naturalCol.qflx_tran_veg_col;
   return d;

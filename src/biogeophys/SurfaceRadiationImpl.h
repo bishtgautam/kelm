@@ -45,8 +45,8 @@ void SurfaceRadiationPatch(
   const int c = patch.patch_column(p);
 
   // Get column-level snow state
-  const int snl_c     = col.snl(c);           // <= 0
-  const Real depth    = col.snow_depth(c);
+  const int snl_c     = col.snowsoil.snl(c);           // <= 0
+  const Real depth    = col.snowsoil.snow_depth(c);
   // const Real frac   = col.frac_sno(c);     // unused when use_snicar_frc=F
   const bool has_snow = (snl_c < 0);
   const int n_active  = -snl_c;               // 0..5

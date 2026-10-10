@@ -62,7 +62,7 @@ void CanopyInterceptionPatch(
   Real       h2ocan_p    = patch.h2ocan(p);
 
   // Column-level flag
-  const int do_capsnow_c = col.do_capsnow(c);
+  const int do_capsnow_c = col.snowsoil.do_capsnow(c);
 
   const Real total_precip = forc_rain_p + forc_snow_p;
 
@@ -205,7 +205,7 @@ void FracWetPatch(
 KOKKOS_INLINE_FUNCTION
 void CanopyHydrologyColumn(
     const int c,
-    const NaturalColumnData &col,
+    const SnowSoilColumnData &col,
     const Real dtime,
     const bool urbpoi = false) {   // ELM: lun_pp%urbpoi (urban surface, Stage 6.7)
 
@@ -437,9 +437,9 @@ void FracH2OSfcColumn(
   constexpr Real inv_sqrt2pi = 0.3989422804014327; // 1/sqrt(2*pi)
 
   const Real h2osfc  = col.h2osfc(c);
-  const Real h2osno  = col.h2osno(c);
-  Real frac_sno      = col.frac_sno(c);
-  Real frac_sno_eff  = col.frac_sno_eff(c);
+  const Real h2osno  = col.snowsoil.h2osno(c);
+  Real frac_sno      = col.snowsoil.frac_sno(c);
+  Real frac_sno_eff  = col.snowsoil.frac_sno_eff(c);
   Real frac_h2osfc   = 0.0;
 
   // All natural columns assumed soil/crop (is_soil_or_crop = true)
@@ -476,8 +476,8 @@ void FracH2OSfcColumn(
 
   // --- Write outputs ---
   col.frac_h2osfc(c) = frac_h2osfc;
-  col.frac_sno(c)    = frac_sno;
-  col.frac_sno_eff(c) = frac_sno_eff;
+  col.snowsoil.frac_sno(c)    = frac_sno;
+  col.snowsoil.frac_sno_eff(c) = frac_sno_eff;
 }
 
 } // namespace ELMXX

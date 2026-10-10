@@ -66,12 +66,12 @@ void BareGroundFluxesPatch(int p,
   const double qg_val     = col.qg(c);
   const double dqgdT      = col.dqgdT(c);
   const double soilbeta   = col.soilbeta(c);
-  const double frac_sno   = col.frac_sno(c);
+  const double frac_sno   = col.snowsoil.frac_sno(c);
   const double t_h2osfc   = col.t_h2osfc(c);
   const double qg_snow    = col.qg_snow(c);
   const double qg_soil    = col.qg_soil(c);
   const double qg_h2osfc  = col.qg_h2osfc(c);
-  const int    snl        = col.snl(c);
+  const int    snl        = col.snowsoil.snl(c);
 
   // ── Patch-level state ─────────────────────────────────────────────
   const double thm        = patch.thm(p);

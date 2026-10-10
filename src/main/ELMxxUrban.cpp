@@ -169,7 +169,7 @@ void UrbanCopyCellStatics(_p_ELMxx &e) {
     Kokkos::parallel_for("UrbanCellStatics", nc, KOKKOS_LAMBDA(const int c) {
       const int n = u.natcol(col.col_landunit(c));
       col.micro_sigma(c) = nat.micro_sigma(n);
-      col.n_melt(c)      = nat.n_melt(n);
+      col.snowsoil.n_melt(c)      = nat.snowsoil.n_melt(n);
       col.topo_slope(c)  = nat.topo_slope(n);
       col.wtfact(c)      = nat.wtfact(n);
       col.hkdepth(c)     = nat.hkdepth(n);
@@ -201,7 +201,7 @@ void UrbanGatherForcing(_p_ELMxx &e) {
         const int nc = u.natcol(k);
         const int np = nat.col_pfti(nc);
         const double hgt = natp.forc_hgt_patch(np);
-        u.forcT(k)      = nat.forc_t_col(nc);
+        u.forcT(k)      = nat.snowsoil.forc_t_col(nc);
         u.forcTh(k)     = nat.forc_th_col(nc);
         u.forcQ(k)      = nat.forc_q_col(nc);
         u.forcPbot(k)   = nat.forc_pbot_col(nc);
@@ -222,10 +222,10 @@ void UrbanGatherForcing(_p_ELMxx &e) {
           const int p = col.col_pfti(c);
           // ELM elm_drv_init: the snow layers' ice fraction at the start of
           // the step, which compaction's non-soil melt branch reads.
-          for (int sl = 0; sl < -col.snl(c); ++sl)
-            col.frac_iceold(c, ElmSnowSlot(sl)) = col.h2osoi_ice_sno(c, sl) /
-                (col.h2osoi_liq_sno(c, sl) + col.h2osoi_ice_sno(c, sl));
-          col.forc_t_col(c)     = nat.forc_t_col(nc);
+          for (int sl = 0; sl < -col.snowsoil.snl(c); ++sl)
+            col.snowsoil.frac_iceold(c, ElmSnowSlot(sl)) = col.snowsoil.h2osoi_ice_sno(c, sl) /
+                (col.snowsoil.h2osoi_liq_sno(c, sl) + col.snowsoil.h2osoi_ice_sno(c, sl));
+          col.snowsoil.forc_t_col(c)     = nat.snowsoil.forc_t_col(nc);
           col.forc_th_col(c)    = nat.forc_th_col(nc);
           col.forc_q_col(c)     = nat.forc_q_col(nc);
           col.forc_pbot_col(c)  = nat.forc_pbot_col(nc);
@@ -233,7 +233,7 @@ void UrbanGatherForcing(_p_ELMxx &e) {
           col.forc_u_col(c)     = nat.forc_u_col(nc);
           col.forc_v_col(c)     = nat.forc_v_col(nc);
           col.forc_lwrad_col(c) = nat.forc_lwrad_col(nc);
-          for (int a = 0; a < NFORCAER; ++a) col.forc_aer(c, a) = nat.forc_aer(nc, a);
+          for (int a = 0; a < NFORCAER; ++a) col.snowsoil.forc_aer(c, a) = nat.snowsoil.forc_aer(nc, a);
           pch.forc_rain(p) = natp.forc_rain(np);
           pch.forc_snow(p) = natp.forc_snow(np);
           pch.forc_t(p)    = natp.forc_t(np);
@@ -281,7 +281,7 @@ void UrbanCanopyHydrology(_p_ELMxx &e, double dtime) {
         const bool wall = IsWall(col.col_itype(c));
         const double rain = wall ? 0.0 : pch.forc_rain(p);
         const double snow = wall ? 0.0 : pch.forc_snow(p);
-        const bool cap = col.do_capsnow(c) != 0;
+        const bool cap = col.snowsoil.do_capsnow(c) != 0;
         pch.h2ocan(p) = 0.0;
         pch.qflx_prec_intr(p) = 0.0;
         pch.qflx_prec_grnd(p) = rain + snow;
@@ -290,11 +290,11 @@ void UrbanCanopyHydrology(_p_ELMxx &e, double dtime) {
         pch.fwet(p) = 0.0;
         pch.fdry(p) = 0.0;
         // p2c, one patch of weight 1 per column
-        col.qflx_snow_grnd(c) = pch.qflx_snow_grnd_patch(p);
-        col.qflx_rain_grnd(c) = pch.qflx_rain_grnd_patch(p);
+        col.snowsoil.qflx_snow_grnd(c) = pch.qflx_snow_grnd_patch(p);
+        col.snowsoil.qflx_rain_grnd(c) = pch.qflx_rain_grnd_patch(p);
         col.qflx_prec_grnd_col(c) = pch.qflx_prec_grnd(p);
         col.qflx_floodc(c) = 0.0;     // no flood coupling (walls: 0 in ELM too)
-        CanopyHydrologyColumn(c, col, dtime, /*urbpoi=*/true);
+        CanopyHydrologyColumn(c, col.snowsoil, dtime, /*urbpoi=*/true);
         col.frac_h2osfc(c) = 0.0;
         col.frac_h2osfc_act(c) = 0.0;
       });
@@ -323,9 +323,9 @@ void UrbanRadiationCoupled(_p_ELMxx &e) {
     u.shadedWall.temperature(k)     = col.t_grnd(u.colShadewall(k));
     u.imperviousRoad.temperature(k) = col.t_grnd(u.colImproad(k));
     u.perviousRoad.temperature(k)   = col.t_grnd(u.colPerroad(k));
-    u.fracSnoRoof(k)    = col.frac_sno(u.colRoof(k));
-    u.fracSnoImproad(k) = col.frac_sno(u.colImproad(k));
-    u.fracSnoPerroad(k) = col.frac_sno(u.colPerroad(k));
+    u.fracSnoRoof(k)    = col.snowsoil.frac_sno(u.colRoof(k));
+    u.fracSnoImproad(k) = col.snowsoil.frac_sno(u.colImproad(k));
+    u.fracSnoPerroad(k) = col.snowsoil.frac_sno(u.colPerroad(k));
   });
   Kokkos::fence();
 
@@ -374,7 +374,7 @@ void UrbanCanopyTemperature(_p_ELMxx &e) {
       KOKKOS_LAMBDA(const int f) {
         const int c = a.filter_nolakec(f);
         const int ct = col.col_itype(c);
-        const int snl = col.snl(c);
+        const int snl = col.snowsoil.snl(c);
 
         // Saved temperatures; roof and wall layers below nlevurb do not exist.
         for (int j = 0; j < NLEVTOT; ++j) {
@@ -384,7 +384,7 @@ void UrbanCanopyTemperature(_p_ELMxx &e) {
         col.t_h2osfc_bef(c) = col.t_h2osfc(c);
 
         // Ground temperature: the snow/soil blend (frac_h2osfc is 0 here).
-        const double fse = col.frac_sno_eff(c);
+        const double fse = col.snowsoil.frac_sno_eff(c);
         const double fh2o = col.frac_h2osfc(c);
         const int jtop = NLEVSNO + snl;                 // ELM-ordered top layer
         const double t1 = col.t_soisno(c, NLEVSNO);
@@ -397,19 +397,19 @@ void UrbanCanopyTemperature(_p_ELMxx &e) {
         col.t_grnd(c) = tg;
 
         // Humidity reduction per surface.
-        const double fsno = col.frac_sno(c);
+        const double fsno = col.snowsoil.frac_sno(c);
         double qred = 1.0;
         if (ct == ICOL_ROAD_PERV) {
           double hr = 0.0;
           const int nlb = col.nlevbed(c);
           for (int j = 0; j < nlb; ++j) {
-            const double dzj = col.dz_soi(c, j);
+            const double dzj = col.thermal.dz_soi(c, j);
             double fac = 0.0;
-            if (col.t_soisno_soi(c, j) >= TFRZ) {
+            if (col.thermal.t_soisno_soi(c, j) >= TFRZ) {
               const double vol_ice = Kokkos::fmin(col.watsat(c, j),
-                                                  col.h2osoi_ice_soi(c, j) / (dzj * DENICE));
+                                                  col.snowsoil.h2osoi_ice_soi(c, j) / (dzj * DENICE));
               const double effp = col.watsat(c, j) - vol_ice;
-              const double vol_liq = Kokkos::fmin(effp, col.h2osoi_liq_soi(c, j) / (dzj * DENH2O));
+              const double vol_liq = Kokkos::fmin(effp, col.snowsoil.h2osoi_liq_soi(c, j) / (dzj * DENH2O));
               fac = Kokkos::fmin(Kokkos::fmax(vol_liq - col.watdry(c, j), 0.0) /
                                  (col.watopt(c, j) - col.watdry(c, j)), 1.0);
             }
@@ -447,8 +447,8 @@ void UrbanCanopyTemperature(_p_ELMxx &e) {
 
         // emg: urban columns keep their cold-start surface emissivity.
         // htvp from the top layer's phase.
-        const double liq_top = (snl < 0) ? col.h2osoi_liq_sno(c, -snl - 1) : col.h2osoi_liq_soi(c, 0);
-        const double ice_top = (snl < 0) ? col.h2osoi_ice_sno(c, -snl - 1) : col.h2osoi_ice_soi(c, 0);
+        const double liq_top = (snl < 0) ? col.snowsoil.h2osoi_liq_sno(c, -snl - 1) : col.snowsoil.h2osoi_liq_soi(c, 0);
+        const double ice_top = (snl < 0) ? col.snowsoil.h2osoi_ice_sno(c, -snl - 1) : col.snowsoil.h2osoi_ice_soi(c, 0);
         col.htvp(c) = (liq_top <= 0.0 && ice_top > 0.0) ? HSUB : HVAP;
         col.z0mg(c) = (fsno > 0.0) ? ZSNO : ZLND;
         col.z0hg(c) = col.z0mg(c);
@@ -469,7 +469,7 @@ void UrbanCanopyTemperature(_p_ELMxx &e) {
         pch.cgrnd(p) = 0.0;
         pch.cgrnds(p) = 0.0;
         pch.cgrndl(p) = 0.0;
-        pch.thm(p) = col.forc_t_col(c) + 0.0098 * pch.forc_hgt_t_patch(p);
+        pch.thm(p) = col.snowsoil.forc_t_col(c) + 0.0098 * pch.forc_hgt_t_patch(p);
         (void)u;
       });
   Kokkos::fence();
@@ -513,16 +513,16 @@ void UrbanFluxesCoupled(_p_ELMxx &e) {
     for (int s = 0; s < 2; ++s) {
       const int c = (s == 0) ? cols[0] : cols[3];
       double fwet;
-      if (col.snow_depth(c) > 0.0) {
-        fwet = Kokkos::fmin(col.snow_depth(c) / 0.05, 1.0);
+      if (col.snowsoil.snow_depth(c) > 0.0) {
+        fwet = Kokkos::fmin(col.snowsoil.snow_depth(c) / 0.05, 1.0);
       } else {
-        fwet = Kokkos::pow(Kokkos::fmax(0.0, col.h2osoi_liq_soi(c, 0) + col.h2osoi_ice_soi(c, 0))
+        fwet = Kokkos::pow(Kokkos::fmax(0.0, col.snowsoil.h2osoi_liq_soi(c, 0) + col.snowsoil.h2osoi_ice_soi(c, 0))
                            / pondmx_urban, 0.666666666666);
         fwet = Kokkos::fmin(fwet, 1.0);
       }
       if (s == 0) u.fwetRoof(k) = fwet; else u.fwetImproad(k) = fwet;
     }
-    u.fracSnoPerroad(k) = col.frac_sno(cols[4]);
+    u.fracSnoPerroad(k) = col.snowsoil.frac_sno(cols[4]);
     u.soilalphaUPerroad(k) = col.soilalpha_u(cols[4]);
   });
   Kokkos::fence();
@@ -576,9 +576,9 @@ void UrbanFluxesCoupled(_p_ELMxx &e) {
     const double wr = u.wtRoof(k);
     const double hwr = u.canyonHWR(k);
     const double ht = u.htRoof(k);
-    const double t_roof_in = col.t_soisno_soi(cols[0], NLEVURB - 1);
-    const double t_sun_in  = col.t_soisno_soi(cols[1], NLEVURB - 1);
-    const double t_shd_in  = col.t_soisno_soi(cols[2], NLEVURB - 1);
+    const double t_roof_in = col.thermal.t_soisno_soi(cols[0], NLEVURB - 1);
+    const double t_sun_in  = col.thermal.t_soisno_soi(cols[1], NLEVURB - 1);
+    const double t_shd_in  = col.thermal.t_soisno_soi(cols[2], NLEVURB - 1);
     const double lngth_roof = (ht / hwr) * wr / (1.0 - wr);
     u.tBuilding(k) = (ht * (t_shd_in + t_sun_in) + lngth_roof * t_roof_in)
                    / (2.0 * ht + lngth_roof);
@@ -636,7 +636,7 @@ void UrbanSoilTemperature(_p_ELMxx &e) {
         const int k = col.col_landunit(c);
         const int p = col.col_pfti(c);
         const int ct = col.col_itype(c);
-        const int snl = col.snl(c);
+        const int snl = col.snowsoil.snl(c);
         const double wr = u.wtRoof(k);
 
         // ── Ground heat flux: urban columns use the net longwave (urban
@@ -675,12 +675,12 @@ void UrbanSoilTemperature(_p_ELMxx &e) {
                                     : (ct == ICOL_ROAD_IMPERV) ? u.imperviousRoad
                                     : u.perviousRoad;
         for (int js = 0; js < NLEVURB; ++js) {
-          const double dzj = col.dz_soi(c, js);
+          const double dzj = col.thermal.dz_soi(c, js);
           const bool prescribed = IsRoofOrWall(ct) ||
               (ct == ICOL_ROAD_IMPERV && js < u.nlevImproad(k));
           double thk, cv;
-          const double liq = col.h2osoi_liq_soi(c, js);
-          const double ice = col.h2osoi_ice_soi(c, js);
+          const double liq = col.snowsoil.h2osoi_liq_soi(c, js);
+          const double ice = col.snowsoil.h2osoi_ice_soi(c, js);
           if (prescribed) {
             thk = S.tkLayer(k, js);
             cv  = S.cvLayer(k, js) * dzj;
@@ -691,7 +691,7 @@ void UrbanSoilTemperature(_p_ELMxx &e) {
             } else {
               const double satw = Kokkos::fmin(1.0, (liq / DENH2O + ice / DENICE) / (dzj * ws));
               if (satw > 0.1e-6) {
-                const double dke = (col.t_soisno_soi(c, js) >= TFRZ)
+                const double dke = (col.thermal.t_soisno_soi(c, js) >= TFRZ)
                                  ? Kokkos::fmax(0.0, Kokkos::log10(satw) + 1.0) : satw;
                 const double fl = (liq / (DENH2O * dzj)) /
                                   (liq / (DENH2O * dzj) + ice / (DENICE * dzj));
@@ -705,15 +705,15 @@ void UrbanSoilTemperature(_p_ELMxx &e) {
             cv = col.csol(c, js) * (1.0 - ws) * dzj + (ice * CPICE + liq * CPLIQ);
           }
           // Thin snow on a layerless column adds to layer 1's capacity.
-          if (js == 0 && snl == 0 && col.h2osno(c) > 0.0) cv += CPICE * col.h2osno(c);
+          if (js == 0 && snl == 0 && col.snowsoil.h2osno(c) > 0.0) cv += CPICE * col.snowsoil.h2osno(c);
           col.thk_urban(c, js) = thk;
           col.cv_urban(c, js) = cv;
         }
         col.xmf_h2osfc(c) = 0.0;
         col.eflx_h2osfc_to_snow(c) = 0.0;
         col.qflx_h2osfc_to_ice(c) = 0.0;
-        col.qflx_snomelt(c) = 0.0;
-        col.qflx_snow_melt(c) = 0.0;
+        col.snowsoil.qflx_snomelt(c) = 0.0;
+        col.snowsoil.qflx_snow_melt(c) = 0.0;
       });
   Kokkos::fence();
 
@@ -771,12 +771,12 @@ void UrbanSnowWater(_p_ELMxx &e, double dtime) {
   Kokkos::parallel_for("UrbanSnowWater", a.numNoLakeC, KOKKOS_LAMBDA(const int f) {
     const int c = a.filter_nolakec(f);
     const int p = col.col_pfti(c);
-    col.qflx_sub_snow(c)      = pch.qflx_sub_snow(p);
-    col.qflx_dew_snow(c)      = pch.qflx_dew_snow(p);
-    col.qflx_dew_grnd(c)      = pch.qflx_dew_grnd(p);
-    col.qflx_evap_grnd_col(c) = pch.qflx_evap_grnd(p);
-    SnowWaterColumn(c, col, dtime);
-    AerosolFluxesColumn(c, col, dtime);
+    col.snowsoil.qflx_sub_snow(c)      = pch.qflx_sub_snow(p);
+    col.snowsoil.qflx_dew_snow(c)      = pch.qflx_dew_snow(p);
+    col.snowsoil.qflx_dew_grnd(c)      = pch.qflx_dew_grnd(p);
+    col.snowsoil.qflx_evap_grnd_col(c) = pch.qflx_evap_grnd(p);
+    SnowWaterColumn(c, col.snowsoil, dtime);
+    AerosolFluxesColumn(c, col.snowsoil, dtime);
   });
   Kokkos::fence();
 }
@@ -826,25 +826,25 @@ void UrbanWaterTable(_p_ELMxx &e) {
   Kokkos::parallel_for("UrbanCondensation", a.numNoLakeC, KOKKOS_LAMBDA(const int f) {
     const int c = a.filter_nolakec(f);
     const int ct = col.col_itype(c);
-    if (col.snl(c) + 1 < 1) return;
+    if (col.snowsoil.snl(c) + 1 < 1) return;
     if (ct == ICOL_ROAD_PERV) {
       const double fh2o = col.frac_h2osfc(c);
-      col.h2osoi_liq_soi(c, 0) += (1.0 - fh2o) * col.qflx_dew_grnd(c) * dt;
-      col.h2osoi_ice_soi(c, 0) += (1.0 - fh2o) * col.qflx_dew_snow(c) * dt;
-      if (col.qflx_sub_snow(c) * dt > col.h2osoi_ice_soi(c, 0)) {
-        col.qflx_sub_snow(c) = col.h2osoi_ice_soi(c, 0) / dt;
-        col.h2osoi_ice_soi(c, 0) = 0.0;
+      col.snowsoil.h2osoi_liq_soi(c, 0) += (1.0 - fh2o) * col.snowsoil.qflx_dew_grnd(c) * dt;
+      col.snowsoil.h2osoi_ice_soi(c, 0) += (1.0 - fh2o) * col.snowsoil.qflx_dew_snow(c) * dt;
+      if (col.snowsoil.qflx_sub_snow(c) * dt > col.snowsoil.h2osoi_ice_soi(c, 0)) {
+        col.snowsoil.qflx_sub_snow(c) = col.snowsoil.h2osoi_ice_soi(c, 0) / dt;
+        col.snowsoil.h2osoi_ice_soi(c, 0) = 0.0;
       } else {
-        col.h2osoi_ice_soi(c, 0) -= (1.0 - fh2o) * col.qflx_sub_snow(c) * dt;
+        col.snowsoil.h2osoi_ice_soi(c, 0) -= (1.0 - fh2o) * col.snowsoil.qflx_sub_snow(c) * dt;
       }
     } else if (ct == ICOL_ROOF || ct == ICOL_ROAD_IMPERV) {
-      col.h2osoi_liq_soi(c, 0) += col.qflx_dew_grnd(c) * dt;
-      col.h2osoi_ice_soi(c, 0) += col.qflx_dew_snow(c) * dt;
-      if (col.qflx_sub_snow(c) * dt > col.h2osoi_ice_soi(c, 0)) {
-        col.qflx_sub_snow(c) = col.h2osoi_ice_soi(c, 0) / dt;
-        col.h2osoi_ice_soi(c, 0) = 0.0;
+      col.snowsoil.h2osoi_liq_soi(c, 0) += col.snowsoil.qflx_dew_grnd(c) * dt;
+      col.snowsoil.h2osoi_ice_soi(c, 0) += col.snowsoil.qflx_dew_snow(c) * dt;
+      if (col.snowsoil.qflx_sub_snow(c) * dt > col.snowsoil.h2osoi_ice_soi(c, 0)) {
+        col.snowsoil.qflx_sub_snow(c) = col.snowsoil.h2osoi_ice_soi(c, 0) / dt;
+        col.snowsoil.h2osoi_ice_soi(c, 0) = 0.0;
       } else {
-        col.h2osoi_ice_soi(c, 0) -= col.qflx_sub_snow(c) * dt;
+        col.snowsoil.h2osoi_ice_soi(c, 0) -= col.snowsoil.qflx_sub_snow(c) * dt;
       }
     }
   });
@@ -861,25 +861,25 @@ void UrbanSnowLayers(_p_ELMxx &e, double dtime) {
   const auto col = e.urbanCol;
   Kokkos::parallel_for("UrbanSnowLayers", a.numNoLakeC, KOKKOS_LAMBDA(const int f) {
     const int c = a.filter_nolakec(f);
-    SnowCompactionColumn(c, col, dtime, /*soil=*/false);
-    CombineSnowLayersColumn(c, col, dtime);
-    DivideSnowLayersColumn(c, col);
+    SnowCompactionColumn(c, col.snowsoil, dtime, /*soil=*/false);
+    CombineSnowLayersColumn(c, col.snowsoil, dtime);
+    DivideSnowLayersColumn(c, col.snowsoil);
 
-    const int snl = col.snl(c);
-    const double fse = col.frac_sno_eff(c);
+    const int snl = col.snowsoil.snl(c);
+    const double fse = col.snowsoil.frac_sno_eff(c);
     const double fh2o = col.frac_h2osfc(c);
-    const double t1 = col.t_soisno_soi(c, 0);
+    const double t1 = col.thermal.t_soisno_soi(c, 0);
     if (snl < 0) {
-      col.t_grnd(c) = fse * col.t_soisno_sno(c, -snl - 1) + (1.0 - fse - fh2o) * t1
+      col.t_grnd(c) = fse * col.snowsoil.t_soisno_sno(c, -snl - 1) + (1.0 - fse - fh2o) * t1
                     + fh2o * col.t_h2osfc(c);
     } else {
       col.t_grnd(c) = (1.0 - fh2o) * t1 + fh2o * col.t_h2osfc(c);
     }
     const int nl = IsRoofOrWall(col.col_itype(c)) ? NLEVURB : NLEVGRND;
     for (int j = 0; j < nl; ++j) {
-      const double dzj = col.dz_soi(c, j);
-      col.h2osoi_vol(c, j) = col.h2osoi_liq_soi(c, j) / (dzj * DENH2O)
-                           + col.h2osoi_ice_soi(c, j) / (dzj * DENICE);
+      const double dzj = col.thermal.dz_soi(c, j);
+      col.h2osoi_vol(c, j) = col.snowsoil.h2osoi_liq_soi(c, j) / (dzj * DENH2O)
+                           + col.snowsoil.h2osoi_ice_soi(c, j) / (dzj * DENICE);
     }
 
     // ELM's driver, right after LakeHydrology (elm_driver.F90, "Fraction of
@@ -887,7 +887,7 @@ void UrbanSnowLayers(_p_ELMxx &e, double dtime) {
     // frac_sno = min(snow_depth/0.05, 1). Nothing urban runs between the end
     // of HydrologyNoDrainage and that point, and the t_grnd above uses
     // frac_sno_eff (1 on urban), so it lands here unchanged.
-    col.frac_sno(c) = Kokkos::fmin(col.snow_depth(c) / 0.05, 1.0);
+    col.snowsoil.frac_sno(c) = Kokkos::fmin(col.snowsoil.snow_depth(c) / 0.05, 1.0);
   });
   Kokkos::fence();
 }
@@ -981,12 +981,12 @@ void UrbanSurfaceAlbedo(_p_ELMxx &e) {
   Kokkos::parallel_for("UrbanAlbedoPrep", nl, KOKKOS_LAMBDA(const int k) {
     if (u.active(k) == 0) return;
     u.coszen(k) = nat.coszen(u.natcol(k));
-    u.h2osnoRoof(k)    = col.h2osno(u.colRoof(k));
-    u.h2osnoImproad(k) = col.h2osno(u.colImproad(k));
-    u.h2osnoPerroad(k) = col.h2osno(u.colPerroad(k));
-    u.fracSnoRoof(k)    = col.frac_sno(u.colRoof(k));
-    u.fracSnoImproad(k) = col.frac_sno(u.colImproad(k));
-    u.fracSnoPerroad(k) = col.frac_sno(u.colPerroad(k));
+    u.h2osnoRoof(k)    = col.snowsoil.h2osno(u.colRoof(k));
+    u.h2osnoImproad(k) = col.snowsoil.h2osno(u.colImproad(k));
+    u.h2osnoPerroad(k) = col.snowsoil.h2osno(u.colPerroad(k));
+    u.fracSnoRoof(k)    = col.snowsoil.frac_sno(u.colRoof(k));
+    u.fracSnoImproad(k) = col.snowsoil.frac_sno(u.colImproad(k));
+    u.fracSnoPerroad(k) = col.snowsoil.frac_sno(u.colPerroad(k));
   });
   Kokkos::fence();
 

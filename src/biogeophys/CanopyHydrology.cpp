@@ -42,8 +42,8 @@ void ComputeCanopyHydrology(_p_ELMxx &elm, const Real dtime) {
   Kokkos::parallel_for(
       "ZeroColFluxes", nColumns,
       KOKKOS_LAMBDA(const int c) {
-        col.qflx_snow_grnd(c) = 0.0;
-        col.qflx_rain_grnd(c) = 0.0;
+        col.snowsoil.qflx_snow_grnd(c) = 0.0;
+        col.snowsoil.qflx_rain_grnd(c) = 0.0;
         col.qflx_prec_grnd_col(c) = 0.0;
       });
   Kokkos::fence();
@@ -55,9 +55,9 @@ void ComputeCanopyHydrology(_p_ELMxx &elm, const Real dtime) {
       KOKKOS_LAMBDA(const int p) {
         const int c = patch.patch_column(p);
         const Real wt = patch.wtcol(p);
-        Kokkos::atomic_add(&col.qflx_snow_grnd(c),
+        Kokkos::atomic_add(&col.snowsoil.qflx_snow_grnd(c),
                            patch.qflx_snow_grnd_patch(p) * wt);
-        Kokkos::atomic_add(&col.qflx_rain_grnd(c),
+        Kokkos::atomic_add(&col.snowsoil.qflx_rain_grnd(c),
                            patch.qflx_rain_grnd_patch(p) * wt);
         // ELM p2c's this one in elm_drv_patch2col (elm_driver.F90:2002)
         // rather than here, but it is the same weighted average of the same
@@ -73,7 +73,7 @@ void ComputeCanopyHydrology(_p_ELMxx &elm, const Real dtime) {
   Kokkos::parallel_for(
       "CanopyHydrologyColumn", nColumns,
       KOKKOS_LAMBDA(const int c) {
-        CanopyHydrologyColumn(c, col, dtime);
+        CanopyHydrologyColumn(c, col.snowsoil, dtime);
       });
   Kokkos::fence();
 

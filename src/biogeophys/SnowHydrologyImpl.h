@@ -6,7 +6,7 @@
 
 #include "main/Constants.h"
 #include "main/SnowIndexing.h"
-#include "data_types/NaturalColumnData.h"
+#include "data_types/SnowSoilColumnData.h"
 
 #include <Kokkos_Core.hpp>
 #include <Kokkos_MathematicalFunctions.hpp>
@@ -24,7 +24,7 @@ constexpr double SSI = 0.033;
 
 // ELM: SnowHydrologyMod :: SnowWater
 KOKKOS_INLINE_FUNCTION
-void SnowWaterColumn(const int c, const NaturalColumnData &col,
+void SnowWaterColumn(const int c, const SnowSoilColumnData &col,
                      const double dtime) {
   using namespace SnowHydroCon;
   const int snl = col.snl(c);
@@ -166,7 +166,7 @@ void SnowWaterColumn(const int c, const NaturalColumnData &col,
 
 // ELM: SnowHydrologyMod :: SnowCompaction
 KOKKOS_INLINE_FUNCTION
-void SnowCompactionColumn(const int c, const NaturalColumnData &col,
+void SnowCompactionColumn(const int c, const SnowSoilColumnData &col,
                           const double dtime,
                           const bool soil = true) {   // ELM: col_pp%is_soil .or. is_crop
   constexpr double c2 = 23.0e-3;
@@ -245,7 +245,7 @@ void SnowCombo(double &dz_j, double &wliq_j, double &wice_j, double &t_j,
 /// Recompute z and zi over the active snow layers from dz.
 // ELM: SnowHydrologyMod :: CombineSnowLayers / DivideSnowLayers (z, zi reset block)
 KOKKOS_INLINE_FUNCTION
-void SnowResetDepths(const int c, const NaturalColumnData &col) {
+void SnowResetDepths(const int c, const SnowSoilColumnData &col) {
   // Walks soil-adjacent -> top, which in ELM's z/zi ordering is descending.
   for (int s = 0; s < -col.snl(c); ++s) {
     const int e = ElmSnowSlot(s);
@@ -276,7 +276,7 @@ void SnowResetDepths(const int c, const NaturalColumnData &col) {
 /// order to darken the pack at all.
 // ELM: AerosolMod :: AerosolFluxes
 KOKKOS_INLINE_FUNCTION
-void AerosolFluxesColumn(const int c, const NaturalColumnData &col,
+void AerosolFluxesColumn(const int c, const SnowSoilColumnData &col,
                          const double dtime) {
   // ELM's AerosolMasses zeroes mss_* in every INACTIVE snow layer, every
   // step (AerosolMod.F90:154-171), which is what guarantees a slot is clean
@@ -355,7 +355,7 @@ void AerosolFluxesColumn(const int c, const NaturalColumnData &col,
 /// Aerosol tracers are omitted — SNICAR is not ported.
 // ELM: SnowHydrologyMod :: CombineSnowLayers
 KOKKOS_INLINE_FUNCTION
-void CombineSnowLayersColumn(const int c, const NaturalColumnData &col,
+void CombineSnowLayersColumn(const int c, const SnowSoilColumnData &col,
                             const double dtime) {
   constexpr double dzmin[5] = {0.010, 0.015, 0.025, 0.055, 0.115};
   // ELM zeroes this over filter_snowc (SnowHydrologyMod.F90:874), i.e. only
@@ -545,7 +545,7 @@ void CombineSnowLayersColumn(const int c, const NaturalColumnData &col,
 /// DivideSnowLayers for natural (non-lake) columns.
 // ELM: SnowHydrologyMod :: DivideSnowLayers
 KOKKOS_INLINE_FUNCTION
-void DivideSnowLayersColumn(const int c, const NaturalColumnData &col) {
+void DivideSnowLayersColumn(const int c, const SnowSoilColumnData &col) {
   if (col.snl(c) >= 0) return;
   const double fsno = col.frac_sno_eff(c);
 

@@ -110,7 +110,7 @@ void ComputeCanopyFluxes(_p_ELMxx &elm, const Real dtime) {
           // has a separate RootStress kernel that owns it -- zeroing it here
           // clobbers that kernel's result and breaks test_rootstress_val.
           const int c = patch.patch_column(p);
-          patch.t_veg(p) = col.forc_t_col(c);
+          patch.t_veg(p) = col.snowsoil.forc_t_col(c);
         }
       });
   Kokkos::fence();

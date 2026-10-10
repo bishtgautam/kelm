@@ -82,15 +82,15 @@ void CanopyFluxesPatch(int p,
   // CanopyFluxes uses the physical snow fraction for the emitted-ground
   // longwave mixture. frac_sno_eff is for the ground thermodynamics, and
   // differs from frac_sno when snow is patchy.
-  const double frac_sno   = col.frac_sno(c);
+  const double frac_sno   = col.snowsoil.frac_sno(c);
   const double frac_h2osfc = col.frac_h2osfc(c);
-  const double snow_depth = col.snow_depth(c);
+  const double snow_depth = col.snowsoil.snow_depth(c);
   const double t_h2osfc   = col.t_h2osfc(c);
   const double emg        = col.emg(c);
   const double qg_snow    = col.qg_snow(c);
   const double qg_soil    = col.qg_soil(c);
   const double qg_h2osfc  = col.qg_h2osfc(c);
-  const int    snl        = col.snl(c);
+  const int    snl        = col.snowsoil.snl(c);
 
   // Top snow / soil temperatures for component flux decomposition
   // t_soisno/h2osoi_* here are the NLEVTOT views, which keep ELM's ordering:

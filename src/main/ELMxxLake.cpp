@@ -351,7 +351,7 @@ void ELMxxLakeGatherForcing(ELMxxType elm, ELMxxErrorCode *status) {
     Kokkos::parallel_for("LakeGatherForcing", elm->numLakeColumns,
         KOKKOS_LAMBDA(const int c) {
           const int k = lc.col_natcol(c);
-          lc.forc_t(c)     = nc.forc_t_col(k);
+          lc.forc_t(c)     = nc.snowsoil.forc_t_col(k);
           lc.forc_th(c)    = nc.forc_th_col(k);
           lc.forc_q(c)     = nc.forc_q_col(k);
           lc.forc_pbot(c)  = nc.forc_pbot_col(k);
@@ -362,7 +362,7 @@ void ELMxxLakeGatherForcing(ELMxxType elm, ELMxxErrorCode *status) {
           lc.lat(c)        = nc.lat_rad(k);
           lc.coszen(c)     = nc.coszen(k);
           const int g = lc.col_gridcell(c);
-          for (int a = 0; a < 14; ++a) lc.forc_aer(c, a) = nc.forc_aer(k, a);
+          for (int a = 0; a < 14; ++a) lc.forc_aer(c, a) = nc.snowsoil.forc_aer(k, a);
           lc.forc_rain(c) = have_precip ? rain(g) : 0.0;
           lc.forc_snow(c) = have_precip ? snow(g) : 0.0;
           lc.qflx_floodg(c) = 0.0;

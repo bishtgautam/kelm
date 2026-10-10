@@ -4,6 +4,8 @@
 #include "main/Constants.h"
 #include "utils/DataTypes.h"
 #include "utils/KokkosViewMacros.h"
+#include "data_types/ThermalLayerData.h"
+#include "data_types/SnowSoilColumnData.h"
 
 namespace ELMXX {
 
@@ -35,12 +37,14 @@ namespace ELMXX {
 ///   sub_surf_abs_SW      solarabs_vars%sub_surf_abs_SW_col  SolarAbsorbedType.F90
 struct NaturalColumnData {
 
+  // ── Shared surface structs (docs/data_structures.md §7) ─────────────
+  // The soil layer stack and the snow/water state, in the structs every
+  // surface that has them embeds (urban roof, walls and roads too).
+  ThermalLayerData   thermal;   // layer temperatures and geometry, NLEVGRND layers
+  SnowSoilColumnData snowsoil;  // snow, layer water, and the water fluxes on them
+
   // ── SurfaceRadiation inputs ──────────────────────────────────────────
 
-  // Snow state
-  DECLARE_DEVICE_VIEW(1DI4, snl)            // ELM: col_pp%snl — negative snow layer count
-  DECLARE_DEVICE_VIEW(1DReal, snow_depth)   // ELM: col_ws%snow_depth — [m]
-  DECLARE_DEVICE_VIEW(1DReal, frac_sno)     // ELM: col_ws%frac_sno — [0–1]
   DECLARE_DEVICE_VIEW(1DReal, coszen)       // ELM: surfalb_vars%coszen_col — cos solar zenith angle
   DECLARE_DEVICE_VIEW(1DReal, lat_rad)      // ELM: grc_pp%lat — column latitude [radians], static
   DECLARE_DEVICE_VIEW(1DReal, lon_rad)      // ELM: grc_pp%lon — column longitude [radians], static
@@ -70,57 +74,22 @@ struct NaturalColumnData {
 
   // ── CanopyHydrology inputs ───────────────────────────────────────────
 
-  DECLARE_DEVICE_VIEW(1DReal, h2osno)          // ELM: col_ws%h2osno — snow water [mm] (in/out)
   // col_ws%h2osno_old — h2osno at the top of the step, the reference the snow
   // mass balance differences against. ELM takes it in elm_drv_init
   // (elm_driver.F90:1794); ELMxx takes it in BeginColWaterBalance, which is
   // the same instant because nothing between ELM's :595 and :725 touches
   // h2osno -- CanopyHydrology is the first kernel that does.
   DECLARE_DEVICE_VIEW(1DReal, h2osno_old)      // ELM: col_ws%h2osno_old — snow water at step start [mm]
-  DECLARE_DEVICE_VIEW(1DReal, int_snow)        // ELM: col_ws%int_snow — integrated snowfall [mm] (in/out)
   DECLARE_DEVICE_VIEW(1DReal, h2osfc)          // ELM: col_ws%h2osfc — surface water [mm] (input)
   DECLARE_DEVICE_VIEW(1DReal, micro_sigma)     // ELM: col_pp%micro_sigma — microtopography σ [m]
-  DECLARE_DEVICE_VIEW(1DReal, n_melt)          // ELM: col_pp%n_melt — SCA shape parameter
   DECLARE_DEVICE_VIEW(1DReal, t_grnd)          // ELM: col_es%t_grnd — ground temperature [K]
-  DECLARE_DEVICE_VIEW(1DI4,   do_capsnow)      // ELM: col_ws%do_capsnow — cap-snow flag (0/1)
-  DECLARE_DEVICE_VIEW(1DReal, qflx_snomelt)    // ELM: col_wf%qflx_snomelt — thermal snow melt [mm/s]
-  DECLARE_DEVICE_VIEW(1DReal, qflx_snow_melt)  // ELM: col_wf%qflx_snow_melt — snowmelt [mm/s]
-  DECLARE_DEVICE_VIEW(1DReal, forc_t_col)      // ELM: top_as%tbot — via column — atm temp [K] (for bifall)
 
   // ── CanopyHydrology outputs ──────────────────────────────────────────
 
-  DECLARE_DEVICE_VIEW(1DReal, frac_sno_eff)    // ELM: col_ws%frac_sno_eff — effective snow fraction
   DECLARE_DEVICE_VIEW(1DReal, frac_h2osfc)     // ELM: col_ws%frac_h2osfc — surface water fraction
-  DECLARE_DEVICE_VIEW(1DReal, qflx_rain_grnd)  // ELM: col_wf%qflx_rain_grnd — rain on ground (col) [mm/s]
-  DECLARE_DEVICE_VIEW(1DReal, qflx_snow_grnd)  // ELM: col_wf%qflx_snow_grnd — snow on ground (col) [mm/s]
-  DECLARE_DEVICE_VIEW(1DReal, qflx_sub_snow)   // ELM: col_wf%qflx_sub_snow — snow sublimation [mm/s]
-  DECLARE_DEVICE_VIEW(1DReal, qflx_dew_snow)   // ELM: col_wf%qflx_dew_snow — snow dew [mm/s]
-  DECLARE_DEVICE_VIEW(1DReal, qflx_dew_grnd)   // ELM: col_wf%qflx_dew_grnd — ground dew [mm/s]
 
   // ── SnowHydrology state ─────────────────────────────────────────────
 
-  DECLARE_DEVICE_VIEW(2DReal, frac_iceold)     // ELM: col_ws%frac_iceold — previous ice fraction (C, NLEVTOT)
-  DECLARE_DEVICE_VIEW(2DReal, swe_old)         // ELM: col_ws%swe_old — start-of-step layer SWE (C, NLEVTOT) [kg/m2]
-  DECLARE_DEVICE_VIEW(2DI4,   imelt)           // ELM: col_ef%imelt — melt flag (C, NLEVTOT)
-  DECLARE_DEVICE_VIEW(2DReal, snw_rds)         // ELM: col_ws%snw_rds — snow grain radius (C, NLEVSNO) [µm]
-
-  // ── Snow aerosol deposition ─────────────────────────────────────────
-  // atm2lnd_vars%forc_aer_grc, pushed per column rather than per gridcell:
-  // ELMxx has no gridcell-level forcing store, and ELM's AerosolFluxes reads
-  // it as forc_aer(col_gridcell(c), :) anyway. Order is ELM's, 1-based there
-  // and 0-based here:
-  //   0-2  BC  phidry, phodry, phiwet
-  //   3-5  OC  phidry, phodry, phiwet
-  //   6-13 dust wet1, dry1, wet2, dry2, wet3, dry3, wet4, dry4
-  // Without a producer for this the snowpack is optically pure and SNICAR
-  // returns a visible albedo near 0.96 where ELM, whose snow carries BC and
-  // dust, returns 0.85 -- which is what made 1x1_glc melt out a month late.
-  DECLARE_DEVICE_VIEW(2DReal, forc_aer)        // ELM: atm2lnd_vars%forc_aer_grc — aerosol deposition (C, NFORCAER) [kg/m2/s]
-  // Totals, carried so the tape can show the deposition actually arriving.
-  // ELM h0 names.
-  DECLARE_DEVICE_VIEW(1DReal, flx_bc_dep)      // ELM: aerosol_vars%flx_bc_dep_col — total BC deposition [kg/m2/s]
-  DECLARE_DEVICE_VIEW(1DReal, flx_oc_dep)      // ELM: aerosol_vars%flx_oc_dep_col — total OC deposition [kg/m2/s]
-  DECLARE_DEVICE_VIEW(1DReal, flx_dst_dep)     // ELM: aerosol_vars%flx_dst_dep_col — total dust deposition [kg/m2/s]
   /// Per-layer snow freezing rate [kg/m²/s], (C, NLEVSNO).
   ///
   /// ELM-ORDERED, unlike the `_sno` arrays beside it: slot NLEVSNO-1 is
@@ -129,50 +98,20 @@ struct NaturalColumnData {
   /// data path speak ELM ordering and a flip would be two wasted reflections.
   DECLARE_DEVICE_VIEW(2DReal, qflx_snofrz_lyr) // ELM: col_wf%qflx_snofrz_lyr
 
-  // Aerosol mass in snow, aerosol_vars%mss_*_col (C, NLEVSNO) [kg].
-  // Carried so SnowWater/Combine/Divide can transport them; SNICAR consumes them.
-  DECLARE_DEVICE_VIEW(2DReal, mss_bcphi)   // ELM: aerosol_vars%mss_bcphi_col — hydrophilic BC mass
-  DECLARE_DEVICE_VIEW(2DReal, mss_bcpho)   // ELM: aerosol_vars%mss_bcpho_col — hydrophobic BC mass
-  DECLARE_DEVICE_VIEW(2DReal, mss_ocphi)   // ELM: aerosol_vars%mss_ocphi_col — hydrophilic OC mass
-  DECLARE_DEVICE_VIEW(2DReal, mss_ocpho)   // ELM: aerosol_vars%mss_ocpho_col — hydrophobic OC mass
-  DECLARE_DEVICE_VIEW(2DReal, mss_dst1)    // ELM: aerosol_vars%mss_dst1_col — dust species 1 mass
-  DECLARE_DEVICE_VIEW(2DReal, mss_dst2)    // ELM: aerosol_vars%mss_dst2_col — dust species 2 mass
-  DECLARE_DEVICE_VIEW(2DReal, mss_dst3)    // ELM: aerosol_vars%mss_dst3_col — dust species 3 mass
-  DECLARE_DEVICE_VIEW(2DReal, mss_dst4)    // ELM: aerosol_vars%mss_dst4_col — dust species 4 mass
-
   // ── CanopyTemperature inputs ─────────────────────────────────────────
 
   DECLARE_DEVICE_VIEW(1DReal, t_h2osfc)        // ELM: col_es%t_h2osfc — surface water temperature [K]
   DECLARE_DEVICE_VIEW(2DReal, t_soisno)        // ELM: col_es%t_soisno — soil/snow temperature [K] (C, NLEVTOT)
-  // ── Split snow/soil state ───────────────────────────────────────────
-  // One array per quantity per domain. The combined NLEVTOT views below are
-  // being retired: nothing on the device kept them consistent with the _soi
-  // views, so SoilTemperature's phase-change result reached SoilWater only by
-  // way of a Fortran round-trip. Snow keeps ELM's ordering for now (slot
-  // NLEVSNO-1 is soil-adjacent); Phase B inverts it.
-  DECLARE_DEVICE_VIEW(2DReal, h2osoi_liq_sno)  // ELM: col_ws%h2osoi_liq — (C, NLEVSNO)
-  DECLARE_DEVICE_VIEW(2DReal, h2osoi_ice_sno)  // ELM: col_ws%h2osoi_ice — (C, NLEVSNO)
-  DECLARE_DEVICE_VIEW(2DReal, t_soisno_sno)    // ELM: col_es%t_soisno — (C, NLEVSNO)
-  DECLARE_DEVICE_VIEW(2DReal, dz_sno)          // ELM: col_pp%dz — (C, NLEVSNO)
-  // Thickness [m] CanopyHydrology added to the top snow layer this step.
-  // ELM moves dz there but not z/zi, so SoilTemperature sees the top layer
-  // at last step's position; the _p1 geometry rebuild needs this to match.
-  DECLARE_DEVICE_VIEW(1DReal, dz_snowf_top)    // ELM: CanopyHydrology local dz_snowf — (C)
-  DECLARE_DEVICE_VIEW(2DReal, t_soisno_soi)    // ELM: col_es%t_soisno — (C, NLEVGRND)
-
+  // The combined NLEVTOT views below are mirrors of the split views in
+  // `thermal` and `snowsoil`, which are the master copy: nothing on the
+  // device keeps them consistent except RefreshCombinedFromSplitCol.
   DECLARE_DEVICE_VIEW(2DReal, h2osoi_liq)      // ELM: col_ws%h2osoi_liq — soil liquid water [kg/m²] (C, NLEVTOT)
   DECLARE_DEVICE_VIEW(2DReal, h2osoi_ice)      // ELM: col_ws%h2osoi_ice — soil ice water [kg/m²] (C, NLEVTOT)
   DECLARE_DEVICE_VIEW(2DReal, dz)              // ELM: col_pp%dz — layer thickness [m] (C, NLEVTOT)
-  DECLARE_DEVICE_VIEW(2DReal, h2osoi_liq_soi)  // ELM: col_ws%h2osoi_liq — hydrology soil-only liquid water [kg/m²] (C, NLEVGRND)
-  DECLARE_DEVICE_VIEW(2DReal, h2osoi_ice_soi)  // ELM: col_ws%h2osoi_ice — hydrology soil-only ice water [kg/m²] (C, NLEVGRND)
-  DECLARE_DEVICE_VIEW(2DReal, dz_soi)          // ELM: col_pp%dz — hydrology soil-only thickness [m] (C, NLEVGRND)
 
   // ── SoilWater (Richards solve) ───────────────────────────────────
-  // Soil-only geometry. dz_soi above is the thickness; these are the node
-  // and interface depths on the same indexing. Deliberately separate from
-  // z_p1/zi_p1, which carry a standing-water slot between snow and soil.
-  DECLARE_DEVICE_VIEW(2DReal, zc_soi)          // ELM: col_pp%z — node depth [m] (C, NLEVGRND)
-  DECLARE_DEVICE_VIEW(2DReal, zi_soi)          // ELM: col_pp%zi — interface depth [m] (C, NLEVGRND+1)
+  // Soil-only geometry is thermal.dz_soi/zc_soi/zi_soi. Deliberately separate
+  // from z_p1/zi_p1, which carry a standing-water slot between snow and soil.
   DECLARE_DEVICE_VIEW(2DReal, hk)              // ELM: soilwater_zengdecker2009 local hk — hydraulic conductivity [mm/s]
   DECLARE_DEVICE_VIEW(2DReal, smp)             // ELM: soilwater_zengdecker2009 local smp — matric potential [mm]
   DECLARE_DEVICE_VIEW(1DI4,   jwt)             // ELM: SoilHydrologyMod local jwt — layer holding the water table
@@ -240,8 +179,6 @@ struct NaturalColumnData {
 
   // ── Geometry (SoilTemperature) ────────────────────────────────
 
-  DECLARE_DEVICE_VIEW(2DReal, z)               // ELM: col_pp%z — layer midpoint depth [m] (C, NLEVTOT)
-  DECLARE_DEVICE_VIEW(2DReal, zi)              // ELM: col_pp%zi — interface depth [m] (C, NLEVTOT+1)
   DECLARE_DEVICE_VIEW(2DReal, z_p1)            // ELM: col_pp%z — SoilTemperature midpoint depth [m] (C, NLEVTOT_P1)
   DECLARE_DEVICE_VIEW(2DReal, zi_p1)           // ELM: col_pp%zi — SoilTemperature interface depth [m] (C, NLEVTOT_P1+1)
   DECLARE_DEVICE_VIEW(2DReal, dz_p1)           // ELM: col_pp%dz — SoilTemperature layer thickness [m] (C, NLEVTOT_P1)
@@ -327,8 +264,6 @@ struct NaturalColumnData {
 
   // ── SurfaceRunoffInfiltration flux inputs ──────────────────────────────────────────
 
-  DECLARE_DEVICE_VIEW(1DReal, qflx_top_soil)   // ELM: col_wf%qflx_top_soil — net water input to soil [mm/s]
-  DECLARE_DEVICE_VIEW(1DReal, qflx_evap_grnd_col) // ELM: col_wf%qflx_evap_grnd — column ground evaporation [mm/s]
   DECLARE_DEVICE_VIEW(1DReal, qflx_floodc)     // ELM: col_wf%qflx_floodc — column flood flux [mm/s]
   DECLARE_DEVICE_VIEW(1DReal, qflx_snow_h2osfc) // ELM: col_wf%qflx_snow_h2osfc — snow→h2osfc flux [mm/s]
   // col_wf%qflx_prec_grnd — p2c of the patch flux, produced by CanopyHydrology.
@@ -339,7 +274,6 @@ struct NaturalColumnData {
   DECLARE_DEVICE_VIEW(1DReal, qflx_h2osfc_to_ice) // ELM: col_wf%qflx_h2osfc_to_ice — h2osfc→snow ice flux [mm/s]
   // col_wf%qflx_sl_top_soil — mass of the top snow layer handed to the soil
   // when CombineSnowLayers eliminates it (SnowHydrologyImpl.h).
-  DECLARE_DEVICE_VIEW(1DReal, qflx_sl_top_soil) // ELM: col_wf%qflx_sl_top_soil — top snow layer → soil [mm/s]
   DECLARE_DEVICE_VIEW(1DReal, qflx_ev_soil_col) // ELM: col_wf%qflx_ev_soil — column soil evaporation [mm/s]
   DECLARE_DEVICE_VIEW(1DReal, qflx_ev_h2osfc_col) // ELM: col_wf%qflx_ev_h2osfc — column h2osfc evaporation [mm/s]
 
@@ -404,14 +338,12 @@ struct NaturalColumnData {
 
   NaturalColumnData() = default;
 
-  explicit NaturalColumnData(int numColumns) {
+  explicit NaturalColumnData(int numColumns)
+      : thermal(numColumns, NLEVGRND), snowsoil(numColumns, NLEVGRND) {
     const int nBands    = NUMRAD;            // VIS, NIR
     const int nSnowLyr  = NLEVSNO + 1;      // top layer + snow layers
 
     // Snow state
-    ALLOCATE_DEVICE_VIEW_INT(snl, Array1DI4, numColumns)
-    ALLOCATE_DEVICE_VIEW(snow_depth, Array1DReal, numColumns)
-    ALLOCATE_DEVICE_VIEW(frac_sno,   Array1DReal, numColumns)
     ALLOCATE_DEVICE_VIEW(coszen,     Array1DReal, numColumns)
     ALLOCATE_DEVICE_VIEW(lat_rad,    Array1DReal, numColumns)
     ALLOCATE_DEVICE_VIEW(lon_rad,    Array1DReal, numColumns)
@@ -439,43 +371,14 @@ struct NaturalColumnData {
     ALLOCATE_DEVICE_VIEW(sub_surf_abs_SW, Array1DReal, numColumns)
 
     // CanopyHydrology inputs
-    ALLOCATE_DEVICE_VIEW(h2osno,         Array1DReal, numColumns)
     ALLOCATE_DEVICE_VIEW(h2osno_old,     Array1DReal, numColumns)
-    ALLOCATE_DEVICE_VIEW(int_snow,       Array1DReal, numColumns)
     ALLOCATE_DEVICE_VIEW(h2osfc,         Array1DReal, numColumns)
     ALLOCATE_DEVICE_VIEW(micro_sigma,    Array1DReal, numColumns)
-    ALLOCATE_DEVICE_VIEW(n_melt,         Array1DReal, numColumns)
     ALLOCATE_DEVICE_VIEW(t_grnd,         Array1DReal, numColumns)
-    ALLOCATE_DEVICE_VIEW_INT(do_capsnow, Array1DI4,   numColumns)
-    ALLOCATE_DEVICE_VIEW(qflx_snomelt,  Array1DReal, numColumns)
-    ALLOCATE_DEVICE_VIEW(qflx_snow_melt, Array1DReal, numColumns)
-    ALLOCATE_DEVICE_VIEW(forc_t_col,     Array1DReal, numColumns)
 
     // CanopyHydrology outputs
-    ALLOCATE_DEVICE_VIEW(frac_sno_eff,   Array1DReal, numColumns)
     ALLOCATE_DEVICE_VIEW(frac_h2osfc,    Array1DReal, numColumns)
-    ALLOCATE_DEVICE_VIEW(qflx_rain_grnd, Array1DReal, numColumns)
-    ALLOCATE_DEVICE_VIEW(qflx_snow_grnd, Array1DReal, numColumns)
-    ALLOCATE_DEVICE_VIEW(qflx_sub_snow,  Array1DReal, numColumns)
-    ALLOCATE_DEVICE_VIEW(qflx_dew_snow,  Array1DReal, numColumns)
-    ALLOCATE_DEVICE_VIEW(qflx_dew_grnd,  Array1DReal, numColumns)
-    ALLOCATE_DEVICE_VIEW(frac_iceold,    Array2DReal, numColumns, NLEVTOT)
-    ALLOCATE_DEVICE_VIEW(swe_old,        Array2DReal, numColumns, NLEVTOT)
-    ALLOCATE_DEVICE_VIEW_INT(imelt,      Array2DI4,   numColumns, NLEVTOT)
-    ALLOCATE_DEVICE_VIEW(snw_rds,        Array2DReal, numColumns, NLEVSNO)
-    ALLOCATE_DEVICE_VIEW(forc_aer,       Array2DReal, numColumns, NFORCAER)
-    ALLOCATE_DEVICE_VIEW(flx_bc_dep,     Array1DReal, numColumns)
-    ALLOCATE_DEVICE_VIEW(flx_oc_dep,     Array1DReal, numColumns)
-    ALLOCATE_DEVICE_VIEW(flx_dst_dep,    Array1DReal, numColumns)
     ALLOCATE_DEVICE_VIEW(qflx_snofrz_lyr, Array2DReal, numColumns, NLEVSNO)
-    ALLOCATE_DEVICE_VIEW(mss_bcphi,      Array2DReal, numColumns, NLEVSNO)
-    ALLOCATE_DEVICE_VIEW(mss_bcpho,      Array2DReal, numColumns, NLEVSNO)
-    ALLOCATE_DEVICE_VIEW(mss_ocphi,      Array2DReal, numColumns, NLEVSNO)
-    ALLOCATE_DEVICE_VIEW(mss_ocpho,      Array2DReal, numColumns, NLEVSNO)
-    ALLOCATE_DEVICE_VIEW(mss_dst1,       Array2DReal, numColumns, NLEVSNO)
-    ALLOCATE_DEVICE_VIEW(mss_dst2,       Array2DReal, numColumns, NLEVSNO)
-    ALLOCATE_DEVICE_VIEW(mss_dst3,       Array2DReal, numColumns, NLEVSNO)
-    ALLOCATE_DEVICE_VIEW(mss_dst4,       Array2DReal, numColumns, NLEVSNO)
 
     // CanopyTemperature inputs
     ALLOCATE_DEVICE_VIEW(t_h2osfc,       Array1DReal, numColumns)
@@ -483,17 +386,6 @@ struct NaturalColumnData {
     ALLOCATE_DEVICE_VIEW(h2osoi_liq,     Array2DReal, numColumns, NLEVTOT)
     ALLOCATE_DEVICE_VIEW(h2osoi_ice,     Array2DReal, numColumns, NLEVTOT)
     ALLOCATE_DEVICE_VIEW(dz,             Array2DReal, numColumns, NLEVTOT)
-    ALLOCATE_DEVICE_VIEW(h2osoi_liq_sno, Array2DReal, numColumns, NLEVSNO)
-    ALLOCATE_DEVICE_VIEW(h2osoi_ice_sno, Array2DReal, numColumns, NLEVSNO)
-    ALLOCATE_DEVICE_VIEW(t_soisno_sno,   Array2DReal, numColumns, NLEVSNO)
-    ALLOCATE_DEVICE_VIEW(dz_sno,         Array2DReal, numColumns, NLEVSNO)
-    ALLOCATE_DEVICE_VIEW(dz_snowf_top,   Array1DReal, numColumns)
-    ALLOCATE_DEVICE_VIEW(t_soisno_soi,   Array2DReal, numColumns, NLEVGRND)
-    ALLOCATE_DEVICE_VIEW(h2osoi_liq_soi, Array2DReal, numColumns, NLEVGRND)
-    ALLOCATE_DEVICE_VIEW(h2osoi_ice_soi, Array2DReal, numColumns, NLEVGRND)
-    ALLOCATE_DEVICE_VIEW(dz_soi,         Array2DReal, numColumns, NLEVGRND)
-    ALLOCATE_DEVICE_VIEW(zc_soi,         Array2DReal, numColumns, NLEVGRND)
-    ALLOCATE_DEVICE_VIEW(zi_soi,         Array2DReal, numColumns, NLEVGRND + 1)
     ALLOCATE_DEVICE_VIEW(hk,             Array2DReal, numColumns, NLEVGRND)
     ALLOCATE_DEVICE_VIEW(smp,            Array2DReal, numColumns, NLEVGRND)
     ALLOCATE_DEVICE_VIEW_INT(jwt,        Array1DI4,   numColumns)
@@ -555,8 +447,6 @@ struct NaturalColumnData {
     ALLOCATE_DEVICE_VIEW_INT(nlevbed,       Array1DI4,   numColumns)
 
     // ── Geometry (shared kernels) ──
-    ALLOCATE_DEVICE_VIEW(z,               Array2DReal, numColumns, NLEVTOT)
-    ALLOCATE_DEVICE_VIEW(zi,              Array2DReal, numColumns, NLEVTOT + 1)
     ALLOCATE_DEVICE_VIEW(z_p1,            Array2DReal, numColumns, NLEVTOT_P1)
     ALLOCATE_DEVICE_VIEW(zi_p1,           Array2DReal, numColumns, NLEVTOT_P1 + 1)
     ALLOCATE_DEVICE_VIEW(dz_p1,           Array2DReal, numColumns, NLEVTOT_P1)
@@ -623,13 +513,10 @@ struct NaturalColumnData {
     ALLOCATE_DEVICE_VIEW(errsoi_col,      Array1DReal, numColumns)
 
     // ── SurfaceRunoffInfiltration flux inputs ──
-    ALLOCATE_DEVICE_VIEW(qflx_top_soil,   Array1DReal, numColumns)
-    ALLOCATE_DEVICE_VIEW(qflx_evap_grnd_col, Array1DReal, numColumns)
     ALLOCATE_DEVICE_VIEW(qflx_floodc,     Array1DReal, numColumns)
     ALLOCATE_DEVICE_VIEW(qflx_snow_h2osfc, Array1DReal, numColumns)
     ALLOCATE_DEVICE_VIEW(qflx_prec_grnd_col, Array1DReal, numColumns)
     ALLOCATE_DEVICE_VIEW(qflx_h2osfc_to_ice, Array1DReal, numColumns)
-    ALLOCATE_DEVICE_VIEW(qflx_sl_top_soil, Array1DReal, numColumns)
     ALLOCATE_DEVICE_VIEW(qflx_ev_soil_col, Array1DReal, numColumns)
     ALLOCATE_DEVICE_VIEW(qflx_ev_h2osfc_col, Array1DReal, numColumns)
 

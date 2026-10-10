@@ -7,18 +7,19 @@ view gets silently left out of the restart, so it is generated instead, and
 `--check` (run as a CTest) fails when the checked-in list and the headers
 disagree.
 
-Each container header is parsed for its struct definitions. A struct's
-DECLARE_DEVICE_VIEW(type, name) lines become fields; a member whose type is
-another struct defined in the same header (UrbanData's `roof`, `viewFactors`,
-...) is expanded recursively into dotted paths.
+Each container header is parsed for its struct definitions, together with
+the data_types/ headers it includes. A struct's DECLARE_DEVICE_VIEW(type,
+name) lines become fields; a member whose type is another parsed struct
+(UrbanData's `roof`, `viewFactors`; NaturalColumnData's `thermal`,
+`snowsoil`, ...) is expanded recursively into dotted paths.
 
 Output, one line per view, consumed by src/main/Restart.cpp:
 
     ELMXX_RESTART_FIELD("natcol:t_grnd", naturalCol.t_grnd, NATCOL)
 
 The third argument is the view's ENTITY KIND -- what its leading index runs
-over -- taken from the first extent of its ALLOCATE_DEVICE_VIEW* call and
-mapped through KIND_OF_EXTENT. The Fortran writer uses it to give every entity
+over -- taken from the first extent of its ALLOCATE_DEVICE_VIEW* call in the
+struct that declares it, and mapped through KIND_OF_EXTENT. The Fortran writer uses it to give every entity
 a global position (global cell, then occurrence within the cell), which is what
 makes a restart independent of the PE layout. TOPO views hold rank-local
 indices (col_gridcell, filters, ...): they are rebuilt at init from the
@@ -72,6 +73,11 @@ KIND_OF_EXTENT = {
     ('urban',    'numLandunits'):          'URBLUN',
     ('urbcol',   'numColumns'):            'URBCOL',
     ('urbpatch', 'numPatches'):            'URBPATCH',
+    # Shared surface structs (ThermalLayerData, SnowSoilColumnData) take
+    # their entity count as `n`; the container they sit in says what it is.
+    ('natcol',   'n'):                     'NATCOL',
+    ('urbcol',   'n'):                     'URBCOL',
+    ('urban',    'n'):                     'URBLUN',
     ('lakecol',  'nc'):                    'LAKECOL',
     ('lakepatch', 'np'):                   'LAKEPATCH',
 }
@@ -93,10 +99,21 @@ def strip_comments(text):
     return re.sub(r'//[^\n]*', '', text)
 
 
-def parse_structs(path):
-    """{struct name: body text} for every top-level struct in the header."""
-    text = strip_comments(open(path).read())
+INCLUDE = re.compile(r'#include\s+"data_types/(\w+\.h)"')
+
+
+def parse_structs(path, seen=None):
+    """{struct name: body text} for every top-level struct in the header and
+    in the data_types/ headers it includes."""
+    seen = set() if seen is None else seen
+    if path in seen:
+        return {}
+    seen.add(path)
+    raw = open(path).read()
     structs = {}
+    for inc in INCLUDE.findall(raw):
+        structs.update(parse_structs(os.path.join(INC, inc), seen))
+    text = strip_comments(raw)
     for m in re.finditer(r'\bstruct\s+(\w+)\s*\{', text):
         depth, i = 1, m.end()
         while depth and i < len(text):
@@ -107,6 +124,7 @@ def parse_structs(path):
 
 
 def fields(structs, name, prefix):
+    """[(dotted path, declaring struct)] for every view under struct name."""
     out = []
     body = structs[name]
     # Only the struct's own members: drop any nested function bodies so a
@@ -123,7 +141,7 @@ def fields(structs, name, prefix):
     for line in flat.split('\n'):
         v = VIEW.search(line)
         if v:
-            out.append(prefix + v.group(2))
+            out.append((prefix + v.group(2), name))
             continue
         m = MEMBER.match(line)
         if m and m.group(1) in structs and m.group(1) != name:
@@ -131,12 +149,12 @@ def fields(structs, name, prefix):
     return out
 
 
-def first_extents(path):
-    """{view name: first allocation extent} over the whole header."""
+def first_extents(body, sname):
+    """{view name: first allocation extent} within one struct's body."""
     ext = {}
-    for name, e in ALLOC.findall(strip_comments(open(path).read())):
+    for name, e in ALLOC.findall(body):
         if ext.setdefault(name, e) != e:
-            sys.exit(f'{path}: {name} is allocated with first extent '
+            sys.exit(f'{sname}: {name} is allocated with first extent '
                      f'{ext[name]} and {e}')
     return ext
 
@@ -162,9 +180,9 @@ def generate():
         structs = parse_structs(hpath)
         if struct not in structs:
             sys.exit(f'{header}: struct {struct} not found')
-        ext = first_extents(hpath)
-        for path in fields(structs, struct, ''):
-            k = kind_of(header, tag, path, ext)
+        ext = {s: first_extents(b, s) for s, b in structs.items()}
+        for path, owner in fields(structs, struct, ''):
+            k = kind_of(header, tag, path, ext[owner])
             lines.append(f'ELMXX_RESTART_FIELD("{tag}:{path}", {member}.{path}, {k})')
     return '\n'.join(lines) + '\n'
 

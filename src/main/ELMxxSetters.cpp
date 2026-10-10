@@ -56,10 +56,10 @@ void ELMxxSetNlevbed(ELMxxType elm, const int *v, int n, ELMxxErrorCode *s)
 // =====================================================================
 
 void ELMxxSetZ(ELMxxType elm, const double *v, const int sz[2], ELMxxErrorCode *s)
-{ ELMXX::SetView2D(elm->naturalCol.z, v, sz, s); }
+{ ELMXX::SetView2D(elm->naturalCol.snowsoil.z, v, sz, s); }
 
 void ELMxxSetZi(ELMxxType elm, const double *v, const int sz[2], ELMxxErrorCode *s)
-{ ELMXX::SetView2D(elm->naturalCol.zi, v, sz, s); }
+{ ELMXX::SetView2D(elm->naturalCol.snowsoil.zi, v, sz, s); }
 
 void ELMxxSetZP1(ELMxxType elm, const double *v, const int sz[2], ELMxxErrorCode *s)
 { ELMXX::SetView2D(elm->naturalCol.z_p1, v, sz, s); }
@@ -71,19 +71,19 @@ void ELMxxSetDzP1(ELMxxType elm, const double *v, const int sz[2], ELMxxErrorCod
 { ELMXX::SetView2D(elm->naturalCol.dz_p1, v, sz, s); }
 
 void ELMxxSetFracIceold(ELMxxType elm, const double *v, const int sz[2], ELMxxErrorCode *s)
-{ ELMXX::SetView2D(elm->naturalCol.frac_iceold, v, sz, s); }
+{ ELMXX::SetView2D(elm->naturalCol.snowsoil.frac_iceold, v, sz, s); }
 
 void ELMxxSetSweOld(ELMxxType elm, const double *v, const int sz[2], ELMxxErrorCode *s)
-{ ELMXX::SetView2D(elm->naturalCol.swe_old, v, sz, s); }
+{ ELMXX::SetView2D(elm->naturalCol.snowsoil.swe_old, v, sz, s); }
 
 void ELMxxSetImelt(ELMxxType elm, const int *v, const int sz[2], ELMxxErrorCode *s)
-{ ELMXX::SetView2D(elm->naturalCol.imelt, v, sz, s); }
+{ ELMXX::SetView2D(elm->naturalCol.snowsoil.imelt, v, sz, s); }
 
 void ELMxxSetSnwRds(ELMxxType elm, const double *v, const int sz[2], ELMxxErrorCode *s)
 {
-  ELMXX::SetView2D(elm->naturalCol.snw_rds, v, sz, s);
+  ELMXX::SetView2D(elm->naturalCol.snowsoil.snw_rds, v, sz, s);
   if (*s == ELMXX_SUCCESS)
-    ELMXX::FlipSnowLayers(elm->naturalCol.snw_rds, elm->numNaturalColumns);
+    ELMXX::FlipSnowLayers(elm->naturalCol.snowsoil.snw_rds, elm->numNaturalColumns);
 }
 
 // ── Snow-dimensioned state, (C, NLEVSNO) ─────────────────────────────
@@ -97,30 +97,30 @@ void ELMxxSetSnwRds(ELMxxType elm, const double *v, const int sz[2], ELMxxErrorC
 
 void ELMxxSetTSoisnoSno(ELMxxType elm, const double *v, const int sz[2], ELMxxErrorCode *s)
 {
-  ELMXX::SetView2D(elm->naturalCol.t_soisno_sno, v, sz, s);
+  ELMXX::SetView2D(elm->naturalCol.snowsoil.t_soisno_sno, v, sz, s);
   if (*s == ELMXX_SUCCESS)
-    ELMXX::FlipSnowLayers(elm->naturalCol.t_soisno_sno, elm->numNaturalColumns);
+    ELMXX::FlipSnowLayers(elm->naturalCol.snowsoil.t_soisno_sno, elm->numNaturalColumns);
 }
 
 void ELMxxSetH2osoiLiqSno(ELMxxType elm, const double *v, const int sz[2], ELMxxErrorCode *s)
 {
-  ELMXX::SetView2D(elm->naturalCol.h2osoi_liq_sno, v, sz, s);
+  ELMXX::SetView2D(elm->naturalCol.snowsoil.h2osoi_liq_sno, v, sz, s);
   if (*s == ELMXX_SUCCESS)
-    ELMXX::FlipSnowLayers(elm->naturalCol.h2osoi_liq_sno, elm->numNaturalColumns);
+    ELMXX::FlipSnowLayers(elm->naturalCol.snowsoil.h2osoi_liq_sno, elm->numNaturalColumns);
 }
 
 void ELMxxSetH2osoiIceSno(ELMxxType elm, const double *v, const int sz[2], ELMxxErrorCode *s)
 {
-  ELMXX::SetView2D(elm->naturalCol.h2osoi_ice_sno, v, sz, s);
+  ELMXX::SetView2D(elm->naturalCol.snowsoil.h2osoi_ice_sno, v, sz, s);
   if (*s == ELMXX_SUCCESS)
-    ELMXX::FlipSnowLayers(elm->naturalCol.h2osoi_ice_sno, elm->numNaturalColumns);
+    ELMXX::FlipSnowLayers(elm->naturalCol.snowsoil.h2osoi_ice_sno, elm->numNaturalColumns);
 }
 
 void ELMxxSetDzSno(ELMxxType elm, const double *v, const int sz[2], ELMxxErrorCode *s)
 {
-  ELMXX::SetView2D(elm->naturalCol.dz_sno, v, sz, s);
+  ELMXX::SetView2D(elm->naturalCol.snowsoil.dz_sno, v, sz, s);
   if (*s == ELMXX_SUCCESS)
-    ELMXX::FlipSnowLayers(elm->naturalCol.dz_sno, elm->numNaturalColumns);
+    ELMXX::FlipSnowLayers(elm->naturalCol.snowsoil.dz_sno, elm->numNaturalColumns);
 }
 
 // NOT flipped: qflx_snofrz_lyr is stored ELM-ordered, because SoilTemperature
@@ -130,62 +130,62 @@ void ELMxxSetQflxSnofrzLyr(ELMxxType elm, const double *v, const int sz[2], ELMx
 
 void ELMxxSetMssBcphi(ELMxxType elm, const double *v, const int sz[2], ELMxxErrorCode *s)
 {
-  ELMXX::SetView2D(elm->naturalCol.mss_bcphi, v, sz, s);
+  ELMXX::SetView2D(elm->naturalCol.snowsoil.mss_bcphi, v, sz, s);
   if (*s == ELMXX_SUCCESS)
-    ELMXX::FlipSnowLayers(elm->naturalCol.mss_bcphi, elm->numNaturalColumns);
+    ELMXX::FlipSnowLayers(elm->naturalCol.snowsoil.mss_bcphi, elm->numNaturalColumns);
 }
 
 void ELMxxSetMssBcpho(ELMxxType elm, const double *v, const int sz[2], ELMxxErrorCode *s)
 {
-  ELMXX::SetView2D(elm->naturalCol.mss_bcpho, v, sz, s);
+  ELMXX::SetView2D(elm->naturalCol.snowsoil.mss_bcpho, v, sz, s);
   if (*s == ELMXX_SUCCESS)
-    ELMXX::FlipSnowLayers(elm->naturalCol.mss_bcpho, elm->numNaturalColumns);
+    ELMXX::FlipSnowLayers(elm->naturalCol.snowsoil.mss_bcpho, elm->numNaturalColumns);
 }
 
 void ELMxxSetMssOcphi(ELMxxType elm, const double *v, const int sz[2], ELMxxErrorCode *s)
 {
-  ELMXX::SetView2D(elm->naturalCol.mss_ocphi, v, sz, s);
+  ELMXX::SetView2D(elm->naturalCol.snowsoil.mss_ocphi, v, sz, s);
   if (*s == ELMXX_SUCCESS)
-    ELMXX::FlipSnowLayers(elm->naturalCol.mss_ocphi, elm->numNaturalColumns);
+    ELMXX::FlipSnowLayers(elm->naturalCol.snowsoil.mss_ocphi, elm->numNaturalColumns);
 }
 
 void ELMxxSetMssOcpho(ELMxxType elm, const double *v, const int sz[2], ELMxxErrorCode *s)
 {
-  ELMXX::SetView2D(elm->naturalCol.mss_ocpho, v, sz, s);
+  ELMXX::SetView2D(elm->naturalCol.snowsoil.mss_ocpho, v, sz, s);
   if (*s == ELMXX_SUCCESS)
-    ELMXX::FlipSnowLayers(elm->naturalCol.mss_ocpho, elm->numNaturalColumns);
+    ELMXX::FlipSnowLayers(elm->naturalCol.snowsoil.mss_ocpho, elm->numNaturalColumns);
 }
 
 void ELMxxSetMssDst1(ELMxxType elm, const double *v, const int sz[2], ELMxxErrorCode *s)
 {
-  ELMXX::SetView2D(elm->naturalCol.mss_dst1, v, sz, s);
+  ELMXX::SetView2D(elm->naturalCol.snowsoil.mss_dst1, v, sz, s);
   if (*s == ELMXX_SUCCESS)
-    ELMXX::FlipSnowLayers(elm->naturalCol.mss_dst1, elm->numNaturalColumns);
+    ELMXX::FlipSnowLayers(elm->naturalCol.snowsoil.mss_dst1, elm->numNaturalColumns);
 }
 
 void ELMxxSetMssDst2(ELMxxType elm, const double *v, const int sz[2], ELMxxErrorCode *s)
 {
-  ELMXX::SetView2D(elm->naturalCol.mss_dst2, v, sz, s);
+  ELMXX::SetView2D(elm->naturalCol.snowsoil.mss_dst2, v, sz, s);
   if (*s == ELMXX_SUCCESS)
-    ELMXX::FlipSnowLayers(elm->naturalCol.mss_dst2, elm->numNaturalColumns);
+    ELMXX::FlipSnowLayers(elm->naturalCol.snowsoil.mss_dst2, elm->numNaturalColumns);
 }
 
 void ELMxxSetMssDst3(ELMxxType elm, const double *v, const int sz[2], ELMxxErrorCode *s)
 {
-  ELMXX::SetView2D(elm->naturalCol.mss_dst3, v, sz, s);
+  ELMXX::SetView2D(elm->naturalCol.snowsoil.mss_dst3, v, sz, s);
   if (*s == ELMXX_SUCCESS)
-    ELMXX::FlipSnowLayers(elm->naturalCol.mss_dst3, elm->numNaturalColumns);
+    ELMXX::FlipSnowLayers(elm->naturalCol.snowsoil.mss_dst3, elm->numNaturalColumns);
 }
 
 void ELMxxSetMssDst4(ELMxxType elm, const double *v, const int sz[2], ELMxxErrorCode *s)
 {
-  ELMXX::SetView2D(elm->naturalCol.mss_dst4, v, sz, s);
+  ELMXX::SetView2D(elm->naturalCol.snowsoil.mss_dst4, v, sz, s);
   if (*s == ELMXX_SUCCESS)
-    ELMXX::FlipSnowLayers(elm->naturalCol.mss_dst4, elm->numNaturalColumns);
+    ELMXX::FlipSnowLayers(elm->naturalCol.snowsoil.mss_dst4, elm->numNaturalColumns);
 }
 
 void ELMxxSetDzSoi(ELMxxType elm, const double *v, const int sz[2], ELMxxErrorCode *s)
-{ ELMXX::SetView2D(elm->naturalCol.dz_soi, v, sz, s); }
+{ ELMXX::SetView2D(elm->naturalCol.thermal.dz_soi, v, sz, s); }
 
 void ELMxxSetDzH2osfc(ELMxxType elm, const double *v, int n, ELMxxErrorCode *s)
 { ELMXX::SetView1D(elm->naturalCol.dz_h2osfc, v, n, s); }
@@ -260,19 +260,19 @@ void ELMxxSetEflxBot(ELMxxType elm, const double *v, int n, ELMxxErrorCode *s)
 { ELMXX::SetView1D(elm->naturalCol.eflx_bot, v, n, s); }
 
 void ELMxxSetH2osoiLiqSoi(ELMxxType elm, const double *v, const int sz[2], ELMxxErrorCode *s)
-{ ELMXX::SetView2D(elm->naturalCol.h2osoi_liq_soi, v, sz, s); }
+{ ELMXX::SetView2D(elm->naturalCol.snowsoil.h2osoi_liq_soi, v, sz, s); }
 
 void ELMxxSetZcSoi(ELMxxType elm, const double *v, const int sz[2], ELMxxErrorCode *s)
-{ ELMXX::SetView2D(elm->naturalCol.zc_soi, v, sz, s); }
+{ ELMXX::SetView2D(elm->naturalCol.thermal.zc_soi, v, sz, s); }
 
 void ELMxxSetZiSoi(ELMxxType elm, const double *v, const int sz[2], ELMxxErrorCode *s)
-{ ELMXX::SetView2D(elm->naturalCol.zi_soi, v, sz, s); }
+{ ELMXX::SetView2D(elm->naturalCol.thermal.zi_soi, v, sz, s); }
 
 void ELMxxSetH2osoiIceSoi(ELMxxType elm, const double *v, const int sz[2], ELMxxErrorCode *s)
-{ ELMXX::SetView2D(elm->naturalCol.h2osoi_ice_soi, v, sz, s); }
+{ ELMXX::SetView2D(elm->naturalCol.snowsoil.h2osoi_ice_soi, v, sz, s); }
 
 void ELMxxSetTSoisnoSoi(ELMxxType elm, const double *v, const int sz[2], ELMxxErrorCode *s)
-{ ELMXX::SetView2D(elm->naturalCol.t_soisno_soi, v, sz, s); }
+{ ELMXX::SetView2D(elm->naturalCol.thermal.t_soisno_soi, v, sz, s); }
 
 // =====================================================================
 //  Urban thermal
@@ -333,10 +333,10 @@ void ELMxxSetErrseiCol(ELMxxType elm, const double *v, int n, ELMxxErrorCode *s)
 // =====================================================================
 
 void ELMxxSetQflxTopSoil(ELMxxType elm, const double *v, int n, ELMxxErrorCode *s)
-{ ELMXX::SetView1D(elm->naturalCol.qflx_top_soil, v, n, s); }
+{ ELMXX::SetView1D(elm->naturalCol.snowsoil.qflx_top_soil, v, n, s); }
 
 void ELMxxSetQflxEvapGrndCol(ELMxxType elm, const double *v, int n, ELMxxErrorCode *s)
-{ ELMXX::SetView1D(elm->naturalCol.qflx_evap_grnd_col, v, n, s); }
+{ ELMXX::SetView1D(elm->naturalCol.snowsoil.qflx_evap_grnd_col, v, n, s); }
 
 void ELMxxSetQflxFloodc(ELMxxType elm, const double *v, int n, ELMxxErrorCode *s)
 { ELMXX::SetView1D(elm->naturalCol.qflx_floodc, v, n, s); }
