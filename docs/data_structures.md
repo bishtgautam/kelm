@@ -166,10 +166,15 @@ column stage runs once per surface. Walls skip precipitation, snow, runoff,
 infiltration and the water balance; roof and impervious road skip the
 soil-water stages.
 
-Layer counts: `thermal` takes its count at construction. Roof and walls
-are built with `NLEVGRND` for now, the five urban layers on top and `spval`
-below as before. The `_p1` layout and `SoilTemperatureUrban` still index by
-`NLEVGRND`; see §7.9.
+Layer counts: `thermal` (and the roof's `snowsoil` layer water) takes its
+count at construction: `NLEVURB` (5) on roof and walls, `NLEVGRND` on the
+roads. `RefreshCombinedFromSplitCol`, `ExpandSoilTemperatureState` and
+`CollapseSoilTemperatureState` run over `thermal.nlev`. The combined and
+`_p1` layouts keep their fixed `NLEVGRND` soil slots; a roof's or wall's
+slots below its layers hold `spval`, set once in `UrbanBuildFilters` and
+never written. The wall heat solve is `SoilTemperatureUrban`'s roof/wall
+branch, called per wall record. Its work arrays are still `NLEVURB`-sized,
+so a wall with more layers needs that solver replaced (wall surfaces only).
 
 ### 4.3 History of the decision
 
@@ -496,11 +501,9 @@ As built (2026-10-10), for owner review:
   zero/`spval` scratch in `urbanAux`, which the validated kernels read as
   "none". They are never restarted, and the restart closure shows they carry
   no state.
-- **Roof and walls have `NLEVGRND` thermal layers**, as before: the five
-  urban layers, then `spval`. The `_p1` layout, `ExpandSoilTemperatureState`
-  and `SoilTemperatureUrban` index soil slots by `NLEVGRND`. Shrinking them
-  to `nlevurb` needs those loops bounded by `thermal.nlev`, and is the next
-  step for walls with their own layer count.
+- **Roof and walls have `NLEVURB` thermal layers** (done, bit-identical).
+  The fixed combined/`_p1` layouts still carry `NLEVGRND` soil slots, with
+  `spval` below a roof's or wall's layers.
 - **The §4.4 copies stay**, now inside one record (`rad.temperature` ←
   `energy.t_grnd`, `energy.sabg` ← `rad.sabg`, ...). §7.3 said they
   disappear. Aliasing them needs a per-field check that nothing writes one

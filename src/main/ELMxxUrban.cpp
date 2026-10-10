@@ -446,7 +446,7 @@ void UrbanBuildFilters(_p_ELMxx &e) {
   // A wall holds no snow and no water: zero, snl 0, and CanopyHydrology's
   // urban frac_sno_eff = 1 (the walls no longer run CanopyHydrology).
   for (int w = 0; w < 2; ++w) {
-    a.wallSnow[w] = SnowSoilColumnData(n, NLEVGRND);
+    a.wallSnow[w] = SnowSoilColumnData(n, NLEVURB);
     Kokkos::deep_copy(a.wallSnow[w].frac_sno_eff, 1.0);
     a.wallWater[w] = UrbanSurfaceWaterData(n);
   }
@@ -461,6 +461,28 @@ void UrbanBuildFilters(_p_ELMxx &e) {
       Kokkos::deep_copy(v, SPVAL);
     a.noRoadSoil[i] = r;
   }
+
+  // The heat solve's _p1 slots below a roof's or wall's layers (it has
+  // nlevurb of the NLEVGRND soil slots): spval, as ELM leaves them, and never
+  // written (the expand/collapse run over the surface's own layers). On a
+  // restart the file's values replace these.
+  for (int s = 0; s < NSURF; ++s) {
+    if (Thermal(e.urban, s).nlev == NLEVGRND) continue;
+    const int nlev = Thermal(e.urban, s).nlev;
+    const auto en = Energy(e.urban, s);
+    const bool wet = (s == S_ROOF);
+    const auto wa = wet ? Wet(e.urban, s).water : UrbanSurfaceWaterData();
+    Kokkos::parallel_for("UrbanDeepP1", nl, KOKKOS_LAMBDA(const int k) {
+      for (int j = nlev; j < NLEVGRND; ++j) {
+        en.t_soisno_p1(k, NLEVSNO + 1 + j) = SPVAL;
+        if (wet) {
+          wa.h2osoi_liq_p1(k, NLEVSNO + 1 + j) = SPVAL;
+          wa.h2osoi_ice_p1(k, NLEVSNO + 1 + j) = SPVAL;
+        }
+      }
+    });
+  }
+  Kokkos::fence();
 
   a.t_grnd0 = Array1DR8("urb_t_grnd0", n);
   a.tinc = Array1DR8("urb_tinc", n);

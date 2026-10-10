@@ -639,6 +639,8 @@ struct UrbanRoadSoilData {
 };
 
 /// Roof, impervious road, pervious road: a surface that holds snow and water.
+/// The layer count is the surface's: NLEVURB building-material layers on the
+/// roof, the NLEVGRND soil grid on the roads (ELM initVerticalMod).
 // ELMxx-only: one ELM urban column (itype 71, 74, 75) and its patch
 struct UrbanSurfaceData {
   UrbanSurfaceRadData    rad;       // radiation and flux fields of the landunit kernels
@@ -649,13 +651,15 @@ struct UrbanSurfaceData {
 
   UrbanSurfaceData() = default;
 
-  explicit UrbanSurfaceData(int numLandunits)
-      : rad(numLandunits), thermal(numLandunits, NLEVGRND),
-        snowsoil(numLandunits, NLEVGRND), energy(numLandunits),
+  UrbanSurfaceData(int numLandunits, int nlev)
+      : rad(numLandunits), thermal(numLandunits, nlev),
+        snowsoil(numLandunits, nlev), energy(numLandunits),
         water(numLandunits) {}
 };
 
-/// Sunlit and shaded wall: no snow, no water.
+/// Sunlit and shaded wall: no snow, no water. NLEVURB layers today; the
+/// layer count is the wall record's own, so a wall with more layers (and its
+/// own heat solve, called per wall surface) needs no other surface to change.
 // ELMxx-only: one ELM urban column (itype 72, 73) and its patch
 struct UrbanWallData {
   UrbanSurfaceRadData    rad;       // radiation and flux fields of the landunit kernels
@@ -664,8 +668,8 @@ struct UrbanWallData {
 
   UrbanWallData() = default;
 
-  explicit UrbanWallData(int numLandunits)
-      : rad(numLandunits), thermal(numLandunits, NLEVGRND), energy(numLandunits) {}
+  UrbanWallData(int numLandunits, int nlev)
+      : rad(numLandunits), thermal(numLandunits, nlev), energy(numLandunits) {}
 };
 
 /// Urban landunit-level data for the UrbanRadiation kernel.
@@ -805,11 +809,11 @@ struct UrbanData {
   explicit UrbanData(int nLandunits)
       : numLandunits(nLandunits),
         viewFactors(nLandunits),
-        roof(nLandunits),
-        sunlitWall(nLandunits),
-        shadedWall(nLandunits),
-        imperviousRoad(nLandunits),
-        perviousRoad(nLandunits),
+        roof(nLandunits, NLEVURB),
+        sunlitWall(nLandunits, NLEVURB),
+        shadedWall(nLandunits, NLEVURB),
+        imperviousRoad(nLandunits, NLEVGRND),
+        perviousRoad(nLandunits, NLEVGRND),
         imperviousRoadSoil(nLandunits),
         perviousRoadSoil(nLandunits) {
 

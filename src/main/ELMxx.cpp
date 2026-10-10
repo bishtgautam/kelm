@@ -3093,6 +3093,9 @@ ELMXX::ColumnSurfaceRef NaturalSurfaceRef(ELMxxType elm) {
 
 void RefreshCombinedFromSplitCol(const ELMXX::NaturalColumnData &c0, int nc) {
   const auto col = c0;
+  // The surface's own layers: NLEVGRND on a natural column or road,
+  // nlevurb on a roof or wall, whose deeper combined slots stay as seeded.
+  const int nlev = col.thermal.nlev;
   Kokkos::parallel_for("RefreshCombinedFromSplitCol", nc, KOKKOS_LAMBDA(const int c) {
     for (int j = 0; j < ELMXX::NLEVSNO; ++j) {
       const int sj = ELMXX::ElmSnowSlot(j);
@@ -3101,7 +3104,7 @@ void RefreshCombinedFromSplitCol(const ELMXX::NaturalColumnData &c0, int nc) {
       col.h2osoi_ice(c, j) = col.snowsoil.h2osoi_ice_sno(c, sj);
       col.dz(c, j)         = col.snowsoil.dz_sno(c, sj);
     }
-    for (int j = 0; j < ELMXX::NLEVGRND; ++j) {
+    for (int j = 0; j < nlev; ++j) {
       col.t_soisno(c, ELMXX::NLEVSNO + j)   = col.thermal.t_soisno_soi(c, j);
       col.h2osoi_liq(c, ELMXX::NLEVSNO + j) = col.snowsoil.h2osoi_liq_soi(c, j);
       col.h2osoi_ice(c, ELMXX::NLEVSNO + j) = col.snowsoil.h2osoi_ice_soi(c, j);
@@ -3237,6 +3240,7 @@ ELMXX::SoilTemperatureData BuildSoilTemperatureView(ELMxxType elm, const ELMXX::
 void ExpandSoilTemperatureState(const ELMXX::ColumnSurfaceRef &s) {
   const int nc = s.nc;
   const auto col = s.col;
+  const int nlev = col.thermal.nlev;
 
   // Counterpart of the collapse below. SoilTemperature works in the _p1
   // layout -- snow[0..NLEVSNO-1], a standing-surface-water node at NLEVSNO,
@@ -3248,7 +3252,6 @@ void ExpandSoilTemperatureState(const ELMXX::ColumnSurfaceRef &s) {
   Kokkos::parallel_for("ExpandSoilTemperatureNatural", nc,
       KOKKOS_LAMBDA(const int c) {
         constexpr int nlevsno = ELMXX::NLEVSNO;
-        constexpr int nlevgrnd = ELMXX::NLEVGRND;
         for (int j = 0; j < nlevsno; ++j) {
           const int sj = ELMXX::ElmSnowSlot(j);   // _p1 is ELM-ordered
           col.t_soisno_p1(c, j)   = col.snowsoil.t_soisno_sno(c, sj);
@@ -3261,7 +3264,9 @@ void ExpandSoilTemperatureState(const ELMXX::ColumnSurfaceRef &s) {
         col.h2osoi_liq_p1(c, nlevsno) = col.h2osfc(c);
         col.h2osoi_ice_p1(c, nlevsno) = 0.0;
 
-        for (int j = 0; j < nlevgrnd; ++j) {
+        // The surface's own layers (thermal.nlev: NLEVGRND, or nlevurb on a
+        // roof or wall); deeper _p1 slots keep their spval.
+        for (int j = 0; j < nlev; ++j) {
           const int pj = nlevsno + 1 + j;
           col.t_soisno_p1(c, pj)   = col.thermal.t_soisno_soi(c, j);
           col.h2osoi_liq_p1(c, pj) = col.snowsoil.h2osoi_liq_soi(c, j);
@@ -3322,6 +3327,7 @@ void CollapseSoilTemperatureState(const ELMXX::ColumnSurfaceRef &s) {
   const int nc = s.nc;
   const auto col = s.col;
   const auto fact_out = s.fact_out;
+  const int nlev = col.thermal.nlev;
 
   Kokkos::parallel_for("CollapseSoilTemperatureNatural", nc,
       KOKKOS_LAMBDA(const int c) {
@@ -3368,7 +3374,7 @@ void CollapseSoilTemperatureState(const ELMXX::ColumnSurfaceRef &s) {
         // Safe with respect to SoilWater because SOILTEMP runs before
         // SOILWATER in elmxx_kernels_run: SoilWater reads the phase-changed
         // _soi and solves on top of it, which is ELM's own sequence.
-        for (int j = 0; j < nlevgrnd; ++j) {
+        for (int j = 0; j < nlev; ++j) {
           const int new_idx = nlevsno + 1 + j;
           col.thermal.t_soisno_soi(c, j)   = col.t_soisno_p1(c, new_idx);
           col.snowsoil.h2osoi_liq_soi(c, j) = col.h2osoi_liq_p1(c, new_idx);
