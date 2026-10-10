@@ -1,18 +1,16 @@
 /// @file ColumnSurface.h
-/// One soil/snow column surface -- natural or urban -- as the column kernels'
-/// view builders see it (plan Stage 6.7, U2).
+/// The natural column surface as the column kernels' view builders see it.
+/// Natural only: an urban surface record has its own reference and builders
+/// (main/UrbanSurface.h, ELMxxUrban.cpp).
 ///
 /// ELM runs SoilTemperature, SoilFluxes, the snow kernels and the soil
 /// hydrology over every soil-like column, urban ones included, through
 /// filters. ELMxx keeps natural columns in naturalCol/naturalPatch and each
-/// urban surface in its own record (urban.roof, ...; plan B), so one builder
-/// per kernel serves both: it reads the surface's views, the column count
-/// and the filters from a ColumnSurfaceRef rather than from naturalCol and
-/// the shared metadata directly. For an urban surface the ref is a bundle of
-/// that record's views in the natural layout (UrbanSurfaceViews), with
-/// column = patch = landunit; nothing is stored in natural types.
-/// Cell-level forcing (precipitation, flood) stays shared: both surfaces
-/// index it by cell.
+/// urban surface in its own record (urban.roof, ...; plan B). The kernels'
+/// per-kernel data structs are shared; their builders are not: these build
+/// them from naturalCol/naturalPatch and the shared metadata, and the urban
+/// builders (Build*ViewUrban) from an UrbanSurfaceRef. Cell-level forcing
+/// (precipitation, flood) stays shared: both index it by cell.
 // ELMxx-only: no ELM counterpart (ELM has one column array for all types)
 #ifndef ELMXX_COLUMN_SURFACE_H
 #define ELMXX_COLUMN_SURFACE_H
@@ -39,14 +37,6 @@ struct ColumnSurfaceRef {
   Array1DR8 t_grnd0, tinc, egsmax, topsoil_evap_tot, egirat;
   Array2DR8 fact_out, fn_out;
 };
-
-/// Urban surface s (0 roof, 1 sunlit wall, 2 shaded wall, 3 impervious road,
-/// 4 pervious road) as a ColumnSurfaceRef: its record's views, one column and
-/// one patch per urban landunit (ELMxxUrban.cpp).
-ColumnSurfaceRef UrbanSurfaceViews(_p_ELMxx &e, int s);
-/// Surface s's urban-only column and patch state (`energy`), which the
-/// natural-layout views do not carry.
-UrbanSurfaceEnergyData UrbanSurfaceEnergy(_p_ELMxx &e, int s);
 
 } // namespace ELMXX
 

@@ -9,7 +9,7 @@
 
 #include "ELMxx.h"
 #include "main/ELMImpl.h"
-#include "main/ColumnSurface.h"
+#include "main/UrbanSurface.h"
 #include "utils/GetViewHelpers.h"
 #include "main/HistData.h"
 #include "utils/Validation.h"
@@ -192,62 +192,60 @@ void SetUrbanRule(_p_ELMxx &elm, const std::string &name, UrbanRule rule,
 Array1DReal UrbanView(_p_ELMxx &e, UrbanRule rule, const std::string &n, int s) {
   const bool wall = (s == 1 || s == 2);
   const bool dep = (n == "flx_bc_dep" || n == "flx_oc_dep" || n == "flx_dst_dep");
-  const ColumnSurfaceRef r = UrbanSurfaceViews(e, (wall && dep) ? 0 : s);
+  const UrbanSurfaceRef r = MakeUrbanSurfaceRef(e, (wall && dep) ? 0 : s);
   if (rule == UrbanRule::COL || rule == UrbanRule::URBAN_ONLY_COL) {
-    auto &c = r.col;
-    if (n == "t_grnd") return c.t_grnd;
-    if (n == "h2osno") return c.snowsoil.h2osno;
-    if (n == "snow_depth") return c.snowsoil.snow_depth;
-    if (n == "frac_sno") return c.snowsoil.frac_sno;
-    if (n == "frac_sno_eff") return c.snowsoil.frac_sno_eff;
-    if (n == "t_h2osfc") return c.t_h2osfc;
-    if (n == "qflx_surf") return c.qflx_surf;
-    if (n == "errh2o") return c.errh2o;
-    if (n == "dwb") return c.dwb;
-    if (n == "errh2osno") return c.errh2osno;
-    if (n == "qflx_drain") return c.qflx_drain;
-    if (n == "qflx_drain_perched") return c.qflx_drain_perched;
-    if (n == "qflx_evap_tot_col") return c.qflx_evap_tot_col;
-    if (n == "qflx_h2osfc_surf") return c.qflx_h2osfc_surf;
-    if (n == "qflx_qrgwl") return c.qflx_qrgwl;
-    if (n == "endwb") return c.endwb;
-    if (n == "begwb") return c.begwb;
-    if (n == "snow_sources") return c.snow_sources;
-    if (n == "snow_sinks") return c.snow_sinks;
-    if (n == "h2osno_old") return c.h2osno_old;
-    if (n == "qflx_sl_top_soil") return c.snowsoil.qflx_sl_top_soil;
-    if (n == "qflx_h2osfc_to_ice") return c.qflx_h2osfc_to_ice;
-    if (n == "qflx_snwcp_ice_col") return c.qflx_snwcp_ice_col;
-    if (n == "t_building") return UrbanSurfaceEnergy(e, s).t_building;
-    if (n == "eflx_urban_ac") return UrbanSurfaceEnergy(e, s).eflx_urban_ac;
-    if (n == "eflx_urban_heat") return UrbanSurfaceEnergy(e, s).eflx_urban_heat;
-    if (n == "flx_bc_dep") return c.snowsoil.flx_bc_dep;
-    if (n == "flx_oc_dep") return c.snowsoil.flx_oc_dep;
-    if (n == "flx_dst_dep") return c.snowsoil.flx_dst_dep;
+    if (n == "t_grnd") return r.energy.t_grnd;
+    if (n == "h2osno") return r.snowsoil.h2osno;
+    if (n == "snow_depth") return r.snowsoil.snow_depth;
+    if (n == "frac_sno") return r.snowsoil.frac_sno;
+    if (n == "frac_sno_eff") return r.snowsoil.frac_sno_eff;
+    if (n == "t_h2osfc") return r.energy.t_h2osfc;
+    if (n == "qflx_surf") return r.water.qflx_surf;
+    if (n == "errh2o") return r.water.errh2o;
+    if (n == "dwb") return r.water.dwb;
+    if (n == "errh2osno") return r.water.errh2osno;
+    if (n == "qflx_drain") return r.water.qflx_drain;
+    if (n == "qflx_drain_perched") return r.water.qflx_drain_perched;
+    if (n == "qflx_evap_tot_col") return r.water.qflx_evap_tot_col;
+    if (n == "qflx_h2osfc_surf") return r.water.qflx_h2osfc_surf;
+    if (n == "qflx_qrgwl") return r.water.qflx_qrgwl;
+    if (n == "endwb") return r.water.endwb;
+    if (n == "begwb") return r.water.begwb;
+    if (n == "snow_sources") return r.water.snow_sources;
+    if (n == "snow_sinks") return r.water.snow_sinks;
+    if (n == "h2osno_old") return r.water.h2osno_old;
+    if (n == "qflx_sl_top_soil") return r.snowsoil.qflx_sl_top_soil;
+    if (n == "qflx_h2osfc_to_ice") return r.energy.qflx_h2osfc_to_ice;
+    if (n == "qflx_snwcp_ice_col") return r.water.qflx_snwcp_ice_col;
+    if (n == "t_building") return r.energy.t_building;
+    if (n == "eflx_urban_ac") return r.energy.eflx_urban_ac;
+    if (n == "eflx_urban_heat") return r.energy.eflx_urban_heat;
+    if (n == "flx_bc_dep") return r.snowsoil.flx_bc_dep;
+    if (n == "flx_oc_dep") return r.snowsoil.flx_oc_dep;
+    if (n == "flx_dst_dep") return r.snowsoil.flx_dst_dep;
   } else {
-    auto &p = r.patch;
-    if (n == "t_veg") return p.t_veg;
-    if (n == "t_ref2m") return p.t_ref2m;
-    if (n == "q_ref2m") return p.q_ref2m;
-    if (n == "taux") return p.taux;
-    if (n == "tauy") return p.tauy;
-    if (n == "errseb") return p.errseb;
-    if (n == "fsa") return p.fsa;
-    if (n == "fsr") return p.fsr;
-    if (n == "sabg") return p.sabg;
-    if (n == "eflx_lwrad_net") return p.eflx_lwrad_net;
-    if (n == "eflx_lwrad_out") return p.eflx_lwrad_out;
-    if (n == "eflx_sh_tot") return p.eflx_sh_tot;
-    if (n == "eflx_lh_tot") return p.eflx_lh_tot;
-    if (n == "qflx_evap_soi") return p.qflx_evap_soi;
-    if (n == "qflx_tran_veg") return p.qflx_tran_veg;
-    if (n == "eflx_wasteheat") return p.eflx_wasteheat;
-    if (n == "eflx_heat_from_ac") return p.eflx_heat_from_ac;
-    if (n == "t_ref2m_u") return UrbanSurfaceEnergy(e, s).t_ref2m_u;
-    if (n == "eflx_sh_tot_u") return p.eflx_sh_tot_u;
-    if (n == "eflx_lwrad_net_u") return p.eflx_lwrad_net_u;
-    if (n == "forc_rain") return p.forc_rain;
-    if (n == "forc_snow") return p.forc_snow;
+    if (n == "t_veg") return r.energy.t_veg;
+    if (n == "t_ref2m") return r.energy.t_ref2m;
+    if (n == "q_ref2m") return r.energy.q_ref2m;
+    if (n == "taux") return r.energy.taux;
+    if (n == "tauy") return r.energy.tauy;
+    if (n == "errseb") return r.energy.errseb;
+    if (n == "fsa") return r.energy.fsa;
+    if (n == "fsr") return r.energy.fsr;
+    if (n == "sabg") return r.energy.sabg;
+    if (n == "eflx_lwrad_net") return r.energy.eflx_lwrad_net;
+    if (n == "eflx_lwrad_out") return r.energy.eflx_lwrad_out;
+    if (n == "eflx_sh_tot") return r.energy.eflx_sh_tot;
+    if (n == "eflx_lh_tot") return r.energy.eflx_lh_tot;
+    if (n == "qflx_evap_soi") return r.water.qflx_evap_soi;
+    if (n == "qflx_tran_veg") return r.water.qflx_tran_veg;
+    if (n == "eflx_wasteheat") return r.energy.eflx_wasteheat;
+    if (n == "eflx_heat_from_ac") return r.energy.eflx_heat_from_ac;
+    if (n == "t_ref2m_u") return r.energy.t_ref2m_u;
+    if (n == "eflx_sh_tot_u") return r.energy.eflx_sh_tot_u;
+    if (n == "eflx_lwrad_net_u") return r.energy.eflx_lwrad_net_u;
+    if (n == "forc_rain") return r.forcRain;
+    if (n == "forc_snow") return r.forcSnow;
   }
   throw std::logic_error("UrbanView: no urban field " + n);
 }
