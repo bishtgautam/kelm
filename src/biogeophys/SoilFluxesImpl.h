@@ -879,20 +879,11 @@ static void SoilFluxesUrban(SoilFluxesData &d) {
   Kokkos::parallel_for("SoilFlxUrb_ZeroPatchOut", np,
       KOKKOS_LAMBDA(const int p) {
         d.eflx_sh_tot(p)      = 0.0;
-        d.eflx_sh_tot_r(p)    = 0.0;
-        d.eflx_sh_tot_u(p)    = 0.0;
         d.eflx_lh_tot(p)      = 0.0;
-        d.eflx_lh_tot_r(p)    = 0.0;
-        d.eflx_lh_tot_u(p)    = 0.0;
         d.eflx_lh_vege(p)     = 0.0;
         d.eflx_lh_vegt(p)     = 0.0;
         d.eflx_lh_grnd(p)     = 0.0;
         d.eflx_soil_grnd(p)   = 0.0;
-        d.eflx_soil_grnd_r(p) = 0.0;
-        d.eflx_soil_grnd_u(p) = 0.0;
-        d.eflx_lwrad_net_r(p) = 0.0;
-        d.eflx_lwrad_out_r(p) = 0.0;
-        d.eflx_lwrad_out_u(p) = 0.0;
         d.qflx_evap_tot(p)    = 0.0;
         d.qflx_evap_can(p)    = 0.0;
         d.qflx_evap_grnd(p)   = 0.0;
@@ -943,15 +934,12 @@ static void SoilFluxesUrban(SoilFluxesData &d) {
                + d.qflx_tran_veg(p) * HVAP)
             + d.eflx_wasteheat(p) + d.eflx_heat_from_ac(p) + d.eflx_traffic(p);
 
-        d.eflx_soil_grnd_u(p) = d.eflx_soil_grnd(p);
 
         // ── Total fluxes ──
         d.eflx_sh_tot(p) = d.eflx_sh_veg(p) + d.eflx_sh_grnd(p);
         d.qflx_evap_tot(p) = d.qflx_evap_veg(p) + d.qflx_evap_soi(p);
         d.eflx_lh_tot(p) = HVAP * d.qflx_evap_veg(p) + htvp_c * d.qflx_evap_soi(p);
 
-        d.eflx_lh_tot_u(p) = d.eflx_lh_tot(p);
-        d.eflx_sh_tot_u(p) = d.eflx_sh_tot(p);
 
         // ── Evaporation partitioning ──
         const double ev_snow = d.qflx_ev_snow(p);
@@ -1025,8 +1013,6 @@ static void SoilFluxesUrban(SoilFluxesData &d) {
         // ── Outgoing LW (urban: add delta) ──
         d.eflx_lwrad_out(p) += eflx_lwrad_del;
         d.eflx_lwrad_net(p) += eflx_lwrad_del;
-        d.eflx_lwrad_net_u(p) += eflx_lwrad_del;
-        d.eflx_lwrad_out_u(p) = d.eflx_lwrad_out(p);
       });
   Kokkos::fence();
 

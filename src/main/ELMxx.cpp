@@ -878,31 +878,31 @@ void ELMxxGetUrbanFsaPerRoad(ELMxxType elm, double *values, int length,
 void ELMxxGetUrbanFsaURoof(ELMxxType elm, double *values, int length,
                           ELMxxErrorCode *status) {
   if (!ELMXX::ValidateInputsWithData(elm, values, status)) return;
-  ELMXX::GetView1D(elm->urban.roof.energy.fsa_u, values, length, status);
+  ELMXX::GetView1D(elm->urban.roof.energy.fsa, values, length, status);
 }
 
 void ELMxxGetUrbanFsaUSunWall(ELMxxType elm, double *values, int length,
                              ELMxxErrorCode *status) {
   if (!ELMXX::ValidateInputsWithData(elm, values, status)) return;
-  ELMXX::GetView1D(elm->urban.sunlitWall.energy.fsa_u, values, length, status);
+  ELMXX::GetView1D(elm->urban.sunlitWall.energy.fsa, values, length, status);
 }
 
 void ELMxxGetUrbanFsaUShadeWall(ELMxxType elm, double *values, int length,
                                ELMxxErrorCode *status) {
   if (!ELMXX::ValidateInputsWithData(elm, values, status)) return;
-  ELMXX::GetView1D(elm->urban.shadedWall.energy.fsa_u, values, length, status);
+  ELMXX::GetView1D(elm->urban.shadedWall.energy.fsa, values, length, status);
 }
 
 void ELMxxGetUrbanFsaUImpRoad(ELMxxType elm, double *values, int length,
                              ELMxxErrorCode *status) {
   if (!ELMXX::ValidateInputsWithData(elm, values, status)) return;
-  ELMXX::GetView1D(elm->urban.imperviousRoad.energy.fsa_u, values, length, status);
+  ELMXX::GetView1D(elm->urban.imperviousRoad.energy.fsa, values, length, status);
 }
 
 void ELMxxGetUrbanFsaUPerRoad(ELMxxType elm, double *values, int length,
                              ELMxxErrorCode *status) {
   if (!ELMXX::ValidateInputsWithData(elm, values, status)) return;
-  ELMXX::GetView1D(elm->urban.perviousRoad.energy.fsa_u, values, length, status);
+  ELMXX::GetView1D(elm->urban.perviousRoad.energy.fsa, values, length, status);
 }
 
 /* ===================================================================

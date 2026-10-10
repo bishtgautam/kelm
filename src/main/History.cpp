@@ -241,9 +241,6 @@ Array1DReal UrbanView(_p_ELMxx &e, UrbanRule rule, const std::string &n, int s) 
     if (n == "qflx_tran_veg") return r.water.qflx_tran_veg;
     if (n == "eflx_wasteheat") return r.energy.eflx_wasteheat;
     if (n == "eflx_heat_from_ac") return r.energy.eflx_heat_from_ac;
-    if (n == "t_ref2m_u") return r.energy.t_ref2m_u;
-    if (n == "eflx_sh_tot_u") return r.energy.eflx_sh_tot_u;
-    if (n == "eflx_lwrad_net_u") return r.energy.eflx_lwrad_net_u;
     if (n == "forc_rain") return r.forcRain;
     if (n == "forc_snow") return r.forcSnow;
   }
@@ -309,9 +306,9 @@ void RegisterUrbanRules(_p_ELMxx &elm) {
     SetLakeRule(elm, n, LakeRule::ZERO);
   }
   SetUrbanRule(elm, "TG_U", R::URBAN_ONLY_COL, S::URBANS, "t_grnd");
-  SetUrbanRule(elm, "TSA_U", R::URBAN_ONLY_PATCH, S::UNITY, "t_ref2m_u");
-  SetUrbanRule(elm, "FSH_U", R::URBAN_ONLY_PATCH, S::URBANF, "eflx_sh_tot_u");
-  SetUrbanRule(elm, "FIRA_U", R::URBAN_ONLY_PATCH, S::URBANF, "eflx_lwrad_net_u");
+  SetUrbanRule(elm, "TSA_U", R::URBAN_ONLY_PATCH, S::UNITY, "t_ref2m");
+  SetUrbanRule(elm, "FSH_U", R::URBAN_ONLY_PATCH, S::URBANF, "eflx_sh_tot");
+  SetUrbanRule(elm, "FIRA_U", R::URBAN_ONLY_PATCH, S::URBANF, "eflx_lwrad_net");
 }
 
 /// Each field's value over the lake, from ELM's own h0 over a 100% lake cell

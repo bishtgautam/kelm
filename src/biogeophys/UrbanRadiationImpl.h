@@ -284,11 +284,11 @@ void UrbanLongwaveLandunit(const int l, const UrbanData& urban) {
 /// Compute absorbed shortwave for a single surface of a single landunit.
 ///
 /// sabg = Σ_band (sabsDir[l,band]*solad[l,band] + sabsDif[l,band]*solai[l,band])
-/// fsa = fsa_u = sabg  (urban surfaces have no vegetation canopy)
+/// fsa = sabg  (urban surfaces have no vegetation canopy)
 ///
 /// @param l       Landunit index
 /// @param surf    Per-surface radiation parameters (sabsDir, sabsDif)
-/// @param en      The surface's energy record (sabg, fsa, fsa_u)
+/// @param en      The surface's energy record (sabg, fsa)
 /// @param solad   Direct beam forcing (numLandunits, NUMRAD)
 /// @param solai   Diffuse forcing    (numLandunits, NUMRAD)
 // ELM: UrbanRadiationMod :: UrbanRadiation (absorbed shortwave block)
@@ -308,7 +308,6 @@ void UrbanShortwaveSurface(
 
   en.sabg(l)  = sabg;
   en.fsa(l)   = sabg;   // urban: no vegetation → fsa = sabg
-  en.fsa_u(l) = sabg;   // urban-specific copy
 }
 
 // ── Per-landunit SW kernel ──────────────────────────────────────────────

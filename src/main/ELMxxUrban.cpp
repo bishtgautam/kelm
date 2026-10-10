@@ -402,25 +402,15 @@ SoilFluxesData BuildSoilFluxesViewUrban(ELMxxType elm, const UrbanSurfaceRef &s)
   d.qflx_ev_h2osfc = s.water.qflx_ev_h2osfc;
   d.eflx_lwrad_out = s.energy.eflx_lwrad_out;
   d.eflx_lwrad_net = s.energy.eflx_lwrad_net;
-  d.eflx_lwrad_net_u = s.energy.eflx_lwrad_net_u;
   d.qflx_snwcp_liq = s.water.qflx_snwcp_liq;
   d.qflx_snwcp_ice = s.water.qflx_snwcp_ice;
 
   d.eflx_sh_tot = s.energy.eflx_sh_tot;
-  d.eflx_sh_tot_r = s.energy.eflx_sh_tot_r;
-  d.eflx_sh_tot_u = s.energy.eflx_sh_tot_u;
   d.eflx_lh_tot = s.energy.eflx_lh_tot;
-  d.eflx_lh_tot_r = s.energy.eflx_lh_tot_r;
-  d.eflx_lh_tot_u = s.energy.eflx_lh_tot_u;
   d.eflx_lh_vege = s.energy.eflx_lh_vege;
   d.eflx_lh_vegt = s.energy.eflx_lh_vegt;
   d.eflx_lh_grnd = s.energy.eflx_lh_grnd;
   d.eflx_soil_grnd = s.energy.eflx_soil_grnd;
-  d.eflx_soil_grnd_r = s.energy.eflx_soil_grnd_r;
-  d.eflx_soil_grnd_u = s.energy.eflx_soil_grnd_u;
-  d.eflx_lwrad_net_r = s.energy.eflx_lwrad_net_r;
-  d.eflx_lwrad_out_r = s.energy.eflx_lwrad_out_r;
-  d.eflx_lwrad_out_u = s.energy.eflx_lwrad_out_u;
   d.qflx_evap_tot = s.water.qflx_evap_tot;
   d.qflx_evap_can = s.water.qflx_evap_can;
   d.qflx_snwcp_ice_col = s.water.qflx_snwcp_ice_col;
@@ -765,8 +755,6 @@ HydrologyDrainageData BuildHydrologyDrainageViewUrban(ELMxxType elm, const Urban
   d.h2osoi_vol = s.water.h2osoi_vol;
   d.endwb = s.water.endwb;
   d.qflx_runoff = s.water.qflx_runoff;
-  d.qflx_runoff_u = s.water.qflx_runoff_u;
-  d.qflx_runoff_r = s.water.qflx_runoff_r;
   d.qflx_glcice_frz = s.water.qflx_glcice_frz;
   d.qflx_irr_demand = s.water.qflx_irr_demand;
 
@@ -1177,10 +1165,8 @@ void UrbanRadiationCoupled(_p_ELMxx &e) {
     const UrbanSurfaceEnergyData en = Energy(u, s);
     Kokkos::parallel_for("UrbanRadiationPatch", nl, KOKKOS_LAMBDA(const int k) {
       if (u.active(k) == 0) return;
-      en.eflx_lwrad_net_u(k) = en.eflx_lwrad_net(k);
       en.sabv(k)  = 0.0;
       en.fsa(k)   = en.sabv(k) + en.sabg(k);
-      en.fsa_u(k) = en.fsa(k);
       en.fsr_vis_d(k) = en.albd(k, 0) * u.forcSolad(k, 0);
       en.fsr_nir_d(k) = en.albd(k, 1) * u.forcSolad(k, 1);
       en.fsr_vis_i(k) = en.albi(k, 0) * u.forcSolai(k, 0);
@@ -1292,9 +1278,7 @@ void UrbanCanopyTemperature(_p_ELMxx &e) {
           // Patch: flux accumulators zeroed, as for every no-lake patch.
           const int p = r.ident(c);
           r.energy.eflx_sh_tot(p) = 0.0;
-          r.energy.eflx_sh_tot_u(p) = 0.0;
           r.energy.eflx_lh_tot(p) = 0.0;
-          r.energy.eflx_lh_tot_u(p) = 0.0;
           r.energy.eflx_sh_veg(p) = 0.0;
           r.water.qflx_evap_tot(p) = 0.0;
           r.water.qflx_evap_veg(p) = 0.0;
@@ -1368,7 +1352,6 @@ void UrbanFluxesCoupled(_p_ELMxx &e) {
       r.energy.eflx_sh_soil(p)   = 0.0;
       r.energy.eflx_sh_h2osfc(p) = 0.0;
       r.energy.eflx_sh_tot(p)    = r.energy.eflx_sh_grnd(p);
-      r.energy.eflx_sh_tot_u(p)  = r.energy.eflx_sh_tot(p);
       if (wall) r.water.qflx_evap_soi(p) = 0.0;  // walls exchange no moisture
       if (perv) r.water.qflx_evap_veg(p) = r.water.qflx_tran_veg(p);
       for (int j = 0; j < NLEVGRND; ++j)
@@ -1376,11 +1359,9 @@ void UrbanFluxesCoupled(_p_ELMxx &e) {
       // 2 m values are the canyon air's.
       r.energy.t_ref2m(p)   = u.taf(k);
       r.energy.q_ref2m(p)   = u.qaf(k);
-      en.t_ref2m_u(p) = u.taf(k);
       double es, esdT, qs, qsdT;
       QSat(r.energy.t_ref2m(p), u.forcPbot(k), es, esdT, qs, qsdT);
       r.energy.rh_ref2m(p)   = Kokkos::fmin(100.0, r.energy.q_ref2m(p) / qs * 100.0);
-      en.rh_ref2m_u(p) = r.energy.rh_ref2m(p);
       r.energy.t_veg(p) = u.forcT(k);
     });
   }

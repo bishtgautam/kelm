@@ -126,8 +126,10 @@ static void HydrologyDrainageCommon(HydrologyDrainageData &d, int urban = -1) {
 
   Kokkos::deep_copy(d.qflx_glcice_frz, 0.0);
   Kokkos::deep_copy(d.qflx_runoff, 0.0);
-  if (urban != 0) Kokkos::deep_copy(d.qflx_runoff_u, 0.0);
-  Kokkos::deep_copy(d.qflx_runoff_r, 0.0);
+  // The urban/rural runoff split: an urban surface record is all urban
+  // (its runoff is qflx_runoff), the natural surface all rural.
+  if (urban < 0) Kokkos::deep_copy(d.qflx_runoff_u, 0.0);
+  if (urban != 1) Kokkos::deep_copy(d.qflx_runoff_r, 0.0);
   Kokkos::deep_copy(d.qflx_irr_demand, 0.0);
 
   Kokkos::fence();
@@ -179,7 +181,7 @@ static void HydrologyDrainageCommon(HydrologyDrainageData &d, int urban = -1) {
 
         // ── Urban / rural runoff split ──
         if (urbpoi_c) {
-          d.qflx_runoff_u(c) = d.qflx_runoff(c);
+          if (urban < 0) d.qflx_runoff_u(c) = d.qflx_runoff(c);
         } else if (d.col_is_soil(c) || d.col_is_crop(c)) {
           d.qflx_runoff_r(c) = d.qflx_runoff(c);
         }

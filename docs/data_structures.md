@@ -129,9 +129,11 @@ surface has:
 | `snowsoil` (`SnowSoilColumnData`) | yes | — |
 | `water` (`UrbanSurfaceWaterData`) | yes | — |
 
-- `rad` holds the landunit kernels' per-surface inputs and outputs, as
-  before plan B (emissivity, temperature, `qg`/`dqgdT`, `sabsDir/Dif`,
-  albedos, `tkLayer`/`cvLayer`, longwave, `sabg`, the UrbanFluxes outputs).
+- `rad` holds the surface's radiative and material parameters and
+  UrbanAlbedo's absorption factors: `baseAlbedoDir/Dif`, `sabsDir/Dif`,
+  `tkLayer`/`cvLayer`. Each quantity has exactly one field: the landunit
+  kernels read and write the record's `energy`, `snowsoil`, `water` and
+  road-soil fields directly (§4.4).
 - `energy` holds the column and patch fields every surface uses: the surface
   energy balance (`t_grnd`, `emg`, `htvp`, `qg`, ...), the heat solve's
   combined and `_p1` layouts, `thk_urban`/`cv_urban`, `t_building`,
@@ -185,19 +187,28 @@ Plan B (§7) replaced it on the same day, bit-identical in every h0 field and
 in the per-step trace. The U-D5 argument and its costs are in git history
 (this file, before the plan-B commit).
 
-### 4.4 How a record's halves exchange data
+### 4.4 One field per quantity
 
-The landunit kernels (UrbanAlbedo, UrbanRadiation, UrbanFluxes) read and
-write `rad`. The column kernels read and write `energy`, `snowsoil` and
-`water`. `ELMxxUrban.cpp` copies between them, inside one record, at the
-points ELM's own loops exchange them:
+The landunit kernels (UrbanAlbedo, UrbanRadiation, UrbanFluxes) and the
+column kernels share the record's fields, with no copies between them
+(2026-10-10). The kernels' inputs are read-only and their outputs pure
+writes:
 
-| Step | into `rad` (and landunit inputs) before the kernel | out of `rad` after |
+| Kernel | reads | writes |
 |---|---|---|
-| UrbanRadiation | `energy.t_grnd` → `rad.temperature`; `snowsoil.frac_sno` → `fracSno*` | `upwardLongwave`, `netLongwave`, `sabg` → `energy.eflx_lwrad_out/net`, `sabg`, `fsa`; `energy.fsr` from `energy.albd/albi` |
-| UrbanFluxes | `energy.t_grnd`, `qg`, `dqgdT` → `rad`; `fwetRoof/Improad` from `snowsoil.snow_depth` / layer-1 water; `soilalphaUPerroad`, `fracSnoPerroad` | `cgrnds/cgrndl`, `eflxShGrnd` → `energy`; `qflxEvapSoil/TranEvap` → `water`; `ramu` → `taux/tauy`, `ram1`; `taf/qaf` → `t_ref2m/q_ref2m`; then `tBuilding` from layer 5 of roof/walls (`thermal`); landunit anthropogenic heat |
-| SoilTemperature | `urban.tBuilding` → `energy.t_building`; road anthropogenic heat → `energy` | `energy.eflx_building_heat` → `eflx_urban_ac/heat` via `coolOn/heatOn` |
-| UrbanAlbedo (end of step) | natural column's `coszen` → `urban.coszen`; `snowsoil.h2osno`, `frac_sno` → landunit inputs | `surfAlbedoDir/Dif` → `energy.albd/albi`; `grndAlbedo*` → `energy.albgrd/albgri` |
+| UrbanRadiation | `energy.t_grnd`, `energy.emg`, `snowsoil.frac_sno`, `rad.sabsDir/Dif` | `energy.eflx_lwrad_out`, `eflx_lwrad_net`, `sabg`, `fsa` |
+| UrbanFluxes | `energy.t_grnd`, `qg`, `dqgdT`; `perviousRoad.snowsoil.frac_sno`, `perviousRoadSoil.soilalpha_u`; landunit `fwetRoof/Improad` | `energy.cgrnds`, `cgrndl`, `eflx_sh_grnd`; `water.qflx_evap_soi`, `qflx_tran_veg` (roof, roads) |
+| UrbanAlbedo | `snowsoil.h2osno`, `frac_sno`, `rad.baseAlbedo*`, landunit `coszen` | `energy.albd/albi/albgrd/albgri`, `rad.sabsDir/Dif` |
+
+ELM's urban/rural splits (`_u`, `_r`) do not exist on the urban records:
+on a record that is all urban, each `_u` field equals its base field and
+each `_r` field is zero. History's `FSH_U`, `FIRA_U` and `TSA_U` read the
+base fields.
+
+The glue (`src/main/ELMxxUrban.cpp`) keeps only computation ELM's driver
+does around the kernels: `fwet` from snow depth and layer-1 water,
+`sabv`/`fsa`/`fsr`, the stress and 2 m values, the building temperature
+and anthropogenic heat.
 
 ---
 
@@ -314,9 +325,11 @@ The rules were read off ELM's own h0 over 100% lake / 100% urban cells
 - **Road-only struct (decided):** `UrbanRoadSoilData` holds what only roads
   need: the soil thermal properties below the impervious layers, the
   pervious road's hydraulic properties, roots and water table (§7.2).
-- **Names:** `UrbanData` keeps its name. `ThermalLayerData` (`thermal`),
-  `SnowSoilColumnData` (`snowsoil`) and `UrbanSurfaceData` are decided.
-  `UrbanWallData` and `UrbanRoadSoilData` are proposals.
+- **Names (all decided 2026-10-10):** `UrbanData`, `ThermalLayerData`
+  (`thermal`), `SnowSoilColumnData` (`snowsoil`), `UrbanSurfaceData`,
+  `UrbanWallData`, `UrbanRoadSoilData`, `UrbanSurfaceEnergyData`
+  (`energy`), `UrbanSurfaceWaterData` (`water`), `UrbanSurfaceRadData`
+  (`rad`).
 
 ### 7.2 The two shared structs
 
@@ -490,8 +503,7 @@ As built (2026-10-10), for owner review:
 - **Two more shared structs.** The column and patch fields beyond `rad`,
   `thermal` and `snowsoil` are split into `UrbanSurfaceEnergyData`
   (`energy`, every surface) and `UrbanSurfaceWaterData` (`water`, roof and
-  roads). The alternative was declaring them directly in both surface
-  types. The names are proposals.
+  roads). Owner approved the names 2026-10-10.
 - **Natural and urban are fully separate (2026-10-10, owner's option 2).**
   The urban path uses urban types only: `UrbanSurfaceRef`
   (`src/main/UrbanSurface.h`) holds one record's members, its constant
@@ -519,10 +531,9 @@ As built (2026-10-10), for owner review:
 - **Roof and walls have `NLEVURB` thermal layers** (done, bit-identical).
   The fixed combined/`_p1` layouts still carry `NLEVGRND` soil slots, with
   `spval` below a roof's or wall's layers.
-- **The §4.4 copies stay**, now inside one record (`rad.temperature` ←
-  `energy.t_grnd`, `energy.sabg` ← `rad.sabg`, ...). §7.3 said they
-  disappear. Aliasing them needs a per-field check that nothing writes one
-  side between the exchange points.
+- **No copies (done 2026-10-10):** one field per quantity (§4.4); `rad`
+  narrowed to parameters and absorption factors; the `_u`/`_r` splits
+  removed from the urban records. Bit-identical.
 - **Landunit-level forcing:** `forcRain`/`forcSnow` were added to `UrbanData`.
   The bundles alias `urban.forc*` for the column/patch forcing views, so no
   surface stores a copy. `h2osfc`/`frac_h2osfc` sit in `water`, not road
@@ -531,10 +542,9 @@ As built (2026-10-10), for owner review:
   History reports the roof's aerosol deposition for walls (a cell flux; ELM
   writes it on every column).
 
-Open:
-- **Names** `UrbanWallData`, `UrbanRoadSoilData`, `UrbanSurfaceEnergyData`,
-  `UrbanSurfaceWaterData`, and the role of `UrbanSurfaceRadData` as the
-  shared `rad` member (as built: unchanged, the landunit kernels' fields).
+Settled by the owner on 2026-10-10 (kept for the record):
+- **Names:** all approved (see §7.1). `rad` holds parameters and absorption
+  factors only (§4.4).
 - **Where the road struct attaches.** Written above as two `UrbanData`
   members (`imperviousRoadSoil`, `perviousRoadSoil`), because embedding it
   in `UrbanSurfaceData` would give the roof an unused member. The

@@ -189,33 +189,22 @@ struct UrbanSurfaceEnergyData {
   DECLARE_DEVICE_VIEW(1DReal, eflx_traffic)      // ELM: veg_ef%eflx_traffic — [W/m²]
   DECLARE_DEVICE_VIEW(1DReal, eflx_lh_grnd)      // ELM: veg_ef%eflx_lh_grnd — [W/m²]
   DECLARE_DEVICE_VIEW(1DReal, eflx_lh_tot)       // ELM: energyflux_vars%eflx_lh_tot_patch — [W/m²] (init 0)
-  DECLARE_DEVICE_VIEW(1DReal, eflx_lh_tot_r)     // ELM: veg_ef%eflx_lh_tot_r — [W/m²]
-  DECLARE_DEVICE_VIEW(1DReal, eflx_lh_tot_u)     // ELM: veg_ef%eflx_lh_tot_u — [W/m²]
   DECLARE_DEVICE_VIEW(1DReal, eflx_lh_vege)      // ELM: veg_ef%eflx_lh_vege — [W/m²]
   DECLARE_DEVICE_VIEW(1DReal, eflx_lh_vegt)      // ELM: veg_ef%eflx_lh_vegt — [W/m²]
   DECLARE_DEVICE_VIEW(1DReal, eflx_lwrad_net)    // ELM: veg_ef%eflx_lwrad_net — [W/m²]
-  DECLARE_DEVICE_VIEW(1DReal, eflx_lwrad_net_r)  // ELM: veg_ef%eflx_lwrad_net_r — [W/m²]
-  DECLARE_DEVICE_VIEW(1DReal, eflx_lwrad_net_u)  // ELM: veg_ef%eflx_lwrad_net_u — [W/m²]
   DECLARE_DEVICE_VIEW(1DReal, eflx_lwrad_out)    // ELM: veg_ef%eflx_lwrad_out — [W/m²]
-  DECLARE_DEVICE_VIEW(1DReal, eflx_lwrad_out_r)  // ELM: veg_ef%eflx_lwrad_out_r — [W/m²]
-  DECLARE_DEVICE_VIEW(1DReal, eflx_lwrad_out_u)  // ELM: veg_ef%eflx_lwrad_out_u — [W/m²]
   DECLARE_DEVICE_VIEW(1DReal, eflx_sh_grnd)     // ELM: energyflux_vars%eflx_sh_grnd_patch — ground SH [W/m²]
   DECLARE_DEVICE_VIEW(1DReal, eflx_sh_h2osfc)   // ELM: energyflux_vars%eflx_sh_h2osfc_patch — h2osfc SH [W/m²]
   DECLARE_DEVICE_VIEW(1DReal, eflx_sh_snow)     // ELM: energyflux_vars%eflx_sh_snow_patch — snow SH [W/m²]
   DECLARE_DEVICE_VIEW(1DReal, eflx_sh_soil)     // ELM: energyflux_vars%eflx_sh_soil_patch — soil SH [W/m²]
   DECLARE_DEVICE_VIEW(1DReal, eflx_sh_tot)       // ELM: energyflux_vars%eflx_sh_tot_patch — [W/m²] (init 0)
-  DECLARE_DEVICE_VIEW(1DReal, eflx_sh_tot_r)     // ELM: veg_ef%eflx_sh_tot_r — [W/m²]
-  DECLARE_DEVICE_VIEW(1DReal, eflx_sh_tot_u)     // ELM: veg_ef%eflx_sh_tot_u — [W/m²]
   DECLARE_DEVICE_VIEW(1DReal, eflx_sh_veg)       // ELM: energyflux_vars%eflx_sh_veg_patch — [W/m²] (init 0)
   DECLARE_DEVICE_VIEW(1DReal, eflx_soil_grnd)    // ELM: veg_ef%eflx_soil_grnd — [W/m²]
-  DECLARE_DEVICE_VIEW(1DReal, eflx_soil_grnd_r)  // ELM: veg_ef%eflx_soil_grnd_r — [W/m²]
-  DECLARE_DEVICE_VIEW(1DReal, eflx_soil_grnd_u)  // ELM: veg_ef%eflx_soil_grnd_u — [W/m²]
   DECLARE_DEVICE_VIEW(1DReal, errlon) // ELM: veg_ef%errlon
   DECLARE_DEVICE_VIEW(1DReal, errseb) // ELM: veg_ef%errseb
   DECLARE_DEVICE_VIEW(1DReal, errsoi_patch)      // ELM: energyflux_vars%errsoi_patch — [W/m²]
   DECLARE_DEVICE_VIEW(1DReal, errsol) // ELM: veg_ef%errsol
   DECLARE_DEVICE_VIEW(1DReal, fsa)          // ELM: solarabs_vars%fsa_patch — total absorbed [W/m²]
-  DECLARE_DEVICE_VIEW(1DReal, fsa_u)             // ELM: solarabs_vars%fsa_u_patch — urban absorbed solar [W/m²]
   DECLARE_DEVICE_VIEW(1DReal, fsr)          // ELM: solarabs_vars%fsr_patch — reflected [W/m²]
   DECLARE_DEVICE_VIEW(1DReal, fsr_nir_d)    // ELM: solarabs_vars%fsr_nir_d_patch — [W/m²]
   DECLARE_DEVICE_VIEW(1DReal, fsr_nir_i)    // ELM: solarabs_vars%fsr_nir_i_patch — [W/m²]
@@ -225,14 +214,12 @@ struct UrbanSurfaceEnergyData {
   DECLARE_DEVICE_VIEW(1DReal, q_ref2m)           // ELM: waterstate_vars%q_ref2m_patch — 2-m spec humidity [kg/kg]
   DECLARE_DEVICE_VIEW(1DReal, ram1)              // ELM: frictionvel_vars%ram1_patch — aero resistance [s/m]
   DECLARE_DEVICE_VIEW(1DReal, rh_ref2m)          // ELM: waterstate_vars%rh_ref2m_patch — 2-m RH [%]
-  DECLARE_DEVICE_VIEW(1DReal, rh_ref2m_u)        // ELM: veg_ws%rh_ref2m_u — urban 2 m relative humidity [%]
   DECLARE_DEVICE_VIEW(1DReal, sabg)         // ELM: solarabs_vars%sabg_patch — absorbed by ground [W/m²]
   DECLARE_DEVICE_VIEW(1DReal, sabg_chk) // ELM: solarabs_vars%sabg_chk_patch
   DECLARE_DEVICE_VIEW(1DReal, sabg_snow)    // ELM: solarabs_vars%sabg_snow_patch — absorbed by snow [W/m²]
   DECLARE_DEVICE_VIEW(1DReal, sabg_soil)    // ELM: solarabs_vars%sabg_soil_patch — absorbed by soil [W/m²]
   DECLARE_DEVICE_VIEW(1DReal, sabv)         // ELM: solarabs_vars%sabv_patch — absorbed by veg [W/m²]
   DECLARE_DEVICE_VIEW(1DReal, t_ref2m)           // ELM: temperature_vars%t_ref2m_patch — 2-m air temp [K]
-  DECLARE_DEVICE_VIEW(1DReal, t_ref2m_u)         // ELM: veg_es%t_ref2m_u — urban 2 m air temperature [K]
   DECLARE_DEVICE_VIEW(1DReal, t_veg)             // ELM: veg_es%t_veg — leaf temperature [K] (in/out)
   DECLARE_DEVICE_VIEW(1DReal, taux)              // ELM: energyflux_vars%taux_patch — zonal wind stress [kg/m/s²]
   DECLARE_DEVICE_VIEW(1DReal, tauy)              // ELM: energyflux_vars%tauy_patch — merid. wind stress [kg/m/s²]
@@ -302,33 +289,22 @@ struct UrbanSurfaceEnergyData {
     ALLOCATE_DEVICE_VIEW(eflx_traffic, Array1DReal, n)
     ALLOCATE_DEVICE_VIEW(eflx_lh_grnd, Array1DReal, n)
     ALLOCATE_DEVICE_VIEW(eflx_lh_tot, Array1DReal, n)
-    ALLOCATE_DEVICE_VIEW(eflx_lh_tot_r, Array1DReal, n)
-    ALLOCATE_DEVICE_VIEW(eflx_lh_tot_u, Array1DReal, n)
     ALLOCATE_DEVICE_VIEW(eflx_lh_vege, Array1DReal, n)
     ALLOCATE_DEVICE_VIEW(eflx_lh_vegt, Array1DReal, n)
     ALLOCATE_DEVICE_VIEW(eflx_lwrad_net, Array1DReal, n)
-    ALLOCATE_DEVICE_VIEW(eflx_lwrad_net_r, Array1DReal, n)
-    ALLOCATE_DEVICE_VIEW(eflx_lwrad_net_u, Array1DReal, n)
     ALLOCATE_DEVICE_VIEW(eflx_lwrad_out, Array1DReal, n)
-    ALLOCATE_DEVICE_VIEW(eflx_lwrad_out_r, Array1DReal, n)
-    ALLOCATE_DEVICE_VIEW(eflx_lwrad_out_u, Array1DReal, n)
     ALLOCATE_DEVICE_VIEW(eflx_sh_grnd, Array1DReal, n)
     ALLOCATE_DEVICE_VIEW(eflx_sh_h2osfc, Array1DReal, n)
     ALLOCATE_DEVICE_VIEW(eflx_sh_snow, Array1DReal, n)
     ALLOCATE_DEVICE_VIEW(eflx_sh_soil, Array1DReal, n)
     ALLOCATE_DEVICE_VIEW(eflx_sh_tot, Array1DReal, n)
-    ALLOCATE_DEVICE_VIEW(eflx_sh_tot_r, Array1DReal, n)
-    ALLOCATE_DEVICE_VIEW(eflx_sh_tot_u, Array1DReal, n)
     ALLOCATE_DEVICE_VIEW(eflx_sh_veg, Array1DReal, n)
     ALLOCATE_DEVICE_VIEW(eflx_soil_grnd, Array1DReal, n)
-    ALLOCATE_DEVICE_VIEW(eflx_soil_grnd_r, Array1DReal, n)
-    ALLOCATE_DEVICE_VIEW(eflx_soil_grnd_u, Array1DReal, n)
     ALLOCATE_DEVICE_VIEW(errlon, Array1DReal, n)
     ALLOCATE_DEVICE_VIEW(errseb, Array1DReal, n)
     ALLOCATE_DEVICE_VIEW(errsoi_patch, Array1DReal, n)
     ALLOCATE_DEVICE_VIEW(errsol, Array1DReal, n)
     ALLOCATE_DEVICE_VIEW(fsa, Array1DReal, n)
-    ALLOCATE_DEVICE_VIEW(fsa_u, Array1DReal, n)
     ALLOCATE_DEVICE_VIEW(fsr, Array1DReal, n)
     ALLOCATE_DEVICE_VIEW(fsr_nir_d, Array1DReal, n)
     ALLOCATE_DEVICE_VIEW(fsr_nir_i, Array1DReal, n)
@@ -338,14 +314,12 @@ struct UrbanSurfaceEnergyData {
     ALLOCATE_DEVICE_VIEW(q_ref2m, Array1DReal, n)
     ALLOCATE_DEVICE_VIEW(ram1, Array1DReal, n)
     ALLOCATE_DEVICE_VIEW(rh_ref2m, Array1DReal, n)
-    ALLOCATE_DEVICE_VIEW(rh_ref2m_u, Array1DReal, n)
     ALLOCATE_DEVICE_VIEW(sabg, Array1DReal, n)
     ALLOCATE_DEVICE_VIEW(sabg_chk, Array1DReal, n)
     ALLOCATE_DEVICE_VIEW(sabg_snow, Array1DReal, n)
     ALLOCATE_DEVICE_VIEW(sabg_soil, Array1DReal, n)
     ALLOCATE_DEVICE_VIEW(sabv, Array1DReal, n)
     ALLOCATE_DEVICE_VIEW(t_ref2m, Array1DReal, n)
-    ALLOCATE_DEVICE_VIEW(t_ref2m_u, Array1DReal, n)
     ALLOCATE_DEVICE_VIEW(t_veg, Array1DReal, n)
     ALLOCATE_DEVICE_VIEW(taux, Array1DReal, n)
     ALLOCATE_DEVICE_VIEW(tauy, Array1DReal, n)
@@ -402,8 +376,6 @@ struct UrbanSurfaceWaterData {
   DECLARE_DEVICE_VIEW(1DReal, qflx_lnd2ocn)    // ELM: col_wf%qflx_lnd2ocn — land-ocean flux [mm/s]
   DECLARE_DEVICE_VIEW(1DReal, qflx_qrgwl)      // ELM: col_wf%qflx_qrgwl — groundwater recharge [mm/s]
   DECLARE_DEVICE_VIEW(1DReal, qflx_runoff)     // ELM: col_wf%qflx_runoff — total runoff [mm/s]
-  DECLARE_DEVICE_VIEW(1DReal, qflx_runoff_u)   // ELM: col_wf%qflx_runoff_u — urban runoff [mm/s]
-  DECLARE_DEVICE_VIEW(1DReal, qflx_runoff_r)   // ELM: col_wf%qflx_runoff_r — rural runoff [mm/s]
   DECLARE_DEVICE_VIEW(1DReal, qflx_glcice_frz) // ELM: col_wf%qflx_glcice_frz — glacier ice [mm/s]
   DECLARE_DEVICE_VIEW(1DReal, qflx_irr_demand) // ELM: col_wf%qflx_irr_demand — irrigation demand [mm/s]
   DECLARE_DEVICE_VIEW(1DReal, total_plant_stored_h2o) // ELM: col_ws%total_plant_stored_h2o — plant stored water [mm]
@@ -479,8 +451,6 @@ struct UrbanSurfaceWaterData {
     ALLOCATE_DEVICE_VIEW(qflx_lnd2ocn, Array1DReal, n)
     ALLOCATE_DEVICE_VIEW(qflx_qrgwl, Array1DReal, n)
     ALLOCATE_DEVICE_VIEW(qflx_runoff, Array1DReal, n)
-    ALLOCATE_DEVICE_VIEW(qflx_runoff_u, Array1DReal, n)
-    ALLOCATE_DEVICE_VIEW(qflx_runoff_r, Array1DReal, n)
     ALLOCATE_DEVICE_VIEW(qflx_glcice_frz, Array1DReal, n)
     ALLOCATE_DEVICE_VIEW(qflx_irr_demand, Array1DReal, n)
     ALLOCATE_DEVICE_VIEW(total_plant_stored_h2o, Array1DReal, n)
