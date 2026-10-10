@@ -47,8 +47,8 @@ enum class LakeRule { NATURAL_ONLY, ZERO, CONST, COL, PATCH,
 ///   NATURAL_ONLY  ELM's value is missing (spval) over urban: urban is
 ///                 excluded from the cell mean.
 ///   ZERO / CONST  ELM's urban value is zero / a constant (urban_const).
-///   COL / PATCH   the urban surface's own field, urbanCol.<urban_name> /
-///                 urbanPatch.<urban_name>, averaged over the landunit's
+///   COL / PATCH   the urban surface's own field (<urban_name> on each of
+///                 the five surface records), averaged over the landunit's
 ///                 columns by ELM's c2l with urban_scale (subgridAveMod
 ///                 create_scale_c2l); a column holding spval is skipped.
 ///   URBAN_ONLY_COL / URBAN_ONLY_PATCH   an urban-only field (ELM
@@ -91,7 +91,7 @@ struct HistFieldDef {
   double lake_const = 0.0;
   UrbanRule urban_rule = UrbanRule::UNSET;
   UrbanScale urban_scale = UrbanScale::UNITY;
-  std::string urban_name;  // COL/PATCH: urbanCol/urbanPatch field
+  std::string urban_name;  // COL/PATCH: the urban surface records' field
   std::string urban_name2; // optional second factor, as source2
   // ELM set_nourb=0: a cell mean in which every non-urban landunit counts
   // as zero (URBAN_AC, URBAN_HEAT, WASTEHEAT, HEAT_FROM_AC).

@@ -334,8 +334,8 @@ void ELMxxAllocateLakeSurface(ELMxxType elm, int numCols, int numPatches,
 }
 
 // ELMxx-only: the lake's per-step forcing. Thermodynamic forcing and the
-// zenith angle come from the natural column of the same cell (every cell has
-// one), precipitation from the per-cell shared views, and the reference
+// zenith angle and precipitation come from the lake column's cell (`cell`),
+// and the reference
 // height from lakePatch.forc_hgt, which the driver pushes. ELM
 // CanopyTemperature, istdlak branch: forc_hgt_{u,t,q}_patch = forc_hgt_*(t)
 // with nothing added -- LakeFluxes adds its own roughness.

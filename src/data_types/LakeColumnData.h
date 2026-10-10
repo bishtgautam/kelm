@@ -8,7 +8,8 @@
 namespace ELMXX {
 
 /// Persistent per-column state of the lake surface: ELMxx's lake landunit,
-/// a peer of NaturalColumnData and UrbanColumnData (plan Stage 6.5, L-D1).
+/// a peer of the natural columns and the urban surface records (plan Stage
+/// 6.5, L-D1).
 ///
 /// One column per lake landunit, packed 0:numColumns-1 in ascending Fortran
 /// subgrid order. The coupled lake kernels (ELMxxCompute*Lake) build their
@@ -27,8 +28,8 @@ namespace ELMXX {
 ///
 /// FORCING is indexed by lake column: the kernels' "topounit" and "gridcell"
 /// for a lake column are the column itself. It is gathered on the device each
-/// step from the natural column of the same cell (`natcol`), which every cell
-/// has, so the lake reads exactly the forcing the natural landunit reads.
+/// step from the lake column's cell (`cell`, by col_gridcell), the same
+/// forcing every surface of the cell reads.
 struct LakeColumnData {
   int numColumns = 0;
 

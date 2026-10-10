@@ -11,7 +11,7 @@
 /// time, so a mid-month restart reproduces that month's h0.
 ///
 /// Every accessor resolves the view through the model at CALL time, never a
-/// stored handle: some containers (shared, lakeState, urbanCol) are
+/// stored handle: some containers (shared, lakeState, lakeCol) are
 /// reallocated after ELMxxCreate, and a captured View would keep pointing at
 /// the old allocation.
 ///
