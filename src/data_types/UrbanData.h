@@ -718,7 +718,6 @@ struct UrbanData {
   // ── Coupled path (Stage 6.7): maps, flags and landunit state ──────
   DECLARE_DEVICE_VIEW(1DI4,   urbpoi)      // ELM: lun_pp%urbpoi — 1 on every urban landunit (SoilFluxes indexes it by patch_landunit)
   DECLARE_DEVICE_VIEW(1DI4,   active)      // ELM: lun_pp%active — 0 on a 0%-weight density type: no physics runs there
-  DECLARE_DEVICE_VIEW(1DI4,   natcol)      // ELMxx-only: packed natural column of the same cell (forcing source)
   DECLARE_DEVICE_VIEW(1DI4,   gridcell)    // ELM: lun_pp%gridcell — rank-local cell, 0-based
   DECLARE_DEVICE_VIEW(1DI4,   itype)       // ELM: lun_pp%itype — urban density class (TBD/HD/MD)
   DECLARE_DEVICE_VIEW(1DI4,   nlevbed)     // ELM: col_pp%nlevbed — layers to bedrock, every urban column
@@ -803,7 +802,6 @@ struct UrbanData {
     // Coupled path
     ALLOCATE_DEVICE_VIEW(urbpoi,       Array1DI4,   nLandunits)
     ALLOCATE_DEVICE_VIEW(active,       Array1DI4,   nLandunits)
-    ALLOCATE_DEVICE_VIEW(natcol,       Array1DI4,   nLandunits)
     ALLOCATE_DEVICE_VIEW(gridcell,     Array1DI4,   nLandunits)
     ALLOCATE_DEVICE_VIEW_INT(itype,    Array1DI4,   nLandunits)
     ALLOCATE_DEVICE_VIEW_INT(nlevbed,  Array1DI4,   nLandunits)

@@ -495,7 +495,7 @@ SurfaceRunoffInfiltrationData BuildSurfaceRunoffInfiltrationViewUrban(ELMxxType 
   d.qflx_ev_soil = s.water.qflx_ev_soil_col;
   d.qflx_ev_h2osfc = s.water.qflx_ev_h2osfc_col;
 
-  d.fover = elm->shared.fover;
+  d.fover = elm->cell.fover;
   d.filter_hydrologyc = s.filter_hydrologyc;
   d.filter_urbanc = s.filter_urbanc;
 
@@ -577,9 +577,9 @@ BalanceCheckData BuildBalanceCheckViewUrban(ELMxxType elm, const UrbanSurfaceRef
   d.patch_column = s.ident;
 
   d.endwb = s.water.endwb;
-  d.forc_rain = elm->shared.forc_rain;
-  d.forc_snow = elm->shared.forc_snow;
-  d.qflx_floodg = elm->shared.qflx_floodg;
+  d.forc_rain = elm->cell.forc_rain;
+  d.forc_snow = elm->cell.forc_snow;
+  d.qflx_floodg = elm->cell.qflx_floodg;
   d.qflx_evap_tot = s.water.qflx_evap_tot_col;
   d.qflx_surf = s.water.qflx_surf;
   d.qflx_h2osfc_surf = s.water.qflx_h2osfc_surf;
@@ -727,9 +727,9 @@ HydrologyDrainageData BuildHydrologyDrainageViewUrban(ELMxxType elm, const Urban
   d.qflx_irrig = s.water.qflx_irrig;
   d.f_surf_col = s.water.f_surf_col;
 
-  d.forc_rain = elm->shared.forc_rain;
-  d.forc_snow = elm->shared.forc_snow;
-  d.qflx_floodg = elm->shared.qflx_floodg;
+  d.forc_rain = elm->cell.forc_rain;
+  d.forc_snow = elm->cell.forc_snow;
+  d.qflx_floodg = elm->cell.qflx_floodg;
   d.filter_nolakec = s.filter_nolakec;
 
   d.h2osoi_liq_depth_intg = s.water.h2osoi_liq_depth_intg;
@@ -982,25 +982,24 @@ void UrbanBuildFilters(_p_ELMxx &e) {
 // Top of step: forcing and the water inventory
 // ═══════════════════════════════════════════════════════════════════════
 
-/// Cell-level statics the natural column of the same cell holds
-/// (surfdata- and slope-derived; ELM sets them per column, identically for
-/// every column of a cell). Copied at the first urban step, because the
-/// natural ones are seeded only then (elmxx_soil_kernel_init), after urban
-/// init.
+/// The cell's static surface parameters (surfdata- and slope-derived; ELM
+/// sets them per column, identically for every column of a cell), from
+/// `cell`. Copied at the first urban step, because the driver pushes them
+/// only then (elmxx_soil_kernel_init), after urban init. hkdepth is ELM's
+/// fdrain default, 0.4 m, which UrbanRoadSoilData carries from construction.
 void UrbanCopyCellStatics(_p_ELMxx &e) {
   const int nl = e.numUrbanLandunits;
-  const auto nat = e.naturalCol;
+  const auto cell = e.cell;
   const auto u = e.urban;
   const auto &a = e.urbanAux;
   const UrbanRoadSoilData soils[5] = {a.noRoadSoil[0], a.noRoadSoil[1], a.noRoadSoil[2],
                                       u.imperviousRoadSoil, u.perviousRoadSoil};
   for (const auto &rs : soils) {
     Kokkos::parallel_for("UrbanCellStaticsSoil", nl, KOKKOS_LAMBDA(const int k) {
-      const int n = u.natcol(k);
-      rs.topo_slope(k) = nat.topo_slope(n);
-      rs.wtfact(k)     = nat.wtfact(n);
-      rs.hkdepth(k)    = nat.hkdepth(n);
-      rs.smpmin(k)     = nat.smpmin(n);
+      const int g = u.gridcell(k);
+      rs.topo_slope(k) = cell.topo_slope(g);
+      rs.wtfact(k)     = cell.wtfact(g);
+      rs.smpmin(k)     = cell.smpmin(g);
     });
   }
   for (int s = 0; s < NSURF; ++s) {
@@ -1035,7 +1034,7 @@ void UrbanCopyCellStatics(_p_ELMxx &e) {
     const auto ss = Wet(u, s).snowsoil;
     const auto wa = Wet(u, s).water;
     Kokkos::parallel_for("UrbanCellStaticsWet", nl, KOKKOS_LAMBDA(const int k) {
-      ss.n_melt(k) = nat.snowsoil.n_melt(u.natcol(k));
+      ss.n_melt(k) = cell.n_melt(u.gridcell(k));
       wa.qflx_irrig(k) = 0.0;
       wa.total_plant_stored_h2o(k) = 0.0;
     });
@@ -1043,51 +1042,48 @@ void UrbanCopyCellStatics(_p_ELMxx &e) {
   Kokkos::fence();
 }
 
-/// The urban surface's forcing, taken on the device from the natural column
-/// of the same cell, which every cell has (ELM allocates the natural
-/// landunit whatever its weight). Forcing heights are ELM's urban ones,
-/// forc_hgt + z_0_town + z_d_town (CanopyTemperature, urbpoi branch).
+/// The urban surface's forcing, taken on the device from its cell
+/// (`cell`). Forcing heights are ELM's urban ones, forc_hgt + z_0_town +
+/// z_d_town (CanopyTemperature, urbpoi branch).
 // ELM: CanopyTemperatureMod :: CanopyTemperature (forc_hgt_*_patch, urbpoi)
 void UrbanGatherForcing(_p_ELMxx &e) {
   if (!e.urbanPhysicsOn) UrbanCopyCellStatics(e);
   e.urbanPhysicsOn = true;
   const auto u = e.urban;
-  const auto nat = e.naturalCol;
-  const auto natp = e.naturalPatch;
+  const auto cell = e.cell;
   Kokkos::parallel_for("UrbanGatherForcing", e.numUrbanLandunits,
       KOKKOS_LAMBDA(const int k) {
-        const int nc = u.natcol(k);
-        const int np = nat.col_pfti(nc);
-        const double hgt = natp.forc_hgt_patch(np);
-        u.forcT(k)      = nat.snowsoil.forc_t_col(nc);
-        u.forcTh(k)     = nat.forc_th_col(nc);
-        u.forcQ(k)      = nat.forc_q_col(nc);
-        u.forcPbot(k)   = nat.forc_pbot_col(nc);
-        u.forcRho(k)    = nat.forc_rho_col(nc);
-        u.forcU(k)      = nat.forc_u_col(nc);
-        u.forcV(k)      = nat.forc_v_col(nc);
-        u.forcLwDown(k) = nat.forc_lwrad_col(nc);
-        u.forcRain(k)   = natp.forc_rain(np);
-        u.forcSnow(k)   = natp.forc_snow(np);
+        const int g = u.gridcell(k);
+        const double hgt = cell.forc_hgt(g);
+        u.forcT(k)      = cell.forc_t(g);
+        u.forcTh(k)     = cell.forc_th(g);
+        u.forcQ(k)      = cell.forc_q(g);
+        u.forcPbot(k)   = cell.forc_pbot(g);
+        u.forcRho(k)    = cell.forc_rho(g);
+        u.forcU(k)      = cell.forc_u(g);
+        u.forcV(k)      = cell.forc_v(g);
+        u.forcLwDown(k) = cell.forc_lwrad(g);
+        u.forcRain(k)   = cell.forc_rain(g);
+        u.forcSnow(k)   = cell.forc_snow(g);
         u.forcHgtU(k)   = hgt + u.z0Town(k) + u.zDTown(k);
         u.forcHgtT(k)   = hgt + u.z0Town(k) + u.zDTown(k);
         for (int b = 0; b < NUMRAD; ++b) {
-          u.forcSolad(k, b) = natp.forc_solad(np, b);
-          u.forcSolai(k, b) = natp.forc_solai(np, b);
+          u.forcSolad(k, b) = cell.forc_solad(g, b);
+          u.forcSolai(k, b) = cell.forc_solai(g, b);
         }
       });
   for (int s : WET) {
     const auto ss = Wet(u, s).snowsoil;
     Kokkos::parallel_for("UrbanGatherForcingWet", e.numUrbanLandunits,
         KOKKOS_LAMBDA(const int k) {
-          const int nc = u.natcol(k);
+          const int g = u.gridcell(k);
           // ELM elm_drv_init: the snow layers' ice fraction at the start of
           // the step, which compaction's non-soil melt branch reads.
           for (int sl = 0; sl < -ss.snl(k); ++sl)
             ss.frac_iceold(k, ElmSnowSlot(sl)) = ss.h2osoi_ice_sno(k, sl) /
                 (ss.h2osoi_liq_sno(k, sl) + ss.h2osoi_ice_sno(k, sl));
-          ss.forc_t_col(k) = nat.snowsoil.forc_t_col(nc);
-          for (int a = 0; a < NFORCAER; ++a) ss.forc_aer(k, a) = nat.snowsoil.forc_aer(nc, a);
+          ss.forc_t_col(k) = cell.forc_t(g);
+          for (int a = 0; a < NFORCAER; ++a) ss.forc_aer(k, a) = cell.forc_aer(g, a);
         });
   }
   Kokkos::fence();
@@ -1758,9 +1754,9 @@ void UrbanHydrologyDrainage(_p_ELMxx &e) {
 // ELM: BalanceCheckMod :: ColWaterBalanceCheck, BalanceCheck (urbpoi branches)
 void UrbanBalanceCheck(_p_ELMxx &e) {
   const auto a = e.urbanAux;
-  const auto fr = e.shared.forc_rain;
-  const auto fs = e.shared.forc_snow;
-  const auto fg = e.shared.qflx_floodg;
+  const auto fr = e.cell.forc_rain;
+  const auto fs = e.cell.forc_snow;
+  const auto fg = e.cell.qflx_floodg;
   const double dt = e.dtime;
   for (int s : WET) {
     const UrbanSurfaceRef r = MakeUrbanSurfaceRef(e, s);
@@ -1798,18 +1794,17 @@ void UrbanBalanceCheck(_p_ELMxx &e) {
 // UrbanAlbedo (end of step, coupled)
 // ═══════════════════════════════════════════════════════════════════════
 
-/// Next-step albedo: coszen from the cell's natural column (the albedo
-/// pass's own, L-G2); the kernel reads each surface's snow mass and fraction
+/// Next-step albedo: coszen from the cell (the albedo pass's own, L-G2); the kernel reads each surface's snow mass and fraction
 /// from its record and writes there the patch and column albedos, which next
 /// step's radiation reads for the reflected solar.
 // ELM: UrbanAlbedoMod :: UrbanAlbedo
 void UrbanSurfaceAlbedo(_p_ELMxx &e) {
   auto u = e.urban;
-  const auto nat = e.naturalCol;
+  const auto cell = e.cell;
   const int nl = e.numUrbanLandunits;
   Kokkos::parallel_for("UrbanAlbedoPrep", nl, KOKKOS_LAMBDA(const int k) {
     if (u.active(k) == 0) return;
-    u.coszen(k) = nat.coszen(u.natcol(k));
+    u.coszen(k) = cell.coszen(u.gridcell(k));
   });
   Kokkos::fence();
 

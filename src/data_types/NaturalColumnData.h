@@ -46,8 +46,6 @@ struct NaturalColumnData {
   // ── SurfaceRadiation inputs ──────────────────────────────────────────
 
   DECLARE_DEVICE_VIEW(1DReal, coszen)       // ELM: surfalb_vars%coszen_col — cos solar zenith angle
-  DECLARE_DEVICE_VIEW(1DReal, lat_rad)      // ELM: grc_pp%lat — column latitude [radians], static
-  DECLARE_DEVICE_VIEW(1DReal, lon_rad)      // ELM: grc_pp%lon — column longitude [radians], static
   DECLARE_DEVICE_VIEW(1DI4,   soil_color)   // ELM: SurfaceAlbedoMod isoicol — soil colour class, 1..20
 
   // Ground albedo (2 bands: VIS, NIR)  [surfalb_type]
@@ -325,8 +323,6 @@ struct NaturalColumnData {
 
     // Snow state
     ALLOCATE_DEVICE_VIEW(coszen,     Array1DReal, numColumns)
-    ALLOCATE_DEVICE_VIEW(lat_rad,    Array1DReal, numColumns)
-    ALLOCATE_DEVICE_VIEW(lon_rad,    Array1DReal, numColumns)
     ALLOCATE_DEVICE_VIEW_INT(soil_color, Array1DI4, numColumns)
 
     // Ground albedo

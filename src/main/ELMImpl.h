@@ -11,6 +11,7 @@
 #include "data_types/NaturalPatchData.h"
 #include "biogeophys/PhotosynthesisImpl.h"
 #include "data_types/SharedKernelMetadata.h"
+#include "data_types/CellData.h"
 #include "data_types/UrbanData.h"
 #include "data_types/LakeColumnData.h"
 #include "data_types/LakePatchData.h"
@@ -48,6 +49,9 @@ struct _p_ELMxx {
   int numLakePatches   = 0;
   int numTopounits     = 0;
   int numGridcells     = 0;
+
+  // --- Cell-level data: forcing, derived, statics (every surface reads it) ---
+  CellData          cell;
 
   // --- Per-surface-type data ---
   NaturalColumnData naturalCol;   // column-level views for natural vegetation
@@ -188,6 +192,9 @@ struct _p_ELMxx {
     ALLOCATE_DEVICE_VIEW(z0mr_pft,    Array1DReal, nPFT)
     ALLOCATE_DEVICE_VIEW(displar_pft, Array1DReal, nPFT)
   }
+
+  /// Allocate the cell-level container (rank-local gridcells).
+  void AllocateCells(int n) { cell = CellData(n); }
 
   /// Allocate cross-level forcing and active filters for shared kernels.
   void AllocateSharedMetadata(int numTopos, int numGrid,

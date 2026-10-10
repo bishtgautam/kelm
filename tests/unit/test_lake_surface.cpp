@@ -124,21 +124,21 @@ protected:
     Set("lakepatch:forc_hgt", {30.0});
   }
 
-  /// Forcing as the driver leaves it: the natural column's and the shared
-  /// per-cell precipitation, which ELMxxLakeGatherForcing copies.
+  /// Forcing as the driver leaves it: the cell's (`cell`), which
+  /// ELMxxLakeGatherForcing copies.
   void Force(double tbot, double rain, double snow, double sw) {
-    Set("natcol:snowsoil.forc_t_col", {tbot});
-    Set("natcol:forc_th_col", {tbot});
-    Set("natcol:forc_q_col", {tbot > 273.15 ? 0.008 : 0.002});
-    Set("natcol:forc_pbot_col", {1.0e5});
-    Set("natcol:forc_rho_col", {1.0e5 / (287.04 * tbot)});
-    Set("natcol:forc_u_col", {4.0});
-    Set("natcol:forc_v_col", {1.0});
-    Set("natcol:forc_lwrad_col", {tbot > 273.15 ? 380.0 : 230.0});
-    Set("natcol:lat_rad", {0.8});
-    Set("natcol:coszen", {sw > 0.0 ? 0.5 : -0.1});
-    Set("shared:forc_rain", {rain});
-    Set("shared:forc_snow", {snow});
+    Set("cell:forc_t", {tbot});
+    Set("cell:forc_th", {tbot});
+    Set("cell:forc_q", {tbot > 273.15 ? 0.008 : 0.002});
+    Set("cell:forc_pbot", {1.0e5});
+    Set("cell:forc_rho", {1.0e5 / (287.04 * tbot)});
+    Set("cell:forc_u", {4.0});
+    Set("cell:forc_v", {1.0});
+    Set("cell:forc_lwrad", {tbot > 273.15 ? 380.0 : 230.0});
+    Set("cell:lat_rad", {0.8});
+    Set("cell:coszen", {sw > 0.0 ? 0.5 : -0.1});
+    Set("cell:forc_rain", {rain});
+    Set("cell:forc_snow", {snow});
     Set("lakepatch:forc_solad", {0.6 * sw, 0.6 * sw});
     Set("lakepatch:forc_solai", {0.4 * sw, 0.4 * sw});
   }

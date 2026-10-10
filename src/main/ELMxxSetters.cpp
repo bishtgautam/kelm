@@ -570,11 +570,11 @@ void ELMxxSetQflxSnwcpIce(ELMxxType elm, const double *v, int n, ELMxxErrorCode 
 void ELMxxSetCoszen(ELMxxType elm, const double *v, int n, ELMxxErrorCode *s)
 { ELMXX::SetView1D(elm->naturalCol.coszen, v, n, s); }
 
-void ELMxxSetColLatRad(ELMxxType elm, const double *v, int n, ELMxxErrorCode *s)
-{ ELMXX::SetView1D(elm->naturalCol.lat_rad, v, n, s); }
+void ELMxxSetCellLatRad(ELMxxType elm, const double *v, int n, ELMxxErrorCode *s)
+{ ELMXX::SetView1D(elm->cell.lat_rad, v, n, s); }
 
-void ELMxxSetColLonRad(ELMxxType elm, const double *v, int n, ELMxxErrorCode *s)
-{ ELMXX::SetView1D(elm->naturalCol.lon_rad, v, n, s); }
+void ELMxxSetCellLonRad(ELMxxType elm, const double *v, int n, ELMxxErrorCode *s)
+{ ELMXX::SetView1D(elm->cell.lon_rad, v, n, s); }
 
 void ELMxxSetSoilColor(ELMxxType elm, const int *v, int n, ELMxxErrorCode *s)
 { ELMXX::SetView1D(elm->naturalCol.soil_color, v, n, s); }
@@ -638,6 +638,9 @@ void ELMxxInitSharedMetadata(ELMxxType elm,
     return;
   }
   try {
+    // Standalone callers that never call ELMxxAllocateCells get the cell
+    // container here (one topounit per cell).
+    if (elm->cell.numCells == 0 && numGridcells > 0) elm->AllocateCells(numGridcells);
     elm->dtime = dtime;
     elm->EnsureSharedMetadata(numTopounits, numGridcells,
                               numFilterNoLakeC, numFilterNoLakeP,
@@ -658,13 +661,13 @@ void ELMxxSetSharedFilterHydrologyc(ELMxxType elm, const int *v, int n, ELMxxErr
 
 
 void ELMxxSetSharedFover(ELMxxType elm, const double *v, int n, ELMxxErrorCode *s)
-{ ELMXX::SetView1D(elm->shared.fover, v, n, s); }
+{ ELMXX::SetView1D(elm->cell.fover, v, n, s); }
 
 void ELMxxSetSharedForcRain(ELMxxType elm, const double *v, int n, ELMxxErrorCode *s)
-{ ELMXX::SetView1D(elm->shared.forc_rain, v, n, s); }
+{ ELMXX::SetView1D(elm->cell.forc_rain, v, n, s); }
 
 void ELMxxSetSharedForcSnow(ELMxxType elm, const double *v, int n, ELMxxErrorCode *s)
-{ ELMXX::SetView1D(elm->shared.forc_snow, v, n, s); }
+{ ELMXX::SetView1D(elm->cell.forc_snow, v, n, s); }
 
 void ELMxxSetSharedQflxFloodg(ELMxxType elm, const double *v, int n, ELMxxErrorCode *s)
-{ ELMXX::SetView1D(elm->shared.qflx_floodg, v, n, s); }
+{ ELMXX::SetView1D(elm->cell.qflx_floodg, v, n, s); }

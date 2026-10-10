@@ -1,0 +1,88 @@
+#ifndef ELMXX_CELL_DATA_H
+#define ELMXX_CELL_DATA_H
+
+#include "main/Constants.h"
+#include "utils/DataTypes.h"
+#include "utils/KokkosViewMacros.h"
+
+namespace ELMXX {
+
+/// Cell-level state: the atmospheric forcing, the quantities derived from it
+/// and from the cell's position, and the cell's static surface parameters.
+/// Indexed by rank-local gridcell (one topounit per cell, ELM's default).
+///
+/// The single source of what every surface of a cell shares. The driver
+/// pushes it once per cell; the natural, lake and urban surfaces each take
+/// what they need from here by their own gridcell index, so no surface reads
+/// another's container (docs/data_structures.md §1).
+// ELMxx-only: ELM keeps these in atm2lnd_vars / top_as / top_af and grc_pp
+struct CellData {
+
+  // ── Atmospheric forcing ─────────────────────────────────────────────
+  DECLARE_DEVICE_VIEW(1DReal, forc_t)      // ELM: top_as%tbot — air temperature [K]
+  DECLARE_DEVICE_VIEW(1DReal, forc_th)     // ELM: top_as%thbot — potential temperature [K]
+  DECLARE_DEVICE_VIEW(1DReal, forc_q)      // ELM: top_as%qbot — specific humidity [kg/kg]
+  DECLARE_DEVICE_VIEW(1DReal, forc_pbot)   // ELM: top_as%pbot — surface pressure [Pa]
+  DECLARE_DEVICE_VIEW(1DReal, forc_lwrad)  // ELM: top_af%lwrad — downward longwave [W/m²]
+  DECLARE_DEVICE_VIEW(1DReal, forc_u)      // ELM: top_as%ubot — zonal wind [m/s]
+  DECLARE_DEVICE_VIEW(1DReal, forc_v)      // ELM: top_as%vbot — meridional wind [m/s]
+  DECLARE_DEVICE_VIEW(1DReal, forc_hgt)    // ELM: atm2lnd_vars%forc_hgt_grc — atmospheric reference height [m]
+  DECLARE_DEVICE_VIEW(1DR8,   forc_rain)   // ELM: top_af%rain — rain rate [mm/s]
+  DECLARE_DEVICE_VIEW(1DR8,   forc_snow)   // ELM: top_af%snow — snow rate [mm/s]
+  DECLARE_DEVICE_VIEW(1DR8,   qflx_floodg) // ELM: atm2lnd_vars%forc_flood_grc — flood water [mm/s]
+  DECLARE_DEVICE_VIEW(2DReal, forc_solad)  // ELM: top_af%solad — direct beam (n, NUMRAD) [W/m²]
+  DECLARE_DEVICE_VIEW(2DReal, forc_solai)  // ELM: top_af%solai — diffuse (n, NUMRAD) [W/m²]
+  // Aerosol deposition, ELM's order (0-2 BC phidry, phodry, phiwet; 3-5 OC;
+  // 6-13 dust wet1, dry1, ..., wet4, dry4). AerosolFluxes indexes it by
+  // number: a permutation puts dust where black carbon belongs.
+  DECLARE_DEVICE_VIEW(2DReal, forc_aer)    // ELM: atm2lnd_vars%forc_aer_grc — (n, NFORCAER) [kg/m2/s]
+
+  // ── Derived on the device (ForcingDerived) ──────────────────────────
+  DECLARE_DEVICE_VIEW(1DReal, forc_rho)    // ELM: top_as%rhobot — air density [kg/m³]
+  DECLARE_DEVICE_VIEW(1DReal, coszen)      // ELM: shr_orb_cosz at the next radiation time [-]
+
+  // ── Position and static surface parameters ──────────────────────────
+  DECLARE_DEVICE_VIEW(1DReal, lat_rad)     // ELM: grc_pp%lat — latitude [radians]
+  DECLARE_DEVICE_VIEW(1DReal, lon_rad)     // ELM: grc_pp%lon — longitude [radians]
+  DECLARE_DEVICE_VIEW(1DReal, topo_slope)  // ELM: col_pp%topo_slope, the cell's — slope [degrees]
+  DECLARE_DEVICE_VIEW(1DReal, wtfact)      // ELM: soilstate_vars%wtfact, the cell's (surfdata FMAX) [-]
+  DECLARE_DEVICE_VIEW(1DReal, n_melt)      // ELM: col_pp%n_melt, the cell's — 200/max(10, topo_std) [-]
+  DECLARE_DEVICE_VIEW(1DReal, micro_sigma) // ELM: col_pp%micro_sigma, the cell's [m]
+  DECLARE_DEVICE_VIEW(1DReal, smpmin)      // ELM: soilstate_vars%smpmin [mm]
+  DECLARE_DEVICE_VIEW(1DR8,   fover)       // ELM: soilhydrology_vars%fover — runoff decay factor [1/m]
+
+  int numCells = 0;
+
+  CellData() = default;
+
+  explicit CellData(int n) : numCells(n) {
+    ALLOCATE_DEVICE_VIEW(forc_t,      Array1DReal, n)
+    ALLOCATE_DEVICE_VIEW(forc_th,     Array1DReal, n)
+    ALLOCATE_DEVICE_VIEW(forc_q,      Array1DReal, n)
+    ALLOCATE_DEVICE_VIEW(forc_pbot,   Array1DReal, n)
+    ALLOCATE_DEVICE_VIEW(forc_lwrad,  Array1DReal, n)
+    ALLOCATE_DEVICE_VIEW(forc_u,      Array1DReal, n)
+    ALLOCATE_DEVICE_VIEW(forc_v,      Array1DReal, n)
+    ALLOCATE_DEVICE_VIEW(forc_hgt,    Array1DReal, n)
+    ALLOCATE_DEVICE_VIEW(forc_rain,   Array1DR8,   n)
+    ALLOCATE_DEVICE_VIEW(forc_snow,   Array1DR8,   n)
+    ALLOCATE_DEVICE_VIEW(qflx_floodg, Array1DR8,   n)
+    ALLOCATE_DEVICE_VIEW(forc_solad,  Array2DReal, n, NUMRAD)
+    ALLOCATE_DEVICE_VIEW(forc_solai,  Array2DReal, n, NUMRAD)
+    ALLOCATE_DEVICE_VIEW(forc_aer,    Array2DReal, n, NFORCAER)
+    ALLOCATE_DEVICE_VIEW(forc_rho,    Array1DReal, n)
+    ALLOCATE_DEVICE_VIEW(coszen,      Array1DReal, n)
+    ALLOCATE_DEVICE_VIEW(lat_rad,     Array1DReal, n)
+    ALLOCATE_DEVICE_VIEW(lon_rad,     Array1DReal, n)
+    ALLOCATE_DEVICE_VIEW(topo_slope,  Array1DReal, n)
+    ALLOCATE_DEVICE_VIEW(wtfact,      Array1DReal, n)
+    ALLOCATE_DEVICE_VIEW(n_melt,      Array1DReal, n)
+    ALLOCATE_DEVICE_VIEW(micro_sigma, Array1DReal, n)
+    ALLOCATE_DEVICE_VIEW(smpmin,      Array1DReal, n)
+    ALLOCATE_DEVICE_VIEW(fover,       Array1DR8,   n)
+  }
+};
+
+} // namespace ELMXX
+
+#endif // ELMXX_CELL_DATA_H

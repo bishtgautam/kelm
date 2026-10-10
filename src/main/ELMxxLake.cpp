@@ -344,25 +344,24 @@ void ELMxxLakeGatherForcing(ELMxxType elm, ELMxxErrorCode *status) {
   try {
     auto lc = elm->lakeCol;
     auto lp = elm->lakePatch;
-    auto nc = elm->naturalCol;
-    auto rain = elm->shared.forc_rain;
-    auto snow = elm->shared.forc_snow;
+    auto cell = elm->cell;
+    auto rain = elm->cell.forc_rain;
+    auto snow = elm->cell.forc_snow;
     const bool have_precip = rain.size() > 0;
     Kokkos::parallel_for("LakeGatherForcing", elm->numLakeColumns,
         KOKKOS_LAMBDA(const int c) {
-          const int k = lc.col_natcol(c);
-          lc.forc_t(c)     = nc.snowsoil.forc_t_col(k);
-          lc.forc_th(c)    = nc.forc_th_col(k);
-          lc.forc_q(c)     = nc.forc_q_col(k);
-          lc.forc_pbot(c)  = nc.forc_pbot_col(k);
-          lc.forc_rho(c)   = nc.forc_rho_col(k);
-          lc.forc_u(c)     = nc.forc_u_col(k);
-          lc.forc_v(c)     = nc.forc_v_col(k);
-          lc.forc_lwrad(c) = nc.forc_lwrad_col(k);
-          lc.lat(c)        = nc.lat_rad(k);
-          lc.coszen(c)     = nc.coszen(k);
           const int g = lc.col_gridcell(c);
-          for (int a = 0; a < 14; ++a) lc.forc_aer(c, a) = nc.snowsoil.forc_aer(k, a);
+          lc.forc_t(c)     = cell.forc_t(g);
+          lc.forc_th(c)    = cell.forc_th(g);
+          lc.forc_q(c)     = cell.forc_q(g);
+          lc.forc_pbot(c)  = cell.forc_pbot(g);
+          lc.forc_rho(c)   = cell.forc_rho(g);
+          lc.forc_u(c)     = cell.forc_u(g);
+          lc.forc_v(c)     = cell.forc_v(g);
+          lc.forc_lwrad(c) = cell.forc_lwrad(g);
+          lc.lat(c)        = cell.lat_rad(g);
+          lc.coszen(c)     = cell.coszen(g);
+          for (int a = 0; a < 14; ++a) lc.forc_aer(c, a) = cell.forc_aer(g, a);
           lc.forc_rain(c) = have_precip ? rain(g) : 0.0;
           lc.forc_snow(c) = have_precip ? snow(g) : 0.0;
           lc.qflx_floodg(c) = 0.0;
@@ -397,11 +396,11 @@ static void EnsureLakeSnicarScratch(::_p_ELMxx *elm) {
 // from the radiation per DO_SNO_OC, as ELM does.
 static void SeedLakeSnicar(::_p_ELMxx *elm, ELMXX::SnicarData &sd) {
   auto lc = elm->lakeCol;
-  auto nc = elm->naturalCol;
+  auto cell = elm->cell;
   Kokkos::parallel_for("SeedLakeSnicar", elm->numLakeColumns,
       KOKKOS_LAMBDA(const int c) {
         sd.snl(c)    = lc.snl(c);
-        sd.coszen(c) = nc.coszen(lc.col_natcol(c));
+        sd.coszen(c) = cell.coszen(lc.col_gridcell(c));
         sd.h2osno(c) = lc.h2osno(c);
         for (int e = 0; e < NLEVSNO; ++e) {
           sd.h2osno_liq(c, e) = lc.h2osoi_liq(c, e);
@@ -436,13 +435,13 @@ void ELMxxComputeSurfaceAlbedoLake(ELMxxType elm, ELMxxErrorCode *status) {
   try {
     auto lc = elm->lakeCol;
     auto lp = elm->lakePatch;
-    auto nc = elm->naturalCol;
+    auto cell = elm->cell;
     Kokkos::parallel_for("SurfaceAlbedoLake", elm->numLakePatches,
         KOKKOS_LAMBDA(const int p) {
           const int c = lp.patch_column(p);
-          // Straight from the cell's natural column, not the gathered copy:
-          // the albedo pass also runs at init, before any forcing gather.
-          const double cz = nc.coszen(lc.col_natcol(c));
+          // Straight from the cell, not the gathered copy: the albedo pass
+          // also runs at init, before any forcing gather.
+          const double cz = cell.coszen(lc.col_gridcell(c));
           for (int ib = 0; ib < NUMRAD; ++ib) {
             // SurfaceAlbedo's initialization, for every column and patch.
             lc.albsod(c, ib) = 0.0;
@@ -509,7 +508,7 @@ void ELMxxComputeSurfaceAlbedoLake(ELMxxType elm, ELMxxErrorCode *status) {
       auto dif = elm->lakeSnicarDif;
       Kokkos::parallel_for("HarvestLakeSnicar", elm->numLakeColumns,
           KOKKOS_LAMBDA(const int c) {
-            if (!(nc.coszen(lc.col_natcol(c)) > 0.0)) return;
+            if (!(cell.coszen(lc.col_gridcell(c)) > 0.0)) return;
             for (int ib = 0; ib < NUMRAD; ++ib) {
               lc.albsnd(c, ib) = dir.albout(c, ib);
               lc.albsni(c, ib) = dif.albout(c, ib);

@@ -3553,7 +3553,7 @@ ELMXX::SurfaceRunoffInfiltrationData BuildSurfaceRunoffInfiltrationView(ELMxxTyp
   d.qflx_ev_soil = s.col.qflx_ev_soil_col;
   d.qflx_ev_h2osfc = s.col.qflx_ev_h2osfc_col;
 
-  d.fover = elm->shared.fover;
+  d.fover = elm->cell.fover;
   d.filter_hydrologyc = s.filter_hydrologyc;
 
   d.qflx_surf = s.col.qflx_surf;
@@ -3634,9 +3634,9 @@ ELMXX::BalanceCheckData BuildBalanceCheckView(ELMxxType elm, const ELMXX::Column
   d.patch_column = s.patch.patch_column;
 
   d.endwb = s.col.endwb;
-  d.forc_rain = elm->shared.forc_rain;
-  d.forc_snow = elm->shared.forc_snow;
-  d.qflx_floodg = elm->shared.qflx_floodg;
+  d.forc_rain = elm->cell.forc_rain;
+  d.forc_snow = elm->cell.forc_snow;
+  d.qflx_floodg = elm->cell.qflx_floodg;
   d.qflx_evap_tot = s.col.qflx_evap_tot_col;
   d.qflx_surf = s.col.qflx_surf;
   d.qflx_h2osfc_surf = s.col.qflx_h2osfc_surf;
@@ -3782,9 +3782,9 @@ ELMXX::HydrologyDrainageData BuildHydrologyDrainageView(ELMxxType elm, const ELM
   d.qflx_irrig = s.col.qflx_irrig;
   d.f_surf_col = s.col.f_surf_col;
 
-  d.forc_rain = elm->shared.forc_rain;
-  d.forc_snow = elm->shared.forc_snow;
-  d.qflx_floodg = elm->shared.qflx_floodg;
+  d.forc_rain = elm->cell.forc_rain;
+  d.forc_snow = elm->cell.forc_snow;
+  d.qflx_floodg = elm->cell.qflx_floodg;
   d.filter_nolakec = s.filter_nolakec;
 
   d.h2osoi_liq_depth_intg = s.col.h2osoi_liq_depth_intg;
@@ -3990,31 +3990,117 @@ void ELMxxComputePhotosynForcingNatural(ELMxxType elm, int nstep, int t10_period
   }
 }
 
-void ELMxxComputeForcingDerivedNatural(ELMxxType elm, double jday, double declin,
-                                       int compute_rho, ELMxxErrorCode *status) {
+void ELMxxAllocateCells(ELMxxType elm, int numCells, ELMxxErrorCode *status) {
+  if (elm == nullptr || status == nullptr || numCells < 0) {
+    if (status) *status = ELMXX_ERR_INVALID_ARGUMENT;
+    return;
+  }
+  try {
+    elm->AllocateCells(numCells);
+    *status = ELMXX_SUCCESS;
+  } catch (...) { *status = ELMXX_ERR_INTERNAL; }
+}
+
+/// Air density and the next radiation step's zenith angle, derived on the
+/// cell from its forcing and position; then the natural columns' copies
+/// (the natural kernels' inputs). The lake and urban surfaces read the
+/// cell's directly.
+void ELMxxComputeForcingDerived(ELMxxType elm, double jday, double declin,
+                                int compute_rho, ELMxxErrorCode *status) {
   if (elm == nullptr || status == nullptr) {
     if (status) *status = ELMXX_ERR_INVALID_ARGUMENT;
     return;
   }
   try {
-    const int nc = elm->numNaturalColumns;
+    const auto &cell = elm->cell;
     ELMXX::ForcingDerivedData d;
-    d.numColumns  = nc;
+    d.numColumns  = cell.numCells;
     d.jday        = jday;
     d.declin      = declin;
     d.compute_rho = (compute_rho != 0);
+    d.forc_t    = cell.forc_t;
+    d.forc_pbot = cell.forc_pbot;
+    d.forc_q    = cell.forc_q;
+    d.lat_rad   = cell.lat_rad;
+    d.lon_rad   = cell.lon_rad;
+    d.forc_rho  = cell.forc_rho;
+    d.coszen    = cell.coszen;
+    Kokkos::parallel_for("ForcingDerived", cell.numCells,
+        KOKKOS_LAMBDA(const int g) {
+          ELMXX::ForcingDerived(g, d);
+        });
 
-    d.forc_t    = elm->naturalCol.snowsoil.forc_t_col;
-    d.forc_pbot = elm->naturalCol.forc_pbot_col;
-    d.forc_q    = elm->naturalCol.forc_q_col;
-    d.lat_rad   = elm->naturalCol.lat_rad;
-    d.lon_rad   = elm->naturalCol.lon_rad;
-    d.forc_rho  = elm->naturalCol.forc_rho_col;
-    d.coszen    = elm->naturalCol.coszen;
-
-    Kokkos::parallel_for("ForcingDerivedNatural", nc,
+    const auto nat = elm->naturalCol;
+    const bool rho = (compute_rho != 0);
+    Kokkos::parallel_for("ForcingDerivedToNatural", elm->numNaturalColumns,
         KOKKOS_LAMBDA(const int c) {
-          ELMXX::ForcingDerived(c, d);
+          const int g = nat.col_gridcell(c);
+          nat.coszen(c) = cell.coszen(g);
+          if (rho) nat.forc_rho_col(c) = cell.forc_rho(g);
+        });
+    Kokkos::fence();
+    *status = ELMXX_SUCCESS;
+  } catch (...) { *status = ELMXX_ERR_INTERNAL; }
+}
+
+/// The natural columns' and patches' forcing (their kernels' inputs), from
+/// their cell.
+// ELMxx-only: ELM's natural kernels read the topounit's forcing
+void ELMxxGatherNaturalForcing(ELMxxType elm, ELMxxErrorCode *status) {
+  if (elm == nullptr || status == nullptr) {
+    if (status) *status = ELMXX_ERR_INVALID_ARGUMENT;
+    return;
+  }
+  try {
+    const auto cell = elm->cell;
+    const auto col = elm->naturalCol;
+    const auto pch = elm->naturalPatch;
+    Kokkos::parallel_for("GatherNaturalForcingCol", elm->numNaturalColumns,
+        KOKKOS_LAMBDA(const int c) {
+          const int g = col.col_gridcell(c);
+          col.snowsoil.forc_t_col(c) = cell.forc_t(g);
+          col.forc_pbot_col(c)  = cell.forc_pbot(g);
+          col.forc_q_col(c)     = cell.forc_q(g);
+          col.forc_lwrad_col(c) = cell.forc_lwrad(g);
+          col.forc_u_col(c)     = cell.forc_u(g);
+          col.forc_v_col(c)     = cell.forc_v(g);
+          col.forc_th_col(c)    = cell.forc_th(g);
+          for (int a = 0; a < ELMXX::NFORCAER; ++a) col.snowsoil.forc_aer(c, a) = cell.forc_aer(g, a);
+        });
+    Kokkos::parallel_for("GatherNaturalForcingPatch", elm->numNaturalPatches,
+        KOKKOS_LAMBDA(const int p) {
+          const int g = col.col_gridcell(pch.patch_column(p));
+          pch.forc_t(p)         = cell.forc_t(g);
+          pch.forc_rain(p)      = cell.forc_rain(g);
+          pch.forc_snow(p)      = cell.forc_snow(g);
+          pch.forc_hgt_patch(p) = cell.forc_hgt(g);
+          for (int b = 0; b < ELMXX::NUMRAD; ++b) {
+            pch.forc_solad(p, b) = cell.forc_solad(g, b);
+            pch.forc_solai(p, b) = cell.forc_solai(g, b);
+          }
+        });
+    Kokkos::fence();
+    *status = ELMXX_SUCCESS;
+  } catch (...) { *status = ELMXX_ERR_INTERNAL; }
+}
+
+/// The natural columns' static surface parameters, from their cell.
+void ELMxxGatherNaturalStatics(ELMxxType elm, ELMxxErrorCode *status) {
+  if (elm == nullptr || status == nullptr) {
+    if (status) *status = ELMXX_ERR_INVALID_ARGUMENT;
+    return;
+  }
+  try {
+    const auto cell = elm->cell;
+    const auto col = elm->naturalCol;
+    Kokkos::parallel_for("GatherNaturalStatics", elm->numNaturalColumns,
+        KOKKOS_LAMBDA(const int c) {
+          const int g = col.col_gridcell(c);
+          col.topo_slope(c)  = cell.topo_slope(g);
+          col.wtfact(c)      = cell.wtfact(g);
+          col.snowsoil.n_melt(c) = cell.n_melt(g);
+          col.micro_sigma(c) = cell.micro_sigma(g);
+          col.smpmin(c)      = cell.smpmin(g);
         });
     Kokkos::fence();
     *status = ELMXX_SUCCESS;

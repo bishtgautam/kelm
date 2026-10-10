@@ -412,7 +412,7 @@ void ELMxxSetSRI_Fover(ELMxxType elm, const double *values, int length,
   if (!ELMXX::ValidateInputsWithData(elm, values, status)) return;
   ELMXX::SetView1D(elm->surfRunInfil.fover, values, length, status);
   if (*status != ELMXX_SUCCESS) return;
-  ELMXX::SetView1D(elm->shared.fover, values, length, status);
+  ELMXX::SetView1D(elm->cell.fover, values, length, status);
 }
 
 void ELMxxSetSRI_FilterHydrologyc(ELMxxType elm, const int *values, int length,
@@ -623,7 +623,7 @@ void ELMxxSetHD_ForcRain(ELMxxType elm, const double *values, int length,
   if (!ELMXX::ValidateInputsWithData(elm, values, status)) return;
   ELMXX::SetView1D(elm->hydrologyDrainage.forc_rain, values, length, status);
   if (*status != ELMXX_SUCCESS) return;
-  ELMXX::SetView1D(elm->shared.forc_rain, values, length, status);
+  ELMXX::SetView1D(elm->cell.forc_rain, values, length, status);
 }
 
 void ELMxxSetHD_ForcSnow(ELMxxType elm, const double *values, int length,
@@ -631,7 +631,7 @@ void ELMxxSetHD_ForcSnow(ELMxxType elm, const double *values, int length,
   if (!ELMXX::ValidateInputsWithData(elm, values, status)) return;
   ELMXX::SetView1D(elm->hydrologyDrainage.forc_snow, values, length, status);
   if (*status != ELMXX_SUCCESS) return;
-  ELMXX::SetView1D(elm->shared.forc_snow, values, length, status);
+  ELMXX::SetView1D(elm->cell.forc_snow, values, length, status);
 }
 
 void ELMxxSetHD_QflxFloodg(ELMxxType elm, const double *values, int length,
@@ -639,7 +639,7 @@ void ELMxxSetHD_QflxFloodg(ELMxxType elm, const double *values, int length,
   if (!ELMXX::ValidateInputsWithData(elm, values, status)) return;
   ELMXX::SetView1D(elm->hydrologyDrainage.qflx_floodg, values, length, status);
   if (*status != ELMXX_SUCCESS) return;
-  ELMXX::SetView1D(elm->shared.qflx_floodg, values, length, status);
+  ELMXX::SetView1D(elm->cell.qflx_floodg, values, length, status);
 }
 
 void ELMxxSetHD_FilterNolakec(ELMxxType elm, const int *values, int length,

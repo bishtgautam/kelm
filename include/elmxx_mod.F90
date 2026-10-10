@@ -3096,33 +3096,55 @@ module elmxx_mod
       integer(c_int)        :: status
     end subroutine ELMxxGetDhsdT_C
 
-    subroutine ELMxxSetColLatRad_C(elm, values, length, status) &
-        bind(C, name="ELMxxSetColLatRad")
+    subroutine ELMxxSetCellLatRad_C(elm, values, length, status) &
+        bind(C, name="ELMxxSetCellLatRad")
       import :: c_ptr, c_int
       type(c_ptr), value    :: elm
       type(c_ptr), value    :: values
       integer(c_int), value :: length
       integer(c_int)        :: status
-    end subroutine ELMxxSetColLatRad_C
+    end subroutine ELMxxSetCellLatRad_C
 
-    subroutine ELMxxSetColLonRad_C(elm, values, length, status) &
-        bind(C, name="ELMxxSetColLonRad")
+    subroutine ELMxxSetCellLonRad_C(elm, values, length, status) &
+        bind(C, name="ELMxxSetCellLonRad")
       import :: c_ptr, c_int
       type(c_ptr), value    :: elm
       type(c_ptr), value    :: values
       integer(c_int), value :: length
       integer(c_int)        :: status
-    end subroutine ELMxxSetColLonRad_C
+    end subroutine ELMxxSetCellLonRad_C
 
-    subroutine ELMxxComputeForcingDerivedNatural_C(elm, jday, declin, &
+    subroutine ELMxxComputeForcingDerived_C(elm, jday, declin, &
                                                   compute_rho, status) &
-        bind(C, name="ELMxxComputeForcingDerivedNatural")
+        bind(C, name="ELMxxComputeForcingDerived")
       import :: c_ptr, c_int, c_double
       type(c_ptr), value    :: elm
       real(c_double), value :: jday, declin
       integer(c_int), value :: compute_rho
       integer(c_int)        :: status
-    end subroutine ELMxxComputeForcingDerivedNatural_C
+    end subroutine ELMxxComputeForcingDerived_C
+
+    subroutine ELMxxAllocateCells_C(elm, numCells, status) &
+        bind(C, name="ELMxxAllocateCells")
+      import :: c_ptr, c_int
+      type(c_ptr), value    :: elm
+      integer(c_int), value :: numCells
+      integer(c_int)        :: status
+    end subroutine ELMxxAllocateCells_C
+
+    subroutine ELMxxGatherNaturalForcing_C(elm, status) &
+        bind(C, name="ELMxxGatherNaturalForcing")
+      import :: c_ptr, c_int
+      type(c_ptr), value    :: elm
+      integer(c_int)        :: status
+    end subroutine ELMxxGatherNaturalForcing_C
+
+    subroutine ELMxxGatherNaturalStatics_C(elm, status) &
+        bind(C, name="ELMxxGatherNaturalStatics")
+      import :: c_ptr, c_int
+      type(c_ptr), value    :: elm
+      integer(c_int)        :: status
+    end subroutine ELMxxGatherNaturalStatics_C
 
     subroutine ELMxxSetSoilColor_C(elm, values, length, status) &
         bind(C, name="ELMxxSetSoilColor")
@@ -11646,29 +11668,48 @@ contains
     call ELMxxGetDhsdT_C(elm%ptr, c_loc(values), length, status)
   end subroutine ELMxxGetDhsdT
 
-  subroutine ELMxxSetColLatRad(elm, values, length, status)
+  subroutine ELMxxSetCellLatRad(elm, values, length, status)
     type(ELMxxType), intent(in) :: elm
     real(c_double), target, intent(in) :: values(*)
     integer(c_int), intent(in) :: length
     integer(c_int), intent(out) :: status
-    call ELMxxSetColLatRad_C(elm%ptr, c_loc(values), length, status)
-  end subroutine ELMxxSetColLatRad
+    call ELMxxSetCellLatRad_C(elm%ptr, c_loc(values), length, status)
+  end subroutine ELMxxSetCellLatRad
 
-  subroutine ELMxxSetColLonRad(elm, values, length, status)
+  subroutine ELMxxSetCellLonRad(elm, values, length, status)
     type(ELMxxType), intent(in) :: elm
     real(c_double), target, intent(in) :: values(*)
     integer(c_int), intent(in) :: length
     integer(c_int), intent(out) :: status
-    call ELMxxSetColLonRad_C(elm%ptr, c_loc(values), length, status)
-  end subroutine ELMxxSetColLonRad
+    call ELMxxSetCellLonRad_C(elm%ptr, c_loc(values), length, status)
+  end subroutine ELMxxSetCellLonRad
 
-  subroutine ELMxxComputeForcingDerivedNatural(elm, jday, declin, compute_rho, status)
+  subroutine ELMxxComputeForcingDerived(elm, jday, declin, compute_rho, status)
     type(ELMxxType), intent(in) :: elm
     real(c_double), intent(in) :: jday, declin
     integer(c_int), intent(in) :: compute_rho
     integer(c_int), intent(out) :: status
-    call ELMxxComputeForcingDerivedNatural_C(elm%ptr, jday, declin, compute_rho, status)
-  end subroutine ELMxxComputeForcingDerivedNatural
+    call ELMxxComputeForcingDerived_C(elm%ptr, jday, declin, compute_rho, status)
+  end subroutine ELMxxComputeForcingDerived
+
+  subroutine ELMxxAllocateCells(elm, numCells, status)
+    type(ELMxxType), intent(in) :: elm
+    integer(c_int), intent(in) :: numCells
+    integer(c_int), intent(out) :: status
+    call ELMxxAllocateCells_C(elm%ptr, numCells, status)
+  end subroutine ELMxxAllocateCells
+
+  subroutine ELMxxGatherNaturalForcing(elm, status)
+    type(ELMxxType), intent(in) :: elm
+    integer(c_int), intent(out) :: status
+    call ELMxxGatherNaturalForcing_C(elm%ptr, status)
+  end subroutine ELMxxGatherNaturalForcing
+
+  subroutine ELMxxGatherNaturalStatics(elm, status)
+    type(ELMxxType), intent(in) :: elm
+    integer(c_int), intent(out) :: status
+    call ELMxxGatherNaturalStatics_C(elm%ptr, status)
+  end subroutine ELMxxGatherNaturalStatics
 
   subroutine ELMxxSetSoilColor(elm, values, length, status)
     type(ELMxxType), intent(in) :: elm

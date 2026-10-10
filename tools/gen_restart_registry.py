@@ -42,6 +42,8 @@ OUT = os.path.join(ROOT, 'src', 'main', 'RestartRegistry.inc')
 # Persistent state only: per-call scratch (SnicarData, SnowAgeData, the
 # per-kernel *Data structs) and tables re-read at init are deliberately absent.
 CONTAINERS = [
+    # Cell-level state every surface reads: forcing, derived, statics.
+    ('CellData.h',             'CellData',             'cell',         'cell'),
     ('NaturalColumnData.h',    'NaturalColumnData',    'naturalCol',   'natcol'),
     ('NaturalPatchData.h',     'NaturalPatchData',     'naturalPatch', 'natpatch'),
     ('SharedKernelMetadata.h', 'SharedKernelMetadata', 'shared',       'shared'),
@@ -73,6 +75,7 @@ KIND_OF_EXTENT = {
     # Shared surface structs (ThermalLayerData, SnowSoilColumnData) take
     # their entity count as `n`; the container they sit in says what it is.
     ('natcol',   'n'):                     'NATCOL',
+    ('cell',     'n'):                     'CELL',
     ('urban',    'n'):                     'URBLUN',
     ('lakecol',  'nc'):                    'LAKECOL',
     ('lakepatch', 'np'):                   'LAKEPATCH',

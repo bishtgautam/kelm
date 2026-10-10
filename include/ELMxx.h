@@ -2194,13 +2194,19 @@ ELMXX_EXTERN void ELMxxGetHsSoil(ELMxxType elm, double *values, int length, ELMx
 ELMXX_EXTERN void ELMxxGetHsTopSnow(ELMxxType elm, double *values, int length, ELMxxErrorCode *status);
 ELMXX_EXTERN void ELMxxGetHsH2osfc(ELMxxType elm, double *values, int length, ELMxxErrorCode *status);
 ELMXX_EXTERN void ELMxxGetDhsdT(ELMxxType elm, double *values, int length, ELMxxErrorCode *status);
-ELMXX_EXTERN void ELMxxSetColLatRad(ELMxxType elm, const double *values, int length, ELMxxErrorCode *status);
-ELMXX_EXTERN void ELMxxSetColLonRad(ELMxxType elm, const double *values, int length, ELMxxErrorCode *status);
+ELMXX_EXTERN void ELMxxSetCellLatRad(ELMxxType elm, const double *values, int length, ELMxxErrorCode *status);
+ELMXX_EXTERN void ELMxxSetCellLonRad(ELMxxType elm, const double *values, int length, ELMxxErrorCode *status);
 
 /// Derive air density and cosine solar zenith on the device. compute_rho of 0
 /// skips air density, for the init-albedo call that runs before forcing.
-ELMXX_EXTERN void ELMxxComputeForcingDerivedNatural(ELMxxType elm, double jday, double declin,
-                                                    int compute_rho, ELMxxErrorCode *status);
+ELMXX_EXTERN void ELMxxComputeForcingDerived(ELMxxType elm, double jday, double declin,
+                                             int compute_rho, ELMxxErrorCode *status);
+/// The cell-level container (forcing, derived quantities, statics), one entry
+/// per rank-local gridcell; call once after ELMxxCreate.
+ELMXX_EXTERN void ELMxxAllocateCells(ELMxxType elm, int numCells, ELMxxErrorCode *status);
+/// Natural columns' and patches' forcing / static parameters from their cell.
+ELMXX_EXTERN void ELMxxGatherNaturalForcing(ELMxxType elm, ELMxxErrorCode *status);
+ELMXX_EXTERN void ELMxxGatherNaturalStatics(ELMxxType elm, ELMxxErrorCode *status);
 /// ELM soil colour class (1..20), per column.
 ELMXX_EXTERN void ELMxxSetSoilColor(ELMxxType elm, const int *values, int length, ELMxxErrorCode *status);
 /// Leaf/stem optics per patch (P, NUMRAD), resolved from the PFT.

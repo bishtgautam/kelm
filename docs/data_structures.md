@@ -19,11 +19,12 @@ Everything lives on `_p_ELMxx` (`src/main/ELMImpl.h`):
 
 | Member | Type | Indexed by | Holds |
 |---|---|---|---|
+| `cell` | `CellData` | rank-local gridcell | the atmospheric forcing, air density and zenith angle derived from it, lat/lon, the cell's static surface parameters; the only data the surfaces share |
 | `naturalCol` | `NaturalColumnData` | natural column (one per cell) | soil/snow column state of the vegetated landunit |
 | `naturalPatch` | `NaturalPatchData` | natural patch (17 PFTs per column) | canopy, fluxes, radiation per PFT |
 | `lakeCol`, `lakePatch` | `LakeColumnData`, `LakePatchData` | lake column (one patch each) | lake + sediment column state |
 | `urban` | `UrbanData` | packed urban landunit | canyon geometry, landunit forcing, canyon air, building state; and one record per surface (`roof`, `sunlitWall`, `shadedWall`, `imperviousRoad`, `perviousRoad`), each one ELM urban column and its patch; the roads' soil (`imperviousRoadSoil`, `perviousRoadSoil`) |
-| `shared` | `SharedKernelMetadata` | cell / natural filters | per-cell precipitation and flood, natural filters, natural scratch |
+| `shared` | `SharedKernelMetadata` | natural filters | the natural surface's filters and kernel scratch |
 | `urbanAux` | struct in `ELMImpl.h` | urban landunit | the active-landunit filter, constant topology, stand-ins for members a surface lacks, per-call scratch (never restarted) |
 | `hist` | `HistoryData` | natural column (= cell) | h0 accumulators; per-cell landunit weights for the cell mean |
 
@@ -53,9 +54,8 @@ arithmetic between surfaces:
 
 | Map | Where | Meaning |
 |---|---|---|
-| `urban.natcol(k)` | landunit | packed natural column of the same cell (forcing source) |
+| `urban.gridcell(k)`, `lakeCol.col_gridcell(c)`, `naturalCol.col_gridcell(c)` | landunit / column | the cell (`cell`) each surface reads its forcing and statics from |
 | `urban.<surface>.*(k)` | landunit | that surface's column and patch: column = patch = landunit inside a record |
-| `lakeCol.col_natcol(k)` | lake column | natural column of the same cell |
 | `hist.urb_lun_ptr/idx`, `hist.lake_of_natcol` | per cell | which urban landunits / lake column belong to a cell |
 
 These are `TOPO` registry fields: rebuilt at init, never written to restarts.
@@ -524,6 +524,15 @@ As built (2026-10-10), for owner review:
   surface-specific entry points (`HydrologyDrainageCommon` takes an explicit
   urban mode). The per-kernel data structs and the kernels themselves are
   shared, as before.
+- **Cell-level data (2026-10-10):** forcing, the derived air density and
+  zenith angle, lat/lon and the cell statics live in `cell` (`CellData`).
+  The driver pushes each once per cell (by registry name); natural, lake and
+  urban each copy what they need by their own gridcell index
+  (`ELMxxGatherNaturalForcing/Statics`, `ELMxxLakeGatherForcing`,
+  `UrbanGatherForcing`). No surface reads another's container: the natural
+  column lost lat/lon, urban its `natcol` map, lake its `col_natcol`, and
+  `shared` its precipitation, flood and `fover`. Natural keeps per-column
+  copies because its validated kernels read forcing per column.
 - **Stand-ins.** Walls' snow/water and the roof's/walls' road soil are
   zero/`spval` scratch in `urbanAux`, which the validated kernels read as
   "none". They are never restarted, and the restart closure shows they carry

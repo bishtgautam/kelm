@@ -34,7 +34,6 @@ struct LakeColumnData {
 
   // ── Topology (rank-local, rebuilt at init) ───────────────────────────
   DECLARE_DEVICE_VIEW(1DI4, col_gridcell) // ELM: col_pp%gridcell — 0-based local cell
-  DECLARE_DEVICE_VIEW(1DI4, col_natcol)   // ELMxx-only: packed natural column of the same cell
   DECLARE_DEVICE_VIEW(1DI4, col_topounit) // ELM: col_pp%topounit — lake kernels' topounit = this column
 
   // ── Static: lake geometry and parameters ─────────────────────────────
@@ -169,7 +168,6 @@ struct LakeColumnData {
   explicit LakeColumnData(int numColumns) : numColumns(numColumns) {
     const int nc = numColumns > 0 ? numColumns : 1;
     ALLOCATE_DEVICE_VIEW_INT(col_gridcell, Array1DI4, nc)
-    ALLOCATE_DEVICE_VIEW_INT(col_natcol,   Array1DI4, nc)
     ALLOCATE_DEVICE_VIEW_INT(col_topounit, Array1DI4, nc)
 
     ALLOCATE_DEVICE_VIEW(lakedepth, Array1DReal, nc)
