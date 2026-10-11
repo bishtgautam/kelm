@@ -18,6 +18,8 @@ void ELMxxKokkosPrintConfiguration() {
   Kokkos::print_configuration(std::cout);
 }
 
+void ELMxxKokkosFence() { Kokkos::fence(); }
+
 int ELMxxKokkosIsLayoutRight() {
 #ifdef LAYOUT_RIGHT
   return 1;

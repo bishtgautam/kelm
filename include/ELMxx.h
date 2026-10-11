@@ -64,6 +64,11 @@ ELMXX_EXTERN void ELMxxKokkosFinalize(void);
 /// Print the Kokkos configuration to stdout.
 ELMXX_EXTERN void ELMxxKokkosPrintConfiguration(void);
 
+/// Wait for all outstanding Kokkos work. Kernels launch asynchronously on a
+/// GPU, so a host timer around a C API call measures only the launch unless
+/// it is fenced on both sides (perf driver, plan Stage 6.8).
+ELMXX_EXTERN void ELMxxKokkosFence(void);
+
 /// Query whether the library was compiled with LayoutRight.
 ELMXX_EXTERN int ELMxxKokkosIsLayoutRight(void);
 

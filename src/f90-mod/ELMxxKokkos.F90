@@ -16,6 +16,10 @@ module elmxx_kokkos_interface
       use iso_c_binding
     end subroutine ELMxxKokkosPrintConfiguration
 
+    subroutine ELMxxKokkosFence() bind(C, name="ELMxxKokkosFence")
+      use iso_c_binding
+    end subroutine ELMxxKokkosFence
+
     function ELMxxKokkosIsLayoutRight() bind(C, name="ELMxxKokkosIsLayoutRight")
       use iso_c_binding
       integer(c_int) :: ELMxxKokkosIsLayoutRight
