@@ -29,6 +29,8 @@ using namespace ELMXX;
 // Relative tolerance — snow layer dynamics involve complex branching
 // (combine/divide/compaction), so FP differences can accumulate.
 static constexpr double RTOL = 1.0e-7;
+// Absolute bound for the water-balance closure qflx_qrgwl [mm/s].
+static constexpr double QRGWL_ATOL = 1.0e-12;
 
 // ── Helpers ──────────────────────────────────────────────────────────
 
@@ -326,10 +328,12 @@ protected:
                 get_1d_at(outputs, "qflx_snow_melt", lc), "qflx_snow_melt");
     expect_near(get_view_1d(d.eflx_snomelt, 0),
                 get_1d_at(outputs, "eflx_snomelt", lc), "eflx_snomelt");
-    expect_near(get_view_1d(d.qflx_qrgwl, 0),
-                get_1d_at(outputs, "qflx_qrgwl", lc), "qflx_qrgwl");
-    expect_near(get_view_1d(d.qflx_runoff, 0),
-                get_1d_at(outputs, "qflx_runoff", lc), "qflx_runoff");
+    // qflx_qrgwl closes the water balance: a residual of O(1e-16) mm/s
+    // against an O(1e+3) kg/m2 column, so graded absolutely, never relatively.
+    EXPECT_NEAR(get_view_1d(d.qflx_qrgwl, 0),
+                get_1d_at(outputs, "qflx_qrgwl", lc), QRGWL_ATOL) << "qflx_qrgwl";
+    EXPECT_NEAR(get_view_1d(d.qflx_runoff, 0),
+                get_1d_at(outputs, "qflx_runoff", lc), QRGWL_ATOL) << "qflx_runoff";
     expect_near(get_view_1d(d.qflx_surf, 0),
                 get_1d_at(outputs, "qflx_surf", lc), "qflx_surf");
     expect_near(get_view_1d(d.qflx_drain, 0),
@@ -354,29 +358,16 @@ protected:
         << "snl mismatch";
 
     // ── SPVAL diagnostics ──
-    double snot_exp = get_1d_at(outputs, "snot_top", lc);
-    if (std::fabs(snot_exp) >= 1.0e+35) {
-      expect_spval(get_view_1d(d.snot_top, 0), "snot_top");
-    } else {
-      expect_near(get_view_1d(d.snot_top, 0), snot_exp, "snot_top");
-    }
-    double dtdz_exp = get_1d_at(outputs, "dTdz_top", lc);
-    if (std::fabs(dtdz_exp) >= 1.0e+35) {
-      expect_spval(get_view_1d(d.dTdz_top, 0), "dTdz_top");
-    } else {
-      expect_near(get_view_1d(d.dTdz_top, 0), dtdz_exp, "dTdz_top");
-    }
-    double rds_exp = get_1d_at(outputs, "snw_rds_top", lc);
-    if (std::fabs(rds_exp) >= 1.0e+35) {
-      expect_spval(get_view_1d(d.snw_rds_top, 0), "snw_rds_top");
-    } else {
-      expect_near(get_view_1d(d.snw_rds_top, 0), rds_exp, "snw_rds_top");
-    }
-    double sliq_exp = get_1d_at(outputs, "sno_liq_top", lc);
-    if (std::fabs(sliq_exp) >= 1.0e+35) {
-      expect_spval(get_view_1d(d.sno_liq_top, 0), "sno_liq_top");
-    } else {
-      expect_near(get_view_1d(d.sno_liq_top, 0), sliq_exp, "sno_liq_top");
+    // LakeHydrology owns these only on a column left without snow (spval).
+    // With snow, ELM's values come from SnowAge_grain, which runs after it,
+    // so a replay of LakeHydrology alone has nothing to compare there.
+    for (const auto &nm : {"snot_top", "dTdz_top", "snw_rds_top", "sno_liq_top"}) {
+      if (get_int_at(outputs, "snl", lc) < 0) continue;
+      const auto &v = std::string(nm) == "snot_top"    ? d.snot_top
+                    : std::string(nm) == "dTdz_top"    ? d.dTdz_top
+                    : std::string(nm) == "snw_rds_top" ? d.snw_rds_top
+                                                       : d.sno_liq_top;
+      expect_spval(get_view_1d(v, 0), nm);
     }
 
     // ── Column 2D: h2osoi_liq ──

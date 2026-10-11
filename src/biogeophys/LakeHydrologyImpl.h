@@ -314,13 +314,15 @@ void combinesnowlayers_column(int c, const LakeHydrologyData &d) {
         d.dz(c, jn) += d.dz(c, j);
         // The aerosol goes down with the water -- only into snow, as ELM's.
         if (laer(d)) for (int q = 0; q < LAKE_NAER; ++q) lmss(d, q, c, jn) += lmss(d, q, c, j);
-      } else {
-        // Bottom layer: transfer to soil
-        d.qflx_sl_top_soil(c) =
-            (d.h2osoi_liq(c, j) + d.h2osoi_ice(c, j)) / d.dtime;
       }
+      // A lake's bottom layer (j_f == 0) transfers nothing; ELM records its
+      // mass in qflx_sl_top_soil only inside the shift below, i.e. only when
+      // layers sit above it. A lone melted-out layer leaves it 0.
       // Shift layers above down by one
       if (j_f > snl_c + 1 && snl_c < -1) {
+        if (j_f == 0)
+          d.qflx_sl_top_soil(c) =
+              (d.h2osoi_liq(c, j) + d.h2osoi_ice(c, j)) / d.dtime;
         for (int ii_f = j_f; ii_f > snl_c + 1; --ii_f) {
           int ii = ii_f + NLEVSNO - 1;
           d.t_soisno(c, ii)    = d.t_soisno(c, ii - 1);
@@ -455,11 +457,14 @@ void combinesnowlayers_column(int c, const LakeHydrologyData &d) {
         snl_c += 1;
         d.snl(c) = snl_c;
         if (snl_c >= -1) break;
-        // Don't advance i_f — re-check same position
       } else {
         mssi += 1;
-        i_f += 1;
       }
+      // ELM's `do i = msn_old+1, 0` advances i after a merge too. Re-checking
+      // slot i after its node merged DOWN re-reads a slot now above the pack:
+      // it merged a second time with the empty slot above, snl fell to -1
+      // and the upper layers' snow left the pack (L5, nhcell March).
+      i_f += 1;
     }
   }
 
@@ -1086,7 +1091,9 @@ static void LakeHydrology(LakeHydrologyData &d) {
       int jtop = snl_c + NLEVSNO;
       d.h2osno_top(c) = d.h2osoi_ice(c, jtop) + d.h2osoi_liq(c, jtop);
     } else {
+      // ELM's rebuilt no-snow filter: the grain radius goes with the pack.
       d.h2osno_top(c) = 0.0;
+      for (int k = 0; k < NLEVSNO; ++k) d.snw_rds(c, k) = 0.0;
       d.snot_top(c)    = SPVAL;
       d.dTdz_top(c)    = SPVAL;
       d.snw_rds_top(c) = SPVAL;
