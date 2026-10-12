@@ -12,33 +12,6 @@
 
 namespace ELMXX {
 
-// ── Flatau et al. 1992 polynomial coefficients ─────────────────────────
-
-// Water vapor (T >= 0°C): saturation pressure [hPa]
-static constexpr double QSAT_A[9] = {
-   6.11213476e+00,  4.44007856e-01,  1.43064234e-02,
-   2.64461437e-04,  3.05903558e-06,  1.96237241e-08,
-   8.92344772e-11, -3.73208410e-13,  2.09339997e-16
-};
-// Water vapor (T >= 0°C): d(es)/dT [hPa/K]
-static constexpr double QSAT_B[9] = {
-   4.44017302e-01,  2.86064092e-02,  7.94683137e-04,
-   1.21211669e-05,  1.03354611e-07,  4.04125005e-10,
-  -7.88037859e-13, -1.14596802e-14,  3.81294516e-17
-};
-// Ice (T < 0°C): saturation pressure [hPa]
-static constexpr double QSAT_C[9] = {
-   6.11123516e+00,  5.03109514e-01,  1.88369801e-02,
-   4.20547422e-04,  6.14396778e-06,  6.02780717e-08,
-   3.87940929e-10,  1.49436277e-12,  2.62655803e-15
-};
-// Ice (T < 0°C): d(es)/dT [hPa/K]
-static constexpr double QSAT_D[9] = {
-   5.03277922e-01,  3.77289173e-02,  1.26801703e-03,
-   2.49468427e-05,  3.13703411e-07,  2.57180651e-09,
-   1.33268878e-11,  3.94116744e-14,  4.98070196e-17
-};
-
 // ── Horner polynomial evaluation (order 8) ──────────────────────────────
 
 /// Evaluate polynomial: c[0] + c[1]*x + ... + c[8]*x^8.
@@ -64,6 +37,34 @@ double horner9(const double c[9], double x) {
 KOKKOS_INLINE_FUNCTION
 void QSat(double T, double p,
           double &es, double &esdT, double &qs, double &qsdT) {
+  // Flatau et al. 1992 polynomial coefficients. Function-local so CUDA
+  // device code can read them (namespace-scope arrays live in host memory).
+
+  // Water vapor (T >= 0°C): saturation pressure [hPa]
+  constexpr double QSAT_A[9] = {
+     6.11213476e+00,  4.44007856e-01,  1.43064234e-02,
+     2.64461437e-04,  3.05903558e-06,  1.96237241e-08,
+     8.92344772e-11, -3.73208410e-13,  2.09339997e-16
+  };
+  // Water vapor (T >= 0°C): d(es)/dT [hPa/K]
+  constexpr double QSAT_B[9] = {
+     4.44017302e-01,  2.86064092e-02,  7.94683137e-04,
+     1.21211669e-05,  1.03354611e-07,  4.04125005e-10,
+    -7.88037859e-13, -1.14596802e-14,  3.81294516e-17
+  };
+  // Ice (T < 0°C): saturation pressure [hPa]
+  constexpr double QSAT_C[9] = {
+     6.11123516e+00,  5.03109514e-01,  1.88369801e-02,
+     4.20547422e-04,  6.14396778e-06,  6.02780717e-08,
+     3.87940929e-10,  1.49436277e-12,  2.62655803e-15
+  };
+  // Ice (T < 0°C): d(es)/dT [hPa/K]
+  constexpr double QSAT_D[9] = {
+     5.03277922e-01,  3.77289173e-02,  1.26801703e-03,
+     2.49468427e-05,  3.13703411e-07,  2.57180651e-09,
+     1.33268878e-11,  3.94116744e-14,  4.98070196e-17
+  };
+
   double td = T - TFRZ;
   // Clamp to valid polynomial range
   if (td < -75.0) td = -75.0;

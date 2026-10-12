@@ -49,10 +49,9 @@ using ELMXX::NLEVSNO;
 using ELMXX::NLEVTOT;
 using ELMXX::TFRZ;
 
-// ELM SurfaceAlbedoType: lake albedos, and SurfaceAlbedoMod's ice-fraction
-// coefficient (D. Mironov 2010). Band 0 visible, band 1 near-IR.
-constexpr double ALBLAK[NUMRAD]   = {0.60, 0.40}; // ELM: SurfaceAlbedoType alblak (frozen lake)
-constexpr double ALBLAKWI[NUMRAD] = {0.10, 0.10}; // ELM: SurfaceAlbedoType alblakwi (melting ice)
+// SurfaceAlbedoMod's ice-fraction coefficient (D. Mironov 2010). The lake
+// albedos (alblak, alblakwi) are local to the albedo kernel: CUDA device
+// code cannot index namespace-scope arrays.
 constexpr double CALB = 95.6;                     // ELM: SurfaceAlbedoMod calb
 
 bool Ready(::_p_ELMxx *elm, ELMxxErrorCode *status) {
@@ -464,6 +463,9 @@ void ELMxxComputeSurfaceAlbedoLake(ELMxxType elm, ELMxxErrorCode *status) {
           }
           if (cz <= 0.0) return;
           const double tg = lc.t_grnd(c);
+          // ELM SurfaceAlbedoType. Band 0 visible, band 1 near-IR.
+          constexpr double ALBLAK[NUMRAD]   = {0.60, 0.40}; // ELM: alblak (frozen lake)
+          constexpr double ALBLAKWI[NUMRAD] = {0.10, 0.10}; // ELM: alblakwi (melting ice)
           for (int ib = 0; ib < NUMRAD; ++ib) {
             double sod, soi;
             // lakepuddling is .false. (LakeCon default), so the puddling
