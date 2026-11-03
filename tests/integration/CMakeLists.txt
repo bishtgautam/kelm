@@ -57,6 +57,12 @@ target_include_directories(test_integration_f
     ${CMAKE_BINARY_DIR}/mod
     ${CMAKE_SOURCE_DIR}/include/finclude
 )
+# ELMxxCallA expands onto a single line that can exceed gfortran's default
+# 132-column free-form limit; lift the limit for GNU Fortran.
+target_compile_options(test_integration_f
+    PRIVATE
+    $<$<COMPILE_LANG_AND_ID:Fortran,GNU>:-ffree-line-length-none>
+)
 if(ELMXX_DIAG_BINARY_PATH)
     add_test(NAME test_integration_f
              COMMAND test_integration_f ${ELMXX_DIAG_BINARY_PATH})

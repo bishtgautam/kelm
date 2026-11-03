@@ -45,4 +45,10 @@ target_include_directories(elmxx_driver_f
     ${CMAKE_BINARY_DIR}/mod
     ${CMAKE_SOURCE_DIR}/include/finclude
 )
+# ELMxxCallA expands onto a single line that can exceed gfortran's default
+# 132-column free-form limit; lift the limit for GNU Fortran.
+target_compile_options(elmxx_driver_f
+    PRIVATE
+    $<$<COMPILE_LANG_AND_ID:Fortran,GNU>:-ffree-line-length-none>
+)
 install(TARGETS elmxx_driver_f DESTINATION bin)
