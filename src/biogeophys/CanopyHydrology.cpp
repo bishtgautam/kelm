@@ -48,24 +48,29 @@ void ComputeCanopyHydrology(_p_ELMxx &elm, const Real dtime) {
       });
   Kokkos::fence();
 
-  // Weighted accumulation: each patch contributes to its parent column
-  // using atomic_add (multiple patches may share the same column).
+  // Weighted accumulation: the first patch of each column's run sums the run
+  // in patch order and adds it once, so the result does not depend on thread
+  // order (see SoilFluxesNatural).
   Kokkos::parallel_for(
       "P2C_GroundFluxes", nPatches,
-      KOKKOS_LAMBDA(const int p) {
-        const int c = patch.patch_column(p);
-        const Real wt = patch.wtcol(p);
-        Kokkos::atomic_add(&col.snowsoil.qflx_snow_grnd(c),
-                           patch.qflx_snow_grnd_patch(p) * wt);
-        Kokkos::atomic_add(&col.snowsoil.qflx_rain_grnd(c),
-                           patch.qflx_rain_grnd_patch(p) * wt);
+      KOKKOS_LAMBDA(const int p0) {
+        const int c = patch.patch_column(p0);
+        if (p0 > 0 && patch.patch_column(p0 - 1) == c) return;
+        Real snow_grnd = 0.0, rain_grnd = 0.0, prec_grnd = 0.0;
+        for (int p = p0; p < nPatches && patch.patch_column(p) == c; ++p) {
+          const Real wt = patch.wtcol(p);
+          snow_grnd += patch.qflx_snow_grnd_patch(p) * wt;
+          rain_grnd += patch.qflx_rain_grnd_patch(p) * wt;
+          prec_grnd += patch.qflx_prec_grnd(p) * wt;
+        }
+        Kokkos::atomic_add(&col.snowsoil.qflx_snow_grnd(c), snow_grnd);
+        Kokkos::atomic_add(&col.snowsoil.qflx_rain_grnd(c), rain_grnd);
         // ELM p2c's this one in elm_drv_patch2col (elm_driver.F90:2002)
         // rather than here, but it is the same weighted average of the same
         // patch flux taken later in the same step, and doing it alongside its
         // two siblings keeps the three from drifting apart. Consumed by the
         // snow balance's do_capsnow branch.
-        Kokkos::atomic_add(&col.qflx_prec_grnd_col(c),
-                           patch.qflx_prec_grnd(p) * wt);
+        Kokkos::atomic_add(&col.qflx_prec_grnd_col(c), prec_grnd);
       });
   Kokkos::fence();
 

@@ -473,11 +473,31 @@ static void SoilFluxesNatural(SoilFluxesData &d) {
         d.qflx_ev_snow(p) += tinc_c * d.cgrndl(p);
         d.qflx_ev_soil(p) += tinc_c * d.cgrndl(p);
         d.qflx_ev_h2osfc(p) += tinc_c * d.cgrndl(p);
+      });
+  Kokkos::fence();
 
-        if (d.patch_active(p)) {
-          Kokkos::atomic_add(&d.topsoil_evap_tot(c),
-                             d.qflx_evap_soi(p) * d.wtcol(p));
+  // Patch-to-column sums on a GPU: an atomic_add per patch is correct but
+  // adds in whatever order the threads arrive, so the last bits of a column
+  // with three or more contributing patches change from cell to cell and run
+  // to run, and the perf driver's replica check fails. Instead the first
+  // filter entry of each column's run walks the run in filter order and adds
+  // the result once. That is the order the serial loop always used, so CPU
+  // answers do not change. Patches of a column are contiguous, so a column
+  // has one writer; the atomic_add keeps the sum right if a filter ever
+  // split a column into two runs. This reads only the filter and
+  // patch_column, not col_pfti/col_npfts, which the standalone driver does
+  // not set.
+  Kokkos::parallel_for("SoilFlxNat_P2C_TopsoilEvap", nfp,
+      KOKKOS_LAMBDA(const int fp) {
+        const int c = d.patch_column(d.filter_nolakep(fp));
+        if (fp > 0 && d.patch_column(d.filter_nolakep(fp - 1)) == c) return;
+        double sum = 0.0;
+        for (int q = fp; q < nfp; ++q) {
+          const int p = d.filter_nolakep(q);
+          if (d.patch_column(p) != c) break;
+          if (d.patch_active(p)) sum += d.qflx_evap_soi(p) * d.wtcol(p);
         }
+        Kokkos::atomic_add(&d.topsoil_evap_tot(c), sum);
       });
   Kokkos::fence();
 
@@ -667,12 +687,15 @@ static void SoilFluxesNatural(SoilFluxesData &d) {
 
   Kokkos::parallel_for("SoilFlxNat_P2C_Errsoi", nfp,
       KOKKOS_LAMBDA(const int fp) {
-        const int p = d.filter_nolakep(fp);
-        const int c = d.patch_column(p);
-        if (d.patch_active(p)) {
-          Kokkos::atomic_add(&d.errsoi_col(c),
-                             d.errsoi_patch(p) * d.wtcol(p));
+        const int c = d.patch_column(d.filter_nolakep(fp));
+        if (fp > 0 && d.patch_column(d.filter_nolakep(fp - 1)) == c) return;
+        double sum = 0.0;
+        for (int q = fp; q < nfp; ++q) {
+          const int p = d.filter_nolakep(q);
+          if (d.patch_column(p) != c) break;
+          if (d.patch_active(p)) sum += d.errsoi_patch(p) * d.wtcol(p);
         }
+        Kokkos::atomic_add(&d.errsoi_col(c), sum);
       });
   Kokkos::fence();
 
@@ -722,20 +745,23 @@ static void SoilFluxesNatural(SoilFluxesData &d) {
 
   Kokkos::parallel_for("SoilFlxNat_P2C_Snwcp", nfp,
       KOKKOS_LAMBDA(const int fp) {
-        const int p = d.filter_nolakep(fp);
-        const int c = d.patch_column(p);
-        if (d.patch_active(p) && d.wtcol(p) > 0.0) {
-          Kokkos::atomic_add(&d.qflx_snwcp_ice_col(c),
-                             d.qflx_snwcp_ice(p) * d.wtcol(p));
-          Kokkos::atomic_add(&d.qflx_snwcp_liq_col(c),
-                             d.qflx_snwcp_liq(p) * d.wtcol(p));
+        const int c = d.patch_column(d.filter_nolakep(fp));
+        if (fp > 0 && d.patch_column(d.filter_nolakep(fp - 1)) == c) return;
+        double snwcp_ice = 0.0, snwcp_liq = 0.0, evap_tot = 0.0, h2ocan = 0.0;
+        double evap_grnd = 0.0, sub_snow = 0.0, dew_snow = 0.0, dew_grnd = 0.0;
+        double ev_soil = 0.0, ev_h2osfc = 0.0;
+        for (int q = fp; q < nfp; ++q) {
+          const int p = d.filter_nolakep(q);
+          if (d.patch_column(p) != c) break;
+          if (!d.patch_active(p) || !(d.wtcol(p) > 0.0)) continue;
+          snwcp_ice += d.qflx_snwcp_ice(p) * d.wtcol(p);
+          snwcp_liq += d.qflx_snwcp_liq(p) * d.wtcol(p);
           // Same story as the two above, and the one that actually mattered:
           // errh2o subtracts column evaporation, and with no producer here it
           // was subtracting zero -- which is what the first ERRH2O run
           // caught (0.22 mm/step against ELM's 1e-15). ELM p2c's this at
           // elm_driver.F90:1828, in the same block as the snow-capping pair.
-          Kokkos::atomic_add(&d.qflx_evap_tot_col(c),
-                             d.qflx_evap_tot(p) * d.wtcol(p));
+          evap_tot += d.qflx_evap_tot(p) * d.wtcol(p);
           // Canopy water, refreshed mid-step. BeginColWaterBalance p2c's it
           // once at the top of the step for begwb; ELM p2c's it AGAIN here
           // (elm_driver.F90:1805) so that endwb -- computed later, in
@@ -745,26 +771,30 @@ static void SoilFluxesNatural(SoilFluxesData &d) {
           // up the whole canopy storage change every step: +/-0.2 mm,
           // oscillating with interception and drip, which is exactly what
           // ERRH2O_MAX/MIN showed before this was added.
-          Kokkos::atomic_add(&d.h2ocan_col(c), d.h2ocan(p) * d.wtcol(p));
+          h2ocan += d.h2ocan(p) * d.wtcol(p);
           // The ground-evaporation family. qflx_evap_grnd/sub_snow/dew_snow/
           // dew_grnd are the partition of qflx_ev_snow written a few passes
           // up; qflx_ev_soil/qflx_ev_h2osfc are the surface-specific
           // evaporations after the egirat rescale. Infiltration and the
           // dew/sublimation renewal read the column values, so without these
           // the water they are supposed to move never moves.
-          Kokkos::atomic_add(&d.qflx_evap_grnd_col(c),
-                             d.qflx_evap_grnd(p) * d.wtcol(p));
-          Kokkos::atomic_add(&d.qflx_sub_snow_col(c),
-                             d.qflx_sub_snow(p) * d.wtcol(p));
-          Kokkos::atomic_add(&d.qflx_dew_snow_col(c),
-                             d.qflx_dew_snow(p) * d.wtcol(p));
-          Kokkos::atomic_add(&d.qflx_dew_grnd_col(c),
-                             d.qflx_dew_grnd(p) * d.wtcol(p));
-          Kokkos::atomic_add(&d.qflx_ev_soil_col(c),
-                             d.qflx_ev_soil(p) * d.wtcol(p));
-          Kokkos::atomic_add(&d.qflx_ev_h2osfc_col(c),
-                             d.qflx_ev_h2osfc(p) * d.wtcol(p));
+          evap_grnd += d.qflx_evap_grnd(p) * d.wtcol(p);
+          sub_snow += d.qflx_sub_snow(p) * d.wtcol(p);
+          dew_snow += d.qflx_dew_snow(p) * d.wtcol(p);
+          dew_grnd += d.qflx_dew_grnd(p) * d.wtcol(p);
+          ev_soil += d.qflx_ev_soil(p) * d.wtcol(p);
+          ev_h2osfc += d.qflx_ev_h2osfc(p) * d.wtcol(p);
         }
+        Kokkos::atomic_add(&d.qflx_snwcp_ice_col(c), snwcp_ice);
+        Kokkos::atomic_add(&d.qflx_snwcp_liq_col(c), snwcp_liq);
+        Kokkos::atomic_add(&d.qflx_evap_tot_col(c), evap_tot);
+        Kokkos::atomic_add(&d.h2ocan_col(c), h2ocan);
+        Kokkos::atomic_add(&d.qflx_evap_grnd_col(c), evap_grnd);
+        Kokkos::atomic_add(&d.qflx_sub_snow_col(c), sub_snow);
+        Kokkos::atomic_add(&d.qflx_dew_snow_col(c), dew_snow);
+        Kokkos::atomic_add(&d.qflx_dew_grnd_col(c), dew_grnd);
+        Kokkos::atomic_add(&d.qflx_ev_soil_col(c), ev_soil);
+        Kokkos::atomic_add(&d.qflx_ev_h2osfc_col(c), ev_h2osfc);
       });
   Kokkos::fence();
 }

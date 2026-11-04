@@ -23,13 +23,22 @@ void ComputeSnowWater(_p_ELMxx &elm, const Real dtime) {
   Kokkos::fence();
 
   Kokkos::parallel_for("SnowWater_patch_to_column_fluxes", np,
-      KOKKOS_LAMBDA(const int p) {
-        const int c = patch.patch_column(p);
-        const Real wt = patch.wtcol(p);
-        Kokkos::atomic_add(&col.snowsoil.qflx_sub_snow(c), patch.qflx_sub_snow(p) * wt);
-        Kokkos::atomic_add(&col.snowsoil.qflx_dew_snow(c), patch.qflx_dew_snow(p) * wt);
-        Kokkos::atomic_add(&col.snowsoil.qflx_dew_grnd(c), patch.qflx_dew_grnd(p) * wt);
-        Kokkos::atomic_add(&col.snowsoil.qflx_evap_grnd_col(c), patch.qflx_evap_grnd(p) * wt);
+      KOKKOS_LAMBDA(const int p0) {
+        // One writer per column, in patch order (see SoilFluxesNatural).
+        const int c = patch.patch_column(p0);
+        if (p0 > 0 && patch.patch_column(p0 - 1) == c) return;
+        Real sub_snow = 0.0, dew_snow = 0.0, dew_grnd = 0.0, evap_grnd = 0.0;
+        for (int p = p0; p < np && patch.patch_column(p) == c; ++p) {
+          const Real wt = patch.wtcol(p);
+          sub_snow += patch.qflx_sub_snow(p) * wt;
+          dew_snow += patch.qflx_dew_snow(p) * wt;
+          dew_grnd += patch.qflx_dew_grnd(p) * wt;
+          evap_grnd += patch.qflx_evap_grnd(p) * wt;
+        }
+        Kokkos::atomic_add(&col.snowsoil.qflx_sub_snow(c), sub_snow);
+        Kokkos::atomic_add(&col.snowsoil.qflx_dew_snow(c), dew_snow);
+        Kokkos::atomic_add(&col.snowsoil.qflx_dew_grnd(c), dew_grnd);
+        Kokkos::atomic_add(&col.snowsoil.qflx_evap_grnd_col(c), evap_grnd);
       });
   Kokkos::fence();
 
