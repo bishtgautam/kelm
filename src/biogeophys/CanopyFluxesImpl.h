@@ -479,6 +479,12 @@ void CanopyFluxesPatch(int p,
         sv_rssun = rssun_val;
         sv_rssha = rssha_val;
         num_iter_val = static_cast<double>(it + 2);
+        // ELM drops a converged patch from the iteration filter, so it
+        // iterates no further. Everything read after the loop is restored
+        // from the snapshot just taken, so further iterations only cost:
+        // running all ITMAX (41) of them, two photosynthesis solves each,
+        // made CanopyFluxes 2.6x ELM's time on global f09 (2026-11-08).
+        break;
       }
     }
     // Track num_iter for non-converged patches
