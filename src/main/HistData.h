@@ -122,6 +122,15 @@ struct HistFieldDef {
   // as zero (URBAN_AC, URBAN_HEAT, WASTEHEAT, HEAT_FROM_AC).
   bool natural_zero = false;
   double urban_const = 0.0;
+  // The lake and urban views above, resolved by name once and kept: the
+  // name lookups on every step were 80% of the history time over lake
+  // (2026-11-08). Keyed on the rule they were resolved for (-1: not yet),
+  // since a field's live rule can change (urban physics turning on). Safe to
+  // keep: every view they resolve to is allocated once and never resized.
+  int lake_cache_rule = -1;
+  Array1DReal lake_cache, lake_cache2;
+  int urban_cache_rule = -1;
+  Array1DReal urban_cache[5], urban_cache2[5];
 };
 
 /// Per-model history state: the masterlist and which of it is active.

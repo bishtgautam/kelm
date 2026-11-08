@@ -1462,8 +1462,14 @@ void HistoryAccumulate(_p_ELMxx &elm) {
     TimerStart("ELMxx::History::FieldSetup", 2);
     if (blend && rule != LakeRule::NATURAL_ONLY && rule != LakeRule::ZERO &&
         rule != LakeRule::CONST) {
-      lsrc = LakeView(elm, rule, f.lake_name);
-      if (!f.lake_name2.empty()) lsrc2 = LakeView(elm, rule, f.lake_name2);
+      if (f.lake_cache_rule != static_cast<int>(rule)) {
+        f.lake_cache = LakeView(elm, rule, f.lake_name);
+        f.lake_cache2 = f.lake_name2.empty() ? Array1DReal()
+                                             : LakeView(elm, rule, f.lake_name2);
+        f.lake_cache_rule = static_cast<int>(rule);
+      }
+      lsrc = f.lake_cache;
+      lsrc2 = f.lake_cache2;
     }
     const bool lake_product = (lsrc2.data() != nullptr);
     const double lconst = f.lake_const;
@@ -1488,9 +1494,17 @@ void HistoryAccumulate(_p_ELMxx &elm) {
     const bool urban_product = !f.urban_name2.empty();
     if (urb && (urule == UrbanRule::COL || urule == UrbanRule::PATCH ||
                 urban_live)) {
+      if (f.urban_cache_rule != static_cast<int>(urule)) {
+        for (int s = 0; s < 5; ++s) {
+          f.urban_cache[s] = UrbanView(elm, urule, f.urban_name, s);
+          f.urban_cache2[s] = urban_product ? UrbanView(elm, urule, f.urban_name2, s)
+                                            : Array1DReal();
+        }
+        f.urban_cache_rule = static_cast<int>(urule);
+      }
       for (int s = 0; s < 5; ++s) {
-        usrc[s] = UrbanView(elm, urule, f.urban_name, s);
-        if (urban_product) usrc2[s] = UrbanView(elm, urule, f.urban_name2, s);
+        usrc[s] = f.urban_cache[s];
+        usrc2[s] = f.urban_cache2[s];
       }
     }
     Array1DReal uscale = (f.urban_scale == UrbanScale::URBANF) ? elm.hist.urb_col_sf
