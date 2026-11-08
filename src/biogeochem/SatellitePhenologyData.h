@@ -34,6 +34,9 @@ struct PhenologyData {
   DECLARE_DEVICE_VIEW(1DReal, elai);
   DECLARE_DEVICE_VIEW(1DReal, esai);
   DECLARE_DEVICE_VIEW(1DReal, htop);
+  // Optional: the interpolated TLAI/TSAI before snow burial (history only).
+  DECLARE_DEVICE_VIEW(1DReal, tlai);
+  DECLARE_DEVICE_VIEW(1DReal, tsai);
   DECLARE_DEVICE_VIEW(1DI4,   frac_veg_nosno);
 };
 

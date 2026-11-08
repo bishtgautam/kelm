@@ -27,11 +27,13 @@ inline void SatellitePhenology(const PhenologyData &d) {
   const int m2 = d.second_month;
   const double w1 = d.wt_first;
   const double w2 = d.wt_second;
+  const bool store_total = (d.tlai.data() != nullptr && d.tsai.data() != nullptr);
 
   Kokkos::parallel_for(
       "Phenology", d.numPatches, KOKKOS_LAMBDA(const int p) {
         if (!d.phen_active(p)) {
           d.elai(p) = 0.0; d.esai(p) = 0.0;
+          if (store_total) { d.tlai(p) = 0.0; d.tsai(p) = 0.0; }
           d.htop(p) = 0.0;
           d.frac_veg_nosno(p) = 0;
           return;
@@ -41,6 +43,7 @@ inline void SatellitePhenology(const PhenologyData &d) {
         const double tsai = w1 * d.monthly_sai(p, m1) + w2 * d.monthly_sai(p, m2);
         const double ht = w1 * d.monthly_htop(p, m1) + w2 * d.monthly_htop(p, m2);
         const double hb = w1 * d.monthly_hbot(p, m1) + w2 * d.monthly_hbot(p, m2);
+        if (store_total) { d.tlai(p) = tlai; d.tsai(p) = tsai; }
 
         // ── Snow burial (SatellitePhenologyMod.F90:374-390) ──────────────
         //

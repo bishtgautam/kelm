@@ -3167,6 +3167,11 @@ ELMXX_EXTERN int ELMxxHistoryActiveIsAvg(ELMxxType elm, int i,
 ELMXX_EXTERN int ELMxxHistoryActiveNlev(ELMxxType elm, int i,
                                         ELMxxErrorCode *status);
 
+/// Level dimension name of the i-th active multi-level field ("levgrnd",
+/// "levlak"); empty for a single-level field.
+ELMXX_EXTERN void ELMxxHistoryActiveLevDim(ELMxxType elm, int i, char *buf,
+                                           int buflen, ELMxxErrorCode *status);
+
 /// Accumulate one step into every active field's hbuf. Pure device work --
 /// call once per internal step, after phenology/SurfaceAlbedo (see the
 /// plan for why: those update ELAI/ESAI/LAISUN/LAISHA after this step's

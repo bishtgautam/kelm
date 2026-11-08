@@ -8616,6 +8616,16 @@ module elmxx_mod
       integer(c_int)        :: nlev
     end function ELMxxHistoryActiveNlev_C
 
+    subroutine ELMxxHistoryActiveLevDim_C(elm, i, buf, buflen, status) &
+        bind(C, name="ELMxxHistoryActiveLevDim")
+      import :: c_ptr, c_int
+      type(c_ptr), value    :: elm
+      integer(c_int), value :: i
+      type(c_ptr), value    :: buf
+      integer(c_int), value :: buflen
+      integer(c_int)        :: status
+    end subroutine ELMxxHistoryActiveLevDim_C
+
     subroutine ELMxxHistoryAccumulate_C(elm, status) &
         bind(C, name="ELMxxHistoryAccumulate")
       import :: c_ptr, c_int
@@ -16605,6 +16615,22 @@ contains
     integer(c_int) :: nlev
     nlev = ELMxxHistoryActiveNlev_C(elm%ptr, i, status)
   end function ELMxxHistoryActiveNlev
+
+  subroutine ELMxxHistoryActiveLevDim(elm, i, name, status)
+    type(ELMxxType), intent(in) :: elm
+    integer(c_int), intent(in) :: i
+    character(len=*), intent(out) :: name
+    integer(c_int), intent(out) :: status
+    character(kind=c_char, len=len(name)+1), target :: cbuf
+    integer :: n
+    call ELMxxHistoryActiveLevDim_C(elm%ptr, i, c_loc(cbuf), len(cbuf), status)
+    name = ' '
+    if (status == ELMXX_SUCCESS) then
+      n = index(cbuf, c_null_char) - 1
+      if (n < 0) n = len(cbuf)
+      name = cbuf(1:n)
+    end if
+  end subroutine ELMxxHistoryActiveLevDim
 
   subroutine ELMxxHistoryAccumulate(elm, status)
     type(ELMxxType), intent(in) :: elm

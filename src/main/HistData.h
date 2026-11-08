@@ -93,6 +93,17 @@ struct HistFieldDef {
   int nlev = 0;
   Array2DReal source2d;
   Array2DReal hbuf2d;
+  std::string levdim;  // the file's level dimension name, e.g. "levgrnd"
+  // Lake-only multi-level field (1: t_lake, 2: lake_icefrac on levlak): the
+  // cell's lake column profile, spval where the cell has no lake. Resolved
+  // per accumulate call, like LakeView (the lake surface is allocated later).
+  int lake2d = 0;
+  // A field whose value ELMxx knows structurally rather than computes: zero
+  // for a process it does not model and ELM reports as zero without it
+  // (dynamic land use, irrigation), spval for a landunit it never has
+  // (glacier). Every cell takes const_val; no lake/urban blending.
+  bool is_const = false;
+  double const_val = 0.0;
   LakeRule lake_rule = LakeRule::NATURAL_ONLY;
   std::string lake_name;  // COL/PATCH: lakeCol/lakePatch field
   std::string lake_name2; // optional second factor, as source2
@@ -126,6 +137,15 @@ struct HistoryData {
   Array1DI4 urb_lun_ptr, urb_lun_idx;
   Array1DReal wt_urb_lun;
   Array1DReal urb_col_wt, urb_col_sf, urb_col_ss;
+
+  // History-only diagnostics, recomputed each step before accumulation from
+  // state ELMxx already holds (HistoryDiagnostics in History.cpp). ELM
+  // computes each of these in its physics for history output only.
+  Array1DReal dg_fsds;       // patch: incident solar, sum of the 4 bands
+  Array1DReal dg_wind;       // col: sqrt(forc_u^2 + forc_v^2)
+  Array1DReal dg_snowliq, dg_snowice, dg_h2osno_top, dg_qsnofrz;   // col
+  Array1DReal dg_bc_col, dg_bc_top, dg_oc_col, dg_oc_top, dg_dst_col, dg_dst_top;
+  Array1DReal dg_tsoi10, dg_sw10; // col: top-10cm soil T and liq+ice
 };
 
 /// Combine one step's value into hbuf per avgflag — ELM's hist_update_hbuf

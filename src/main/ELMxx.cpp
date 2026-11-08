@@ -3952,6 +3952,8 @@ void ELMxxComputeSatellitePhenologyNatural(ELMxxType elm, int first_month, int s
     d.elai = elm->naturalPatch.elai;
     d.esai = elm->naturalPatch.esai;
     d.htop = elm->naturalPatch.htop;
+    d.tlai = elm->naturalPatch.tlai;
+    d.tsai = elm->naturalPatch.tsai;
     d.frac_veg_nosno = elm->naturalPatch.frac_veg_nosno;
     ELMXX::SatellitePhenology(d);
     *status = ELMXX_SUCCESS;

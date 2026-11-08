@@ -102,6 +102,8 @@ struct NaturalPatchData {
 
   // ── CanopyHydrology inputs ───────────────────────────────────────────
 
+  DECLARE_DEVICE_VIEW(1DReal, tlai)             // ELM: canopystate_vars%tlai_patch — total projected LAI (no snow burial)
+  DECLARE_DEVICE_VIEW(1DReal, tsai)             // ELM: canopystate_vars%tsai_patch — total projected SAI (no snow burial)
   DECLARE_DEVICE_VIEW(1DReal, esai)             // ELM: canopystate_vars%esai_patch — effective SAI
   DECLARE_DEVICE_VIEW(1DReal, dewmx)            // ELM: canopystate_vars%dewmx_patch — max dew [mm/m²]
   DECLARE_DEVICE_VIEW(1DI4,   frac_veg_nosno)   // ELM: canopystate_vars%frac_veg_nosno_patch — veg flag
@@ -338,6 +340,8 @@ struct NaturalPatchData {
 
     // CanopyHydrology inputs
     ALLOCATE_DEVICE_VIEW(esai,           Array1DReal, numPatches)
+    ALLOCATE_DEVICE_VIEW(tlai,           Array1DReal, numPatches)
+    ALLOCATE_DEVICE_VIEW(tsai,           Array1DReal, numPatches)
     ALLOCATE_DEVICE_VIEW(dewmx,          Array1DReal, numPatches)
     ALLOCATE_DEVICE_VIEW_INT(frac_veg_nosno, Array1DI4, numPatches)
     ALLOCATE_DEVICE_VIEW(h2ocan,         Array1DReal, numPatches)
