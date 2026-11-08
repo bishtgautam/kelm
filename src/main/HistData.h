@@ -104,6 +104,12 @@ struct HistFieldDef {
   // (glacier). Every cell takes const_val; no lake/urban blending.
   bool is_const = false;
   double const_val = 0.0;
+  // A constant ELM reports as missing over lake: spval in a cell with
+  // neither a natural nor an urban landunit.
+  bool const_natural_only = false;
+  // A cell value ELM writes on every landunit alike (the atmospheric
+  // forcing): the natural column's copy in every cell, no blending.
+  bool cell_value = false;
   LakeRule lake_rule = LakeRule::NATURAL_ONLY;
   std::string lake_name;  // COL/PATCH: lakeCol/lakePatch field
   std::string lake_name2; // optional second factor, as source2
@@ -146,6 +152,18 @@ struct HistoryData {
   Array1DReal dg_snowliq, dg_snowice, dg_h2osno_top, dg_qsnofrz;   // col
   Array1DReal dg_bc_col, dg_bc_top, dg_oc_col, dg_oc_top, dg_dst_col, dg_dst_top;
   Array1DReal dg_tsoi10, dg_sw10; // col: top-10cm soil T and liq+ice
+  Array1DReal dg_tg_r;       // col: top snow/soil layer T (ELM t_grnd_r)
+  // Lake columns' counterparts, sized by the lake surface on first use:
+  // snow aerosol mass over the pack and in its top layer.
+  Array1DReal dg_lk_bc_col, dg_lk_bc_top, dg_lk_oc_col, dg_lk_oc_top;
+  Array1DReal dg_lk_dst_col, dg_lk_dst_top;
+  // Urban surfaces' counterparts, per surface s (roof, sunlit wall, shaded
+  // wall, impervious road, pervious road) and urban landunit, sized on first
+  // use: snow ice and liquid, top-layer snow, column snow freezing, and snow
+  // aerosol mass over the pack and in its top layer.
+  Array1DReal dg_u_snowice[5], dg_u_snowliq[5], dg_u_h2osno_top[5], dg_u_qsnofrz[5];
+  Array1DReal dg_u_bc_col[5], dg_u_bc_top[5], dg_u_oc_col[5], dg_u_oc_top[5];
+  Array1DReal dg_u_dst_col[5], dg_u_dst_top[5];
 };
 
 /// Combine one step's value into hbuf per avgflag — ELM's hist_update_hbuf

@@ -564,6 +564,8 @@ void ELMxxComputeSurfaceRadiationLake(ELMxxType elm, ELMxxErrorCode *status) {
           lp.fsds_nir_i(p) = lp.forc_solai(p, 1);
           lp.fsr_nir_d(p) = lp.albd(p, 1) * lp.forc_solad(p, 1);
           lp.fsr_nir_i(p) = lp.albi(p, 1) * lp.forc_solai(p, 1);
+          lp.fsr_vis_d(p) = lp.albd(p, 0) * lp.forc_solad(p, 0);
+          lp.fsr_vis_i(p) = lp.albi(p, 0) * lp.forc_solai(p, 0);
 
           // sabg_lyr slot i <-> ELM layer i - NLEVSNO + 1; ELM layer 1 is
           // slot NLEVSNO, ELM layer 0 is slot NLEVSNO - 1, the top snow

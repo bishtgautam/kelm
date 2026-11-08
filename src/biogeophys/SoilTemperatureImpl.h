@@ -1568,6 +1568,13 @@ void SoilTemperatureUrban(int c, const SoilTemperatureData &d)
                     urban_snomelt, urban_snow_melt, nlevsoil_pc);
   if (d.qflx_snomelt.extent(0) > 0) d.qflx_snomelt(c) = urban_snomelt;
   if (d.qflx_snow_melt.extent(0) > 0) d.qflx_snow_melt(c) = urban_snow_melt;
+  // ELM's qflx_snofrz_lyr = max(0, h2osoi_ice - wice0)/dtime, on urban
+  // columns as on soil ones (SnowAge_grain and QSNOFRZ read it). No
+  // standing-water freeze precedes it here, so wice0 is the step's ice.
+  if (d.qflx_snofrz_lyr.extent(0) > 0) {
+    for (int j = 0; j < NLEVSNO; ++j)
+      d.qflx_snofrz_lyr(c, j) = Kokkos::fmax(0.0, ice_new[j] - d.h2osoi_ice(c, j)) / d.dtime;
+  }
 
   // ── Step 8: Post-solve ──────────────────────────────────────────
   // eflx_building_heat for nonroad. ELM re-forms the pre-solve flux here

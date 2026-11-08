@@ -38,6 +38,8 @@ struct LakePatchData {
   DECLARE_DEVICE_VIEW(1DReal, fsds_nir_i) // ELM: solarabs_vars%fsds_nir_i_patch [W/m2]
   DECLARE_DEVICE_VIEW(1DReal, fsr_nir_d)  // ELM: solarabs_vars%fsr_nir_d_patch [W/m2]
   DECLARE_DEVICE_VIEW(1DReal, fsr_nir_i)  // ELM: solarabs_vars%fsr_nir_i_patch [W/m2]
+  DECLARE_DEVICE_VIEW(1DReal, fsr_vis_d)  // ELM: solarabs_vars%fsr_vis_d_patch [W/m2]
+  DECLARE_DEVICE_VIEW(1DReal, fsr_vis_i)  // ELM: solarabs_vars%fsr_vis_i_patch [W/m2]
 
   // ── Reference heights (ELM CanopyTemperature, istdlak branch) ────────
   DECLARE_DEVICE_VIEW(1DReal, forc_hgt_u_patch) // ELM: frictionvel_vars%forc_hgt_u_patch [m]
@@ -102,6 +104,8 @@ struct LakePatchData {
     ALLOCATE_DEVICE_VIEW(fsds_nir_i, Array1DReal, np)
     ALLOCATE_DEVICE_VIEW(fsr_nir_d,  Array1DReal, np)
     ALLOCATE_DEVICE_VIEW(fsr_nir_i,  Array1DReal, np)
+    ALLOCATE_DEVICE_VIEW(fsr_vis_d,  Array1DReal, np)
+    ALLOCATE_DEVICE_VIEW(fsr_vis_i,  Array1DReal, np)
 
     ALLOCATE_DEVICE_VIEW(forc_hgt_u_patch, Array1DReal, np)
     ALLOCATE_DEVICE_VIEW(forc_hgt_t_patch, Array1DReal, np)

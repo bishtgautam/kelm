@@ -92,8 +92,9 @@ void RegisterConstField(_p_ELMxx &elm, const std::string &name, double value,
 }
 
 /// ELM's rural (_R) variant of a registered field: the same quantity
-/// averaged over the non-urban landunits only (set_urb=spval). It copies the
-/// base field's natural source and lake rule and excludes urban.
+/// averaged over the soil landunits only (ELM set_spec=spval: missing over
+/// lake and urban). It copies the base field's natural source and drops its
+/// lake and urban values.
 void RegisterRuralVariant(_p_ELMxx &elm, const std::string &base,
                           const std::string &name, const std::string &long_name) {
   if (elm.hist.by_name.count(name) != 0) {
@@ -104,6 +105,9 @@ void RegisterRuralVariant(_p_ELMxx &elm, const std::string &base,
   f.long_name = long_name;
   f.default_active = true;
   f.urban_rule = UrbanRule::NATURAL_ONLY;
+  f.lake_rule = LakeRule::NATURAL_ONLY;
+  f.lake_name.clear();
+  f.lake_name2.clear();
   elm.hist.by_name[name] = elm.hist.masterlist.size();
   elm.hist.masterlist.push_back(std::move(f));
 }
@@ -213,6 +217,19 @@ Array1DReal LakeView(_p_ELMxx &e, LakeRule rule, const std::string &n) {
     if (n == "forc_snow") return c.forc_snow;
     if (n == "lake_icethick") return c.lake_icethick;
     if (n == "savedtke1") return c.savedtke1;
+    if (n == "qflx_runoff") return c.qflx_runoff;
+    if (n == "qflx_snow_melt") return c.qflx_snow_melt;
+    if (n == "qflx_snofrz") return c.qflx_snofrz;
+    if (n == "snowice") return c.snowice;
+    if (n == "snowliq") return c.snowliq;
+    if (n == "h2osno_top") return c.h2osno_top;
+    auto &h = e.hist;
+    if (n == "dg_bc_col") return h.dg_lk_bc_col;
+    if (n == "dg_bc_top") return h.dg_lk_bc_top;
+    if (n == "dg_oc_col") return h.dg_lk_oc_col;
+    if (n == "dg_oc_top") return h.dg_lk_oc_top;
+    if (n == "dg_dst_col") return h.dg_lk_dst_col;
+    if (n == "dg_dst_top") return h.dg_lk_dst_top;
   } else {
     auto &p = e.lakePatch;
     if (n == "t_veg") return p.t_veg;
@@ -232,6 +249,13 @@ Array1DReal LakeView(_p_ELMxx &e, LakeRule rule, const std::string &n) {
     if (n == "errsol") return p.errsol;
     if (n == "errseb") return p.errseb;
     if (n == "eflx_grnd_lake") return p.eflx_grnd_lake;
+    if (n == "eflx_soil_grnd") return p.eflx_soil_grnd;
+    if (n == "rh_ref2m") return p.rh_ref2m;
+    if (n == "qflx_prec_grnd") return p.qflx_prec_grnd;
+    if (n == "fsr_nir_d") return p.fsr_nir_d;
+    if (n == "fsr_nir_i") return p.fsr_nir_i;
+    if (n == "fsr_vis_d") return p.fsr_vis_d;
+    if (n == "fsr_vis_i") return p.fsr_vis_i;
   }
   throw std::logic_error("LakeView: no lake field " + n);
 }
@@ -292,6 +316,22 @@ Array1DReal UrbanView(_p_ELMxx &e, UrbanRule rule, const std::string &n, int s) 
     if (n == "flx_bc_dep") return r.snowsoil.flx_bc_dep;
     if (n == "flx_oc_dep") return r.snowsoil.flx_oc_dep;
     if (n == "flx_dst_dep") return r.snowsoil.flx_dst_dep;
+    if (n == "errsoi_col") return r.energy.errsoi_col;
+    if (n == "qflx_infl") return r.water.qflx_infl;
+    if (n == "qflx_rsub_sat") return r.water.qflx_rsub_sat;
+    if (n == "qflx_runoff") return r.water.qflx_runoff;
+    if (n == "qflx_snow_melt") return r.snowsoil.qflx_snow_melt;
+    auto &h = e.hist;
+    if (n == "dg_snowice") return h.dg_u_snowice[s];
+    if (n == "dg_snowliq") return h.dg_u_snowliq[s];
+    if (n == "dg_h2osno_top") return h.dg_u_h2osno_top[s];
+    if (n == "dg_qsnofrz") return h.dg_u_qsnofrz[s];
+    if (n == "dg_bc_col") return h.dg_u_bc_col[s];
+    if (n == "dg_bc_top") return h.dg_u_bc_top[s];
+    if (n == "dg_oc_col") return h.dg_u_oc_col[s];
+    if (n == "dg_oc_top") return h.dg_u_oc_top[s];
+    if (n == "dg_dst_col") return h.dg_u_dst_col[s];
+    if (n == "dg_dst_top") return h.dg_u_dst_top[s];
   } else {
     if (n == "t_veg") return r.energy.t_veg;
     if (n == "t_ref2m") return r.energy.t_ref2m;
@@ -312,6 +352,16 @@ Array1DReal UrbanView(_p_ELMxx &e, UrbanRule rule, const std::string &n, int s) 
     if (n == "eflx_heat_from_ac") return r.energy.eflx_heat_from_ac;
     if (n == "forc_rain") return r.forcRain;
     if (n == "forc_snow") return r.forcSnow;
+    if (n == "eflx_lh_vegt") return r.energy.eflx_lh_vegt;
+    if (n == "eflx_lh_grnd") return r.energy.eflx_lh_grnd;
+    if (n == "eflx_sh_grnd") return r.energy.eflx_sh_grnd;
+    if (n == "eflx_soil_grnd") return r.energy.eflx_soil_grnd;
+    if (n == "fsr_nir_d") return r.energy.fsr_nir_d;
+    if (n == "fsr_nir_i") return r.energy.fsr_nir_i;
+    if (n == "fsr_vis_d") return r.energy.fsr_vis_d;
+    if (n == "fsr_vis_i") return r.energy.fsr_vis_i;
+    if (n == "rh_ref2m") return r.energy.rh_ref2m;
+    if (n == "qflx_prec_grnd") return r.water.qflx_prec_grnd;
   }
   throw std::logic_error("UrbanView: no urban field " + n);
 }
@@ -437,6 +487,151 @@ void RegisterLakeRules(_p_ELMxx &elm) {
   // BTRAN, SABG_PEN; and the deposition forcing, identical on every column.
 }
 
+/// Lake rules for the fields RegisterLakeRules missed, from ELM's h0 over
+/// the 100% lake cells of the global f09 lake case (2026-11-08), which has
+/// lake snow and ice that the brazil_lake100 case lacked. Runs after
+/// RegisterElmDefaultFields, which registers some of these fields.
+void RegisterLakeRulesLate(_p_ELMxx &elm) {
+  using R = LakeRule;
+  // ELM over lake: 0 (no vegetation, h2osfc, infiltration or soil balance).
+  for (const char *n : {"FCEV", "FCTR", "FSH_V", "QINTR", "QINFL", "FH2OSFC",
+                        "QH2OSFC", "QSNWCPICE", "QSNWCPICE_NODYNLNDUSE", "DEFICIT",
+                        "ERRSOI", "QDRAI_XS", "QFLOOD"})
+    SetLakeRule(elm, n, R::ZERO);
+  // The lake column's own value. ELM's lake FSH_G and FGEV equal FSH and
+  // EFLX_LH_TOT, and its QRUNOFF is the lake's qflx_runoff (= qflx_qrgwl).
+  SetLakeRule(elm, "FSNO_EFF", R::COL, "frac_sno_eff");
+  SetLakeRule(elm, "QRUNOFF", R::COL, "qflx_runoff");
+  SetLakeRule(elm, "QRUNOFF_NODYNLNDUSE", R::COL, "qflx_runoff");
+  SetLakeRule(elm, "QRGWL", R::COL, "qflx_qrgwl");
+  SetLakeRule(elm, "QSNOMELT", R::COL, "qflx_snow_melt");
+  SetLakeRule(elm, "QSNOFRZ", R::COL, "qflx_snofrz");
+  SetLakeRule(elm, "SNOWICE", R::COL, "snowice");
+  SetLakeRule(elm, "SNOWLIQ", R::COL, "snowliq");
+  SetLakeRule(elm, "H2OSNO_TOP", R::COL, "h2osno_top");
+  SetLakeRule(elm, "SNOBCMCL", R::COL, "dg_bc_col");
+  SetLakeRule(elm, "SNOBCMSL", R::COL, "dg_bc_top");
+  SetLakeRule(elm, "SNOOCMCL", R::COL, "dg_oc_col");
+  SetLakeRule(elm, "SNOOCMSL", R::COL, "dg_oc_top");
+  SetLakeRule(elm, "SNODSTMCL", R::COL, "dg_dst_col");
+  SetLakeRule(elm, "SNODSTMSL", R::COL, "dg_dst_top");
+  SetLakeRule(elm, "FSH_G", R::PATCH, "eflx_sh_tot");
+  SetLakeRule(elm, "FGEV", R::PATCH, "eflx_lh_tot");
+  SetLakeRule(elm, "FGR", R::PATCH, "eflx_soil_grnd");
+  SetLakeRule(elm, "RH2M", R::PATCH, "rh_ref2m");
+  SetLakeRule(elm, "QDRIP", R::PATCH, "qflx_prec_grnd");
+  SetLakeRule(elm, "FSRND", R::PATCH, "fsr_nir_d");
+  SetLakeRule(elm, "FSRNI", R::PATCH, "fsr_nir_i");
+  SetLakeRule(elm, "FSRVD", R::PATCH, "fsr_vis_d");
+  SetLakeRule(elm, "FSRVI", R::PATCH, "fsr_vis_i");
+  // The atmospheric forcing: the cell's value on every landunit.
+  for (const char *n : {"FSDS", "FSDSND", "FSDSNI", "FSDSVD", "FSDSVI", "FLDS", "PBOT",
+                        "PCO2", "QBOT", "TBOT", "THBOT", "WIND", "ZBOT", "BCDEP", "OCDEP",
+                        "DSTDEP"})
+    elm.hist.masterlist[elm.hist.by_name.at(n)].cell_value = true;
+  // Irrigation: spval over lake.
+  for (const char *n : {"QIRRIG_GRND", "QIRRIG_SURF"})
+    elm.hist.masterlist[elm.hist.by_name.at(n)].const_natural_only = true;
+}
+
+/// Urban rules for the fields RegisterUrbanRules missed, from ELM's h0 over
+/// the 100% urban cells of the global f09 urban case (2026-11-08): 0 ->
+/// ZERO; otherwise the urban surfaces' field, with ELM's c2l_scale_type
+/// (urbanf for the fluxes, unity for states and the snow diagnostics).
+void RegisterUrbanRulesLate(_p_ELMxx &elm) {
+  using R = UrbanRule;
+  using S = UrbanScale;
+  for (const char *n : {"DEFICIT", "FCEV", "FH2OSFC", "FSH_V", "QFLOOD", "QH2OSFC",
+                        "QINTR", "QIRRIG_REAL", "QRGWL"})
+    SetUrbanRule(elm, n, R::ZERO);
+  for (auto nm : {std::make_pair("FSNO_EFF", "frac_sno_eff"),
+                  std::make_pair("QINFL", "qflx_infl"),
+                  std::make_pair("QSNOMELT", "qflx_snow_melt"),
+                  std::make_pair("QDRAI_XS", "qflx_rsub_sat"),
+                  std::make_pair("QSNOFRZ", "dg_qsnofrz"),
+                  std::make_pair("QRUNOFF", "qflx_runoff"),
+                  std::make_pair("QRUNOFF_NODYNLNDUSE", "qflx_runoff"),
+                  std::make_pair("QSNWCPICE", "qflx_snwcp_ice_col"),
+                  std::make_pair("QSNWCPICE_NODYNLNDUSE", "qflx_snwcp_ice_col")})
+    SetUrbanRule(elm, nm.first, R::COL, S::URBANF, nm.second);
+  for (auto nm : {std::make_pair("ERRSOI", "errsoi_col"),
+                  std::make_pair("H2OSNO_TOP", "dg_h2osno_top"),
+                  std::make_pair("SNOWICE", "dg_snowice"),
+                  std::make_pair("SNOWLIQ", "dg_snowliq"),
+                  std::make_pair("SNOBCMCL", "dg_bc_col"), std::make_pair("SNOBCMSL", "dg_bc_top"),
+                  std::make_pair("SNOOCMCL", "dg_oc_col"), std::make_pair("SNOOCMSL", "dg_oc_top"),
+                  std::make_pair("SNODSTMCL", "dg_dst_col"),
+                  std::make_pair("SNODSTMSL", "dg_dst_top")})
+    SetUrbanRule(elm, nm.first, R::COL, S::UNITY, nm.second);
+  for (auto nm : {std::make_pair("FCTR", "eflx_lh_vegt"), std::make_pair("FGEV", "eflx_lh_grnd"),
+                  std::make_pair("FSH_G", "eflx_sh_grnd"), std::make_pair("FGR", "eflx_soil_grnd"),
+                  std::make_pair("QDRIP", "qflx_prec_grnd"),
+                  std::make_pair("FSRND", "fsr_nir_d"), std::make_pair("FSRNI", "fsr_nir_i"),
+                  std::make_pair("FSRVD", "fsr_vis_d"), std::make_pair("FSRVI", "fsr_vis_i")})
+    SetUrbanRule(elm, nm.first, R::PATCH, S::URBANF, nm.second);
+  SetUrbanRule(elm, "RH2M", R::PATCH, S::UNITY, "rh_ref2m");
+}
+
+/// The urban surfaces' snow diagnostics, as HistoryDiagnostics forms the
+/// natural column's (same snow-slot layout: slot 0 soil-adjacent, the top
+/// layer slot -snl-1). Walls read their zero stand-ins. Only once the urban
+/// step has run.
+void HistoryDiagnosticsUrban(_p_ELMxx &elm) {
+  HistoryData &h = elm.hist;
+  if (!elm.urbanPhysicsOn || h.urb_lun_ptr.size() == 0) return;
+  for (int s = 0; s < 5; ++s) {
+    const UrbanSurfaceRef r = MakeUrbanSurfaceRef(elm, s);
+    const int nu = r.nc;
+    if (nu <= 0) return;
+    if (static_cast<int>(h.dg_u_snowice[s].extent(0)) != nu) {
+      for (Array1DReal *v : {&h.dg_u_snowice[s], &h.dg_u_snowliq[s], &h.dg_u_h2osno_top[s],
+                             &h.dg_u_qsnofrz[s], &h.dg_u_bc_col[s], &h.dg_u_bc_top[s],
+                             &h.dg_u_oc_col[s], &h.dg_u_oc_top[s], &h.dg_u_dst_col[s],
+                             &h.dg_u_dst_top[s]})
+        *v = Array1DReal("hist_dg_u", nu);
+    }
+    auto snl = r.snowsoil.snl;
+    auto liq = r.snowsoil.h2osoi_liq_sno, ice = r.snowsoil.h2osoi_ice_sno;
+    auto frz = r.energy.qflx_snofrz_lyr;
+    const bool aer = r.snowsoil.mss_bcphi.size() > 0;
+    const bool hasfrz = frz.size() > 0;
+    auto bci = r.snowsoil.mss_bcphi, bco = r.snowsoil.mss_bcpho;
+    auto oci = r.snowsoil.mss_ocphi, oco = r.snowsoil.mss_ocpho;
+    auto d1 = r.snowsoil.mss_dst1, d2 = r.snowsoil.mss_dst2;
+    auto d3 = r.snowsoil.mss_dst3, d4 = r.snowsoil.mss_dst4;
+    auto o_si = h.dg_u_snowice[s], o_sl = h.dg_u_snowliq[s], o_top = h.dg_u_h2osno_top[s];
+    auto o_frz = h.dg_u_qsnofrz[s];
+    auto o_bcc = h.dg_u_bc_col[s], o_bct = h.dg_u_bc_top[s];
+    auto o_occ = h.dg_u_oc_col[s], o_oct = h.dg_u_oc_top[s];
+    auto o_dc = h.dg_u_dst_col[s], o_dt = h.dg_u_dst_top[s];
+    Kokkos::parallel_for("HistDiagUrban", nu, KOKKOS_LAMBDA(const int k) {
+      const int nsno = -snl(k);
+      Real sl = 0.0, si = 0.0, bc = 0.0, oc = 0.0, ds = 0.0, fz = 0.0;
+      if (hasfrz) for (int j = 0; j < NLEVSNO; ++j) fz += frz(k, j);
+      for (int j = 0; j < nsno; ++j) {
+        sl += liq(k, j);
+        si += ice(k, j);
+        if (aer) {
+          bc += bci(k, j) + bco(k, j);
+          oc += oci(k, j) + oco(k, j);
+          ds += d1(k, j) + d2(k, j) + d3(k, j) + d4(k, j);
+        }
+      }
+      o_sl(k) = sl; o_si(k) = si; o_frz(k) = fz;
+      o_bcc(k) = bc; o_occ(k) = oc; o_dc(k) = ds;
+      if (nsno > 0) {
+        const int t = nsno - 1;
+        o_top(k) = liq(k, t) + ice(k, t);
+        o_bct(k) = aer ? bci(k, t) + bco(k, t) : 0.0;
+        o_oct(k) = aer ? oci(k, t) + oco(k, t) : 0.0;
+        o_dt(k) = aer ? d1(k, t) + d2(k, t) + d3(k, t) + d4(k, t) : 0.0;
+      } else {
+        o_top(k) = 0.0; o_bct(k) = 0.0; o_oct(k) = 0.0; o_dt(k) = 0.0;
+      }
+    });
+  }
+}
+
 /// Recompute the history-only diagnostics (HistoryData::dg_*) from state
 /// ELMxx already holds, each as ELM forms it for its h0 field. Runs at the
 /// start of every HistoryAccumulate, so an aliased dg_* view always holds
@@ -474,6 +669,8 @@ void HistoryDiagnostics(_p_ELMxx &elm) {
   auto o_sl = h.dg_snowliq, o_si = h.dg_snowice, o_top = h.dg_h2osno_top, o_frz = h.dg_qsnofrz;
   auto o_bcc = h.dg_bc_col, o_bct = h.dg_bc_top, o_occ = h.dg_oc_col, o_oct = h.dg_oc_top;
   auto o_dc = h.dg_dst_col, o_dt = h.dg_dst_top, o_t10 = h.dg_tsoi10, o_w10 = h.dg_sw10;
+  auto tsno = elm.naturalCol.snowsoil.t_soisno_sno;
+  auto o_tgr = h.dg_tg_r;
   Kokkos::parallel_for("HistDiagCol", elm.numNaturalColumns, KOKKOS_LAMBDA(const int c) {
     wind(c) = Kokkos::sqrt(fu(c) * fu(c) + fv(c) * fv(c));
     const int nsno = -snl(c);
@@ -512,8 +709,45 @@ void HistoryDiagnostics(_p_ELMxx &elm) {
         w10 += (sliq(c, j - 1) + sice(c, j - 1)) * fracl;
       }
     }
+    o_tgr(c) = (nsno > 0) ? tsno(c, nsno - 1) : tsoi(c, 0);
     o_t10(c) = t10 / 0.1;
     o_w10(c) = w10;
+  });
+
+  // Lake columns. Snow slot j holds ELM layer j - NLEVSNO + 1, so the pack
+  // is slots snl + NLEVSNO .. NLEVSNO - 1 and its top is slot snl + NLEVSNO.
+  HistoryDiagnosticsUrban(elm);
+  const int nl = elm.lakeSurfaceAllocated ? elm.numLakeColumns : 0;
+  if (nl <= 0) return;
+  if (static_cast<int>(h.dg_lk_bc_col.extent(0)) != nl) {
+    for (Array1DReal *v : {&h.dg_lk_bc_col,
+                           &h.dg_lk_bc_top, &h.dg_lk_oc_col, &h.dg_lk_oc_top,
+                           &h.dg_lk_dst_col, &h.dg_lk_dst_top})
+      *v = Array1DReal("hist_dg_lk", nl);
+  }
+  auto &lc = elm.lakeCol;
+  auto lsnl = lc.snl;
+  const bool aer = lc.mss_bcphi.size() > 0;
+  auto lbci = lc.mss_bcphi, lbco = lc.mss_bcpho, loci = lc.mss_ocphi, loco = lc.mss_ocpho;
+  auto ld1 = lc.mss_dst1, ld2 = lc.mss_dst2, ld3 = lc.mss_dst3, ld4 = lc.mss_dst4;
+  auto k_bcc = h.dg_lk_bc_col, k_bct = h.dg_lk_bc_top, k_occ = h.dg_lk_oc_col;
+  auto k_oct = h.dg_lk_oc_top, k_dc = h.dg_lk_dst_col, k_dt = h.dg_lk_dst_top;
+  Kokkos::parallel_for("HistDiagLake", nl, KOKKOS_LAMBDA(const int c) {
+    Real bc = 0.0, oc = 0.0, ds = 0.0, bt = 0.0, ot = 0.0, dt = 0.0;
+    const int snl_c = lsnl(c);
+    if (aer && snl_c < 0) {
+      const int jtop = snl_c + NLEVSNO;
+      for (int j = jtop; j < NLEVSNO; ++j) {
+        bc += lbci(c, j) + lbco(c, j);
+        oc += loci(c, j) + loco(c, j);
+        ds += ld1(c, j) + ld2(c, j) + ld3(c, j) + ld4(c, j);
+      }
+      bt = lbci(c, jtop) + lbco(c, jtop);
+      ot = loci(c, jtop) + loco(c, jtop);
+      dt = ld1(c, jtop) + ld2(c, jtop) + ld3(c, jtop) + ld4(c, jtop);
+    }
+    k_bcc(c) = bc; k_occ(c) = oc; k_dc(c) = ds;
+    k_bct(c) = bt; k_oct(c) = ot; k_dt(c) = dt;
   });
 }
 
@@ -545,7 +779,8 @@ void RegisterElmDefaultFields(_p_ELMxx &elm) {
   // TWS = endwb (+ volr, which is zero without an active river model).
   RegisterHistoryField(elm, "TWS", HistLevel::COL, nc.endwb, "mm", "total water storage", true);
   SetLakeRule(elm, "TWS", L::COL, "endwb");
-  SetUrbanRule(elm, "TWS", U::COL, S::UNITY, "endwb");
+  // ELM lnd2atm: c2g(endwb) with c2l_scale_type urbanf.
+  SetUrbanRule(elm, "TWS", U::COL, S::URBANF, "endwb");
   // Without dynamic land use the *_NODYNLNDUSE fields are their base fields.
   RegisterHistoryField(elm, "FSH_NODYNLNDUSE", HistLevel::PATCH_TO_COL, npch.eflx_sh_tot,
                        "W/m^2", "sensible heat not including correction for land use change",
@@ -668,7 +903,11 @@ void RegisterElmDefaultFields(_p_ELMxx &elm) {
   RegisterRuralVariant(elm, "FIRE", "FIRE_R", "Rural emitted infrared (longwave) radiation");
   RegisterRuralVariant(elm, "FSA", "FSA_R", "Rural absorbed solar radiation");
   RegisterRuralVariant(elm, "FSH", "FSH_R", "Rural sensible heat");
-  RegisterRuralVariant(elm, "TG", "TG_R", "Rural ground temperature");
+  // ELM's TG_R is t_grnd_r = t_soisno(snl+1), the top snow or soil layer
+  // (HydrologyNoDrainageMod), not TG; spval off soil columns (set_spec).
+  RegisterHistoryField(elm, "TG_R", HistLevel::COL, h.dg_tg_r, "K",
+                       "Rural ground temperature", true);
+  field("TG_R").urban_rule = U::NATURAL_ONLY;
   RegisterRuralVariant(elm, "TSA", "TSA_R", "Rural 2m air temperature");
   RegisterRuralVariant(elm, "FGR", "FGR_R",
                        "Rural heat flux into soil/snow including snow melt and snow light "
@@ -703,7 +942,7 @@ void RegisterAllHistoryFields(_p_ELMxx &elm) {
     for (Array1DReal *v : {&h.dg_wind, &h.dg_snowliq, &h.dg_snowice, &h.dg_h2osno_top,
                            &h.dg_qsnofrz, &h.dg_bc_col, &h.dg_bc_top, &h.dg_oc_col,
                            &h.dg_oc_top, &h.dg_dst_col, &h.dg_dst_top, &h.dg_tsoi10,
-                           &h.dg_sw10})
+                           &h.dg_sw10, &h.dg_tg_r})
       *v = Array1DReal("hist_dg", nc);
   }
   // ── Column-level state ────────────────────────────────────────────────
@@ -1118,6 +1357,8 @@ void RegisterAllHistoryFields(_p_ELMxx &elm) {
                        "Urban net infrared (longwave) radiation", false);
   RegisterUrbanRules(elm);
   RegisterElmDefaultFields(elm);
+  RegisterLakeRulesLate(elm);
+  RegisterUrbanRulesLate(elm);
 }
 
 /// One call per step: N tiny device kernels, one per active field. Never
@@ -1183,9 +1424,17 @@ void HistoryAccumulate(_p_ELMxx &elm) {
       Array1DReal hb = f.hbuf;
       const AvgFlag fl = f.avgflag;
       const double cval = f.const_val;
+      // const_natural_only: spval in a cell holding neither natural nor
+      // urban weight (ELM: missing over lake, 0 over urban).
+      const bool nat_only = f.const_natural_only && weights;
       Kokkos::parallel_for(
-          "HistoryAccumulateConst", elm.numNaturalColumns,
-          KOKKOS_LAMBDA(const int c) { Combine(hb(c), cval, fl, nacs); });
+          "HistoryAccumulateConst", elm.numNaturalColumns, KOKKOS_LAMBDA(const int c) {
+            bool held = !nat_only || (wn(c) > 0.0);
+            if (!held && urb)
+              for (int i = uptr(c); i < uptr(c + 1); ++i)
+                if (wu(uidx(i)) > 0.0) held = true;
+            Combine(hb(c), held ? cval : SPVAL, fl, nacs);
+          });
       continue;
     }
     Array1DReal hbuf = f.hbuf;
@@ -1197,6 +1446,7 @@ void HistoryAccumulate(_p_ELMxx &elm) {
     const AvgFlag flag = f.avgflag;
     const bool patch_level = (f.level == HistLevel::PATCH_TO_COL);
     const bool natural_zero = f.natural_zero;
+    const bool cell_value = f.cell_value;
 
     const bool lake_only = (f.lake_rule == LakeRule::LAKE_ONLY_COL ||
                             f.lake_rule == LakeRule::LAKE_ONLY_PATCH);
@@ -1255,18 +1505,20 @@ void HistoryAccumulate(_p_ELMxx &elm) {
             val = is_product ? src(c) * src2(c) : src(c);
           }
           if (natural_zero) val = 0.0;
+          if (cell_value) {
+            Combine(hbuf(c), val, flag, nacs);
+            return;
+          }
 
           // The urban landunits' contribution: ELM's c2l over each landunit's
           // five columns (spval columns skipped), then l2g by wtgcell.
           // Inactive (0-weight) landunits contribute nothing, as in ELM.
           Real unum = 0.0, uden = 0.0;
           bool unset = false;
-          bool ucell = false;   // the cell carries urban weight
           if (urb) {
             for (int i = uptr(c); i < uptr(c + 1); ++i) {
               const int k = uidx(i);
               if (!(wu(k) > 0.0)) continue;
-              ucell = true;
               if (urule == UrbanRule::UNSET) { unset = true; continue; }
               if (urule == UrbanRule::NATURAL_ONLY) continue;
               Real lv = 0.0, sw = 0.0;
@@ -1304,8 +1556,9 @@ void HistoryAccumulate(_p_ELMxx &elm) {
             // only when another landunit contributes, so a natural-only cell
             // keeps its natural value bit for bit.
             const int lk = (rule != LakeRule::NATURAL_ONLY) ? lake_of(c) : -1;
-            if (ucell && lk < 0 && !(uden > 0.0) && !(wn(c) > 0.0)) {
-              // No landunit of an urban cell holds a value (ELM: spval).
+            if (weights && lk < 0 && !(uden > 0.0) && !(wn(c) > 0.0)) {
+              // No landunit of the cell holds a value (ELM: spval), e.g. a
+              // natural-only field over a cell with no natural landunit.
               val = SPVAL;
             } else if (lk >= 0 || uden > 0.0) {
               Real num = 0.0, den = 0.0;
