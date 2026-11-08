@@ -637,6 +637,116 @@ void RegisterAllHistoryFields(_p_ELMxx &elm) {
   RegisterHistoryField(elm, "QVEGT", HistLevel::PATCH_TO_COL,
                        elm.naturalPatch.qflx_tran_veg, "mm/s",
                        "canopy transpiration", true);
+  // ── ELM default-h0 fields added 2026-11-07, default ON ────────────────
+  // Names, units and long_names verbatim from ELM's h0 (so compare_h0 lines
+  // them up), each aliasing the view that ELM's own hist_addfld pointer maps
+  // to. No lake or urban rule is set for these yet: over lake they take the
+  // natural value only, and over urban they are spval (UrbanRule::UNSET),
+  // never a mislabelled mean.
+  //
+  // Water fluxes and stores (column).
+  // ELM's QRUNOFF is the gridcell qflx_rofliq_grc; over a natural-only cell
+  // that is this column's qflx_runoff (surf + h2osfc + drain + perched +
+  // qrgwl), which is what ELMxx carries.
+  RegisterHistoryField(elm, "QRUNOFF", HistLevel::COL, elm.naturalCol.qflx_runoff,
+                       "mm/s", "total liquid runoff (does not include QSNWCPICE)", true);
+  RegisterHistoryField(elm, "QINFL", HistLevel::COL, elm.naturalCol.qflx_infl,
+                       "mm/s", "infiltration", true);
+  RegisterHistoryField(elm, "QCHARGE", HistLevel::COL, elm.naturalCol.qcharge,
+                       "mm/s", "aquifer recharge rate (vegetated landunits only)", true);
+  RegisterHistoryField(elm, "QH2OSFC", HistLevel::COL, elm.naturalCol.qflx_h2osfc_surf,
+                       "mm/s", "surface water runoff", true);
+  // ELM's QSNOMELT is qflx_snow_melt (the column total), not qflx_snomelt.
+  RegisterHistoryField(elm, "QSNOMELT", HistLevel::COL,
+                       elm.naturalCol.snowsoil.qflx_snow_melt, "mm/s", "snow melt", true);
+  RegisterHistoryField(elm, "QRGWL", HistLevel::COL, elm.naturalCol.qflx_qrgwl, "mm/s",
+                       "surface runoff at glaciers (liquid only), wetlands, lakes", true);
+  RegisterHistoryField(elm, "QDRAI_XS", HistLevel::COL, elm.naturalCol.qflx_rsub_sat,
+                       "mm/s", "saturation excess drainage", true);
+  // ELM's QSNWCPICE is the gridcell qflx_rofice_grc, the c2g of this column
+  // field over a natural-only cell.
+  RegisterHistoryField(elm, "QSNWCPICE", HistLevel::COL,
+                       elm.naturalCol.qflx_snwcp_ice_col, "mm/s",
+                       "excess snowfall due to snow capping", true);
+  RegisterHistoryField(elm, "WA", HistLevel::COL, elm.naturalCol.wa, "mm",
+                       "water in the unconfined aquifer (vegetated landunits only)", true);
+  RegisterHistoryField(elm, "ZWT_PERCH", HistLevel::COL, elm.naturalCol.zwt_perched,
+                       "m", "perched water table depth (vegetated landunits only)", true);
+  RegisterHistoryField(elm, "FROST_TABLE", HistLevel::COL, elm.naturalCol.frost_table,
+                       "m", "frost table depth (vegetated landunits only)", true);
+  RegisterHistoryField(elm, "FH2OSFC", HistLevel::COL, elm.naturalCol.frac_h2osfc,
+                       "1", "fraction of ground covered by surface water", true);
+  RegisterHistoryField(elm, "FSNO_EFF", HistLevel::COL,
+                       elm.naturalCol.snowsoil.frac_sno_eff, "1",
+                       "effective fraction of ground covered by snow", true);
+  RegisterHistoryField(elm, "ERRSOI", HistLevel::COL, elm.naturalCol.errsoi_col,
+                       "W/m^2", "soil/lake energy conservation error", true);
+
+  // Atmospheric forcing as the land saw it (ELM writes these per topounit;
+  // every natural column of a cell holds the same copy).
+  RegisterHistoryField(elm, "TBOT", HistLevel::COL, elm.naturalCol.snowsoil.forc_t_col,
+                       "K", "atmospheric air temperature", true);
+  RegisterHistoryField(elm, "THBOT", HistLevel::COL, elm.naturalCol.forc_th_col, "K",
+                       "atmospheric air potential temperature", true);
+  RegisterHistoryField(elm, "QBOT", HistLevel::COL, elm.naturalCol.forc_q_col,
+                       "kg/kg", "atmospheric specific humidity", true);
+  RegisterHistoryField(elm, "PBOT", HistLevel::COL, elm.naturalCol.forc_pbot_col,
+                       "Pa", "atmospheric pressure", true);
+  RegisterHistoryField(elm, "FLDS", HistLevel::COL, elm.naturalCol.forc_lwrad_col,
+                       "W/m^2", "atmospheric longwave radiation", true);
+
+  // Canopy water (patch).
+  RegisterHistoryField(elm, "QINTR", HistLevel::PATCH_TO_COL,
+                       elm.naturalPatch.qflx_prec_intr, "mm/s", "interception", true);
+  RegisterHistoryField(elm, "QDRIP", HistLevel::PATCH_TO_COL,
+                       elm.naturalPatch.qflx_prec_grnd, "mm/s", "throughfall", true);
+
+  // Energy split (patch).
+  RegisterHistoryField(elm, "FGR", HistLevel::PATCH_TO_COL,
+                       elm.naturalPatch.eflx_soil_grnd, "W/m^2",
+                       "heat flux into soil/snow including snow melt and lake / snow "
+                       "light transmission",
+                       true);
+  RegisterHistoryField(elm, "FCEV", HistLevel::PATCH_TO_COL,
+                       elm.naturalPatch.eflx_lh_vege, "W/m^2", "canopy evaporation", true);
+  RegisterHistoryField(elm, "FCTR", HistLevel::PATCH_TO_COL,
+                       elm.naturalPatch.eflx_lh_vegt, "W/m^2", "canopy transpiration", true);
+  RegisterHistoryField(elm, "FGEV", HistLevel::PATCH_TO_COL,
+                       elm.naturalPatch.eflx_lh_grnd, "W/m^2", "ground evaporation", true);
+  RegisterHistoryField(elm, "FSH_G", HistLevel::PATCH_TO_COL,
+                       elm.naturalPatch.eflx_sh_grnd, "W/m^2", "sensible heat from ground",
+                       true);
+  RegisterHistoryField(elm, "FSH_V", HistLevel::PATCH_TO_COL,
+                       elm.naturalPatch.eflx_sh_veg, "W/m^2", "sensible heat from veg", true);
+  RegisterHistoryField(elm, "RH2M", HistLevel::PATCH_TO_COL, elm.naturalPatch.rh_ref2m,
+                       "%", "2m relative humidity", true);
+
+  // Shortwave by band (patch).
+  RegisterHistoryField(elm, "FSDSVD", HistLevel::PATCH_TO_COL,
+                       elm.naturalPatch.fsds_vis_d, "W/m^2",
+                       "direct vis incident solar radiation", true);
+  RegisterHistoryField(elm, "FSDSVI", HistLevel::PATCH_TO_COL,
+                       elm.naturalPatch.fsds_vis_i, "W/m^2",
+                       "diffuse vis incident solar radiation", true);
+  RegisterHistoryField(elm, "FSDSND", HistLevel::PATCH_TO_COL,
+                       elm.naturalPatch.fsds_nir_d, "W/m^2",
+                       "direct nir incident solar radiation", true);
+  RegisterHistoryField(elm, "FSDSNI", HistLevel::PATCH_TO_COL,
+                       elm.naturalPatch.fsds_nir_i, "W/m^2",
+                       "diffuse nir incident solar radiation", true);
+  RegisterHistoryField(elm, "FSRVD", HistLevel::PATCH_TO_COL,
+                       elm.naturalPatch.fsr_vis_d, "W/m^2",
+                       "direct vis reflected solar radiation", true);
+  RegisterHistoryField(elm, "FSRVI", HistLevel::PATCH_TO_COL,
+                       elm.naturalPatch.fsr_vis_i, "W/m^2",
+                       "diffuse vis reflected solar radiation", true);
+  RegisterHistoryField(elm, "FSRND", HistLevel::PATCH_TO_COL,
+                       elm.naturalPatch.fsr_nir_d, "W/m^2",
+                       "direct nir reflected solar radiation", true);
+  RegisterHistoryField(elm, "FSRNI", HistLevel::PATCH_TO_COL,
+                       elm.naturalPatch.fsr_nir_i, "W/m^2",
+                       "diffuse nir reflected solar radiation", true);
+
   // Lake-only fields (ELM set_nolake=spval). Their natural source is a
   // placeholder never read: the LAKE_ONLY rules take the lake surface's value,
   // or spval where a cell has no lake. Off by default; the lake twins list
