@@ -7,6 +7,7 @@
 
 #include "main/ELMImpl.h"
 #include "biogeophys/CanopyFluxesImpl.h"
+#include "utils/Timers.h"
 
 #include <Kokkos_Core.hpp>
 
@@ -31,6 +32,8 @@ void ComputeCanopyFluxes(_p_ELMxx &elm, const Real dtime) {
   // state variables, so do this once per timestep rather than per Newton
   // iteration.  (CanopyFluxesMod.F90, "Modify aerodynamic parameters for
   // sparse/dense canopy".)
+  {
+  ELMXX_TIMER("ELMxx::CanopyFluxes::AerodynamicAdjustment", 1);
   constexpr Real tlsai_crit = 2.0;
   constexpr Real alpha_aero = 1.0;
   const Real aero_denominator = 1.0 - alpha_aero * Kokkos::exp(-tlsai_crit);
@@ -49,7 +52,9 @@ void ComputeCanopyFluxes(_p_ELMxx &elm, const Real dtime) {
           patch.z0qv(p) = patch.z0mv(p);
         }
       });
+  }
 
+  ELMXX_TIMER("ELMxx::CanopyFluxes::Patch", 1);
   // Zero and compute outputs only for vegetated patches.
   // Bare-ground patches are left untouched (BareGroundFluxes handles them).
   Kokkos::parallel_for(

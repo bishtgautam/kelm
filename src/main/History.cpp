@@ -13,6 +13,7 @@
 #include "utils/GetViewHelpers.h"
 #include "main/HistData.h"
 #include "utils/Validation.h"
+#include "utils/Timers.h"
 
 #include <Kokkos_Core.hpp>
 
@@ -1366,7 +1367,11 @@ void RegisterAllHistoryFields(_p_ELMxx &elm) {
 /// crossing-minimization rule). No fence here -- nothing downstream in the
 /// same step reads hbuf; ELMxxHistoryNormalize fences before it does.
 void HistoryAccumulate(_p_ELMxx &elm) {
-  HistoryDiagnostics(elm);
+  {
+    ELMXX_TIMER("ELMxx::History::Diagnostics", 1);
+    HistoryDiagnostics(elm);
+  }
+  ELMXX_TIMER("ELMxx::History::Fields", 1);
   const int nacs = elm.hist.nacs;
   Array1DI4 col_npfts = elm.naturalCol.col_npfts;
   Array1DI4 col_pfti = elm.naturalCol.col_pfti;
@@ -1452,6 +1457,9 @@ void HistoryAccumulate(_p_ELMxx &elm) {
                             f.lake_rule == LakeRule::LAKE_ONLY_PATCH);
     const LakeRule rule = (blend || lake_only) ? f.lake_rule : LakeRule::NATURAL_ONLY;
     Array1DReal lsrc, lsrc2;
+    // Level 2: the per-field host work (views resolved by name), apart from
+    // the kernel launch it feeds.
+    TimerStart("ELMxx::History::FieldSetup", 2);
     if (blend && rule != LakeRule::NATURAL_ONLY && rule != LakeRule::ZERO &&
         rule != LakeRule::CONST) {
       lsrc = LakeView(elm, rule, f.lake_name);
@@ -1490,7 +1498,9 @@ void HistoryAccumulate(_p_ELMxx &elm) {
                        : Array1DReal();
     const bool scaled = (uscale.data() != nullptr);
     const double uconst = f.urban_const;
+    TimerStop("ELMxx::History::FieldSetup", 2);
 
+    ELMXX_TIMER("ELMxx::History::FieldKernel", 2);
     Kokkos::parallel_for(
         "HistoryAccumulate", elm.numNaturalColumns,
         KOKKOS_LAMBDA(const int c) {

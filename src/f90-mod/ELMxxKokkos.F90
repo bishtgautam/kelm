@@ -20,6 +20,18 @@ module elmxx_kokkos_interface
       use iso_c_binding
     end subroutine ELMxxKokkosFence
 
+    ! C++ timers (src/utils/Timers.h): 1 if on, 0 if they stay off.
+    function ELMxxTimersInitialize(fcomm, level) bind(C, name="ELMxxTimersInitialize")
+      use iso_c_binding
+      integer(c_int), value :: fcomm
+      integer(c_int), value :: level
+      integer(c_int) :: ELMxxTimersInitialize
+    end function ELMxxTimersInitialize
+
+    subroutine ELMxxTimersFinalize() bind(C, name="ELMxxTimersFinalize")
+      use iso_c_binding
+    end subroutine ELMxxTimersFinalize
+
     function ELMxxKokkosIsLayoutRight() bind(C, name="ELMxxKokkosIsLayoutRight")
       use iso_c_binding
       integer(c_int) :: ELMxxKokkosIsLayoutRight

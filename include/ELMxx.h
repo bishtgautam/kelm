@@ -69,6 +69,15 @@ ELMXX_EXTERN void ELMxxKokkosPrintConfiguration(void);
 /// it is fenced on both sides (perf driver, plan Stage 6.8).
 ELMXX_EXTERN void ELMxxKokkosFence(void);
 
+/// Turn on the C++ timers (src/utils/Timers.h) at `level`; 0 leaves them
+/// off. `fcomm` is a Fortran MPI communicator handle. GPTL must already be
+/// initialised (the E3SM driver does it). Returns 1 if the timers are on,
+/// 0 if they stay off (level 0, no Pacer in this build, or GPTL not up).
+ELMXX_EXTERN int ELMxxTimersInitialize(int fcomm, int level);
+
+/// Turn the C++ timers off.
+ELMXX_EXTERN void ELMxxTimersFinalize(void);
+
 /// Query whether the library was compiled with LayoutRight.
 ELMXX_EXTERN int ELMxxKokkosIsLayoutRight(void);
 

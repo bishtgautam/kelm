@@ -3,6 +3,7 @@ set(ELMXX_SOURCES
     main/ELMxxSharedKernels.cpp
     main/ELMxxSetters.cpp
     utils/KokkosWrappers.cpp
+    utils/Timers.cpp
     biogeophys/SurfaceRadiation.cpp
     biogeophys/UrbanRadiation.cpp
     biogeophys/UrbanAlbedo.cpp
@@ -35,6 +36,24 @@ target_include_directories(elmxx
     ${PROJECT_SOURCE_DIR}/src
 )
 target_compile_features(elmxx PUBLIC cxx_std_17)
+
+# Timers (utils/Timers.h). A host model that has Pacer and GPTL passes their
+# locations; E3SM does (components/cmake/build_model.cmake). Without them the
+# timers compile to no-ops, which is what the standalone build gets.
+#   ELMXX_PACER_DIR         directory holding Pacer.h and Pacer.cpp
+#   ELMXX_GPTL_INCLUDE_DIRS directories holding gptl.h
+if (ELMXX_PACER_DIR)
+    if (NOT EXISTS "${ELMXX_PACER_DIR}/Pacer.cpp")
+        message(FATAL_ERROR "ELMXX_PACER_DIR=${ELMXX_PACER_DIR} holds no Pacer.cpp")
+    endif()
+    message(STATUS "ELMxx: timers through Pacer at ${ELMXX_PACER_DIR}")
+    target_sources(elmxx PRIVATE "${ELMXX_PACER_DIR}/Pacer.cpp")
+    target_compile_definitions(elmxx PRIVATE ELMXX_HAVE_PACER PACER_HAVE_KOKKOS)
+    target_include_directories(elmxx PRIVATE "${ELMXX_PACER_DIR}" ${ELMXX_GPTL_INCLUDE_DIRS})
+    target_link_libraries(elmxx PRIVATE MPI::MPI_CXX)
+else()
+    message(STATUS "ELMxx: no ELMXX_PACER_DIR, the C++ timers are no-ops")
+endif()
 
 # --- Fortran interface library ---
 add_library(elmxx_fortran STATIC ${ELMXX_FORTRAN_SOURCES})

@@ -7,6 +7,7 @@
 #include "utils/GetViewHelpers.h"
 #include "utils/SetViewHelpers.h"
 #include "utils/Validation.h"
+#include "utils/Timers.h"
 
 // Kernel implementations
 #include "biogeophys/SoilWaterMovementImpl.h"
@@ -3059,7 +3060,10 @@ void ELMxxComputeCanopyFluxes(ELMxxType elm, double dtime,
     // The phase-1 flux kernels read the NLEVTOT t_soisno mirror for the
     // top snow layer. CanopyHydrology may have just created that layer in
     // this same step, writing only t_soisno_sno, so refresh first (G5).
-    RefreshCombinedFromSplit(elm);
+    {
+      ELMXX_TIMER("ELMxx::CanopyFluxes::RefreshCombined", 1);
+      RefreshCombinedFromSplit(elm);
+    }
     ELMXX::ComputeCanopyFluxes(*elm, dtime);
     *status = ELMXX_SUCCESS;
   } catch (...) {
