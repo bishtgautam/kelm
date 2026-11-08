@@ -3162,6 +3162,11 @@ ELMXX_EXTERN void ELMxxHistoryActiveLongName(ELMxxType elm, int i, char *buf,
 ELMXX_EXTERN int ELMxxHistoryActiveIsAvg(ELMxxType elm, int i,
                                          ELMxxErrorCode *status);
 
+/// Level count of the i-th active field: 0 for a single-level field, the
+/// levgrnd extent for a multi-level (column, level) one.
+ELMXX_EXTERN int ELMxxHistoryActiveNlev(ELMxxType elm, int i,
+                                        ELMxxErrorCode *status);
+
 /// Accumulate one step into every active field's hbuf. Pure device work --
 /// call once per internal step, after phenology/SurfaceAlbedo (see the
 /// plan for why: those update ELAI/ESAI/LAISUN/LAISHA after this step's
@@ -3173,7 +3178,8 @@ ELMXX_EXTERN void ELMxxHistoryAccumulate(ELMxxType elm, ELMxxErrorCode *status);
 ELMXX_EXTERN void ELMxxHistoryNormalize(ELMxxType elm, ELMxxErrorCode *status);
 
 /// Copy an active field's (normalized) hbuf out to a host buffer of
-/// numNaturalColumns values, by name.
+/// numNaturalColumns values, by name. A multi-level field fills
+/// numNaturalColumns*nlev values, level-major: values[l*ncol + c].
 ELMXX_EXTERN void ELMxxHistoryGetField(ELMxxType elm, const char *name,
                                        double *values, int length,
                                        ELMxxErrorCode *status);

@@ -58,6 +58,26 @@ void RegisterHistoryField(_p_ELMxx &elm, const std::string &name,
   elm.hist.masterlist.push_back(std::move(f));
 }
 
+/// Register one multi-level (column, level) field -- ELM's hist_addfld2d on
+/// levgrnd. Always the natural column's value; see HistFieldDef::source2d.
+void RegisterHistoryField2D(_p_ELMxx &elm, const std::string &name,
+                            Array2DReal source2d, const std::string &units,
+                            const std::string &long_name, bool default_active) {
+  if (elm.hist.by_name.count(name) != 0) {
+    throw std::logic_error("RegisterHistoryField2D: duplicate name " + name);
+  }
+  HistFieldDef f;
+  f.name = name;
+  f.units = units;
+  f.long_name = long_name;
+  f.level = HistLevel::COL;
+  f.avgflag = AvgFlag::AVG;
+  f.default_active = default_active;
+  f.source2d = source2d;
+  elm.hist.by_name[name] = elm.hist.masterlist.size();
+  elm.hist.masterlist.push_back(std::move(f));
+}
+
 /// PATCH_TO_COL's reduction assumes sum(wtcol) over a column's patch range
 /// is 1.0 (see plan: "PATCH_TO_COL's missing-value handling, scoped down,
 /// not skipped" — ELMxx's fixed-subgrid twins have no dynamic land use or
@@ -92,6 +112,20 @@ ELMxxErrorCode ActivateIndex(_p_ELMxx &elm, size_t idx) {
 
   if (f.level == HistLevel::PATCH_TO_COL && !CheckWtcolInvariant(elm)) {
     return ELMXX_ERR_INTERNAL;
+  }
+
+  if (f.source2d.data() != nullptr) {
+    // Multi-level: the source's level extent is only known once allocated.
+    if (static_cast<int>(f.source2d.extent(0)) < elm.numNaturalColumns ||
+        f.source2d.extent(1) == 0) {
+      return ELMXX_ERR_INTERNAL;
+    }
+    f.nlev = static_cast<int>(f.source2d.extent(1));
+    f.hbuf2d = Array2DReal("hist_hbuf2d_" + f.name, elm.numNaturalColumns, f.nlev);
+    Kokkos::deep_copy(f.hbuf2d, 0.0);
+    f.active = true;
+    elm.hist.active.push_back(idx);
+    return ELMXX_SUCCESS;
   }
 
   f.hbuf = Array1DReal("hist_hbuf_" + f.name, elm.numNaturalColumns);
@@ -747,6 +781,18 @@ void RegisterAllHistoryFields(_p_ELMxx &elm) {
                        elm.naturalPatch.fsr_nir_i, "W/m^2",
                        "diffuse nir reflected solar radiation", true);
 
+  // ── Soil profiles on levgrnd, default ON ──────────────────────────────
+  // The split soil-layer views are ELMxx's canonical layer state (the
+  // combined t_soisno/h2osoi_* arrays are only gathered for getters).
+  RegisterHistoryField2D(elm, "TSOI", elm.naturalCol.thermal.t_soisno_soi, "K",
+                         "soil temperature (vegetated landunits only)", true);
+  RegisterHistoryField2D(elm, "H2OSOI", elm.naturalCol.h2osoi_vol, "mm3/mm3",
+                         "volumetric soil water (vegetated landunits only)", true);
+  RegisterHistoryField2D(elm, "SOILLIQ", elm.naturalCol.snowsoil.h2osoi_liq_soi, "kg/m2",
+                         "soil liquid water (vegetated landunits only)", true);
+  RegisterHistoryField2D(elm, "SOILICE", elm.naturalCol.snowsoil.h2osoi_ice_soi, "kg/m2",
+                         "soil ice (vegetated landunits only)", true);
+
   // Lake-only fields (ELM set_nolake=spval). Their natural source is a
   // placeholder never read: the LAKE_ONLY rules take the lake surface's value,
   // or spval where a cell has no lake. Off by default; the lake twins list
@@ -813,6 +859,22 @@ void HistoryAccumulate(_p_ELMxx &elm) {
 
   for (size_t idx : elm.hist.active) {
     HistFieldDef &f = elm.hist.masterlist[idx];
+    if (f.nlev > 0) {
+      // Multi-level: the natural column's profile, spval where the cell
+      // has no natural landunit (ELM: vegetated landunits only).
+      Array2DReal hbuf2d = f.hbuf2d;
+      Array2DReal src2d = f.source2d;
+      const AvgFlag flag2 = f.avgflag;
+      const int nlev = f.nlev;
+      Kokkos::parallel_for(
+          "HistoryAccumulate2D",
+          Kokkos::MDRangePolicy<Kokkos::Rank<2>>({0, 0}, {elm.numNaturalColumns, nlev}),
+          KOKKOS_LAMBDA(const int c, const int l) {
+            const bool no_nat = weights && !(wn(c) > 0.0);
+            Combine(hbuf2d(c, l), no_nat ? SPVAL : src2d(c, l), flag2, nacs);
+          });
+      continue;
+    }
     Array1DReal hbuf = f.hbuf;
     Array1DReal src = f.source;
     // No natural source: an urban-only field (its natural value is unused).
@@ -1133,8 +1195,17 @@ void ELMxxHistoryNormalize(ELMxxType elm, ELMxxErrorCode *status) {
       for (size_t idx : elm->hist.active) {
         ELMXX::HistFieldDef &f = elm->hist.masterlist[idx];
         if (f.avgflag != ELMXX::AvgFlag::AVG) continue; // already the answer
-        ELMXX::Array1DReal hbuf = f.hbuf;
         const ELMXX::Real inv_nacs = 1.0 / static_cast<ELMXX::Real>(nacs);
+        if (f.nlev > 0) {
+          ELMXX::Array2DReal hbuf2d = f.hbuf2d;
+          Kokkos::parallel_for(
+              "HistoryNormalize2D",
+              Kokkos::MDRangePolicy<Kokkos::Rank<2>>({0, 0},
+                                                     {elm->numNaturalColumns, f.nlev}),
+              KOKKOS_LAMBDA(const int c, const int l) { hbuf2d(c, l) *= inv_nacs; });
+          continue;
+        }
+        ELMXX::Array1DReal hbuf = f.hbuf;
         Kokkos::parallel_for(
             "HistoryNormalize", elm->numNaturalColumns,
             KOKKOS_LAMBDA(const int c) { hbuf(c) *= inv_nacs; });
@@ -1155,15 +1226,48 @@ void ELMxxHistoryGetField(ELMxxType elm, const char *name, double *values,
     *status = ELMXX_ERR_INVALID_ARGUMENT; // unknown or not-active field name
     return;
   }
-  ELMXX::GetView1D(elm->hist.masterlist[it->second].hbuf, values, length,
-                   status);
+  const ELMXX::HistFieldDef &f = elm->hist.masterlist[it->second];
+  if (f.nlev > 0) {
+    // Level-major, so a Fortran (ncol, nlev) array receives it in place:
+    // values[l*ncol + c].
+    const int ncol = elm->numNaturalColumns;
+    if (values == nullptr || length != ncol * f.nlev) {
+      *status = ELMXX_ERR_INVALID_ARGUMENT;
+      return;
+    }
+    try {
+      auto h = Kokkos::create_mirror_view_and_copy(Kokkos::HostSpace(), f.hbuf2d);
+      for (int l = 0; l < f.nlev; ++l)
+        for (int c = 0; c < ncol; ++c) values[l * ncol + c] = h(c, l);
+      *status = ELMXX_SUCCESS;
+    } catch (...) {
+      *status = ELMXX_ERR_INTERNAL;
+    }
+    return;
+  }
+  ELMXX::GetView1D(f.hbuf, values, length, status);
+}
+
+int ELMxxHistoryActiveNlev(ELMxxType elm, int i, ELMxxErrorCode *status) {
+  if (!ELMXX::ValidateInputs(elm, status)) return 0;
+  if (i < 0 || i >= static_cast<int>(elm->hist.active.size())) {
+    *status = ELMXX_ERR_INVALID_ARGUMENT;
+    return 0;
+  }
+  *status = ELMXX_SUCCESS;
+  return elm->hist.masterlist[elm->hist.active[i]].nlev;
 }
 
 void ELMxxHistoryReset(ELMxxType elm, ELMxxErrorCode *status) {
   if (!ELMXX::ValidateInputs(elm, status)) return;
   try {
     for (size_t idx : elm->hist.active) {
-      Kokkos::deep_copy(elm->hist.masterlist[idx].hbuf, 0.0);
+      ELMXX::HistFieldDef &f = elm->hist.masterlist[idx];
+      if (f.nlev > 0) {
+        Kokkos::deep_copy(f.hbuf2d, 0.0);
+      } else {
+        Kokkos::deep_copy(f.hbuf, 0.0);
+      }
     }
     elm->hist.nacs = 0;
     *status = ELMXX_SUCCESS;

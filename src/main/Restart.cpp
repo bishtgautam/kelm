@@ -124,6 +124,15 @@ RestartField HistField(_p_ELMxx &elm, size_t h) {
   RestartField r;
   r.name = "hist:" + elm.hist.masterlist[k].name;
   r.kind = ELMXX_RESTART_KIND_CELL;
+  // A multi-level accumulator is the rank-2 (cell, level) hbuf2d.
+  if (elm.hist.masterlist[k].nlev > 0) {
+    r.extents = [k](_p_ELMxx &e, int &n1, int &n2) {
+      Extents(e.hist.masterlist[k].hbuf2d, n1, n2);
+    };
+    r.get = [k](_p_ELMxx &e, double *buf) { CopyOut(e.hist.masterlist[k].hbuf2d, buf); };
+    r.set = [k](_p_ELMxx &e, const double *buf) { CopyIn(e.hist.masterlist[k].hbuf2d, buf); };
+    return r;
+  }
   r.extents = [k](_p_ELMxx &e, int &n1, int &n2) {
     Extents(e.hist.masterlist[k].hbuf, n1, n2);
   };

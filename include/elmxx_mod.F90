@@ -8607,6 +8607,15 @@ module elmxx_mod
       integer(c_int)        :: is_avg
     end function ELMxxHistoryActiveIsAvg_C
 
+    function ELMxxHistoryActiveNlev_C(elm, i, status) result(nlev) &
+        bind(C, name="ELMxxHistoryActiveNlev")
+      import :: c_ptr, c_int
+      type(c_ptr), value    :: elm
+      integer(c_int), value :: i
+      integer(c_int)        :: status
+      integer(c_int)        :: nlev
+    end function ELMxxHistoryActiveNlev_C
+
     subroutine ELMxxHistoryAccumulate_C(elm, status) &
         bind(C, name="ELMxxHistoryAccumulate")
       import :: c_ptr, c_int
@@ -16588,6 +16597,14 @@ contains
     integer(c_int) :: is_avg
     is_avg = ELMxxHistoryActiveIsAvg_C(elm%ptr, i, status)
   end function ELMxxHistoryActiveIsAvg
+
+  function ELMxxHistoryActiveNlev(elm, i, status) result(nlev)
+    type(ELMxxType), intent(in) :: elm
+    integer(c_int), intent(in) :: i
+    integer(c_int), intent(out) :: status
+    integer(c_int) :: nlev
+    nlev = ELMxxHistoryActiveNlev_C(elm%ptr, i, status)
+  end function ELMxxHistoryActiveNlev
 
   subroutine ELMxxHistoryAccumulate(elm, status)
     type(ELMxxType), intent(in) :: elm

@@ -85,6 +85,14 @@ struct HistFieldDef {
   // COL level only, enforced in RegisterHistoryField.
   Array1DReal source2;
   Array1DReal hbuf; // accumulator, allocated at activation time
+  // Multi-level (ELM levgrnd) field: source2d is a (column, level) view and
+  // hbuf2d its (column, level) accumulator; nlev is source2d's level extent,
+  // set at activation. A multi-level field has no `source`/`hbuf`, takes the
+  // natural column only (ELM's "vegetated landunits only"), and is spval
+  // where the cell has no natural landunit.
+  int nlev = 0;
+  Array2DReal source2d;
+  Array2DReal hbuf2d;
   LakeRule lake_rule = LakeRule::NATURAL_ONLY;
   std::string lake_name;  // COL/PATCH: lakeCol/lakePatch field
   std::string lake_name2; // optional second factor, as source2
