@@ -1200,8 +1200,8 @@ void RegisterAllHistoryFields(_p_ELMxx &elm) {
   // Names, units and long_names verbatim from ELM's h0 (so compare_h0 lines
   // them up), each aliasing the view that ELM's own hist_addfld pointer maps
   // to. No lake or urban rule is set for these yet: over lake they take the
-  // natural value only, and over urban they are spval (UrbanRule::UNSET),
-  // never a mislabelled mean.
+  // natural value only, and over urban (UrbanRule::UNSET) the urban
+  // landunits drop out of the cell mean, as ELM's spval urban columns do.
   //
   // Water fluxes and stores (column).
   // ELM's QRUNOFF is the gridcell qflx_rofliq_grc; over a natural-only cell
@@ -1467,6 +1467,11 @@ void HistoryAccumulate(_p_ELMxx &elm) {
     // From the field's own rule, not urule: an urban-only field is spval
     // without an urban value (no urban landunit, or urban physics off), never
     // its natural placeholder. The urban views load only once urule is live.
+    // A field with no urban rule is spval on every urban column in ELM (the
+    // global f09 urban100 run matches ELM's missing cells exactly), and ELM's
+    // c2g skips spval columns: the urban landunits drop out of the cell mean.
+    // Only before the urban step runs is the whole cell's value unknown.
+    const bool urban_none = (f.urban_rule == UrbanRule::UNSET);
     const bool urban_only = (f.urban_rule == UrbanRule::URBAN_ONLY_COL ||
                              f.urban_rule == UrbanRule::URBAN_ONLY_PATCH);
     const bool urban_live = (urule == UrbanRule::URBAN_ONLY_COL ||
@@ -1519,7 +1524,10 @@ void HistoryAccumulate(_p_ELMxx &elm) {
             for (int i = uptr(c); i < uptr(c + 1); ++i) {
               const int k = uidx(i);
               if (!(wu(k) > 0.0)) continue;
-              if (urule == UrbanRule::UNSET) { unset = true; continue; }
+              if (urule == UrbanRule::UNSET) {
+                if (!urban_none) unset = true;
+                continue;
+              }
               if (urule == UrbanRule::NATURAL_ONLY) continue;
               Real lv = 0.0, sw = 0.0;
               if (urule == UrbanRule::ZERO || urule == UrbanRule::CONST) {
@@ -1549,7 +1557,7 @@ void HistoryAccumulate(_p_ELMxx &elm) {
           } else if (urban_only) {
             val = (uden > 0.0) ? unum / uden : SPVAL;
           } else if (unset) {
-            // No urban value for this field yet: never a mislabelled mean.
+            // Urban physics has not run: never a mislabelled mean.
             val = SPVAL;
           } else {
             // ELM's c2g/p2g mean over the landunits holding a value. Applied
