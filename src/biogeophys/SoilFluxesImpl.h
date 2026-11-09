@@ -799,302 +799,244 @@ static void SoilFluxesNatural(SoilFluxesData &d) {
   Kokkos::fence();
 }
 
-/// Urban-only SoilFluxes.
+/// Urban-only SoilFluxes for one landunit of one surface record.
 ///
 /// All columns in the workspace are urban (5 column types).
 ///   - Evap: all ground evap → snow component
 ///   - Ground heat flux: uses eflx_lwrad_net + anthropogenic heat
 ///   - Energy balance: NLEVURB limit for walls/roof, building heat
 ///   - Outgoing LW: add delta to existing values
+///
+/// In an urban record the landunit's column and its one patch share the
+/// index (patch_column is the identity, wtcol 1), so the passes ELM runs
+/// over columns, patches and their p2c all touch this landunit alone: they
+/// run here in ELM's order, one thread per landunit, and the per-call
+/// scratch (t_grnd0, tinc, egsmax, topsoil_evap_tot, egirat) are locals.
+/// The p2c sums have one term each, added to the zero they start from, as
+/// the atomic adds of the per-pass version did. A landunit off the filter
+/// (inactive) gets only the zeroing that ran over every column and patch.
+///
+/// Why one function, not eleven launches per surface: on a GPU each launch
+/// cost more than its work. Over the global f09 mixed dataset on 4 GPUs the
+/// 55 launches per step (11 passes x 5 surfaces), each passing a ~4 KB data
+/// struct, took 34 s per simulated year (2026-11-09).
 // ELM: SoilFluxesMod :: SoilFluxes (urban columns)
-static void SoilFluxesUrban(SoilFluxesData &d) {
-  const int nfc = d.numFilterC;
-  const int nfp = d.numFilterP;
-  const int nc  = d.numCols;
-  const int np  = d.numPatches;
+KOKKOS_INLINE_FUNCTION
+void SoilFluxesUrbanColumn(const int c, const SoilFluxesData &d) {
+  const int p = c;                        // one patch per column, same index
+  const bool active = d.patch_active(p) != 0;
   const double dtime = d.dtime;
+  const int snl_val = d.snl(c);
+  const int j_top = snl_val + NLEVSNO;
 
-  // ════════════════════════════════════════════════════════════════════
-  // Pass 1: Column-level — t_grnd0, tinc, egsmax
-  // ════════════════════════════════════════════════════════════════════
+  // ── Pass 1: column -- t_grnd0, tinc, egsmax ──
+  double t_grnd0 = 0.0, tinc = 0.0, egsmax = 0.0;
+  if (active) {
+    if (snl_val < 0) {
+      const double fse  = d.frac_sno_eff(c);
+      const double fh2o = d.frac_h2osfc(c);
+      t_grnd0 = fse * d.tssbef(c, j_top)
+              + (1.0 - fse - fh2o) * d.tssbef(c, NLEVSNO)
+              + fh2o * d.t_h2osfc_bef(c);
+    } else {
+      const double fh2o = d.frac_h2osfc(c);
+      t_grnd0 = (1.0 - fh2o) * d.tssbef(c, NLEVSNO)
+              + fh2o * d.t_h2osfc_bef(c);
+    }
+    tinc = d.t_grnd(c) - t_grnd0;
+    egsmax = (d.h2osoi_ice(c, j_top) + d.h2osoi_liq(c, j_top)) / dtime;
+    if (egsmax < 0.0) egsmax = 0.0;
+  }
 
-  Kokkos::parallel_for("SoilFlxUrb_ColPass1", nfc,
-      KOKKOS_LAMBDA(const int fc) {
-        const int c = d.filter_nolakec(fc);
-        const int snl_val = d.snl(c);
-        const int j_top = snl_val + NLEVSNO;
+  // ── Pass 2: patch -- flux correction, topsoil_evap_tot ──
+  //    Urban: all evap → snow component
+  double topsoil_evap_tot = 0.0;
+  if (active) {
+    d.eflx_sh_grnd(p) += tinc * d.cgrnds(p);
+    d.qflx_evap_soi(p) += tinc * d.cgrndl(p);
+    d.qflx_ev_snow(p) = d.qflx_evap_soi(p);
+    d.qflx_ev_soil(p) = 0.0;
+    d.qflx_ev_h2osfc(p) = 0.0;
+    if (d.patch_active(p)) topsoil_evap_tot += d.qflx_evap_soi(p) * d.wtcol(p);
+  }
 
-        double t_grnd0_val;
-        if (snl_val < 0) {
-          const double fse  = d.frac_sno_eff(c);
-          const double fh2o = d.frac_h2osfc(c);
-          t_grnd0_val = fse * d.tssbef(c, j_top)
-                      + (1.0 - fse - fh2o) * d.tssbef(c, NLEVSNO)
-                      + fh2o * d.t_h2osfc_bef(c);
-        } else {
-          const double fh2o = d.frac_h2osfc(c);
-          t_grnd0_val = (1.0 - fh2o) * d.tssbef(c, NLEVSNO)
-                      + fh2o * d.t_h2osfc_bef(c);
+  // ── Pass 3: column -- egirat ──
+  double egirat = 1.0;
+  if (active && topsoil_evap_tot > egsmax) egirat = egsmax / topsoil_evap_tot;
+
+  // ── Pass 4: zero patch outputs (every patch) ──
+  d.eflx_sh_tot(p)      = 0.0;
+  d.eflx_lh_tot(p)      = 0.0;
+  d.eflx_lh_vege(p)     = 0.0;
+  d.eflx_lh_vegt(p)     = 0.0;
+  d.eflx_lh_grnd(p)     = 0.0;
+  d.eflx_soil_grnd(p)   = 0.0;
+  d.qflx_evap_tot(p)    = 0.0;
+  d.qflx_evap_can(p)    = 0.0;
+  d.qflx_evap_grnd(p)   = 0.0;
+  d.qflx_sub_snow(p)    = 0.0;
+  d.qflx_dew_snow(p)    = 0.0;
+  d.qflx_dew_grnd(p)    = 0.0;
+  d.errsoi_patch(p)     = 0.0;
+
+  // ── Pass 5: main patch -- urban-only physics ──
+  if (active) {
+
+    const int snl_val = d.snl(c);
+    const int j_top = snl_val + NLEVSNO;
+
+    const double fse  = d.frac_sno_eff(c);
+    const double fh2o = d.frac_h2osfc(c);
+    const double emg_c = d.emg(c);
+    const double htvp_c = d.htvp(c);
+    const double t_grnd0_c = t_grnd0;
+    const double tinc_c = tinc;
+
+    // ── Correct for excess evaporation ──
+    if (egirat < 1.0) {
+      const double save_qflx = d.qflx_evap_soi(p);
+      d.qflx_evap_soi(p) *= egirat;
+      d.eflx_sh_grnd(p) += (save_qflx - d.qflx_evap_soi(p)) * htvp_c;
+      d.qflx_ev_snow(p) *= egirat;
+      d.qflx_ev_soil(p) *= egirat;
+      d.qflx_ev_h2osfc(p) *= egirat;
+    }
+
+    // ── Ground heat flux (urban) ──
+    const double eflx_lwrad_del = 4.0 * emg_c * SB
+        * t_grnd0_c * t_grnd0_c * t_grnd0_c * tinc_c;
+
+    d.eflx_soil_grnd(p) =
+        d.sabg(p) + d.dlrad(p)
+        - d.eflx_lwrad_net(p) - eflx_lwrad_del
+        - (d.eflx_sh_grnd(p) + d.qflx_evap_soi(p) * htvp_c
+           + d.qflx_tran_veg(p) * HVAP)
+        + d.eflx_wasteheat(p) + d.eflx_heat_from_ac(p) + d.eflx_traffic(p);
+
+
+    // ── Total fluxes ──
+    d.eflx_sh_tot(p) = d.eflx_sh_veg(p) + d.eflx_sh_grnd(p);
+    d.qflx_evap_tot(p) = d.qflx_evap_veg(p) + d.qflx_evap_soi(p);
+    d.eflx_lh_tot(p) = HVAP * d.qflx_evap_veg(p) + htvp_c * d.qflx_evap_soi(p);
+
+
+    // ── Evaporation partitioning ──
+    const double ev_snow = d.qflx_ev_snow(p);
+    const double h2oliq_top = d.h2osoi_liq(c, j_top);
+    const double h2oice_top = d.h2osoi_ice(c, j_top);
+    const double total_water = h2oliq_top + h2oice_top;
+
+    if (ev_snow >= 0.0) {
+      if (total_water > 0.0) {
+        double liq_frac = h2oliq_top / total_water;
+        d.qflx_evap_grnd(p) = Kokkos::fmax(ev_snow * liq_frac, 0.0);
+      } else {
+        d.qflx_evap_grnd(p) = 0.0;
+      }
+      d.qflx_sub_snow(p) = ev_snow - d.qflx_evap_grnd(p);
+    } else {
+      if (d.t_grnd(c) < TFRZ) {
+        d.qflx_dew_snow(p) = Kokkos::fabs(ev_snow);
+      } else {
+        d.qflx_dew_grnd(p) = Kokkos::fabs(ev_snow);
+      }
+    }
+
+    // ── Snow capping ──
+    if (snl_val < 0 && d.do_capsnow(c) != 0) {
+      d.qflx_snwcp_liq(p) += fse * d.qflx_dew_grnd(p);
+      d.qflx_snwcp_ice(p) += fse * d.qflx_dew_snow(p);
+    }
+
+    // ── History variables ──
+    d.qflx_evap_can(p) = d.qflx_evap_veg(p) - d.qflx_tran_veg(p);
+    d.eflx_lh_vege(p) = (d.qflx_evap_veg(p) - d.qflx_tran_veg(p)) * HVAP;
+    d.eflx_lh_vegt(p) = d.qflx_tran_veg(p) * HVAP;
+    d.eflx_lh_grnd(p) = d.qflx_evap_soi(p) * htvp_c;
+
+    // ── Energy balance check (urban layer limits) ──
+    const int col_it = d.col_itype(c);
+    const bool is_urb_wr = (col_it == ICOL_SUNWALL ||
+                            col_it == ICOL_SHADEWALL ||
+                            col_it == ICOL_ROOF);
+
+    double errsoi = d.eflx_soil_grnd(p) - d.xmf(c) - d.xmf_h2osfc(c)
+                   - fh2o * (d.t_h2osfc(c) - d.t_h2osfc_bef(c))
+                     * (d.c_h2osfc(c) / dtime)
+                   + d.eflx_h2osfc_to_snow(c);
+
+    if (is_urb_wr) {
+      errsoi += d.eflx_building_heat(c);
+    }
+
+    // Snow layer contributions (skip for wall/roof)
+    for (int j_fort = -NLEVSNO + 1; j_fort <= 0; ++j_fort) {
+      if (j_fort >= snl_val + 1 && j_fort < 1) {
+        const int bp = j_fort + NLEVSNO - 1;
+        if (!is_urb_wr) {
+          errsoi -= fse * (d.t_soisno(c, bp) - d.tssbef(c, bp))
+                       / d.fact(c, bp);
         }
-        d.t_grnd0(c) = t_grnd0_val;
-        d.tinc(c) = d.t_grnd(c) - t_grnd0_val;
+      }
+    }
 
-        double egsmax_val = (d.h2osoi_ice(c, j_top) + d.h2osoi_liq(c, j_top)) / dtime;
-        if (egsmax_val < 0.0) egsmax_val = 0.0;
-        d.egsmax(c) = egsmax_val;
-      });
-  Kokkos::fence();
+    // Soil layer contributions (NLEVURB limit for walls/roof)
+    for (int j_fort = 1; j_fort <= NLEVGRND; ++j_fort) {
+      if (is_urb_wr && j_fort > NLEVURB) continue;
+      const int bp = j_fort + NLEVSNO - 1;
+      errsoi -= (d.t_soisno(c, bp) - d.tssbef(c, bp)) / d.fact(c, bp);
+    }
 
-  // ════════════════════════════════════════════════════════════════════
-  // Pass 2: Patch-level — flux correction + topsoil_evap_tot
-  //         Urban: all evap → snow component
-  // ════════════════════════════════════════════════════════════════════
+    d.errsoi_patch(p) = errsoi;
 
-  Kokkos::parallel_for("SoilFlxUrb_ZeroEvapTot", nc,
-      KOKKOS_LAMBDA(const int c) { d.topsoil_evap_tot(c) = 0.0; });
-  Kokkos::fence();
+    // ── Outgoing LW (urban: add delta) ──
+    d.eflx_lwrad_out(p) += eflx_lwrad_del;
+    d.eflx_lwrad_net(p) += eflx_lwrad_del;
+  }
 
-  Kokkos::parallel_for("SoilFlxUrb_PatchFluxCorr", nfp,
-      KOKKOS_LAMBDA(const int fp) {
-        const int p = d.filter_nolakep(fp);
-        const int c = d.patch_column(p);
-        const double tinc_c = d.tinc(c);
+  // ── Pass 6: column -- p2c of errsoi (every column zeroed) ──
+  d.errsoi_col(c) = 0.0;
+  if (active && d.patch_active(p)) d.errsoi_col(c) += d.errsoi_patch(p) * d.wtcol(p);
 
-        d.eflx_sh_grnd(p) += tinc_c * d.cgrnds(p);
-        d.qflx_evap_soi(p) += tinc_c * d.cgrndl(p);
+  // ── Pass 7: column p2c of the evaporation family, snow capping and
+  //    canopy water -- the natural variant's Pass 7 (ELM's
+  //    elm_drv_patch2col), which the coupled urban surface's balance check
+  //    and hydrology read. Only when the column views exist (the coupled
+  //    path; no replay calls this). ──
+  if (!active || d.qflx_evap_tot_col.extent(0) == 0) return;
+  d.qflx_snwcp_ice_col(c) = 0.0;
+  d.qflx_snwcp_liq_col(c) = 0.0;
+  d.qflx_evap_tot_col(c) = 0.0;
+  d.h2ocan_col(c) = 0.0;
+  d.qflx_evap_grnd_col(c) = 0.0;
+  d.qflx_sub_snow_col(c) = 0.0;
+  d.qflx_dew_snow_col(c) = 0.0;
+  d.qflx_dew_grnd_col(c) = 0.0;
+  d.qflx_ev_soil_col(c) = 0.0;
+  d.qflx_ev_h2osfc_col(c) = 0.0;
+  if (d.patch_active(p) && d.wtcol(p) > 0.0) {
+    const double w = d.wtcol(p);
+    d.qflx_snwcp_ice_col(c) += d.qflx_snwcp_ice(p) * w;
+    d.qflx_snwcp_liq_col(c) += d.qflx_snwcp_liq(p) * w;
+    d.qflx_evap_tot_col(c) += d.qflx_evap_tot(p) * w;
+    d.h2ocan_col(c) += d.h2ocan(p) * w;
+    d.qflx_evap_grnd_col(c) += d.qflx_evap_grnd(p) * w;
+    d.qflx_sub_snow_col(c) += d.qflx_sub_snow(p) * w;
+    d.qflx_dew_snow_col(c) += d.qflx_dew_snow(p) * w;
+    d.qflx_dew_grnd_col(c) += d.qflx_dew_grnd(p) * w;
+    d.qflx_ev_soil_col(c) += d.qflx_ev_soil(p) * w;
+    d.qflx_ev_h2osfc_col(c) += d.qflx_ev_h2osfc(p) * w;
+  }
+}
 
-        // Urban: all ground evap goes to snow
-        d.qflx_ev_snow(p) = d.qflx_evap_soi(p);
-        d.qflx_ev_soil(p) = 0.0;
-        d.qflx_ev_h2osfc(p) = 0.0;
-
-        if (d.patch_active(p)) {
-          Kokkos::atomic_add(&d.topsoil_evap_tot(c),
-                             d.qflx_evap_soi(p) * d.wtcol(p));
-        }
-      });
-  Kokkos::fence();
-
-  // ════════════════════════════════════════════════════════════════════
-  // Pass 3: Column-level — egirat
-  // ════════════════════════════════════════════════════════════════════
-
-  Kokkos::parallel_for("SoilFlxUrb_InitEgirat", nc,
-      KOKKOS_LAMBDA(const int c) { d.egirat(c) = 1.0; });
-  Kokkos::fence();
-
-  Kokkos::parallel_for("SoilFlxUrb_Egirat", nfc,
-      KOKKOS_LAMBDA(const int fc) {
-        const int c = d.filter_nolakec(fc);
-        if (d.topsoil_evap_tot(c) > d.egsmax(c)) {
-          d.egirat(c) = d.egsmax(c) / d.topsoil_evap_tot(c);
-        }
-      });
-  Kokkos::fence();
-
-  // ════════════════════════════════════════════════════════════════════
-  // Pass 4: Zero patch outputs
-  // ════════════════════════════════════════════════════════════════════
-
-  Kokkos::parallel_for("SoilFlxUrb_ZeroPatchOut", np,
-      KOKKOS_LAMBDA(const int p) {
-        d.eflx_sh_tot(p)      = 0.0;
-        d.eflx_lh_tot(p)      = 0.0;
-        d.eflx_lh_vege(p)     = 0.0;
-        d.eflx_lh_vegt(p)     = 0.0;
-        d.eflx_lh_grnd(p)     = 0.0;
-        d.eflx_soil_grnd(p)   = 0.0;
-        d.qflx_evap_tot(p)    = 0.0;
-        d.qflx_evap_can(p)    = 0.0;
-        d.qflx_evap_grnd(p)   = 0.0;
-        d.qflx_sub_snow(p)    = 0.0;
-        d.qflx_dew_snow(p)    = 0.0;
-        d.qflx_dew_grnd(p)    = 0.0;
-        d.errsoi_patch(p)     = 0.0;
-      });
-  Kokkos::fence();
-
-  // ════════════════════════════════════════════════════════════════════
-  // Pass 5: Main patch-level — urban-only physics
-  // ════════════════════════════════════════════════════════════════════
-
-  Kokkos::parallel_for("SoilFlxUrb_MainPatch", nfp,
-      KOKKOS_LAMBDA(const int fp) {
-        const int p = d.filter_nolakep(fp);
-        const int c = d.patch_column(p);
-
-        const int snl_val = d.snl(c);
-        const int j_top = snl_val + NLEVSNO;
-
-        const double fse  = d.frac_sno_eff(c);
-        const double fh2o = d.frac_h2osfc(c);
-        const double emg_c = d.emg(c);
-        const double htvp_c = d.htvp(c);
-        const double t_grnd0_c = d.t_grnd0(c);
-        const double tinc_c = d.tinc(c);
-
-        // ── Correct for excess evaporation ──
-        if (d.egirat(c) < 1.0) {
-          const double save_qflx = d.qflx_evap_soi(p);
-          d.qflx_evap_soi(p) *= d.egirat(c);
-          d.eflx_sh_grnd(p) += (save_qflx - d.qflx_evap_soi(p)) * htvp_c;
-          d.qflx_ev_snow(p) *= d.egirat(c);
-          d.qflx_ev_soil(p) *= d.egirat(c);
-          d.qflx_ev_h2osfc(p) *= d.egirat(c);
-        }
-
-        // ── Ground heat flux (urban) ──
-        const double eflx_lwrad_del = 4.0 * emg_c * SB
-            * t_grnd0_c * t_grnd0_c * t_grnd0_c * tinc_c;
-
-        d.eflx_soil_grnd(p) =
-            d.sabg(p) + d.dlrad(p)
-            - d.eflx_lwrad_net(p) - eflx_lwrad_del
-            - (d.eflx_sh_grnd(p) + d.qflx_evap_soi(p) * htvp_c
-               + d.qflx_tran_veg(p) * HVAP)
-            + d.eflx_wasteheat(p) + d.eflx_heat_from_ac(p) + d.eflx_traffic(p);
-
-
-        // ── Total fluxes ──
-        d.eflx_sh_tot(p) = d.eflx_sh_veg(p) + d.eflx_sh_grnd(p);
-        d.qflx_evap_tot(p) = d.qflx_evap_veg(p) + d.qflx_evap_soi(p);
-        d.eflx_lh_tot(p) = HVAP * d.qflx_evap_veg(p) + htvp_c * d.qflx_evap_soi(p);
-
-
-        // ── Evaporation partitioning ──
-        const double ev_snow = d.qflx_ev_snow(p);
-        const double h2oliq_top = d.h2osoi_liq(c, j_top);
-        const double h2oice_top = d.h2osoi_ice(c, j_top);
-        const double total_water = h2oliq_top + h2oice_top;
-
-        if (ev_snow >= 0.0) {
-          if (total_water > 0.0) {
-            double liq_frac = h2oliq_top / total_water;
-            d.qflx_evap_grnd(p) = Kokkos::fmax(ev_snow * liq_frac, 0.0);
-          } else {
-            d.qflx_evap_grnd(p) = 0.0;
-          }
-          d.qflx_sub_snow(p) = ev_snow - d.qflx_evap_grnd(p);
-        } else {
-          if (d.t_grnd(c) < TFRZ) {
-            d.qflx_dew_snow(p) = Kokkos::fabs(ev_snow);
-          } else {
-            d.qflx_dew_grnd(p) = Kokkos::fabs(ev_snow);
-          }
-        }
-
-        // ── Snow capping ──
-        if (snl_val < 0 && d.do_capsnow(c) != 0) {
-          d.qflx_snwcp_liq(p) += fse * d.qflx_dew_grnd(p);
-          d.qflx_snwcp_ice(p) += fse * d.qflx_dew_snow(p);
-        }
-
-        // ── History variables ──
-        d.qflx_evap_can(p) = d.qflx_evap_veg(p) - d.qflx_tran_veg(p);
-        d.eflx_lh_vege(p) = (d.qflx_evap_veg(p) - d.qflx_tran_veg(p)) * HVAP;
-        d.eflx_lh_vegt(p) = d.qflx_tran_veg(p) * HVAP;
-        d.eflx_lh_grnd(p) = d.qflx_evap_soi(p) * htvp_c;
-
-        // ── Energy balance check (urban layer limits) ──
-        const int col_it = d.col_itype(c);
-        const bool is_urb_wr = (col_it == ICOL_SUNWALL ||
-                                col_it == ICOL_SHADEWALL ||
-                                col_it == ICOL_ROOF);
-
-        double errsoi = d.eflx_soil_grnd(p) - d.xmf(c) - d.xmf_h2osfc(c)
-                       - fh2o * (d.t_h2osfc(c) - d.t_h2osfc_bef(c))
-                         * (d.c_h2osfc(c) / dtime)
-                       + d.eflx_h2osfc_to_snow(c);
-
-        if (is_urb_wr) {
-          errsoi += d.eflx_building_heat(c);
-        }
-
-        // Snow layer contributions (skip for wall/roof)
-        for (int j_fort = -NLEVSNO + 1; j_fort <= 0; ++j_fort) {
-          if (j_fort >= snl_val + 1 && j_fort < 1) {
-            const int bp = j_fort + NLEVSNO - 1;
-            if (!is_urb_wr) {
-              errsoi -= fse * (d.t_soisno(c, bp) - d.tssbef(c, bp))
-                           / d.fact(c, bp);
-            }
-          }
-        }
-
-        // Soil layer contributions (NLEVURB limit for walls/roof)
-        for (int j_fort = 1; j_fort <= NLEVGRND; ++j_fort) {
-          if (is_urb_wr && j_fort > NLEVURB) continue;
-          const int bp = j_fort + NLEVSNO - 1;
-          errsoi -= (d.t_soisno(c, bp) - d.tssbef(c, bp)) / d.fact(c, bp);
-        }
-
-        d.errsoi_patch(p) = errsoi;
-
-        // ── Outgoing LW (urban: add delta) ──
-        d.eflx_lwrad_out(p) += eflx_lwrad_del;
-        d.eflx_lwrad_net(p) += eflx_lwrad_del;
-      });
-  Kokkos::fence();
-
-  // ════════════════════════════════════════════════════════════════════
-  // Pass 6: Column-level — p2c for errsoi_col
-  // ════════════════════════════════════════════════════════════════════
-
-  Kokkos::parallel_for("SoilFlxUrb_ZeroErrsoiCol", nc,
-      KOKKOS_LAMBDA(const int c) { d.errsoi_col(c) = 0.0; });
-  Kokkos::fence();
-
-  Kokkos::parallel_for("SoilFlxUrb_P2C_Errsoi", nfp,
-      KOKKOS_LAMBDA(const int fp) {
-        const int p = d.filter_nolakep(fp);
-        const int c = d.patch_column(p);
-        if (d.patch_active(p)) {
-          Kokkos::atomic_add(&d.errsoi_col(c),
-                             d.errsoi_patch(p) * d.wtcol(p));
-        }
-      });
-  Kokkos::fence();
-
-  // ════════════════════════════════════════════════════════════════════
-  // Pass 7: column p2c of the evaporation family, snow capping and canopy
-  // water -- the natural variant's Pass 7 (ELM's elm_drv_patch2col), which
-  // the coupled urban surface's balance check and hydrology read. Only when
-  // the column views exist (the coupled path; no replay calls this).
-  // ════════════════════════════════════════════════════════════════════
-  if (d.qflx_evap_tot_col.extent(0) == 0) return;
-  Kokkos::parallel_for("SoilFlxUrb_ZeroColP2C", nfc,
-      KOKKOS_LAMBDA(const int fc) {
-        const int c = d.filter_nolakec(fc);
-        d.qflx_snwcp_ice_col(c) = 0.0;
-        d.qflx_snwcp_liq_col(c) = 0.0;
-        d.qflx_evap_tot_col(c) = 0.0;
-        d.h2ocan_col(c) = 0.0;
-        d.qflx_evap_grnd_col(c) = 0.0;
-        d.qflx_sub_snow_col(c) = 0.0;
-        d.qflx_dew_snow_col(c) = 0.0;
-        d.qflx_dew_grnd_col(c) = 0.0;
-        d.qflx_ev_soil_col(c) = 0.0;
-        d.qflx_ev_h2osfc_col(c) = 0.0;
-      });
-  Kokkos::fence();
-  Kokkos::parallel_for("SoilFlxUrb_P2C", nfp,
-      KOKKOS_LAMBDA(const int fp) {
-        const int p = d.filter_nolakep(fp);
-        const int c = d.patch_column(p);
-        if (d.patch_active(p) && d.wtcol(p) > 0.0) {
-          const double w = d.wtcol(p);
-          Kokkos::atomic_add(&d.qflx_snwcp_ice_col(c), d.qflx_snwcp_ice(p) * w);
-          Kokkos::atomic_add(&d.qflx_snwcp_liq_col(c), d.qflx_snwcp_liq(p) * w);
-          Kokkos::atomic_add(&d.qflx_evap_tot_col(c), d.qflx_evap_tot(p) * w);
-          Kokkos::atomic_add(&d.h2ocan_col(c), d.h2ocan(p) * w);
-          Kokkos::atomic_add(&d.qflx_evap_grnd_col(c), d.qflx_evap_grnd(p) * w);
-          Kokkos::atomic_add(&d.qflx_sub_snow_col(c), d.qflx_sub_snow(p) * w);
-          Kokkos::atomic_add(&d.qflx_dew_snow_col(c), d.qflx_dew_snow(p) * w);
-          Kokkos::atomic_add(&d.qflx_dew_grnd_col(c), d.qflx_dew_grnd(p) * w);
-          Kokkos::atomic_add(&d.qflx_ev_soil_col(c), d.qflx_ev_soil(p) * w);
-          Kokkos::atomic_add(&d.qflx_ev_h2osfc_col(c), d.qflx_ev_h2osfc(p) * w);
-        }
-      });
+/// Urban SoilFluxes over every landunit of nsurf surface records at once:
+/// D is a device array of the records' data (DeviceStructCopy), each with
+/// n landunits. The records share no data a landunit writes.
+// ELM: SoilFluxesMod :: SoilFluxes (urban columns)
+inline void SoilFluxesUrban(const SoilFluxesData *D, const int nsurf, const int n) {
+  Kokkos::parallel_for("SoilFluxesUrban", nsurf * n, KOKKOS_LAMBDA(const int i) {
+    SoilFluxesUrbanColumn(i % n, D[i / n]);
+  });
   Kokkos::fence();
 }
 

@@ -28,6 +28,136 @@
 
 namespace ELMXX {
 
+/// HydrologyDrainageCommon pass 1 (h2osoi_vol) for one filter column.
+KOKKOS_INLINE_FUNCTION
+void HydrologyDrainageVolColumn(const int c, const HydrologyDrainageData &d) {
+  const int ct = d.ctype(c);
+  const bool is_wall_roof = (ct == ICOL_SUNWALL ||
+                             ct == ICOL_SHADEWALL ||
+                             ct == ICOL_ROOF);
+  for (int j = 0; j < NLEVGRND; ++j) {
+    if (is_wall_roof && j >= NLEVURB) continue;
+    d.h2osoi_vol(c, j) = d.h2osoi_liq(c, j) / (d.dz(c, j) * DENH2O)
+                        + d.h2osoi_ice(c, j) / (d.dz(c, j) * DENICE);
+  }
+}
+
+/// HydrologyDrainageCommon pass 2 (endwb) for one filter column.
+KOKKOS_INLINE_FUNCTION
+void HydrologyDrainageEndWBColumn(const int c, const HydrologyDrainageData &d) {
+  const int ct = d.ctype(c);
+
+  // Base endwb
+  const bool is_urban_no_perv =
+      (ct == ICOL_ROOF || ct == ICOL_SUNWALL ||
+       ct == ICOL_SHADEWALL || ct == ICOL_ROAD_IMPERV);
+
+  double wb;
+  if (is_urban_no_perv) {
+    wb = d.h2ocan(c) + d.h2osno(c);
+  } else {
+    wb = d.h2ocan(c) + d.h2osno(c) + d.h2osfc(c) + d.wa(c);
+  }
+
+  // Accumulate depth integrals and soil water
+  double liq_intg = d.h2osoi_liq_depth_intg(c);
+  double ice_intg = d.h2osoi_ice_depth_intg(c);
+
+  const bool is_wall_roof = (ct == ICOL_SUNWALL ||
+                             ct == ICOL_SHADEWALL ||
+                             ct == ICOL_ROOF);
+  for (int j = 0; j < NLEVGRND; ++j) {
+    if (is_wall_roof && j >= NLEVURB) continue;
+    wb += d.h2osoi_ice(c, j) + d.h2osoi_liq(c, j);
+    liq_intg += d.h2osoi_liq(c, j);
+    ice_intg += d.h2osoi_ice(c, j);
+  }
+
+  // Add stored plant water
+  wb += d.total_plant_stored_h2o(c);
+
+  d.endwb(c) = wb;
+  d.h2osoi_liq_depth_intg(c) = liq_intg;
+  d.h2osoi_ice_depth_intg(c) = ice_intg;
+}
+
+/// HydrologyDrainageCommon pass 4 (flux adjustments, runoff) for one filter column.
+KOKKOS_INLINE_FUNCTION
+void HydrologyDrainageFluxAdjColumn(const int c, const HydrologyDrainageData &d, const int urban) {
+  const double dt = d.dtime;
+
+  const int ct = d.ctype(c);
+  const int lt = d.lun_itype(c);
+  const int t0 = d.col_topounit(c);  // 0-based topounit index
+  const int g0 = d.col_gridcell(c);   // 0-based gridcell index
+  const bool urbpoi_c = (urban < 0) ? (d.lun_urbpoi(c) != 0) : (urban != 0);
+
+  // ── Wetland / ice / ice_mec adjustments ──
+  if (lt == ISTWET || lt == ISTICE || lt == ISTICE_MEC) {
+    d.qflx_drain(c)         = 0.0;
+    d.qflx_drain_perched(c) = 0.0;
+    d.qflx_h2osfc_surf(c)   = 0.0;
+    d.qflx_surf(c)          = 0.0;
+    d.qflx_infl(c)          = 0.0;
+    d.qflx_lnd2ocn(c)       = 0.0;
+    d.qflx_qrgwl(c) = d.forc_rain(t0) + d.forc_snow(t0)
+                     + d.qflx_floodg(g0)
+                     - d.qflx_evap_tot(c) - d.qflx_snwcp_ice(c)
+                     - (d.endwb(c) - d.begwb(c)) / dt;
+
+  } else if (urbpoi_c && ct != ICOL_ROAD_PERV) {
+    // ── Urban non-pervious ──
+    d.qflx_drain_perched(c) = 0.0;
+    d.qflx_h2osfc_surf(c)   = 0.0;
+    d.qflx_rsub_sat(c)      = SPVAL;
+  }
+
+  // ── Total runoff ──
+  d.qflx_runoff(c) = d.qflx_drain(c) + d.qflx_surf(c)
+                    + d.qflx_h2osfc_surf(c) + d.qflx_qrgwl(c)
+                    + d.qflx_drain_perched(c);
+
+  // ── Irrigation demand ──
+  if ((d.col_is_soil(c) || d.col_is_crop(c)) && d.col_active(c)) {
+    d.qflx_irr_demand(c) = -1.0 * d.f_surf_col(c) * d.qflx_irrig(c);
+  }
+
+  // ── Urban / rural runoff split ──
+  if (urbpoi_c) {
+    if (urban < 0) d.qflx_runoff_u(c) = d.qflx_runoff(c);
+  } else if (d.col_is_soil(c) || d.col_is_crop(c)) {
+    if (urban < 0) d.qflx_runoff_r(c) = d.qflx_runoff(c);
+  }
+}
+
+/// The zeroing HydrologyDrainageCommon does with deep_copy, for one column.
+KOKKOS_INLINE_FUNCTION
+void HydrologyDrainageZeroColumn(const int c, const HydrologyDrainageData &d, const int urban) {
+  for (int j = 0; j < static_cast<int>(d.h2osoi_vol.extent(1)); ++j) d.h2osoi_vol(c, j) = 0.0;
+  d.endwb(c) = 0.0;
+  d.h2osoi_liq_depth_intg(c) = 0.0;
+  d.h2osoi_ice_depth_intg(c) = 0.0;
+  d.qflx_glcice_frz(c) = 0.0;
+  d.qflx_runoff(c) = 0.0;
+  if (urban < 0) {
+    d.qflx_runoff_u(c) = 0.0;
+    d.qflx_runoff_r(c) = 0.0;
+  }
+  d.qflx_irr_demand(c) = 0.0;
+}
+
+/// One column of HydrologyDrainageCommon: the zeroing, then (for a column in
+/// the filter) its three passes, in order. Each reads and writes only column c.
+KOKKOS_INLINE_FUNCTION
+void HydrologyDrainageColumn(const int c, const bool inFilter, const HydrologyDrainageData &d,
+                             const int urban) {
+  HydrologyDrainageZeroColumn(c, d, urban);
+  if (!inFilter) return;
+  HydrologyDrainageVolColumn(c, d);
+  HydrologyDrainageEndWBColumn(c, d);
+  HydrologyDrainageFluxAdjColumn(c, d, urban);
+}
+
 /// Host-level multi-pass HydrologyDrainage function.
 // ELM: HydrologyDrainageMod :: HydrologyDrainage
 //
@@ -37,7 +167,6 @@ namespace ELMXX {
 static void HydrologyDrainageCommon(HydrologyDrainageData &d, int urban = -1) {
   const int nfc    = d.numFilterC;
   const int nc     = d.numCols;
-  const double dt  = d.dtime;
 
   // ════════════════════════════════════════════════════════════════════
   // Pass 1: h2osoi_vol — volumetric soil water content
@@ -51,18 +180,7 @@ static void HydrologyDrainageCommon(HydrologyDrainageData &d, int urban = -1) {
   Kokkos::deep_copy(d.h2osoi_vol, 0.0);
 
   Kokkos::parallel_for("HydroDrain_Vol", nfc,
-      KOKKOS_LAMBDA(const int fc) {
-        const int c = d.filter_nolakec(fc);
-        const int ct = d.ctype(c);
-        const bool is_wall_roof = (ct == ICOL_SUNWALL ||
-                                   ct == ICOL_SHADEWALL ||
-                                   ct == ICOL_ROOF);
-        for (int j = 0; j < NLEVGRND; ++j) {
-          if (is_wall_roof && j >= NLEVURB) continue;
-          d.h2osoi_vol(c, j) = d.h2osoi_liq(c, j) / (d.dz(c, j) * DENH2O)
-                              + d.h2osoi_ice(c, j) / (d.dz(c, j) * DENICE);
-        }
-      });
+      KOKKOS_LAMBDA(const int fc) { HydrologyDrainageVolColumn(d.filter_nolakec(fc), d); });
   Kokkos::fence();
 
   // ════════════════════════════════════════════════════════════════════
@@ -80,43 +198,7 @@ static void HydrologyDrainageCommon(HydrologyDrainageData &d, int urban = -1) {
   Kokkos::deep_copy(d.h2osoi_ice_depth_intg, 0.0);
 
   Kokkos::parallel_for("HydroDrain_EndWB", nfc,
-      KOKKOS_LAMBDA(const int fc) {
-        const int c = d.filter_nolakec(fc);
-        const int ct = d.ctype(c);
-
-        // Base endwb
-        const bool is_urban_no_perv =
-            (ct == ICOL_ROOF || ct == ICOL_SUNWALL ||
-             ct == ICOL_SHADEWALL || ct == ICOL_ROAD_IMPERV);
-
-        double wb;
-        if (is_urban_no_perv) {
-          wb = d.h2ocan(c) + d.h2osno(c);
-        } else {
-          wb = d.h2ocan(c) + d.h2osno(c) + d.h2osfc(c) + d.wa(c);
-        }
-
-        // Accumulate depth integrals and soil water
-        double liq_intg = d.h2osoi_liq_depth_intg(c);
-        double ice_intg = d.h2osoi_ice_depth_intg(c);
-
-        const bool is_wall_roof = (ct == ICOL_SUNWALL ||
-                                   ct == ICOL_SHADEWALL ||
-                                   ct == ICOL_ROOF);
-        for (int j = 0; j < NLEVGRND; ++j) {
-          if (is_wall_roof && j >= NLEVURB) continue;
-          wb += d.h2osoi_ice(c, j) + d.h2osoi_liq(c, j);
-          liq_intg += d.h2osoi_liq(c, j);
-          ice_intg += d.h2osoi_ice(c, j);
-        }
-
-        // Add stored plant water
-        wb += d.total_plant_stored_h2o(c);
-
-        d.endwb(c) = wb;
-        d.h2osoi_liq_depth_intg(c) = liq_intg;
-        d.h2osoi_ice_depth_intg(c) = ice_intg;
-      });
+      KOKKOS_LAMBDA(const int fc) { HydrologyDrainageEndWBColumn(d.filter_nolakec(fc), d); });
   Kokkos::fence();
 
   // ════════════════════════════════════════════════════════════════════
@@ -144,51 +226,7 @@ static void HydrologyDrainageCommon(HydrologyDrainageData &d, int urban = -1) {
   // ════════════════════════════════════════════════════════════════════
 
   Kokkos::parallel_for("HydroDrain_FluxAdj", nfc,
-      KOKKOS_LAMBDA(const int fc) {
-        const int c  = d.filter_nolakec(fc);
-        const int ct = d.ctype(c);
-        const int lt = d.lun_itype(c);
-        const int t0 = d.col_topounit(c);  // 0-based topounit index
-        const int g0 = d.col_gridcell(c);   // 0-based gridcell index
-        const bool urbpoi_c = (urban < 0) ? (d.lun_urbpoi(c) != 0) : (urban != 0);
-
-        // ── Wetland / ice / ice_mec adjustments ──
-        if (lt == ISTWET || lt == ISTICE || lt == ISTICE_MEC) {
-          d.qflx_drain(c)         = 0.0;
-          d.qflx_drain_perched(c) = 0.0;
-          d.qflx_h2osfc_surf(c)   = 0.0;
-          d.qflx_surf(c)          = 0.0;
-          d.qflx_infl(c)          = 0.0;
-          d.qflx_lnd2ocn(c)       = 0.0;
-          d.qflx_qrgwl(c) = d.forc_rain(t0) + d.forc_snow(t0)
-                           + d.qflx_floodg(g0)
-                           - d.qflx_evap_tot(c) - d.qflx_snwcp_ice(c)
-                           - (d.endwb(c) - d.begwb(c)) / dt;
-
-        } else if (urbpoi_c && ct != ICOL_ROAD_PERV) {
-          // ── Urban non-pervious ──
-          d.qflx_drain_perched(c) = 0.0;
-          d.qflx_h2osfc_surf(c)   = 0.0;
-          d.qflx_rsub_sat(c)      = SPVAL;
-        }
-
-        // ── Total runoff ──
-        d.qflx_runoff(c) = d.qflx_drain(c) + d.qflx_surf(c)
-                          + d.qflx_h2osfc_surf(c) + d.qflx_qrgwl(c)
-                          + d.qflx_drain_perched(c);
-
-        // ── Irrigation demand ──
-        if ((d.col_is_soil(c) || d.col_is_crop(c)) && d.col_active(c)) {
-          d.qflx_irr_demand(c) = -1.0 * d.f_surf_col(c) * d.qflx_irrig(c);
-        }
-
-        // ── Urban / rural runoff split ──
-        if (urbpoi_c) {
-          if (urban < 0) d.qflx_runoff_u(c) = d.qflx_runoff(c);
-        } else if (d.col_is_soil(c) || d.col_is_crop(c)) {
-          if (urban < 0) d.qflx_runoff_r(c) = d.qflx_runoff(c);
-        }
-      });
+      KOKKOS_LAMBDA(const int fc) { HydrologyDrainageFluxAdjColumn(d.filter_nolakec(fc), d, urban); });
   Kokkos::fence();
 }
 

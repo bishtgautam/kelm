@@ -5,6 +5,7 @@
 #include "utils/DataTypes.h"
 #include "main/HistData.h"
 #include "utils/KokkosViewMacros.h"
+#include "utils/DeviceStructCopy.h"
 #include "data_types/NaturalColumnData.h"
 #include "biogeophys/SnowSnicarRTData.h"
 #include "biogeophys/SnowSnicarAgeData.h"
@@ -30,6 +31,8 @@
 #include "data_types/LakePersistentData.h"
 
 #include <Kokkos_Core.hpp>
+
+#include <memory>
 
 namespace ELMXX {
 
@@ -83,8 +86,16 @@ struct _p_ELMxx {
     UrbanSurfaceWaterData wallWater[2];  // sunlit, shaded wall: no water
     UrbanRoadSoilData     noRoadSoil[3]; // roof, sunlit, shaded wall: spval soil properties
     Array1DR8 t_grnd0, tinc, egsmax, topsoil_evap_tot, egirat;
-    Array2DR8 fact_out, fn_out;
+    Array2DR8 fact_out[5], fn_out[5];  // the solve's per-surface scratch (one launch solves all five)
   } urbanAux;
+  /// Device copies of `urban`, `urbanAux` and `cell` that the urban kernels
+  /// read through a pointer instead of capturing them (utils/DeviceStructCopy.h:
+  /// `urban` alone is about a thousand views), and the urban drivers' cache of
+  /// the surface references made from them (ELMxxUrban.cpp).
+  DeviceStructCopy<UrbanData> urbanDevice{"urban_device"};
+  DeviceStructCopy<UrbanAux> urbanAuxDevice{"urbanAux_device"};
+  DeviceStructCopy<CellData> cellDevice{"cell_device"};
+  std::shared_ptr<void> urbanRefCache;
   LakeColumnData    lakeCol;      // lake surface: column state (Stage 6.5)
   LakePatchData     lakePatch;    // lake surface: patch state (Stage 6.5)
   bool lakeSurfaceAllocated = false;

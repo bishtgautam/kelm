@@ -12,16 +12,18 @@ namespace ELMXX {
 
 /// Launch the UrbanFluxes kernel over all urban landunits.
 // ELM: UrbanFluxesMod :: UrbanFluxes (driver)
-void ComputeUrbanFluxes(_p_ELMxx &elm) {
+/// U is the device copy of elm.urban (_p_ELMxx::urbanDevice): the kernels
+/// read the record through it instead of capturing it, about a thousand
+/// views (utils/DeviceStructCopy.h).
+void ComputeUrbanFluxes(_p_ELMxx &elm, const UrbanData *U) {
   const int nLandunits = elm.urban.numLandunits;
   if (nLandunits == 0) return;
-
-  const auto urban = elm.urban;
 
   // Zero-init per-surface flux outputs
   Kokkos::parallel_for(
       "UrbanFluxes_ZeroInit", nLandunits,
       KOKKOS_LAMBDA(const int l) {
+        const UrbanData &urban = *U;
         // Per-surface: cgrnds, cgrndl, eflx_sh_grnd; qflx_evap_soi, qflx_tran_veg
         // where the surface holds water (walls have none)
         urban.roof.energy.cgrnds(l)       = 0.0;
@@ -59,10 +61,15 @@ void ComputeUrbanFluxes(_p_ELMxx &elm) {
   Kokkos::parallel_for(
       "UrbanFluxes", nLandunits,
       KOKKOS_LAMBDA(const int l) {
+        const UrbanData &urban = *U;
         if (urban.active(l) == 0) return;   // ELM: filter_urbanl is active-only
         UrbanFluxesLandunit(l, urban);
       });
   Kokkos::fence();
+}
+
+void ComputeUrbanFluxes(_p_ELMxx &elm) {
+  ComputeUrbanFluxes(elm, elm.urbanDevice.Sync(&elm.urban));
 }
 
 } // namespace ELMXX

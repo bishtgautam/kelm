@@ -57,9 +57,9 @@ namespace ELMXX {
 /// The C handle of a model object (every _p_ELMxx is created as one).
 inline ELMxxType Handle(_p_ELMxx &e) { return static_cast<::_p_ELMxx *>(&e); }
 
-void ComputeUrbanRadiation(_p_ELMxx &elm);
-void ComputeUrbanFluxes(_p_ELMxx &elm);
-void ComputeUrbanAlbedo(_p_ELMxx &elm);
+void ComputeUrbanRadiation(_p_ELMxx &elm, const UrbanData *U);
+void ComputeUrbanFluxes(_p_ELMxx &elm, const UrbanData *U);
+void ComputeUrbanAlbedo(_p_ELMxx &elm, const UrbanData *U);
 
 namespace {
 
@@ -67,11 +67,17 @@ constexpr int S_ROOF = 0, S_SUNW = 1, S_SHDW = 2, S_IMPR = 3, S_PERR = 4;
 constexpr int NSURF = 5;
 /// The surfaces that hold snow and water (UrbanSurfaceData records).
 constexpr int WET[3] = {S_ROOF, S_IMPR, S_PERR};
+constexpr int NWET = 3;
+/// WET[i] where a kernel needs it (a namespace-scope array is host memory).
+KOKKOS_INLINE_FUNCTION int WetSurface(int i) {
+  return i == 0 ? S_ROOF : (i == 1 ? S_IMPR : S_PERR);
+}
 
 KOKKOS_INLINE_FUNCTION bool IsRoofOrWall(int ct) {
   return ct == ICOL_ROOF || ct == ICOL_SUNWALL || ct == ICOL_SHADEWALL;
 }
 
+KOKKOS_INLINE_FUNCTION
 const UrbanSurfaceRadData &Rad(const UrbanData &u, int s) {
   switch (s) {
   case S_ROOF: return u.roof.rad;
@@ -81,6 +87,7 @@ const UrbanSurfaceRadData &Rad(const UrbanData &u, int s) {
   default:     return u.perviousRoad.rad;
   }
 }
+KOKKOS_INLINE_FUNCTION
 const UrbanSurfaceEnergyData &Energy(const UrbanData &u, int s) {
   switch (s) {
   case S_ROOF: return u.roof.energy;
@@ -90,6 +97,7 @@ const UrbanSurfaceEnergyData &Energy(const UrbanData &u, int s) {
   default:     return u.perviousRoad.energy;
   }
 }
+KOKKOS_INLINE_FUNCTION
 const ThermalLayerData &Thermal(const UrbanData &u, int s) {
   switch (s) {
   case S_ROOF: return u.roof.thermal;
@@ -107,6 +115,7 @@ const UrbanRoadSoilData &RoadSoil(const _p_ELMxx &e, int s) {
 }
 
 /// The roof's or a road's record (s in WET).
+KOKKOS_INLINE_FUNCTION
 const UrbanSurfaceData &Wet(const UrbanData &u, int s) {
   return (s == S_ROOF) ? u.roof : (s == S_IMPR) ? u.imperviousRoad : u.perviousRoad;
 }
@@ -164,8 +173,8 @@ UrbanSurfaceRef MakeUrbanSurfaceRefImpl(_p_ELMxx &e, int s) {
   r.egsmax = a.egsmax;
   r.topsoil_evap_tot = a.topsoil_evap_tot;
   r.egirat = a.egirat;
-  r.fact_out = a.fact_out;
-  r.fn_out = a.fn_out;
+  r.fact_out = a.fact_out[s];
+  r.fn_out = a.fn_out[s];
   return r;
 }
 
@@ -174,51 +183,106 @@ UrbanSurfaceRef MakeUrbanSurfaceRefImpl(_p_ELMxx &e, int s) {
 UrbanSurfaceRef MakeUrbanSurfaceRef(_p_ELMxx &e, int s) { return MakeUrbanSurfaceRefImpl(e, s); }
 
 // ═══════════════════════════════════════════════════════════════════════
+// The urban records on the device
+// ═══════════════════════════════════════════════════════════════════════
+//
+// Why: the urban kernels captured `urban` (about a thousand views),
+// `urbanAux` or a surface reference (about 250) by value, so every launch
+// passed tens of KB to the GPU, which CUDA can only do through a copy to
+// device memory that the launch waits on, and copied the struct on the
+// host first, one reference count per view. Launched per surface, several
+// times per phase, that was most of the urban time on 4 GPUs (global f09
+// mixed dataset, 2026-11-09). The kernels now read device copies of the
+// records through pointers (utils/DeviceStructCopy.h), and where the
+// surfaces are independent one launch covers all of them.
+
+namespace {
+
+/// The five surface references, made on the host from `urban` and
+/// `urbanAux` and copied to the device; remade only when either changed.
+struct UrbanRefCache {
+  unsigned long urbanGen = 0, auxGen = 0;
+  bool made = false;
+  UrbanSurfaceRef ref[NSURF];
+  const UrbanSurfaceRef *R = nullptr;
+  DeviceStructCopy<UrbanSurfaceRef> refsDevice{"urbanRefs_device"};
+  DeviceStructCopy<SoilFluxesData> soilFluxesDevice{"urbanSoilFluxes_device"};
+  DeviceStructCopy<SoilTemperatureData> soilTemperatureDevice{"urbanSoilTemperature_device"};
+  DeviceStructCopy<SurfaceRunoffInfiltrationData> runoffDevice{"urbanRunoff_device"};
+  DeviceStructCopy<HydrologyDrainageData> drainageDevice{"urbanDrainage_device"};
+};
+
+/// What an urban driver's kernels read, by pointer, and its host views.
+struct UrbanDevice {
+  const UrbanData *U = nullptr;               // device copy of e.urban
+  const _p_ELMxx::UrbanAux *A = nullptr;      // device copy of e.urbanAux
+  const UrbanSurfaceRef *R = nullptr;         // device, the NSURF references
+  const UrbanSurfaceRef *ref = nullptr;       // host, the same references
+  int nl = 0;                                 // urban landunits
+  int na = 0;                                 // active ones (the filter's length)
+  UrbanRefCache *cache = nullptr;
+};
+
+UrbanDevice Device(_p_ELMxx &e) {
+  if (!e.urbanRefCache) e.urbanRefCache = std::make_shared<UrbanRefCache>();
+  auto &c = *static_cast<UrbanRefCache *>(e.urbanRefCache.get());
+  UrbanDevice d;
+  d.U = e.urbanDevice.Sync(&e.urban);
+  d.A = e.urbanAuxDevice.Sync(&e.urbanAux);
+  if (!c.made || c.urbanGen != e.urbanDevice.Generation() ||
+      c.auxGen != e.urbanAuxDevice.Generation()) {
+    for (int s = 0; s < NSURF; ++s) c.ref[s] = MakeUrbanSurfaceRefImpl(e, s);
+    c.R = c.refsDevice.Sync(c.ref, NSURF);
+    c.urbanGen = e.urbanDevice.Generation();
+    c.auxGen = e.urbanAuxDevice.Generation();
+    c.made = true;
+  }
+  d.R = c.R;
+  d.ref = c.ref;
+  d.nl = e.numUrbanLandunits;
+  d.na = e.urbanAux.numActive;
+  d.cache = &c;
+  return d;
+}
+
+} // namespace
+
+// ═══════════════════════════════════════════════════════════════════════
 // The column kernels' view builders for an urban surface record: the
 // natural builders' (ELMxx.cpp) assignments, each field taken from the
 // record member that holds it (docs/data_structures.md §4.4). Kept in step
 // with the natural builders by construction: generated from them.
 // ═══════════════════════════════════════════════════════════════════════
 
-void RefreshCombinedFromSplitUrban(const UrbanSurfaceRef &s) {
+void RefreshCombinedUrban(const UrbanDevice &dv) {
   // Only the active landunits, the ones every urban kernel runs over: no
   // reader takes a zero-weight landunit's combined layers (history skips
   // it, as ELM's c2g does). Copying every landunit on the rank, 20 layers
   // of 12 arrays, was memory-bound and cost more than the physics kernels:
   // 4.4 s of the urban steps' 7.4 s over two months of the global f09
-  // mixed dataset (2026-11-08). The lambda captures only these views, not
-  // the record of several hundred.
-  const auto t_soisno = s.energy.t_soisno;
-  const auto dz = s.energy.dz;
-  const auto liq = s.water.h2osoi_liq;
-  const auto ice = s.water.h2osoi_ice;
-  const auto t_sno = s.snowsoil.t_soisno_sno;
-  const auto liq_sno = s.snowsoil.h2osoi_liq_sno;
-  const auto ice_sno = s.snowsoil.h2osoi_ice_sno;
-  const auto dz_sno = s.snowsoil.dz_sno;
-  const auto t_soi = s.thermal.t_soisno_soi;
-  const auto liq_soi = s.snowsoil.h2osoi_liq_soi;
-  const auto ice_soi = s.snowsoil.h2osoi_ice_soi;
-  const auto dz_soi = s.thermal.dz_soi;
-  // The surface's own layers: NLEVGRND on a natural column or road,
-  // nlevurb on a roof or wall, whose deeper combined slots stay as seeded.
-  const int nlev = s.thermal.nlev;
-  const auto filter = s.filter_urbanc;
-  Kokkos::parallel_for("RefreshCombinedFromSplitUrban", s.numFilterUrbanC,
-                       KOKKOS_LAMBDA(const int f) {
-    const int c = filter(f);
+  // mixed dataset (2026-11-08). Every surface in one launch: each writes
+  // only its own record.
+  const UrbanSurfaceRef *R = dv.R;
+  const int na = dv.na;
+  Kokkos::parallel_for("RefreshCombinedFromSplitUrban", NSURF * na,
+                       KOKKOS_LAMBDA(const int i) {
+    const UrbanSurfaceRef &s = R[i / na];
+    const int c = s.filter_urbanc(i % na);
     for (int j = 0; j < NLEVSNO; ++j) {
       const int sj = ElmSnowSlot(j);
-      t_soisno(c, j) = t_sno(c, sj);
-      liq(c, j)      = liq_sno(c, sj);
-      ice(c, j)      = ice_sno(c, sj);
-      dz(c, j)       = dz_sno(c, sj);
+      s.energy.t_soisno(c, j)   = s.snowsoil.t_soisno_sno(c, sj);
+      s.water.h2osoi_liq(c, j)  = s.snowsoil.h2osoi_liq_sno(c, sj);
+      s.water.h2osoi_ice(c, j)  = s.snowsoil.h2osoi_ice_sno(c, sj);
+      s.energy.dz(c, j)         = s.snowsoil.dz_sno(c, sj);
     }
+    // The surface's own layers: NLEVGRND on a natural column or road,
+    // nlevurb on a roof or wall, whose deeper combined slots stay as seeded.
+    const int nlev = s.thermal.nlev;
     for (int j = 0; j < nlev; ++j) {
-      t_soisno(c, NLEVSNO + j) = t_soi(c, j);
-      liq(c, NLEVSNO + j)      = liq_soi(c, j);
-      ice(c, NLEVSNO + j)      = ice_soi(c, j);
-      dz(c, NLEVSNO + j)       = dz_soi(c, j);
+      s.energy.t_soisno(c, NLEVSNO + j)  = s.thermal.t_soisno_soi(c, j);
+      s.water.h2osoi_liq(c, NLEVSNO + j) = s.snowsoil.h2osoi_liq_soi(c, j);
+      s.water.h2osoi_ice(c, NLEVSNO + j) = s.snowsoil.h2osoi_ice_soi(c, j);
+      s.energy.dz(c, NLEVSNO + j)        = s.thermal.dz_soi(c, j);
     }
   });
   Kokkos::fence();
@@ -782,11 +846,10 @@ HydrologyDrainageData BuildHydrologyDrainageViewUrban(ELMxxType elm, const Urban
   return d;
 }
 
-void ExpandSoilTemperatureStateUrban(const UrbanSurfaceRef &s) {
-  const int nc = s.nc;
-  const auto r = s;
+/// One column of a surface: its state into the solve's _p1 layout.
+KOKKOS_INLINE_FUNCTION
+void ExpandSoilTemperatureColumnUrban(const UrbanSurfaceRef &r, const int c) {
   const int nlev = r.thermal.nlev;
-
   // Counterpart of the collapse below. SoilTemperature works in the _p1
   // layout -- snow[0..NLEVSNO-1], a standing-surface-water node at NLEVSNO,
   // then soil -- and _p1 was written only by the init push and by
@@ -794,139 +857,129 @@ void ExpandSoilTemperatureStateUrban(const UrbanSurfaceRef &s) {
   // so its phase change ran on a soil column that drifted from the real one
   // for the whole run (H9). 1x1_brazil never freezes, so it could not show
   // this; a freezing case would.
-  Kokkos::parallel_for("ExpandSoilTemperatureUrban", nc,
-      KOKKOS_LAMBDA(const int c) {
-        constexpr int nlevsno = NLEVSNO;
-        for (int j = 0; j < nlevsno; ++j) {
-          const int sj = ElmSnowSlot(j);   // _p1 is ELM-ordered
-          r.energy.t_soisno_p1(c, j)   = r.snowsoil.t_soisno_sno(c, sj);
-          r.water.h2osoi_liq_p1(c, j) = r.snowsoil.h2osoi_liq_sno(c, sj);
-          r.water.h2osoi_ice_p1(c, j) = r.snowsoil.h2osoi_ice_sno(c, sj);
-        }
-        // The standing-surface-water node: liquid is h2osfc, no ice, and it
-        // sits at the surface-water temperature.
-        r.energy.t_soisno_p1(c, nlevsno)   = r.energy.t_h2osfc(c);
-        r.water.h2osoi_liq_p1(c, nlevsno) = r.water.h2osfc(c);
-        r.water.h2osoi_ice_p1(c, nlevsno) = 0.0;
+  constexpr int nlevsno = NLEVSNO;
+  for (int j = 0; j < nlevsno; ++j) {
+    const int sj = ElmSnowSlot(j);   // _p1 is ELM-ordered
+    r.energy.t_soisno_p1(c, j)   = r.snowsoil.t_soisno_sno(c, sj);
+    r.water.h2osoi_liq_p1(c, j) = r.snowsoil.h2osoi_liq_sno(c, sj);
+    r.water.h2osoi_ice_p1(c, j) = r.snowsoil.h2osoi_ice_sno(c, sj);
+  }
+  // The standing-surface-water node: liquid is h2osfc, no ice, and it
+  // sits at the surface-water temperature.
+  r.energy.t_soisno_p1(c, nlevsno)   = r.energy.t_h2osfc(c);
+  r.water.h2osoi_liq_p1(c, nlevsno) = r.water.h2osfc(c);
+  r.water.h2osoi_ice_p1(c, nlevsno) = 0.0;
 
-        // The surface's own layers (thermal.nlev: NLEVGRND, or nlevurb on a
-        // roof or wall); deeper _p1 slots keep their spval.
-        for (int j = 0; j < nlev; ++j) {
-          const int pj = nlevsno + 1 + j;
-          r.energy.t_soisno_p1(c, pj)   = r.thermal.t_soisno_soi(c, j);
-          r.water.h2osoi_liq_p1(c, pj) = r.snowsoil.h2osoi_liq_soi(c, j);
-          r.water.h2osoi_ice_p1(c, pj) = r.snowsoil.h2osoi_ice_soi(c, j);
-        }
+  // The surface's own layers (thermal.nlev: NLEVGRND, or nlevurb on a
+  // roof or wall); deeper _p1 slots keep their spval.
+  for (int j = 0; j < nlev; ++j) {
+    const int pj = nlevsno + 1 + j;
+    r.energy.t_soisno_p1(c, pj)   = r.thermal.t_soisno_soi(c, j);
+    r.water.h2osoi_liq_p1(c, pj) = r.snowsoil.h2osoi_liq_soi(c, j);
+    r.water.h2osoi_ice_p1(c, pj) = r.snowsoil.h2osoi_ice_soi(c, j);
+  }
 
-        // GEOMETRY (G2b, restored). dz_p1/z_p1/zi_p1 are otherwise written
-        // only by elmxx_soil_kernel_init, so a snow layer appearing mid-run
-        // enters the solve with dz = 0.
-        //
-        // This was reverted once, because with G6 outstanding it turned an
-        // inert snow layer into a live one carrying a wildly wrong surface
-        // flux. G6 is fixed now, and the rebuild is required rather than
-        // merely correct: one zero-thickness layer was inert, but a
-        // multi-layer pack of them makes the tridiagonal solve divide by
-        // zero, which is G8.
-        //
-        // Only the snow half and the standing-water node are rebuilt; the
-        // soil half is static. zi_p1(nlevsno) is the ground surface, the
-        // anchor the stack hangs from, so z and zi go negative above it as
-        // ELM has them.
-        //
-        // The top layer is placed WITHOUT this step's snowfall. ELM's
-        // CanopyHydrology adds dz_snowf*dtime to dz(snl+1) but recomputes
-        // z/zi only in Combine/Divide at the end of the step, so its solve
-        // uses the new dz with last step's node and top interface. Rebuilding
-        // from the current dz instead put the top node 1 mm higher per 2 mm
-        // of new snow and moved the top-layer temperature 1.6e-2 K in one
-        // snowfall step from identical state (2026-10-04 probe). dz_p1 stays
-        // the current thickness, as ELM's dz does.
-        r.energy.zi_p1(c, nlevsno) = 0.0;
-        const int nsnow = -r.snowsoil.snl(c);
-        for (int sslot = 0; sslot < nsnow; ++sslot) {
-          const int e = ElmSnowSlot(sslot);   // _p1 is ELM-ordered
-          const double dzs = r.snowsoil.dz_sno(c, sslot);
-          const double dz_geom = (sslot == nsnow - 1)
-              ? dzs - r.snowsoil.dz_snowf_top(c) : dzs;
-          r.energy.dz_p1(c, e) = dzs;
-          r.energy.z_p1(c, e)  = r.energy.zi_p1(c, e + 1) - 0.5 * dz_geom;
-          r.energy.zi_p1(c, e) = r.energy.zi_p1(c, e + 1) - dz_geom;
-        }
-        r.snowsoil.dz_snowf_top(c) = 0.0;
-        for (int sslot = nsnow; sslot < nlevsno; ++sslot) {
-          const int e = ElmSnowSlot(sslot);
-          r.energy.dz_p1(c, e) = 0.0;
-          r.energy.z_p1(c, e)  = 0.0;
-          r.energy.zi_p1(c, e) = 0.0;
-        }
-        const double dz_ssw = r.water.h2osfc(c) / 1000.0;
-        r.energy.dz_p1(c, nlevsno) = dz_ssw;
-        r.energy.z_p1(c, nlevsno)  = 0.5 * dz_ssw;
-
-      });
-  Kokkos::fence();
+  // GEOMETRY (G2b, restored). dz_p1/z_p1/zi_p1 are otherwise written
+  // only by elmxx_soil_kernel_init, so a snow layer appearing mid-run
+  // enters the solve with dz = 0.
+  //
+  // This was reverted once, because with G6 outstanding it turned an
+  // inert snow layer into a live one carrying a wildly wrong surface
+  // flux. G6 is fixed now, and the rebuild is required rather than
+  // merely correct: one zero-thickness layer was inert, but a
+  // multi-layer pack of them makes the tridiagonal solve divide by
+  // zero, which is G8.
+  //
+  // Only the snow half and the standing-water node are rebuilt; the
+  // soil half is static. zi_p1(nlevsno) is the ground surface, the
+  // anchor the stack hangs from, so z and zi go negative above it as
+  // ELM has them.
+  //
+  // The top layer is placed WITHOUT this step's snowfall. ELM's
+  // CanopyHydrology adds dz_snowf*dtime to dz(snl+1) but recomputes
+  // z/zi only in Combine/Divide at the end of the step, so its solve
+  // uses the new dz with last step's node and top interface. Rebuilding
+  // from the current dz instead put the top node 1 mm higher per 2 mm
+  // of new snow and moved the top-layer temperature 1.6e-2 K in one
+  // snowfall step from identical state (2026-10-04 probe). dz_p1 stays
+  // the current thickness, as ELM's dz does.
+  r.energy.zi_p1(c, nlevsno) = 0.0;
+  const int nsnow = -r.snowsoil.snl(c);
+  for (int sslot = 0; sslot < nsnow; ++sslot) {
+    const int e = ElmSnowSlot(sslot);   // _p1 is ELM-ordered
+    const double dzs = r.snowsoil.dz_sno(c, sslot);
+    const double dz_geom = (sslot == nsnow - 1)
+        ? dzs - r.snowsoil.dz_snowf_top(c) : dzs;
+    r.energy.dz_p1(c, e) = dzs;
+    r.energy.z_p1(c, e)  = r.energy.zi_p1(c, e + 1) - 0.5 * dz_geom;
+    r.energy.zi_p1(c, e) = r.energy.zi_p1(c, e + 1) - dz_geom;
+  }
+  r.snowsoil.dz_snowf_top(c) = 0.0;
+  for (int sslot = nsnow; sslot < nlevsno; ++sslot) {
+    const int e = ElmSnowSlot(sslot);
+    r.energy.dz_p1(c, e) = 0.0;
+    r.energy.z_p1(c, e)  = 0.0;
+    r.energy.zi_p1(c, e) = 0.0;
+  }
+  const double dz_ssw = r.water.h2osfc(c) / 1000.0;
+  r.energy.dz_p1(c, nlevsno) = dz_ssw;
+  r.energy.z_p1(c, nlevsno)  = 0.5 * dz_ssw;
 }
 
-void CollapseSoilTemperatureStateUrban(const UrbanSurfaceRef &s) {
-  const int nc = s.nc;
-  const auto r = s;
-  const auto fact_out = s.fact_out;
+/// One column of a surface: the solve's _p1 result back to its state.
+KOKKOS_INLINE_FUNCTION
+void CollapseSoilTemperatureColumnUrban(const UrbanSurfaceRef &r, const int c) {
   const int nlev = r.thermal.nlev;
+  const auto &fact_out = r.fact_out;
+  constexpr int nlevsno = NLEVSNO;
+  constexpr int nlevgrnd = NLEVGRND;
+  for (int j = 0; j < nlevsno; ++j) {
+    r.energy.t_soisno(c, j) = r.energy.t_soisno_p1(c, j);
+    r.water.h2osoi_liq(c, j) = r.water.h2osoi_liq_p1(c, j);
+    r.water.h2osoi_ice(c, j) = r.water.h2osoi_ice_p1(c, j);
+    r.energy.fact(c, j) = fact_out(c, j);
+  }
 
-  Kokkos::parallel_for("CollapseSoilTemperatureUrban", nc,
-      KOKKOS_LAMBDA(const int c) {
-        constexpr int nlevsno = NLEVSNO;
-        constexpr int nlevgrnd = NLEVGRND;
-        for (int j = 0; j < nlevsno; ++j) {
-          r.energy.t_soisno(c, j) = r.energy.t_soisno_p1(c, j);
-          r.water.h2osoi_liq(c, j) = r.water.h2osoi_liq_p1(c, j);
-          r.water.h2osoi_ice(c, j) = r.water.h2osoi_ice_p1(c, j);
-          r.energy.fact(c, j) = fact_out(c, j);
-        }
+  for (int j = 0; j < nlevgrnd; ++j) {
+    const int old_idx = nlevsno + j;
+    const int new_idx = nlevsno + 1 + j;
+    r.energy.t_soisno(c, old_idx) = r.energy.t_soisno_p1(c, new_idx);
+    r.water.h2osoi_liq(c, old_idx) = r.water.h2osoi_liq_p1(c, new_idx);
+    r.water.h2osoi_ice(c, old_idx) = r.water.h2osoi_ice_p1(c, new_idx);
+    r.energy.fact(c, old_idx) = fact_out(c, new_idx);
+  }
 
-        for (int j = 0; j < nlevgrnd; ++j) {
-          const int old_idx = nlevsno + j;
-          const int new_idx = nlevsno + 1 + j;
-          r.energy.t_soisno(c, old_idx) = r.energy.t_soisno_p1(c, new_idx);
-          r.water.h2osoi_liq(c, old_idx) = r.water.h2osoi_liq_p1(c, new_idx);
-          r.water.h2osoi_ice(c, old_idx) = r.water.h2osoi_ice_p1(c, new_idx);
-          r.energy.fact(c, old_idx) = fact_out(c, new_idx);
-        }
-
-        // Scatter to the split views as well. Without this SoilTemperature's
-        // phase-change result never reaches the _soi arrays SoilWater reads --
-        // the Fortran round-trip was the only thing reconciling them, and the
-        // device carried two disagreeing copies of the soil column.
-        for (int j = 0; j < nlevsno; ++j) {
-          const int sj = ElmSnowSlot(j);   // _p1 is ELM-ordered
-          r.snowsoil.t_soisno_sno(c, sj)   = r.energy.t_soisno_p1(c, j);
-          r.snowsoil.h2osoi_liq_sno(c, sj) = r.water.h2osoi_liq_p1(c, j);
-          r.snowsoil.h2osoi_ice_sno(c, sj) = r.water.h2osoi_ice_p1(c, j);
-        }
-        // Soil temperature AND water both come back. Water used to be
-        // deliberately excluded, because _p1 was then pushed from the host
-        // every step and was the host's master copy -- scattering water from
-        // it overwrote SoilWater's result with host state one step stale, and
-        // moved the month-long storage error from -4 kg/m2 to -313.
-        //
-        // ExpandSoilTemperatureNaturalState (H9) removed that host push: _p1
-        // is now rebuilt from _sno/_soi at the top of every step, so it is
-        // never stale and the old objection no longer applies. Leaving water
-        // out instead threw away SoilTemperature's phase change, which lands
-        // in _p1 and would be overwritten by the next step's expand.
-        //
-        // Safe with respect to SoilWater because SOILTEMP runs before
-        // SOILWATER in elmxx_kernels_run: SoilWater reads the phase-changed
-        // _soi and solves on top of it, which is ELM's own sequence.
-        for (int j = 0; j < nlev; ++j) {
-          const int new_idx = nlevsno + 1 + j;
-          r.thermal.t_soisno_soi(c, j)   = r.energy.t_soisno_p1(c, new_idx);
-          r.snowsoil.h2osoi_liq_soi(c, j) = r.water.h2osoi_liq_p1(c, new_idx);
-          r.snowsoil.h2osoi_ice_soi(c, j) = r.water.h2osoi_ice_p1(c, new_idx);
-        }
-      });
-  Kokkos::fence();
+  // Scatter to the split views as well. Without this SoilTemperature's
+  // phase-change result never reaches the _soi arrays SoilWater reads --
+  // the Fortran round-trip was the only thing reconciling them, and the
+  // device carried two disagreeing copies of the soil column.
+  for (int j = 0; j < nlevsno; ++j) {
+    const int sj = ElmSnowSlot(j);   // _p1 is ELM-ordered
+    r.snowsoil.t_soisno_sno(c, sj)   = r.energy.t_soisno_p1(c, j);
+    r.snowsoil.h2osoi_liq_sno(c, sj) = r.water.h2osoi_liq_p1(c, j);
+    r.snowsoil.h2osoi_ice_sno(c, sj) = r.water.h2osoi_ice_p1(c, j);
+  }
+  // Soil temperature AND water both come back. Water used to be
+  // deliberately excluded, because _p1 was then pushed from the host
+  // every step and was the host's master copy -- scattering water from
+  // it overwrote SoilWater's result with host state one step stale, and
+  // moved the month-long storage error from -4 kg/m2 to -313.
+  //
+  // ExpandSoilTemperatureNaturalState (H9) removed that host push: _p1
+  // is now rebuilt from _sno/_soi at the top of every step, so it is
+  // never stale and the old objection no longer applies. Leaving water
+  // out instead threw away SoilTemperature's phase change, which lands
+  // in _p1 and would be overwritten by the next step's expand.
+  //
+  // Safe with respect to SoilWater because SOILTEMP runs before
+  // SOILWATER in elmxx_kernels_run: SoilWater reads the phase-changed
+  // _soi and solves on top of it, which is ELM's own sequence.
+  for (int j = 0; j < nlev; ++j) {
+    const int new_idx = nlevsno + 1 + j;
+    r.thermal.t_soisno_soi(c, j)   = r.energy.t_soisno_p1(c, new_idx);
+    r.snowsoil.h2osoi_liq_soi(c, j) = r.water.h2osoi_liq_p1(c, new_idx);
+    r.snowsoil.h2osoi_ice_soi(c, j) = r.water.h2osoi_ice_p1(c, new_idx);
+  }
 }
 
 // ═══════════════════════════════════════════════════════════════════════
@@ -994,8 +1047,10 @@ void UrbanBuildFilters(_p_ELMxx &e) {
   a.egsmax = Array1DR8("urb_egsmax", n);
   a.topsoil_evap_tot = Array1DR8("urb_topsoil_evap_tot", n);
   a.egirat = Array1DR8("urb_egirat", n);
-  a.fact_out = Array2DR8("urb_fact_out", n, NLEVTOT_P1);
-  a.fn_out = Array2DR8("urb_fn_out", n, NLEVTOT_P1);
+  for (int s = 0; s < NSURF; ++s) {
+    a.fact_out[s] = Array2DR8("urb_fact_out", n, NLEVTOT_P1);
+    a.fn_out[s] = Array2DR8("urb_fn_out", n, NLEVTOT_P1);
+  }
   a.built = true;
 }
 
@@ -1070,10 +1125,14 @@ void UrbanCopyCellStatics(_p_ELMxx &e) {
 void UrbanGatherForcing(_p_ELMxx &e) {
   if (!e.urbanPhysicsOn) UrbanCopyCellStatics(e);
   e.urbanPhysicsOn = true;
-  const auto u = e.urban;
-  const auto cell = e.cell;
-  Kokkos::parallel_for("UrbanGatherForcing", e.numUrbanLandunits,
+  const UrbanDevice dv = Device(e);
+  const UrbanData *U = dv.U;
+  const CellData *Cl = e.cellDevice.Sync(&e.cell);
+  const int nl = dv.nl;
+  Kokkos::parallel_for("UrbanGatherForcing", nl,
       KOKKOS_LAMBDA(const int k) {
+        const UrbanData &u = *U;
+        const CellData &cell = *Cl;
         const int g = u.gridcell(k);
         const double hgt = cell.forc_hgt(g);
         u.forcT(k)      = cell.forc_t(g);
@@ -1093,10 +1152,13 @@ void UrbanGatherForcing(_p_ELMxx &e) {
           u.forcSolai(k, b) = cell.forc_solai(g, b);
         }
       });
-  for (int s : WET) {
-    const auto ss = Wet(u, s).snowsoil;
-    Kokkos::parallel_for("UrbanGatherForcingWet", e.numUrbanLandunits,
-        KOKKOS_LAMBDA(const int k) {
+  {
+    Kokkos::parallel_for("UrbanGatherForcingWet", NWET * nl,
+        KOKKOS_LAMBDA(const int i) {
+          const UrbanData &u = *U;
+          const CellData &cell = *Cl;
+          const auto &ss = Wet(u, WetSurface(i / nl)).snowsoil;
+          const int k = i % nl;
           const int g = u.gridcell(k);
           // ELM elm_drv_init: the snow layers' ice fraction at the start of
           // the step, which compaction's non-soil melt branch reads.
@@ -1116,8 +1178,9 @@ void UrbanGatherForcing(_p_ELMxx &e) {
 /// -- were already ELM's. Walls hold no water.
 // ELM: BalanceCheckMod :: BeginColWaterBalance (urban branches)
 void UrbanBeginWaterBalance(_p_ELMxx &e) {
+  const UrbanDevice dv = Device(e);
   for (int s : WET) {
-    auto d = BuildBalanceCheckViewUrban(Handle(e), MakeUrbanSurfaceRef(e, s));
+    auto d = BuildBalanceCheckViewUrban(Handle(e), dv.ref[s]);
     BeginColWaterBalanceColumn(d);
   }
 }
@@ -1132,12 +1195,14 @@ void UrbanBeginWaterBalance(_p_ELMxx &e) {
 /// (FracH2OSfc's non-soil branch).
 // ELM: CanopyHydrologyMod :: CanopyHydrology (urbpoi), FracH2OSfc (non-soil)
 void UrbanCanopyHydrology(_p_ELMxx &e, double dtime) {
-  const auto a = e.urbanAux;
-  for (int s : WET) {
-    const UrbanSurfaceRef r = MakeUrbanSurfaceRef(e, s);
-    Kokkos::parallel_for("UrbanCanopyHydrology", a.numActive,
-        KOKKOS_LAMBDA(const int f) {
-          const int c = a.filter_active(f);
+  const UrbanDevice dv = Device(e);
+  const UrbanSurfaceRef *R = dv.R;
+  const int na = dv.na;
+  {
+    Kokkos::parallel_for("UrbanCanopyHydrology", NWET * na,
+        KOKKOS_LAMBDA(const int i) {
+          const UrbanSurfaceRef &r = R[WetSurface(i / na)];
+          const int c = r.filter_urbanc(i % na);
           const int p = r.ident(c);
           const double rain = r.forcRain(p);
           const double snow = r.forcSnow(p);
@@ -1174,13 +1239,16 @@ void UrbanCanopyHydrology(_p_ELMxx &e, double dtime) {
 /// albedos.
 // ELM: UrbanRadiationMod :: UrbanRadiation; SurfaceRadiationMod :: SurfaceRadiation (urban fsr)
 void UrbanRadiationCoupled(_p_ELMxx &e) {
-  auto u = e.urban;
-  const int nl = e.numUrbanLandunits;
-  ComputeUrbanRadiation(e);
+  const UrbanDevice dv = Device(e);
+  const UrbanData *U = dv.U;
+  const int nl = dv.nl;
+  ComputeUrbanRadiation(e, U);
 
-  for (int s = 0; s < NSURF; ++s) {
-    const UrbanSurfaceEnergyData en = Energy(u, s);
-    Kokkos::parallel_for("UrbanRadiationPatch", nl, KOKKOS_LAMBDA(const int k) {
+  {
+    Kokkos::parallel_for("UrbanRadiationPatch", NSURF * nl, KOKKOS_LAMBDA(const int i) {
+      const UrbanData &u = *U;
+      const auto &en = Energy(u, i / nl);
+      const int k = i % nl;
       if (u.active(k) == 0) return;
       en.sabv(k)  = 0.0;
       en.fsa(k)   = en.sabv(k) + en.sabg(k);
@@ -1200,20 +1268,23 @@ void UrbanRadiationCoupled(_p_ELMxx &e) {
 
 // ELM: CanopyTemperatureMod :: CanopyTemperature (urban columns and patches)
 void UrbanCanopyTemperature(_p_ELMxx &e) {
-  const auto a = e.urbanAux;
-  const auto u = e.urban;
-  for (int s = 0; s < NSURF; ++s) {
-    TimerStart("ELMxx::Urban::MakeRef", 2);
-    const UrbanSurfaceRef r = MakeUrbanSurfaceRef(e, s);
-    const auto rs = RoadSoil(e, s);
-    TimerStop("ELMxx::Urban::MakeRef", 2);
-    TimerStart("ELMxx::Urban::Refresh", 2);
-    RefreshCombinedFromSplitUrban(r);
-    TimerStop("ELMxx::Urban::Refresh", 2);
+  TimerStart("ELMxx::Urban::MakeRef", 2);
+  const UrbanDevice dv = Device(e);
+  TimerStop("ELMxx::Urban::MakeRef", 2);
+  TimerStart("ELMxx::Urban::Refresh", 2);
+  RefreshCombinedUrban(dv);
+  TimerStop("ELMxx::Urban::Refresh", 2);
+  const UrbanData *U = dv.U;
+  const UrbanSurfaceRef *R = dv.R;
+  const int na = dv.na;
+  {
     ELMXX_TIMER("ELMxx::CanopyTemperature::UrbanKernel", 2);
-    Kokkos::parallel_for("UrbanCanopyTemperature", a.numActive,
-        KOKKOS_LAMBDA(const int f) {
-          const int c = a.filter_active(f);
+    Kokkos::parallel_for("UrbanCanopyTemperature", NSURF * na,
+        KOKKOS_LAMBDA(const int i) {
+          const UrbanData &u = *U;
+          const UrbanSurfaceRef &r = R[i / na];
+          const auto &rs = r.soil;            // RoadSoil(e, s)
+          const int c = r.filter_urbanc(i % na);
           const int ct = r.itype(c);
           const int snl = r.snowsoil.snl(c);
 
@@ -1327,12 +1398,15 @@ void UrbanCanopyTemperature(_p_ELMxx &e) {
 /// air-conditioning heat, no waste heat; urban_traffic off).
 // ELM: UrbanFluxesMod :: UrbanFluxes
 void UrbanFluxesCoupled(_p_ELMxx &e) {
-  auto u = e.urban;
-  const auto a = e.urbanAux;
-  const int nl = e.numUrbanLandunits;
+  const UrbanDevice dv = Device(e);
+  const UrbanData *U = dv.U;
+  const UrbanSurfaceRef *R = dv.R;
+  const int nl = dv.nl;
+  const int na = dv.na;
   const double pondmx_urban = e.pondmx_urban;
 
   Kokkos::parallel_for("UrbanFluxesPrep", nl, KOKKOS_LAMBDA(const int k) {
+    const UrbanData &u = *U;
     if (u.active(k) == 0) return;
     // ELM's fwet from snow depth, else from the top layer's water against
     // pondmx_urban (ELM's literal 0.666666666666 exponent).
@@ -1351,16 +1425,17 @@ void UrbanFluxesCoupled(_p_ELMxx &e) {
   });
   Kokkos::fence();
 
-  ComputeUrbanFluxes(e);
+  ComputeUrbanFluxes(e, U);
 
-  for (int s = 0; s < NSURF; ++s) {
-    const UrbanSurfaceRef r = MakeUrbanSurfaceRef(e, s);
-    const UrbanSurfaceEnergyData en = Energy(u, s);
-    const auto rs = RoadSoil(e, s);
-    const bool perv = (s == S_PERR);
-    const bool wall = (s == S_SUNW || s == S_SHDW);
-    Kokkos::parallel_for("UrbanFluxesPost", a.numActive, KOKKOS_LAMBDA(const int f) {
-      const int k = a.filter_active(f);
+  {
+    Kokkos::parallel_for("UrbanFluxesPost", NSURF * na, KOKKOS_LAMBDA(const int i) {
+      const UrbanData &u = *U;
+      const int s = i / na;
+      const UrbanSurfaceRef &r = R[s];
+      const auto &rs = r.soil;              // RoadSoil(e, s)
+      const bool perv = (s == S_PERR);
+      const bool wall = (s == S_SUNW || s == S_SHDW);
+      const int k = r.filter_urbanc(i % na);
       const int c = k;
       const int p = r.ident(c);
       const double rho = u.forcRho(k);
@@ -1389,6 +1464,7 @@ void UrbanFluxesCoupled(_p_ELMxx &e) {
   }
 
   Kokkos::parallel_for("UrbanBuildingTemperature", nl, KOKKOS_LAMBDA(const int k) {
+    const UrbanData &u = *U;
     if (u.active(k) == 0) return;
     // Building temperature from the inner roof and wall layers.
     const double wr = u.wtRoof(k);
@@ -1427,13 +1503,16 @@ void UrbanFluxesCoupled(_p_ELMxx &e) {
 /// with more layers can replace it there alone.
 // ELM: SoilTemperatureMod :: SoilTemperature (urban), ComputeGroundHeatFluxAndDeriv (urbpoi), SoilThermProp (urban)
 void UrbanSoilTemperature(_p_ELMxx &e) {
-  auto u = e.urban;
-  const auto a = e.urbanAux;
-  const int nl = e.numUrbanLandunits;
+  const UrbanDevice dv = Device(e);
+  const UrbanData *U = dv.U;
+  const UrbanSurfaceRef *R = dv.R;
+  const int nl = dv.nl;
+  const int na = dv.na;
   const double sb = SB;
 
   // Building temperature set points.
   Kokkos::parallel_for("UrbanBuildingSetPoints", nl, KOKKOS_LAMBDA(const int k) {
+    const UrbanData &u = *U;
     if (u.active(k) == 0) return;
     u.coolOn(k) = 0;
     u.heatOn(k) = 0;
@@ -1447,18 +1526,17 @@ void UrbanSoilTemperature(_p_ELMxx &e) {
   });
   Kokkos::fence();
 
-  UrbanSurfaceRef refs[NSURF];
-  for (int s = 0; s < NSURF; ++s) refs[s] = MakeUrbanSurfaceRef(e, s);
+  RefreshCombinedUrban(dv);
 
-  for (int s = 0; s < NSURF; ++s) RefreshCombinedFromSplitUrban(refs[s]);
-
-  for (int s = 0; s < NSURF; ++s) {
-    const auto r = refs[s];
-    const UrbanSurfaceRadData S = Rad(u, s);
-    const UrbanSurfaceEnergyData en = Energy(u, s);
-    Kokkos::parallel_for("UrbanGroundHeatAndThermProp", a.numActive,
-        KOKKOS_LAMBDA(const int f) {
-          const int c = a.filter_active(f);
+  {
+    Kokkos::parallel_for("UrbanGroundHeatAndThermProp", NSURF * na,
+        KOKKOS_LAMBDA(const int i) {
+          const UrbanData &u = *U;
+          const int s = i / na;
+          const UrbanSurfaceRef &r = R[s];
+          const auto &S = Rad(u, s);
+          const auto &en = Energy(u, s);
+          const int c = r.filter_urbanc(i % na);
           const int k = c;                  // column = landunit inside a record
           const int p = r.ident(c);
           const int ct = r.itype(c);
@@ -1539,24 +1617,31 @@ void UrbanSoilTemperature(_p_ELMxx &e) {
   }
   Kokkos::fence();
 
-  // Expand, solve, collapse one surface at a time: the solver's fact_out /
-  // fn_out are per-call scratch shared by the surfaces, and the collapse
-  // reads fact_out.
-  for (int s = 0; s < NSURF; ++s) {
-    ExpandSoilTemperatureStateUrban(refs[s]);
-    auto d = BuildSoilTemperatureViewUrban(Handle(e), refs[s]);
-    Kokkos::parallel_for("SoilTemperatureUrban", a.numActive, KOKKOS_LAMBDA(const int f) {
-      SoilTemperatureUrban(a.filter_active(f), d);
+  // Expand, solve, collapse: one launch for every surface's landunits. Each
+  // step reads and writes only its own column of its own surface (fact_out /
+  // fn_out are per surface), so a column runs the three in sequence. The
+  // solve is ELM's filter_urbanc: active landunits only.
+  {
+    SoilTemperatureData d[NSURF];
+    for (int s = 0; s < NSURF; ++s) d[s] = BuildSoilTemperatureViewUrban(Handle(e), dv.ref[s]);
+    const SoilTemperatureData *D = dv.cache->soilTemperatureDevice.Sync(d, NSURF);
+    const int nl = dv.nl;
+    Kokkos::parallel_for("SoilTemperatureUrban", NSURF * nl, KOKKOS_LAMBDA(const int i) {
+      const int s = i / nl, c = i % nl;
+      const UrbanSurfaceRef &r = R[s];
+      ExpandSoilTemperatureColumnUrban(r, c);
+      if (U->active(c) != 0) SoilTemperatureUrban(c, D[s]);
+      CollapseSoilTemperatureColumnUrban(r, c);
     });
     Kokkos::fence();
-    CollapseSoilTemperatureStateUrban(refs[s]);
   }
 
   // Air conditioning / heating from the building heat flux.
-  for (int s = 0; s < NSURF; ++s) {
-    const auto en = Energy(u, s);
-    Kokkos::parallel_for("UrbanAcHeat", a.numActive, KOKKOS_LAMBDA(const int f) {
-      const int k = a.filter_active(f);
+  {
+    Kokkos::parallel_for("UrbanAcHeat", NSURF * na, KOKKOS_LAMBDA(const int i) {
+      const UrbanData &u = *U;
+      const auto &en = Energy(u, i / na);
+      const int k = R[0].filter_urbanc(i % na);
       const double bh = en.eflx_building_heat(k);
       en.eflx_urban_ac(k)   = (u.coolOn(k) != 0) ? Kokkos::fabs(bh) : 0.0;
       en.eflx_urban_heat(k) = (u.coolOn(k) == 0 && u.heatOn(k) != 0) ? Kokkos::fabs(bh) : 0.0;
@@ -1571,25 +1656,30 @@ void UrbanSoilTemperature(_p_ELMxx &e) {
 
 // ELM: SoilFluxesMod :: SoilFluxes (urbpoi branches)
 void UrbanSoilFluxes(_p_ELMxx &e) {
-  const auto a = e.urbanAux;
-  for (int s = 0; s < NSURF; ++s) {
-    TimerStart("ELMxx::Urban::MakeRef", 2);
-    const UrbanSurfaceRef r = MakeUrbanSurfaceRef(e, s);
-    TimerStop("ELMxx::Urban::MakeRef", 2);
-    TimerStart("ELMxx::Urban::Refresh", 2);
-    RefreshCombinedFromSplitUrban(r);
-    TimerStop("ELMxx::Urban::Refresh", 2);
+  TimerStart("ELMxx::Urban::MakeRef", 2);
+  const UrbanDevice dv = Device(e);
+  TimerStop("ELMxx::Urban::MakeRef", 2);
+  TimerStart("ELMxx::Urban::Refresh", 2);
+  RefreshCombinedUrban(dv);
+  TimerStop("ELMxx::Urban::Refresh", 2);
+  const UrbanSurfaceRef *R = dv.R;
+  const int na = dv.na;
+  {
+    // The surfaces' kernel data, made from the cached references and
+    // copied to the device when they change: one launch for every surface.
     TimerStart("ELMxx::SoilFluxes::UrbanBuild", 2);
-    auto d = BuildSoilFluxesViewUrban(Handle(e), r);
+    SoilFluxesData d[NSURF];
+    for (int s = 0; s < NSURF; ++s) d[s] = BuildSoilFluxesViewUrban(Handle(e), dv.ref[s]);
+    const SoilFluxesData *D = dv.cache->soilFluxesDevice.Sync(d, NSURF);
     TimerStop("ELMxx::SoilFluxes::UrbanBuild", 2);
     ELMXX_TIMER("ELMxx::SoilFluxes::UrbanKernel", 2);
-    SoilFluxesUrban(d);
+    SoilFluxesUrban(D, NSURF, dv.nl);
   }
   // Column transpiration, RootWaterUpdate's driver (one patch per column).
-  for (int s : WET) {
-    const UrbanSurfaceRef r = MakeUrbanSurfaceRef(e, s);
-    Kokkos::parallel_for("UrbanTranVegCol", a.numActive, KOKKOS_LAMBDA(const int f) {
-      const int c = a.filter_active(f);
+  {
+    Kokkos::parallel_for("UrbanTranVegCol", NWET * na, KOKKOS_LAMBDA(const int i) {
+      const UrbanSurfaceRef &r = R[WetSurface(i / na)];
+      const int c = r.filter_urbanc(i % na);
       r.water.qflx_tran_veg_col(c) = r.water.qflx_tran_veg(r.ident(c));
     });
   }
@@ -1603,11 +1693,13 @@ void UrbanSoilFluxes(_p_ELMxx &e) {
 /// Snow water and the water reaching the surface (qflx_top_soil).
 // ELM: SnowHydrologyMod :: SnowWater (urban columns), AerosolMod :: AerosolFluxes
 void UrbanSnowWater(_p_ELMxx &e, double dtime) {
-  const auto a = e.urbanAux;
-  for (int s : WET) {
-    const UrbanSurfaceRef r = MakeUrbanSurfaceRef(e, s);
-    Kokkos::parallel_for("UrbanSnowWater", a.numActive, KOKKOS_LAMBDA(const int f) {
-      const int c = a.filter_active(f);
+  const UrbanDevice dv = Device(e);
+  const UrbanSurfaceRef *R = dv.R;
+  const int na = dv.na;
+  {
+    Kokkos::parallel_for("UrbanSnowWater", NWET * na, KOKKOS_LAMBDA(const int i) {
+      const UrbanSurfaceRef &r = R[WetSurface(i / na)];
+      const int c = r.filter_urbanc(i % na);
       const int p = r.ident(c);
       r.snowsoil.qflx_sub_snow(c)      = r.water.qflx_sub_snow(p);
       r.snowsoil.qflx_dew_snow(c)      = r.water.qflx_dew_snow(p);
@@ -1625,20 +1717,36 @@ void UrbanSnowWater(_p_ELMxx &e, double dtime) {
 /// infiltration on the pervious road only.
 // ELM: SoilHydrologyMod :: SurfaceRunoff, Infiltration (urban columns)
 void UrbanSurfaceRunoffInfiltration(_p_ELMxx &e) {
-  for (int s : WET) {
-    auto d = BuildSurfaceRunoffInfiltrationViewUrban(Handle(e), MakeUrbanSurfaceRef(e, s));
-    ZeroSurfaceRunoffInfiltrationOutputs(d);
-    SurfaceRunoff(d);
-    SurfaceRunoffUrban(d);
-    Infiltration<InfilMode::RoadPerv>(d);
-    InfiltrationUrbanNonPervious(d);
-  }
+  const UrbanDevice dv = Device(e);
+  // ZeroSurfaceRunoffInfiltrationOutputs, SurfaceRunoff, SurfaceRunoffUrban,
+  // Infiltration<RoadPerv> and InfiltrationUrbanNonPervious for every wet
+  // surface in one launch: each pass reads and writes only its column of its
+  // own surface, so a column runs them in sequence. Their filters are the
+  // active landunits (hydrologyc: the pervious road's only).
+  SurfaceRunoffInfiltrationData d[NWET];
+  for (int w = 0; w < NWET; ++w)
+    d[w] = BuildSurfaceRunoffInfiltrationViewUrban(Handle(e), dv.ref[WetSurface(w)]);
+  const SurfaceRunoffInfiltrationData *D = dv.cache->runoffDevice.Sync(d, NWET);
+  const UrbanData *U = dv.U;
+  const int nl = dv.nl;
+  Kokkos::parallel_for("UrbanSurfaceRunoffInfiltration", NWET * nl, KOKKOS_LAMBDA(const int i) {
+    const SurfaceRunoffInfiltrationData &s = D[i / nl];
+    const int c = i % nl;
+    ZeroSurfaceRunoffInfiltrationColumn(c, s);
+    if (U->active(c) == 0) return;
+    const bool hydro = s.numFilterHydro > 0, urb = s.numFilterUrban > 0;
+    if (hydro) SurfaceRunoffColumn(c, s);
+    if (urb) SurfaceRunoffUrbanColumn(c, s);
+    if (hydro) InfiltrationColumn<InfilMode::RoadPerv>(c, s);
+    if (urb) InfiltrationUrbanNonPerviousColumn(c, s);
+  });
+  Kokkos::fence();
 }
 
 /// Root extraction and the Richards solve, pervious road only.
 // ELM: SoilWaterMovementMod :: SoilWater (filter_hydrologyc, urban member)
 void UrbanSoilWater(_p_ELMxx &e, double dtime) {
-  const UrbanSurfaceRef s = MakeUrbanSurfaceRef(e, S_PERR);
+  const UrbanSurfaceRef &s = Device(e).ref[S_PERR];
   if (s.numFilterHydrologyC == 0) return;
   auto r = BuildRootWaterUpdateViewUrban(Handle(e), s);
   RootWaterUpdate(r);
@@ -1656,19 +1764,21 @@ void UrbanSoilWater(_p_ELMxx &e, double dtime) {
 /// snow-free columns only.
 // ELM: SoilHydrologyMod :: WaterTable (urban members, condensation blocks)
 void UrbanWaterTable(_p_ELMxx &e) {
+  const UrbanDevice dv = Device(e);
   {
-    const UrbanSurfaceRef s = MakeUrbanSurfaceRef(e, S_PERR);
+    const UrbanSurfaceRef &s = dv.ref[S_PERR];
     if (s.numFilterHydrologyC > 0) {
       auto d = BuildSoilHydrologyViewUrban(Handle(e), s);
       WaterTableColumn(d);
     }
   }
-  const auto a = e.urbanAux;
+  const UrbanSurfaceRef *R = dv.R;
+  const int na = dv.na;
   const double dt = e.dtime;
-  for (int s : WET) {
-    const UrbanSurfaceRef r = MakeUrbanSurfaceRef(e, s);
-    Kokkos::parallel_for("UrbanCondensation", a.numActive, KOKKOS_LAMBDA(const int f) {
-      const int c = a.filter_active(f);
+  {
+    Kokkos::parallel_for("UrbanCondensation", NWET * na, KOKKOS_LAMBDA(const int i) {
+      const UrbanSurfaceRef &r = R[WetSurface(i / na)];
+      const int c = r.filter_urbanc(i % na);
       const int ct = r.itype(c);
       if (r.snowsoil.snl(c) + 1 < 1) return;
       if (ct == ICOL_ROAD_PERV) {
@@ -1702,12 +1812,15 @@ void UrbanWaterTable(_p_ELMxx &e) {
 /// nlevurb); then ELM's driver-level Bonan snow fraction for urban columns.
 // ELM: SnowHydrologyMod :: SnowCompaction, CombineSnowLayers, DivideSnowLayers; HydrologyNoDrainage (t_grnd, h2osoi_vol); elm_driver (urban frac_sno)
 void UrbanSnowLayers(_p_ELMxx &e, double dtime) {
-  const auto a = e.urbanAux;
-  for (int s = 0; s < NSURF; ++s) {
-    const UrbanSurfaceRef r = MakeUrbanSurfaceRef(e, s);
-    const bool wet = (s == S_ROOF || s == S_IMPR || s == S_PERR);
-    Kokkos::parallel_for("UrbanSnowLayers", a.numActive, KOKKOS_LAMBDA(const int f) {
-      const int c = a.filter_active(f);
+  const UrbanDevice dv = Device(e);
+  const UrbanSurfaceRef *R = dv.R;
+  const int na = dv.na;
+  {
+    Kokkos::parallel_for("UrbanSnowLayers", NSURF * na, KOKKOS_LAMBDA(const int i) {
+      const int s = i / na;
+      const UrbanSurfaceRef &r = R[s];
+      const bool wet = (s == S_ROOF || s == S_IMPR || s == S_PERR);
+      const int c = r.filter_urbanc(i % na);
       if (wet) {
         SnowCompactionColumn(c, r.snowsoil, dtime, /*soil=*/false);
         CombineSnowLayersColumn(c, r.snowsoil, dtime);
@@ -1752,28 +1865,37 @@ void UrbanSnowLayers(_p_ELMxx &e, double dtime) {
 /// runoff, the urban runoff split).
 // ELM: SoilHydrologyMod :: Drainage (urban members); HydrologyDrainageMod :: HydrologyDrainage
 void UrbanHydrologyDrainage(_p_ELMxx &e) {
+  const UrbanDevice dv = Device(e);
   {
-    const UrbanSurfaceRef s = MakeUrbanSurfaceRef(e, S_PERR);
+    const UrbanSurfaceRef &s = dv.ref[S_PERR];
     if (s.numFilterHydrologyC > 0) {
       auto sh = BuildSoilHydrologyViewUrban(Handle(e), s);
       DrainageColumn(sh);
     }
   }
-  const auto a = e.urbanAux;
-  for (int s : WET) {
-    const UrbanSurfaceRef r = MakeUrbanSurfaceRef(e, s);
-    if (s != S_PERR) {
-      Kokkos::parallel_for("UrbanNoDrainage", a.numActive, KOKKOS_LAMBDA(const int f) {
-        const int c = a.filter_active(f);
-        r.water.qflx_drain(c) = 0.0;
-        r.water.qflx_lnd2ocn(c) = 0.0;
-        r.water.qflx_qrgwl(c) = r.water.qflx_snwcp_liq_col(c);
-      });
-      Kokkos::fence();
+  // No drainage from roof and impervious road (WET's first two), then
+  // HydrologyDrainageUrban, for every wet surface in one launch: each step
+  // reads and writes only its column of its own surface. The filter is the
+  // active landunits.
+  HydrologyDrainageData d[NWET];
+  for (int w = 0; w < NWET; ++w)
+    d[w] = BuildHydrologyDrainageViewUrban(Handle(e), dv.ref[WetSurface(w)]);
+  const HydrologyDrainageData *D = dv.cache->drainageDevice.Sync(d, NWET);
+  const UrbanSurfaceRef *R = dv.R;
+  const UrbanData *U = dv.U;
+  const int nl = dv.nl;
+  Kokkos::parallel_for("UrbanHydrologyDrainage", NWET * nl, KOKKOS_LAMBDA(const int i) {
+    const int w = i / nl, c = i % nl;
+    const bool active = U->active(c) != 0;
+    if (active && w < 2) {
+      const UrbanSurfaceRef &r = R[WetSurface(w)];
+      r.water.qflx_drain(c) = 0.0;
+      r.water.qflx_lnd2ocn(c) = 0.0;
+      r.water.qflx_qrgwl(c) = r.water.qflx_snwcp_liq_col(c);
     }
-    auto d = BuildHydrologyDrainageViewUrban(Handle(e), r);
-    HydrologyDrainageUrban(d);
-  }
+    HydrologyDrainageColumn(c, active, D[w], 1);
+  });
+  Kokkos::fence();
 }
 
 // ═══════════════════════════════════════════════════════════════════════
@@ -1786,17 +1908,22 @@ void UrbanHydrologyDrainage(_p_ELMxx &e) {
 /// longwave checks are spval over urban, as in ELM.
 // ELM: BalanceCheckMod :: ColWaterBalanceCheck, BalanceCheck (urbpoi branches)
 void UrbanBalanceCheck(_p_ELMxx &e) {
-  const auto a = e.urbanAux;
+  const UrbanDevice dv = Device(e);
+  const UrbanData *U = dv.U;
+  const UrbanSurfaceRef *R = dv.R;
+  const int na = dv.na;
   const auto fr = e.cell.forc_rain;
   const auto fs = e.cell.forc_snow;
   const auto fg = e.cell.qflx_floodg;
   const double dt = e.dtime;
   for (int s : WET) {
-    const UrbanSurfaceRef r = MakeUrbanSurfaceRef(e, s);
-    auto d = BuildBalanceCheckViewUrban(Handle(e), r);
+    auto d = BuildBalanceCheckViewUrban(Handle(e), dv.ref[s]);
     ColWaterBalanceCheckColumn(d);          // snow-mass check, and errh2o below is redone
-    Kokkos::parallel_for("UrbanWaterBalanceCheck", a.numActive, KOKKOS_LAMBDA(const int f) {
-      const int c = a.filter_active(f);
+  }
+  {
+    Kokkos::parallel_for("UrbanWaterBalanceCheck", NWET * na, KOKKOS_LAMBDA(const int i) {
+      const UrbanSurfaceRef &r = R[WetSurface(i / na)];
+      const int c = r.filter_urbanc(i % na);
       const int t = r.gridcell(c);
       const int g = r.gridcell(c);
       const double rain = fr(t);
@@ -1808,10 +1935,10 @@ void UrbanBalanceCheck(_p_ELMxx &e) {
       r.water.dwb(c) = (r.water.endwb(c) - r.water.begwb(c)) / dt;
     });
   }
-  for (int s = 0; s < NSURF; ++s) {
-    const auto en = Energy(e.urban, s);
-    Kokkos::parallel_for("UrbanEnergyBalanceCheck", a.numActive, KOKKOS_LAMBDA(const int f) {
-      const int p = a.filter_active(f);
+  {
+    Kokkos::parallel_for("UrbanEnergyBalanceCheck", NSURF * na, KOKKOS_LAMBDA(const int i) {
+      const auto &en = Energy(*U, i / na);
+      const int p = R[0].filter_urbanc(i % na);
       en.errsol(p) = SPVAL;
       en.errlon(p) = SPVAL;
       en.errseb(p) = en.sabv(p) + en.sabg(p) - en.eflx_lwrad_net(p)
@@ -1832,16 +1959,18 @@ void UrbanBalanceCheck(_p_ELMxx &e) {
 /// step's radiation reads for the reflected solar.
 // ELM: UrbanAlbedoMod :: UrbanAlbedo
 void UrbanSurfaceAlbedo(_p_ELMxx &e) {
-  auto u = e.urban;
-  const auto cell = e.cell;
-  const int nl = e.numUrbanLandunits;
+  const UrbanDevice dv = Device(e);
+  const UrbanData *U = dv.U;
+  const auto coszen = e.cell.coszen;
+  const int nl = dv.nl;
   Kokkos::parallel_for("UrbanAlbedoPrep", nl, KOKKOS_LAMBDA(const int k) {
+    const UrbanData &u = *U;
     if (u.active(k) == 0) return;
-    u.coszen(k) = cell.coszen(u.gridcell(k));
+    u.coszen(k) = coszen(u.gridcell(k));
   });
   Kokkos::fence();
 
-  ComputeUrbanAlbedo(e);
+  ComputeUrbanAlbedo(e, U);
 }
 
 } // namespace ELMXX
@@ -1894,15 +2023,19 @@ void ELMxxUrbanBuildFilters(ELMxxType elm, ELMxxErrorCode *status) {
 }
 
 void ELMxxUrbanGatherForcing(ELMxxType elm, ELMxxErrorCode *status) {
+  ELMXX_TIMER("ELMxx::GatherForcing::Urban", 1);
   UrbanCall(elm, status, [](ELMXX::_p_ELMxx &e) { ELMXX::UrbanGatherForcing(e); });
 }
 void ELMxxComputeBeginWaterBalanceUrban(ELMxxType elm, ELMxxErrorCode *status) {
+  ELMXX_TIMER("ELMxx::BeginWaterBalance::Urban", 1);
   UrbanCall(elm, status, [](ELMXX::_p_ELMxx &e) { ELMXX::UrbanBeginWaterBalance(e); });
 }
 void ELMxxComputeCanopyHydrologyUrban(ELMxxType elm, double dtime, ELMxxErrorCode *status) {
+  ELMXX_TIMER("ELMxx::CanopyHydrology::Urban", 1);
   UrbanCall(elm, status, [dtime](ELMXX::_p_ELMxx &e) { ELMXX::UrbanCanopyHydrology(e, dtime); });
 }
 void ELMxxComputeUrbanRadiationUrban(ELMxxType elm, ELMxxErrorCode *status) {
+  ELMXX_TIMER("ELMxx::Radiation::Urban", 1);
   UrbanCall(elm, status, [](ELMXX::_p_ELMxx &e) { ELMXX::UrbanRadiationCoupled(e); });
 }
 void ELMxxComputeCanopyTemperatureUrban(ELMxxType elm, ELMxxErrorCode *status) {
@@ -1910,9 +2043,11 @@ void ELMxxComputeCanopyTemperatureUrban(ELMxxType elm, ELMxxErrorCode *status) {
   UrbanCall(elm, status, [](ELMXX::_p_ELMxx &e) { ELMXX::UrbanCanopyTemperature(e); });
 }
 void ELMxxComputeUrbanFluxesUrban(ELMxxType elm, ELMxxErrorCode *status) {
+  ELMXX_TIMER("ELMxx::UrbanFluxes::Urban", 1);
   UrbanCall(elm, status, [](ELMXX::_p_ELMxx &e) { ELMXX::UrbanFluxesCoupled(e); });
 }
 void ELMxxComputeSoilTemperatureUrban(ELMxxType elm, ELMxxErrorCode *status) {
+  ELMXX_TIMER("ELMxx::SoilTemperature::Urban", 1);
   UrbanCall(elm, status, [](ELMXX::_p_ELMxx &e) { ELMXX::UrbanSoilTemperature(e); });
 }
 void ELMxxComputeSoilFluxesUrban(ELMxxType elm, ELMxxErrorCode *status) {
@@ -1920,27 +2055,35 @@ void ELMxxComputeSoilFluxesUrban(ELMxxType elm, ELMxxErrorCode *status) {
   UrbanCall(elm, status, [](ELMXX::_p_ELMxx &e) { ELMXX::UrbanSoilFluxes(e); });
 }
 void ELMxxComputeSnowWaterUrban(ELMxxType elm, double dtime, ELMxxErrorCode *status) {
+  ELMXX_TIMER("ELMxx::SnowWater::Urban", 1);
   UrbanCall(elm, status, [dtime](ELMXX::_p_ELMxx &e) { ELMXX::UrbanSnowWater(e, dtime); });
 }
 void ELMxxComputeSurfaceRunoffInfiltrationUrban(ELMxxType elm, ELMxxErrorCode *status) {
+  ELMXX_TIMER("ELMxx::SurfaceRunoff::Urban", 1);
   UrbanCall(elm, status, [](ELMXX::_p_ELMxx &e) { ELMXX::UrbanSurfaceRunoffInfiltration(e); });
 }
 void ELMxxComputeSoilWaterUrban(ELMxxType elm, double dtime, ELMxxErrorCode *status) {
+  ELMXX_TIMER("ELMxx::SoilWater::Urban", 1);
   UrbanCall(elm, status, [dtime](ELMXX::_p_ELMxx &e) { ELMXX::UrbanSoilWater(e, dtime); });
 }
 void ELMxxComputeWaterTableUrban(ELMxxType elm, ELMxxErrorCode *status) {
+  ELMXX_TIMER("ELMxx::WaterTable::Urban", 1);
   UrbanCall(elm, status, [](ELMXX::_p_ELMxx &e) { ELMXX::UrbanWaterTable(e); });
 }
 void ELMxxComputeSnowLayersUrban(ELMxxType elm, double dtime, ELMxxErrorCode *status) {
+  ELMXX_TIMER("ELMxx::SnowLayers::Urban", 1);
   UrbanCall(elm, status, [dtime](ELMXX::_p_ELMxx &e) { ELMXX::UrbanSnowLayers(e, dtime); });
 }
 void ELMxxComputeHydrologyDrainageUrban(ELMxxType elm, ELMxxErrorCode *status) {
+  ELMXX_TIMER("ELMxx::HydrologyDrainage::Urban", 1);
   UrbanCall(elm, status, [](ELMXX::_p_ELMxx &e) { ELMXX::UrbanHydrologyDrainage(e); });
 }
 void ELMxxComputeWaterBalanceCheckUrban(ELMxxType elm, ELMxxErrorCode *status) {
+  ELMXX_TIMER("ELMxx::BalanceCheck::Urban", 1);
   UrbanCall(elm, status, [](ELMXX::_p_ELMxx &e) { ELMXX::UrbanBalanceCheck(e); });
 }
 void ELMxxComputeSurfaceAlbedoUrban(ELMxxType elm, ELMxxErrorCode *status) {
+  ELMXX_TIMER("ELMxx::SurfaceAlbedo::Urban", 1);
   UrbanCall(elm, status, [](ELMXX::_p_ELMxx &e) { ELMXX::UrbanSurfaceAlbedo(e); });
 }
 
