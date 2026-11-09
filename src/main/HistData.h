@@ -133,8 +133,49 @@ struct HistFieldDef {
   Array1DReal urban_cache[5], urban_cache2[5];
 };
 
+/// One active field as the fused accumulation kernels see it: its views as
+/// raw device pointers (every source is a contiguous 1D or 2D view) and its
+/// rules as plain values. HistoryAccumulate builds these on the host each
+/// step and launches one kernel per kind (1D, multi-level, constant) over
+/// all fields, instead of one kernel per field: on a GPU the per-field
+/// launches, about 150 a step, cost more than the work they carried.
+/// Trivially copyable, and zeroed (padding too) before it is filled, so a
+/// whole table compares by memcmp.
+struct HistKernel1D {
+  Real *hbuf;
+  const Real *src, *src2, *lsrc, *lsrc2, *uscale;
+  const Real *usrc[5], *usrc2[5];
+  double lconst, uconst;
+  int flag, rule, urule;
+  bool no_natural, is_product, patch_level, natural_zero, cell_value;
+  bool lake_only, urban_none, urban_only, urban_product, scaled;
+};
+struct HistKernel2D {
+  Real *hbuf;
+  const Real *src, *lsrc;
+  long hs0, hs1, ss0, ss1, ls0, ls1; // element strides (column, level)
+  double cval;
+  int nlev, flag;
+  bool cst, lk2, have_lake;
+};
+struct HistKernelConst {
+  Real *hbuf;
+  double cval;
+  int flag;
+  bool nat_only;
+};
+
 /// Per-model history state: the masterlist and which of it is active.
 struct HistoryData {
+  // The fused kernels' field tables: host copies as last sent, and the
+  // device copies (redeployed only when a table changes).
+  std::vector<HistKernel1D> k1d_host;
+  std::vector<HistKernel2D> k2d_host;
+  std::vector<HistKernelConst> kc_host;
+  Kokkos::View<HistKernel1D *> k1d;
+  Kokkos::View<HistKernel2D *> k2d;
+  Kokkos::View<HistKernelConst *> kc;
+
   std::vector<HistFieldDef> masterlist;
   std::unordered_map<std::string, size_t> by_name;
   std::vector<size_t> active; // masterlist indices currently accumulating

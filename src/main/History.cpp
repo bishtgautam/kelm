@@ -19,6 +19,8 @@
 
 #include <cstring>
 #include <stdexcept>
+#include <type_traits>
+#include <vector>
 
 // Complete the opaque handle type (same bridge as ELMxx.cpp / ELMxxSetters.cpp).
 struct _p_ELMxx : public ELMXX::_p_ELMxx {
@@ -1362,9 +1364,10 @@ void RegisterAllHistoryFields(_p_ELMxx &elm) {
   RegisterUrbanRulesLate(elm);
 }
 
-/// One call per step: N tiny device kernels, one per active field. Never
-/// crosses to Fortran regardless of field count (Stage 3's
-/// crossing-minimization rule). No fence here -- nothing downstream in the
+/// One call per step: three device kernels (multi-level, constant and all
+/// other fields), each over every active field of its kind. Never crosses
+/// to Fortran regardless of field count (Stage 3's crossing-minimization
+/// rule). No fence here -- nothing downstream in the
 /// same step reads hbuf; ELMxxHistoryNormalize fences before it does.
 void HistoryAccumulate(_p_ELMxx &elm) {
   {
@@ -1391,75 +1394,75 @@ void HistoryAccumulate(_p_ELMxx &elm) {
   Array1DReal wu = elm.hist.wt_urb_lun;
   Array1DReal ucw = elm.hist.urb_col_wt;
 
+  // Level 2: the host work that builds the field tables (views resolved by
+  // name, cached per field), apart from the kernels they feed.
+  TimerStart("ELMxx::History::FieldSetup", 2);
+  std::vector<HistKernel1D> t1;
+  std::vector<HistKernel2D> t2;
+  std::vector<HistKernelConst> tc;
+  t1.reserve(elm.hist.active.size());
+  int maxlev = 0;
   for (size_t idx : elm.hist.active) {
     HistFieldDef &f = elm.hist.masterlist[idx];
     if (f.nlev > 0) {
       // Multi-level: the natural column's profile, spval where the cell
       // has no natural landunit (ELM: vegetated landunits only).
-      Array2DReal hbuf2d = f.hbuf2d;
-      Array2DReal src2d = f.source2d;
-      const AvgFlag flag2 = f.avgflag;
-      const int nlev = f.nlev;
-      const bool cst = f.is_const;
-      const double cval = f.const_val;
+      HistKernel2D k;
+      std::memset(&k, 0, sizeof(k));
+      k.hbuf = f.hbuf2d.data();
+      k.hs0 = static_cast<long>(f.hbuf2d.stride_0());
+      k.hs1 = static_cast<long>(f.hbuf2d.stride_1());
+      k.src = f.source2d.data();
+      if (f.source2d.data() != nullptr) {
+        k.ss0 = static_cast<long>(f.source2d.stride_0());
+        k.ss1 = static_cast<long>(f.source2d.stride_1());
+      }
+      k.flag = static_cast<int>(f.avgflag);
+      k.nlev = f.nlev;
+      k.cst = f.is_const;
+      k.cval = f.const_val;
       // Lake-only profile: the cell's lake column, spval without one.
-      const bool lk2 = (f.lake2d > 0);
-      const bool have_lake = lk2 && blend;
-      Array2DReal lsrc2d;
-      if (have_lake) lsrc2d = (f.lake2d == 1) ? elm.lakeCol.t_lake : elm.lakeCol.lake_icefrac;
-      Kokkos::parallel_for(
-          "HistoryAccumulate2D",
-          Kokkos::MDRangePolicy<Kokkos::Rank<2>>({0, 0}, {elm.numNaturalColumns, nlev}),
-          KOKKOS_LAMBDA(const int c, const int l) {
-            Real v;
-            if (cst) {
-              v = cval;
-            } else if (lk2) {
-              const int lk = have_lake ? lake_of(c) : -1;
-              v = (lk >= 0) ? lsrc2d(lk, l) : SPVAL;
-            } else {
-              const bool no_nat = weights && !(wn(c) > 0.0);
-              v = no_nat ? SPVAL : src2d(c, l);
-            }
-            Combine(hbuf2d(c, l), v, flag2, nacs);
-          });
+      k.lk2 = (f.lake2d > 0);
+      k.have_lake = k.lk2 && blend;
+      if (k.have_lake) {
+        Array2DReal l = (f.lake2d == 1) ? elm.lakeCol.t_lake : elm.lakeCol.lake_icefrac;
+        k.lsrc = l.data();
+        k.ls0 = static_cast<long>(l.stride_0());
+        k.ls1 = static_cast<long>(l.stride_1());
+      }
+      if (f.nlev > maxlev) maxlev = f.nlev;
+      t2.push_back(k);
       continue;
     }
     if (f.is_const) {
-      Array1DReal hb = f.hbuf;
-      const AvgFlag fl = f.avgflag;
-      const double cval = f.const_val;
+      HistKernelConst k;
+      std::memset(&k, 0, sizeof(k));
+      k.hbuf = f.hbuf.data();
+      k.flag = static_cast<int>(f.avgflag);
+      k.cval = f.const_val;
       // const_natural_only: spval in a cell holding neither natural nor
       // urban weight (ELM: missing over lake, 0 over urban).
-      const bool nat_only = f.const_natural_only && weights;
-      Kokkos::parallel_for(
-          "HistoryAccumulateConst", elm.numNaturalColumns, KOKKOS_LAMBDA(const int c) {
-            bool held = !nat_only || (wn(c) > 0.0);
-            if (!held && urb)
-              for (int i = uptr(c); i < uptr(c + 1); ++i)
-                if (wu(uidx(i)) > 0.0) held = true;
-            Combine(hb(c), held ? cval : SPVAL, fl, nacs);
-          });
+      k.nat_only = f.const_natural_only && weights;
+      tc.push_back(k);
       continue;
     }
-    Array1DReal hbuf = f.hbuf;
-    Array1DReal src = f.source;
+    HistKernel1D k;
+    std::memset(&k, 0, sizeof(k));
+    k.hbuf = f.hbuf.data();
+    k.src = f.source.data();
     // No natural source: an urban-only field (its natural value is unused).
-    const bool no_natural = (src.data() == nullptr);
-    Array1DReal src2 = f.source2;
-    const bool is_product = (f.source2.data() != nullptr);
-    const AvgFlag flag = f.avgflag;
-    const bool patch_level = (f.level == HistLevel::PATCH_TO_COL);
-    const bool natural_zero = f.natural_zero;
-    const bool cell_value = f.cell_value;
+    k.no_natural = (k.src == nullptr);
+    k.src2 = f.source2.data();
+    k.is_product = (k.src2 != nullptr);
+    k.flag = static_cast<int>(f.avgflag);
+    k.patch_level = (f.level == HistLevel::PATCH_TO_COL);
+    k.natural_zero = f.natural_zero;
+    k.cell_value = f.cell_value;
 
-    const bool lake_only = (f.lake_rule == LakeRule::LAKE_ONLY_COL ||
-                            f.lake_rule == LakeRule::LAKE_ONLY_PATCH);
-    const LakeRule rule = (blend || lake_only) ? f.lake_rule : LakeRule::NATURAL_ONLY;
-    Array1DReal lsrc, lsrc2;
-    // Level 2: the per-field host work (views resolved by name), apart from
-    // the kernel launch it feeds.
-    TimerStart("ELMxx::History::FieldSetup", 2);
+    k.lake_only = (f.lake_rule == LakeRule::LAKE_ONLY_COL ||
+                   f.lake_rule == LakeRule::LAKE_ONLY_PATCH);
+    const LakeRule rule = (blend || k.lake_only) ? f.lake_rule : LakeRule::NATURAL_ONLY;
+    k.rule = static_cast<int>(rule);
     if (blend && rule != LakeRule::NATURAL_ONLY && rule != LakeRule::ZERO &&
         rule != LakeRule::CONST) {
       if (f.lake_cache_rule != static_cast<int>(rule)) {
@@ -1468,16 +1471,16 @@ void HistoryAccumulate(_p_ELMxx &elm) {
                                              : LakeView(elm, rule, f.lake_name2);
         f.lake_cache_rule = static_cast<int>(rule);
       }
-      lsrc = f.lake_cache;
-      lsrc2 = f.lake_cache2;
+      k.lsrc = f.lake_cache.data();
+      k.lsrc2 = f.lake_cache2.data();
     }
-    const bool lake_product = (lsrc2.data() != nullptr);
-    const double lconst = f.lake_const;
+    k.lconst = f.lake_const;
 
     // Until the urban step runs, an urban landunit holds only its cold start:
     // every rule that would read it is UNSET (spval), never a stale value.
     const UrbanRule urule = (elm.urbanPhysicsOn || f.urban_rule == UrbanRule::NATURAL_ONLY)
                                 ? f.urban_rule : UrbanRule::UNSET;
+    k.urule = static_cast<int>(urule);
     // From the field's own rule, not urule: an urban-only field is spval
     // without an urban value (no urban landunit, or urban physics off), never
     // its natural placeholder. The urban views load only once urule is live.
@@ -1485,57 +1488,130 @@ void HistoryAccumulate(_p_ELMxx &elm) {
     // global f09 urban100 run matches ELM's missing cells exactly), and ELM's
     // c2g skips spval columns: the urban landunits drop out of the cell mean.
     // Only before the urban step runs is the whole cell's value unknown.
-    const bool urban_none = (f.urban_rule == UrbanRule::UNSET);
-    const bool urban_only = (f.urban_rule == UrbanRule::URBAN_ONLY_COL ||
-                             f.urban_rule == UrbanRule::URBAN_ONLY_PATCH);
+    k.urban_none = (f.urban_rule == UrbanRule::UNSET);
+    k.urban_only = (f.urban_rule == UrbanRule::URBAN_ONLY_COL ||
+                    f.urban_rule == UrbanRule::URBAN_ONLY_PATCH);
     const bool urban_live = (urule == UrbanRule::URBAN_ONLY_COL ||
                              urule == UrbanRule::URBAN_ONLY_PATCH);
-    Array1DReal usrc[5], usrc2[5];
-    const bool urban_product = !f.urban_name2.empty();
+    k.urban_product = !f.urban_name2.empty();
     if (urb && (urule == UrbanRule::COL || urule == UrbanRule::PATCH ||
                 urban_live)) {
       if (f.urban_cache_rule != static_cast<int>(urule)) {
         for (int s = 0; s < 5; ++s) {
           f.urban_cache[s] = UrbanView(elm, urule, f.urban_name, s);
-          f.urban_cache2[s] = urban_product ? UrbanView(elm, urule, f.urban_name2, s)
-                                            : Array1DReal();
+          f.urban_cache2[s] = k.urban_product ? UrbanView(elm, urule, f.urban_name2, s)
+                                              : Array1DReal();
         }
         f.urban_cache_rule = static_cast<int>(urule);
       }
       for (int s = 0; s < 5; ++s) {
-        usrc[s] = f.urban_cache[s];
-        usrc2[s] = f.urban_cache2[s];
+        k.usrc[s] = f.urban_cache[s].data();
+        k.usrc2[s] = f.urban_cache2[s].data();
       }
     }
-    Array1DReal uscale = (f.urban_scale == UrbanScale::URBANF) ? elm.hist.urb_col_sf
-                       : (f.urban_scale == UrbanScale::URBANS) ? elm.hist.urb_col_ss
-                       : Array1DReal();
-    const bool scaled = (uscale.data() != nullptr);
-    const double uconst = f.urban_const;
-    TimerStop("ELMxx::History::FieldSetup", 2);
+    k.uscale = (f.urban_scale == UrbanScale::URBANF) ? elm.hist.urb_col_sf.data()
+             : (f.urban_scale == UrbanScale::URBANS) ? elm.hist.urb_col_ss.data()
+             : nullptr;
+    k.scaled = (k.uscale != nullptr);
+    k.uconst = f.urban_const;
+    t1.push_back(k);
+  }
+  // Send a table to the device only when it changed: its views and rules
+  // hold still from step to step (the first step, and urban physics turning
+  // on, are the changes).
+  auto deploy = [](auto &host_prev, auto &dev, auto &table, const char *label) {
+    using T = typename std::decay_t<decltype(table)>::value_type;
+    const bool same = host_prev.size() == table.size() &&
+        (table.empty() ||
+         std::memcmp(host_prev.data(), table.data(), table.size() * sizeof(T)) == 0);
+    if (same) return;
+    if (dev.extent(0) != table.size())
+      dev = Kokkos::View<T *>(Kokkos::view_alloc(Kokkos::WithoutInitializing, std::string(label)),
+                              table.size());
+    Kokkos::View<T *, Kokkos::HostSpace, Kokkos::MemoryTraits<Kokkos::Unmanaged>>
+        h(table.data(), table.size());
+    Kokkos::deep_copy(dev, h);
+    host_prev = table;
+  };
+  deploy(elm.hist.k1d_host, elm.hist.k1d, t1, "hist_k1d");
+  deploy(elm.hist.k2d_host, elm.hist.k2d, t2, "hist_k2d");
+  deploy(elm.hist.kc_host, elm.hist.kc, tc, "hist_kc");
+  TimerStop("ELMxx::History::FieldSetup", 2);
 
-    ELMXX_TIMER("ELMxx::History::FieldKernel", 2);
+  ELMXX_TIMER("ELMxx::History::FieldKernel", 2);
+  const int nc = elm.numNaturalColumns;
+
+  // Multi-level fields: one thread per (field, column, level).
+  const int n2 = static_cast<int>(t2.size());
+  if (n2 > 0 && nc > 0 && maxlev > 0) {
+    const auto k2 = elm.hist.k2d;
+    const int nlevmax = maxlev;
     Kokkos::parallel_for(
-        "HistoryAccumulate", elm.numNaturalColumns,
-        KOKKOS_LAMBDA(const int c) {
+        "HistoryAccumulate2D", static_cast<long>(n2) * nc * nlevmax,
+        KOKKOS_LAMBDA(const long i) {
+          const int l = static_cast<int>(i % nlevmax);
+          const int c = static_cast<int>((i / nlevmax) % nc);
+          const HistKernel2D &k = k2(static_cast<int>(i / (static_cast<long>(nlevmax) * nc)));
+          if (l >= k.nlev) return;
+          Real v;
+          if (k.cst) {
+            v = k.cval;
+          } else if (k.lk2) {
+            const int lk = k.have_lake ? lake_of(c) : -1;
+            v = (lk >= 0) ? k.lsrc[lk * k.ls0 + l * k.ls1] : SPVAL;
+          } else {
+            const bool no_nat = weights && !(wn(c) > 0.0);
+            v = no_nat ? SPVAL : k.src[c * k.ss0 + l * k.ss1];
+          }
+          Combine(k.hbuf[c * k.hs0 + l * k.hs1], v, static_cast<AvgFlag>(k.flag), nacs);
+        });
+  }
+
+  // Constant fields: one thread per (field, column).
+  const int ncf = static_cast<int>(tc.size());
+  if (ncf > 0 && nc > 0) {
+    const auto kcv = elm.hist.kc;
+    Kokkos::parallel_for(
+        "HistoryAccumulateConst", static_cast<long>(ncf) * nc, KOKKOS_LAMBDA(const long i) {
+          const int c = static_cast<int>(i % nc);
+          const HistKernelConst &k = kcv(static_cast<int>(i / nc));
+          bool held = !k.nat_only || (wn(c) > 0.0);
+          if (!held && urb)
+            for (int j = uptr(c); j < uptr(c + 1); ++j)
+              if (wu(uidx(j)) > 0.0) held = true;
+          Combine(k.hbuf[c], held ? k.cval : SPVAL, static_cast<AvgFlag>(k.flag), nacs);
+        });
+  }
+
+  // Every other field: one thread per (field, column).
+  const int n1 = static_cast<int>(t1.size());
+  if (n1 > 0 && nc > 0) {
+    const auto k1 = elm.hist.k1d;
+    Kokkos::parallel_for(
+        "HistoryAccumulate", static_cast<long>(n1) * nc, KOKKOS_LAMBDA(const long i) {
+          const int c = static_cast<int>(i % nc);
+          const HistKernel1D &k = k1(static_cast<int>(i / nc));
+          const AvgFlag flag = static_cast<AvgFlag>(k.flag);
+          const LakeRule rule = static_cast<LakeRule>(k.rule);
+          const UrbanRule urule = static_cast<UrbanRule>(k.urule);
           Real val;
-          if (no_natural) {
+          if (k.no_natural) {
             val = 0.0;
-          } else if (patch_level) {
+          } else if (k.patch_level) {
             Real acc = 0.0;
             const int np = col_npfts(c);
             const int p0 = col_pfti(c);
             for (int pi = 0; pi < np; ++pi) {
               const int p = p0 + pi;
-              if (wtcol(p) > 0.0) acc += src(p) * wtcol(p);
+              if (wtcol(p) > 0.0) acc += k.src[p] * wtcol(p);
             }
             val = acc;
           } else {
-            val = is_product ? src(c) * src2(c) : src(c);
+            val = k.is_product ? k.src[c] * k.src2[c] : k.src[c];
           }
-          if (natural_zero) val = 0.0;
-          if (cell_value) {
-            Combine(hbuf(c), val, flag, nacs);
+          if (k.natural_zero) val = 0.0;
+          if (k.cell_value) {
+            Combine(k.hbuf[c], val, flag, nacs);
             return;
           }
 
@@ -1545,40 +1621,41 @@ void HistoryAccumulate(_p_ELMxx &elm) {
           Real unum = 0.0, uden = 0.0;
           bool unset = false;
           if (urb) {
-            for (int i = uptr(c); i < uptr(c + 1); ++i) {
-              const int k = uidx(i);
-              if (!(wu(k) > 0.0)) continue;
+            for (int j = uptr(c); j < uptr(c + 1); ++j) {
+              const int ku = uidx(j);
+              if (!(wu(ku) > 0.0)) continue;
               if (urule == UrbanRule::UNSET) {
-                if (!urban_none) unset = true;
+                if (!k.urban_none) unset = true;
                 continue;
               }
               if (urule == UrbanRule::NATURAL_ONLY) continue;
               Real lv = 0.0, sw = 0.0;
               if (urule == UrbanRule::ZERO || urule == UrbanRule::CONST) {
-                lv = (urule == UrbanRule::CONST) ? uconst : 0.0;
+                lv = (urule == UrbanRule::CONST) ? k.uconst : 0.0;
                 sw = 1.0;
               } else {
                 for (int s = 0; s < 5; ++s) {
-                  const int uc = 5 * k + s;
-                  const Real v = urban_product ? usrc[s](k) * usrc2[s](k) : usrc[s](k);
+                  const int uc = 5 * ku + s;
+                  const Real v = k.urban_product ? k.usrc[s][ku] * k.usrc2[s][ku]
+                                                 : k.usrc[s][ku];
                   if (!(ucw(uc) != 0.0) || v == SPVAL) continue;
-                  lv += v * (scaled ? uscale(uc) : 1.0) * ucw(uc);
+                  lv += v * (k.scaled ? k.uscale[uc] : 1.0) * ucw(uc);
                   sw += ucw(uc);
                 }
                 if (sw > 0.0) lv /= sw;
               }
               if (sw > 0.0) {
-                unum += wu(k) * lv;
-                uden += wu(k);
+                unum += wu(ku) * lv;
+                uden += wu(ku);
               }
             }
           }
 
-          if (lake_only) {
+          if (k.lake_only) {
             // The cell value is the lake's, or missing without a lake.
             const int lk = blend ? lake_of(c) : -1;
-            val = (lk >= 0) ? lsrc(lk) : SPVAL;
-          } else if (urban_only) {
+            val = (lk >= 0) ? k.lsrc[lk] : SPVAL;
+          } else if (k.urban_only) {
             val = (uden > 0.0) ? unum / uden : SPVAL;
           } else if (unset) {
             // Urban physics has not run: never a mislabelled mean.
@@ -1598,9 +1675,9 @@ void HistoryAccumulate(_p_ELMxx &elm) {
               if (lk >= 0) {
                 Real lval = 0.0;
                 if (rule == LakeRule::CONST) {
-                  lval = lconst;
+                  lval = k.lconst;
                 } else if (rule != LakeRule::ZERO) {
-                  lval = lake_product ? lsrc(lk) * lsrc2(lk) : lsrc(lk);
+                  lval = (k.lsrc2 != nullptr) ? k.lsrc[lk] * k.lsrc2[lk] : k.lsrc[lk];
                 }
                 num += wl(c) * lval;
                 den += wl(c);
@@ -1610,7 +1687,7 @@ void HistoryAccumulate(_p_ELMxx &elm) {
               val = (den > 0.0) ? num / den : val;
             }
           }
-          Combine(hbuf(c), val, flag, nacs);
+          Combine(k.hbuf[c], val, flag, nacs);
         });
   }
   elm.hist.nacs += 1;
