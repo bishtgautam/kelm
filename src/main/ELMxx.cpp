@@ -2523,6 +2523,7 @@ void ELMxxComputeCanopyTemperature(ELMxxType elm, ELMxxErrorCode *status) {
     // The phase-1 flux kernels read the NLEVTOT t_soisno mirror for the
     // top snow layer. CanopyHydrology may have just created that layer in
     // this same step, writing only t_soisno_sno, so refresh first (G5).
+    ELMXX_TIMER("ELMxx::CanopyTemperature::Natural", 1);
     RefreshCombinedFromSplit(elm);
     ELMXX::ComputeCanopyTemperature(*elm);
     *status = ELMXX_SUCCESS;
@@ -3868,6 +3869,7 @@ void ELMxxComputeSoilFluxesNatural(ELMxxType elm, ELMxxErrorCode *status) {
     return;
   }
   try {
+    ELMXX_TIMER("ELMxx::SoilFluxes::Natural", 1);
     elm->shared.EnsureKernelTemporaries(elm->numNaturalColumns);
     RefreshCombinedFromSplit(elm);
     auto d = BuildSoilFluxesView(elm, NaturalSurfaceRef(elm));

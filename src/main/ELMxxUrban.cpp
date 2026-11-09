@@ -45,6 +45,7 @@
 #include "biogeophys/SnowHydrologyImpl.h"
 
 #include <Kokkos_Core.hpp>
+#include "utils/Timers.h"
 #include <vector>
 
 struct _p_ELMxx : public ELMXX::_p_ELMxx {
@@ -180,24 +181,44 @@ UrbanSurfaceRef MakeUrbanSurfaceRef(_p_ELMxx &e, int s) { return MakeUrbanSurfac
 // ═══════════════════════════════════════════════════════════════════════
 
 void RefreshCombinedFromSplitUrban(const UrbanSurfaceRef &s) {
-  const int nc = s.nc;
-  const auto r = s;
+  // Only the active landunits, the ones every urban kernel runs over: no
+  // reader takes a zero-weight landunit's combined layers (history skips
+  // it, as ELM's c2g does). Copying every landunit on the rank, 20 layers
+  // of 12 arrays, was memory-bound and cost more than the physics kernels:
+  // 4.4 s of the urban steps' 7.4 s over two months of the global f09
+  // mixed dataset (2026-11-08). The lambda captures only these views, not
+  // the record of several hundred.
+  const auto t_soisno = s.energy.t_soisno;
+  const auto dz = s.energy.dz;
+  const auto liq = s.water.h2osoi_liq;
+  const auto ice = s.water.h2osoi_ice;
+  const auto t_sno = s.snowsoil.t_soisno_sno;
+  const auto liq_sno = s.snowsoil.h2osoi_liq_sno;
+  const auto ice_sno = s.snowsoil.h2osoi_ice_sno;
+  const auto dz_sno = s.snowsoil.dz_sno;
+  const auto t_soi = s.thermal.t_soisno_soi;
+  const auto liq_soi = s.snowsoil.h2osoi_liq_soi;
+  const auto ice_soi = s.snowsoil.h2osoi_ice_soi;
+  const auto dz_soi = s.thermal.dz_soi;
   // The surface's own layers: NLEVGRND on a natural column or road,
   // nlevurb on a roof or wall, whose deeper combined slots stay as seeded.
-  const int nlev = r.thermal.nlev;
-  Kokkos::parallel_for("RefreshCombinedFromSplitUrban", nc, KOKKOS_LAMBDA(const int c) {
+  const int nlev = s.thermal.nlev;
+  const auto filter = s.filter_urbanc;
+  Kokkos::parallel_for("RefreshCombinedFromSplitUrban", s.numFilterUrbanC,
+                       KOKKOS_LAMBDA(const int f) {
+    const int c = filter(f);
     for (int j = 0; j < NLEVSNO; ++j) {
       const int sj = ElmSnowSlot(j);
-      r.energy.t_soisno(c, j)   = r.snowsoil.t_soisno_sno(c, sj);
-      r.water.h2osoi_liq(c, j) = r.snowsoil.h2osoi_liq_sno(c, sj);
-      r.water.h2osoi_ice(c, j) = r.snowsoil.h2osoi_ice_sno(c, sj);
-      r.energy.dz(c, j)         = r.snowsoil.dz_sno(c, sj);
+      t_soisno(c, j) = t_sno(c, sj);
+      liq(c, j)      = liq_sno(c, sj);
+      ice(c, j)      = ice_sno(c, sj);
+      dz(c, j)       = dz_sno(c, sj);
     }
     for (int j = 0; j < nlev; ++j) {
-      r.energy.t_soisno(c, NLEVSNO + j)   = r.thermal.t_soisno_soi(c, j);
-      r.water.h2osoi_liq(c, NLEVSNO + j) = r.snowsoil.h2osoi_liq_soi(c, j);
-      r.water.h2osoi_ice(c, NLEVSNO + j) = r.snowsoil.h2osoi_ice_soi(c, j);
-      r.energy.dz(c, NLEVSNO + j)         = r.thermal.dz_soi(c, j);
+      t_soisno(c, NLEVSNO + j) = t_soi(c, j);
+      liq(c, NLEVSNO + j)      = liq_soi(c, j);
+      ice(c, NLEVSNO + j)      = ice_soi(c, j);
+      dz(c, NLEVSNO + j)       = dz_soi(c, j);
     }
   });
   Kokkos::fence();
@@ -1182,9 +1203,14 @@ void UrbanCanopyTemperature(_p_ELMxx &e) {
   const auto a = e.urbanAux;
   const auto u = e.urban;
   for (int s = 0; s < NSURF; ++s) {
+    TimerStart("ELMxx::Urban::MakeRef", 2);
     const UrbanSurfaceRef r = MakeUrbanSurfaceRef(e, s);
     const auto rs = RoadSoil(e, s);
+    TimerStop("ELMxx::Urban::MakeRef", 2);
+    TimerStart("ELMxx::Urban::Refresh", 2);
     RefreshCombinedFromSplitUrban(r);
+    TimerStop("ELMxx::Urban::Refresh", 2);
+    ELMXX_TIMER("ELMxx::CanopyTemperature::UrbanKernel", 2);
     Kokkos::parallel_for("UrbanCanopyTemperature", a.numActive,
         KOKKOS_LAMBDA(const int f) {
           const int c = a.filter_active(f);
@@ -1547,9 +1573,16 @@ void UrbanSoilTemperature(_p_ELMxx &e) {
 void UrbanSoilFluxes(_p_ELMxx &e) {
   const auto a = e.urbanAux;
   for (int s = 0; s < NSURF; ++s) {
+    TimerStart("ELMxx::Urban::MakeRef", 2);
     const UrbanSurfaceRef r = MakeUrbanSurfaceRef(e, s);
+    TimerStop("ELMxx::Urban::MakeRef", 2);
+    TimerStart("ELMxx::Urban::Refresh", 2);
     RefreshCombinedFromSplitUrban(r);
+    TimerStop("ELMxx::Urban::Refresh", 2);
+    TimerStart("ELMxx::SoilFluxes::UrbanBuild", 2);
     auto d = BuildSoilFluxesViewUrban(Handle(e), r);
+    TimerStop("ELMxx::SoilFluxes::UrbanBuild", 2);
+    ELMXX_TIMER("ELMxx::SoilFluxes::UrbanKernel", 2);
     SoilFluxesUrban(d);
   }
   // Column transpiration, RootWaterUpdate's driver (one patch per column).
@@ -1873,6 +1906,7 @@ void ELMxxComputeUrbanRadiationUrban(ELMxxType elm, ELMxxErrorCode *status) {
   UrbanCall(elm, status, [](ELMXX::_p_ELMxx &e) { ELMXX::UrbanRadiationCoupled(e); });
 }
 void ELMxxComputeCanopyTemperatureUrban(ELMxxType elm, ELMxxErrorCode *status) {
+  ELMXX_TIMER("ELMxx::CanopyTemperature::Urban", 1);
   UrbanCall(elm, status, [](ELMXX::_p_ELMxx &e) { ELMXX::UrbanCanopyTemperature(e); });
 }
 void ELMxxComputeUrbanFluxesUrban(ELMxxType elm, ELMxxErrorCode *status) {
@@ -1882,6 +1916,7 @@ void ELMxxComputeSoilTemperatureUrban(ELMxxType elm, ELMxxErrorCode *status) {
   UrbanCall(elm, status, [](ELMXX::_p_ELMxx &e) { ELMXX::UrbanSoilTemperature(e); });
 }
 void ELMxxComputeSoilFluxesUrban(ELMxxType elm, ELMxxErrorCode *status) {
+  ELMXX_TIMER("ELMxx::SoilFluxes::Urban", 1);
   UrbanCall(elm, status, [](ELMXX::_p_ELMxx &e) { ELMXX::UrbanSoilFluxes(e); });
 }
 void ELMxxComputeSnowWaterUrban(ELMxxType elm, double dtime, ELMxxErrorCode *status) {
