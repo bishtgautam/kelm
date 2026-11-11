@@ -48,7 +48,10 @@ if (ELMXX_PACER_DIR)
     endif()
     message(STATUS "ELMxx: timers through Pacer at ${ELMXX_PACER_DIR}")
     target_sources(elmxx PRIVATE "${ELMXX_PACER_DIR}/Pacer.cpp")
-    target_compile_definitions(elmxx PRIVATE ELMXX_HAVE_PACER PACER_HAVE_KOKKOS)
+    # HAVE_MPI makes gptl.h declare its MPI_Comm prototypes, matching how
+    # E3SM builds GPTL. Without it they take int, which compiles with MPICH
+    # (MPI_Comm is an int) but not with OpenMPI (MPI_Comm is a pointer).
+    target_compile_definitions(elmxx PRIVATE ELMXX_HAVE_PACER PACER_HAVE_KOKKOS HAVE_MPI)
     target_include_directories(elmxx PRIVATE "${ELMXX_PACER_DIR}" ${ELMXX_GPTL_INCLUDE_DIRS})
     target_link_libraries(elmxx PRIVATE MPI::MPI_CXX)
 else()
