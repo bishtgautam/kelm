@@ -1,15 +1,15 @@
-# ELMxx
+# kELM
 
-ELMxx is a C++/Kokkos library exposing E3SM Land Model (ELM) physics kernels
+kELM is a C++/Kokkos library exposing E3SM Land Model (ELM) physics kernels
 through a clean C API with Fortran interface wrappers.  It is designed for
 selective reuse of individual ELM kernels outside the full E3SM stack.
 
 ## Repository layout
 
 ```
-include/          Public C header (ELMxx.h) and Fortran module (elmxx_mod.F90)
+include/          Public C header (kELM.h) and Fortran module (kelm_mod.F90)
 include/private/  Kernel data-struct headers and Impl headers (internal)
-src/              C++ library sources (libelmxx.a)
+src/              C++ library sources (libkelm.a)
 driver/           Example drivers (C++ and Fortran)
 tests/            Validation test suite (CTest)
 externals/kokkos  Kokkos submodule
@@ -29,8 +29,8 @@ externals/kokkos  Kokkos submodule
 
 ```bash
 # Clone (with submodules)
-git clone <repo-url> elmxx
-cd elmxx
+git clone <repo-url> kelm
+cd kelm
 git submodule update --init --recursive
 
 # Configure (out-of-source)
@@ -76,7 +76,7 @@ cmake -B build -S . -DENABLE_HIP=ON -DENABLE_OPENMP=OFF
 
 ## Running the C++ driver
 
-The C++ driver (`elmxx_driver`) reads a pre-recorded ELM diagnostic binary
+The C++ driver (`kelm_driver`) reads a pre-recorded ELM diagnostic binary
 produced by a Fortran ELM run and executes the full ELM physics sequence
 (SurfaceRadiation → UrbanRadiation → CanopyHydrology → CanopySunShadeFractions
 → CanopyTemperature → BareGroundFluxes → CanopyFluxes → UrbanFluxes →
@@ -85,7 +85,7 @@ LakeFluxes → LakeTemperature → SoilTemperature → SoilFluxes → SurfaceRun
 
 ```bash
 # Usage
-mpirun -n 1 build/driver/elmxx_driver /path/to/elm_diagnostics.bin
+mpirun -n 1 build/driver/kelm_driver /path/to/elm_diagnostics.bin
 ```
 
 The diagnostic binary is produced by a standard ELM simulation when the
@@ -95,7 +95,7 @@ during the configure step is used by the CTest validation tests.
 **Expected output (example — numbers depend on the binary):**
 
 ```
-ELMxx driver: 2 natural cols, 3 patches, 2 urban LUs, 1 lake cols, 48 timesteps
+kELM driver: 2 natural cols, 3 patches, 2 urban LUs, 1 lake cols, 48 timesteps
   Timestep 0 complete
   Timestep 47 complete
 Done (48 timesteps)
@@ -105,19 +105,19 @@ Done (48 timesteps)
 
 ## Running the Fortran driver
 
-The Fortran driver (`elmxx_driver_f`) mirrors the C++ driver exactly: it reads
+The Fortran driver (`kelm_driver_f`) mirrors the C++ driver exactly: it reads
 the same ELM diagnostic binary and runs the identical full physics sequence
 through the Fortran-language C API bindings.
 
 ```bash
 # Usage
-mpirun -n 1 build/driver/elmxx_driver_f /path/to/elm_diagnostics.bin
+mpirun -n 1 build/driver/kelm_driver_f /path/to/elm_diagnostics.bin
 ```
 
 **Expected output (example — numbers depend on the binary):**
 
 ```
- === ELMxx Fortran Driver ===
+ === kELM Fortran Driver ===
  MPI Size:  1
  Reading: /path/to/elm_diagnostics.bin
   Timesteps: 48  NatCols: 2  NatPatches: 3  UrbanLuns: 2
@@ -145,7 +145,7 @@ ctest -j4 --output-on-failure    # run in parallel
 
 | Test name | Coverage |
 |-----------|----------|
-| `ELMxxBasicTests` | ELMxxCreate / ELMxxDestroy / error codes |
+| `kELMBasicTests` | kELMCreate / kELMDestroy / error codes |
 | `SurfaceRadiationTests` | SurfaceRadiation |
 | `UrbanRadiationTests` | UrbanRadiation |
 | `CanopyHydrologyTests` | CanopyHydrology |
@@ -183,30 +183,30 @@ ctest -j4 --output-on-failure    # run in parallel
 
 ## C API overview
 
-The library exposes a C API (`ELMxx.h`) usable from C, C++, Fortran, and Python.
+The library exposes a C API (`kELM.h`) usable from C, C++, Fortran, and Python.
 Standard workflow:
 
 ```c
-ELMxxType elm;
-ELMxxErrorCode status;
+kELMType elm;
+kELMErrorCode status;
 
 // 1. Create model
-ELMxxCreate(numCols, numPatches, numUrbanLandunits, &elm, &status);
+kELMCreate(numCols, numPatches, numUrbanLandunits, &elm, &status);
 
 // 2. Set inputs
-ELMxxSetSnl(elm, snl, numCols, &status);
+kELMSetSnl(elm, snl, numCols, &status);
 // ... more setters ...
 
 // 3. Compute kernel
-ELMxxComputeSurfaceRadiation(elm, &status);
+kELMComputeSurfaceRadiation(elm, &status);
 
 // 4. Get outputs
-ELMxxGetFsa(elm, fsa, numPatches, &status);
+kELMGetFsa(elm, fsa, numPatches, &status);
 
 // 5. Destroy
-ELMxxDestroy(elm, &status);
+kELMDestroy(elm, &status);
 ```
 
-The Fortran module `elmxx_mod` provides identical functionality via
-`use elmxx_mod`.  The `ELMxxCallA` macro (defined in `ELMxxFortranMacros.h`)
+The Fortran module `kelm_mod` provides identical functionality via
+`use kelm_mod`.  The `kELMCallA` macro (defined in `kELMFortranMacros.h`)
 aborts on non-zero status, simplifying error handling in driver code.

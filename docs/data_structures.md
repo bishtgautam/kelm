@@ -1,9 +1,9 @@
-# ELMxx data structures: surfaces, containers, and the kernels on them
+# kELM data structures: surfaces, containers, and the kernels on them
 
-This describes how ELMxx stores land-surface state and which kernels read
+This describes how kELM stores land-surface state and which kernels read
 and write each piece. **Each landunit type is its own surface, with its own
 packed containers.** ELM keeps one array per variable spanning every column
-type and selects columns with filters and `col_pp%itype` tests. ELMxx keeps
+type and selects columns with filters and `col_pp%itype` tests. kELM keeps
 separate containers per surface and runs a kernel over one surface at a
 time. The only data the surfaces share is the cell-level container `cell`.
 The validated kernels and their per-kernel data structs are shared code, but
@@ -14,7 +14,7 @@ containers.
 
 ## 1. The model object
 
-Everything lives on `_p_ELMxx` (`src/main/ELMImpl.h`):
+Everything lives on `_p_kELM` (`src/main/ELMImpl.h`):
 
 | Member | Type | Indexed by | Holds |
 |---|---|---|---|
@@ -34,7 +34,7 @@ restart registry (§7).
 
 ## 2. Packing and index maps
 
-Packed order is the subgrid's (`elmxxKokkosStateMod`): ascending subgrid
+Packed order is the subgrid's (`kelmKokkosStateMod`): ascending subgrid
 index, active or not. A 0%-weight landunit is **inactive, not absent**. It
 holds state, and no physics runs on it.
 
@@ -179,7 +179,7 @@ landunit kernels' inputs are read-only and their outputs pure writes:
 | UrbanFluxes | `energy.t_grnd`, `qg`, `dqgdT`; `perviousRoad.snowsoil.frac_sno`, `perviousRoadSoil.soilalpha_u`; landunit `fwetRoof/Improad` | `energy.cgrnds`, `cgrndl`, `eflx_sh_grnd`; `water.qflx_evap_soi`, `qflx_tran_veg` (roof, roads) |
 | UrbanAlbedo | `snowsoil.h2osno`, `frac_sno`, `rad.baseAlbedo*`, landunit `coszen` | `energy.albd/albi/albgrd/albgri`, `rad.sabsDir/Dif` |
 
-The glue (`src/main/ELMxxUrban.cpp`) keeps only computation ELM's driver
+The glue (`src/main/kELMUrban.cpp`) keeps only computation ELM's driver
 does around the kernels: `fwet` from snow depth and layer-1 water,
 `sabv`/`fsa`/`fsr`, the stress and 2 m values, the building temperature
 and anthropogenic heat.
@@ -190,13 +190,13 @@ The column kernels and their per-kernel data structs are shared with the
 natural surface; their builders are not.
 
 - Natural: `ColumnSurfaceRef` (`src/main/ColumnSurface.h`, natural types
-  only) and the `Build*View` builders in `ELMxx.cpp`.
+  only) and the `Build*View` builders in `kELM.cpp`.
 - Urban: `MakeUrbanSurfaceRef(e, s)` returns an `UrbanSurfaceRef`
   (`src/main/UrbanSurface.h`, urban types only): record s's `thermal`,
   `snowsoil`, `energy`, `water` and road soil; the surface's constant
   topology; the landunit forcing; filters over the active landunits; per-call
   scratch. The `Build*ViewUrban` builders, `Expand/CollapseSoilTemperature
-  StateUrban` and `RefreshCombinedFromSplitUrban` (`ELMxxUrban.cpp`) fill the
+  StateUrban` and `RefreshCombinedFromSplitUrban` (`kELMUrban.cpp`) fill the
   kernel structs from it.
 
 Topology is not stored per surface. The column type (71..75) is a
@@ -232,10 +232,10 @@ roof/wall branch, called per wall record; its work arrays are
 
 Natural and lake run as before. When `urbanrad,urbanflux` are active, each
 urban stage runs **after** the natural kernel at the same ELM driver
-position (`elmxxKernelMod`). "Kernel" here means the function that runs on
+position (`kelmKernelMod`). "Kernel" here means the function that runs on
 the urban containers.
 
-| ELM driver step | Urban stage (`ELMxxUrban.cpp`) | Kernel | Runs on |
+| ELM driver step | Urban stage (`kELMUrban.cpp`) | Kernel | Runs on |
 |---|---|---|---|
 | top of step | `UrbanGatherForcing`, `UrbanBeginWaterBalance` | (glue) / `BeginColWaterBalanceColumn` | `urban`; roof, roads |
 | CanopyHydrology | `UrbanCanopyHydrology` | `CanopyHydrologyColumn(urbpoi=true)` on `snowsoil` | roof, roads |
@@ -305,19 +305,19 @@ every entity a global index, so a restart does not depend on the PE layout.
 `TOPO` views hold rank-local topology (maps, filters); they are rebuilt at
 init and never written.
 
-The Fortran driver (parent repo, `components/elmxx/src/main`) seeds state by
+The Fortran driver (parent repo, `components/kelm/src/main`) seeds state by
 registry name:
 
-- `elmxxKokkosStateMod`: `push_forcing` sets `cell` per cell
-  (`cell_set_1d/2d`), then `ELMxxGatherNaturalForcing` copies it to the
-  natural columns and `ELMxxComputeForcingDerived` computes `forc_rho` and
+- `kelmKokkosStateMod`: `push_forcing` sets `cell` per cell
+  (`cell_set_1d/2d`), then `kELMGatherNaturalForcing` copies it to the
+  natural columns and `kELMComputeForcingDerived` computes `forc_rho` and
   `coszen`; `push_latlon` sets `cell:lat_rad/lon_rad` and
   `natcol:col_gridcell`. The cell statics go to `cell` and are gathered by
-  `ELMxxGatherNaturalStatics`.
-- `elmxxSoilKernelMod`: `cell_statics_push` for `wtfact`, `topo_slope`.
-- `elmxxUrbanMod`: seeds each record by surface path
+  `kELMGatherNaturalStatics`.
+- `kelmSoilKernelMod`: `cell_statics_push` for `wtfact`, `topo_slope`.
+- `kelmUrbanMod`: seeds each record by surface path
   (`surf_set/get_1d/2d`).
-- `elmxxRestMod`: writes and reads the registry fields by kind.
+- `kelmRestMod`: writes and reads the registry fields by kind.
 
 ---
 
@@ -328,10 +328,10 @@ registry name:
 | Containers | `src/data_types/CellData.h`, `{Natural,Lake}{Column,Patch}Data.h`, `UrbanData.h`, `ThermalLayerData.h`, `SnowSoilColumnData.h`, `SharedKernelMetadata.h` |
 | Model object, allocation | `src/main/ELMImpl.h` |
 | Snow index helpers | `src/main/SnowIndexing.h`; `SoilTempCon::below` in `src/biogeophys/SoilTemperatureImpl.h` |
-| Natural column kernels and builders | `src/main/ELMxx.cpp`, `src/biogeophys/*Impl.h` |
-| Lake surface glue | `src/main/ELMxxLake.cpp` |
-| Urban surface glue | `src/main/ELMxxUrban.cpp` |
+| Natural column kernels and builders | `src/main/kELM.cpp`, `src/biogeophys/*Impl.h` |
+| Lake surface glue | `src/main/kELMLake.cpp` |
+| Urban surface glue | `src/main/kELMUrban.cpp` |
 | Column-kernel references | `src/main/ColumnSurface.h` (natural), `src/main/UrbanSurface.h` (urban) |
 | History rules | `src/main/HistData.h`, `src/main/History.cpp` |
 | Restart registry | `src/main/RestartRegistry.inc`, `tools/gen_restart_registry.py` |
-| Driver-side seeding | `components/elmxx/src/main/elmxx{Urban,Lake,SoilKernel,KokkosState}Mod.F90` (parent repo) |
+| Driver-side seeding | `components/kelm/src/main/kelm{Urban,Lake,SoilKernel,KokkosState}Mod.F90` (parent repo) |

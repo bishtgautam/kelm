@@ -10,7 +10,7 @@
 /// Scenario 2 ("snowy"): single column, single patch, 1 snow layer
 ///   (snl=-1).  Exercises SNICAR distribution and error-redistribution path.
 
-#include "ELMxx.h"
+#include "kELM.h"
 #include <Kokkos_Core.hpp>
 #include <cmath>
 #include <gtest/gtest.h>
@@ -35,17 +35,17 @@ static double rel_err(double a, double b) {
 
 class SurfaceRadiationTest : public ::testing::Test {
 protected:
-  ELMxxType elm_ = nullptr;
-  ELMxxErrorCode ierr_;
+  kELMType elm_ = nullptr;
+  kELMErrorCode ierr_;
 
   void SetUp() override {
     // One column, one patch
-    ELMxxCreate(1, 1, 0, &elm_, &ierr_);
-    ASSERT_EQ(ierr_, ELMXX_SUCCESS);
+    kELMCreate(1, 1, 0, &elm_, &ierr_);
+    ASSERT_EQ(ierr_, KELM_SUCCESS);
   }
 
   void TearDown() override {
-    ELMxxDestroy(&elm_, &ierr_);
+    kELMDestroy(&elm_, &ierr_);
   }
 };
 
@@ -95,40 +95,40 @@ TEST_F(SurfaceRadiationTest, ClearTropical_NoSnow) {
   double fsun_val = 0.0;
 
   // --- Set all inputs ---
-  ELMxxSetSnl(elm_, &snl_val, 1, &ierr_);           ASSERT_EQ(ierr_, ELMXX_SUCCESS);
-  ELMxxSetSnowDepth(elm_, &snow_depth_val, 1, &ierr_); ASSERT_EQ(ierr_, ELMXX_SUCCESS);
-  ELMxxSetFracSno(elm_, &frac_sno_val, 1, &ierr_);  ASSERT_EQ(ierr_, ELMXX_SUCCESS);
+  kELMSetSnl(elm_, &snl_val, 1, &ierr_);           ASSERT_EQ(ierr_, KELM_SUCCESS);
+  kELMSetSnowDepth(elm_, &snow_depth_val, 1, &ierr_); ASSERT_EQ(ierr_, KELM_SUCCESS);
+  kELMSetFracSno(elm_, &frac_sno_val, 1, &ierr_);  ASSERT_EQ(ierr_, KELM_SUCCESS);
 
   int size2[2] = {1, 2};
-  ELMxxSetAlbgrd(elm_, albgrd_vals, size2, &ierr_);  ASSERT_EQ(ierr_, ELMXX_SUCCESS);
-  ELMxxSetAlbgri(elm_, albgri_vals, size2, &ierr_);  ASSERT_EQ(ierr_, ELMXX_SUCCESS);
-  ELMxxSetAlbsod(elm_, albsod_vals, size2, &ierr_);  ASSERT_EQ(ierr_, ELMXX_SUCCESS);
-  ELMxxSetAlbsoi(elm_, albsoi_vals, size2, &ierr_);  ASSERT_EQ(ierr_, ELMXX_SUCCESS);
-  ELMxxSetAlbsndHst(elm_, albsnd_hst_vals, size2, &ierr_); ASSERT_EQ(ierr_, ELMXX_SUCCESS);
-  ELMxxSetAlbsniHst(elm_, albsni_hst_vals, size2, &ierr_); ASSERT_EQ(ierr_, ELMXX_SUCCESS);
+  kELMSetAlbgrd(elm_, albgrd_vals, size2, &ierr_);  ASSERT_EQ(ierr_, KELM_SUCCESS);
+  kELMSetAlbgri(elm_, albgri_vals, size2, &ierr_);  ASSERT_EQ(ierr_, KELM_SUCCESS);
+  kELMSetAlbsod(elm_, albsod_vals, size2, &ierr_);  ASSERT_EQ(ierr_, KELM_SUCCESS);
+  kELMSetAlbsoi(elm_, albsoi_vals, size2, &ierr_);  ASSERT_EQ(ierr_, KELM_SUCCESS);
+  kELMSetAlbsndHst(elm_, albsnd_hst_vals, size2, &ierr_); ASSERT_EQ(ierr_, KELM_SUCCESS);
+  kELMSetAlbsniHst(elm_, albsni_hst_vals, size2, &ierr_); ASSERT_EQ(ierr_, KELM_SUCCESS);
 
   int size_snicar[2] = {1, NLYR};
-  ELMxxSetFlxAbsdv(elm_, flx_abs_zero, size_snicar, &ierr_); ASSERT_EQ(ierr_, ELMXX_SUCCESS);
-  ELMxxSetFlxAbsdn(elm_, flx_abs_zero, size_snicar, &ierr_); ASSERT_EQ(ierr_, ELMXX_SUCCESS);
-  ELMxxSetFlxAbsiv(elm_, flx_abs_zero, size_snicar, &ierr_); ASSERT_EQ(ierr_, ELMXX_SUCCESS);
-  ELMxxSetFlxAbsin(elm_, flx_abs_zero, size_snicar, &ierr_); ASSERT_EQ(ierr_, ELMXX_SUCCESS);
+  kELMSetFlxAbsdv(elm_, flx_abs_zero, size_snicar, &ierr_); ASSERT_EQ(ierr_, KELM_SUCCESS);
+  kELMSetFlxAbsdn(elm_, flx_abs_zero, size_snicar, &ierr_); ASSERT_EQ(ierr_, KELM_SUCCESS);
+  kELMSetFlxAbsiv(elm_, flx_abs_zero, size_snicar, &ierr_); ASSERT_EQ(ierr_, KELM_SUCCESS);
+  kELMSetFlxAbsin(elm_, flx_abs_zero, size_snicar, &ierr_); ASSERT_EQ(ierr_, KELM_SUCCESS);
 
-  ELMxxSetPatchColumn(elm_, &patch_column_val, 1, &ierr_); ASSERT_EQ(ierr_, ELMXX_SUCCESS);
-  ELMxxSetForcSolad(elm_, forc_solad_vals, size2, &ierr_); ASSERT_EQ(ierr_, ELMXX_SUCCESS);
-  ELMxxSetForcSolai(elm_, forc_solai_vals, size2, &ierr_); ASSERT_EQ(ierr_, ELMXX_SUCCESS);
-  ELMxxSetAlbd(elm_, albd_vals, size2, &ierr_);     ASSERT_EQ(ierr_, ELMXX_SUCCESS);
-  ELMxxSetAlbi(elm_, albi_vals, size2, &ierr_);     ASSERT_EQ(ierr_, ELMXX_SUCCESS);
-  ELMxxSetFabd(elm_, fabd_vals, size2, &ierr_);     ASSERT_EQ(ierr_, ELMXX_SUCCESS);
-  ELMxxSetFabi(elm_, fabi_vals, size2, &ierr_);     ASSERT_EQ(ierr_, ELMXX_SUCCESS);
-  ELMxxSetFtdd(elm_, ftdd_vals, size2, &ierr_);     ASSERT_EQ(ierr_, ELMXX_SUCCESS);
-  ELMxxSetFtid(elm_, ftid_vals, size2, &ierr_);     ASSERT_EQ(ierr_, ELMXX_SUCCESS);
-  ELMxxSetFtii(elm_, ftii_vals, size2, &ierr_);     ASSERT_EQ(ierr_, ELMXX_SUCCESS);
-  ELMxxSetElai(elm_, &elai_val, 1, &ierr_);         ASSERT_EQ(ierr_, ELMXX_SUCCESS);
-  ELMxxSetFsun(elm_, &fsun_val, 1, &ierr_);         ASSERT_EQ(ierr_, ELMXX_SUCCESS);
+  kELMSetPatchColumn(elm_, &patch_column_val, 1, &ierr_); ASSERT_EQ(ierr_, KELM_SUCCESS);
+  kELMSetForcSolad(elm_, forc_solad_vals, size2, &ierr_); ASSERT_EQ(ierr_, KELM_SUCCESS);
+  kELMSetForcSolai(elm_, forc_solai_vals, size2, &ierr_); ASSERT_EQ(ierr_, KELM_SUCCESS);
+  kELMSetAlbd(elm_, albd_vals, size2, &ierr_);     ASSERT_EQ(ierr_, KELM_SUCCESS);
+  kELMSetAlbi(elm_, albi_vals, size2, &ierr_);     ASSERT_EQ(ierr_, KELM_SUCCESS);
+  kELMSetFabd(elm_, fabd_vals, size2, &ierr_);     ASSERT_EQ(ierr_, KELM_SUCCESS);
+  kELMSetFabi(elm_, fabi_vals, size2, &ierr_);     ASSERT_EQ(ierr_, KELM_SUCCESS);
+  kELMSetFtdd(elm_, ftdd_vals, size2, &ierr_);     ASSERT_EQ(ierr_, KELM_SUCCESS);
+  kELMSetFtid(elm_, ftid_vals, size2, &ierr_);     ASSERT_EQ(ierr_, KELM_SUCCESS);
+  kELMSetFtii(elm_, ftii_vals, size2, &ierr_);     ASSERT_EQ(ierr_, KELM_SUCCESS);
+  kELMSetElai(elm_, &elai_val, 1, &ierr_);         ASSERT_EQ(ierr_, KELM_SUCCESS);
+  kELMSetFsun(elm_, &fsun_val, 1, &ierr_);         ASSERT_EQ(ierr_, KELM_SUCCESS);
 
   // --- Compute ---
-  ELMxxComputeSurfaceRadiation(elm_, &ierr_);
-  ASSERT_EQ(ierr_, ELMXX_SUCCESS);
+  kELMComputeSurfaceRadiation(elm_, &ierr_);
+  ASSERT_EQ(ierr_, KELM_SUCCESS);
 
   // --- Get outputs ---
   double fsa, fsr, sabv, sabg, sabg_soil, sabg_snow, sabg_pen, fsa_r;
@@ -137,29 +137,29 @@ TEST_F(SurfaceRadiationTest, ClearTropical_NoSnow) {
   double fsr_vis_d, fsr_vis_i, fsr_nir_d, fsr_nir_i;
   double fsds_vis_d, fsds_vis_i, fsds_nir_d, fsds_nir_i;
 
-  ELMxxGetFsa(elm_, &fsa, 1, &ierr_);               ASSERT_EQ(ierr_, ELMXX_SUCCESS);
-  ELMxxGetFsr(elm_, &fsr, 1, &ierr_);               ASSERT_EQ(ierr_, ELMXX_SUCCESS);
-  ELMxxGetSabv(elm_, &sabv, 1, &ierr_);             ASSERT_EQ(ierr_, ELMXX_SUCCESS);
-  ELMxxGetSabg(elm_, &sabg, 1, &ierr_);             ASSERT_EQ(ierr_, ELMXX_SUCCESS);
-  ELMxxGetSabgSoil(elm_, &sabg_soil, 1, &ierr_);    ASSERT_EQ(ierr_, ELMXX_SUCCESS);
-  ELMxxGetSabgSnow(elm_, &sabg_snow, 1, &ierr_);    ASSERT_EQ(ierr_, ELMXX_SUCCESS);
-  ELMxxGetSabgPen(elm_, &sabg_pen, 1, &ierr_);      ASSERT_EQ(ierr_, ELMXX_SUCCESS);
-  ELMxxGetFsaR(elm_, &fsa_r, 1, &ierr_);            ASSERT_EQ(ierr_, ELMXX_SUCCESS);
-  ELMxxGetFsun(elm_, &fsun_out, 1, &ierr_);         ASSERT_EQ(ierr_, ELMXX_SUCCESS);
-  ELMxxGetParveg(elm_, &parveg, 1, &ierr_);         ASSERT_EQ(ierr_, ELMXX_SUCCESS);
-  ELMxxGetSubSurfAbsSW(elm_, &sub_surf_abs_SW, 1, &ierr_); ASSERT_EQ(ierr_, ELMXX_SUCCESS);
+  kELMGetFsa(elm_, &fsa, 1, &ierr_);               ASSERT_EQ(ierr_, KELM_SUCCESS);
+  kELMGetFsr(elm_, &fsr, 1, &ierr_);               ASSERT_EQ(ierr_, KELM_SUCCESS);
+  kELMGetSabv(elm_, &sabv, 1, &ierr_);             ASSERT_EQ(ierr_, KELM_SUCCESS);
+  kELMGetSabg(elm_, &sabg, 1, &ierr_);             ASSERT_EQ(ierr_, KELM_SUCCESS);
+  kELMGetSabgSoil(elm_, &sabg_soil, 1, &ierr_);    ASSERT_EQ(ierr_, KELM_SUCCESS);
+  kELMGetSabgSnow(elm_, &sabg_snow, 1, &ierr_);    ASSERT_EQ(ierr_, KELM_SUCCESS);
+  kELMGetSabgPen(elm_, &sabg_pen, 1, &ierr_);      ASSERT_EQ(ierr_, KELM_SUCCESS);
+  kELMGetFsaR(elm_, &fsa_r, 1, &ierr_);            ASSERT_EQ(ierr_, KELM_SUCCESS);
+  kELMGetFsun(elm_, &fsun_out, 1, &ierr_);         ASSERT_EQ(ierr_, KELM_SUCCESS);
+  kELMGetParveg(elm_, &parveg, 1, &ierr_);         ASSERT_EQ(ierr_, KELM_SUCCESS);
+  kELMGetSubSurfAbsSW(elm_, &sub_surf_abs_SW, 1, &ierr_); ASSERT_EQ(ierr_, KELM_SUCCESS);
 
   int size_lyr[2] = {1, NLYR};
-  ELMxxGetSabgLyr(elm_, sabg_lyr_vals, size_lyr, &ierr_); ASSERT_EQ(ierr_, ELMXX_SUCCESS);
+  kELMGetSabgLyr(elm_, sabg_lyr_vals, size_lyr, &ierr_); ASSERT_EQ(ierr_, KELM_SUCCESS);
 
-  ELMxxGetFsrVisD(elm_, &fsr_vis_d, 1, &ierr_);    ASSERT_EQ(ierr_, ELMXX_SUCCESS);
-  ELMxxGetFsrVisI(elm_, &fsr_vis_i, 1, &ierr_);    ASSERT_EQ(ierr_, ELMXX_SUCCESS);
-  ELMxxGetFsrNirD(elm_, &fsr_nir_d, 1, &ierr_);    ASSERT_EQ(ierr_, ELMXX_SUCCESS);
-  ELMxxGetFsrNirI(elm_, &fsr_nir_i, 1, &ierr_);    ASSERT_EQ(ierr_, ELMXX_SUCCESS);
-  ELMxxGetFsdsVisD(elm_, &fsds_vis_d, 1, &ierr_);   ASSERT_EQ(ierr_, ELMXX_SUCCESS);
-  ELMxxGetFsdsVisI(elm_, &fsds_vis_i, 1, &ierr_);   ASSERT_EQ(ierr_, ELMXX_SUCCESS);
-  ELMxxGetFsdsNirD(elm_, &fsds_nir_d, 1, &ierr_);   ASSERT_EQ(ierr_, ELMXX_SUCCESS);
-  ELMxxGetFsdsNirI(elm_, &fsds_nir_i, 1, &ierr_);   ASSERT_EQ(ierr_, ELMXX_SUCCESS);
+  kELMGetFsrVisD(elm_, &fsr_vis_d, 1, &ierr_);    ASSERT_EQ(ierr_, KELM_SUCCESS);
+  kELMGetFsrVisI(elm_, &fsr_vis_i, 1, &ierr_);    ASSERT_EQ(ierr_, KELM_SUCCESS);
+  kELMGetFsrNirD(elm_, &fsr_nir_d, 1, &ierr_);    ASSERT_EQ(ierr_, KELM_SUCCESS);
+  kELMGetFsrNirI(elm_, &fsr_nir_i, 1, &ierr_);    ASSERT_EQ(ierr_, KELM_SUCCESS);
+  kELMGetFsdsVisD(elm_, &fsds_vis_d, 1, &ierr_);   ASSERT_EQ(ierr_, KELM_SUCCESS);
+  kELMGetFsdsVisI(elm_, &fsds_vis_i, 1, &ierr_);   ASSERT_EQ(ierr_, KELM_SUCCESS);
+  kELMGetFsdsNirD(elm_, &fsds_nir_d, 1, &ierr_);   ASSERT_EQ(ierr_, KELM_SUCCESS);
+  kELMGetFsdsNirI(elm_, &fsds_nir_i, 1, &ierr_);   ASSERT_EQ(ierr_, KELM_SUCCESS);
 
   // --- Analytical expectations ---
   // No canopy (fabd=fabi=0): sabv=0, parveg=0
@@ -265,60 +265,60 @@ TEST_F(SurfaceRadiationTest, Snowy_OneLayer) {
   double fsun_val = 0.0;
 
   // --- Set all inputs ---
-  ELMxxSetSnl(elm_, &snl_val, 1, &ierr_); ASSERT_EQ(ierr_, ELMXX_SUCCESS);
-  ELMxxSetSnowDepth(elm_, &snow_depth_val, 1, &ierr_); ASSERT_EQ(ierr_, ELMXX_SUCCESS);
-  ELMxxSetFracSno(elm_, &frac_sno_val, 1, &ierr_); ASSERT_EQ(ierr_, ELMXX_SUCCESS);
+  kELMSetSnl(elm_, &snl_val, 1, &ierr_); ASSERT_EQ(ierr_, KELM_SUCCESS);
+  kELMSetSnowDepth(elm_, &snow_depth_val, 1, &ierr_); ASSERT_EQ(ierr_, KELM_SUCCESS);
+  kELMSetFracSno(elm_, &frac_sno_val, 1, &ierr_); ASSERT_EQ(ierr_, KELM_SUCCESS);
 
   int size2[2] = {1, 2};
-  ELMxxSetAlbgrd(elm_, albgrd_vals, size2, &ierr_); ASSERT_EQ(ierr_, ELMXX_SUCCESS);
-  ELMxxSetAlbgri(elm_, albgri_vals, size2, &ierr_); ASSERT_EQ(ierr_, ELMXX_SUCCESS);
-  ELMxxSetAlbsod(elm_, albsod_vals, size2, &ierr_); ASSERT_EQ(ierr_, ELMXX_SUCCESS);
-  ELMxxSetAlbsoi(elm_, albsoi_vals, size2, &ierr_); ASSERT_EQ(ierr_, ELMXX_SUCCESS);
-  ELMxxSetAlbsndHst(elm_, albsnd_hst_vals, size2, &ierr_); ASSERT_EQ(ierr_, ELMXX_SUCCESS);
-  ELMxxSetAlbsniHst(elm_, albsni_hst_vals, size2, &ierr_); ASSERT_EQ(ierr_, ELMXX_SUCCESS);
+  kELMSetAlbgrd(elm_, albgrd_vals, size2, &ierr_); ASSERT_EQ(ierr_, KELM_SUCCESS);
+  kELMSetAlbgri(elm_, albgri_vals, size2, &ierr_); ASSERT_EQ(ierr_, KELM_SUCCESS);
+  kELMSetAlbsod(elm_, albsod_vals, size2, &ierr_); ASSERT_EQ(ierr_, KELM_SUCCESS);
+  kELMSetAlbsoi(elm_, albsoi_vals, size2, &ierr_); ASSERT_EQ(ierr_, KELM_SUCCESS);
+  kELMSetAlbsndHst(elm_, albsnd_hst_vals, size2, &ierr_); ASSERT_EQ(ierr_, KELM_SUCCESS);
+  kELMSetAlbsniHst(elm_, albsni_hst_vals, size2, &ierr_); ASSERT_EQ(ierr_, KELM_SUCCESS);
 
   int size_snicar[2] = {1, NLYR};
-  ELMxxSetFlxAbsdv(elm_, flx_absdv_vals, size_snicar, &ierr_); ASSERT_EQ(ierr_, ELMXX_SUCCESS);
-  ELMxxSetFlxAbsdn(elm_, flx_absdn_vals, size_snicar, &ierr_); ASSERT_EQ(ierr_, ELMXX_SUCCESS);
-  ELMxxSetFlxAbsiv(elm_, flx_absiv_vals, size_snicar, &ierr_); ASSERT_EQ(ierr_, ELMXX_SUCCESS);
-  ELMxxSetFlxAbsin(elm_, flx_absin_vals, size_snicar, &ierr_); ASSERT_EQ(ierr_, ELMXX_SUCCESS);
+  kELMSetFlxAbsdv(elm_, flx_absdv_vals, size_snicar, &ierr_); ASSERT_EQ(ierr_, KELM_SUCCESS);
+  kELMSetFlxAbsdn(elm_, flx_absdn_vals, size_snicar, &ierr_); ASSERT_EQ(ierr_, KELM_SUCCESS);
+  kELMSetFlxAbsiv(elm_, flx_absiv_vals, size_snicar, &ierr_); ASSERT_EQ(ierr_, KELM_SUCCESS);
+  kELMSetFlxAbsin(elm_, flx_absin_vals, size_snicar, &ierr_); ASSERT_EQ(ierr_, KELM_SUCCESS);
 
-  ELMxxSetPatchColumn(elm_, &patch_column_val, 1, &ierr_); ASSERT_EQ(ierr_, ELMXX_SUCCESS);
-  ELMxxSetForcSolad(elm_, forc_solad_vals, size2, &ierr_); ASSERT_EQ(ierr_, ELMXX_SUCCESS);
-  ELMxxSetForcSolai(elm_, forc_solai_vals, size2, &ierr_); ASSERT_EQ(ierr_, ELMXX_SUCCESS);
-  ELMxxSetAlbd(elm_, albd_vals, size2, &ierr_); ASSERT_EQ(ierr_, ELMXX_SUCCESS);
-  ELMxxSetAlbi(elm_, albi_vals, size2, &ierr_); ASSERT_EQ(ierr_, ELMXX_SUCCESS);
-  ELMxxSetFabd(elm_, fabd_vals, size2, &ierr_); ASSERT_EQ(ierr_, ELMXX_SUCCESS);
-  ELMxxSetFabi(elm_, fabi_vals, size2, &ierr_); ASSERT_EQ(ierr_, ELMXX_SUCCESS);
-  ELMxxSetFtdd(elm_, ftdd_vals, size2, &ierr_); ASSERT_EQ(ierr_, ELMXX_SUCCESS);
-  ELMxxSetFtid(elm_, ftid_vals, size2, &ierr_); ASSERT_EQ(ierr_, ELMXX_SUCCESS);
-  ELMxxSetFtii(elm_, ftii_vals, size2, &ierr_); ASSERT_EQ(ierr_, ELMXX_SUCCESS);
-  ELMxxSetElai(elm_, &elai_val, 1, &ierr_); ASSERT_EQ(ierr_, ELMXX_SUCCESS);
-  ELMxxSetFsun(elm_, &fsun_val, 1, &ierr_); ASSERT_EQ(ierr_, ELMXX_SUCCESS);
+  kELMSetPatchColumn(elm_, &patch_column_val, 1, &ierr_); ASSERT_EQ(ierr_, KELM_SUCCESS);
+  kELMSetForcSolad(elm_, forc_solad_vals, size2, &ierr_); ASSERT_EQ(ierr_, KELM_SUCCESS);
+  kELMSetForcSolai(elm_, forc_solai_vals, size2, &ierr_); ASSERT_EQ(ierr_, KELM_SUCCESS);
+  kELMSetAlbd(elm_, albd_vals, size2, &ierr_); ASSERT_EQ(ierr_, KELM_SUCCESS);
+  kELMSetAlbi(elm_, albi_vals, size2, &ierr_); ASSERT_EQ(ierr_, KELM_SUCCESS);
+  kELMSetFabd(elm_, fabd_vals, size2, &ierr_); ASSERT_EQ(ierr_, KELM_SUCCESS);
+  kELMSetFabi(elm_, fabi_vals, size2, &ierr_); ASSERT_EQ(ierr_, KELM_SUCCESS);
+  kELMSetFtdd(elm_, ftdd_vals, size2, &ierr_); ASSERT_EQ(ierr_, KELM_SUCCESS);
+  kELMSetFtid(elm_, ftid_vals, size2, &ierr_); ASSERT_EQ(ierr_, KELM_SUCCESS);
+  kELMSetFtii(elm_, ftii_vals, size2, &ierr_); ASSERT_EQ(ierr_, KELM_SUCCESS);
+  kELMSetElai(elm_, &elai_val, 1, &ierr_); ASSERT_EQ(ierr_, KELM_SUCCESS);
+  kELMSetFsun(elm_, &fsun_val, 1, &ierr_); ASSERT_EQ(ierr_, KELM_SUCCESS);
 
   // --- Compute ---
-  ELMxxComputeSurfaceRadiation(elm_, &ierr_);
-  ASSERT_EQ(ierr_, ELMXX_SUCCESS);
+  kELMComputeSurfaceRadiation(elm_, &ierr_);
+  ASSERT_EQ(ierr_, KELM_SUCCESS);
 
   // --- Get outputs ---
   double fsa, fsr, sabv, sabg, sabg_soil, sabg_snow, sabg_pen, fsa_r;
   double fsun_out, parveg, sub_surf_abs_SW;
   double sabg_lyr_vals[NLYR];
 
-  ELMxxGetFsa(elm_, &fsa, 1, &ierr_);
-  ELMxxGetFsr(elm_, &fsr, 1, &ierr_);
-  ELMxxGetSabv(elm_, &sabv, 1, &ierr_);
-  ELMxxGetSabg(elm_, &sabg, 1, &ierr_);
-  ELMxxGetSabgSoil(elm_, &sabg_soil, 1, &ierr_);
-  ELMxxGetSabgSnow(elm_, &sabg_snow, 1, &ierr_);
-  ELMxxGetSabgPen(elm_, &sabg_pen, 1, &ierr_);
-  ELMxxGetFsaR(elm_, &fsa_r, 1, &ierr_);
-  ELMxxGetFsun(elm_, &fsun_out, 1, &ierr_);
-  ELMxxGetParveg(elm_, &parveg, 1, &ierr_);
-  ELMxxGetSubSurfAbsSW(elm_, &sub_surf_abs_SW, 1, &ierr_);
+  kELMGetFsa(elm_, &fsa, 1, &ierr_);
+  kELMGetFsr(elm_, &fsr, 1, &ierr_);
+  kELMGetSabv(elm_, &sabv, 1, &ierr_);
+  kELMGetSabg(elm_, &sabg, 1, &ierr_);
+  kELMGetSabgSoil(elm_, &sabg_soil, 1, &ierr_);
+  kELMGetSabgSnow(elm_, &sabg_snow, 1, &ierr_);
+  kELMGetSabgPen(elm_, &sabg_pen, 1, &ierr_);
+  kELMGetFsaR(elm_, &fsa_r, 1, &ierr_);
+  kELMGetFsun(elm_, &fsun_out, 1, &ierr_);
+  kELMGetParveg(elm_, &parveg, 1, &ierr_);
+  kELMGetSubSurfAbsSW(elm_, &sub_surf_abs_SW, 1, &ierr_);
 
   int size_lyr[2] = {1, NLYR};
-  ELMxxGetSabgLyr(elm_, sabg_lyr_vals, size_lyr, &ierr_);
+  kELMGetSabgLyr(elm_, sabg_lyr_vals, size_lyr, &ierr_);
 
   // --- Analytical expectations ---
   // trd[VIS] = 200, tri[VIS] = 50, trd[NIR] = 300, tri[NIR] = 100
@@ -358,7 +358,7 @@ TEST_F(SurfaceRadiationTest, Snowy_OneLayer) {
   const double expected_lyr0 = 290.0 * 0.6;  // 174
   const double expected_lyr5 = 290.0 * 0.4;  // 116
 
-  // ELMxxGetSabgLyr returns ELM order: with snl = -1 the one snow layer is
+  // kELMGetSabgLyr returns ELM order: with snl = -1 the one snow layer is
   // ELM index NLEVSNO-1 (H7 slot 0 in storage).
   EXPECT_NEAR(sabg_lyr_vals[NLEVSNO - 1], expected_lyr0, tol) << "top snow layer";
   for (int j = 0; j < NLEVSNO - 1; ++j) {
@@ -417,45 +417,45 @@ TEST_F(SurfaceRadiationTest, Canopy_NoSnow) {
   double fsun_val = 0.5;
 
   // Set everything
-  ELMxxSetSnl(elm_, &snl_val, 1, &ierr_);
-  ELMxxSetSnowDepth(elm_, &snow_depth_val, 1, &ierr_);
-  ELMxxSetFracSno(elm_, &frac_sno_val, 1, &ierr_);
+  kELMSetSnl(elm_, &snl_val, 1, &ierr_);
+  kELMSetSnowDepth(elm_, &snow_depth_val, 1, &ierr_);
+  kELMSetFracSno(elm_, &frac_sno_val, 1, &ierr_);
 
   int size2[2] = {1, 2};
-  ELMxxSetAlbgrd(elm_, albgrd_vals, size2, &ierr_);
-  ELMxxSetAlbgri(elm_, albgri_vals, size2, &ierr_);
-  ELMxxSetAlbsod(elm_, albsod_vals, size2, &ierr_);
-  ELMxxSetAlbsoi(elm_, albsoi_vals, size2, &ierr_);
-  ELMxxSetAlbsndHst(elm_, albsnd_vals, size2, &ierr_);
-  ELMxxSetAlbsniHst(elm_, albsni_vals, size2, &ierr_);
+  kELMSetAlbgrd(elm_, albgrd_vals, size2, &ierr_);
+  kELMSetAlbgri(elm_, albgri_vals, size2, &ierr_);
+  kELMSetAlbsod(elm_, albsod_vals, size2, &ierr_);
+  kELMSetAlbsoi(elm_, albsoi_vals, size2, &ierr_);
+  kELMSetAlbsndHst(elm_, albsnd_vals, size2, &ierr_);
+  kELMSetAlbsniHst(elm_, albsni_vals, size2, &ierr_);
 
   int size_s[2] = {1, NLYR};
-  ELMxxSetFlxAbsdv(elm_, flx_zero, size_s, &ierr_);
-  ELMxxSetFlxAbsdn(elm_, flx_zero, size_s, &ierr_);
-  ELMxxSetFlxAbsiv(elm_, flx_zero, size_s, &ierr_);
-  ELMxxSetFlxAbsin(elm_, flx_zero, size_s, &ierr_);
+  kELMSetFlxAbsdv(elm_, flx_zero, size_s, &ierr_);
+  kELMSetFlxAbsdn(elm_, flx_zero, size_s, &ierr_);
+  kELMSetFlxAbsiv(elm_, flx_zero, size_s, &ierr_);
+  kELMSetFlxAbsin(elm_, flx_zero, size_s, &ierr_);
 
-  ELMxxSetPatchColumn(elm_, &patch_column_val, 1, &ierr_);
-  ELMxxSetForcSolad(elm_, forc_solad_vals, size2, &ierr_);
-  ELMxxSetForcSolai(elm_, forc_solai_vals, size2, &ierr_);
-  ELMxxSetAlbd(elm_, albd_vals, size2, &ierr_);
-  ELMxxSetAlbi(elm_, albi_vals, size2, &ierr_);
-  ELMxxSetFabd(elm_, fabd_vals, size2, &ierr_);
-  ELMxxSetFabi(elm_, fabi_vals, size2, &ierr_);
-  ELMxxSetFtdd(elm_, ftdd_vals, size2, &ierr_);
-  ELMxxSetFtid(elm_, ftid_vals, size2, &ierr_);
-  ELMxxSetFtii(elm_, ftii_vals, size2, &ierr_);
-  ELMxxSetElai(elm_, &elai_val, 1, &ierr_);
-  ELMxxSetFsun(elm_, &fsun_val, 1, &ierr_);
+  kELMSetPatchColumn(elm_, &patch_column_val, 1, &ierr_);
+  kELMSetForcSolad(elm_, forc_solad_vals, size2, &ierr_);
+  kELMSetForcSolai(elm_, forc_solai_vals, size2, &ierr_);
+  kELMSetAlbd(elm_, albd_vals, size2, &ierr_);
+  kELMSetAlbi(elm_, albi_vals, size2, &ierr_);
+  kELMSetFabd(elm_, fabd_vals, size2, &ierr_);
+  kELMSetFabi(elm_, fabi_vals, size2, &ierr_);
+  kELMSetFtdd(elm_, ftdd_vals, size2, &ierr_);
+  kELMSetFtid(elm_, ftid_vals, size2, &ierr_);
+  kELMSetFtii(elm_, ftii_vals, size2, &ierr_);
+  kELMSetElai(elm_, &elai_val, 1, &ierr_);
+  kELMSetFsun(elm_, &fsun_val, 1, &ierr_);
 
-  ELMxxComputeSurfaceRadiation(elm_, &ierr_);
-  ASSERT_EQ(ierr_, ELMXX_SUCCESS);
+  kELMComputeSurfaceRadiation(elm_, &ierr_);
+  ASSERT_EQ(ierr_, KELM_SUCCESS);
 
   double fsa, sabv, sabg, parveg;
-  ELMxxGetFsa(elm_, &fsa, 1, &ierr_);
-  ELMxxGetSabv(elm_, &sabv, 1, &ierr_);
-  ELMxxGetSabg(elm_, &sabg, 1, &ierr_);
-  ELMxxGetParveg(elm_, &parveg, 1, &ierr_);
+  kELMGetFsa(elm_, &fsa, 1, &ierr_);
+  kELMGetSabv(elm_, &sabv, 1, &ierr_);
+  kELMGetSabg(elm_, &sabg, 1, &ierr_);
+  kELMGetParveg(elm_, &parveg, 1, &ierr_);
 
   // --- Analytical expectations ---
   // VIS (ib=0): cad = 100*0.40 = 40, cai = 50*0.30 = 15

@@ -1,5 +1,5 @@
-#ifndef ELMXX_SHARED_KERNEL_METADATA_H
-#define ELMXX_SHARED_KERNEL_METADATA_H
+#ifndef KELM_SHARED_KERNEL_METADATA_H
+#define KELM_SHARED_KERNEL_METADATA_H
 
 #include "main/Constants.h"
 #include "utils/DataTypes.h"
@@ -7,7 +7,7 @@
 
 #include <Kokkos_Core.hpp>
 
-namespace ELMXX {
+namespace KELM {
 
 /// The natural surface's kernel metadata: its active filters and its column
 /// kernels' scratch. Cell-level forcing is in CellData (`cell`); the urban
@@ -67,6 +67,6 @@ struct SharedKernelMetadata {
   }
 };
 
-} // namespace ELMXX
+} // namespace KELM
 
-#endif // ELMXX_SHARED_KERNEL_METADATA_H
+#endif // KELM_SHARED_KERNEL_METADATA_H

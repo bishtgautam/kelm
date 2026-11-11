@@ -16,8 +16,8 @@
 ///       - ndims ==  2: int32 n1, int32 n2 + float64[n1*n2] (Fortran col-major)
 ///       - ndims == -1: int32 n + int32[n]
 
-#ifndef ELMXX_DIAGNOSTIC_READER_H
-#define ELMXX_DIAGNOSTIC_READER_H
+#ifndef KELM_DIAGNOSTIC_READER_H
+#define KELM_DIAGNOSTIC_READER_H
 
 #include <algorithm>
 #include <cstdint>
@@ -30,7 +30,7 @@
 #include <string>
 #include <vector>
 
-namespace elmxx {
+namespace kelm {
 
 // ── Data record ─────────────────────────────────────────────────────────
 
@@ -326,6 +326,6 @@ private:
   }
 };
 
-} // namespace elmxx
+} // namespace kelm
 
-#endif // ELMXX_DIAGNOSTIC_READER_H
+#endif // KELM_DIAGNOSTIC_READER_H

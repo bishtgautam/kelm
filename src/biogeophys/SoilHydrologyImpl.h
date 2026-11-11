@@ -15,7 +15,7 @@
 ///   only set true under use_var_soil_thick), use_firn_percolation_and_
 ///   compaction = false (elm_varctl.F90:395 — which is why excess layer-1 ice
 ///   goes to qflx_snwcp_ice and qflx_ice_runoff_xs is not needed here).
-///   origflag/h2osfcflag come from the ELMxx config scalars.
+///   origflag/h2osfcflag come from the kELM config scalars.
 /// Urban columns are out of scope: these kernels run on the natural
 /// hydrology filter only, and ELM's urban branches are separate loops.
 /// Irrigation is likewise out of scope (no crop/irrigation in SP mode), so
@@ -25,15 +25,15 @@
 /// Every ELM loop here is independent per column, and all of ELM's
 /// intermediates (jwt, rsub_top, dzmm, xs, fff, ...) are per-column scalars,
 /// so each column maps to one Kokkos thread with plain local variables.
-#ifndef ELMXX_SOIL_HYDROLOGY_IMPL_H
-#define ELMXX_SOIL_HYDROLOGY_IMPL_H
+#ifndef KELM_SOIL_HYDROLOGY_IMPL_H
+#define KELM_SOIL_HYDROLOGY_IMPL_H
 
 #include "main/Constants.h"
 #include "biogeophys/SoilHydrologyData.h"
 
 #include <Kokkos_Core.hpp>
 
-namespace ELMXX {
+namespace KELM {
 
 /// Index of the layer immediately above the water table, ELM's repeated
 /// "allow jwt to equal zero when zwt is in top layer" block. Returns a
@@ -186,7 +186,7 @@ inline void WaterTableColumn(const SoilHydrologyData &d) {
 
         // ELM's WaterTable ends with a dew/sublimation renewal of layer-1
         // liquid and ice (SoilHydrologyMod.F90:1039-1058). It is deliberately
-        // NOT repeated here: ELMxx already applies exactly that block, with
+        // NOT repeated here: kELM already applies exactly that block, with
         // the same frac_h2osfc weighting and the same no-snow-layers guard,
         // in SurfaceRunoffInfiltration's "SurfRun_DewSublimation" pass, where it was added
         // to fix G9. Doing it in both places would double the dew reaching
@@ -505,7 +505,7 @@ void ZeroSurfaceRunoffInfiltrationColumn(const int c, const SurfaceRunoffInfiltr
 }
 
 /// Zero the outputs that a pass may not write for every column.
-// ELMxx-only: workspace reset before SurfaceRunoff / Infiltration
+// kELM-only: workspace reset before SurfaceRunoff / Infiltration
 static void ZeroSurfaceRunoffInfiltrationOutputs(SurfaceRunoffInfiltrationData &d) {
   Kokkos::deep_copy(d.qflx_surf, 0.0);
   Kokkos::deep_copy(d.fsat, 0.0);
@@ -912,11 +912,11 @@ static void RenewTopSoilCondensation(SurfaceRunoffInfiltrationData &d) {
   // to the top soil layer and sublimation is taken out of its ICE, capped at
   // the ice available.
   //
-  // ELMxx had no equivalent, so ground evaporation only ever drew on liquid
+  // kELM had no equivalent, so ground evaporation only ever drew on liquid
   // and the top soil layer's ice never changed after the initial freeze --
   // pinned at 1.10057 for all 1488 steps on 1x1_glc while ELM's relaxed from
   // 1.081 to 0.908. ELM keeps liq/(liq+ice) constant at 0.5811 because it
-  // removes both; ELMxx's ratio drifted. That fed soilbeta, which multiplies
+  // removes both; kELM's ratio drifted. That fed soilbeta, which multiplies
   // soil evaporation directly: identical at ts 0, then 1.020x by ts 1 and
   // 1.096x by ts 10, biasing t_grnd (G9).
   Kokkos::parallel_for("SurfRun_DewSublimation", nfc_h,
@@ -969,6 +969,6 @@ static void SurfaceRunoffInfiltrationMixed(SurfaceRunoffInfiltrationData &d) {
   InfiltrationUrbanNonPervious(d);
 }
 
-} // namespace ELMXX
+} // namespace KELM
 
-#endif // ELMXX_SOIL_HYDROLOGY_IMPL_H
+#endif // KELM_SOIL_HYDROLOGY_IMPL_H

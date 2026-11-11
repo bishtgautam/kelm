@@ -15,7 +15,7 @@
 ///
 /// The reference binary is therefore NOT the ordinary one: it comes from a
 /// run with use_snicar_frc = .true., and is pointed at by
-/// ELMXX_SNICAR_DIAG_BINARY_PATH.
+/// KELM_SNICAR_DIAG_BINARY_PATH.
 
 #include "utils/DiagnosticReader.h"
 #include "main/Constants.h"
@@ -32,15 +32,15 @@
 #include <string>
 #include <vector>
 
-#ifndef ELMXX_SNICAR_DIAG_BINARY_PATH
-#define ELMXX_SNICAR_DIAG_BINARY_PATH ""
+#ifndef KELM_SNICAR_DIAG_BINARY_PATH
+#define KELM_SNICAR_DIAG_BINARY_PATH ""
 #endif
-#ifndef ELMXX_SNICAR_OPTICS_PATH
-#define ELMXX_SNICAR_OPTICS_PATH ""
+#ifndef KELM_SNICAR_OPTICS_PATH
+#define KELM_SNICAR_OPTICS_PATH ""
 #endif
 
-using namespace elmxx;
-using namespace ELMXX;
+using namespace kelm;
+using namespace KELM;
 
 /// Absolute tolerance on albedo. This is a reflectance in [0,1] built from an
 /// 8-point Gaussian quadrature and a layer-by-layer adding recursion, so a
@@ -55,8 +55,8 @@ protected:
   static inline bool optics_ok_ = false;
 
   static void SetUpTestSuite() {
-    const std::string path = ELMXX_SNICAR_DIAG_BINARY_PATH;
-    const std::string opt_path = ELMXX_SNICAR_OPTICS_PATH;
+    const std::string path = KELM_SNICAR_DIAG_BINARY_PATH;
+    const std::string opt_path = KELM_SNICAR_OPTICS_PATH;
     if (path.empty() || opt_path.empty()) return;
     { std::ifstream c(path);     if (!c) return; }
     { std::ifstream c(opt_path); if (!c) return; }

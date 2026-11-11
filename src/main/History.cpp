@@ -3,11 +3,11 @@
 /// activation, per-step device accumulation, and month-end
 /// normalize/read-back/reset.
 ///
-/// See plans/active/2026_08_23_elmxx_history_output_plan.md ("Design — C++
+/// See plans/active/2026_08_23_kelm_history_output_plan.md ("Design — C++
 /// side") for the design this implements, including why the earlier
 /// hardcoded-struct and always-fence drafts were wrong.
 
-#include "ELMxx.h"
+#include "kELM.h"
 #include "main/ELMImpl.h"
 #include "main/UrbanSurface.h"
 #include "utils/GetViewHelpers.h"
@@ -22,20 +22,20 @@
 #include <type_traits>
 #include <vector>
 
-// Complete the opaque handle type (same bridge as ELMxx.cpp / ELMxxSetters.cpp).
-struct _p_ELMxx : public ELMXX::_p_ELMxx {
-  using ELMXX::_p_ELMxx::_p_ELMxx;
+// Complete the opaque handle type (same bridge as kELM.cpp / kELMSetters.cpp).
+struct _p_kELM : public KELM::_p_kELM {
+  using KELM::_p_kELM::_p_kELM;
 };
 
-namespace ELMXX {
+namespace KELM {
 
 namespace {
 
-/// Register one masterlist entry. Internal-only (called from ELMxxCreate,
+/// Register one masterlist entry. Internal-only (called from kELMCreate,
 /// right after the source View already exists) — not part of the C API,
 /// since *what* fields exist is a compile-time property (a new
 /// RegisterHistoryField call plus a rebuild), unlike activation.
-void RegisterHistoryField(_p_ELMxx &elm, const std::string &name,
+void RegisterHistoryField(_p_kELM &elm, const std::string &name,
                           HistLevel level, Array1DReal source,
                           const std::string &units,
                           const std::string &long_name, bool default_active,
@@ -63,7 +63,7 @@ void RegisterHistoryField(_p_ELMxx &elm, const std::string &name,
 
 /// Register one multi-level (column, level) field -- ELM's hist_addfld2d on
 /// levgrnd. Always the natural column's value; see HistFieldDef::source2d.
-void RegisterHistoryField2D(_p_ELMxx &elm, const std::string &name,
+void RegisterHistoryField2D(_p_kELM &elm, const std::string &name,
                             Array2DReal source2d, const std::string &units,
                             const std::string &long_name, bool default_active,
                             const std::string &levdim = "levgrnd") {
@@ -85,7 +85,7 @@ void RegisterHistoryField2D(_p_ELMxx &elm, const std::string &name,
 
 /// A structurally known field (HistFieldDef::is_const): `value` on every
 /// cell, single-level.
-void RegisterConstField(_p_ELMxx &elm, const std::string &name, double value,
+void RegisterConstField(_p_kELM &elm, const std::string &name, double value,
                         const std::string &units, const std::string &long_name) {
   RegisterHistoryField(elm, name, HistLevel::COL, Array1DReal(), units, long_name,
                        true);
@@ -98,7 +98,7 @@ void RegisterConstField(_p_ELMxx &elm, const std::string &name, double value,
 /// averaged over the soil landunits only (ELM set_spec=spval: missing over
 /// lake and urban). It copies the base field's natural source and drops its
 /// lake and urban values.
-void RegisterRuralVariant(_p_ELMxx &elm, const std::string &base,
+void RegisterRuralVariant(_p_kELM &elm, const std::string &base,
                           const std::string &name, const std::string &long_name) {
   if (elm.hist.by_name.count(name) != 0) {
     throw std::logic_error("RegisterRuralVariant: duplicate name " + name);
@@ -117,12 +117,12 @@ void RegisterRuralVariant(_p_ELMxx &elm, const std::string &base,
 
 /// PATCH_TO_COL's reduction assumes sum(wtcol) over a column's patch range
 /// is 1.0 (see plan: "PATCH_TO_COL's missing-value handling, scoped down,
-/// not skipped" — ELMxx's fixed-subgrid twins have no dynamic land use or
+/// not skipped" — kELM's fixed-subgrid twins have no dynamic land use or
 /// spval-masked patches, so this invariant should always hold; check it
 /// rather than assume it, in the spirit of
-/// elmxx_kokkos_check_map_invariants). Host-side, topology-only — cheap at
+/// kelm_kokkos_check_map_invariants). Host-side, topology-only — cheap at
 /// v1 field/column counts.
-bool CheckWtcolInvariant(const _p_ELMxx &elm) {
+bool CheckWtcolInvariant(const _p_kELM &elm) {
   const int numCols = elm.numNaturalColumns;
   auto npfts_h = Kokkos::create_mirror_view(elm.naturalCol.col_npfts);
   auto pfti_h = Kokkos::create_mirror_view(elm.naturalCol.col_pfti);
@@ -142,13 +142,13 @@ bool CheckWtcolInvariant(const _p_ELMxx &elm) {
   return true;
 }
 
-/// Shared by ELMxxHistoryActivate and ELMxxHistoryActivateDefaults.
-ELMxxErrorCode ActivateIndex(_p_ELMxx &elm, size_t idx) {
+/// Shared by kELMHistoryActivate and kELMHistoryActivateDefaults.
+kELMErrorCode ActivateIndex(_p_kELM &elm, size_t idx) {
   HistFieldDef &f = elm.hist.masterlist[idx];
-  if (f.active) return ELMXX_ERR_INVALID_ARGUMENT; // duplicate activation
+  if (f.active) return KELM_ERR_INVALID_ARGUMENT; // duplicate activation
 
   if (f.level == HistLevel::PATCH_TO_COL && !CheckWtcolInvariant(elm)) {
-    return ELMXX_ERR_INTERNAL;
+    return KELM_ERR_INTERNAL;
   }
 
   if (f.lake2d > 0 || f.source2d.data() != nullptr) {
@@ -159,7 +159,7 @@ ELMxxErrorCode ActivateIndex(_p_ELMxx &elm, size_t idx) {
     } else {
       if (static_cast<int>(f.source2d.extent(0)) < elm.numNaturalColumns ||
           f.source2d.extent(1) == 0) {
-        return ELMXX_ERR_INTERNAL;
+        return KELM_ERR_INTERNAL;
       }
       f.nlev = static_cast<int>(f.source2d.extent(1));
     }
@@ -167,14 +167,14 @@ ELMxxErrorCode ActivateIndex(_p_ELMxx &elm, size_t idx) {
     Kokkos::deep_copy(f.hbuf2d, 0.0);
     f.active = true;
     elm.hist.active.push_back(idx);
-    return ELMXX_SUCCESS;
+    return KELM_SUCCESS;
   }
 
   f.hbuf = Array1DReal("hist_hbuf_" + f.name, elm.numNaturalColumns);
   Kokkos::deep_copy(f.hbuf, 0.0);
   f.active = true;
   elm.hist.active.push_back(idx);
-  return ELMXX_SUCCESS;
+  return KELM_SUCCESS;
 }
 
 /// Copy a std::string into a caller-owned char buffer, always
@@ -186,7 +186,7 @@ void CopyToBuffer(const std::string &s, char *buf, int buflen) {
   buf[n] = '\0';
 }
 
-void SetLakeRule(_p_ELMxx &elm, const std::string &name, LakeRule rule,
+void SetLakeRule(_p_kELM &elm, const std::string &name, LakeRule rule,
                  const std::string &lake_name = "",
                  const std::string &lake_name2 = "", double lake_const = 0.0) {
   const auto it = elm.hist.by_name.find(name);
@@ -202,7 +202,7 @@ void SetLakeRule(_p_ELMxx &elm, const std::string &name, LakeRule rule,
 
 /// lakeCol / lakePatch field by name. Resolved per accumulate call, never
 /// stored: the lake surface is allocated after the fields are registered.
-Array1DReal LakeView(_p_ELMxx &e, LakeRule rule, const std::string &n) {
+Array1DReal LakeView(_p_kELM &e, LakeRule rule, const std::string &n) {
   if (rule == LakeRule::COL || rule == LakeRule::LAKE_ONLY_COL) {
     auto &c = e.lakeCol;
     if (n == "t_grnd") return c.t_grnd;
@@ -263,7 +263,7 @@ Array1DReal LakeView(_p_ELMxx &e, LakeRule rule, const std::string &n) {
   throw std::logic_error("LakeView: no lake field " + n);
 }
 
-void SetUrbanRule(_p_ELMxx &elm, const std::string &name, UrbanRule rule,
+void SetUrbanRule(_p_kELM &elm, const std::string &name, UrbanRule rule,
                   UrbanScale scale = UrbanScale::UNITY,
                   const std::string &urban_name = "", double urban_const = 0.0,
                   const std::string &urban_name2 = "") {
@@ -285,7 +285,7 @@ void SetUrbanRule(_p_ELMxx &elm, const std::string &name, UrbanRule rule,
 /// after the fields are registered). A wall's snow and water fields read its
 /// stand-ins (zero, as ELM's wall columns hold); the aerosol deposition
 /// totals, a cell flux ELM writes on every column, read the roof's.
-Array1DReal UrbanView(_p_ELMxx &e, UrbanRule rule, const std::string &n, int s) {
+Array1DReal UrbanView(_p_kELM &e, UrbanRule rule, const std::string &n, int s) {
   const bool wall = (s == 1 || s == 2);
   const bool dep = (n == "flx_bc_dep" || n == "flx_oc_dep" || n == "flx_dst_dep");
   const UrbanSurfaceRef r = MakeUrbanSurfaceRef(e, (wall && dep) ? 0 : s);
@@ -373,7 +373,7 @@ Array1DReal UrbanView(_p_ELMxx &e, UrbanRule rule, const std::string &n, int s) 
 /// (brazil_urban100, January): '_' (spval) -> NATURAL_ONLY; identically 0
 /// -> ZERO; otherwise the urban surface's field, averaged over the
 /// landunit's columns with the c2l_scale_type ELM's hist_addfld gives it.
-void RegisterUrbanRules(_p_ELMxx &elm) {
+void RegisterUrbanRules(_p_kELM &elm) {
   using R = UrbanRule;
   using S = UrbanScale;
   SetUrbanRule(elm, "TG", R::COL, S::URBANS, "t_grnd");
@@ -437,7 +437,7 @@ void RegisterUrbanRules(_p_ELMxx &elm) {
 /// (brazil_lake100, 2026-10-04): '_' (spval) -> NATURAL_ONLY, the default;
 /// identically 0 -> ZERO; a cold-start constant -> CONST; otherwise the lake
 /// surface's field. Lake patches are packed like lake columns (p == c).
-void RegisterLakeRules(_p_ELMxx &elm) {
+void RegisterLakeRules(_p_kELM &elm) {
   using R = LakeRule;
   for (const char *n : {"TG"}) SetLakeRule(elm, n, R::COL, "t_grnd");
   SetLakeRule(elm, "H2OSNO", R::COL, "h2osno");
@@ -494,7 +494,7 @@ void RegisterLakeRules(_p_ELMxx &elm) {
 /// the 100% lake cells of the global f09 lake case (2026-11-08), which has
 /// lake snow and ice that the brazil_lake100 case lacked. Runs after
 /// RegisterElmDefaultFields, which registers some of these fields.
-void RegisterLakeRulesLate(_p_ELMxx &elm) {
+void RegisterLakeRulesLate(_p_kELM &elm) {
   using R = LakeRule;
   // ELM over lake: 0 (no vegetation, h2osfc, infiltration or soil balance).
   for (const char *n : {"FCEV", "FCTR", "FSH_V", "QINTR", "QINFL", "FH2OSFC",
@@ -541,7 +541,7 @@ void RegisterLakeRulesLate(_p_ELMxx &elm) {
 /// the 100% urban cells of the global f09 urban case (2026-11-08): 0 ->
 /// ZERO; otherwise the urban surfaces' field, with ELM's c2l_scale_type
 /// (urbanf for the fluxes, unity for states and the snow diagnostics).
-void RegisterUrbanRulesLate(_p_ELMxx &elm) {
+void RegisterUrbanRulesLate(_p_kELM &elm) {
   using R = UrbanRule;
   using S = UrbanScale;
   for (const char *n : {"DEFICIT", "FCEV", "FH2OSFC", "FSH_V", "QFLOOD", "QH2OSFC",
@@ -579,7 +579,7 @@ void RegisterUrbanRulesLate(_p_ELMxx &elm) {
 /// natural column's (same snow-slot layout: slot 0 soil-adjacent, the top
 /// layer slot -snl-1). Walls read their zero stand-ins. Only once the urban
 /// step has run.
-void HistoryDiagnosticsUrban(_p_ELMxx &elm) {
+void HistoryDiagnosticsUrban(_p_kELM &elm) {
   HistoryData &h = elm.hist;
   if (!elm.urbanPhysicsOn || h.urb_lun_ptr.size() == 0) return;
   for (int s = 0; s < 5; ++s) {
@@ -636,11 +636,11 @@ void HistoryDiagnosticsUrban(_p_ELMxx &elm) {
 }
 
 /// Recompute the history-only diagnostics (HistoryData::dg_*) from state
-/// ELMxx already holds, each as ELM forms it for its h0 field. Runs at the
+/// kELM already holds, each as ELM forms it for its h0 field. Runs at the
 /// start of every HistoryAccumulate, so an aliased dg_* view always holds
 /// this step's value. Snow slots: 0 is soil-adjacent, active slots are
 /// 0..-snl-1 and the top layer is slot -snl-1.
-void HistoryDiagnostics(_p_ELMxx &elm) {
+void HistoryDiagnostics(_p_kELM &elm) {
   HistoryData &h = elm.hist;
   if (h.dg_wind.data() == nullptr) return;
   const int np = static_cast<int>(h.dg_fsds.extent(0));
@@ -757,7 +757,7 @@ void HistoryDiagnostics(_p_ELMxx &elm) {
 /// ELM's remaining default h0 fields (added 2026-11-08). Names, units and
 /// long_names verbatim from ELM's h0. Runs after the lake and urban rules,
 /// since the _R variants copy a base field's rules.
-void RegisterElmDefaultFields(_p_ELMxx &elm) {
+void RegisterElmDefaultFields(_p_kELM &elm) {
   using L = LakeRule;
   using U = UrbanRule;
   using S = UrbanScale;
@@ -778,7 +778,7 @@ void RegisterElmDefaultFields(_p_ELMxx &elm) {
   field("SNOW_SOURCES").long_name = "snow sources (liquid water)";
   field("SNOW_SINKS").long_name = "snow sinks (liquid water)";
 
-  // Aliases of state ELMxx already carries.
+  // Aliases of state kELM already carries.
   // TWS = endwb (+ volr, which is zero without an active river model).
   RegisterHistoryField(elm, "TWS", HistLevel::COL, nc.endwb, "mm", "total water storage", true);
   SetLakeRule(elm, "TWS", L::COL, "endwb");
@@ -818,9 +818,9 @@ void RegisterElmDefaultFields(_p_ELMxx &elm) {
     SetUrbanRule(elm, n, U::ZERO);
   }
 
-  // Structural: zero for processes ELMxx does not model and ELM reports as
+  // Structural: zero for processes kELM does not model and ELM reports as
   // zero without them (dynamic land use, irrigation); spval for the glacier
-  // landunit, which ELMxx never has.
+  // landunit, which kELM never has.
   RegisterConstField(elm, "EFLX_DYNBAL", 0.0, "W/m^2",
                      "dynamic land cover change conversion energy flux");
   RegisterConstField(elm, "QFLX_ICE_DYNBAL", 0.0, "mm/s",
@@ -921,10 +921,10 @@ void RegisterElmDefaultFields(_p_ELMxx &elm) {
 
 } // namespace
 
-/// Called once from ELMxxCreate, right after naturalCol/naturalPatch are
+/// Called once from kELMCreate, right after naturalCol/naturalPatch are
 /// allocated. Unconditional, like ELM's hist_addfld1d calls — every
 /// candidate field is registered regardless of which kernels are active
-/// yet; only ELMxxHistoryActivate(Defaults) decides what actually
+/// yet; only kELMHistoryActivate(Defaults) decides what actually
 /// accumulates.
 ///
 /// Tier 1 (30 fields) plus the Tier 2 entries whose coupled-path source was
@@ -936,7 +936,7 @@ void RegisterElmDefaultFields(_p_ELMxx &elm) {
 /// the getter name. That check is what catches fields which are allocated on
 /// naturalCol/naturalPatch but that nothing on the coupled path ever writes;
 /// see QDRAI/QDRAI_PERCH below for the two that failed it.
-void RegisterAllHistoryFields(_p_ELMxx &elm) {
+void RegisterAllHistoryFields(_p_kELM &elm) {
   {
     HistoryData &h = elm.hist;
     const int nc = static_cast<int>(elm.naturalCol.t_grnd.extent(0));
@@ -985,7 +985,7 @@ void RegisterAllHistoryFields(_p_ELMxx &elm) {
 
   // ── Balance-check errors (real ELM h0 names, so directly comparable) ──
   // ELM's own tape carries these at ~1e-15, i.e. machine precision, which
-  // makes them an unusually sharp acceptance test: a conserving ELMxx should
+  // makes them an unusually sharp acceptance test: a conserving kELM should
   // land in the same place, and any real non-conservation shows up as a
   // number that is simply not small.
   RegisterHistoryField(elm, "ERRH2O", HistLevel::COL, elm.naturalCol.errh2o,
@@ -1086,7 +1086,7 @@ void RegisterAllHistoryFields(_p_ELMxx &elm) {
 
   // ── Diagnostic-only fields, default OFF ──────────────────────────────
   // Not ELM h0 names; registered so the BalanceCheck prerequisites can be
-  // observed in a real run via elmxx_hist_fincl without a Fortran getter.
+  // observed in a real run via kelm_hist_fincl without a Fortran getter.
   // BEGWB/H2OCAN_COL come from BeginColWaterBalance, SABG_CHK from
   // GroundHeatFlux, QFLX_SNWCP_ICE_COL from SoilFluxes' p2c.
   RegisterHistoryField(elm, "BEGWB", HistLevel::COL, elm.naturalCol.begwb,
@@ -1188,7 +1188,7 @@ void RegisterAllHistoryFields(_p_ELMxx &elm) {
   // QVEGE is `qflx_evap_can`, NOT `qflx_evap_veg`. ELM registers
   // `this%qflx_evap_can` for this name (VegetationDataType.F90:5511) and
   // computes it as qflx_evap_veg - qflx_tran_veg (SoilFluxesMod.F90:369) --
-  // i.e. total vegetation evaporation minus transpiration. ELMxx already
+  // i.e. total vegetation evaporation minus transpiration. kELM already
   // forms the same difference in SoilFluxes' "History variables" block, so
   // the field to alias exists; using `qflx_evap_veg` here instead reports a
   // quantity that is ~10x ELM's in the dry season and looks exactly like a
@@ -1209,7 +1209,7 @@ void RegisterAllHistoryFields(_p_ELMxx &elm) {
   // Water fluxes and stores (column).
   // ELM's QRUNOFF is the gridcell qflx_rofliq_grc; over a natural-only cell
   // that is this column's qflx_runoff (surf + h2osfc + drain + perched +
-  // qrgwl), which is what ELMxx carries.
+  // qrgwl), which is what kELM carries.
   RegisterHistoryField(elm, "QRUNOFF", HistLevel::COL, elm.naturalCol.qflx_runoff,
                        "mm/s", "total liquid runoff (does not include QSNWCPICE)", true);
   RegisterHistoryField(elm, "QINFL", HistLevel::COL, elm.naturalCol.qflx_infl,
@@ -1310,7 +1310,7 @@ void RegisterAllHistoryFields(_p_ELMxx &elm) {
                        "diffuse nir reflected solar radiation", true);
 
   // ── Soil profiles on levgrnd, default ON ──────────────────────────────
-  // The split soil-layer views are ELMxx's canonical layer state (the
+  // The split soil-layer views are kELM's canonical layer state (the
   // combined t_soisno/h2osoi_* arrays are only gathered for getters).
   RegisterHistoryField2D(elm, "TSOI", elm.naturalCol.thermal.t_soisno_soi, "K",
                          "soil temperature (vegetated landunits only)", true);
@@ -1324,7 +1324,7 @@ void RegisterAllHistoryFields(_p_ELMxx &elm) {
   // Lake-only fields (ELM set_nolake=spval). Their natural source is a
   // placeholder never read: the LAKE_ONLY rules take the lake surface's value,
   // or spval where a cell has no lake. Off by default; the lake twins list
-  // them in elmxx_hist_fincl.
+  // them in kelm_hist_fincl.
   RegisterHistoryField(elm, "LAKEICETHICK", HistLevel::COL,
                        elm.naturalCol.t_grnd, "m",
                        "thickness of lake ice (including physical expansion on freezing)",
@@ -1368,13 +1368,13 @@ void RegisterAllHistoryFields(_p_ELMxx &elm) {
 /// other fields), each over every active field of its kind. Never crosses
 /// to Fortran regardless of field count (Stage 3's crossing-minimization
 /// rule). No fence here -- nothing downstream in the
-/// same step reads hbuf; ELMxxHistoryNormalize fences before it does.
-void HistoryAccumulate(_p_ELMxx &elm) {
+/// same step reads hbuf; kELMHistoryNormalize fences before it does.
+void HistoryAccumulate(_p_kELM &elm) {
   {
-    ELMXX_TIMER("ELMxx::History::Diagnostics", 1);
+    KELM_TIMER("kELM::History::Diagnostics", 1);
     HistoryDiagnostics(elm);
   }
-  ELMXX_TIMER("ELMxx::History::Fields", 1);
+  KELM_TIMER("kELM::History::Fields", 1);
   const int nacs = elm.hist.nacs;
   Array1DI4 col_npfts = elm.naturalCol.col_npfts;
   Array1DI4 col_pfti = elm.naturalCol.col_pfti;
@@ -1396,7 +1396,7 @@ void HistoryAccumulate(_p_ELMxx &elm) {
 
   // Level 2: the host work that builds the field tables (views resolved by
   // name, cached per field), apart from the kernels they feed.
-  TimerStart("ELMxx::History::FieldSetup", 2);
+  TimerStart("kELM::History::FieldSetup", 2);
   std::vector<HistKernel1D> t1;
   std::vector<HistKernel2D> t2;
   std::vector<HistKernelConst> tc;
@@ -1536,9 +1536,9 @@ void HistoryAccumulate(_p_ELMxx &elm) {
   deploy(elm.hist.k1d_host, elm.hist.k1d, t1, "hist_k1d");
   deploy(elm.hist.k2d_host, elm.hist.k2d, t2, "hist_k2d");
   deploy(elm.hist.kc_host, elm.hist.kc, tc, "hist_kc");
-  TimerStop("ELMxx::History::FieldSetup", 2);
+  TimerStop("kELM::History::FieldSetup", 2);
 
-  ELMXX_TIMER("ELMxx::History::FieldKernel", 2);
+  KELM_TIMER("kELM::History::FieldKernel", 2);
   const int nc = elm.numNaturalColumns;
 
   // Multi-level fields: one thread per (field, column, level).
@@ -1693,56 +1693,56 @@ void HistoryAccumulate(_p_ELMxx &elm) {
   elm.hist.nacs += 1;
 }
 
-} // namespace ELMXX
+} // namespace KELM
 
 extern "C" {
 
-void ELMxxHistoryActivateDefaults(ELMxxType elm, ELMxxErrorCode *status) {
-  if (!ELMXX::ValidateInputs(elm, status)) return;
+void kELMHistoryActivateDefaults(kELMType elm, kELMErrorCode *status) {
+  if (!KELM::ValidateInputs(elm, status)) return;
   try {
     for (size_t idx = 0; idx < elm->hist.masterlist.size(); ++idx) {
       if (!elm->hist.masterlist[idx].default_active) continue;
-      const ELMxxErrorCode rc = ELMXX::ActivateIndex(*elm, idx);
-      if (rc != ELMXX_SUCCESS) {
+      const kELMErrorCode rc = KELM::ActivateIndex(*elm, idx);
+      if (rc != KELM_SUCCESS) {
         *status = rc;
         return;
       }
     }
-    *status = ELMXX_SUCCESS;
+    *status = KELM_SUCCESS;
   } catch (...) {
-    *status = ELMXX_ERR_INTERNAL;
+    *status = KELM_ERR_INTERNAL;
   }
 }
 
-void ELMxxHistoryActivate(ELMxxType elm, const char *name,
-                          ELMxxErrorCode *status) {
-  if (!ELMXX::ValidateInputsWithData(elm, name, status)) return;
+void kELMHistoryActivate(kELMType elm, const char *name,
+                          kELMErrorCode *status) {
+  if (!KELM::ValidateInputsWithData(elm, name, status)) return;
   try {
     const auto it = elm->hist.by_name.find(name);
     if (it == elm->hist.by_name.end()) {
-      *status = ELMXX_ERR_INVALID_ARGUMENT; // unknown field name
+      *status = KELM_ERR_INVALID_ARGUMENT; // unknown field name
       return;
     }
-    *status = ELMXX::ActivateIndex(*elm, it->second);
+    *status = KELM::ActivateIndex(*elm, it->second);
   } catch (...) {
-    *status = ELMXX_ERR_INTERNAL;
+    *status = KELM_ERR_INTERNAL;
   }
 }
 
-void ELMxxHistorySetLandunitWeights(ELMxxType elm, const int *lake_of_natcol,
+void kELMHistorySetLandunitWeights(kELMType elm, const int *lake_of_natcol,
                                     const double *wt_nat, const double *wt_lake,
-                                    int length, ELMxxErrorCode *status) {
-  if (!ELMXX::ValidateInputsWithData(elm, lake_of_natcol, status)) return;
+                                    int length, kELMErrorCode *status) {
+  if (!KELM::ValidateInputsWithData(elm, lake_of_natcol, status)) return;
   if (wt_nat == nullptr || wt_lake == nullptr ||
       length != elm->numNaturalColumns) {
-    *status = ELMXX_ERR_INVALID_ARGUMENT;
+    *status = KELM_ERR_INVALID_ARGUMENT;
     return;
   }
   try {
     auto &h = elm->hist;
-    h.lake_of_natcol = ELMXX::Array1DI4("hist_lake_of_natcol", length);
-    h.wt_nat = ELMXX::Array1DReal("hist_wt_nat", length);
-    h.wt_lake = ELMXX::Array1DReal("hist_wt_lake", length);
+    h.lake_of_natcol = KELM::Array1DI4("hist_lake_of_natcol", length);
+    h.wt_nat = KELM::Array1DReal("hist_wt_nat", length);
+    h.wt_lake = KELM::Array1DReal("hist_wt_lake", length);
     auto lo = Kokkos::create_mirror_view(h.lake_of_natcol);
     auto wn = Kokkos::create_mirror_view(h.wt_nat);
     auto wl = Kokkos::create_mirror_view(h.wt_lake);
@@ -1754,40 +1754,40 @@ void ELMxxHistorySetLandunitWeights(ELMxxType elm, const int *lake_of_natcol,
     Kokkos::deep_copy(h.lake_of_natcol, lo);
     Kokkos::deep_copy(h.wt_nat, wn);
     Kokkos::deep_copy(h.wt_lake, wl);
-    *status = ELMXX_SUCCESS;
-  } catch (...) { *status = ELMXX_ERR_INTERNAL; }
+    *status = KELM_SUCCESS;
+  } catch (...) { *status = KELM_ERR_INTERNAL; }
 }
 
-void ELMxxHistorySetUrbanWeights(ELMxxType elm, const int *lun_ptr,
+void kELMHistorySetUrbanWeights(kELMType elm, const int *lun_ptr,
                                  const int *lun_idx, int nidx,
                                  const double *wt_urb_lun, const double *col_wt,
                                  const double *col_sf, const double *col_ss,
-                                 int nurb, int length, ELMxxErrorCode *status) {
-  if (!ELMXX::ValidateInputsWithData(elm, lun_ptr, status)) return;
+                                 int nurb, int length, kELMErrorCode *status) {
+  if (!KELM::ValidateInputsWithData(elm, lun_ptr, status)) return;
   if (length != elm->numNaturalColumns || nurb < 0 || nidx < 0 ||
       (nidx > 0 && lun_idx == nullptr) ||
       (nurb > 0 && (wt_urb_lun == nullptr || col_wt == nullptr ||
                     col_sf == nullptr || col_ss == nullptr)) ||
       lun_ptr[0] != 0 || lun_ptr[length] != nidx) {
-    *status = ELMXX_ERR_INVALID_ARGUMENT;
+    *status = KELM_ERR_INVALID_ARGUMENT;
     return;
   }
   for (int i = 0; i < nidx; ++i) {
     if (lun_idx[i] < 0 || lun_idx[i] >= nurb) {
-      *status = ELMXX_ERR_INVALID_ARGUMENT;
+      *status = KELM_ERR_INVALID_ARGUMENT;
       return;
     }
   }
   try {
     auto &h = elm->hist;
-    auto copy_i = [](ELMXX::Array1DI4 &v, const char *nm, const int *a, int n) {
-      v = ELMXX::Array1DI4(std::string(nm), n > 0 ? n : 1);
+    auto copy_i = [](KELM::Array1DI4 &v, const char *nm, const int *a, int n) {
+      v = KELM::Array1DI4(std::string(nm), n > 0 ? n : 1);
       auto m = Kokkos::create_mirror_view(v);
       for (int i = 0; i < n; ++i) m(i) = a[i];
       Kokkos::deep_copy(v, m);
     };
-    auto copy_r = [](ELMXX::Array1DReal &v, const char *nm, const double *a, int n) {
-      v = ELMXX::Array1DReal(std::string(nm), n > 0 ? n : 1);
+    auto copy_r = [](KELM::Array1DReal &v, const char *nm, const double *a, int n) {
+      v = KELM::Array1DReal(std::string(nm), n > 0 ? n : 1);
       auto m = Kokkos::create_mirror_view(v);
       for (int i = 0; i < n; ++i) m(i) = a[i];
       Kokkos::deep_copy(v, m);
@@ -1798,86 +1798,86 @@ void ELMxxHistorySetUrbanWeights(ELMxxType elm, const int *lun_ptr,
     copy_r(h.urb_col_wt, "hist_urb_col_wt", col_wt, 5 * nurb);
     copy_r(h.urb_col_sf, "hist_urb_col_sf", col_sf, 5 * nurb);
     copy_r(h.urb_col_ss, "hist_urb_col_ss", col_ss, 5 * nurb);
-    *status = ELMXX_SUCCESS;
-  } catch (...) { *status = ELMXX_ERR_INTERNAL; }
+    *status = KELM_SUCCESS;
+  } catch (...) { *status = KELM_ERR_INTERNAL; }
 }
 
-int ELMxxHistoryActiveCount(ELMxxType elm, ELMxxErrorCode *status) {
-  if (!ELMXX::ValidateInputs(elm, status)) return 0;
-  *status = ELMXX_SUCCESS;
+int kELMHistoryActiveCount(kELMType elm, kELMErrorCode *status) {
+  if (!KELM::ValidateInputs(elm, status)) return 0;
+  *status = KELM_SUCCESS;
   return static_cast<int>(elm->hist.active.size());
 }
 
-void ELMxxHistoryActiveName(ELMxxType elm, int i, char *buf, int buflen,
-                            ELMxxErrorCode *status) {
-  if (!ELMXX::ValidateInputsWithData(elm, buf, status)) return;
+void kELMHistoryActiveName(kELMType elm, int i, char *buf, int buflen,
+                            kELMErrorCode *status) {
+  if (!KELM::ValidateInputsWithData(elm, buf, status)) return;
   if (i < 0 || i >= static_cast<int>(elm->hist.active.size())) {
-    *status = ELMXX_ERR_INVALID_ARGUMENT;
+    *status = KELM_ERR_INVALID_ARGUMENT;
     return;
   }
-  ELMXX::CopyToBuffer(elm->hist.masterlist[elm->hist.active[i]].name, buf,
+  KELM::CopyToBuffer(elm->hist.masterlist[elm->hist.active[i]].name, buf,
                       buflen);
-  *status = ELMXX_SUCCESS;
+  *status = KELM_SUCCESS;
 }
 
-void ELMxxHistoryActiveUnits(ELMxxType elm, int i, char *buf, int buflen,
-                             ELMxxErrorCode *status) {
-  if (!ELMXX::ValidateInputsWithData(elm, buf, status)) return;
+void kELMHistoryActiveUnits(kELMType elm, int i, char *buf, int buflen,
+                             kELMErrorCode *status) {
+  if (!KELM::ValidateInputsWithData(elm, buf, status)) return;
   if (i < 0 || i >= static_cast<int>(elm->hist.active.size())) {
-    *status = ELMXX_ERR_INVALID_ARGUMENT;
+    *status = KELM_ERR_INVALID_ARGUMENT;
     return;
   }
-  ELMXX::CopyToBuffer(elm->hist.masterlist[elm->hist.active[i]].units, buf,
+  KELM::CopyToBuffer(elm->hist.masterlist[elm->hist.active[i]].units, buf,
                       buflen);
-  *status = ELMXX_SUCCESS;
+  *status = KELM_SUCCESS;
 }
 
-void ELMxxHistoryActiveLongName(ELMxxType elm, int i, char *buf, int buflen,
-                                ELMxxErrorCode *status) {
-  if (!ELMXX::ValidateInputsWithData(elm, buf, status)) return;
+void kELMHistoryActiveLongName(kELMType elm, int i, char *buf, int buflen,
+                                kELMErrorCode *status) {
+  if (!KELM::ValidateInputsWithData(elm, buf, status)) return;
   if (i < 0 || i >= static_cast<int>(elm->hist.active.size())) {
-    *status = ELMXX_ERR_INVALID_ARGUMENT;
+    *status = KELM_ERR_INVALID_ARGUMENT;
     return;
   }
-  ELMXX::CopyToBuffer(elm->hist.masterlist[elm->hist.active[i]].long_name, buf,
+  KELM::CopyToBuffer(elm->hist.masterlist[elm->hist.active[i]].long_name, buf,
                       buflen);
-  *status = ELMXX_SUCCESS;
+  *status = KELM_SUCCESS;
 }
 
-int ELMxxHistoryActiveIsAvg(ELMxxType elm, int i, ELMxxErrorCode *status) {
-  if (!ELMXX::ValidateInputs(elm, status)) return 0;
+int kELMHistoryActiveIsAvg(kELMType elm, int i, kELMErrorCode *status) {
+  if (!KELM::ValidateInputs(elm, status)) return 0;
   if (i < 0 || i >= static_cast<int>(elm->hist.active.size())) {
-    *status = ELMXX_ERR_INVALID_ARGUMENT;
+    *status = KELM_ERR_INVALID_ARGUMENT;
     return 0;
   }
-  *status = ELMXX_SUCCESS;
-  return elm->hist.masterlist[elm->hist.active[i]].avgflag == ELMXX::AvgFlag::AVG
+  *status = KELM_SUCCESS;
+  return elm->hist.masterlist[elm->hist.active[i]].avgflag == KELM::AvgFlag::AVG
              ? 1
              : 0;
 }
 
-void ELMxxHistoryAccumulate(ELMxxType elm, ELMxxErrorCode *status) {
-  if (!ELMXX::ValidateInputs(elm, status)) return;
+void kELMHistoryAccumulate(kELMType elm, kELMErrorCode *status) {
+  if (!KELM::ValidateInputs(elm, status)) return;
   try {
-    ELMXX::HistoryAccumulate(*elm);
-    *status = ELMXX_SUCCESS;
+    KELM::HistoryAccumulate(*elm);
+    *status = KELM_SUCCESS;
   } catch (...) {
-    *status = ELMXX_ERR_INTERNAL;
+    *status = KELM_ERR_INTERNAL;
   }
 }
 
-void ELMxxHistoryNormalize(ELMxxType elm, ELMxxErrorCode *status) {
-  if (!ELMXX::ValidateInputs(elm, status)) return;
+void kELMHistoryNormalize(kELMType elm, kELMErrorCode *status) {
+  if (!KELM::ValidateInputs(elm, status)) return;
   try {
     Kokkos::fence(); // last HistoryAccumulate step's kernels must be done
     const int nacs = elm->hist.nacs;
     if (nacs > 0) {
       for (size_t idx : elm->hist.active) {
-        ELMXX::HistFieldDef &f = elm->hist.masterlist[idx];
-        if (f.avgflag != ELMXX::AvgFlag::AVG) continue; // already the answer
-        const ELMXX::Real inv_nacs = 1.0 / static_cast<ELMXX::Real>(nacs);
+        KELM::HistFieldDef &f = elm->hist.masterlist[idx];
+        if (f.avgflag != KELM::AvgFlag::AVG) continue; // already the answer
+        const KELM::Real inv_nacs = 1.0 / static_cast<KELM::Real>(nacs);
         if (f.nlev > 0) {
-          ELMXX::Array2DReal hbuf2d = f.hbuf2d;
+          KELM::Array2DReal hbuf2d = f.hbuf2d;
           Kokkos::parallel_for(
               "HistoryNormalize2D",
               Kokkos::MDRangePolicy<Kokkos::Rank<2>>({0, 0},
@@ -1885,75 +1885,75 @@ void ELMxxHistoryNormalize(ELMxxType elm, ELMxxErrorCode *status) {
               KOKKOS_LAMBDA(const int c, const int l) { hbuf2d(c, l) *= inv_nacs; });
           continue;
         }
-        ELMXX::Array1DReal hbuf = f.hbuf;
+        KELM::Array1DReal hbuf = f.hbuf;
         Kokkos::parallel_for(
             "HistoryNormalize", elm->numNaturalColumns,
             KOKKOS_LAMBDA(const int c) { hbuf(c) *= inv_nacs; });
       }
       Kokkos::fence();
     }
-    *status = ELMXX_SUCCESS;
+    *status = KELM_SUCCESS;
   } catch (...) {
-    *status = ELMXX_ERR_INTERNAL;
+    *status = KELM_ERR_INTERNAL;
   }
 }
 
-void ELMxxHistoryGetField(ELMxxType elm, const char *name, double *values,
-                          int length, ELMxxErrorCode *status) {
-  if (!ELMXX::ValidateInputsWithData(elm, name, status)) return;
+void kELMHistoryGetField(kELMType elm, const char *name, double *values,
+                          int length, kELMErrorCode *status) {
+  if (!KELM::ValidateInputsWithData(elm, name, status)) return;
   const auto it = elm->hist.by_name.find(name);
   if (it == elm->hist.by_name.end() || !elm->hist.masterlist[it->second].active) {
-    *status = ELMXX_ERR_INVALID_ARGUMENT; // unknown or not-active field name
+    *status = KELM_ERR_INVALID_ARGUMENT; // unknown or not-active field name
     return;
   }
-  const ELMXX::HistFieldDef &f = elm->hist.masterlist[it->second];
+  const KELM::HistFieldDef &f = elm->hist.masterlist[it->second];
   if (f.nlev > 0) {
     // Level-major, so a Fortran (ncol, nlev) array receives it in place:
     // values[l*ncol + c].
     const int ncol = elm->numNaturalColumns;
     if (values == nullptr || length != ncol * f.nlev) {
-      *status = ELMXX_ERR_INVALID_ARGUMENT;
+      *status = KELM_ERR_INVALID_ARGUMENT;
       return;
     }
     try {
       auto h = Kokkos::create_mirror_view_and_copy(Kokkos::HostSpace(), f.hbuf2d);
       for (int l = 0; l < f.nlev; ++l)
         for (int c = 0; c < ncol; ++c) values[l * ncol + c] = h(c, l);
-      *status = ELMXX_SUCCESS;
+      *status = KELM_SUCCESS;
     } catch (...) {
-      *status = ELMXX_ERR_INTERNAL;
+      *status = KELM_ERR_INTERNAL;
     }
     return;
   }
-  ELMXX::GetView1D(f.hbuf, values, length, status);
+  KELM::GetView1D(f.hbuf, values, length, status);
 }
 
-int ELMxxHistoryActiveNlev(ELMxxType elm, int i, ELMxxErrorCode *status) {
-  if (!ELMXX::ValidateInputs(elm, status)) return 0;
+int kELMHistoryActiveNlev(kELMType elm, int i, kELMErrorCode *status) {
+  if (!KELM::ValidateInputs(elm, status)) return 0;
   if (i < 0 || i >= static_cast<int>(elm->hist.active.size())) {
-    *status = ELMXX_ERR_INVALID_ARGUMENT;
+    *status = KELM_ERR_INVALID_ARGUMENT;
     return 0;
   }
-  *status = ELMXX_SUCCESS;
+  *status = KELM_SUCCESS;
   return elm->hist.masterlist[elm->hist.active[i]].nlev;
 }
 
-void ELMxxHistoryActiveLevDim(ELMxxType elm, int i, char *buf, int buflen,
-                              ELMxxErrorCode *status) {
-  if (!ELMXX::ValidateInputsWithData(elm, buf, status)) return;
+void kELMHistoryActiveLevDim(kELMType elm, int i, char *buf, int buflen,
+                              kELMErrorCode *status) {
+  if (!KELM::ValidateInputsWithData(elm, buf, status)) return;
   if (i < 0 || i >= static_cast<int>(elm->hist.active.size())) {
-    *status = ELMXX_ERR_INVALID_ARGUMENT;
+    *status = KELM_ERR_INVALID_ARGUMENT;
     return;
   }
-  ELMXX::CopyToBuffer(elm->hist.masterlist[elm->hist.active[i]].levdim, buf, buflen);
-  *status = ELMXX_SUCCESS;
+  KELM::CopyToBuffer(elm->hist.masterlist[elm->hist.active[i]].levdim, buf, buflen);
+  *status = KELM_SUCCESS;
 }
 
-void ELMxxHistoryReset(ELMxxType elm, ELMxxErrorCode *status) {
-  if (!ELMXX::ValidateInputs(elm, status)) return;
+void kELMHistoryReset(kELMType elm, kELMErrorCode *status) {
+  if (!KELM::ValidateInputs(elm, status)) return;
   try {
     for (size_t idx : elm->hist.active) {
-      ELMXX::HistFieldDef &f = elm->hist.masterlist[idx];
+      KELM::HistFieldDef &f = elm->hist.masterlist[idx];
       if (f.nlev > 0) {
         Kokkos::deep_copy(f.hbuf2d, 0.0);
       } else {
@@ -1961,9 +1961,9 @@ void ELMxxHistoryReset(ELMxxType elm, ELMxxErrorCode *status) {
       }
     }
     elm->hist.nacs = 0;
-    *status = ELMXX_SUCCESS;
+    *status = KELM_SUCCESS;
   } catch (...) {
-    *status = ELMXX_ERR_INTERNAL;
+    *status = KELM_ERR_INTERNAL;
   }
 }
 

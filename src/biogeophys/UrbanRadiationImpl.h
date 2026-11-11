@@ -12,8 +12,8 @@
 /// ELMpy:     elmpy/biogeophys/urban_radiation.py
 /// URBANxx:   urbanxx/src/UrbanLongwaveRad.cpp, UrbanShortwaveRad.cpp
 
-#ifndef ELMXX_URBAN_RADIATION_IMPL_H
-#define ELMXX_URBAN_RADIATION_IMPL_H
+#ifndef KELM_URBAN_RADIATION_IMPL_H
+#define KELM_URBAN_RADIATION_IMPL_H
 
 #include "main/Constants.h"
 #include "utils/DataTypes.h"
@@ -21,7 +21,7 @@
 
 #include <Kokkos_Core.hpp>
 
-namespace ELMXX {
+namespace KELM {
 
 // Convergence parameters for the iterative LW multi-reflection algorithm.
 constexpr int    LW_MAX_ITERATIONS        = 50;
@@ -330,6 +330,6 @@ void UrbanShortwaveLandunit(const int l, const UrbanData& urban) {
   UrbanShortwaveSurface(l, urban.perviousRoad.rad, urban.perviousRoad.energy,   urban.forcSolad, urban.forcSolai);
 }
 
-} // namespace ELMXX
+} // namespace KELM
 
-#endif // ELMXX_URBAN_RADIATION_IMPL_H
+#endif // KELM_URBAN_RADIATION_IMPL_H

@@ -1,10 +1,10 @@
-#ifndef ELMXX_CONSTANTS_H
-#define ELMXX_CONSTANTS_H
+#ifndef KELM_CONSTANTS_H
+#define KELM_CONSTANTS_H
 
-/// Physical constants and grid dimensions for ELMxx.
+/// Physical constants and grid dimensions for kELM.
 /// Translated from elmpy/core/constants.py (which matches ELM Fortran values).
 
-namespace ELMXX {
+namespace KELM {
 
 // ---------- Physical constants ----------
 
@@ -87,6 +87,6 @@ constexpr int CANOPY_FLUX_ITMIN = 3;   // Minimum iterations before convergence 
 enum RadiationBand { VIS = 0, NIR = 1 };
 enum RadiationType { DIRECT = 0, DIFFUSE = 1 };
 
-} // namespace ELMXX
+} // namespace KELM
 
-#endif // ELMXX_CONSTANTS_H
+#endif // KELM_CONSTANTS_H

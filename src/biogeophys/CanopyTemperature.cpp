@@ -7,19 +7,19 @@
 ///   2. CanopyTemperaturePatch — patch-level (z0m, displa, zero fluxes,
 ///      emv, z0mv, forcing heights, thm)
 ///
-/// Invoked from the C API via ELMxxComputeCanopyTemperature().
+/// Invoked from the C API via kELMComputeCanopyTemperature().
 
 #include "main/ELMImpl.h"
 #include "biogeophys/CanopyTemperatureImpl.h"
 
 #include <Kokkos_Core.hpp>
 
-namespace ELMXX {
+namespace KELM {
 
 /// Launch the full CanopyTemperature physics sequence over all natural-
 /// vegetation columns and patches.
 // ELM: CanopyTemperatureMod :: CanopyTemperature (driver)
-void ComputeCanopyTemperature(_p_ELMxx &elm) {
+void ComputeCanopyTemperature(_p_kELM &elm) {
   const int nColumns = elm.numNaturalColumns;
   const int nPatches = elm.numNaturalPatches;
   const auto col   = elm.naturalCol;
@@ -44,4 +44,4 @@ void ComputeCanopyTemperature(_p_ELMxx &elm) {
   Kokkos::fence();
 }
 
-} // namespace ELMXX
+} // namespace KELM

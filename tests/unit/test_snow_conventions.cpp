@@ -24,12 +24,12 @@
 #include <string>
 #include <vector>
 
-#include "ELMxx.h"
+#include "kELM.h"
 #include "biogeophys/SnowSnicarAgeData.h"
 #include "biogeophys/SnowSnicarRTData.h"
 #include <gtest/gtest.h>
 
-using namespace ELMXX;
+using namespace KELM;
 
 namespace {
 
@@ -187,7 +187,7 @@ TEST(SnowConventions, GroundHeatFluxIgnoresEverySlotButTheTop) {
 
 // ── 4. G27 regression: refreeze reaches the layer it happened in ─────────
 //
-// G27 was in the loop that fills SnowAgeData (ELMxx.cpp): five H7 `_sno`
+// G27 was in the loop that fills SnowAgeData (kELM.cpp): five H7 `_sno`
 // views are reflected through ElmSnowSlot, correctly, and
 // col.qflx_snofrz_lyr -- which is ALREADY ELM-ordered -- got swept along and
 // reflected a second time. Net sa[e] = col[4-e]: zero for any pack shallower
@@ -203,31 +203,31 @@ namespace {
 /// layers, so any per-layer difference in the answer comes from where the
 /// refreeze landed.
 std::vector<double> SnwRdsAfterRefreezeIn(int snl, int elm_slot_of_refreeze) {
-  ELMxxType elm = nullptr;
-  ELMxxErrorCode ierr;
-  ELMxxCreate(1, 1, 0, &elm, &ierr);
-  EXPECT_EQ(ierr, ELMXX_SUCCESS);
+  kELMType elm = nullptr;
+  kELMErrorCode ierr;
+  kELMCreate(1, 1, 0, &elm, &ierr);
+  EXPECT_EQ(ierr, KELM_SUCCESS);
 
   int patch_col[1] = {0};
-  ELMxxSetPatchColumn(elm, patch_col, 1, &ierr);
+  kELMSetPatchColumn(elm, patch_col, 1, &ierr);
 
   // SnowAge_grain reads elm->dtime, which only InitSharedMetadata sets. With
   // it left at 0 the refreeze term is identically zero and this test cannot
   // discriminate anything -- which is how the first draft of it "passed"
   // against broken code.
   constexpr double kDtime = 1800.0;
-  ELMxxInitSharedMetadata(elm, 1, 1, 1, 1, 1, kDtime, &ierr);
-  EXPECT_EQ(ierr, ELMXX_SUCCESS);
+  kELMInitSharedMetadata(elm, 1, 1, 1, 1, 1, kDtime, &ierr);
+  EXPECT_EQ(ierr, KELM_SUCCESS);
 
   int snl_v[1] = {snl};
-  ELMxxSetSnl(elm, snl_v, 1, &ierr);
+  kELMSetSnl(elm, snl_v, 1, &ierr);
 
   // Flat tables: aging is then identical in every layer, so the refreeze term
   // is the only thing that can distinguish them.
   constexpr int NT = IDX_T_MAX * IDX_TGRD_MAX * IDX_RHOS_MAX;
   std::vector<double> tau(NT, 1.0e6), kappa(NT, 1.0), drdt0(NT, 1.0);
-  ELMxxSetSnowAgeTables(elm, tau.data(), kappa.data(), drdt0.data(), &ierr);
-  EXPECT_EQ(ierr, ELMXX_SUCCESS);
+  kELMSetSnowAgeTables(elm, tau.data(), kappa.data(), drdt0.data(), &ierr);
+  EXPECT_EQ(ierr, KELM_SUCCESS);
 
   // SnowAgeGrainNatural is gated on snicarReady() = optics AND aging tables,
   // so the optics have to be present even though grain aging never reads
@@ -235,9 +235,9 @@ std::vector<double> SnwRdsAfterRefreezeIn(int snl, int elm_slot_of_refreeze) {
   // NOTHING, which is a silent no-op a test can easily mistake for a pass.
   const int nopt = NUMRAD_SNW * IDX_MIE_SNW_MX;
   std::vector<double> o(nopt, 0.5);
-  ELMxxSetSnicarOptics(elm, o.data(), o.data(), o.data(),
+  kELMSetSnicarOptics(elm, o.data(), o.data(), o.data(),
                              o.data(), o.data(), o.data(), &ierr);
-  EXPECT_EQ(ierr, ELMXX_SUCCESS);
+  EXPECT_EQ(ierr, KELM_SUCCESS);
 
   const int nsno = NLEVSNO, ntot = NLEVSNO + 1;
   int sz2[2] = {1, nsno};
@@ -249,35 +249,35 @@ std::vector<double> SnwRdsAfterRefreezeIn(int snl, int elm_slot_of_refreeze) {
   }
   frz[elm_slot_of_refreeze] = 5.0 / kDtime;  // 5 kg/m2 refrozen this step
 
-  ELMxxSetH2osoiIceSno(elm, ice.data(), sz2, &ierr);
-  ELMxxSetH2osoiLiqSno(elm, liq.data(), sz2, &ierr);
-  ELMxxSetDzSno(elm, dz.data(), sz2, &ierr);
-  ELMxxSetTSoisnoSno(elm, tsno.data(), sz2, &ierr);
-  ELMxxSetSnwRds(elm, rds.data(), sz2, &ierr);
-  ELMxxSetQflxSnofrzLyr(elm, frz.data(), sz2, &ierr);
+  kELMSetH2osoiIceSno(elm, ice.data(), sz2, &ierr);
+  kELMSetH2osoiLiqSno(elm, liq.data(), sz2, &ierr);
+  kELMSetDzSno(elm, dz.data(), sz2, &ierr);
+  kELMSetTSoisnoSno(elm, tsno.data(), sz2, &ierr);
+  kELMSetSnwRds(elm, rds.data(), sz2, &ierr);
+  kELMSetQflxSnofrzLyr(elm, frz.data(), sz2, &ierr);
 
   double h2osno[1] = {10.0 * (nsno - ElmTopIndex(snl))};
-  ELMxxSetH2osno(elm, h2osno, 1, &ierr);
+  kELMSetH2osno(elm, h2osno, 1, &ierr);
   double fsno[1] = {1.0};
-  ELMxxSetFracSno(elm, fsno, 1, &ierr);
-  ELMxxSetFracSnoEff(elm, fsno, 1, &ierr);
+  kELMSetFracSno(elm, fsno, 1, &ierr);
+  kELMSetFracSnoEff(elm, fsno, 1, &ierr);
   double zero1[1] = {0.0};
-  ELMxxSetQflxSnwcpIce(elm, zero1, 1, &ierr);
+  kELMSetQflxSnwcpIce(elm, zero1, 1, &ierr);
   int nocap[1] = {0};
-  ELMxxSetDoCapsnow(elm, nocap, 1, &ierr);
+  kELMSetDoCapsnow(elm, nocap, 1, &ierr);
   // The bottom snow layer interpolates its gradient against soil layer 1.
   std::vector<double> tsoi(NLEVGRND, TFRZ - 5.0), dzsoi(NLEVGRND, 0.1);
   int szg[2] = {1, NLEVGRND};
-  ELMxxSetTSoisnoSoi(elm, tsoi.data(), szg, &ierr);
-  ELMxxSetDzSoi(elm, dzsoi.data(), szg, &ierr);
+  kELMSetTSoisnoSoi(elm, tsoi.data(), szg, &ierr);
+  kELMSetDzSoi(elm, dzsoi.data(), szg, &ierr);
 
-  ELMxxSnowAgeGrainNatural(elm, &ierr);
-  EXPECT_EQ(ierr, ELMXX_SUCCESS);
+  kELMSnowAgeGrainNatural(elm, &ierr);
+  EXPECT_EQ(ierr, KELM_SUCCESS);
 
   std::vector<double> out(nsno, 0.0);
-  ELMxxGetSnwRds(elm, out.data(), sz2, &ierr);
-  EXPECT_EQ(ierr, ELMXX_SUCCESS);
-  ELMxxDestroy(&elm, &ierr);
+  kELMGetSnwRds(elm, out.data(), sz2, &ierr);
+  EXPECT_EQ(ierr, KELM_SUCCESS);
+  kELMDestroy(&elm, &ierr);
   (void)ntot;
   return out;   // ELM-ordered, via the getter's flip
 }
@@ -328,55 +328,55 @@ TEST(SnowConventions, SnowAgeRefreezeCoarsensTheLayerItHappenedIn) {
 namespace {
 
 /// Put the whole snow-layer absorption in the PHYSICAL top layer, addressed
-/// ELM-ordered as SNICAR would, and return sabg_lyr through ELMxxGetSabgLyr,
+/// ELM-ordered as SNICAR would, and return sabg_lyr through kELMGetSabgLyr,
 /// which reflects the H7 storage back to ELM order like every snow getter.
 std::vector<double> SabgLyrForTopHeavySnicarProfile(int snl) {
-  ELMxxType elm = nullptr;
-  ELMxxErrorCode ierr;
-  ELMxxCreate(1, 1, 0, &elm, &ierr);
-  EXPECT_EQ(ierr, ELMXX_SUCCESS);
+  kELMType elm = nullptr;
+  kELMErrorCode ierr;
+  kELMCreate(1, 1, 0, &elm, &ierr);
+  EXPECT_EQ(ierr, KELM_SUCCESS);
 
   int patch_col[1] = {0};
-  ELMxxSetPatchColumn(elm, patch_col, 1, &ierr);
+  kELMSetPatchColumn(elm, patch_col, 1, &ierr);
   int snl_v[1] = {snl};
-  ELMxxSetSnl(elm, snl_v, 1, &ierr);
+  kELMSetSnl(elm, snl_v, 1, &ierr);
 
   int sz2[2] = {1, 2};
   double solad[2] = {200.0, 300.0}, solai[2] = {50.0, 100.0};
-  ELMxxSetForcSolad(elm, solad, sz2, &ierr);
-  ELMxxSetForcSolai(elm, solai, sz2, &ierr);
+  kELMSetForcSolad(elm, solad, sz2, &ierr);
+  kELMSetForcSolai(elm, solai, sz2, &ierr);
 
   // Snow albedo 0.8 VIS / 0.4 NIR, so the absorbed fractions are 0.2 and 0.6.
   double albsn[2] = {0.80, 0.40};
-  ELMxxSetAlbsndHst(elm, albsn, sz2, &ierr);
-  ELMxxSetAlbsniHst(elm, albsn, sz2, &ierr);
+  kELMSetAlbsndHst(elm, albsn, sz2, &ierr);
+  kELMSetAlbsniHst(elm, albsn, sz2, &ierr);
   double albgr[2] = {0.80, 0.40};   // full snow cover: composite == snow
-  ELMxxSetAlbgrd(elm, albgr, sz2, &ierr);
-  ELMxxSetAlbgri(elm, albgr, sz2, &ierr);
+  kELMSetAlbgrd(elm, albgr, sz2, &ierr);
+  kELMSetAlbgri(elm, albgr, sz2, &ierr);
   double albso[2] = {0.10, 0.20};
-  ELMxxSetAlbsod(elm, albso, sz2, &ierr);
-  ELMxxSetAlbsoi(elm, albso, sz2, &ierr);
+  kELMSetAlbsod(elm, albso, sz2, &ierr);
+  kELMSetAlbsoi(elm, albso, sz2, &ierr);
 
   double fsno[1] = {1.0};
-  ELMxxSetFracSno(elm, fsno, 1, &ierr);
+  kELMSetFracSno(elm, fsno, 1, &ierr);
   double sdep[1] = {1.0};
-  ELMxxSetSnowDepth(elm, sdep, 1, &ierr);
+  kELMSetSnowDepth(elm, sdep, 1, &ierr);
 
   // Bare ground, so sabv is 0 and sabg takes the whole incident flux.
   double zero2[2] = {0.0, 0.0};
   double alb_veg[2] = {0.80, 0.40};
-  ELMxxSetAlbd(elm, alb_veg, sz2, &ierr);
-  ELMxxSetAlbi(elm, alb_veg, sz2, &ierr);
-  ELMxxSetFabd(elm, zero2, sz2, &ierr);
-  ELMxxSetFabi(elm, zero2, sz2, &ierr);
+  kELMSetAlbd(elm, alb_veg, sz2, &ierr);
+  kELMSetAlbi(elm, alb_veg, sz2, &ierr);
+  kELMSetFabd(elm, zero2, sz2, &ierr);
+  kELMSetFabi(elm, zero2, sz2, &ierr);
   double one2[2] = {1.0, 1.0};
-  ELMxxSetFtdd(elm, one2, sz2, &ierr);
-  ELMxxSetFtid(elm, zero2, sz2, &ierr);
-  ELMxxSetFtii(elm, one2, sz2, &ierr);
+  kELMSetFtdd(elm, one2, sz2, &ierr);
+  kELMSetFtid(elm, zero2, sz2, &ierr);
+  kELMSetFtii(elm, one2, sz2, &ierr);
   double elai0[1] = {0.0};
-  ELMxxSetElai(elm, elai0, 1, &ierr);
+  kELMSetElai(elm, elai0, 1, &ierr);
   double fsun0[1] = {0.0};
-  ELMxxSetFsun(elm, fsun0, 1, &ierr);
+  kELMSetFsun(elm, fsun0, 1, &ierr);
 
   // ELM-ordered absorption factors, ALL of it in the physical top layer
   // (index NLEVSNO+snl). Each band sums to (1 - albedo) over the active slots
@@ -387,18 +387,18 @@ std::vector<double> SabgLyrForTopHeavySnicarProfile(int snl) {
   const int top = ElmTopIndex(snl);
   fdv[top] = 0.20; fdn[top] = 0.60; fiv[top] = 0.20; fin[top] = 0.60;
   int szl[2] = {1, nlyr};
-  ELMxxSetFlxAbsdv(elm, fdv.data(), szl, &ierr);
-  ELMxxSetFlxAbsdn(elm, fdn.data(), szl, &ierr);
-  ELMxxSetFlxAbsiv(elm, fiv.data(), szl, &ierr);
-  ELMxxSetFlxAbsin(elm, fin.data(), szl, &ierr);
+  kELMSetFlxAbsdv(elm, fdv.data(), szl, &ierr);
+  kELMSetFlxAbsdn(elm, fdn.data(), szl, &ierr);
+  kELMSetFlxAbsiv(elm, fiv.data(), szl, &ierr);
+  kELMSetFlxAbsin(elm, fin.data(), szl, &ierr);
 
-  ELMxxComputeSurfaceRadiation(elm, &ierr);
-  EXPECT_EQ(ierr, ELMXX_SUCCESS);
+  kELMComputeSurfaceRadiation(elm, &ierr);
+  EXPECT_EQ(ierr, KELM_SUCCESS);
 
   std::vector<double> out(nlyr, 0.0);
-  ELMxxGetSabgLyr(elm, out.data(), szl, &ierr);
-  EXPECT_EQ(ierr, ELMXX_SUCCESS);
-  ELMxxDestroy(&elm, &ierr);
+  kELMGetSabgLyr(elm, out.data(), szl, &ierr);
+  EXPECT_EQ(ierr, KELM_SUCCESS);
+  kELMDestroy(&elm, &ierr);
   return out;
 }
 
@@ -433,7 +433,7 @@ TEST(SnowConventions, SurfaceRadiationReflectsTheSnicarProfileIntoH7) {
 // once the pack thickens, then sets the receiving layer's grain radius. ELM
 // has two versions of that line, selected at compile time
 // (SnowHydrologyMod.F90:1374 and three more): a mass-weighted blend under
-// #ifdef MODAL_AER, a straight rds(c,b) = rds(c,a) otherwise. ELMxx has no
+// #ifdef MODAL_AER, a straight rds(c,b) = rds(c,a) otherwise. kELM has no
 // MODAL_AER symbol, so it must hardcode whichever branch the twin compiles --
 // and the twin is 1850_DATM%QIA_ELM%SP_..., `-phys elm`, which is the
 // ASSIGNMENT. This had the blend.
@@ -448,16 +448,16 @@ namespace {
 /// layer is thick enough to cascade. The two layers start at deliberately
 /// different radii so the receiving layer reports which rule was applied.
 std::vector<double> SnwRdsAfterCascade(double rds_top, double rds_second) {
-  ELMxxType elm = nullptr;
-  ELMxxErrorCode ierr;
-  ELMxxCreate(1, 1, 0, &elm, &ierr);
-  EXPECT_EQ(ierr, ELMXX_SUCCESS);
+  kELMType elm = nullptr;
+  kELMErrorCode ierr;
+  kELMCreate(1, 1, 0, &elm, &ierr);
+  EXPECT_EQ(ierr, KELM_SUCCESS);
 
   int patch_col[1] = {0};
-  ELMxxSetPatchColumn(elm, patch_col, 1, &ierr);
+  kELMSetPatchColumn(elm, patch_col, 1, &ierr);
   constexpr int kSnl = -2;
   int snl_v[1] = {kSnl};
-  ELMxxSetSnl(elm, snl_v, 1, &ierr);
+  kELMSetSnl(elm, snl_v, 1, &ierr);
 
   const int nsno = NLEVSNO;
   const int top = ElmTopIndex(kSnl), second = top + 1;
@@ -471,33 +471,33 @@ std::vector<double> SnwRdsAfterCascade(double rds_top, double rds_second) {
   dz[second] = 0.05; ice[second] = 15.0;
   rds[top] = rds_top; rds[second] = rds_second;
 
-  ELMxxSetDzSno(elm, dz.data(), sz2, &ierr);
-  ELMxxSetH2osoiIceSno(elm, ice.data(), sz2, &ierr);
-  ELMxxSetH2osoiLiqSno(elm, liq.data(), sz2, &ierr);
-  ELMxxSetTSoisnoSno(elm, tsno.data(), sz2, &ierr);
-  ELMxxSetSnwRds(elm, rds.data(), sz2, &ierr);
+  kELMSetDzSno(elm, dz.data(), sz2, &ierr);
+  kELMSetH2osoiIceSno(elm, ice.data(), sz2, &ierr);
+  kELMSetH2osoiLiqSno(elm, liq.data(), sz2, &ierr);
+  kELMSetTSoisnoSno(elm, tsno.data(), sz2, &ierr);
+  kELMSetSnwRds(elm, rds.data(), sz2, &ierr);
 
   double h2osno[1] = {24.0};
-  ELMxxSetH2osno(elm, h2osno, 1, &ierr);
+  kELMSetH2osno(elm, h2osno, 1, &ierr);
   double one1[1] = {1.0};
-  ELMxxSetFracSno(elm, one1, 1, &ierr);
-  ELMxxSetFracSnoEff(elm, one1, 1, &ierr);
+  kELMSetFracSno(elm, one1, 1, &ierr);
+  kELMSetFracSnoEff(elm, one1, 1, &ierr);
   double isnow[1] = {24.0};
-  ELMxxSetIntSnow(elm, isnow, 1, &ierr);
+  kELMSetIntSnow(elm, isnow, 1, &ierr);
   double nmelt[1] = {1.0};
-  ELMxxSetNMelt(elm, nmelt, 1, &ierr);
+  kELMSetNMelt(elm, nmelt, 1, &ierr);
   std::vector<double> tsoi(NLEVGRND, TFRZ - 5.0), dzsoi(NLEVGRND, 0.1);
   int szg[2] = {1, NLEVGRND};
-  ELMxxSetTSoisnoSoi(elm, tsoi.data(), szg, &ierr);
-  ELMxxSetDzSoi(elm, dzsoi.data(), szg, &ierr);
+  kELMSetTSoisnoSoi(elm, tsoi.data(), szg, &ierr);
+  kELMSetDzSoi(elm, dzsoi.data(), szg, &ierr);
 
-  ELMxxComputeSnowLayers(elm, 1800.0, &ierr);
-  EXPECT_EQ(ierr, ELMXX_SUCCESS);
+  kELMComputeSnowLayers(elm, 1800.0, &ierr);
+  EXPECT_EQ(ierr, KELM_SUCCESS);
 
   std::vector<double> out(nsno, 0.0);
-  ELMxxGetSnwRds(elm, out.data(), sz2, &ierr);
-  EXPECT_EQ(ierr, ELMXX_SUCCESS);
-  ELMxxDestroy(&elm, &ierr);
+  kELMGetSnwRds(elm, out.data(), sz2, &ierr);
+  EXPECT_EQ(ierr, KELM_SUCCESS);
+  kELMDestroy(&elm, &ierr);
   return out;
 }
 
@@ -544,10 +544,10 @@ double SeedDz(int k)  { return 0.02 + 0.03 * k; }
 
 SnowRoundTrip StepSoilTemperature(int snl, double hs_top_snow) {
   constexpr int NTOT = NLEVSNO + NLEVGRND;
-  ELMxxType elm = nullptr;
-  ELMxxErrorCode ierr;
-  ELMxxCreate(1, 1, 0, &elm, &ierr);
-  ELMxxInitST(elm, 1, kDtimeST, &ierr);
+  kELMType elm = nullptr;
+  kELMErrorCode ierr;
+  kELMCreate(1, 1, 0, &elm, &ierr);
+  kELMInitST(elm, 1, kDtimeST, &ierr);
 
   auto set1  = [&](auto fn, double v) { fn(elm, &v, 1, &ierr); };
   auto set1i = [&](auto fn, int v)    { fn(elm, &v, 1, &ierr); };
@@ -564,27 +564,27 @@ SnowRoundTrip StepSoilTemperature(int snl, double hs_top_snow) {
     h2osno += ice[j];
   }
   int szs[2] = {1, NLEVSNO};
-  ELMxxSetH2osoiIceSno(elm, ice.data(), szs, &ierr);
-  ELMxxSetH2osoiLiqSno(elm, liq.data(), szs, &ierr);
-  ELMxxSetTSoisnoSno(elm, tsno.data(), szs, &ierr);
-  ELMxxSetDzSno(elm, dz.data(), szs, &ierr);
+  kELMSetH2osoiIceSno(elm, ice.data(), szs, &ierr);
+  kELMSetH2osoiLiqSno(elm, liq.data(), szs, &ierr);
+  kELMSetTSoisnoSno(elm, tsno.data(), szs, &ierr);
+  kELMSetDzSno(elm, dz.data(), szs, &ierr);
 
   // Frozen soil with no liquid: nothing to freeze or melt there either.
   std::vector<double> tsoi(NLEVGRND, tcold), icesoi(NLEVGRND, 30.0),
                       liqsoi(NLEVGRND, 0.0);
   int szg[2] = {1, NLEVGRND};
-  ELMxxSetTSoisnoSoi(elm, tsoi.data(), szg, &ierr);
-  ELMxxSetH2osoiIceSoi(elm, icesoi.data(), szg, &ierr);
-  ELMxxSetH2osoiLiqSoi(elm, liqsoi.data(), szg, &ierr);
-  ELMxxSetWatsat(elm, std::vector<double>(NLEVGRND, 0.4).data(), szg, &ierr);
-  ELMxxSetTkmg(elm, std::vector<double>(NLEVGRND, 1.0).data(), szg, &ierr);
-  ELMxxSetTkdry(elm, std::vector<double>(NLEVGRND, 0.3).data(), szg, &ierr);
-  ELMxxSetTksatu(elm, std::vector<double>(NLEVGRND, 2.0).data(), szg, &ierr);
-  ELMxxSetCsol(elm, std::vector<double>(NLEVGRND, 2.5e6).data(), szg, &ierr);
-  ELMxxSetSucsat(elm, std::vector<double>(NLEVGRND, 100.0).data(), szg, &ierr);
-  ELMxxSetBsw(elm, std::vector<double>(NLEVGRND, 5.0).data(), szg, &ierr);
+  kELMSetTSoisnoSoi(elm, tsoi.data(), szg, &ierr);
+  kELMSetH2osoiIceSoi(elm, icesoi.data(), szg, &ierr);
+  kELMSetH2osoiLiqSoi(elm, liqsoi.data(), szg, &ierr);
+  kELMSetWatsat(elm, std::vector<double>(NLEVGRND, 0.4).data(), szg, &ierr);
+  kELMSetTkmg(elm, std::vector<double>(NLEVGRND, 1.0).data(), szg, &ierr);
+  kELMSetTkdry(elm, std::vector<double>(NLEVGRND, 0.3).data(), szg, &ierr);
+  kELMSetTksatu(elm, std::vector<double>(NLEVGRND, 2.0).data(), szg, &ierr);
+  kELMSetCsol(elm, std::vector<double>(NLEVGRND, 2.5e6).data(), szg, &ierr);
+  kELMSetSucsat(elm, std::vector<double>(NLEVGRND, 100.0).data(), szg, &ierr);
+  kELMSetBsw(elm, std::vector<double>(NLEVGRND, 5.0).data(), szg, &ierr);
   int szt[2] = {1, NTOT};
-  ELMxxSetSabgLyrCol(elm, std::vector<double>(NTOT, 0.0).data(), szt, &ierr);
+  kELMSetSabgLyrCol(elm, std::vector<double>(NTOT, 0.0).data(), szt, &ierr);
 
   // The soil half of the _p1 geometry is static, so it is seeded here; the
   // snow half and the standing-water node are what the expand rebuilds, and
@@ -599,38 +599,38 @@ SnowRoundTrip StepSoilTemperature(int snl, double hs_top_snow) {
   }
   zip1[NTOT + 1] = kDzSoi * NLEVGRND;
   int szp[2] = {1, NTOT + 1}, szi[2] = {1, NTOT + 2};
-  ELMxxSetDzP1(elm, dzp1.data(), szp, &ierr);
-  ELMxxSetZP1(elm, zp1.data(), szp, &ierr);
-  ELMxxSetZiP1(elm, zip1.data(), szi, &ierr);
+  kELMSetDzP1(elm, dzp1.data(), szp, &ierr);
+  kELMSetZP1(elm, zp1.data(), szp, &ierr);
+  kELMSetZiP1(elm, zip1.data(), szi, &ierr);
 
-  set1i(ELMxxSetSnl, snl);
-  set1(ELMxxSetH2osno, h2osno);
-  set1(ELMxxSetFracSnoEff, 1.0);
-  set1(ELMxxSetFracH2osfc, 0.0);
-  set1(ELMxxSetH2osfc, 0.0);
-  set1(ELMxxSetDzH2osfc, 0.0);
-  set1(ELMxxSetTH2osfc, tcold);
-  set1(ELMxxSetEflxBot, 0.0);
-  set1i(ELMxxSetNlevbed, NLEVGRND);
-  set1i(ELMxxSetLunItype, 1);
-  set1i(ELMxxSetColItype, 1);
-  set1i(ELMxxSetColIsSoil, 1);
-  set1i(ELMxxSetColIsCrop, 0);
-  set1(ELMxxSetHsSoil, 0.0);
-  set1(ELMxxSetHsTopSnow, hs_top_snow);
-  set1(ELMxxSetHsH2osfc, 0.0);
-  set1(ELMxxSetDhsdT, 0.0);
+  set1i(kELMSetSnl, snl);
+  set1(kELMSetH2osno, h2osno);
+  set1(kELMSetFracSnoEff, 1.0);
+  set1(kELMSetFracH2osfc, 0.0);
+  set1(kELMSetH2osfc, 0.0);
+  set1(kELMSetDzH2osfc, 0.0);
+  set1(kELMSetTH2osfc, tcold);
+  set1(kELMSetEflxBot, 0.0);
+  set1i(kELMSetNlevbed, NLEVGRND);
+  set1i(kELMSetLunItype, 1);
+  set1i(kELMSetColItype, 1);
+  set1i(kELMSetColIsSoil, 1);
+  set1i(kELMSetColIsCrop, 0);
+  set1(kELMSetHsSoil, 0.0);
+  set1(kELMSetHsTopSnow, hs_top_snow);
+  set1(kELMSetHsH2osfc, 0.0);
+  set1(kELMSetDhsdT, 0.0);
 
-  ELMxxComputeSoilTemperatureNatural(elm, &ierr);
-  EXPECT_EQ(ierr, ELMXX_SUCCESS) << "snl = " << snl;
+  kELMComputeSoilTemperatureNatural(elm, &ierr);
+  EXPECT_EQ(ierr, KELM_SUCCESS) << "snl = " << snl;
 
   SnowRoundTrip out{std::vector<double>(NLEVSNO), std::vector<double>(NLEVSNO),
                     std::vector<double>(NLEVSNO), std::vector<double>(NTOT)};
-  ELMxxGetH2osoiIceSno(elm, out.ice.data(), szs, &ierr);
-  ELMxxGetH2osoiLiqSno(elm, out.liq.data(), szs, &ierr);
-  ELMxxGetTSoisnoSno(elm, out.t.data(), szs, &ierr);
-  ELMxxGetFact(elm, out.fact.data(), szt, &ierr);
-  ELMxxDestroy(&elm, &ierr);
+  kELMGetH2osoiIceSno(elm, out.ice.data(), szs, &ierr);
+  kELMGetH2osoiLiqSno(elm, out.liq.data(), szs, &ierr);
+  kELMGetTSoisnoSno(elm, out.t.data(), szs, &ierr);
+  kELMGetFact(elm, out.fact.data(), szt, &ierr);
+  kELMDestroy(&elm, &ierr);
   return out;
 }
 
@@ -713,10 +713,10 @@ TEST(SnowConventions, SoilTemperatureRebuildsTheSnowGeometryInPlace) {
 /// columns either. Set in ELM order, get back, must be the identity.
 TEST(SnowConventions, SnowGettersRoundTripWithSeveralColumns) {
   constexpr int NC = 3;
-  ELMxxType elm = nullptr;
-  ELMxxErrorCode ierr;
-  ELMxxCreate(NC, NC, 0, &elm, &ierr);
-  ASSERT_EQ(ierr, ELMXX_SUCCESS);
+  kELMType elm = nullptr;
+  kELMErrorCode ierr;
+  kELMCreate(NC, NC, 0, &elm, &ierr);
+  ASSERT_EQ(ierr, KELM_SUCCESS);
 
   // Distinct in both column and layer: 100*c + j.
   std::vector<double> in(NC * NLEVSNO);
@@ -724,28 +724,28 @@ TEST(SnowConventions, SnowGettersRoundTripWithSeveralColumns) {
     for (int j = 0; j < NLEVSNO; ++j) in[j * NC + c] = 100.0 * c + j;
   int sz[2] = {NC, NLEVSNO};
 
-  using Set = void (*)(ELMxxType, const double *, const int[2], ELMxxErrorCode *);
-  using Get = void (*)(ELMxxType, double *, const int[2], ELMxxErrorCode *);
+  using Set = void (*)(kELMType, const double *, const int[2], kELMErrorCode *);
+  using Get = void (*)(kELMType, double *, const int[2], kELMErrorCode *);
   const struct { const char *name; Set set; Get get; } fields[] = {
-    {"t_soisno_sno",   ELMxxSetTSoisnoSno,   ELMxxGetTSoisnoSno},
-    {"h2osoi_liq_sno", ELMxxSetH2osoiLiqSno, ELMxxGetH2osoiLiqSno},
-    {"h2osoi_ice_sno", ELMxxSetH2osoiIceSno, ELMxxGetH2osoiIceSno},
-    {"dz_sno",         ELMxxSetDzSno,        ELMxxGetDzSno},
-    {"snw_rds",        ELMxxSetSnwRds,       ELMxxGetSnwRds},
-    {"mss_bcphi",      ELMxxSetMssBcphi,     ELMxxGetMssBcphi},
+    {"t_soisno_sno",   kELMSetTSoisnoSno,   kELMGetTSoisnoSno},
+    {"h2osoi_liq_sno", kELMSetH2osoiLiqSno, kELMGetH2osoiLiqSno},
+    {"h2osoi_ice_sno", kELMSetH2osoiIceSno, kELMGetH2osoiIceSno},
+    {"dz_sno",         kELMSetDzSno,        kELMGetDzSno},
+    {"snw_rds",        kELMSetSnwRds,       kELMGetSnwRds},
+    {"mss_bcphi",      kELMSetMssBcphi,     kELMGetMssBcphi},
   };
   for (const auto &f : fields) {
     f.set(elm, in.data(), sz, &ierr);
-    ASSERT_EQ(ierr, ELMXX_SUCCESS) << f.name;
+    ASSERT_EQ(ierr, KELM_SUCCESS) << f.name;
     std::vector<double> out(NC * NLEVSNO, -1.0);
     f.get(elm, out.data(), sz, &ierr);
-    ASSERT_EQ(ierr, ELMXX_SUCCESS) << f.name;
+    ASSERT_EQ(ierr, KELM_SUCCESS) << f.name;
     for (int c = 0; c < NC; ++c)
       for (int j = 0; j < NLEVSNO; ++j)
         EXPECT_EQ(out[j * NC + c], 100.0 * c + j)
             << f.name << ": column " << c << ", ELM slot " << j;
   }
-  ELMxxDestroy(&elm, &ierr);
+  kELMDestroy(&elm, &ierr);
 }
 
 int main(int argc, char **argv) {

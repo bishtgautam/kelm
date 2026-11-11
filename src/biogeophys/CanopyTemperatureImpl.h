@@ -1,5 +1,5 @@
-#ifndef ELMXX_CANOPY_TEMPERATURE_IMPL_H
-#define ELMXX_CANOPY_TEMPERATURE_IMPL_H
+#ifndef KELM_CANOPY_TEMPERATURE_IMPL_H
+#define KELM_CANOPY_TEMPERATURE_IMPL_H
 
 /// @file CanopyTemperatureImpl.h
 /// Per-column and per-patch KOKKOS_INLINE_FUNCTION kernels for
@@ -18,7 +18,7 @@
 #include <Kokkos_Core.hpp>
 #include <cmath>
 
-namespace ELMXX {
+namespace KELM {
 
 /// Column-level CanopyTemperature kernel (sections 1–7 from ELMpy).
 ///
@@ -227,6 +227,6 @@ void CanopyTemperaturePatch(int p,
   patch.thm(p) = patch.forc_t(p) + 0.0098 * patch.forc_hgt_t_patch(p);
 }
 
-} // namespace ELMXX
+} // namespace KELM
 
-#endif // ELMXX_CANOPY_TEMPERATURE_IMPL_H
+#endif // KELM_CANOPY_TEMPERATURE_IMPL_H

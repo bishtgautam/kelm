@@ -1,5 +1,5 @@
-#ifndef ELMXX_FRICTION_VELOCITY_H
-#define ELMXX_FRICTION_VELOCITY_H
+#ifndef KELM_FRICTION_VELOCITY_H
+#define KELM_FRICTION_VELOCITY_H
 
 /// @file FrictionVelocity.h
 /// Monin-Obukhov similarity theory (MOST) functions for surface-layer
@@ -17,7 +17,7 @@
 
 #include <Kokkos_Core.hpp>
 
-namespace ELMXX {
+namespace KELM {
 
 // ── MOST stability regime transition points ─────────────────────────────
 
@@ -247,6 +247,6 @@ void FrictionVelocity(double forc_hgt_u, double forc_hgt_t, double forc_hgt_q,
   }
 }
 
-} // namespace ELMXX
+} // namespace KELM
 
-#endif // ELMXX_FRICTION_VELOCITY_H
+#endif // KELM_FRICTION_VELOCITY_H

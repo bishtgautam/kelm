@@ -8,15 +8,15 @@
 /// carry, its stand-ins in urbanAux; the surface's constant topology (inside
 /// a record column = patch = landunit); the landunit forcing; the filters
 /// over the active landunits; per-call scratch. Built of urban types only.
-// ELMxx-only: ELM's urban column kernels see urban columns through filters
-#ifndef ELMXX_URBAN_SURFACE_H
-#define ELMXX_URBAN_SURFACE_H
+// kELM-only: ELM's urban column kernels see urban columns through filters
+#ifndef KELM_URBAN_SURFACE_H
+#define KELM_URBAN_SURFACE_H
 
 #include "main/ELMImpl.h"
 #include "biogeophys/BalanceCheckData.h"
 #include "biogeophys/SoilWaterMovementData.h"
 
-namespace ELMXX {
+namespace KELM {
 
 struct UrbanSurfaceRef {
   int surface = 0;         // 0 roof, 1 sunlit wall, 2 shaded wall, 3 impervious road, 4 pervious road
@@ -57,9 +57,9 @@ struct UrbanSurfaceRef {
   Array2DR8 fact_out, fn_out;
 };
 
-/// Urban surface s's reference (ELMxxUrban.cpp).
-UrbanSurfaceRef MakeUrbanSurfaceRef(_p_ELMxx &e, int s);
+/// Urban surface s's reference (kELMUrban.cpp).
+UrbanSurfaceRef MakeUrbanSurfaceRef(_p_kELM &e, int s);
 
-} // namespace ELMXX
+} // namespace KELM
 
-#endif // ELMXX_URBAN_SURFACE_H
+#endif // KELM_URBAN_SURFACE_H

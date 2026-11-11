@@ -1,5 +1,5 @@
-#ifndef ELMXX_LAKE_FLUXES_IMPL_H
-#define ELMXX_LAKE_FLUXES_IMPL_H
+#ifndef KELM_LAKE_FLUXES_IMPL_H
+#define KELM_LAKE_FLUXES_IMPL_H
 
 /// @file LakeFluxesImpl.h
 /// Kokkos kernel for lake surface fluxes.
@@ -18,7 +18,7 @@
 
 #include <Kokkos_Core.hpp>
 
-namespace ELMXX {
+namespace KELM {
 
 // ── Lake-specific constants (from LakeFluxesMod.F90 / lake_con.py) ──
 
@@ -467,6 +467,6 @@ void LakeFluxesPatch(int p, const LakeData &lake) {
   lake.sabg_chk(p)       = sabg_val;
 }
 
-} // namespace ELMXX
+} // namespace KELM
 
-#endif // ELMXX_LAKE_FLUXES_IMPL_H
+#endif // KELM_LAKE_FLUXES_IMPL_H

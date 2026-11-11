@@ -29,12 +29,12 @@
 #include <string>
 #include <vector>
 
-#ifndef ELMXX_DIAG_BINARY_PATH
-#define ELMXX_DIAG_BINARY_PATH ""
+#ifndef KELM_DIAG_BINARY_PATH
+#define KELM_DIAG_BINARY_PATH ""
 #endif
 
-using namespace elmxx;
-using namespace ELMXX;
+using namespace kelm;
+using namespace KELM;
 
 // Relative tolerance for floating-point comparison.
 // The algorithm does a pentadiagonal solve + phase change + ground T
@@ -60,7 +60,7 @@ protected:
   static inline std::vector<int> nourban_col_indices_;
 
   static void SetUpTestSuite() {
-    std::string path = ELMXX_DIAG_BINARY_PATH;
+    std::string path = KELM_DIAG_BINARY_PATH;
     if (path.empty()) return;
     std::ifstream check(path);
     if (!check) return;
@@ -525,7 +525,7 @@ TEST_F(SoilTempValidation, SweepAllTimesteps) {
         // Only ACTIVE layers. ELM recomputes tk and fn for j >= snl+1 and
         // leaves everything above untouched, so an inactive snow slot holds a
         // stale value from whenever that layer last existed -- 0.86 W/m2 at a
-        // step with no snow layers at all. ELMxx zeroes them each call, so
+        // step with no snow layers at all. kELM zeroes them each call, so
         // comparing them measures ELM's bookkeeping, not the port.
         for (int j = NLEVSNO + snl_here_signed; j < fr.n2 && j < NLEVSNO + NLEVGRND; ++j) {
           const double r = fr.data2d[ci * fr.n2 + j];
@@ -595,7 +595,7 @@ TEST_F(SoilTempValidation, SweepAllTimesteps) {
             << compared << " layer comparisons\n"
             << "  worst |dT|        " << worst_t << " K   at step " << worst_step
             << " col " << worst_col << " layer " << worst_layer
-            << " (ELM " << worst_ref << ", ELMxx " << worst_got << ")\n"
+            << " (ELM " << worst_ref << ", kELM " << worst_got << ")\n"
             << "  worst |dT_h2osfc| " << worst_h2osfc << " K\n"
             << "  worst |dT| as a fraction of that layer's change over the step: "
             << worst_frac << "  at step " << frac_step << " col " << frac_col
@@ -607,10 +607,10 @@ TEST_F(SoilTempValidation, SweepAllTimesteps) {
             << "  (" << n_unfrozen << " comparisons)\n"
             << "  worst |d fn| (pre-solve heat flux) " << worst_fn
             << "  at step " << fn_ts << " layer " << fn_layer
-            << " (ELM " << fn_ref << ", ELMxx " << fn_got << ")\n"
+            << " (ELM " << fn_ref << ", kELM " << fn_got << ")\n"
             << "  worst |d fn| BARE (no snow at all) " << fn_bare
             << "  at step " << fn_bare_ts << " layer " << fn_bare_layer
-            << " (ELM " << fn_bare_ref << ", ELMxx " << fn_bare_got << ")\n"
+            << " (ELM " << fn_bare_ref << ", kELM " << fn_bare_got << ")\n"
             << "  snl == 0, THIN snow (h2osno > 0): " << worst_thin
             << "  (" << n_thin << " comparisons)\n"
             << "  snl == 0, BARE  (h2osno == 0):     " << worst_bare

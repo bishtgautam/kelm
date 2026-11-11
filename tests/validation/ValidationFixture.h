@@ -1,5 +1,5 @@
 /// @file ValidationFixture.h
-/// Shared GoogleTest fixture for data-driven validation of ELMxx kernels
+/// Shared GoogleTest fixture for data-driven validation of kELM kernels
 /// against Fortran reference data from elm_diagnostics.bin.
 ///
 /// Handles:
@@ -9,14 +9,14 @@
 ///     natural-only arrays
 ///   - Comparison helpers with relative tolerance
 
-#ifndef ELMXX_VALIDATION_FIXTURE_H
-#define ELMXX_VALIDATION_FIXTURE_H
+#ifndef KELM_VALIDATION_FIXTURE_H
+#define KELM_VALIDATION_FIXTURE_H
 
 #include "utils/DiagnosticReader.h"
 #include "TestUtils.h"
 #include "main/Topology.h"
 #include "VarSpec.h"
-#include "ELMxx.h"
+#include "kELM.h"
 #include <algorithm>
 #include <cmath>
 #include <gtest/gtest.h>
@@ -27,11 +27,11 @@
 #include <string>
 #include <vector>
 
-#ifndef ELMXX_DIAG_BINARY_PATH
-#define ELMXX_DIAG_BINARY_PATH ""
+#ifndef KELM_DIAG_BINARY_PATH
+#define KELM_DIAG_BINARY_PATH ""
 #endif
 
-namespace elmxx {
+namespace kelm {
 
 /// Shared test fixture providing binary reader, topology, and index mapping.
 class ValidationFixture : public ::testing::Test {
@@ -65,9 +65,9 @@ protected:
   // ── SetUpTestSuite: load binary + parse topology once ──
 
   static void SetUpTestSuite() {
-    std::string path = ELMXX_DIAG_BINARY_PATH;
+    std::string path = KELM_DIAG_BINARY_PATH;
     if (path.empty()) {
-      GTEST_SKIP() << "ELMXX_DIAG_BINARY_PATH not set";
+      GTEST_SKIP() << "KELM_DIAG_BINARY_PATH not set";
       return;
     }
     // Check if file exists
@@ -343,20 +343,20 @@ protected:
   // ── Table-driven input helpers ──
 
   /// Set 1D double column-level inputs from a spec table.
-  static void set_col_1d(ELMxxType elm, const RecordMap &inputs,
+  static void set_col_1d(kELMType elm, const RecordMap &inputs,
                          std::initializer_list<Var1D> vars) {
-    ELMxxErrorCode ierr;
+    kELMErrorCode ierr;
     for (auto &v : vars) {
       auto nat = extract_natural_columns(get_1d(inputs, v.name));
       v.setter(elm, nat.data(), numNatCol_, &ierr);
-      ASSERT_EQ(ierr, ELMXX_SUCCESS) << "set_col_1d: " << v.name;
+      ASSERT_EQ(ierr, KELM_SUCCESS) << "set_col_1d: " << v.name;
     }
   }
 
   /// Set 2D double column-level inputs (row-major → column-major).
-  static void set_col_2d(ELMxxType elm, const RecordMap &inputs,
+  static void set_col_2d(kELMType elm, const RecordMap &inputs,
                          std::initializer_list<Var2D> vars) {
-    ELMxxErrorCode ierr;
+    kELMErrorCode ierr;
     for (auto &v : vars) {
       int n1, n2;
       auto full = get_2d(inputs, v.name, n1, n2);
@@ -364,15 +364,15 @@ protected:
       auto cm = to_layout_left(nat, numNatCol_, n2);
       int sz[2] = {numNatCol_, n2};
       v.setter(elm, cm.data(), sz, &ierr);
-      ASSERT_EQ(ierr, ELMXX_SUCCESS) << "set_col_2d: " << v.name;
+      ASSERT_EQ(ierr, KELM_SUCCESS) << "set_col_2d: " << v.name;
     }
   }
 
   /// Set 2D double column-level inputs with truncation to n2_target columns.
-  static void set_col_2d_trunc(ELMxxType elm, const RecordMap &inputs,
+  static void set_col_2d_trunc(kELMType elm, const RecordMap &inputs,
                                int n2_target,
                                std::initializer_list<Var2D> vars) {
-    ELMxxErrorCode ierr;
+    kELMErrorCode ierr;
     for (auto &v : vars) {
       int n1, n2;
       auto full = get_2d(inputs, v.name, n1, n2);
@@ -381,36 +381,36 @@ protected:
       auto cm = to_layout_left(trunc, numNatCol_, n2_target);
       int sz[2] = {numNatCol_, n2_target};
       v.setter(elm, cm.data(), sz, &ierr);
-      ASSERT_EQ(ierr, ELMXX_SUCCESS) << "set_col_2d_trunc: " << v.name;
+      ASSERT_EQ(ierr, KELM_SUCCESS) << "set_col_2d_trunc: " << v.name;
     }
   }
 
   /// Set 1D int column-level inputs.
-  static void set_col_int(ELMxxType elm, const RecordMap &inputs,
+  static void set_col_int(kELMType elm, const RecordMap &inputs,
                           std::initializer_list<VarInt> vars) {
-    ELMxxErrorCode ierr;
+    kELMErrorCode ierr;
     for (auto &v : vars) {
       auto nat = extract_natural_columns_int(get_int(inputs, v.name));
       v.setter(elm, nat.data(), numNatCol_, &ierr);
-      ASSERT_EQ(ierr, ELMXX_SUCCESS) << "set_col_int: " << v.name;
+      ASSERT_EQ(ierr, KELM_SUCCESS) << "set_col_int: " << v.name;
     }
   }
 
   /// Set 1D double patch-level inputs.
-  static void set_patch_1d(ELMxxType elm, const RecordMap &inputs,
+  static void set_patch_1d(kELMType elm, const RecordMap &inputs,
                            std::initializer_list<Var1D> vars) {
-    ELMxxErrorCode ierr;
+    kELMErrorCode ierr;
     for (auto &v : vars) {
       auto nat = extract_natural_patches(get_1d(inputs, v.name));
       v.setter(elm, nat.data(), numNatPatch_, &ierr);
-      ASSERT_EQ(ierr, ELMXX_SUCCESS) << "set_patch_1d: " << v.name;
+      ASSERT_EQ(ierr, KELM_SUCCESS) << "set_patch_1d: " << v.name;
     }
   }
 
   /// Set 2D double patch-level inputs (row-major → column-major).
-  static void set_patch_2d(ELMxxType elm, const RecordMap &inputs,
+  static void set_patch_2d(kELMType elm, const RecordMap &inputs,
                            std::initializer_list<Var2D> vars) {
-    ELMxxErrorCode ierr;
+    kELMErrorCode ierr;
     for (auto &v : vars) {
       int n1, n2;
       auto full = get_2d(inputs, v.name, n1, n2);
@@ -418,65 +418,65 @@ protected:
       auto cm = to_layout_left(nat, numNatPatch_, n2);
       int sz[2] = {numNatPatch_, n2};
       v.setter(elm, cm.data(), sz, &ierr);
-      ASSERT_EQ(ierr, ELMXX_SUCCESS) << "set_patch_2d: " << v.name;
+      ASSERT_EQ(ierr, KELM_SUCCESS) << "set_patch_2d: " << v.name;
     }
   }
 
   /// Set 1D int patch-level inputs.
-  static void set_patch_int(ELMxxType elm, const RecordMap &inputs,
+  static void set_patch_int(kELMType elm, const RecordMap &inputs,
                             std::initializer_list<VarInt> vars) {
-    ELMxxErrorCode ierr;
+    kELMErrorCode ierr;
     for (auto &v : vars) {
       auto nat = extract_natural_patches_int(get_int(inputs, v.name));
       v.setter(elm, nat.data(), numNatPatch_, &ierr);
-      ASSERT_EQ(ierr, ELMXX_SUCCESS) << "set_patch_int: " << v.name;
+      ASSERT_EQ(ierr, KELM_SUCCESS) << "set_patch_int: " << v.name;
     }
   }
 
   /// Broadcast gridcell-level data to columns, then set via 1D setter.
   /// Gridcell data from the diagnostic binary is already at the right size.
-  static void set_gc_to_col(ELMxxType elm, const RecordMap &inputs,
+  static void set_gc_to_col(kELMType elm, const RecordMap &inputs,
                             std::initializer_list<Var1D> vars) {
-    ELMxxErrorCode ierr;
+    kELMErrorCode ierr;
     for (auto &v : vars) {
       auto gc = get_1d(inputs, v.name);
       auto nat = broadcast_gc_to_col(gc);
       v.setter(elm, nat.data(), numNatCol_, &ierr);
-      ASSERT_EQ(ierr, ELMXX_SUCCESS) << "set_gc_to_col: " << v.name;
+      ASSERT_EQ(ierr, KELM_SUCCESS) << "set_gc_to_col: " << v.name;
     }
   }
 
   /// Broadcast gridcell-level data to patches, then set via 1D setter.
-  static void set_gc_to_patch(ELMxxType elm, const RecordMap &inputs,
+  static void set_gc_to_patch(kELMType elm, const RecordMap &inputs,
                               std::initializer_list<Var1D> vars) {
-    ELMxxErrorCode ierr;
+    kELMErrorCode ierr;
     for (auto &v : vars) {
       auto gc = get_1d(inputs, v.name);
       auto nat = broadcast_gc_to_patch(gc);
       v.setter(elm, nat.data(), numNatPatch_, &ierr);
-      ASSERT_EQ(ierr, ELMXX_SUCCESS) << "set_gc_to_patch: " << v.name;
+      ASSERT_EQ(ierr, KELM_SUCCESS) << "set_gc_to_patch: " << v.name;
     }
   }
 
   /// Broadcast column-level data to patches, then set via 1D setter.
-  static void set_col_to_patch(ELMxxType elm, const RecordMap &inputs,
+  static void set_col_to_patch(kELMType elm, const RecordMap &inputs,
                                std::initializer_list<Var1D> vars) {
-    ELMxxErrorCode ierr;
+    kELMErrorCode ierr;
     for (auto &v : vars) {
       auto nat_col = extract_natural_columns(get_1d(inputs, v.name));
       auto nat_patch = broadcast_col_to_patch(nat_col);
       v.setter(elm, nat_patch.data(), numNatPatch_, &ierr);
-      ASSERT_EQ(ierr, ELMXX_SUCCESS) << "set_col_to_patch: " << v.name;
+      ASSERT_EQ(ierr, KELM_SUCCESS) << "set_col_to_patch: " << v.name;
     }
   }
 
   // ── Table-driven output comparison helpers ──
 
   /// Compare 1D double patch-level outputs against expected.
-  static void compare_patch_1d(ELMxxType elm, const RecordMap &outputs,
+  static void compare_patch_1d(kELMType elm, const RecordMap &outputs,
                                std::initializer_list<Out1D> vars,
                                double rtol) {
-    ELMxxErrorCode ierr;
+    kELMErrorCode ierr;
     for (auto &v : vars) {
       auto full = get_1d(outputs, v.name);
       if (full.empty())
@@ -484,15 +484,15 @@ protected:
       auto expected = extract_natural_patches(full);
       std::vector<double> actual(numNatPatch_);
       v.getter(elm, actual.data(), numNatPatch_, &ierr);
-      ASSERT_EQ(ierr, ELMXX_SUCCESS) << "compare_patch_1d: " << v.name;
+      ASSERT_EQ(ierr, KELM_SUCCESS) << "compare_patch_1d: " << v.name;
       expect_near_1d(actual.data(), expected, numNatPatch_, rtol, v.name);
     }
   }
 
   /// Compare 1D double column-level outputs against expected.
-  static void compare_col_1d(ELMxxType elm, const RecordMap &outputs,
+  static void compare_col_1d(kELMType elm, const RecordMap &outputs,
                              std::initializer_list<Out1D> vars, double rtol) {
-    ELMxxErrorCode ierr;
+    kELMErrorCode ierr;
     for (auto &v : vars) {
       auto full = get_1d(outputs, v.name);
       if (full.empty())
@@ -500,16 +500,16 @@ protected:
       auto expected = extract_natural_columns(full);
       std::vector<double> actual(numNatCol_);
       v.getter(elm, actual.data(), numNatCol_, &ierr);
-      ASSERT_EQ(ierr, ELMXX_SUCCESS) << "compare_col_1d: " << v.name;
+      ASSERT_EQ(ierr, KELM_SUCCESS) << "compare_col_1d: " << v.name;
       expect_near_1d(actual.data(), expected, numNatCol_, rtol, v.name);
     }
   }
 
   /// Compare 2D double patch-level outputs (column-major → row-major).
-  static void compare_patch_2d(ELMxxType elm, const RecordMap &outputs,
+  static void compare_patch_2d(kELMType elm, const RecordMap &outputs,
                                std::initializer_list<Out2D> vars,
                                double rtol) {
-    ELMxxErrorCode ierr;
+    kELMErrorCode ierr;
     for (auto &v : vars) {
       int n1, n2;
       auto full = get_2d(outputs, v.name, n1, n2);
@@ -519,16 +519,16 @@ protected:
       std::vector<double> actual_cm(numNatPatch_ * n2);
       int sz[2] = {numNatPatch_, n2};
       v.getter(elm, actual_cm.data(), sz, &ierr);
-      ASSERT_EQ(ierr, ELMXX_SUCCESS) << "compare_patch_2d: " << v.name;
+      ASSERT_EQ(ierr, KELM_SUCCESS) << "compare_patch_2d: " << v.name;
       auto actual = to_row_major(actual_cm, numNatPatch_, n2);
       expect_near_2d(actual.data(), expected, numNatPatch_, n2, rtol, v.name);
     }
   }
 
   /// Compare 2D double column-level outputs (column-major → row-major).
-  static void compare_col_2d(ELMxxType elm, const RecordMap &outputs,
+  static void compare_col_2d(kELMType elm, const RecordMap &outputs,
                              std::initializer_list<Out2D> vars, double rtol) {
-    ELMxxErrorCode ierr;
+    kELMErrorCode ierr;
     for (auto &v : vars) {
       int n1, n2;
       auto full = get_2d(outputs, v.name, n1, n2);
@@ -538,16 +538,16 @@ protected:
       std::vector<double> actual_cm(numNatCol_ * n2);
       int sz[2] = {numNatCol_, n2};
       v.getter(elm, actual_cm.data(), sz, &ierr);
-      ASSERT_EQ(ierr, ELMXX_SUCCESS) << "compare_col_2d: " << v.name;
+      ASSERT_EQ(ierr, KELM_SUCCESS) << "compare_col_2d: " << v.name;
       auto actual = to_row_major(actual_cm, numNatCol_, n2);
       expect_near_2d(actual.data(), expected, numNatCol_, n2, rtol, v.name);
     }
   }
 
   /// Compare 1D int column-level outputs.
-  static void compare_col_int(ELMxxType elm, const RecordMap &outputs,
+  static void compare_col_int(kELMType elm, const RecordMap &outputs,
                               std::initializer_list<OutInt> vars) {
-    ELMxxErrorCode ierr;
+    kELMErrorCode ierr;
     for (auto &v : vars) {
       auto full = get_int(outputs, v.name);
       if (full.empty())
@@ -555,7 +555,7 @@ protected:
       auto expected = extract_natural_columns_int(full);
       std::vector<int> actual(numNatCol_);
       v.getter(elm, actual.data(), numNatCol_, &ierr);
-      ASSERT_EQ(ierr, ELMXX_SUCCESS) << "compare_col_int: " << v.name;
+      ASSERT_EQ(ierr, KELM_SUCCESS) << "compare_col_int: " << v.name;
       expect_eq_int(actual.data(), expected, numNatCol_, v.name);
     }
   }
@@ -578,8 +578,8 @@ protected:
     catch (const std::exception &) { return false; }
   }
 
-  static void enable_photosynthesis(ELMxxType elm, int ts) {
-    ELMxxErrorCode ierr;
+  static void enable_photosynthesis(kELMType elm, int ts) {
+    kELMErrorCode ierr;
     RecordMap sun, sha;
     const char *in1[] = {"dayl_factor", "t10", "oair", "cair"};
     for (const char *v : in1) sun[v] = &reader().get(ts, std::string("photosun_in:") + v);
@@ -589,15 +589,15 @@ protected:
     sha["vcmaxcintsha"] = &reader().get(ts, "photosha_in:vcmaxcint");
     sha["parsha_z"]     = &reader().get(ts, "photosha_in:par_z");
 
-    set_patch_1d(elm, sun, {{"dayl_factor", ELMxxSetDaylFactor},
-                            {"t10", ELMxxSetT10},
-                            {"oair", ELMxxSetOair},
-                            {"cair", ELMxxSetCair},
-                            {"vcmaxcintsun", ELMxxSetVcmaxcintSun},
-                            {"parsun_z", ELMxxSetParsunZ},
-                            {"tlai_z", ELMxxSetTlaiZ}});
-    set_patch_1d(elm, sha, {{"vcmaxcintsha", ELMxxSetVcmaxcintSha},
-                            {"parsha_z", ELMxxSetParshaZ}});
+    set_patch_1d(elm, sun, {{"dayl_factor", kELMSetDaylFactor},
+                            {"t10", kELMSetT10},
+                            {"oair", kELMSetOair},
+                            {"cair", kELMSetCair},
+                            {"vcmaxcintsun", kELMSetVcmaxcintSun},
+                            {"parsun_z", kELMSetParsunZ},
+                            {"tlai_z", kELMSetTlaiZ}});
+    set_patch_1d(elm, sha, {{"vcmaxcintsha", kELMSetVcmaxcintSha},
+                            {"parsha_z", kELMSetParshaZ}});
 
     // The nine PFT-varying parameters, packed (patch, 9) in LayoutLeft.
     const char *pnames[9] = {"c3psn","leafcn","flnr","fnitr","slatop",
@@ -610,8 +610,8 @@ protected:
         packed[static_cast<size_t>(k) * numNatPatch_ + i] = nat[i];
     }
     int psz[2] = {numNatPatch_, 9};
-    ELMxxSetPhotoPftParams(elm, packed.data(), psz, &ierr);
-    ASSERT_EQ(ierr, ELMXX_SUCCESS);
+    kELMSetPhotoPftParams(elm, packed.data(), psz, &ierr);
+    ASSERT_EQ(ierr, KELM_SUCCESS);
 
     // The fourteen uniform ones. Taking element 0 is licensed by
     // test_photosyn_val, which asserts their spread across patches is zero.
@@ -621,17 +621,17 @@ protected:
     double uni[14];
     for (int k = 0; k < 14; ++k)
       uni[k] = reader().get(ts, std::string("photosun_par:") + unames[k]).data1d[0];
-    ELMxxSetPhotoUniform(elm, uni, 14, &ierr);
-    ASSERT_EQ(ierr, ELMXX_SUCCESS);
+    kELMSetPhotoUniform(elm, uni, 14, &ierr);
+    ASSERT_EQ(ierr, KELM_SUCCESS);
 
-    ELMxxSetUsePhotosynthesis(elm, 1, &ierr);
-    ASSERT_EQ(ierr, ELMXX_SUCCESS);
+    kELMSetUsePhotosynthesis(elm, 1, &ierr);
+    ASSERT_EQ(ierr, KELM_SUCCESS);
   }
 
   // ── Reader accessor ──
   static const DiagnosticReader &reader() { return *reader_; }
 };
 
-} // namespace elmxx
+} // namespace kelm
 
-#endif // ELMXX_VALIDATION_FIXTURE_H
+#endif // KELM_VALIDATION_FIXTURE_H

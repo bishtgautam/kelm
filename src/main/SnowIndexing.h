@@ -18,15 +18,15 @@
 ///
 /// z, zi, imelt and swe_old are NLEVTOT arrays shared with the soil column, so
 /// they stay in ELM order; index their snow half through ElmSnowSlot().
-#ifndef ELMXX_SNOW_INDEXING_H
-#define ELMXX_SNOW_INDEXING_H
+#ifndef KELM_SNOW_INDEXING_H
+#define KELM_SNOW_INDEXING_H
 
 #include "main/Constants.h"
 #include "utils/DataTypes.h"
 
 #include <Kokkos_Core.hpp>
 
-namespace ELMXX {
+namespace KELM {
 
 /// Snow slot -> the matching index in an ELM-ordered array, and back again
 /// (the map is its own inverse).
@@ -36,7 +36,7 @@ KOKKOS_INLINE_FUNCTION constexpr int ElmSnowSlot(const int s) {
 
 /// Reverse the snow layers of a snow-dimensioned (C, NLEVSNO) view in place,
 /// converting between ELM's ordering and this one.
-// ELMxx-only: reverses snow-layer order between ELM (top first) and ELMxx (soil-adjacent first)
+// kELM-only: reverses snow-layer order between ELM (top first) and kELM (soil-adjacent first)
 template <class ViewT>
 inline void FlipSnowLayers(ViewT v, const int numColumns) {
   Kokkos::parallel_for("FlipSnowLayers", numColumns, KOKKOS_LAMBDA(const int c) {
@@ -49,6 +49,6 @@ inline void FlipSnowLayers(ViewT v, const int numColumns) {
   Kokkos::fence();
 }
 
-} // namespace ELMXX
+} // namespace KELM
 
-#endif // ELMXX_SNOW_INDEXING_H
+#endif // KELM_SNOW_INDEXING_H

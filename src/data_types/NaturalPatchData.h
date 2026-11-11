@@ -1,11 +1,11 @@
-#ifndef ELMXX_NATURAL_PATCH_DATA_H
-#define ELMXX_NATURAL_PATCH_DATA_H
+#ifndef KELM_NATURAL_PATCH_DATA_H
+#define KELM_NATURAL_PATCH_DATA_H
 
 #include "main/Constants.h"
 #include "utils/DataTypes.h"
 #include "utils/KokkosViewMacros.h"
 
-namespace ELMXX {
+namespace KELM {
 
 /// Patch-level Kokkos::View storage for natural-vegetation patches.
 ///
@@ -18,7 +18,7 @@ namespace ELMXX {
 /// Additional fields will be added as later physics modules are ported.
 ///
 /// Fortran cross-reference (ELM SurfaceRadiationMod.F90):
-///   ELMxx field        → Fortran access              → Declared in
+///   kELM field        → Fortran access              → Declared in
 ///   patch_column         veg_pp%column                  VegetationType.F90
 ///   forc_solad           top_af%solad                   TopounitDataType.F90
 ///   forc_solai           top_af%solai                   TopounitDataType.F90
@@ -75,11 +75,11 @@ struct NaturalPatchData {
   // interpolates in time, so only the calendar scalars cross per step.
   // A patch that phenology skips (bare ground, zero weight, non-soil) is
   // marked with phen_active = 0 rather than being special-cased on the host.
-  DECLARE_DEVICE_VIEW(2DReal, monthly_lai)        // ELMxx-only: all 12 months of SatellitePhenologyMod mlai (ELM holds two); (P, 12)
-  DECLARE_DEVICE_VIEW(2DReal, monthly_sai) // ELMxx-only: all 12 months of SatellitePhenologyMod msai
-  DECLARE_DEVICE_VIEW(2DReal, monthly_htop) // ELMxx-only: all 12 months of SatellitePhenologyMod mhvt
-  DECLARE_DEVICE_VIEW(2DReal, monthly_hbot) // ELMxx-only: all 12 months of SatellitePhenologyMod mhvb
-  DECLARE_DEVICE_VIEW(1DI4,   phen_active) // ELMxx-only: 
+  DECLARE_DEVICE_VIEW(2DReal, monthly_lai)        // kELM-only: all 12 months of SatellitePhenologyMod mlai (ELM holds two); (P, 12)
+  DECLARE_DEVICE_VIEW(2DReal, monthly_sai) // kELM-only: all 12 months of SatellitePhenologyMod msai
+  DECLARE_DEVICE_VIEW(2DReal, monthly_htop) // kELM-only: all 12 months of SatellitePhenologyMod mhvt
+  DECLARE_DEVICE_VIEW(2DReal, monthly_hbot) // kELM-only: all 12 months of SatellitePhenologyMod mhvb
+  DECLARE_DEVICE_VIEW(1DI4,   phen_active) // kELM-only: 
   DECLARE_DEVICE_VIEW(1DReal, smpsc)        // ELM: veg_vp%smpsc — pftcon smpsc [mm], per patch
   DECLARE_DEVICE_VIEW(1DReal, smpso)        // ELM: veg_vp%smpso — pftcon smpso [mm], per patch
 
@@ -185,7 +185,7 @@ struct NaturalPatchData {
   // PFT parameters, broadcast onto the patch rather than looked up by type,
   // following the precedent dleaf set. Only these nine of the twenty-three
   // ELM reads actually vary between PFTs; the other fourteen are uniform on
-  // clm_params and live in _p_ELMxx::photoUniform as scalars. The Fortran
+  // clm_params and live in _p_kELM::photoUniform as scalars. The Fortran
   // reader asserts that uniformity rather than assuming it.
   DECLARE_DEVICE_VIEW(1DReal, ps_c3psn)      // ELM: veg_vp%c3psn — 1 = C3, 0 = C4
   DECLARE_DEVICE_VIEW(1DReal, ps_leafcn)     // ELM: veg_vp%leafcn — leaf C:N [gC/gN]
@@ -204,8 +204,8 @@ struct NaturalPatchData {
   DECLARE_DEVICE_VIEW(1DReal, vcmaxcintsun)  // ELM: surfalb_vars%vcmaxcintsun_patch — sunlit leaf-to-canopy vcmax scaling
   DECLARE_DEVICE_VIEW(1DReal, vcmaxcintsha)  // ELM: surfalb_vars%vcmaxcintsha_patch — shaded leaf-to-canopy vcmax scaling
 
-  DECLARE_DEVICE_VIEW(2DReal, rssun_iter)        // ELMxx-only: sunlit stomatal resistance per N-R iteration [s/m]
-  DECLARE_DEVICE_VIEW(2DReal, rssha_iter)        // ELMxx-only: shaded stomatal resistance per N-R iteration [s/m]
+  DECLARE_DEVICE_VIEW(2DReal, rssun_iter)        // kELM-only: sunlit stomatal resistance per N-R iteration [s/m]
+  DECLARE_DEVICE_VIEW(2DReal, rssha_iter)        // kELM-only: shaded stomatal resistance per N-R iteration [s/m]
 
   // ── CanopyFluxes outputs ────────────────────────────────────────────────
 
@@ -525,6 +525,6 @@ struct NaturalPatchData {
   }
 };
 
-} // namespace ELMXX
+} // namespace KELM
 
-#endif // ELMXX_NATURAL_PATCH_DATA_H
+#endif // KELM_NATURAL_PATCH_DATA_H

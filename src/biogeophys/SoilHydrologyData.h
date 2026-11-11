@@ -3,15 +3,15 @@
 /// SoilHydrologyMod.F90 subroutines of the same names.
 ///
 /// These two were the last unported pieces of ELM's soil hydrology. Without
-/// them nothing in ELMxx ever wrote `zwt`, so the water table stayed frozen
+/// them nothing in kELM ever wrote `zwt`, so the water table stayed frozen
 /// at its initialization value for an entire run, `fsat`/`fcov` froze with it
 /// (SurfaceRunoffInfiltration computes fsat = wtfact*exp(-0.5*fff*zwt)), and no
 /// subsurface drainage was produced at all.
 ///
 /// Every view here aliases persistent naturalCol state — nothing is a fresh
 /// allocation, so this struct is built per call and thrown away.
-#ifndef ELMXX_SOIL_HYDROLOGY_DATA_H
-#define ELMXX_SOIL_HYDROLOGY_DATA_H
+#ifndef KELM_SOIL_HYDROLOGY_DATA_H
+#define KELM_SOIL_HYDROLOGY_DATA_H
 
 #include "main/Constants.h"
 #include "utils/DataTypes.h"
@@ -19,7 +19,7 @@
 
 #include <Kokkos_Core.hpp>
 
-namespace ELMXX {
+namespace KELM {
 
 struct SoilHydrologyData {
   int numCols;      ///< total natural columns
@@ -39,7 +39,7 @@ struct SoilHydrologyData {
   DECLARE_DEVICE_VIEW(1DI4, snl)
   DECLARE_DEVICE_VIEW(1DI4, lun_urbpoi)   // ELM: lun_pp%urbpoi -- Drainage's urban branch (optional)
   // NOTE: deliberately no `jwt` here. ELM's WaterTable/Drainage each compute
-  // jwt locally as "layer above the water table"; ELMxx's persistent
+  // jwt locally as "layer above the water table"; kELM's persistent
   // naturalCol.jwt is owned by SoilWater and uses the *other* convention
   // ("layer containing the water table", sentinel NLEVSOI). Writing it from
   // here would corrupt SoilWater on the following step.
@@ -255,6 +255,6 @@ struct SurfaceRunoffInfiltrationData {
 };
 
 
-} // namespace ELMXX
+} // namespace KELM
 
-#endif // ELMXX_SOIL_HYDROLOGY_DATA_H
+#endif // KELM_SOIL_HYDROLOGY_DATA_H

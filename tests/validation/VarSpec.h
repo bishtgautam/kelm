@@ -6,11 +6,11 @@
 /// compare_*() free functions, this eliminates the per-variable ceremony
 /// (extract → set/get → assert) that dominates validation test files.
 
-#ifndef ELMXX_VARSPEC_H
-#define ELMXX_VARSPEC_H
+#ifndef KELM_VARSPEC_H
+#define KELM_VARSPEC_H
 
 #include "utils/DiagnosticReader.h"
-#include "ELMxx.h"
+#include "kELM.h"
 #include "TestUtils.h"
 #include <gtest/gtest.h>
 #include <initializer_list>
@@ -18,29 +18,29 @@
 #include <string>
 #include <vector>
 
-namespace elmxx {
+namespace kelm {
 
 // ── Function-pointer type aliases ──────────────────────────────────────
 
 /// 1D double setter: (elm, values, length, status)
-using Setter1D = void (*)(ELMxxType, const double *, int, ELMxxErrorCode *);
+using Setter1D = void (*)(kELMType, const double *, int, kELMErrorCode *);
 
 /// 2D double setter: (elm, values, size[2], status)
-using Setter2D = void (*)(ELMxxType, const double *, const int[2],
-                          ELMxxErrorCode *);
+using Setter2D = void (*)(kELMType, const double *, const int[2],
+                          kELMErrorCode *);
 
 /// 1D int setter: (elm, values, length, status)
-using SetterInt = void (*)(ELMxxType, const int *, int, ELMxxErrorCode *);
+using SetterInt = void (*)(kELMType, const int *, int, kELMErrorCode *);
 
 /// 1D double getter: (elm, values, length, status)
-using Getter1D = void (*)(ELMxxType, double *, int, ELMxxErrorCode *);
+using Getter1D = void (*)(kELMType, double *, int, kELMErrorCode *);
 
 /// 2D double getter: (elm, values, size[2], status)
-using Getter2D = void (*)(ELMxxType, double *, const int[2],
-                          ELMxxErrorCode *);
+using Getter2D = void (*)(kELMType, double *, const int[2],
+                          kELMErrorCode *);
 
 /// 1D int getter: (elm, values, length, status)
-using GetterInt = void (*)(ELMxxType, int *, int, ELMxxErrorCode *);
+using GetterInt = void (*)(kELMType, int *, int, kELMErrorCode *);
 
 // ── Spec structs ───────────────────────────────────────────────────────
 
@@ -84,6 +84,6 @@ struct OutInt {
 
 using RecordMap = std::map<std::string, const DiagRecord *>;
 
-} // namespace elmxx
+} // namespace kelm
 
-#endif // ELMXX_VARSPEC_H
+#endif // KELM_VARSPEC_H

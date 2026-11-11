@@ -17,15 +17,15 @@
 /// Reference: components/elm/src/biogeophys/SurfaceRadiationMod.F90
 /// ELMpy:     elmpy/biogeophys/canopy_sun_shade_fractions.py
 
-#ifndef ELMXX_CANOPY_SUN_SHADE_FRACTIONS_IMPL_H
-#define ELMXX_CANOPY_SUN_SHADE_FRACTIONS_IMPL_H
+#ifndef KELM_CANOPY_SUN_SHADE_FRACTIONS_IMPL_H
+#define KELM_CANOPY_SUN_SHADE_FRACTIONS_IMPL_H
 
 #include "utils/DataTypes.h"
 #include "data_types/NaturalPatchData.h"
 
 #include <Kokkos_Core.hpp>
 
-namespace ELMXX {
+namespace KELM {
 
 // ========================================================================
 // CanopySunShadeFractionsPatch — per-patch sunlit/shaded LAI & PAR
@@ -38,7 +38,7 @@ namespace ELMXX {
 /// @param patch Patch-level data (reads inputs, writes 7 output fields)
 ///
 /// All patches are assumed non-urban (natural-vegetation columns in the
-/// ELMxx design exclude urban and lake).
+/// kELM design exclude urban and lake).
 // ELM: SurfaceRadiationMod :: CanopySunShadeFractions
 KOKKOS_INLINE_FUNCTION
 void CanopySunShadeFractionsPatch(
@@ -82,6 +82,6 @@ void CanopySunShadeFractionsPatch(
                      + solai_par * patch.fabi_sha_z(p);
 }
 
-} // namespace ELMXX
+} // namespace KELM
 
-#endif // ELMXX_CANOPY_SUN_SHADE_FRACTIONS_IMPL_H
+#endif // KELM_CANOPY_SUN_SHADE_FRACTIONS_IMPL_H

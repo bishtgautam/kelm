@@ -15,7 +15,7 @@
 /// Forcing is synthetic: these are consistency checks, not a comparison with
 /// ELM, which the coupled twins (brazil_lake20, glc_lake20) provide.
 
-#include "ELMxx.h"
+#include "kELM.h"
 
 #include <Kokkos_Core.hpp>
 #include <gtest/gtest.h>
@@ -32,36 +32,36 @@ constexpr double DT = 1800.0;
 
 class LakeSurfaceTest : public ::testing::Test {
 protected:
-  ELMxxType elm = nullptr;
-  ELMxxErrorCode ierr = ELMXX_SUCCESS;
+  kELMType elm = nullptr;
+  kELMErrorCode ierr = KELM_SUCCESS;
 
   void SetUp() override {
-    ELMxxCreate(1, 1, 0, &elm, &ierr);
-    ASSERT_EQ(ierr, ELMXX_SUCCESS);
-    ELMxxInitSharedMetadata(elm, 1, 1, 1, 1, 1, DT, &ierr);
-    ASSERT_EQ(ierr, ELMXX_SUCCESS);
-    ELMxxAllocateLakeSurface(elm, 1, 1, &ierr);
-    ASSERT_EQ(ierr, ELMXX_SUCCESS);
+    kELMCreate(1, 1, 0, &elm, &ierr);
+    ASSERT_EQ(ierr, KELM_SUCCESS);
+    kELMInitSharedMetadata(elm, 1, 1, 1, 1, 1, DT, &ierr);
+    ASSERT_EQ(ierr, KELM_SUCCESS);
+    kELMAllocateLakeSurface(elm, 1, 1, &ierr);
+    ASSERT_EQ(ierr, KELM_SUCCESS);
     SeedColdStart();
   }
-  void TearDown() override { ELMxxDestroy(&elm, &ierr); }
+  void TearDown() override { kELMDestroy(&elm, &ierr); }
 
   void Set(const std::string &name, const std::vector<double> &v) {
     int i = -1;
-    ELMxxRestartFieldFind(elm, name.c_str(), &i, &ierr);
-    ASSERT_EQ(ierr, ELMXX_SUCCESS) << name;
-    ELMxxRestartFieldSet(elm, i, v.data(), static_cast<int>(v.size()), &ierr);
-    ASSERT_EQ(ierr, ELMXX_SUCCESS) << name;
+    kELMRestartFieldFind(elm, name.c_str(), &i, &ierr);
+    ASSERT_EQ(ierr, KELM_SUCCESS) << name;
+    kELMRestartFieldSet(elm, i, v.data(), static_cast<int>(v.size()), &ierr);
+    ASSERT_EQ(ierr, KELM_SUCCESS) << name;
   }
   std::vector<double> Get(const std::string &name) {
     int i = -1, n1 = 0, n2 = 0, kind = 0;
     char buf[128];
-    ELMxxRestartFieldFind(elm, name.c_str(), &i, &ierr);
-    EXPECT_EQ(ierr, ELMXX_SUCCESS) << name;
-    ELMxxRestartFieldInfo(elm, i, buf, sizeof(buf), &n1, &n2, &kind, &ierr);
+    kELMRestartFieldFind(elm, name.c_str(), &i, &ierr);
+    EXPECT_EQ(ierr, KELM_SUCCESS) << name;
+    kELMRestartFieldInfo(elm, i, buf, sizeof(buf), &n1, &n2, &kind, &ierr);
     std::vector<double> v(n1 * (n2 > 0 ? n2 : 1));
-    ELMxxRestartFieldGet(elm, i, v.data(), static_cast<int>(v.size()), &ierr);
-    EXPECT_EQ(ierr, ELMXX_SUCCESS) << name;
+    kELMRestartFieldGet(elm, i, v.data(), static_cast<int>(v.size()), &ierr);
+    EXPECT_EQ(ierr, KELM_SUCCESS) << name;
     return v;
   }
 
@@ -125,7 +125,7 @@ protected:
   }
 
   /// Forcing as the driver leaves it: the cell's (`cell`), which
-  /// ELMxxLakeGatherForcing copies.
+  /// kELMLakeGatherForcing copies.
   void Force(double tbot, double rain, double snow, double sw) {
     Set("cell:forc_t", {tbot});
     Set("cell:forc_th", {tbot});
@@ -144,14 +144,14 @@ protected:
   }
 
   void Step() {
-    ELMxxComputeBeginWaterBalanceLake(elm, &ierr); ASSERT_EQ(ierr, ELMXX_SUCCESS);
-    ELMxxLakeGatherForcing(elm, &ierr);            ASSERT_EQ(ierr, ELMXX_SUCCESS);
-    ELMxxComputeSurfaceRadiationLake(elm, &ierr);  ASSERT_EQ(ierr, ELMXX_SUCCESS);
-    ELMxxComputeLakeFluxesLake(elm, &ierr);        ASSERT_EQ(ierr, ELMXX_SUCCESS);
-    ELMxxComputeLakeTemperatureLake(elm, DT, &ierr); ASSERT_EQ(ierr, ELMXX_SUCCESS);
-    ELMxxComputeLakeHydrologyLake(elm, DT, &ierr); ASSERT_EQ(ierr, ELMXX_SUCCESS);
-    ELMxxComputeWaterBalanceCheckLake(elm, DT, &ierr); ASSERT_EQ(ierr, ELMXX_SUCCESS);
-    ELMxxComputeSurfaceAlbedoLake(elm, &ierr);     ASSERT_EQ(ierr, ELMXX_SUCCESS);
+    kELMComputeBeginWaterBalanceLake(elm, &ierr); ASSERT_EQ(ierr, KELM_SUCCESS);
+    kELMLakeGatherForcing(elm, &ierr);            ASSERT_EQ(ierr, KELM_SUCCESS);
+    kELMComputeSurfaceRadiationLake(elm, &ierr);  ASSERT_EQ(ierr, KELM_SUCCESS);
+    kELMComputeLakeFluxesLake(elm, &ierr);        ASSERT_EQ(ierr, KELM_SUCCESS);
+    kELMComputeLakeTemperatureLake(elm, DT, &ierr); ASSERT_EQ(ierr, KELM_SUCCESS);
+    kELMComputeLakeHydrologyLake(elm, DT, &ierr); ASSERT_EQ(ierr, KELM_SUCCESS);
+    kELMComputeWaterBalanceCheckLake(elm, DT, &ierr); ASSERT_EQ(ierr, KELM_SUCCESS);
+    kELMComputeSurfaceAlbedoLake(elm, &ierr);     ASSERT_EQ(ierr, KELM_SUCCESS);
   }
 };
 
@@ -226,19 +226,19 @@ TEST_F(LakeSurfaceTest, HistoryBlendsLakeByLandunitWeight) {
   Set("natpatch:wtcol", {1.0}); // PATCH_TO_COL activation checks sum(wtcol) = 1
   Set("natcol:col_npfts", {1.0});
   for (const char *n : {"TG", "H2OCAN", "BTRAN"}) {
-    ELMxxHistoryActivate(elm, n, &ierr);
-    ASSERT_EQ(ierr, ELMXX_SUCCESS) << n;
+    kELMHistoryActivate(elm, n, &ierr);
+    ASSERT_EQ(ierr, KELM_SUCCESS) << n;
   }
   const int lake_of[1] = {0};
   const double wn[1] = {0.8}, wl[1] = {0.2};
-  ELMxxHistorySetLandunitWeights(elm, lake_of, wn, wl, 1, &ierr);
-  ASSERT_EQ(ierr, ELMXX_SUCCESS);
+  kELMHistorySetLandunitWeights(elm, lake_of, wn, wl, 1, &ierr);
+  ASSERT_EQ(ierr, KELM_SUCCESS);
   Set("natcol:t_grnd", {300.0});
   Set("lakecol:t_grnd", {280.0});
   Set("natpatch:h2ocan", {0.5});
   Set("natpatch:btran", {0.7});
-  ELMxxHistoryAccumulate(elm, &ierr);
-  ASSERT_EQ(ierr, ELMXX_SUCCESS);
+  kELMHistoryAccumulate(elm, &ierr);
+  ASSERT_EQ(ierr, KELM_SUCCESS);
   EXPECT_DOUBLE_EQ(Get("hist:TG")[0], 0.8 * 300.0 + 0.2 * 280.0);
   EXPECT_DOUBLE_EQ(Get("hist:H2OCAN")[0], 0.8 * 0.5);
   EXPECT_DOUBLE_EQ(Get("hist:BTRAN")[0], 0.7);
@@ -247,12 +247,12 @@ TEST_F(LakeSurfaceTest, HistoryBlendsLakeByLandunitWeight) {
 /// One patch per lake column, packed alike: anything else is refused, since
 /// LakeHydrology indexes the patch by its column.
 TEST(LakeSurfaceAlloc, RefusesPatchCountUnlikeColumns) {
-  ELMxxType elm = nullptr;
-  ELMxxErrorCode ierr;
-  ELMxxCreate(1, 1, 0, &elm, &ierr);
-  ELMxxAllocateLakeSurface(elm, 2, 3, &ierr);
-  EXPECT_EQ(ierr, ELMXX_ERR_INVALID_ARGUMENT);
-  ELMxxDestroy(&elm, &ierr);
+  kELMType elm = nullptr;
+  kELMErrorCode ierr;
+  kELMCreate(1, 1, 0, &elm, &ierr);
+  kELMAllocateLakeSurface(elm, 2, 3, &ierr);
+  EXPECT_EQ(ierr, KELM_ERR_INVALID_ARGUMENT);
+  kELMDestroy(&elm, &ierr);
 }
 
 } // namespace

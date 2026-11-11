@@ -18,18 +18,18 @@ target_link_libraries(gtest PUBLIC
 )
 
 # Test executable for basic create/destroy
-add_executable(test_elmxx_basic
+add_executable(test_kelm_basic
     test_create_destroy.cpp
 )
 
-target_link_libraries(test_elmxx_basic
-    elmxx
+target_link_libraries(test_kelm_basic
+    kelm
     kokkoscore
     gtest
 )
 
 # Register the test with CTest
-add_test(NAME ELMxxBasicTests COMMAND test_elmxx_basic)
+add_test(NAME kELMBasicTests COMMAND test_kelm_basic)
 
 # Test executable for SurfaceRadiation kernel
 add_executable(test_surface_radiation
@@ -37,7 +37,7 @@ add_executable(test_surface_radiation
 )
 
 target_link_libraries(test_surface_radiation
-    elmxx
+    kelm
     kokkoscore
     gtest
 )
@@ -50,7 +50,7 @@ add_executable(test_urban_radiation
 )
 
 target_link_libraries(test_urban_radiation
-    elmxx
+    kelm
     kokkoscore
     gtest
 )
@@ -63,7 +63,7 @@ add_executable(test_canopy_hydrology
 )
 
 target_link_libraries(test_canopy_hydrology
-    elmxx
+    kelm
     kokkoscore
     gtest
 )
@@ -76,7 +76,7 @@ add_executable(test_canopy_sun_shade_fractions
 )
 
 target_link_libraries(test_canopy_sun_shade_fractions
-    elmxx
+    kelm
     kokkoscore
     gtest
 )
@@ -89,7 +89,7 @@ add_executable(test_canopy_temperature
 )
 
 target_link_libraries(test_canopy_temperature
-    elmxx
+    kelm
     kokkoscore
     gtest
 )
@@ -102,7 +102,7 @@ add_executable(test_monin_obukhov
 )
 
 target_link_libraries(test_monin_obukhov
-    elmxx
+    kelm
     kokkoscore
     gtest
 )
@@ -115,7 +115,7 @@ add_executable(test_bare_ground_fluxes
 )
 
 target_link_libraries(test_bare_ground_fluxes
-    elmxx
+    kelm
     kokkoscore
     gtest
 )
@@ -128,7 +128,7 @@ add_executable(test_canopy_fluxes
 )
 
 target_link_libraries(test_canopy_fluxes
-    elmxx
+    kelm
     kokkoscore
     gtest
 )
@@ -141,7 +141,7 @@ add_executable(test_urban_fluxes
 )
 
 target_link_libraries(test_urban_fluxes
-    elmxx
+    kelm
     kokkoscore
     gtest
 )
@@ -154,7 +154,7 @@ add_executable(test_snow_multilayer
 )
 
 target_link_libraries(test_snow_multilayer
-    elmxx
+    kelm
     kokkoscore
     gtest
 )
@@ -167,7 +167,7 @@ add_executable(test_snow_conventions
 )
 
 target_link_libraries(test_snow_conventions
-    elmxx
+    kelm
     kokkoscore
     gtest
 )
@@ -180,7 +180,7 @@ add_executable(test_history
 )
 
 target_link_libraries(test_history
-    elmxx
+    kelm
     kokkoscore
     gtest
 )
@@ -193,7 +193,7 @@ add_executable(test_restart_registry
 )
 
 target_link_libraries(test_restart_registry
-    elmxx
+    kelm
     kokkoscore
     gtest
 )
@@ -215,7 +215,7 @@ add_executable(test_balance_prereq
 )
 
 target_link_libraries(test_balance_prereq
-    elmxx
+    kelm
     kokkoscore
     gtest
 )
@@ -227,7 +227,7 @@ add_executable(test_snow_balance
 )
 
 target_link_libraries(test_snow_balance
-    elmxx
+    kelm
     kokkoscore
     gtest
 )
@@ -241,7 +241,7 @@ add_executable(test_lake_surface
 )
 
 target_link_libraries(test_lake_surface
-    elmxx
+    kelm
     kokkoscore
     gtest
 )

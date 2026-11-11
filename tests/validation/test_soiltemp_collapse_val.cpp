@@ -3,7 +3,7 @@
 ///
 /// SoilTemperature works in the _p1 layout (snow, a standing-surface-water
 /// node, then soil) while the rest of the model owns _sno and _soi.
-/// ELMxxComputeSoilTemperatureNatural therefore expands _sno/_soi into _p1,
+/// kELMComputeSoilTemperatureNatural therefore expands _sno/_soi into _p1,
 /// runs the kernel, and collapses the result back.
 ///
 /// Two bugs have already hidden in that round trip, both invisible to every
@@ -24,7 +24,7 @@
 
 #include "utils/DiagnosticReader.h"
 #include "main/Constants.h"
-#include "ELMxx.h"
+#include "kELM.h"
 
 #include <Kokkos_Core.hpp>
 #include <gtest/gtest.h>
@@ -34,25 +34,25 @@
 #include <string>
 #include <vector>
 
-#ifndef ELMXX_DIAG_BINARY_PATH
-#define ELMXX_DIAG_BINARY_PATH ""
+#ifndef KELM_DIAG_BINARY_PATH
+#define KELM_DIAG_BINARY_PATH ""
 #endif
 
-using namespace elmxx;
+using namespace kelm;
 
 namespace {
 
-constexpr int    NLEVSNO_T  = ELMXX::NLEVSNO;    // 5
-constexpr int    NLEVGRND_T = ELMXX::NLEVGRND;   // 15
+constexpr int    NLEVSNO_T  = KELM::NLEVSNO;    // 5
+constexpr int    NLEVGRND_T = KELM::NLEVGRND;   // 15
 constexpr int    NLEVTOT_T  = NLEVSNO_T + NLEVGRND_T;
 constexpr double DTIME      = 1800.0;
 constexpr int    ISTSOIL    = 1;
 
 #define CALL(expr)                                                        \
   do {                                                                    \
-    ELMxxErrorCode e_ = ELMXX_SUCCESS;                                    \
+    kELMErrorCode e_ = KELM_SUCCESS;                                    \
     expr;                                                                 \
-    ASSERT_EQ(e_, ELMXX_SUCCESS) << #expr;                                \
+    ASSERT_EQ(e_, KELM_SUCCESS) << #expr;                                \
   } while (0)
 
 /// Column-major extraction of one column's worth of a row-major 2D record.
@@ -66,7 +66,7 @@ std::vector<double> colMajorOne(const std::vector<double> &rm, int c,
 } // namespace
 
 TEST(SoilTempCollapse, PhaseChangeReachesSoiArray) {
-  const std::string path = ELMXX_DIAG_BINARY_PATH;
+  const std::string path = KELM_DIAG_BINARY_PATH;
   if (path.empty()) GTEST_SKIP() << "no diagnostic binary configured";
 
   DiagnosticReader reader(path);
@@ -108,12 +108,12 @@ TEST(SoilTempCollapse, PhaseChangeReachesSoiArray) {
   auto mid  = reader.get_snapshots("soiltemp_mid", useTs);
 
   const int NC = 1;
-  ELMxxType elm = nullptr;
-  ELMxxErrorCode ierr = ELMXX_SUCCESS;
-  ELMxxCreate(NC, /*numNaturalPatches=*/1, /*numUrbanLandunits=*/0, &elm, &ierr);
-  ASSERT_EQ(ierr, ELMXX_SUCCESS);
-  ELMxxInitST(elm, NC, DTIME, &ierr);
-  ASSERT_EQ(ierr, ELMXX_SUCCESS);
+  kELMType elm = nullptr;
+  kELMErrorCode ierr = KELM_SUCCESS;
+  kELMCreate(NC, /*numNaturalPatches=*/1, /*numUrbanLandunits=*/0, &elm, &ierr);
+  ASSERT_EQ(ierr, KELM_SUCCESS);
+  kELMInitST(elm, NC, DTIME, &ierr);
+  ASSERT_EQ(ierr, KELM_SUCCESS);
 
   // ── Scalars for this one column ────────────────────────────────────
   auto s1 = [&](const std::map<std::string, const DiagRecord*> &src,
@@ -131,37 +131,37 @@ TEST(SoilTempCollapse, PhaseChangeReachesSoiArray) {
   const double tH2osfc  = s1(in, "t_h2osfc");
   const double dzH2osfc = h2osfc / 1000.0;
 
-  auto set1D  = [&](auto fn, double v) { double b = v; ELMxxErrorCode e = ELMXX_SUCCESS;
-                                         fn(elm, &b, NC, &e); ASSERT_EQ(e, ELMXX_SUCCESS); };
-  auto set1DI = [&](auto fn, int v)    { int b = v; ELMxxErrorCode e = ELMXX_SUCCESS;
-                                         fn(elm, &b, NC, &e); ASSERT_EQ(e, ELMXX_SUCCESS); };
+  auto set1D  = [&](auto fn, double v) { double b = v; kELMErrorCode e = KELM_SUCCESS;
+                                         fn(elm, &b, NC, &e); ASSERT_EQ(e, KELM_SUCCESS); };
+  auto set1DI = [&](auto fn, int v)    { int b = v; kELMErrorCode e = KELM_SUCCESS;
+                                         fn(elm, &b, NC, &e); ASSERT_EQ(e, KELM_SUCCESS); };
   auto set2D  = [&](const char *nm, auto fn, std::vector<double> v, int n2) {
-    int sz[2] = {NC, n2}; ELMxxErrorCode e = ELMXX_SUCCESS;
-    fn(elm, v.data(), sz, &e); ASSERT_EQ(e, ELMXX_SUCCESS) << nm << " n2=" << n2;
+    int sz[2] = {NC, n2}; kELMErrorCode e = KELM_SUCCESS;
+    fn(elm, v.data(), sz, &e); ASSERT_EQ(e, KELM_SUCCESS) << nm << " n2=" << n2;
   };
 
   const int snl     = i1(in, "snl");
   const int nlevbed = i1(snap, "nlevbed", NLEVGRND_T);
   const int lun     = i1(snap, "lun_itype", ISTSOIL);
 
-  set1DI(ELMxxSetSnl, snl);
-  set1D (ELMxxSetTH2osfc, tH2osfc);
-  set1D (ELMxxSetFracSnoEff, s1(in, "frac_sno_eff"));
-  set1D (ELMxxSetFracH2osfc, s1(in, "frac_h2osfc"));
-  set1D (ELMxxSetH2osfc, h2osfc);
-  set1D (ELMxxSetEflxBot, s1(in, "eflx_bot"));
-  set1D (ELMxxSetH2osno, 0.0);
-  set1D (ELMxxSetDzH2osfc, dzH2osfc);
-  set1DI(ELMxxSetNlevbed, nlevbed);
-  set1DI(ELMxxSetLunItype, lun);
-  set1DI(ELMxxSetColItype, lun);
-  set1DI(ELMxxSetColIsSoil, lun == ISTSOIL ? 1 : 0);
-  set1DI(ELMxxSetColIsCrop, 0);
+  set1DI(kELMSetSnl, snl);
+  set1D (kELMSetTH2osfc, tH2osfc);
+  set1D (kELMSetFracSnoEff, s1(in, "frac_sno_eff"));
+  set1D (kELMSetFracH2osfc, s1(in, "frac_h2osfc"));
+  set1D (kELMSetH2osfc, h2osfc);
+  set1D (kELMSetEflxBot, s1(in, "eflx_bot"));
+  set1D (kELMSetH2osno, 0.0);
+  set1D (kELMSetDzH2osfc, dzH2osfc);
+  set1DI(kELMSetNlevbed, nlevbed);
+  set1DI(kELMSetLunItype, lun);
+  set1DI(kELMSetColItype, lun);
+  set1DI(kELMSetColIsSoil, lun == ISTSOIL ? 1 : 0);
+  set1DI(kELMSetColIsCrop, 0);
 
-  set1D(ELMxxSetHsSoil,    s1(mid, "hs_soil"));
-  set1D(ELMxxSetHsTopSnow, s1(mid, "hs_top_snow"));
-  set1D(ELMxxSetHsH2osfc,  s1(mid, "hs_h2osfc"));
-  set1D(ELMxxSetDhsdT,     s1(mid, "dhsdT"));
+  set1D(kELMSetHsSoil,    s1(mid, "hs_soil"));
+  set1D(kELMSetHsTopSnow, s1(mid, "hs_top_snow"));
+  set1D(kELMSetHsH2osfc,  s1(mid, "hs_h2osfc"));
+  set1D(kELMSetDhsdT,     s1(mid, "dhsdT"));
 
   // ── Geometry, in the 21-slot _p1 layout ────────────────────────────
   auto expand21 = [&](const std::map<std::string, const DiagRecord*> &src,
@@ -177,8 +177,8 @@ TEST(SoilTempCollapse, PhaseChangeReachesSoiArray) {
     return d;
   };
 
-  set2D("ELMxxSetDzP1", ELMxxSetDzP1, expand21(in, "dz", dzH2osfc), NLEVTOT_T + 1);
-  set2D("ELMxxSetZP1", ELMxxSetZP1,  expand21(in, "z",  0.5 * dzH2osfc), NLEVTOT_T + 1);
+  set2D("kELMSetDzP1", kELMSetDzP1, expand21(in, "dz", dzH2osfc), NLEVTOT_T + 1);
+  set2D("kELMSetZP1", kELMSetZP1,  expand21(in, "z",  0.5 * dzH2osfc), NLEVTOT_T + 1);
   {
     std::vector<double> zi(NLEVTOT_T + 2, 0.0);
     auto it = in.find("zi");
@@ -188,7 +188,7 @@ TEST(SoilTempCollapse, PhaseChangeReachesSoiArray) {
     for (int j = 0; j <= NLEVSNO_T; ++j) zi[j] = rm[useCol * ZI20 + j];
     zi[NLEVSNO_T + 1] = rm[useCol * ZI20 + NLEVSNO_T];
     for (int j = NLEVSNO_T + 1; j < ZI20; ++j) zi[j + 1] = rm[useCol * ZI20 + j];
-    set2D("ELMxxSetZiP1", ELMxxSetZiP1, zi, NLEVTOT_T + 2);
+    set2D("kELMSetZiP1", kELMSetZiP1, zi, NLEVTOT_T + 2);
   }
 
   // ── Soil thermal properties ────────────────────────────────────────
@@ -199,14 +199,14 @@ TEST(SoilTempCollapse, PhaseChangeReachesSoiArray) {
       for (int j = 0; j < NLEVGRND_T; ++j) d[j] = it->second->data2d[useCol * NLEVGRND_T + j];
     return d;
   };
-  set2D("ELMxxSetWatsat", ELMxxSetWatsat, soilProp("watsat", 0.4), NLEVGRND_T);
-  set2D("ELMxxSetTkmg", ELMxxSetTkmg,   soilProp("tkmg",   1.0), NLEVGRND_T);
-  set2D("ELMxxSetTkdry", ELMxxSetTkdry,  soilProp("tkdry",  0.3), NLEVGRND_T);
-  set2D("ELMxxSetTksatu", ELMxxSetTksatu, soilProp("tksatu", 2.0), NLEVGRND_T);
-  set2D("ELMxxSetCsol", ELMxxSetCsol,   soilProp("csol",   2.5e6), NLEVGRND_T);
-  set2D("ELMxxSetSucsat", ELMxxSetSucsat, std::vector<double>(NLEVGRND_T, 100.0), NLEVGRND_T);
-  set2D("ELMxxSetBsw", ELMxxSetBsw,    std::vector<double>(NLEVGRND_T, 5.0),   NLEVGRND_T);
-  set2D("ELMxxSetSabgLyrCol", ELMxxSetSabgLyrCol, std::vector<double>(NLEVTOT_T, 0.0), NLEVTOT_T);
+  set2D("kELMSetWatsat", kELMSetWatsat, soilProp("watsat", 0.4), NLEVGRND_T);
+  set2D("kELMSetTkmg", kELMSetTkmg,   soilProp("tkmg",   1.0), NLEVGRND_T);
+  set2D("kELMSetTkdry", kELMSetTkdry,  soilProp("tkdry",  0.3), NLEVGRND_T);
+  set2D("kELMSetTksatu", kELMSetTksatu, soilProp("tksatu", 2.0), NLEVGRND_T);
+  set2D("kELMSetCsol", kELMSetCsol,   soilProp("csol",   2.5e6), NLEVGRND_T);
+  set2D("kELMSetSucsat", kELMSetSucsat, std::vector<double>(NLEVGRND_T, 100.0), NLEVGRND_T);
+  set2D("kELMSetBsw", kELMSetBsw,    std::vector<double>(NLEVGRND_T, 5.0),   NLEVGRND_T);
+  set2D("kELMSetSabgLyrCol", kELMSetSabgLyrCol, std::vector<double>(NLEVTOT_T, 0.0), NLEVTOT_T);
 
   // ── THE POINT OF THE TEST: seed state through the CANONICAL arrays.
   //    Since H9 the expand rebuilds _p1 from these, so seeding _p1 (as
@@ -219,20 +219,20 @@ TEST(SoilTempCollapse, PhaseChangeReachesSoiArray) {
   const auto iceSoi0 = colMajorOne(iceRm, useCol, NLEVTOT_T, NLEVSNO_T, NLEVGRND_T);
   const auto tSoi0   = colMajorOne(tRm,   useCol, NLEVTOT_T, NLEVSNO_T, NLEVGRND_T);
 
-  set2D("ELMxxSetH2osoiLiqSoi", ELMxxSetH2osoiLiqSoi, liqSoi0, NLEVGRND_T);
-  set2D("ELMxxSetH2osoiIceSoi", ELMxxSetH2osoiIceSoi, iceSoi0, NLEVGRND_T);
-  set2D("ELMxxSetTSoisnoSoi", ELMxxSetTSoisnoSoi,   tSoi0,   NLEVGRND_T);
+  set2D("kELMSetH2osoiLiqSoi", kELMSetH2osoiLiqSoi, liqSoi0, NLEVGRND_T);
+  set2D("kELMSetH2osoiIceSoi", kELMSetH2osoiIceSoi, iceSoi0, NLEVGRND_T);
+  set2D("kELMSetTSoisnoSoi", kELMSetTSoisnoSoi,   tSoi0,   NLEVGRND_T);
 
   // ── Run the public entry point: expand -> kernel -> collapse ───────
-  ELMxxComputeSoilTemperatureNatural(elm, &ierr);
-  ASSERT_EQ(ierr, ELMXX_SUCCESS);
+  kELMComputeSoilTemperatureNatural(elm, &ierr);
+  ASSERT_EQ(ierr, KELM_SUCCESS);
 
   std::vector<double> liqSoi1(NLEVGRND_T), iceSoi1(NLEVGRND_T);
   int sz[2] = {NC, NLEVGRND_T};
-  ELMxxGetH2osoiLiqSoi(elm, liqSoi1.data(), sz, &ierr);
-  ASSERT_EQ(ierr, ELMXX_SUCCESS);
-  ELMxxGetH2osoiIceSoi(elm, iceSoi1.data(), sz, &ierr);
-  ASSERT_EQ(ierr, ELMXX_SUCCESS);
+  kELMGetH2osoiLiqSoi(elm, liqSoi1.data(), sz, &ierr);
+  ASSERT_EQ(ierr, KELM_SUCCESS);
+  kELMGetH2osoiIceSoi(elm, iceSoi1.data(), sz, &ierr);
+  ASSERT_EQ(ierr, KELM_SUCCESS);
 
   // 1. Phase change must have reached _soi. Without the collapse writing
   //    water back, these arrays come out byte-identical to what was seeded,
@@ -261,7 +261,7 @@ TEST(SoilTempCollapse, PhaseChangeReachesSoiArray) {
     EXPECT_GE(iceSoi1[j], -1.0e-12) << "layer " << j;
   }
 
-  ELMxxDestroy(&elm, &ierr);
+  kELMDestroy(&elm, &ierr);
 }
 
 // ─── main ────────────────────────────────────────────────────────────

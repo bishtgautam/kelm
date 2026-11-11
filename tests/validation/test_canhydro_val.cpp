@@ -2,17 +2,17 @@
 /// Data-driven validation of CanopyHydrology kernel against Fortran reference.
 ///
 /// Reads inputs/outputs from elm_diagnostics.bin (2x1_brazil case) and compares
-/// ELMxx results against Fortran at rtol = 1e-12 (non-iterative kernel).
+/// kELM results against Fortran at rtol = 1e-12 (non-iterative kernel).
 /// dtime = 1800.0 s (standard ELM half-hour timestep).
 
 #include "utils/DiagnosticReader.h"
-#include "ELMxx.h"
+#include "kELM.h"
 #include "ValidationFixture.h"
 #include "VarSpec.h"
 #include <Kokkos_Core.hpp>
 #include <gtest/gtest.h>
 
-using namespace elmxx;
+using namespace kelm;
 
 // ─── Fixture ────────────────────────────────────────────────────────────
 
@@ -25,75 +25,75 @@ protected:
     auto inputs = reader().get_inputs("canhydro", ts);
     auto outputs = reader().get_outputs("canhydro", ts);
 
-    // Create ELMxx instance
-    ELMxxType elm = nullptr;
-    ELMxxErrorCode ierr;
-    ELMxxCreate(numNatCol_, numNatPatch_, 0, &elm, &ierr);
-    ASSERT_EQ(ierr, ELMXX_SUCCESS);
+    // Create kELM instance
+    kELMType elm = nullptr;
+    kELMErrorCode ierr;
+    kELMCreate(numNatCol_, numNatPatch_, 0, &elm, &ierr);
+    ASSERT_EQ(ierr, KELM_SUCCESS);
 
     // ── Set column-level inputs ──
 
     set_col_int(elm, inputs,
-                {{"snl", ELMxxSetSnl},
-                 {"do_capsnow", ELMxxSetDoCapsnow}});
+                {{"snl", kELMSetSnl},
+                 {"do_capsnow", kELMSetDoCapsnow}});
 
     set_col_1d(elm, inputs,
-               {{"snow_depth", ELMxxSetSnowDepth},
-                {"frac_sno", ELMxxSetFracSno},
-                {"h2osno", ELMxxSetH2osno},
-                {"int_snow", ELMxxSetIntSnow},
-                {"h2osfc", ELMxxSetH2osfc},
-                {"micro_sigma", ELMxxSetMicroSigma},
-                {"n_melt", ELMxxSetNMelt},
-                {"t_grnd", ELMxxSetTGrnd},
-                {"qflx_snow_melt", ELMxxSetQflxSnowMelt}});
+               {{"snow_depth", kELMSetSnowDepth},
+                {"frac_sno", kELMSetFracSno},
+                {"h2osno", kELMSetH2osno},
+                {"int_snow", kELMSetIntSnow},
+                {"h2osfc", kELMSetH2osfc},
+                {"micro_sigma", kELMSetMicroSigma},
+                {"n_melt", kELMSetNMelt},
+                {"t_grnd", kELMSetTGrnd},
+                {"qflx_snow_melt", kELMSetQflxSnowMelt}});
 
     // forc_t_topo → column-level AND broadcast to patch
     {
       auto nat_col = extract_natural_columns(get_1d(inputs, "forc_t_topo"));
-      ELMxxSetForcTCol(elm, nat_col.data(), numNatCol_, &ierr);
-      ASSERT_EQ(ierr, ELMXX_SUCCESS);
+      kELMSetForcTCol(elm, nat_col.data(), numNatCol_, &ierr);
+      ASSERT_EQ(ierr, KELM_SUCCESS);
       auto nat_patch = broadcast_col_to_patch(nat_col);
-      ELMxxSetForcT(elm, nat_patch.data(), numNatPatch_, &ierr);
-      ASSERT_EQ(ierr, ELMXX_SUCCESS);
+      kELMSetForcT(elm, nat_patch.data(), numNatPatch_, &ierr);
+      ASSERT_EQ(ierr, KELM_SUCCESS);
     }
 
     // ── Set patch-level inputs ──
 
-    ELMxxSetPatchColumn(elm, patch_column_natural_.data(), numNatPatch_,
+    kELMSetPatchColumn(elm, patch_column_natural_.data(), numNatPatch_,
                         &ierr);
-    ASSERT_EQ(ierr, ELMXX_SUCCESS);
+    ASSERT_EQ(ierr, KELM_SUCCESS);
 
     set_patch_1d(elm, inputs,
-                 {{"elai", ELMxxSetElai},
-                  {"esai", ELMxxSetEsai},
-                  {"dewmx", ELMxxSetDewmx},
-                  {"h2ocan", ELMxxSetH2ocan},
-                  {"wtcol", ELMxxSetWtcol}});
+                 {{"elai", kELMSetElai},
+                  {"esai", kELMSetEsai},
+                  {"dewmx", kELMSetDewmx},
+                  {"h2ocan", kELMSetH2ocan},
+                  {"wtcol", kELMSetWtcol}});
 
     set_patch_int(elm, inputs,
-                  {{"frac_veg_nosno", ELMxxSetFracVegNosno},
-                   {"patch_itype", ELMxxSetPatchItype}});
+                  {{"frac_veg_nosno", kELMSetFracVegNosno},
+                   {"patch_itype", kELMSetPatchItype}});
 
     // Column → patch broadcasts
     set_col_to_patch(elm, inputs,
-                     {{"forc_rain_topo", ELMxxSetForcRain},
-                      {"forc_snow_topo", ELMxxSetForcSnow}});
+                     {{"forc_rain_topo", kELMSetForcRain},
+                      {"forc_snow_topo", kELMSetForcSnow}});
 
     // ── Compute ──
-    ELMxxComputeCanopyHydrology(elm, DTIME, &ierr);
-    ASSERT_EQ(ierr, ELMXX_SUCCESS);
+    kELMComputeCanopyHydrology(elm, DTIME, &ierr);
+    ASSERT_EQ(ierr, KELM_SUCCESS);
 
     // ── Compare patch-level outputs ──
 
     compare_patch_1d(elm, outputs,
-                     {{"h2ocan", ELMxxGetH2ocan},
-                      {"qflx_prec_intr", ELMxxGetQflxPrecIntr},
-                      {"qflx_prec_grnd", ELMxxGetQflxPrecGrnd},
-                      {"qflx_rain_grnd_patch", ELMxxGetQflxRainGrndPatch},
-                      {"qflx_snow_grnd_patch", ELMxxGetQflxSnowGrndPatch},
-                      {"fwet", ELMxxGetFwet},
-                      {"fdry", ELMxxGetFdry}},
+                     {{"h2ocan", kELMGetH2ocan},
+                      {"qflx_prec_intr", kELMGetQflxPrecIntr},
+                      {"qflx_prec_grnd", kELMGetQflxPrecGrnd},
+                      {"qflx_rain_grnd_patch", kELMGetQflxRainGrndPatch},
+                      {"qflx_snow_grnd_patch", kELMGetQflxSnowGrndPatch},
+                      {"fwet", kELMGetFwet},
+                      {"fdry", kELMGetFdry}},
                      RTOL);
 
     // ── Compare column-level outputs ──
@@ -102,10 +102,10 @@ protected:
     // CanopyHydrologyMod). The patch-level qflx_rain_grnd_patch is validated.
 
     compare_col_1d(elm, outputs,
-                   {{"h2osno", ELMxxGetH2osno},
-                    {"frac_h2osfc", ELMxxGetFracH2osfc},
-                    {"h2osfc", ELMxxGetH2osfc},
-                    {"qflx_snow_grnd", ELMxxGetQflxSnowGrnd}},
+                   {{"h2osno", kELMGetH2osno},
+                    {"frac_h2osfc", kELMGetFracH2osfc},
+                    {"h2osfc", kELMGetH2osfc},
+                    {"qflx_snow_grnd", kELMGetQflxSnowGrnd}},
                    RTOL);
 
     // The snow-cover chain gets a looser bound, and the reason is numerical,
@@ -125,15 +125,15 @@ protected:
     // bit-for-bit through a cancellation, which is not a property either has.
     constexpr double SNOW_FRAC_RTOL = 1.0e-7;
     compare_col_1d(elm, outputs,
-                   {{"snow_depth", ELMxxGetSnowDepth},
-                    {"int_snow", ELMxxGetIntSnow},
-                    {"frac_sno", ELMxxGetFracSno},
-                    {"frac_sno_eff", ELMxxGetFracSnoEff}},
+                   {{"snow_depth", kELMGetSnowDepth},
+                    {"int_snow", kELMGetIntSnow},
+                    {"frac_sno", kELMGetFracSno},
+                    {"frac_sno_eff", kELMGetFracSnoEff}},
                    SNOW_FRAC_RTOL);
 
-    compare_col_int(elm, outputs, {{"snl", ELMxxGetSnl}});
+    compare_col_int(elm, outputs, {{"snl", kELMGetSnl}});
 
-    ELMxxDestroy(&elm, &ierr);
+    kELMDestroy(&elm, &ierr);
   }
 };
 

@@ -1,7 +1,7 @@
 /// @file ForcingDerivedData.h
 /// View-aliasing struct for quantities derived from the atmospheric forcing.
-#ifndef ELMXX_FORCING_DERIVED_DATA_H
-#define ELMXX_FORCING_DERIVED_DATA_H
+#ifndef KELM_FORCING_DERIVED_DATA_H
+#define KELM_FORCING_DERIVED_DATA_H
 
 #include "main/Constants.h"
 #include "utils/DataTypes.h"
@@ -9,7 +9,7 @@
 
 #include <Kokkos_Core.hpp>
 
-namespace ELMXX {
+namespace KELM {
 
 struct ForcingDerivedData {
   int numColumns = 0;
@@ -27,6 +27,6 @@ struct ForcingDerivedData {
   DECLARE_DEVICE_VIEW(1DReal, coszen);      // out
 };
 
-} // namespace ELMXX
+} // namespace KELM
 
-#endif // ELMXX_FORCING_DERIVED_DATA_H
+#endif // KELM_FORCING_DERIVED_DATA_H

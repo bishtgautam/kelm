@@ -1,8 +1,8 @@
-#ifndef ELMXX_SOIL_FLUXES_IMPL_H
-#define ELMXX_SOIL_FLUXES_IMPL_H
+#ifndef KELM_SOIL_FLUXES_IMPL_H
+#define KELM_SOIL_FLUXES_IMPL_H
 
 /// @file SoilFluxesImpl.h
-/// Multi-pass SoilFluxes kernel for ELMxx.
+/// Multi-pass SoilFluxes kernel for kELM.
 ///
 /// Translated from ELMpy soil_fluxes.py / Fortran SoilFluxesMod.F90.
 ///
@@ -25,7 +25,7 @@
 #include <Kokkos_Core.hpp>
 #include <cmath>
 
-namespace ELMXX {
+namespace KELM {
 
 /// Host-level multi-pass SoilFluxes function.
 ///
@@ -700,15 +700,15 @@ static void SoilFluxesNatural(SoilFluxesData &d) {
   Kokkos::fence();
 
   // ════════════════════════════════════════════════════════════════════
-  // Pass 7: Column-level — p2c, ELMxx's stand-in for elm_drv_patch2col
+  // Pass 7: Column-level — p2c, kELM's stand-in for elm_drv_patch2col
   //
   // ELM does this in the driver immediately after SoilFluxes and before any
   // hydrology (elm_driver.F90:901 -> elm_drv_patch2col), and the column
   // values are what the hydrology moves water with and what
   // ColWaterBalanceCheck reads as water sinks. Until 2026-09-01 nothing in
-  // ELMxx produced them: the patch-level fluxes were computed correctly
+  // kELM produced them: the patch-level fluxes were computed correctly
   // above, but naturalCol.qflx_snwcp_{ice,liq}_col were written only by
-  // ELMxxSet* setters the Fortran side never calls, so a balance check would
+  // kELMSet* setters the Fortran side never calls, so a balance check would
   // have reported a spurious imbalance equal to the missing sink.
   //
   // The ground-evaporation family joined them 2026-09-02. It had exactly one
@@ -1040,6 +1040,6 @@ inline void SoilFluxesUrban(const SoilFluxesData *D, const int nsurf, const int 
   Kokkos::fence();
 }
 
-} // namespace ELMXX
+} // namespace KELM
 
-#endif // ELMXX_SOIL_FLUXES_IMPL_H
+#endif // KELM_SOIL_FLUXES_IMPL_H

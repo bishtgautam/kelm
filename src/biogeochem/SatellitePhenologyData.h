@@ -1,7 +1,7 @@
 /// @file SatellitePhenologyData.h
 /// View-aliasing struct for satellite phenology.
-#ifndef ELMXX_SATELLITE_PHENOLOGY_DATA_H
-#define ELMXX_SATELLITE_PHENOLOGY_DATA_H
+#ifndef KELM_SATELLITE_PHENOLOGY_DATA_H
+#define KELM_SATELLITE_PHENOLOGY_DATA_H
 
 #include "main/Constants.h"
 #include "utils/DataTypes.h"
@@ -9,7 +9,7 @@
 
 #include <Kokkos_Core.hpp>
 
-namespace ELMXX {
+namespace KELM {
 
 struct PhenologyData {
   int numPatches = 0;
@@ -40,6 +40,6 @@ struct PhenologyData {
   DECLARE_DEVICE_VIEW(1DI4,   frac_veg_nosno);
 };
 
-} // namespace ELMXX
+} // namespace KELM
 
-#endif // ELMXX_SATELLITE_PHENOLOGY_DATA_H
+#endif // KELM_SATELLITE_PHENOLOGY_DATA_H

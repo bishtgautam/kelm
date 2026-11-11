@@ -2,22 +2,22 @@
 /// BeginColWaterBalance — ELM BalanceCheckMod.F90:46.
 ///
 /// ELM calls this near the top of the timestep (elm_driver.F90:559), before
-/// any physics, so ELMxx dispatches it first in the kernel loop. It takes the
+/// any physics, so kELM dispatches it first in the kernel loop. It takes the
 /// column's water inventory before anything moves; ColWaterBalanceCheck later
 /// differences that against `endwb` plus the step's fluxes.
 ///
 /// Natural (non-lake) columns only. ELM's urban branch drops h2osfc and the
 /// aquifer from the inventory and is kept here because the check is cheap and
-/// `ctype` is already to hand, but no ELMxx natural column is urban today.
-#ifndef ELMXX_BALANCE_CHECK_IMPL_H
-#define ELMXX_BALANCE_CHECK_IMPL_H
+/// `ctype` is already to hand, but no kELM natural column is urban today.
+#ifndef KELM_BALANCE_CHECK_IMPL_H
+#define KELM_BALANCE_CHECK_IMPL_H
 
 #include "biogeophys/BalanceCheckData.h"
 #include "main/Constants.h"
 
 #include <Kokkos_Core.hpp>
 
-namespace ELMXX {
+namespace KELM {
 
 /// The column water inventory: canopy + snow + surface water + aquifer +
 /// every soil layer's ice and liquid + stored plant water. Factored out so
@@ -31,7 +31,7 @@ namespace ELMXX {
 KOKKOS_INLINE_FUNCTION
 double ColumnWaterInventory(const BalanceCheckData &d, int c) {
   // p2c the patch canopy water. ELM uses subgridAveMod's p2c, a wtcol
-  // average; wtcol > 0 is tested BEFORE the multiply because ELMxx carries
+  // average; wtcol > 0 is tested BEFORE the multiply because kELM carries
   // zero-weight patches holding junk and 0 * NaN is NaN.
   double h2ocan_c = 0.0;
   const int np = d.col_npfts(c);
@@ -66,7 +66,7 @@ double ColumnWaterInventory(const BalanceCheckData &d, int c) {
 
 /// Write the current inventory into `wbal_inv`. Drives the per-kernel water
 /// budget: call it between kernels and difference the results.
-// ELMxx-only: per-kernel water-budget diagnostic
+// kELM-only: per-kernel water-budget diagnostic
 inline void WaterInventoryColumn(const BalanceCheckData &d) {
   Kokkos::parallel_for(
       "WaterInventory", d.numFilterC, KOKKOS_LAMBDA(const int fc) {
@@ -100,12 +100,12 @@ inline void BeginColWaterBalanceColumn(const BalanceCheckData &d) {
 // ======================================================================
 //
 // ELM calls this after the hydrology is finished (elm_driver.F90:1333), so
-// ELMxx runs it last in the step. Natural, non-urban columns only.
+// kELM runs it last in the step. Natural, non-urban columns only.
 //
 // One piece of ELM's routine is deliberately NOT ported:
 //
 //   The abort-on-exceedance logic. ELM calls endrun when |errh2o| passes a
-//   tolerance; that is driver policy, not physics. ELMxx records the errors
+//   tolerance; that is driver policy, not physics. kELM records the errors
 //   as fields and lets the caller decide, which also means a run that does
 //   not conserve still finishes and writes a tape showing where and by how
 //   much -- more useful than a stack trace.
@@ -153,11 +153,11 @@ inline void ColWaterBalanceCheckColumn(const BalanceCheckData &d) {
   // the soil inside CombineSnowLayers with no flux to name, so ELM declines
   // to grade that step and reports zero rather than a spurious leak.
   //
-  // ELMxx's natural columns are istsoil only (elmxxKokkosStateMod.F90 packs
+  // kELM's natural columns are istsoil only (kelmKokkosStateMod.F90 packs
   // no other landunit), so only ELM's is_soil branch can fire. The lake
   // branch belongs to a landunit this filter excludes; the istice_mec default
   // and every use_firn_percolation_and_compaction variant belong to
-  // configurations ELMxx does not build. Porting them here would mean
+  // configurations kELM does not build. Porting them here would mean
   // carrying four more untestable branches through a routine whose whole
   // value is that its answer is checkable against zero.
   //
@@ -167,7 +167,7 @@ inline void ColWaterBalanceCheckColumn(const BalanceCheckData &d) {
   //
   // qflx_snow_h2osfc IS carried and is identically zero -- in ELM too. ELM
   // declares it "snow falling on surface water" but assigns it only 0
-  // (CanopyHydrologyMod.F90:511 and :635); ELMxx has no producer for the same
+  // (CanopyHydrologyMod.F90:511 and :635); kELM has no producer for the same
   // reason. It is kept in the expression rather than dropped so that if
   // either model ever starts diverting snowfall onto the pond, the term is
   // already in the place ELM puts it.
@@ -240,6 +240,6 @@ inline void ColWaterBalanceCheckColumn(const BalanceCheckData &d) {
   Kokkos::fence();
 }
 
-} // namespace ELMXX
+} // namespace KELM
 
-#endif // ELMXX_BALANCE_CHECK_IMPL_H
+#endif // KELM_BALANCE_CHECK_IMPL_H

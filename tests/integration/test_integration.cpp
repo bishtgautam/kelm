@@ -29,7 +29,7 @@
 /// Revision: End-to-end driver with inter-step state chaining.
 
 #include "utils/DiagnosticReader.h"
-#include "ELMxx.h"
+#include "kELM.h"
 #include "ValidationFixture.h"
 
 // Steps 9-12: use Data structs directly (no C-API)
@@ -56,12 +56,12 @@
 #include <string>
 #include <vector>
 
-#ifndef ELMXX_LAKE_DIAG_BINARY_PATH
-#define ELMXX_LAKE_DIAG_BINARY_PATH ""
+#ifndef KELM_LAKE_DIAG_BINARY_PATH
+#define KELM_LAKE_DIAG_BINARY_PATH ""
 #endif
 
-using namespace elmxx;
-using namespace ELMXX;
+using namespace kelm;
+using namespace KELM;
 
 #include "KokkosViewHelpers.h"
 
@@ -147,32 +147,32 @@ protected:
   // ─── C-API extraction helpers ─────────────────────────────────
 
   std::vector<double> capi_col(
-      ELMxxType elm,
-      void (*getter)(ELMxxType, double *, int, ELMxxErrorCode *)) {
+      kELMType elm,
+      void (*getter)(kELMType, double *, int, kELMErrorCode *)) {
     std::vector<double> v(numNatCol_);
-    ELMxxErrorCode ierr;
+    kELMErrorCode ierr;
     getter(elm, v.data(), numNatCol_, &ierr);
-    EXPECT_EQ(ierr, ELMXX_SUCCESS);
+    EXPECT_EQ(ierr, KELM_SUCCESS);
     return v;
   }
 
   std::vector<int> capi_col_int(
-      ELMxxType elm,
-      void (*getter)(ELMxxType, int *, int, ELMxxErrorCode *)) {
+      kELMType elm,
+      void (*getter)(kELMType, int *, int, kELMErrorCode *)) {
     std::vector<int> v(numNatCol_);
-    ELMxxErrorCode ierr;
+    kELMErrorCode ierr;
     getter(elm, v.data(), numNatCol_, &ierr);
-    EXPECT_EQ(ierr, ELMXX_SUCCESS);
+    EXPECT_EQ(ierr, KELM_SUCCESS);
     return v;
   }
 
   std::vector<double> capi_patch(
-      ELMxxType elm,
-      void (*getter)(ELMxxType, double *, int, ELMxxErrorCode *)) {
+      kELMType elm,
+      void (*getter)(kELMType, double *, int, kELMErrorCode *)) {
     std::vector<double> v(numNatPatch_);
-    ELMxxErrorCode ierr;
+    kELMErrorCode ierr;
     getter(elm, v.data(), numNatPatch_, &ierr);
-    EXPECT_EQ(ierr, ELMXX_SUCCESS);
+    EXPECT_EQ(ierr, KELM_SUCCESS);
     return v;
   }
 
@@ -215,134 +215,134 @@ protected:
   //   Loads ALL inputs from canhydro_in — this is the initial state.
   // ─────────────────────────────────────────────────────────────────
 
-  void load_canhydro_inputs(ELMxxType elm, int ts) {
+  void load_canhydro_inputs(kELMType elm, int ts) {
     auto inputs = reader().get_inputs("canhydro", ts);
-    ELMxxErrorCode ierr;
+    kELMErrorCode ierr;
 
     // ── Column-level inputs ──
     {
       auto nat = extract_natural_columns_int(get_int(inputs, "snl"));
-      ELMxxSetSnl(elm, nat.data(), numNatCol_, &ierr);
-      ASSERT_EQ(ierr, ELMXX_SUCCESS);
+      kELMSetSnl(elm, nat.data(), numNatCol_, &ierr);
+      ASSERT_EQ(ierr, KELM_SUCCESS);
     }
     {
       auto nat = extract_natural_columns(get_1d(inputs, "snow_depth"));
-      ELMxxSetSnowDepth(elm, nat.data(), numNatCol_, &ierr);
-      ASSERT_EQ(ierr, ELMXX_SUCCESS);
+      kELMSetSnowDepth(elm, nat.data(), numNatCol_, &ierr);
+      ASSERT_EQ(ierr, KELM_SUCCESS);
     }
     {
       auto nat = extract_natural_columns(get_1d(inputs, "frac_sno"));
-      ELMxxSetFracSno(elm, nat.data(), numNatCol_, &ierr);
-      ASSERT_EQ(ierr, ELMXX_SUCCESS);
+      kELMSetFracSno(elm, nat.data(), numNatCol_, &ierr);
+      ASSERT_EQ(ierr, KELM_SUCCESS);
     }
     {
       auto nat = extract_natural_columns(get_1d(inputs, "h2osno"));
-      ELMxxSetH2osno(elm, nat.data(), numNatCol_, &ierr);
-      ASSERT_EQ(ierr, ELMXX_SUCCESS);
+      kELMSetH2osno(elm, nat.data(), numNatCol_, &ierr);
+      ASSERT_EQ(ierr, KELM_SUCCESS);
     }
     {
       auto nat = extract_natural_columns(get_1d(inputs, "int_snow"));
-      ELMxxSetIntSnow(elm, nat.data(), numNatCol_, &ierr);
-      ASSERT_EQ(ierr, ELMXX_SUCCESS);
+      kELMSetIntSnow(elm, nat.data(), numNatCol_, &ierr);
+      ASSERT_EQ(ierr, KELM_SUCCESS);
     }
     {
       auto nat = extract_natural_columns(get_1d(inputs, "h2osfc"));
-      ELMxxSetH2osfc(elm, nat.data(), numNatCol_, &ierr);
-      ASSERT_EQ(ierr, ELMXX_SUCCESS);
+      kELMSetH2osfc(elm, nat.data(), numNatCol_, &ierr);
+      ASSERT_EQ(ierr, KELM_SUCCESS);
     }
     {
       auto nat = extract_natural_columns(get_1d(inputs, "micro_sigma"));
-      ELMxxSetMicroSigma(elm, nat.data(), numNatCol_, &ierr);
-      ASSERT_EQ(ierr, ELMXX_SUCCESS);
+      kELMSetMicroSigma(elm, nat.data(), numNatCol_, &ierr);
+      ASSERT_EQ(ierr, KELM_SUCCESS);
     }
     {
       auto nat = extract_natural_columns(get_1d(inputs, "n_melt"));
-      ELMxxSetNMelt(elm, nat.data(), numNatCol_, &ierr);
-      ASSERT_EQ(ierr, ELMXX_SUCCESS);
+      kELMSetNMelt(elm, nat.data(), numNatCol_, &ierr);
+      ASSERT_EQ(ierr, KELM_SUCCESS);
     }
     {
       auto nat = extract_natural_columns(get_1d(inputs, "t_grnd"));
-      ELMxxSetTGrnd(elm, nat.data(), numNatCol_, &ierr);
-      ASSERT_EQ(ierr, ELMXX_SUCCESS);
+      kELMSetTGrnd(elm, nat.data(), numNatCol_, &ierr);
+      ASSERT_EQ(ierr, KELM_SUCCESS);
     }
     {
       auto nat = extract_natural_columns_int(get_int(inputs, "do_capsnow"));
-      ELMxxSetDoCapsnow(elm, nat.data(), numNatCol_, &ierr);
-      ASSERT_EQ(ierr, ELMXX_SUCCESS);
+      kELMSetDoCapsnow(elm, nat.data(), numNatCol_, &ierr);
+      ASSERT_EQ(ierr, KELM_SUCCESS);
     }
     {
       auto nat = extract_natural_columns(get_1d(inputs, "qflx_snow_melt"));
-      ELMxxSetQflxSnowMelt(elm, nat.data(), numNatCol_, &ierr);
-      ASSERT_EQ(ierr, ELMXX_SUCCESS);
+      kELMSetQflxSnowMelt(elm, nat.data(), numNatCol_, &ierr);
+      ASSERT_EQ(ierr, KELM_SUCCESS);
     }
     {
       auto nat_col = extract_natural_columns(get_1d(inputs, "forc_t_topo"));
-      ELMxxSetForcTCol(elm, nat_col.data(), numNatCol_, &ierr);
-      ASSERT_EQ(ierr, ELMXX_SUCCESS);
+      kELMSetForcTCol(elm, nat_col.data(), numNatCol_, &ierr);
+      ASSERT_EQ(ierr, KELM_SUCCESS);
       auto nat_patch = broadcast_col_to_patch(nat_col);
-      ELMxxSetForcT(elm, nat_patch.data(), numNatPatch_, &ierr);
-      ASSERT_EQ(ierr, ELMXX_SUCCESS);
+      kELMSetForcT(elm, nat_patch.data(), numNatPatch_, &ierr);
+      ASSERT_EQ(ierr, KELM_SUCCESS);
     }
 
     // ── Patch-level inputs ──
     {
-      ELMxxSetPatchColumn(elm, patch_column_natural_.data(), numNatPatch_,
+      kELMSetPatchColumn(elm, patch_column_natural_.data(), numNatPatch_,
                           &ierr);
-      ASSERT_EQ(ierr, ELMXX_SUCCESS);
+      ASSERT_EQ(ierr, KELM_SUCCESS);
     }
     {
       auto nat = extract_natural_patches(get_1d(inputs, "elai"));
-      ELMxxSetElai(elm, nat.data(), numNatPatch_, &ierr);
-      ASSERT_EQ(ierr, ELMXX_SUCCESS);
+      kELMSetElai(elm, nat.data(), numNatPatch_, &ierr);
+      ASSERT_EQ(ierr, KELM_SUCCESS);
     }
     {
       auto nat = extract_natural_patches(get_1d(inputs, "esai"));
-      ELMxxSetEsai(elm, nat.data(), numNatPatch_, &ierr);
-      ASSERT_EQ(ierr, ELMXX_SUCCESS);
+      kELMSetEsai(elm, nat.data(), numNatPatch_, &ierr);
+      ASSERT_EQ(ierr, KELM_SUCCESS);
     }
     {
       auto nat = extract_natural_patches(get_1d(inputs, "dewmx"));
-      ELMxxSetDewmx(elm, nat.data(), numNatPatch_, &ierr);
-      ASSERT_EQ(ierr, ELMXX_SUCCESS);
+      kELMSetDewmx(elm, nat.data(), numNatPatch_, &ierr);
+      ASSERT_EQ(ierr, KELM_SUCCESS);
     }
     {
       auto nat = extract_natural_patches_int(get_int(inputs, "frac_veg_nosno"));
-      ELMxxSetFracVegNosno(elm, nat.data(), numNatPatch_, &ierr);
-      ASSERT_EQ(ierr, ELMXX_SUCCESS);
+      kELMSetFracVegNosno(elm, nat.data(), numNatPatch_, &ierr);
+      ASSERT_EQ(ierr, KELM_SUCCESS);
     }
     {
       auto nat = extract_natural_patches(get_1d(inputs, "h2ocan"));
-      ELMxxSetH2ocan(elm, nat.data(), numNatPatch_, &ierr);
-      ASSERT_EQ(ierr, ELMXX_SUCCESS);
+      kELMSetH2ocan(elm, nat.data(), numNatPatch_, &ierr);
+      ASSERT_EQ(ierr, KELM_SUCCESS);
     }
     {
       auto nat = extract_natural_patches(get_1d(inputs, "wtcol"));
-      ELMxxSetWtcol(elm, nat.data(), numNatPatch_, &ierr);
-      ASSERT_EQ(ierr, ELMXX_SUCCESS);
+      kELMSetWtcol(elm, nat.data(), numNatPatch_, &ierr);
+      ASSERT_EQ(ierr, KELM_SUCCESS);
     }
     {
       auto nat = extract_natural_patches_int(get_int(inputs, "patch_itype"));
-      ELMxxSetPatchItype(elm, nat.data(), numNatPatch_, &ierr);
-      ASSERT_EQ(ierr, ELMXX_SUCCESS);
+      kELMSetPatchItype(elm, nat.data(), numNatPatch_, &ierr);
+      ASSERT_EQ(ierr, KELM_SUCCESS);
     }
     {
       auto nat_col = extract_natural_columns(get_1d(inputs, "forc_rain_topo"));
       auto nat_patch = broadcast_col_to_patch(nat_col);
-      ELMxxSetForcRain(elm, nat_patch.data(), numNatPatch_, &ierr);
-      ASSERT_EQ(ierr, ELMXX_SUCCESS);
+      kELMSetForcRain(elm, nat_patch.data(), numNatPatch_, &ierr);
+      ASSERT_EQ(ierr, KELM_SUCCESS);
     }
     {
       auto nat_col =
           extract_natural_columns(get_1d(inputs, "forc_snow_topo"));
       auto nat_patch = broadcast_col_to_patch(nat_col);
-      ELMxxSetForcSnow(elm, nat_patch.data(), numNatPatch_, &ierr);
-      ASSERT_EQ(ierr, ELMXX_SUCCESS);
+      kELMSetForcSnow(elm, nat_patch.data(), numNatPatch_, &ierr);
+      ASSERT_EQ(ierr, KELM_SUCCESS);
     }
   }
 
-  void validate_canhydro_outputs(ELMxxType elm, int ts) {
+  void validate_canhydro_outputs(kELMType elm, int ts) {
     auto outputs = reader().get_outputs("canhydro", ts);
-    ELMxxErrorCode ierr;
+    kELMErrorCode ierr;
 
     // ── Patch-level outputs ──
     auto check_patch = [&](const char *var, auto getter) {
@@ -351,16 +351,16 @@ protected:
       auto expected = extract_natural_patches(full);
       std::vector<double> actual(numNatPatch_);
       getter(elm, actual.data(), numNatPatch_, &ierr);
-      ASSERT_EQ(ierr, ELMXX_SUCCESS);
+      ASSERT_EQ(ierr, KELM_SUCCESS);
       expect_near_1d(actual.data(), expected, numNatPatch_, RTOL_EXACT, var);
     };
-    check_patch("h2ocan", ELMxxGetH2ocan);
-    check_patch("qflx_prec_intr", ELMxxGetQflxPrecIntr);
-    check_patch("qflx_prec_grnd", ELMxxGetQflxPrecGrnd);
-    check_patch("qflx_rain_grnd_patch", ELMxxGetQflxRainGrndPatch);
-    check_patch("qflx_snow_grnd_patch", ELMxxGetQflxSnowGrndPatch);
-    check_patch("fwet", ELMxxGetFwet);
-    check_patch("fdry", ELMxxGetFdry);
+    check_patch("h2ocan", kELMGetH2ocan);
+    check_patch("qflx_prec_intr", kELMGetQflxPrecIntr);
+    check_patch("qflx_prec_grnd", kELMGetQflxPrecGrnd);
+    check_patch("qflx_rain_grnd_patch", kELMGetQflxRainGrndPatch);
+    check_patch("qflx_snow_grnd_patch", kELMGetQflxSnowGrndPatch);
+    check_patch("fwet", kELMGetFwet);
+    check_patch("fdry", kELMGetFdry);
 
     // ── Column-level outputs ──
     auto check_col = [&](const char *var, auto getter) {
@@ -369,17 +369,17 @@ protected:
       auto expected = extract_natural_columns(full);
       std::vector<double> actual(numNatCol_);
       getter(elm, actual.data(), numNatCol_, &ierr);
-      ASSERT_EQ(ierr, ELMXX_SUCCESS);
+      ASSERT_EQ(ierr, KELM_SUCCESS);
       expect_near_1d(actual.data(), expected, numNatCol_, RTOL_EXACT, var);
     };
-    check_col("h2osno", ELMxxGetH2osno);
-    check_col("snow_depth", ELMxxGetSnowDepth);
-    check_col("int_snow", ELMxxGetIntSnow);
-    check_col("frac_sno", ELMxxGetFracSno);
-    check_col("frac_sno_eff", ELMxxGetFracSnoEff);
-    check_col("frac_h2osfc", ELMxxGetFracH2osfc);
-    check_col("h2osfc", ELMxxGetH2osfc);
-    check_col("qflx_snow_grnd", ELMxxGetQflxSnowGrnd);
+    check_col("h2osno", kELMGetH2osno);
+    check_col("snow_depth", kELMGetSnowDepth);
+    check_col("int_snow", kELMGetIntSnow);
+    check_col("frac_sno", kELMGetFracSno);
+    check_col("frac_sno_eff", kELMGetFracSnoEff);
+    check_col("frac_h2osfc", kELMGetFracH2osfc);
+    check_col("h2osfc", kELMGetH2osfc);
+    check_col("qflx_snow_grnd", kELMGetQflxSnowGrnd);
 
     // ── Int output ──
     {
@@ -387,8 +387,8 @@ protected:
       if (!full.empty()) {
         auto expected = extract_natural_columns_int(full);
         std::vector<int> actual(numNatCol_);
-        ELMxxGetSnl(elm, actual.data(), numNatCol_, &ierr);
-        ASSERT_EQ(ierr, ELMXX_SUCCESS);
+        kELMGetSnl(elm, actual.data(), numNatCol_, &ierr);
+        ASSERT_EQ(ierr, KELM_SUCCESS);
         expect_eq_int(actual.data(), expected, numNatCol_, "snl");
       }
     }
@@ -399,45 +399,45 @@ protected:
   //   Fresh inputs only — elai and patch_column already in shared state.
   // ─────────────────────────────────────────────────────────────────
 
-  void load_sunshade_fresh_inputs(ELMxxType elm, int ts) {
+  void load_sunshade_fresh_inputs(kELMType elm, int ts) {
     auto inputs = reader().get_inputs("sunshade", ts);
-    ELMxxErrorCode ierr;
+    kELMErrorCode ierr;
 
     // Fresh patch-level scalar inputs
     {
       auto nat = extract_natural_patches(get_1d(inputs, "tlai_z"));
-      ELMxxSetTlaiZ(elm, nat.data(), numNatPatch_, &ierr);
-      ASSERT_EQ(ierr, ELMXX_SUCCESS);
+      kELMSetTlaiZ(elm, nat.data(), numNatPatch_, &ierr);
+      ASSERT_EQ(ierr, KELM_SUCCESS);
     }
     {
       auto nat = extract_natural_patches(get_1d(inputs, "fsun_z"));
-      ELMxxSetFsunZ(elm, nat.data(), numNatPatch_, &ierr);
-      ASSERT_EQ(ierr, ELMXX_SUCCESS);
+      kELMSetFsunZ(elm, nat.data(), numNatPatch_, &ierr);
+      ASSERT_EQ(ierr, KELM_SUCCESS);
     }
     {
       auto nat = extract_natural_patches(get_1d(inputs, "fabd_sun_z"));
-      ELMxxSetFabdSunZ(elm, nat.data(), numNatPatch_, &ierr);
-      ASSERT_EQ(ierr, ELMXX_SUCCESS);
+      kELMSetFabdSunZ(elm, nat.data(), numNatPatch_, &ierr);
+      ASSERT_EQ(ierr, KELM_SUCCESS);
     }
     {
       auto nat = extract_natural_patches(get_1d(inputs, "fabd_sha_z"));
-      ELMxxSetFabdShaZ(elm, nat.data(), numNatPatch_, &ierr);
-      ASSERT_EQ(ierr, ELMXX_SUCCESS);
+      kELMSetFabdShaZ(elm, nat.data(), numNatPatch_, &ierr);
+      ASSERT_EQ(ierr, KELM_SUCCESS);
     }
     {
       auto nat = extract_natural_patches(get_1d(inputs, "fabi_sun_z"));
-      ELMxxSetFabiSunZ(elm, nat.data(), numNatPatch_, &ierr);
-      ASSERT_EQ(ierr, ELMXX_SUCCESS);
+      kELMSetFabiSunZ(elm, nat.data(), numNatPatch_, &ierr);
+      ASSERT_EQ(ierr, KELM_SUCCESS);
     }
     {
       auto nat = extract_natural_patches(get_1d(inputs, "fabi_sha_z"));
-      ELMxxSetFabiShaZ(elm, nat.data(), numNatPatch_, &ierr);
-      ASSERT_EQ(ierr, ELMXX_SUCCESS);
+      kELMSetFabiShaZ(elm, nat.data(), numNatPatch_, &ierr);
+      ASSERT_EQ(ierr, KELM_SUCCESS);
     }
     {
       auto nat = extract_natural_patches_int(get_int(inputs, "nrad"));
-      ELMxxSetNrad(elm, nat.data(), numNatPatch_, &ierr);
-      ASSERT_EQ(ierr, ELMXX_SUCCESS);
+      kELMSetNrad(elm, nat.data(), numNatPatch_, &ierr);
+      ASSERT_EQ(ierr, KELM_SUCCESS);
     }
     // forc_solad: 1D (VIS only) → pack into 2D (P,2)
     {
@@ -446,8 +446,8 @@ protected:
       for (int i = 0; i < numNatPatch_; ++i) sol2d_rm[i * 2] = nat_vis[i];
       auto sol2d = to_layout_left(sol2d_rm, numNatPatch_, 2);
       int sz[2] = {numNatPatch_, 2};
-      ELMxxSetForcSolad(elm, sol2d.data(), sz, &ierr);
-      ASSERT_EQ(ierr, ELMXX_SUCCESS);
+      kELMSetForcSolad(elm, sol2d.data(), sz, &ierr);
+      ASSERT_EQ(ierr, KELM_SUCCESS);
     }
     // forc_solai: 1D (VIS only) → pack into 2D (P,2)
     {
@@ -456,14 +456,14 @@ protected:
       for (int i = 0; i < numNatPatch_; ++i) sol2d_rm[i * 2] = nat_vis[i];
       auto sol2d = to_layout_left(sol2d_rm, numNatPatch_, 2);
       int sz[2] = {numNatPatch_, 2};
-      ELMxxSetForcSolai(elm, sol2d.data(), sz, &ierr);
-      ASSERT_EQ(ierr, ELMXX_SUCCESS);
+      kELMSetForcSolai(elm, sol2d.data(), sz, &ierr);
+      ASSERT_EQ(ierr, KELM_SUCCESS);
     }
   }
 
-  void validate_sunshade_outputs(ELMxxType elm, int ts) {
+  void validate_sunshade_outputs(kELMType elm, int ts) {
     auto outputs = reader().get_outputs("sunshade", ts);
-    ELMxxErrorCode ierr;
+    kELMErrorCode ierr;
 
     auto check_patch = [&](const char *var, auto getter) {
       auto full = get_1d(outputs, var);
@@ -471,16 +471,16 @@ protected:
       auto expected = extract_natural_patches(full);
       std::vector<double> actual(numNatPatch_);
       getter(elm, actual.data(), numNatPatch_, &ierr);
-      ASSERT_EQ(ierr, ELMXX_SUCCESS);
+      ASSERT_EQ(ierr, KELM_SUCCESS);
       expect_near_1d(actual.data(), expected, numNatPatch_, RTOL_EXACT, var);
     };
-    check_patch("fsun", ELMxxGetFsun);
-    check_patch("laisun", ELMxxGetLaisun);
-    check_patch("laisha", ELMxxGetLaisha);
-    check_patch("laisun_z", ELMxxGetLaisunZ);
-    check_patch("laisha_z", ELMxxGetLaishaZ);
-    check_patch("parsun_z", ELMxxGetParsunZ);
-    check_patch("parsha_z", ELMxxGetParshaZ);
+    check_patch("fsun", kELMGetFsun);
+    check_patch("laisun", kELMGetLaisun);
+    check_patch("laisha", kELMGetLaisha);
+    check_patch("laisun_z", kELMGetLaisunZ);
+    check_patch("laisha_z", kELMGetLaishaZ);
+    check_patch("parsun_z", kELMGetParsunZ);
+    check_patch("parsha_z", kELMGetParshaZ);
   }
 
   // ─────────────────────────────────────────────────────────────────
@@ -490,9 +490,9 @@ protected:
   //   Fresh: all 2D albedo/absorption arrays
   // ─────────────────────────────────────────────────────────────────
 
-  void load_surfrad_fresh_inputs(ELMxxType elm, int ts) {
+  void load_surfrad_fresh_inputs(kELMType elm, int ts) {
     auto inputs = reader().get_inputs("surfrad", ts);
-    ELMxxErrorCode ierr;
+    kELMErrorCode ierr;
 
     // NOTE: snl, snow_depth, frac_sno flow from CanopyHydrology — NOT re-set.
     // NOTE: elai, patch_column are already in shared state — NOT re-set.
@@ -506,18 +506,18 @@ protected:
       auto cm = to_layout_left(nat, numNatCol_, n2);
       int sz[2] = {numNatCol_, n2};
       setter(elm, cm.data(), sz, &ierr);
-      ASSERT_EQ(ierr, ELMXX_SUCCESS);
+      ASSERT_EQ(ierr, KELM_SUCCESS);
     };
-    set_col_2d("albgrd", ELMxxSetAlbgrd);
-    set_col_2d("albgri", ELMxxSetAlbgri);
-    set_col_2d("albsod", ELMxxSetAlbsod);
-    set_col_2d("albsoi", ELMxxSetAlbsoi);
-    set_col_2d("albsnd_hst", ELMxxSetAlbsndHst);
-    set_col_2d("albsni_hst", ELMxxSetAlbsniHst);
-    set_col_2d("flx_absdv", ELMxxSetFlxAbsdv);
-    set_col_2d("flx_absdn", ELMxxSetFlxAbsdn);
-    set_col_2d("flx_absiv", ELMxxSetFlxAbsiv);
-    set_col_2d("flx_absin", ELMxxSetFlxAbsin);
+    set_col_2d("albgrd", kELMSetAlbgrd);
+    set_col_2d("albgri", kELMSetAlbgri);
+    set_col_2d("albsod", kELMSetAlbsod);
+    set_col_2d("albsoi", kELMSetAlbsoi);
+    set_col_2d("albsnd_hst", kELMSetAlbsndHst);
+    set_col_2d("albsni_hst", kELMSetAlbsniHst);
+    set_col_2d("flx_absdv", kELMSetFlxAbsdv);
+    set_col_2d("flx_absdn", kELMSetFlxAbsdn);
+    set_col_2d("flx_absiv", kELMSetFlxAbsiv);
+    set_col_2d("flx_absin", kELMSetFlxAbsin);
 
     // ── Patch 2D: solar forcing + albedo/transmittance ──
     auto set_patch_2d = [&](const char *var, auto setter) {
@@ -528,23 +528,23 @@ protected:
       auto cm = to_layout_left(nat, numNatPatch_, n2);
       int sz[2] = {numNatPatch_, n2};
       setter(elm, cm.data(), sz, &ierr);
-      ASSERT_EQ(ierr, ELMXX_SUCCESS);
+      ASSERT_EQ(ierr, KELM_SUCCESS);
     };
     // Overwrite forc_solad/forc_solai with true 2D (VIS+NIR)
-    set_patch_2d("forc_solad", ELMxxSetForcSolad);
-    set_patch_2d("forc_solai", ELMxxSetForcSolai);
-    set_patch_2d("albd", ELMxxSetAlbd);
-    set_patch_2d("albi", ELMxxSetAlbi);
-    set_patch_2d("fabd", ELMxxSetFabd);
-    set_patch_2d("fabi", ELMxxSetFabi);
-    set_patch_2d("ftdd", ELMxxSetFtdd);
-    set_patch_2d("ftid", ELMxxSetFtid);
-    set_patch_2d("ftii", ELMxxSetFtii);
+    set_patch_2d("forc_solad", kELMSetForcSolad);
+    set_patch_2d("forc_solai", kELMSetForcSolai);
+    set_patch_2d("albd", kELMSetAlbd);
+    set_patch_2d("albi", kELMSetAlbi);
+    set_patch_2d("fabd", kELMSetFabd);
+    set_patch_2d("fabi", kELMSetFabi);
+    set_patch_2d("ftdd", kELMSetFtdd);
+    set_patch_2d("ftid", kELMSetFtid);
+    set_patch_2d("ftii", kELMSetFtii);
   }
 
-  void validate_surfrad_outputs(ELMxxType elm, int ts) {
+  void validate_surfrad_outputs(kELMType elm, int ts) {
     auto outputs = reader().get_outputs("surfrad", ts);
-    ELMxxErrorCode ierr;
+    kELMErrorCode ierr;
 
     auto check_patch = [&](const char *var, auto getter) {
       auto full = get_1d(outputs, var);
@@ -552,26 +552,26 @@ protected:
       auto expected = extract_natural_patches(full);
       std::vector<double> actual(numNatPatch_);
       getter(elm, actual.data(), numNatPatch_, &ierr);
-      ASSERT_EQ(ierr, ELMXX_SUCCESS);
+      ASSERT_EQ(ierr, KELM_SUCCESS);
       expect_near_1d(actual.data(), expected, numNatPatch_, RTOL_EXACT, var);
     };
-    check_patch("fsa", ELMxxGetFsa);
-    check_patch("fsr", ELMxxGetFsr);
-    check_patch("sabv", ELMxxGetSabv);
-    check_patch("sabg", ELMxxGetSabg);
-    check_patch("sabg_soil", ELMxxGetSabgSoil);
-    check_patch("sabg_snow", ELMxxGetSabgSnow);
-    check_patch("sabg_pen", ELMxxGetSabgPen);
-    check_patch("fsa_r", ELMxxGetFsaR);
-    check_patch("fsun", ELMxxGetFsun);
-    check_patch("fsr_vis_d", ELMxxGetFsrVisD);
-    check_patch("fsr_vis_i", ELMxxGetFsrVisI);
-    check_patch("fsr_nir_d", ELMxxGetFsrNirD);
-    check_patch("fsr_nir_i", ELMxxGetFsrNirI);
-    check_patch("fsds_vis_d", ELMxxGetFsdsVisD);
-    check_patch("fsds_vis_i", ELMxxGetFsdsVisI);
-    check_patch("fsds_nir_d", ELMxxGetFsdsNirD);
-    check_patch("fsds_nir_i", ELMxxGetFsdsNirI);
+    check_patch("fsa", kELMGetFsa);
+    check_patch("fsr", kELMGetFsr);
+    check_patch("sabv", kELMGetSabv);
+    check_patch("sabg", kELMGetSabg);
+    check_patch("sabg_soil", kELMGetSabgSoil);
+    check_patch("sabg_snow", kELMGetSabgSnow);
+    check_patch("sabg_pen", kELMGetSabgPen);
+    check_patch("fsa_r", kELMGetFsaR);
+    check_patch("fsun", kELMGetFsun);
+    check_patch("fsr_vis_d", kELMGetFsrVisD);
+    check_patch("fsr_vis_i", kELMGetFsrVisI);
+    check_patch("fsr_nir_d", kELMGetFsrNirD);
+    check_patch("fsr_nir_i", kELMGetFsrNirI);
+    check_patch("fsds_vis_d", kELMGetFsdsVisD);
+    check_patch("fsds_vis_i", kELMGetFsdsVisI);
+    check_patch("fsds_nir_d", kELMGetFsdsNirD);
+    check_patch("fsds_nir_i", kELMGetFsdsNirI);
 
     // sabg_lyr is 2D (patches × NLEVSNO+1)
     {
@@ -581,8 +581,8 @@ protected:
         auto expected = extract_natural_patches_2d(full, n1, n2);
         std::vector<double> actual_cm(numNatPatch_ * n2);
         int sz[2] = {numNatPatch_, n2};
-        ELMxxGetSabgLyr(elm, actual_cm.data(), sz, &ierr);
-        ASSERT_EQ(ierr, ELMXX_SUCCESS);
+        kELMGetSabgLyr(elm, actual_cm.data(), sz, &ierr);
+        ASSERT_EQ(ierr, KELM_SUCCESS);
         auto actual = to_row_major(actual_cm, numNatPatch_, n2);
         expect_near_2d(actual.data(), expected, numNatPatch_, n2, RTOL_EXACT,
                        "sabg_lyr");
@@ -595,8 +595,8 @@ protected:
       if (!full.empty()) {
         auto expected = extract_natural_columns(full);
         std::vector<double> actual(numNatCol_);
-        ELMxxGetSubSurfAbsSW(elm, actual.data(), numNatCol_, &ierr);
-        ASSERT_EQ(ierr, ELMXX_SUCCESS);
+        kELMGetSubSurfAbsSW(elm, actual.data(), numNatCol_, &ierr);
+        ASSERT_EQ(ierr, KELM_SUCCESS);
         expect_near_1d(actual.data(), expected, numNatCol_, RTOL_EXACT,
                        "sub_surf_abs_SW");
       }
@@ -611,9 +611,9 @@ protected:
   //   canyon solver accumulates small FP differences across iterations.
   // ─────────────────────────────────────────────────────────────────
 
-  void load_urbanrad_inputs(ELMxxType elm, int ts) {
+  void load_urbanrad_inputs(kELMType elm, int ts) {
     auto inputs = reader().get_inputs("urbanrad", ts);
-    ELMxxErrorCode ierr;
+    kELMErrorCode ierr;
 
     // ── Helper: set landunit-level 1D input ──
     auto setLun1D = [&](const char *var, auto setFn) {
@@ -621,7 +621,7 @@ protected:
       if (full.empty()) return;
       auto nat = extract_urban_lun(full);
       setFn(elm, nat.data(), numUrbanLandunits_, &ierr);
-      ASSERT_EQ(ierr, ELMXX_SUCCESS) << "setLun1D failed for " << var;
+      ASSERT_EQ(ierr, KELM_SUCCESS) << "setLun1D failed for " << var;
     };
 
     // ── Helper: set landunit-level 2D input ──
@@ -633,7 +633,7 @@ protected:
       auto cm = to_layout_left(nat, numUrbanLandunits_, dim2);
       int sz[2] = {numUrbanLandunits_, dim2};
       setFn(elm, cm.data(), sz, &ierr);
-      ASSERT_EQ(ierr, ELMXX_SUCCESS) << "setLun2D failed for " << var;
+      ASSERT_EQ(ierr, KELM_SUCCESS) << "setLun2D failed for " << var;
     };
 
     // ── Helper: extract per-surface 1D from column-level data ──
@@ -644,7 +644,7 @@ protected:
       for (int l = 0; l < numUrbanLandunits_; ++l)
         buf[l] = full[urban_col_by_surf_[l * NUM_URBAN_SURF + surfIdx]];
       setFn(elm, buf.data(), numUrbanLandunits_, &ierr);
-      ASSERT_EQ(ierr, ELMXX_SUCCESS) << "setColToSurf1D failed for " << var;
+      ASSERT_EQ(ierr, KELM_SUCCESS) << "setColToSurf1D failed for " << var;
     };
 
     // ── Helper: extract per-landunit 1D from patch-level data ──
@@ -657,7 +657,7 @@ protected:
       for (int l = 0; l < numUrbanLandunits_; ++l)
         buf[l] = full[urban_patch_by_surf_[l * NUM_URBAN_SURF + SURF_ROOF]];
       setFn(elm, buf.data(), numUrbanLandunits_, &ierr);
-      ASSERT_EQ(ierr, ELMXX_SUCCESS) << "setPatchToLun1D failed for " << var;
+      ASSERT_EQ(ierr, KELM_SUCCESS) << "setPatchToLun1D failed for " << var;
     };
 
     // ── Helper: extract per-landunit 2D from patch-level data ──
@@ -675,69 +675,69 @@ protected:
       auto cm = to_layout_left(nat_rm, numUrbanLandunits_, dim2);
       int sz[2] = {numUrbanLandunits_, dim2};
       setFn(elm, cm.data(), sz, &ierr);
-      ASSERT_EQ(ierr, ELMXX_SUCCESS) << "setPatchToLun2D failed for " << var;
+      ASSERT_EQ(ierr, KELM_SUCCESS) << "setPatchToLun2D failed for " << var;
     };
 
     // ── Canyon geometry ──
-    setLun1D("canyon_hwr",  ELMxxSetUrbanCanyonHWR);
-    setLun1D("wtroad_perv", ELMxxSetUrbanWtRoadPerv);
+    setLun1D("canyon_hwr",  kELMSetUrbanCanyonHWR);
+    setLun1D("wtroad_perv", kELMSetUrbanWtRoadPerv);
 
     // ── View factors ──
-    setLun1D("vf_sr", ELMxxSetUrbanViewFactorSR);
-    setLun1D("vf_sw", ELMxxSetUrbanViewFactorSW);
-    setLun1D("vf_wr", ELMxxSetUrbanViewFactorWR);
-    setLun1D("vf_rw", ELMxxSetUrbanViewFactorRW);
-    setLun1D("vf_ww", ELMxxSetUrbanViewFactorWW);
+    setLun1D("vf_sr", kELMSetUrbanViewFactorSR);
+    setLun1D("vf_sw", kELMSetUrbanViewFactorSW);
+    setLun1D("vf_wr", kELMSetUrbanViewFactorWR);
+    setLun1D("vf_rw", kELMSetUrbanViewFactorRW);
+    setLun1D("vf_ww", kELMSetUrbanViewFactorWW);
 
     // ── Emissivities ──
-    setLun1D("em_roof",    ELMxxSetUrbanEmissivityRoof);
-    setLun1D("em_wall",    ELMxxSetUrbanEmissivityWall);
-    setLun1D("em_improad", ELMxxSetUrbanEmissivityImpRoad);
-    setLun1D("em_perroad", ELMxxSetUrbanEmissivityPerRoad);
+    setLun1D("em_roof",    kELMSetUrbanEmissivityRoof);
+    setLun1D("em_wall",    kELMSetUrbanEmissivityWall);
+    setLun1D("em_improad", kELMSetUrbanEmissivityImpRoad);
+    setLun1D("em_perroad", kELMSetUrbanEmissivityPerRoad);
 
     // ── SW absorption (2D: L × NUMRAD) ──
-    setLun2D("sabs_roof_dir",       2, ELMxxSetUrbanSabsDirRoof);
-    setLun2D("sabs_roof_dif",       2, ELMxxSetUrbanSabsDifRoof);
-    setLun2D("sabs_sunwall_dir",    2, ELMxxSetUrbanSabsDirSunWall);
-    setLun2D("sabs_sunwall_dif",    2, ELMxxSetUrbanSabsDifSunWall);
-    setLun2D("sabs_shadewall_dir",  2, ELMxxSetUrbanSabsDirShadeWall);
-    setLun2D("sabs_shadewall_dif",  2, ELMxxSetUrbanSabsDifShadeWall);
-    setLun2D("sabs_improad_dir",    2, ELMxxSetUrbanSabsDirImpRoad);
-    setLun2D("sabs_improad_dif",    2, ELMxxSetUrbanSabsDifImpRoad);
-    setLun2D("sabs_perroad_dir",    2, ELMxxSetUrbanSabsDirPerRoad);
-    setLun2D("sabs_perroad_dif",    2, ELMxxSetUrbanSabsDifPerRoad);
+    setLun2D("sabs_roof_dir",       2, kELMSetUrbanSabsDirRoof);
+    setLun2D("sabs_roof_dif",       2, kELMSetUrbanSabsDifRoof);
+    setLun2D("sabs_sunwall_dir",    2, kELMSetUrbanSabsDirSunWall);
+    setLun2D("sabs_sunwall_dif",    2, kELMSetUrbanSabsDifSunWall);
+    setLun2D("sabs_shadewall_dir",  2, kELMSetUrbanSabsDirShadeWall);
+    setLun2D("sabs_shadewall_dif",  2, kELMSetUrbanSabsDifShadeWall);
+    setLun2D("sabs_improad_dir",    2, kELMSetUrbanSabsDirImpRoad);
+    setLun2D("sabs_improad_dif",    2, kELMSetUrbanSabsDifImpRoad);
+    setLun2D("sabs_perroad_dir",    2, kELMSetUrbanSabsDirPerRoad);
+    setLun2D("sabs_perroad_dif",    2, kELMSetUrbanSabsDifPerRoad);
 
     // ── Surface temperatures (column-level, dispatched by surface type) ──
-    setColToSurf1D("t_grnd", SURF_ROOF,      ELMxxSetUrbanTempRoof);
-    setColToSurf1D("t_grnd", SURF_SUNWALL,   ELMxxSetUrbanTempSunWall);
-    setColToSurf1D("t_grnd", SURF_SHADEWALL, ELMxxSetUrbanTempShadeWall);
-    setColToSurf1D("t_grnd", SURF_IMPROAD,   ELMxxSetUrbanTempImpRoad);
-    setColToSurf1D("t_grnd", SURF_PERROAD,   ELMxxSetUrbanTempPerRoad);
+    setColToSurf1D("t_grnd", SURF_ROOF,      kELMSetUrbanTempRoof);
+    setColToSurf1D("t_grnd", SURF_SUNWALL,   kELMSetUrbanTempSunWall);
+    setColToSurf1D("t_grnd", SURF_SHADEWALL, kELMSetUrbanTempShadeWall);
+    setColToSurf1D("t_grnd", SURF_IMPROAD,   kELMSetUrbanTempImpRoad);
+    setColToSurf1D("t_grnd", SURF_PERROAD,   kELMSetUrbanTempPerRoad);
 
     // ── Snow fractions (column-level, dispatched by surface type) ──
-    setColToSurf1D("frac_sno", SURF_ROOF,    ELMxxSetUrbanFracSnoRoof);
-    setColToSurf1D("frac_sno", SURF_IMPROAD, ELMxxSetUrbanFracSnoImpRoad);
-    setColToSurf1D("frac_sno", SURF_PERROAD, ELMxxSetUrbanFracSnoPerRoad);
+    setColToSurf1D("frac_sno", SURF_ROOF,    kELMSetUrbanFracSnoRoof);
+    setColToSurf1D("frac_sno", SURF_IMPROAD, kELMSetUrbanFracSnoImpRoad);
+    setColToSurf1D("frac_sno", SURF_PERROAD, kELMSetUrbanFracSnoPerRoad);
 
     // ── Atmospheric forcing (patch-level → per-landunit) ──
-    setPatchToLun1D("forc_lwrad", ELMxxSetUrbanForcLwDown);
-    setPatchToLun2D("forc_solad", 2, ELMxxSetUrbanForcSolad);
-    setPatchToLun2D("forc_solai", 2, ELMxxSetUrbanForcSolai);
+    setPatchToLun1D("forc_lwrad", kELMSetUrbanForcLwDown);
+    setPatchToLun2D("forc_solad", 2, kELMSetUrbanForcSolad);
+    setPatchToLun2D("forc_solai", 2, kELMSetUrbanForcSolai);
   }
 
-  void validate_urbanrad_outputs(ELMxxType elm, int ts) {
+  void validate_urbanrad_outputs(kELMType elm, int ts) {
     auto outputs = reader().get_outputs("urbanrad", ts);
-    ELMxxErrorCode ierr;
+    kELMErrorCode ierr;
 
     // Compare per-surface 1D output against Fortran per-patch reference.
-    // For each surface, get ELMxx per-landunit values, compare with the
+    // For each surface, get kELM per-landunit values, compare with the
     // corresponding full-grid patch value from the binary.
     auto check_urban_surf = [&](const char *var, int surfIdx, auto getter) {
       auto full = get_1d(outputs, var);
       if (full.empty()) return;
       std::vector<double> computed(numUrbanLandunits_);
       getter(elm, computed.data(), numUrbanLandunits_, &ierr);
-      ASSERT_EQ(ierr, ELMXX_SUCCESS) << var;
+      ASSERT_EQ(ierr, KELM_SUCCESS) << var;
       for (int l = 0; l < numUrbanLandunits_; ++l) {
         int fp = urban_patch_by_surf_[l * NUM_URBAN_SURF + surfIdx];
         double expected = full[fp];
@@ -752,46 +752,46 @@ protected:
     };
 
     // eflx_lwrad_net → NetLw per surface
-    check_urban_surf("eflx_lwrad_net", SURF_ROOF,      ELMxxGetUrbanNetLwRoof);
-    check_urban_surf("eflx_lwrad_net", SURF_SUNWALL,   ELMxxGetUrbanNetLwSunWall);
-    check_urban_surf("eflx_lwrad_net", SURF_SHADEWALL, ELMxxGetUrbanNetLwShadeWall);
-    check_urban_surf("eflx_lwrad_net", SURF_IMPROAD,   ELMxxGetUrbanNetLwImpRoad);
-    check_urban_surf("eflx_lwrad_net", SURF_PERROAD,   ELMxxGetUrbanNetLwPerRoad);
+    check_urban_surf("eflx_lwrad_net", SURF_ROOF,      kELMGetUrbanNetLwRoof);
+    check_urban_surf("eflx_lwrad_net", SURF_SUNWALL,   kELMGetUrbanNetLwSunWall);
+    check_urban_surf("eflx_lwrad_net", SURF_SHADEWALL, kELMGetUrbanNetLwShadeWall);
+    check_urban_surf("eflx_lwrad_net", SURF_IMPROAD,   kELMGetUrbanNetLwImpRoad);
+    check_urban_surf("eflx_lwrad_net", SURF_PERROAD,   kELMGetUrbanNetLwPerRoad);
 
     // eflx_lwrad_out → UpLw per surface
-    check_urban_surf("eflx_lwrad_out", SURF_ROOF,      ELMxxGetUrbanUpLwRoof);
-    check_urban_surf("eflx_lwrad_out", SURF_SUNWALL,   ELMxxGetUrbanUpLwSunWall);
-    check_urban_surf("eflx_lwrad_out", SURF_SHADEWALL, ELMxxGetUrbanUpLwShadeWall);
-    check_urban_surf("eflx_lwrad_out", SURF_IMPROAD,   ELMxxGetUrbanUpLwImpRoad);
-    check_urban_surf("eflx_lwrad_out", SURF_PERROAD,   ELMxxGetUrbanUpLwPerRoad);
+    check_urban_surf("eflx_lwrad_out", SURF_ROOF,      kELMGetUrbanUpLwRoof);
+    check_urban_surf("eflx_lwrad_out", SURF_SUNWALL,   kELMGetUrbanUpLwSunWall);
+    check_urban_surf("eflx_lwrad_out", SURF_SHADEWALL, kELMGetUrbanUpLwShadeWall);
+    check_urban_surf("eflx_lwrad_out", SURF_IMPROAD,   kELMGetUrbanUpLwImpRoad);
+    check_urban_surf("eflx_lwrad_out", SURF_PERROAD,   kELMGetUrbanUpLwPerRoad);
 
     // sabg → Sabg per surface
-    check_urban_surf("sabg", SURF_ROOF,      ELMxxGetUrbanSabgRoof);
-    check_urban_surf("sabg", SURF_SUNWALL,   ELMxxGetUrbanSabgSunWall);
-    check_urban_surf("sabg", SURF_SHADEWALL, ELMxxGetUrbanSabgShadeWall);
-    check_urban_surf("sabg", SURF_IMPROAD,   ELMxxGetUrbanSabgImpRoad);
-    check_urban_surf("sabg", SURF_PERROAD,   ELMxxGetUrbanSabgPerRoad);
+    check_urban_surf("sabg", SURF_ROOF,      kELMGetUrbanSabgRoof);
+    check_urban_surf("sabg", SURF_SUNWALL,   kELMGetUrbanSabgSunWall);
+    check_urban_surf("sabg", SURF_SHADEWALL, kELMGetUrbanSabgShadeWall);
+    check_urban_surf("sabg", SURF_IMPROAD,   kELMGetUrbanSabgImpRoad);
+    check_urban_surf("sabg", SURF_PERROAD,   kELMGetUrbanSabgPerRoad);
 
     // fsa → Fsa per surface
-    check_urban_surf("fsa", SURF_ROOF,      ELMxxGetUrbanFsaRoof);
-    check_urban_surf("fsa", SURF_SUNWALL,   ELMxxGetUrbanFsaSunWall);
-    check_urban_surf("fsa", SURF_SHADEWALL, ELMxxGetUrbanFsaShadeWall);
-    check_urban_surf("fsa", SURF_IMPROAD,   ELMxxGetUrbanFsaImpRoad);
-    check_urban_surf("fsa", SURF_PERROAD,   ELMxxGetUrbanFsaPerRoad);
+    check_urban_surf("fsa", SURF_ROOF,      kELMGetUrbanFsaRoof);
+    check_urban_surf("fsa", SURF_SUNWALL,   kELMGetUrbanFsaSunWall);
+    check_urban_surf("fsa", SURF_SHADEWALL, kELMGetUrbanFsaShadeWall);
+    check_urban_surf("fsa", SURF_IMPROAD,   kELMGetUrbanFsaImpRoad);
+    check_urban_surf("fsa", SURF_PERROAD,   kELMGetUrbanFsaPerRoad);
 
     // fsa_u → FsaU per surface
-    check_urban_surf("fsa_u", SURF_ROOF,      ELMxxGetUrbanFsaURoof);
-    check_urban_surf("fsa_u", SURF_SUNWALL,   ELMxxGetUrbanFsaUSunWall);
-    check_urban_surf("fsa_u", SURF_SHADEWALL, ELMxxGetUrbanFsaUShadeWall);
-    check_urban_surf("fsa_u", SURF_IMPROAD,   ELMxxGetUrbanFsaUImpRoad);
-    check_urban_surf("fsa_u", SURF_PERROAD,   ELMxxGetUrbanFsaUPerRoad);
+    check_urban_surf("fsa_u", SURF_ROOF,      kELMGetUrbanFsaURoof);
+    check_urban_surf("fsa_u", SURF_SUNWALL,   kELMGetUrbanFsaUSunWall);
+    check_urban_surf("fsa_u", SURF_SHADEWALL, kELMGetUrbanFsaUShadeWall);
+    check_urban_surf("fsa_u", SURF_IMPROAD,   kELMGetUrbanFsaUImpRoad);
+    check_urban_surf("fsa_u", SURF_PERROAD,   kELMGetUrbanFsaUPerRoad);
 
     // eflx_lwrad_net_u — same C++ getter as eflx_lwrad_net (urban-only variant)
-    check_urban_surf("eflx_lwrad_net_u", SURF_ROOF,      ELMxxGetUrbanNetLwRoof);
-    check_urban_surf("eflx_lwrad_net_u", SURF_SUNWALL,   ELMxxGetUrbanNetLwSunWall);
-    check_urban_surf("eflx_lwrad_net_u", SURF_SHADEWALL, ELMxxGetUrbanNetLwShadeWall);
-    check_urban_surf("eflx_lwrad_net_u", SURF_IMPROAD,   ELMxxGetUrbanNetLwImpRoad);
-    check_urban_surf("eflx_lwrad_net_u", SURF_PERROAD,   ELMxxGetUrbanNetLwPerRoad);
+    check_urban_surf("eflx_lwrad_net_u", SURF_ROOF,      kELMGetUrbanNetLwRoof);
+    check_urban_surf("eflx_lwrad_net_u", SURF_SUNWALL,   kELMGetUrbanNetLwSunWall);
+    check_urban_surf("eflx_lwrad_net_u", SURF_SHADEWALL, kELMGetUrbanNetLwShadeWall);
+    check_urban_surf("eflx_lwrad_net_u", SURF_IMPROAD,   kELMGetUrbanNetLwImpRoad);
+    check_urban_surf("eflx_lwrad_net_u", SURF_PERROAD,   kELMGetUrbanNetLwPerRoad);
   }
 
   // ─────────────────────────────────────────────────────────────────
@@ -824,9 +824,9 @@ protected:
     }
   }
 
-  void load_urbanflux_inputs(ELMxxType elm, int ts) {
+  void load_urbanflux_inputs(kELMType elm, int ts) {
     auto inputs = reader().get_inputs("urbanflux", ts);
-    ELMxxErrorCode ierr;
+    kELMErrorCode ierr;
 
     // ── Helper lambdas (same pattern as urbanrad) ──
 
@@ -835,7 +835,7 @@ protected:
       if (full.empty()) return;
       auto urb = extract_urban_lun(full);
       setFn(elm, urb.data(), numUrbanLandunits_, &ierr);
-      ASSERT_EQ(ierr, ELMXX_SUCCESS) << "setLun1D failed for " << var;
+      ASSERT_EQ(ierr, KELM_SUCCESS) << "setLun1D failed for " << var;
     };
 
     auto setColToSurf1D = [&](const char *var, int surfIdx, auto setFn) {
@@ -845,7 +845,7 @@ protected:
       for (int l = 0; l < numUrbanLandunits_; ++l)
         buf[l] = full[urban_col_by_surf_[l * NUM_URBAN_SURF + surfIdx]];
       setFn(elm, buf.data(), numUrbanLandunits_, &ierr);
-      ASSERT_EQ(ierr, ELMXX_SUCCESS) << "setColToSurf1D failed for " << var;
+      ASSERT_EQ(ierr, KELM_SUCCESS) << "setColToSurf1D failed for " << var;
     };
 
     auto setPatchToLun1D = [&](const char *var, auto setFn) {
@@ -855,17 +855,17 @@ protected:
       for (int l = 0; l < numUrbanLandunits_; ++l)
         buf[l] = full[urban_patch_by_surf_[l * NUM_URBAN_SURF + SURF_ROOF]];
       setFn(elm, buf.data(), numUrbanLandunits_, &ierr);
-      ASSERT_EQ(ierr, ELMXX_SUCCESS) << "setPatchToLun1D failed for " << var;
+      ASSERT_EQ(ierr, KELM_SUCCESS) << "setPatchToLun1D failed for " << var;
     };
 
     // ── Canyon geometry (landunit-level) ──
-    setLun1D("canyon_hwr",       ELMxxSetUrbanCanyonHWR);
-    setLun1D("wtroad_perv",      ELMxxSetUrbanWtRoadPerv);
-    setLun1D("z_0_town",         ELMxxSetUrbanZ0Town);
-    setLun1D("z_d_town",         ELMxxSetUrbanZDTown);
-    setLun1D("ht_roof",          ELMxxSetUrbanHtRoof);
-    setLun1D("wtlunit_roof",     ELMxxSetUrbanWtRoof);
-    setLun1D("wind_hgt_canyon",  ELMxxSetUrbanWindHgtCanyon);
+    setLun1D("canyon_hwr",       kELMSetUrbanCanyonHWR);
+    setLun1D("wtroad_perv",      kELMSetUrbanWtRoadPerv);
+    setLun1D("z_0_town",         kELMSetUrbanZ0Town);
+    setLun1D("z_d_town",         kELMSetUrbanZDTown);
+    setLun1D("ht_roof",          kELMSetUrbanHtRoof);
+    setLun1D("wtlunit_roof",     kELMSetUrbanWtRoof);
+    setLun1D("wind_hgt_canyon",  kELMSetUrbanWindHgtCanyon);
 
     // ── Atmospheric forcing (gridcell-level → per-LU broadcast) ──
     {
@@ -893,36 +893,36 @@ protected:
         v[i]    = forc_v[gc_0based];
       }
 
-      ELMxxSetUrbanForcT(elm, t.data(), numUrbanLandunits_, &ierr);
-      ASSERT_EQ(ierr, ELMXX_SUCCESS);
-      ELMxxSetUrbanForcTh(elm, th.data(), numUrbanLandunits_, &ierr);
-      ASSERT_EQ(ierr, ELMXX_SUCCESS);
-      ELMxxSetUrbanForcQ(elm, q.data(), numUrbanLandunits_, &ierr);
-      ASSERT_EQ(ierr, ELMXX_SUCCESS);
-      ELMxxSetUrbanForcPbot(elm, pbot.data(), numUrbanLandunits_, &ierr);
-      ASSERT_EQ(ierr, ELMXX_SUCCESS);
-      ELMxxSetUrbanForcRho(elm, rho.data(), numUrbanLandunits_, &ierr);
-      ASSERT_EQ(ierr, ELMXX_SUCCESS);
-      ELMxxSetUrbanForcU(elm, u.data(), numUrbanLandunits_, &ierr);
-      ASSERT_EQ(ierr, ELMXX_SUCCESS);
-      ELMxxSetUrbanForcV(elm, v.data(), numUrbanLandunits_, &ierr);
-      ASSERT_EQ(ierr, ELMXX_SUCCESS);
+      kELMSetUrbanForcT(elm, t.data(), numUrbanLandunits_, &ierr);
+      ASSERT_EQ(ierr, KELM_SUCCESS);
+      kELMSetUrbanForcTh(elm, th.data(), numUrbanLandunits_, &ierr);
+      ASSERT_EQ(ierr, KELM_SUCCESS);
+      kELMSetUrbanForcQ(elm, q.data(), numUrbanLandunits_, &ierr);
+      ASSERT_EQ(ierr, KELM_SUCCESS);
+      kELMSetUrbanForcPbot(elm, pbot.data(), numUrbanLandunits_, &ierr);
+      ASSERT_EQ(ierr, KELM_SUCCESS);
+      kELMSetUrbanForcRho(elm, rho.data(), numUrbanLandunits_, &ierr);
+      ASSERT_EQ(ierr, KELM_SUCCESS);
+      kELMSetUrbanForcU(elm, u.data(), numUrbanLandunits_, &ierr);
+      ASSERT_EQ(ierr, KELM_SUCCESS);
+      kELMSetUrbanForcV(elm, v.data(), numUrbanLandunits_, &ierr);
+      ASSERT_EQ(ierr, KELM_SUCCESS);
     }
 
     // ── Height forcing (patch-level → per-LU via roof patch) ──
-    setPatchToLun1D("forc_hgt_u_patch", ELMxxSetUrbanForcHgtU);
-    setPatchToLun1D("forc_hgt_t_patch", ELMxxSetUrbanForcHgtT);
+    setPatchToLun1D("forc_hgt_u_patch", kELMSetUrbanForcHgtU);
+    setPatchToLun1D("forc_hgt_t_patch", kELMSetUrbanForcHgtT);
 
     // ── Surface temperatures (column-level, dispatched by surface type) ──
-    setColToSurf1D("t_grnd", SURF_ROOF,      ELMxxSetUrbanTempRoof);
-    setColToSurf1D("t_grnd", SURF_SUNWALL,   ELMxxSetUrbanTempSunWall);
-    setColToSurf1D("t_grnd", SURF_SHADEWALL, ELMxxSetUrbanTempShadeWall);
-    setColToSurf1D("t_grnd", SURF_IMPROAD,   ELMxxSetUrbanTempImpRoad);
-    setColToSurf1D("t_grnd", SURF_PERROAD,   ELMxxSetUrbanTempPerRoad);
+    setColToSurf1D("t_grnd", SURF_ROOF,      kELMSetUrbanTempRoof);
+    setColToSurf1D("t_grnd", SURF_SUNWALL,   kELMSetUrbanTempSunWall);
+    setColToSurf1D("t_grnd", SURF_SHADEWALL, kELMSetUrbanTempShadeWall);
+    setColToSurf1D("t_grnd", SURF_IMPROAD,   kELMSetUrbanTempImpRoad);
+    setColToSurf1D("t_grnd", SURF_PERROAD,   kELMSetUrbanTempPerRoad);
 
     // ── Canyon air state (landunit-level, in/out) ──
-    setLun1D("taf", ELMxxSetUrbanTaf);
-    setLun1D("qaf", ELMxxSetUrbanQaf);
+    setLun1D("taf", kELMSetUrbanTaf);
+    setLun1D("qaf", kELMSetUrbanQaf);
 
     // ── Wet fractions (computed from column-level snow_depth, h2osoi) ──
     {
@@ -936,8 +936,8 @@ protected:
         int c = urban_col_by_surf_[l * NUM_URBAN_SURF + SURF_ROOF];
         fwet_roof[l] = compute_urban_fwet(full_sd[c], full_liq[c], full_ice[c]);
       }
-      ELMxxSetUrbanFwetRoof(elm, fwet_roof.data(), numUrbanLandunits_, &ierr);
-      ASSERT_EQ(ierr, ELMXX_SUCCESS);
+      kELMSetUrbanFwetRoof(elm, fwet_roof.data(), numUrbanLandunits_, &ierr);
+      ASSERT_EQ(ierr, KELM_SUCCESS);
 
       // Impervious road wet fraction
       std::vector<double> fwet_imp(numUrbanLandunits_);
@@ -945,12 +945,12 @@ protected:
         int c = urban_col_by_surf_[l * NUM_URBAN_SURF + SURF_IMPROAD];
         fwet_imp[l] = compute_urban_fwet(full_sd[c], full_liq[c], full_ice[c]);
       }
-      ELMxxSetUrbanFwetImproad(elm, fwet_imp.data(), numUrbanLandunits_, &ierr);
-      ASSERT_EQ(ierr, ELMXX_SUCCESS);
+      kELMSetUrbanFwetImproad(elm, fwet_imp.data(), numUrbanLandunits_, &ierr);
+      ASSERT_EQ(ierr, KELM_SUCCESS);
     }
 
     // ── Ground humidity (ELM's qg/dqgdT: urban CanopyTemperature is not
-    //    an ELMxx kernel yet) and the pervious road's partition inputs ──
+    //    an kELM kernel yet) and the pervious road's partition inputs ──
     {
       const auto full_qg    = get_1d(inputs, "qg");
       const auto full_dqgdt = get_1d(inputs, "dqgdT");
@@ -963,10 +963,10 @@ protected:
           qg[l] = full_qg[c];
           dq[l] = full_dqgdt[c];
         }
-        ELMxxSetUrbanQg(elm, s, qg.data(), numUrbanLandunits_, &ierr);
-        ASSERT_EQ(ierr, ELMXX_SUCCESS);
-        ELMxxSetUrbanDqgdT(elm, s, dq.data(), numUrbanLandunits_, &ierr);
-        ASSERT_EQ(ierr, ELMXX_SUCCESS);
+        kELMSetUrbanQg(elm, s, qg.data(), numUrbanLandunits_, &ierr);
+        ASSERT_EQ(ierr, KELM_SUCCESS);
+        kELMSetUrbanDqgdT(elm, s, dq.data(), numUrbanLandunits_, &ierr);
+        ASSERT_EQ(ierr, KELM_SUCCESS);
       }
       std::vector<double> alpha(numUrbanLandunits_), fsno(numUrbanLandunits_);
       for (int l = 0; l < numUrbanLandunits_; ++l) {
@@ -974,16 +974,16 @@ protected:
         alpha[l] = full_alpha[c];
         fsno[l]  = full_fsno[c];
       }
-      ELMxxSetUrbanSoilalphaU(elm, alpha.data(), numUrbanLandunits_, &ierr);
-      ASSERT_EQ(ierr, ELMXX_SUCCESS);
-      ELMxxSetUrbanFracSnoPerRoad(elm, fsno.data(), numUrbanLandunits_, &ierr);
-      ASSERT_EQ(ierr, ELMXX_SUCCESS);
+      kELMSetUrbanSoilalphaU(elm, alpha.data(), numUrbanLandunits_, &ierr);
+      ASSERT_EQ(ierr, KELM_SUCCESS);
+      kELMSetUrbanFracSnoPerRoad(elm, fsno.data(), numUrbanLandunits_, &ierr);
+      ASSERT_EQ(ierr, KELM_SUCCESS);
     }
   }
 
-  void validate_urbanflux_outputs(ELMxxType elm, int ts) {
+  void validate_urbanflux_outputs(kELMType elm, int ts) {
     auto outputs = reader().get_outputs("urbanflux", ts);
-    ELMxxErrorCode ierr;
+    kELMErrorCode ierr;
 
     // ── Helper: compare per-surface output against Fortran patch-level data ──
     auto check_urban_surf = [&](const char *var, int surfIdx, auto getter) {
@@ -991,7 +991,7 @@ protected:
       if (full.empty()) return;
       std::vector<double> computed(numUrbanLandunits_);
       getter(elm, computed.data(), numUrbanLandunits_, &ierr);
-      ASSERT_EQ(ierr, ELMXX_SUCCESS) << var;
+      ASSERT_EQ(ierr, KELM_SUCCESS) << var;
       for (int l = 0; l < numUrbanLandunits_; ++l) {
         int fp = urban_patch_by_surf_[l * NUM_URBAN_SURF + surfIdx];
         double expected = full[fp];
@@ -1012,7 +1012,7 @@ protected:
       auto expected = extract_urban_lun(full);
       std::vector<double> computed(numUrbanLandunits_);
       getter(elm, computed.data(), numUrbanLandunits_, &ierr);
-      ASSERT_EQ(ierr, ELMXX_SUCCESS) << var;
+      ASSERT_EQ(ierr, KELM_SUCCESS) << var;
       for (int l = 0; l < numUrbanLandunits_; ++l) {
         if (std::fabs(expected[l]) >= 1.0e+35) continue;
         double denom = std::max(std::fabs(expected[l]), 1.0e-30);
@@ -1025,32 +1025,32 @@ protected:
     };
 
     // ── Landunit-level: canyon air state ──
-    check_urban_lun("taf", ELMxxGetUrbanTaf);
-    check_urban_lun("qaf", ELMxxGetUrbanQaf);
+    check_urban_lun("taf", kELMGetUrbanTaf);
+    check_urban_lun("qaf", kELMGetUrbanQaf);
 
     // ── Per-surface cgrnds (5 surfaces) ──
-    check_urban_surf("cgrnds", SURF_ROOF,      ELMxxGetUrbanCgrndsRoof);
-    check_urban_surf("cgrnds", SURF_SUNWALL,   ELMxxGetUrbanCgrndsSunWall);
-    check_urban_surf("cgrnds", SURF_SHADEWALL, ELMxxGetUrbanCgrndsShadeWall);
-    check_urban_surf("cgrnds", SURF_IMPROAD,   ELMxxGetUrbanCgrndsImpRoad);
-    check_urban_surf("cgrnds", SURF_PERROAD,   ELMxxGetUrbanCgrndsPerRoad);
+    check_urban_surf("cgrnds", SURF_ROOF,      kELMGetUrbanCgrndsRoof);
+    check_urban_surf("cgrnds", SURF_SUNWALL,   kELMGetUrbanCgrndsSunWall);
+    check_urban_surf("cgrnds", SURF_SHADEWALL, kELMGetUrbanCgrndsShadeWall);
+    check_urban_surf("cgrnds", SURF_IMPROAD,   kELMGetUrbanCgrndsImpRoad);
+    check_urban_surf("cgrnds", SURF_PERROAD,   kELMGetUrbanCgrndsPerRoad);
 
     // ── Per-surface cgrndl (roof only — only getter available) ──
-    check_urban_surf("cgrndl", SURF_ROOF, ELMxxGetUrbanCgrndlRoof);
+    check_urban_surf("cgrndl", SURF_ROOF, kELMGetUrbanCgrndlRoof);
 
     // ── Per-surface sensible heat flux (5 surfaces) ──
-    check_urban_surf("eflx_sh_grnd", SURF_ROOF,      ELMxxGetUrbanEflxShGrndRoof);
-    check_urban_surf("eflx_sh_grnd", SURF_SUNWALL,   ELMxxGetUrbanEflxShGrndSunWall);
-    check_urban_surf("eflx_sh_grnd", SURF_SHADEWALL, ELMxxGetUrbanEflxShGrndShadeWall);
-    check_urban_surf("eflx_sh_grnd", SURF_IMPROAD,   ELMxxGetUrbanEflxShGrndImpRoad);
-    check_urban_surf("eflx_sh_grnd", SURF_PERROAD,   ELMxxGetUrbanEflxShGrndPerRoad);
+    check_urban_surf("eflx_sh_grnd", SURF_ROOF,      kELMGetUrbanEflxShGrndRoof);
+    check_urban_surf("eflx_sh_grnd", SURF_SUNWALL,   kELMGetUrbanEflxShGrndSunWall);
+    check_urban_surf("eflx_sh_grnd", SURF_SHADEWALL, kELMGetUrbanEflxShGrndShadeWall);
+    check_urban_surf("eflx_sh_grnd", SURF_IMPROAD,   kELMGetUrbanEflxShGrndImpRoad);
+    check_urban_surf("eflx_sh_grnd", SURF_PERROAD,   kELMGetUrbanEflxShGrndPerRoad);
 
     // ── Soil evaporation (roof + pervious road) ──
-    check_urban_surf("qflx_evap_soi", SURF_ROOF,    ELMxxGetUrbanQflxEvapSoilRoof);
-    check_urban_surf("qflx_evap_soi", SURF_PERROAD, ELMxxGetUrbanQflxEvapSoilPerRoad);
+    check_urban_surf("qflx_evap_soi", SURF_ROOF,    kELMGetUrbanQflxEvapSoilRoof);
+    check_urban_surf("qflx_evap_soi", SURF_PERROAD, kELMGetUrbanQflxEvapSoilPerRoad);
 
     // ── Transpiration/evap (pervious road only) ──
-    check_urban_surf("qflx_tran_veg", SURF_PERROAD, ELMxxGetUrbanQflxTranEvapPerRoad);
+    check_urban_surf("qflx_tran_veg", SURF_PERROAD, kELMGetUrbanQflxTranEvapPerRoad);
   }
 
   // ─────────────────────────────────────────────────────────────────
@@ -1065,9 +1065,9 @@ protected:
   //   cantemp uses the raw forc_t (gridcell-level broadcast).
   // ─────────────────────────────────────────────────────────────────
 
-  void load_cantemp_fresh_inputs(ELMxxType elm, int ts) {
+  void load_cantemp_fresh_inputs(kELMType elm, int ts) {
     auto inputs = reader().get_inputs("cantemp", ts);
-    ELMxxErrorCode ierr;
+    kELMErrorCode ierr;
 
     // ── Column 2D: soil/snow layer arrays ──
     auto set_col_2d = [&](const char *var, auto setter) {
@@ -1078,12 +1078,12 @@ protected:
       auto cm = to_layout_left(nat, numNatCol_, n2);
       int sz[2] = {numNatCol_, n2};
       setter(elm, cm.data(), sz, &ierr);
-      ASSERT_EQ(ierr, ELMXX_SUCCESS);
+      ASSERT_EQ(ierr, KELM_SUCCESS);
     };
-    set_col_2d("t_soisno", ELMxxSetTSoisno);
-    set_col_2d("h2osoi_liq", ELMxxSetH2osoiLiq);
-    set_col_2d("h2osoi_ice", ELMxxSetH2osoiIce);
-    set_col_2d("dz", ELMxxSetDz);
+    set_col_2d("t_soisno", kELMSetTSoisno);
+    set_col_2d("h2osoi_liq", kELMSetH2osoiLiq);
+    set_col_2d("h2osoi_ice", kELMSetH2osoiIce);
+    set_col_2d("dz", kELMSetDz);
 
     // 2D soil properties: the binary stores (C, NLEVGRND=15) and the views are
     // NLEVGRND too, so set them whole. Do not truncate to NLEVSOI --
@@ -1097,89 +1097,89 @@ protected:
       auto cm = to_layout_left(nat, numNatCol_, n2);
       int sz[2] = {numNatCol_, n2};
       setter(elm, cm.data(), sz, &ierr);
-      ASSERT_EQ(ierr, ELMXX_SUCCESS);
+      ASSERT_EQ(ierr, KELM_SUCCESS);
     };
-    set_col_2d_soil("watsat", ELMxxSetWatsat);
-    set_col_2d_soil("watfc", ELMxxSetWatfc);
-    set_col_2d_soil("sucsat", ELMxxSetSucsat);
-    set_col_2d_soil("bsw", ELMxxSetBsw);
+    set_col_2d_soil("watsat", kELMSetWatsat);
+    set_col_2d_soil("watfc", kELMSetWatfc);
+    set_col_2d_soil("sucsat", kELMSetSucsat);
+    set_col_2d_soil("bsw", kELMSetBsw);
 
     // ── Column 1D: fresh scalar fields ──
     {
       auto nat = extract_natural_columns(get_1d(inputs, "t_h2osfc"));
-      ELMxxSetTH2osfc(elm, nat.data(), numNatCol_, &ierr);
-      ASSERT_EQ(ierr, ELMXX_SUCCESS);
+      kELMSetTH2osfc(elm, nat.data(), numNatCol_, &ierr);
+      ASSERT_EQ(ierr, KELM_SUCCESS);
     }
     {
       auto nat = extract_natural_columns(get_1d(inputs, "smpmin"));
-      ELMxxSetSmpmin(elm, nat.data(), numNatCol_, &ierr);
-      ASSERT_EQ(ierr, ELMXX_SUCCESS);
+      kELMSetSmpmin(elm, nat.data(), numNatCol_, &ierr);
+      ASSERT_EQ(ierr, KELM_SUCCESS);
     }
     {
       auto nat = extract_natural_columns(get_1d(inputs, "soilbeta"));
-      ELMxxSetSoilbeta(elm, nat.data(), numNatCol_, &ierr);
-      ASSERT_EQ(ierr, ELMXX_SUCCESS);
+      kELMSetSoilbeta(elm, nat.data(), numNatCol_, &ierr);
+      ASSERT_EQ(ierr, KELM_SUCCESS);
     }
 
     // ── Gridcell-level forcing → broadcast to column/patch ──
     { // forc_pbot → column
       auto gc = get_1d(inputs, "forc_pbot");
       auto nat_col = broadcast_gc_to_col(gc);
-      ELMxxSetForcPbotCol(elm, nat_col.data(), numNatCol_, &ierr);
-      ASSERT_EQ(ierr, ELMXX_SUCCESS);
+      kELMSetForcPbotCol(elm, nat_col.data(), numNatCol_, &ierr);
+      ASSERT_EQ(ierr, KELM_SUCCESS);
     }
     { // forc_q → column
       auto gc = get_1d(inputs, "forc_q");
       auto nat_col = broadcast_gc_to_col(gc);
-      ELMxxSetForcQCol(elm, nat_col.data(), numNatCol_, &ierr);
-      ASSERT_EQ(ierr, ELMXX_SUCCESS);
+      kELMSetForcQCol(elm, nat_col.data(), numNatCol_, &ierr);
+      ASSERT_EQ(ierr, KELM_SUCCESS);
     }
     { // forc_th → column
       auto gc = get_1d(inputs, "forc_th");
       auto nat_col = broadcast_gc_to_col(gc);
-      ELMxxSetForcThCol(elm, nat_col.data(), numNatCol_, &ierr);
-      ASSERT_EQ(ierr, ELMXX_SUCCESS);
+      kELMSetForcThCol(elm, nat_col.data(), numNatCol_, &ierr);
+      ASSERT_EQ(ierr, KELM_SUCCESS);
     }
     { // forc_t → column and patch (re-set from canhydro's forc_t_topo)
       auto gc = get_1d(inputs, "forc_t");
       auto nat_col = broadcast_gc_to_col(gc);
-      ELMxxSetForcTCol(elm, nat_col.data(), numNatCol_, &ierr);
-      ASSERT_EQ(ierr, ELMXX_SUCCESS);
+      kELMSetForcTCol(elm, nat_col.data(), numNatCol_, &ierr);
+      ASSERT_EQ(ierr, KELM_SUCCESS);
       auto nat_patch = broadcast_gc_to_patch(gc);
-      ELMxxSetForcT(elm, nat_patch.data(), numNatPatch_, &ierr);
-      ASSERT_EQ(ierr, ELMXX_SUCCESS);
+      kELMSetForcT(elm, nat_patch.data(), numNatPatch_, &ierr);
+      ASSERT_EQ(ierr, KELM_SUCCESS);
     }
     { // forc_hgt → patch (single unified setter)
       auto gc = get_1d(inputs, "forc_hgt");
       auto nat_patch = broadcast_gc_to_patch(gc);
-      ELMxxSetForcHgtPatch(elm, nat_patch.data(), numNatPatch_, &ierr);
-      ASSERT_EQ(ierr, ELMXX_SUCCESS);
+      kELMSetForcHgtPatch(elm, nat_patch.data(), numNatPatch_, &ierr);
+      ASSERT_EQ(ierr, KELM_SUCCESS);
     }
 
     // ── PFT parameters (17 values each, not per-patch) ──
     {
       auto data = get_1d(inputs, "z0mr_pft");
-      ELMxxSetZ0mrPft(elm, data.data(), static_cast<int>(data.size()), &ierr);
-      ASSERT_EQ(ierr, ELMXX_SUCCESS);
+      kELMSetZ0mrPft(elm, data.data(), static_cast<int>(data.size()), &ierr);
+      ASSERT_EQ(ierr, KELM_SUCCESS);
     }
     {
       auto data = get_1d(inputs, "displar_pft");
-      ELMxxSetDisplarPft(elm, data.data(), static_cast<int>(data.size()),
+      kELMSetDisplarPft(elm, data.data(), static_cast<int>(data.size()),
                          &ierr);
-      ASSERT_EQ(ierr, ELMXX_SUCCESS);
+      ASSERT_EQ(ierr, KELM_SUCCESS);
     }
 
     // ── Patch 1D: htop ──
     {
       auto nat = extract_natural_patches(get_1d(inputs, "htop"));
-      ELMxxSetHtop(elm, nat.data(), numNatPatch_, &ierr);
-      ASSERT_EQ(ierr, ELMXX_SUCCESS);
+      kELMSetHtop(elm, nat.data(), numNatPatch_, &ierr);
+      ASSERT_EQ(ierr, KELM_SUCCESS);
     }
   }
 
-  void validate_cantemp_outputs(ELMxxType elm, int ts) {
+  void validate_cantemp_outputs(kELMType elm, int ts) {
     auto outputs = reader().get_outputs("cantemp", ts);
-    ELMxxErrorCode ierr;
+    kELMErrorCode ierr;
 
     auto check_col = [&](const char *var, auto getter) {
       auto full = get_1d(outputs, var);
@@ -1187,25 +1187,25 @@ protected:
       auto expected = extract_natural_columns(full);
       std::vector<double> actual(numNatCol_);
       getter(elm, actual.data(), numNatCol_, &ierr);
-      ASSERT_EQ(ierr, ELMXX_SUCCESS);
+      ASSERT_EQ(ierr, KELM_SUCCESS);
       expect_near_1d(actual.data(), expected, numNatCol_, RTOL_EXACT, var);
     };
-    check_col("t_grnd", ELMxxGetTGrnd);
-    check_col("emg", ELMxxGetEmg);
-    check_col("htvp", ELMxxGetHtvp);
-    check_col("z0mg", ELMxxGetZ0mg);
-    check_col("z0hg", ELMxxGetZ0hg);
-    check_col("z0qg", ELMxxGetZ0qg);
-    check_col("qg", ELMxxGetQg);
-    check_col("qg_snow", ELMxxGetQgSnow);
-    check_col("qg_soil", ELMxxGetQgSoil);
-    check_col("qg_h2osfc", ELMxxGetQgH2osfc);
-    check_col("dqgdT", ELMxxGetDqgdT);
-    check_col("soilalpha", ELMxxGetSoilalpha);
-    check_col("soilbeta", ELMxxGetSoilbeta);
-    check_col("thv", ELMxxGetThv);
-    check_col("zii", ELMxxGetZii);
-    check_col("t_h2osfc_bef", ELMxxGetTH2osfcBef);
+    check_col("t_grnd", kELMGetTGrnd);
+    check_col("emg", kELMGetEmg);
+    check_col("htvp", kELMGetHtvp);
+    check_col("z0mg", kELMGetZ0mg);
+    check_col("z0hg", kELMGetZ0hg);
+    check_col("z0qg", kELMGetZ0qg);
+    check_col("qg", kELMGetQg);
+    check_col("qg_snow", kELMGetQgSnow);
+    check_col("qg_soil", kELMGetQgSoil);
+    check_col("qg_h2osfc", kELMGetQgH2osfc);
+    check_col("dqgdT", kELMGetDqgdT);
+    check_col("soilalpha", kELMGetSoilalpha);
+    check_col("soilbeta", kELMGetSoilbeta);
+    check_col("thv", kELMGetThv);
+    check_col("zii", kELMGetZii);
+    check_col("t_h2osfc_bef", kELMGetTH2osfcBef);
 
     auto check_patch = [&](const char *var, auto getter) {
       auto full = get_1d(outputs, var);
@@ -1213,18 +1213,18 @@ protected:
       auto expected = extract_natural_patches(full);
       std::vector<double> actual(numNatPatch_);
       getter(elm, actual.data(), numNatPatch_, &ierr);
-      ASSERT_EQ(ierr, ELMXX_SUCCESS);
+      ASSERT_EQ(ierr, KELM_SUCCESS);
       expect_near_1d(actual.data(), expected, numNatPatch_, RTOL_EXACT, var);
     };
-    check_patch("emv", ELMxxGetEmv);
-    check_patch("thm", ELMxxGetThm);
-    check_patch("z0mv", ELMxxGetZ0mv);
-    check_patch("z0hv", ELMxxGetZ0hv);
-    check_patch("z0qv", ELMxxGetZ0qv);
-    check_patch("displa", ELMxxGetDispla);
-    check_patch("forc_hgt_u_patch", ELMxxGetForcHgtUPatch);
-    check_patch("forc_hgt_t_patch", ELMxxGetForcHgtTPatch);
-    check_patch("forc_hgt_q_patch", ELMxxGetForcHgtQPatch);
+    check_patch("emv", kELMGetEmv);
+    check_patch("thm", kELMGetThm);
+    check_patch("z0mv", kELMGetZ0mv);
+    check_patch("z0hv", kELMGetZ0hv);
+    check_patch("z0qv", kELMGetZ0qv);
+    check_patch("displa", kELMGetDispla);
+    check_patch("forc_hgt_u_patch", kELMGetForcHgtUPatch);
+    check_patch("forc_hgt_t_patch", kELMGetForcHgtTPatch);
+    check_patch("forc_hgt_q_patch", kELMGetForcHgtQPatch);
   }
 
   // ─────────────────────────────────────────────────────────────────
@@ -1236,46 +1236,46 @@ protected:
   //   Fresh: minimal — mostly flows from cantemp
   // ─────────────────────────────────────────────────────────────────
 
-  void load_bgflux_fresh_inputs(ELMxxType elm, int ts) {
+  void load_bgflux_fresh_inputs(kELMType elm, int ts) {
     // BareGroundFluxes needs column-level wind/density forcing that
     // was NOT loaded by cantemp. These are broadcast gc→col.
     auto inputs = reader().get_inputs("bgflux", ts);
-    ELMxxErrorCode ierr;
+    kELMErrorCode ierr;
 
     { // forc_u → column
       auto gc = get_1d(inputs, "forc_u");
       ASSERT_FALSE(gc.empty()) << "bgflux_in missing forc_u";
       auto nat_col = broadcast_gc_to_col(gc);
-      ELMxxSetForcUCol(elm, nat_col.data(), numNatCol_, &ierr);
-      ASSERT_EQ(ierr, ELMXX_SUCCESS);
+      kELMSetForcUCol(elm, nat_col.data(), numNatCol_, &ierr);
+      ASSERT_EQ(ierr, KELM_SUCCESS);
     }
     { // forc_v → column
       auto gc = get_1d(inputs, "forc_v");
       ASSERT_FALSE(gc.empty()) << "bgflux_in missing forc_v";
       auto nat_col = broadcast_gc_to_col(gc);
-      ELMxxSetForcVCol(elm, nat_col.data(), numNatCol_, &ierr);
-      ASSERT_EQ(ierr, ELMXX_SUCCESS);
+      kELMSetForcVCol(elm, nat_col.data(), numNatCol_, &ierr);
+      ASSERT_EQ(ierr, KELM_SUCCESS);
     }
     { // forc_rho → column
       auto gc = get_1d(inputs, "forc_rho");
       ASSERT_FALSE(gc.empty()) << "bgflux_in missing forc_rho";
       auto nat_col = broadcast_gc_to_col(gc);
-      ELMxxSetForcRhoCol(elm, nat_col.data(), numNatCol_, &ierr);
-      ASSERT_EQ(ierr, ELMXX_SUCCESS);
+      kELMSetForcRhoCol(elm, nat_col.data(), numNatCol_, &ierr);
+      ASSERT_EQ(ierr, KELM_SUCCESS);
     }
     { // ugust → column
       auto gc = get_1d(inputs, "ugust");
       ASSERT_FALSE(gc.empty()) << "bgflux_in missing ugust";
       auto nat_col = broadcast_gc_to_col(gc);
-      ELMxxSetUgustCol(elm, nat_col.data(), numNatCol_, &ierr);
-      ASSERT_EQ(ierr, ELMXX_SUCCESS);
+      kELMSetUgustCol(elm, nat_col.data(), numNatCol_, &ierr);
+      ASSERT_EQ(ierr, KELM_SUCCESS);
     }
   }
 
-  void validate_bgflux_outputs(ELMxxType elm, int ts) {
+  void validate_bgflux_outputs(kELMType elm, int ts) {
     auto outputs = reader().get_outputs("bgflux", ts);
     auto inputs  = reader().get_inputs("bgflux", ts);
-    ELMxxErrorCode ierr;
+    kELMErrorCode ierr;
 
     // Get frac_veg_nosno to mask: only compare bare-ground patches (==0)
     auto fvn = extract_natural_patches_int(get_int(inputs, "frac_veg_nosno"));
@@ -1286,7 +1286,7 @@ protected:
       auto expected = extract_natural_patches(full);
       std::vector<double> actual(numNatPatch_);
       getter(elm, actual.data(), numNatPatch_, &ierr);
-      ASSERT_EQ(ierr, ELMXX_SUCCESS);
+      ASSERT_EQ(ierr, KELM_SUCCESS);
       for (int i = 0; i < numNatPatch_; ++i) {
         if (fvn[i] != 0) continue;  // skip vegetated patches
         if (std::fabs(expected[i]) >= 1.0e+35) continue;
@@ -1298,21 +1298,21 @@ protected:
       }
     };
     // BareGroundFluxes is iterative (Monin-Obukhov) → looser tolerance
-    check_patch_masked("dlrad", ELMxxGetDlrad, RTOL_ITER);
-    check_patch_masked("ulrad", ELMxxGetUlrad, RTOL_ITER);
-    check_patch_masked("cgrnds", ELMxxGetCgrnds, RTOL_ITER);
-    check_patch_masked("cgrndl", ELMxxGetCgrndl, RTOL_ITER);
-    check_patch_masked("cgrnd", ELMxxGetCgrnd, RTOL_ITER);
-    check_patch_masked("taux", ELMxxGetTaux, RTOL_ITER);
-    check_patch_masked("tauy", ELMxxGetTauy, RTOL_ITER);
-    check_patch_masked("eflx_sh_grnd", ELMxxGetEflxShGrnd, RTOL_ITER);
-    check_patch_masked("eflx_sh_tot", ELMxxGetEflxShTot, RTOL_ITER);
-    check_patch_masked("qflx_evap_soi", ELMxxGetQflxEvapSoi, RTOL_ITER);
-    check_patch_masked("qflx_evap_tot", ELMxxGetQflxEvapTot, RTOL_ITER);
-    check_patch_masked("qflx_ev_snow", ELMxxGetQflxEvSnow, RTOL_ITER);
-    check_patch_masked("qflx_ev_soil", ELMxxGetQflxEvSoil, RTOL_ITER);
-    check_patch_masked("qflx_ev_h2osfc", ELMxxGetQflxEvH2osfc, RTOL_ITER);
-    check_patch_masked("ram1", ELMxxGetRam1, RTOL_ITER);
+    check_patch_masked("dlrad", kELMGetDlrad, RTOL_ITER);
+    check_patch_masked("ulrad", kELMGetUlrad, RTOL_ITER);
+    check_patch_masked("cgrnds", kELMGetCgrnds, RTOL_ITER);
+    check_patch_masked("cgrndl", kELMGetCgrndl, RTOL_ITER);
+    check_patch_masked("cgrnd", kELMGetCgrnd, RTOL_ITER);
+    check_patch_masked("taux", kELMGetTaux, RTOL_ITER);
+    check_patch_masked("tauy", kELMGetTauy, RTOL_ITER);
+    check_patch_masked("eflx_sh_grnd", kELMGetEflxShGrnd, RTOL_ITER);
+    check_patch_masked("eflx_sh_tot", kELMGetEflxShTot, RTOL_ITER);
+    check_patch_masked("qflx_evap_soi", kELMGetQflxEvapSoi, RTOL_ITER);
+    check_patch_masked("qflx_evap_tot", kELMGetQflxEvapTot, RTOL_ITER);
+    check_patch_masked("qflx_ev_snow", kELMGetQflxEvSnow, RTOL_ITER);
+    check_patch_masked("qflx_ev_soil", kELMGetQflxEvSoil, RTOL_ITER);
+    check_patch_masked("qflx_ev_h2osfc", kELMGetQflxEvH2osfc, RTOL_ITER);
+    check_patch_masked("ram1", kELMGetRam1, RTOL_ITER);
   }
 
   // ─────────────────────────────────────────────────────────────────
@@ -1321,33 +1321,33 @@ protected:
   //   Fresh: btran, dleaf, rssun_iter, rssha_iter, stomatal params
   // ─────────────────────────────────────────────────────────────────
 
-  void load_canflx_fresh_inputs(ELMxxType elm, int ts) {
+  void load_canflx_fresh_inputs(kELMType elm, int ts) {
     auto inputs = reader().get_inputs("canflx", ts);
-    ELMxxErrorCode ierr;
+    kELMErrorCode ierr;
 
     // ── Column: longwave radiation (fresh — not loaded by any prior kernel) ──
     {
       auto gc = get_1d(inputs, "forc_lwrad");
       auto nat_col = broadcast_gc_to_col(gc);
-      ELMxxSetForcLwradCol(elm, nat_col.data(), numNatCol_, &ierr);
-      ASSERT_EQ(ierr, ELMXX_SUCCESS);
+      kELMSetForcLwradCol(elm, nat_col.data(), numNatCol_, &ierr);
+      ASSERT_EQ(ierr, KELM_SUCCESS);
     }
 
     // ── Patch 1D: fresh fields for the iterative solver ──
     {
       auto nat = extract_natural_patches(get_1d(inputs, "t_veg"));
-      ELMxxSetTVeg(elm, nat.data(), numNatPatch_, &ierr);
-      ASSERT_EQ(ierr, ELMXX_SUCCESS);
+      kELMSetTVeg(elm, nat.data(), numNatPatch_, &ierr);
+      ASSERT_EQ(ierr, KELM_SUCCESS);
     }
     {
       auto nat = extract_natural_patches(get_1d(inputs, "btran"));
-      ELMxxSetBtran(elm, nat.data(), numNatPatch_, &ierr);
-      ASSERT_EQ(ierr, ELMXX_SUCCESS);
+      kELMSetBtran(elm, nat.data(), numNatPatch_, &ierr);
+      ASSERT_EQ(ierr, KELM_SUCCESS);
     }
     {
       auto nat = extract_natural_patches(get_1d(inputs, "dleaf_patch"));
-      ELMxxSetDleaf(elm, nat.data(), numNatPatch_, &ierr);
-      ASSERT_EQ(ierr, ELMXX_SUCCESS);
+      kELMSetDleaf(elm, nat.data(), numNatPatch_, &ierr);
+      ASSERT_EQ(ierr, KELM_SUCCESS);
     }
     // NOTE: sabv, emv, laisun, laisha, fwet, fdry, h2ocan all flow from
     // previous kernels (surfrad, cantemp, sunshade, canhydro).
@@ -1368,8 +1368,8 @@ protected:
       RecordMap iter;
       iter["rssun"] = &reader().get(ts, "canflx_iter:rssun");
       iter["rssha"] = &reader().get(ts, "canflx_iter:rssha");
-      set_patch_2d(elm, iter, {{"rssun", ELMxxSetRssunIter},
-                               {"rssha", ELMxxSetRsshaIter}});
+      set_patch_2d(elm, iter, {{"rssun", kELMSetRssunIter},
+                               {"rssha", kELMSetRsshaIter}});
     }
   }
 
@@ -1380,7 +1380,7 @@ protected:
   /// and the blame lands on the wrong kernel. CanopyFluxes takes only
   /// forc_lwrad, t_veg, btran and dleaf fresh; sabv, emv, laisun, laisha,
   /// fwet, fdry, h2ocan, thm and forc_hgt_u_patch all arrive from earlier
-  /// ELMxx kernels.
+  /// kELM kernels.
   ///
   /// All nine are EXACT at every graded timestep, worst 1.5e-16. They were
   /// added while CanopyFluxes failed at ts 200 (t_veg 0.28 K, eflx_sh_veg
@@ -1388,16 +1388,16 @@ protected:
   /// but an input this chain never seeded -- the stomatal resistance (see
   /// load_canflx_fresh_inputs). Kept as a lock: a future drift names the
   /// input instead of the symptom.
-  void validate_canflx_chained_inputs(ELMxxType elm, int ts) {
+  void validate_canflx_chained_inputs(kELMType elm, int ts) {
     auto inputs = reader().get_inputs("canflx", ts);
-    ELMxxErrorCode ierr;
+    kELMErrorCode ierr;
     auto grade = [&](const char *var, auto getter) {
       auto full = get_1d(inputs, var);
       if (full.empty()) return;            // not recorded in this binary
       auto expected = extract_natural_patches(full);
       std::vector<double> actual(numNatPatch_);
       getter(elm, actual.data(), numNatPatch_, &ierr);
-      ASSERT_EQ(ierr, ELMXX_SUCCESS);
+      ASSERT_EQ(ierr, KELM_SUCCESS);
       for (int i = 0; i < numNatPatch_; ++i) {
         if (std::fabs(expected[i]) >= 1.0e+35) continue;
         const double denom = std::max(std::fabs(expected[i]), 1.0e-30);
@@ -1407,21 +1407,21 @@ protected:
             << "actual=" << actual[i] << " expected=" << expected[i];
       }
     };
-    grade("sabv",   ELMxxGetSabv);
-    grade("emv",    ELMxxGetEmv);
-    grade("laisun", ELMxxGetLaisun);
-    grade("laisha", ELMxxGetLaisha);
-    grade("fwet",   ELMxxGetFwet);
-    grade("fdry",   ELMxxGetFdry);
-    grade("h2ocan", ELMxxGetH2ocan);
-    grade("thm",    ELMxxGetThm);
-    grade("forc_hgt_u_patch", ELMxxGetForcHgtUPatch);
+    grade("sabv",   kELMGetSabv);
+    grade("emv",    kELMGetEmv);
+    grade("laisun", kELMGetLaisun);
+    grade("laisha", kELMGetLaisha);
+    grade("fwet",   kELMGetFwet);
+    grade("fdry",   kELMGetFdry);
+    grade("h2ocan", kELMGetH2ocan);
+    grade("thm",    kELMGetThm);
+    grade("forc_hgt_u_patch", kELMGetForcHgtUPatch);
   }
 
-  void validate_canflx_outputs(ELMxxType elm, int ts) {
+  void validate_canflx_outputs(kELMType elm, int ts) {
     auto outputs = reader().get_outputs("canflx", ts);
     auto inputs  = reader().get_inputs("canflx", ts);
-    ELMxxErrorCode ierr;
+    kELMErrorCode ierr;
 
     // Get frac_veg_nosno to mask: only compare vegetated patches (!=0)
     auto fvn = extract_natural_patches_int(
@@ -1433,7 +1433,7 @@ protected:
       auto expected = extract_natural_patches(full);
       std::vector<double> actual(numNatPatch_);
       getter(elm, actual.data(), numNatPatch_, &ierr);
-      ASSERT_EQ(ierr, ELMXX_SUCCESS);
+      ASSERT_EQ(ierr, KELM_SUCCESS);
       for (int i = 0; i < numNatPatch_; ++i) {
         if (fvn[i] == 0) continue;  // skip bare-ground patches
         if (std::fabs(expected[i]) >= 1.0e+35) continue;
@@ -1445,27 +1445,27 @@ protected:
       }
     };
     // CanopyFluxes is iterative → looser tolerance
-    check_patch_masked("t_veg", ELMxxGetTVeg, RTOL_ITER);
-    check_patch_masked("eflx_sh_veg", ELMxxGetEflxShVeg, RTOL_ITER);
-    check_patch_masked("eflx_sh_grnd", ELMxxGetEflxShGrnd, RTOL_ITER);
-    check_patch_masked("qflx_evap_veg", ELMxxGetQflxEvapVeg, RTOL_ITER);
-    check_patch_masked("qflx_tran_veg", ELMxxGetQflxTranVeg, RTOL_ITER);
-    check_patch_masked("qflx_evap_soi", ELMxxGetQflxEvapSoi, RTOL_ITER);
-    check_patch_masked("qflx_ev_snow", ELMxxGetQflxEvSnow, RTOL_ITER);
-    check_patch_masked("qflx_ev_soil", ELMxxGetQflxEvSoil, RTOL_ITER);
-    check_patch_masked("qflx_ev_h2osfc", ELMxxGetQflxEvH2osfc, RTOL_ITER);
-    check_patch_masked("dlrad", ELMxxGetDlrad, RTOL_ITER);
-    check_patch_masked("ulrad", ELMxxGetUlrad, RTOL_ITER);
-    check_patch_masked("cgrnds", ELMxxGetCgrnds, RTOL_ITER);
-    check_patch_masked("cgrndl", ELMxxGetCgrndl, RTOL_ITER);
-    check_patch_masked("ustar", ELMxxGetUstar, RTOL_ITER);
+    check_patch_masked("t_veg", kELMGetTVeg, RTOL_ITER);
+    check_patch_masked("eflx_sh_veg", kELMGetEflxShVeg, RTOL_ITER);
+    check_patch_masked("eflx_sh_grnd", kELMGetEflxShGrnd, RTOL_ITER);
+    check_patch_masked("qflx_evap_veg", kELMGetQflxEvapVeg, RTOL_ITER);
+    check_patch_masked("qflx_tran_veg", kELMGetQflxTranVeg, RTOL_ITER);
+    check_patch_masked("qflx_evap_soi", kELMGetQflxEvapSoi, RTOL_ITER);
+    check_patch_masked("qflx_ev_snow", kELMGetQflxEvSnow, RTOL_ITER);
+    check_patch_masked("qflx_ev_soil", kELMGetQflxEvSoil, RTOL_ITER);
+    check_patch_masked("qflx_ev_h2osfc", kELMGetQflxEvH2osfc, RTOL_ITER);
+    check_patch_masked("dlrad", kELMGetDlrad, RTOL_ITER);
+    check_patch_masked("ulrad", kELMGetUlrad, RTOL_ITER);
+    check_patch_masked("cgrnds", kELMGetCgrnds, RTOL_ITER);
+    check_patch_masked("cgrndl", kELMGetCgrndl, RTOL_ITER);
+    check_patch_masked("ustar", kELMGetUstar, RTOL_ITER);
     // NOTE: rssun/rssha depend on rssun_iter/rssha_iter (per-iteration
     // stomatal resistance from inline photosynthesis). These iteration
     // arrays are not available in the diagnostic binary. Skipped.
-    // check_patch_masked("rssun", ELMxxGetRssun, RTOL_ITER);
-    // check_patch_masked("rssha", ELMxxGetRssha, RTOL_ITER);
-    check_patch_masked("ram1", ELMxxGetRam1, RTOL_ITER);
-    check_patch_masked("btran", ELMxxGetBtran, RTOL_ITER);
+    // check_patch_masked("rssun", kELMGetRssun, RTOL_ITER);
+    // check_patch_masked("rssha", kELMGetRssha, RTOL_ITER);
+    check_patch_masked("ram1", kELMGetRam1, RTOL_ITER);
+    check_patch_masked("btran", kELMGetBtran, RTOL_ITER);
   }
 
   // ─────────────────────────────────────────────────────────────────
@@ -1495,16 +1495,16 @@ protected:
   //   Returns captured outputs for chaining to SoilFluxes.
   // ─────────────────────────────────────────────────────────────────
 
-  SoilTempFlow run_soiltemp_e2e(ELMxxType elm, int ts) {
+  SoilTempFlow run_soiltemp_e2e(kELMType elm, int ts) {
     auto inputs  = reader().get_inputs("soiltemp", ts);
     auto outputs = reader().get_outputs("soiltemp", ts);
 
     // ── Extract flowing state from C-API ──
-    auto flow_snl          = capi_col_int(elm, ELMxxGetSnl);
-    auto flow_frac_sno_eff = capi_col(elm, ELMxxGetFracSnoEff);
-    auto flow_frac_h2osfc  = capi_col(elm, ELMxxGetFracH2osfc);
-    auto flow_h2osfc       = capi_col(elm, ELMxxGetH2osfc);
-    auto flow_h2osno       = capi_col(elm, ELMxxGetH2osno);
+    auto flow_snl          = capi_col_int(elm, kELMGetSnl);
+    auto flow_frac_sno_eff = capi_col(elm, kELMGetFracSnoEff);
+    auto flow_frac_h2osfc  = capi_col(elm, kELMGetFracH2osfc);
+    auto flow_h2osfc       = capi_col(elm, kELMGetH2osfc);
+    auto flow_h2osno       = capi_col(elm, kELMGetH2osno);
 
     SoilTempFlow stf;
     stf.numNatCol = numNatCol_;
@@ -1616,7 +1616,7 @@ protected:
 
       // Surface BCs from soiltemp_mid snapshot
       // NOTE: hs_soil/hs_top_snow/hs_h2osfc/dhsdT are computed by an
-      // intermediate step NOT yet ported to ELMxx. These remain from binary.
+      // intermediate step NOT yet ported to kELM. These remain from binary.
       auto snap = [&](const std::string &label) -> double {
         return reader().get(ts, label).data1d[ci];
       };
@@ -1762,7 +1762,7 @@ protected:
   //   Returns p2c-aggregated outputs for downstream steps.
   // ─────────────────────────────────────────────────────────────────
 
-  SoilFlxFlow run_soilflx_e2e(ELMxxType elm, int ts,
+  SoilFlxFlow run_soilflx_e2e(kELMType elm, int ts,
                                const SoilTempFlow &stf) {
     auto inputs  = reader().get_inputs("soilflx", ts);
     auto outputs = reader().get_outputs("soilflx", ts);
@@ -1902,47 +1902,47 @@ protected:
 
     // --- C-API column-level flowing fields ---
     {
-      auto v = capi_col(elm, ELMxxGetFracSnoEff);
+      auto v = capi_col(elm, kELMGetFracSnoEff);
       for (int i = 0; i < numNatCol_; ++i)
         kv::set(d.frac_sno_eff, natural_col_idx_[i], v[i]);
     }
     {
-      auto v = capi_col(elm, ELMxxGetFracSno);
+      auto v = capi_col(elm, kELMGetFracSno);
       for (int i = 0; i < numNatCol_; ++i)
         kv::set(d.frac_sno, natural_col_idx_[i], v[i]);
     }
     {
-      auto v = capi_col(elm, ELMxxGetFracH2osfc);
+      auto v = capi_col(elm, kELMGetFracH2osfc);
       for (int i = 0; i < numNatCol_; ++i)
         kv::set(d.frac_h2osfc, natural_col_idx_[i], v[i]);
     }
     {
-      auto v = capi_col(elm, ELMxxGetH2osfc);
+      auto v = capi_col(elm, kELMGetH2osfc);
       for (int i = 0; i < numNatCol_; ++i)
         kv::set(d.h2osfc, natural_col_idx_[i], v[i]);
     }
     {
-      auto v = capi_col(elm, ELMxxGetEmg);
+      auto v = capi_col(elm, kELMGetEmg);
       for (int i = 0; i < numNatCol_; ++i)
         kv::set(d.emg, natural_col_idx_[i], v[i]);
     }
     {
-      auto v = capi_col(elm, ELMxxGetHtvp);
+      auto v = capi_col(elm, kELMGetHtvp);
       for (int i = 0; i < numNatCol_; ++i)
         kv::set(d.htvp, natural_col_idx_[i], v[i]);
     }
     {
-      auto v = capi_col(elm, ELMxxGetTH2osfcBef);
+      auto v = capi_col(elm, kELMGetTH2osfcBef);
       for (int i = 0; i < numNatCol_; ++i)
         kv::set(d.t_h2osfc_bef, natural_col_idx_[i], v[i]);
     }
     // tssbef: 2D column overlay
     {
-      ELMxxErrorCode ierr;
+      kELMErrorCode ierr;
       std::vector<double> tssbef_cm(numNatCol_ * NLEVTOT);
       int sz[2] = {numNatCol_, NLEVTOT};
-      ELMxxGetTSsbef(elm, tssbef_cm.data(), sz, &ierr);
-      EXPECT_EQ(ierr, ELMXX_SUCCESS);
+      kELMGetTSsbef(elm, tssbef_cm.data(), sz, &ierr);
+      EXPECT_EQ(ierr, KELM_SUCCESS);
       // tssbef_cm is column-major (layout-left). Convert to row-major
       // then overlay at natural column indices.
       for (int i = 0; i < numNatCol_; ++i) {
@@ -1960,21 +1960,21 @@ protected:
       for (int i = 0; i < numNatPatch_; ++i)
         kv::set(view, natural_patch_idx_[i], v[i]);
     };
-    overlay_patch_from_capi(d.eflx_sh_grnd, ELMxxGetEflxShGrnd);
-    overlay_patch_from_capi(d.qflx_evap_soi, ELMxxGetQflxEvapSoi);
-    overlay_patch_from_capi(d.qflx_ev_snow, ELMxxGetQflxEvSnow);
-    overlay_patch_from_capi(d.qflx_ev_soil, ELMxxGetQflxEvSoil);
-    overlay_patch_from_capi(d.qflx_ev_h2osfc, ELMxxGetQflxEvH2osfc);
-    overlay_patch_from_capi(d.dlrad, ELMxxGetDlrad);
-    overlay_patch_from_capi(d.ulrad, ELMxxGetUlrad);
-    overlay_patch_from_capi(d.cgrnds, ELMxxGetCgrnds);
-    overlay_patch_from_capi(d.cgrndl, ELMxxGetCgrndl);
-    overlay_patch_from_capi(d.eflx_sh_veg, ELMxxGetEflxShVeg);
-    overlay_patch_from_capi(d.qflx_evap_veg, ELMxxGetQflxEvapVeg);
-    overlay_patch_from_capi(d.qflx_tran_veg, ELMxxGetQflxTranVeg);
-    overlay_patch_from_capi(d.sabg_soil, ELMxxGetSabgSoil);
-    overlay_patch_from_capi(d.sabg_snow, ELMxxGetSabgSnow);
-    overlay_patch_from_capi(d.sabg, ELMxxGetSabg);
+    overlay_patch_from_capi(d.eflx_sh_grnd, kELMGetEflxShGrnd);
+    overlay_patch_from_capi(d.qflx_evap_soi, kELMGetQflxEvapSoi);
+    overlay_patch_from_capi(d.qflx_ev_snow, kELMGetQflxEvSnow);
+    overlay_patch_from_capi(d.qflx_ev_soil, kELMGetQflxEvSoil);
+    overlay_patch_from_capi(d.qflx_ev_h2osfc, kELMGetQflxEvH2osfc);
+    overlay_patch_from_capi(d.dlrad, kELMGetDlrad);
+    overlay_patch_from_capi(d.ulrad, kELMGetUlrad);
+    overlay_patch_from_capi(d.cgrnds, kELMGetCgrnds);
+    overlay_patch_from_capi(d.cgrndl, kELMGetCgrndl);
+    overlay_patch_from_capi(d.eflx_sh_veg, kELMGetEflxShVeg);
+    overlay_patch_from_capi(d.qflx_evap_veg, kELMGetQflxEvapVeg);
+    overlay_patch_from_capi(d.qflx_tran_veg, kELMGetQflxTranVeg);
+    overlay_patch_from_capi(d.sabg_soil, kELMGetSabgSoil);
+    overlay_patch_from_capi(d.sabg_snow, kELMGetSabgSnow);
+    overlay_patch_from_capi(d.sabg, kELMGetSabg);
 
     // ── Run ──
     SoilFluxes(d);
@@ -2062,7 +2062,7 @@ protected:
   //   Returns SurfRunFlow for HydrologyDrainage.
   // ─────────────────────────────────────────────────────────────────
 
-  SurfRunFlow run_surfrun_rootwu_e2e(ELMxxType elm, int ts,
+  SurfRunFlow run_surfrun_rootwu_e2e(kELMType elm, int ts,
                                       const SoilFlxFlow &sff) {
     SurfRunFlow srf;
 
@@ -2184,17 +2184,17 @@ protected:
       }
       // C-API column-level flowing fields
       {
-        auto v = capi_col(elm, ELMxxGetFracSnoEff);
+        auto v = capi_col(elm, kELMGetFracSnoEff);
         for (int i = 0; i < numNatCol_; ++i)
           kv::set(sd.frac_sno_eff, natural_col_idx_[i], v[i]);
       }
       {
-        auto v = capi_col(elm, ELMxxGetFracH2osfc);
+        auto v = capi_col(elm, kELMGetFracH2osfc);
         for (int i = 0; i < numNatCol_; ++i)
           kv::set(sd.frac_h2osfc, natural_col_idx_[i], v[i]);
       }
       {
-        auto v = capi_col(elm, ELMxxGetH2osfc);
+        auto v = capi_col(elm, kELMGetH2osfc);
         for (int i = 0; i < numNatCol_; ++i)
           kv::set(sd.h2osfc, natural_col_idx_[i], v[i]);
       }
@@ -2289,7 +2289,7 @@ protected:
 
       // ── Overlay C-API flowing qflx_tran_veg at natural patches ──
       {
-        auto v = capi_patch(elm, ELMxxGetQflxTranVeg);
+        auto v = capi_patch(elm, kELMGetQflxTranVeg);
         for (int i = 0; i < numNatPatch_; ++i)
           kv::set(rd.qflx_tran_veg_patch, natural_patch_idx_[i], v[i]);
       }
@@ -2335,7 +2335,7 @@ protected:
   //   SoilFluxes (p2c) + SurfaceRunoffInfiltration + C-API.
   // ─────────────────────────────────────────────────────────────────
 
-  void run_hydrodrain_e2e(ELMxxType elm, int ts,
+  void run_hydrodrain_e2e(kELMType elm, int ts,
                           const SoilFlxFlow &sff,
                           const SurfRunFlow &srf) {
     auto inputs  = reader().get_inputs("hydrodrain", ts);
@@ -2443,7 +2443,7 @@ protected:
     }
     // C-API column-level: h2osno
     {
-      auto v = capi_col(elm, ELMxxGetH2osno);
+      auto v = capi_col(elm, kELMGetH2osno);
       for (int i = 0; i < numNatCol_; ++i)
         kv::set(d.h2osno, natural_col_idx_[i], v[i]);
     }
@@ -2515,29 +2515,29 @@ protected:
   // ═══════════════════════════════════════════════════════════════════
 
   void validate_timestep(int ts) {
-    ELMxxType elm = nullptr;
-    ELMxxErrorCode ierr;
-    ELMxxCreate(numNatCol_, numNatPatch_, numUrbanLandunits_, &elm, &ierr);
-    ASSERT_EQ(ierr, ELMXX_SUCCESS);
+    kELMType elm = nullptr;
+    kELMErrorCode ierr;
+    kELMCreate(numNatCol_, numNatPatch_, numUrbanLandunits_, &elm, &ierr);
+    ASSERT_EQ(ierr, KELM_SUCCESS);
     ASSERT_NE(elm, nullptr);
 
     // ── Step 1: CanopyHydrology ──
     load_canhydro_inputs(elm, ts);
-    ELMxxComputeCanopyHydrology(elm, DTIME, &ierr);
-    ASSERT_EQ(ierr, ELMXX_SUCCESS) << "CanopyHydrology failed at ts=" << ts;
+    kELMComputeCanopyHydrology(elm, DTIME, &ierr);
+    ASSERT_EQ(ierr, KELM_SUCCESS) << "CanopyHydrology failed at ts=" << ts;
     validate_canhydro_outputs(elm, ts);
 
     // ── Step 2: SunShadeFractions ──
     load_sunshade_fresh_inputs(elm, ts);
-    ELMxxComputeCanopySunShadeFractions(elm, &ierr);
-    ASSERT_EQ(ierr, ELMXX_SUCCESS) << "SunShadeFractions failed at ts=" << ts;
+    kELMComputeCanopySunShadeFractions(elm, &ierr);
+    ASSERT_EQ(ierr, KELM_SUCCESS) << "SunShadeFractions failed at ts=" << ts;
     validate_sunshade_outputs(elm, ts);
 
     // ── Step 3: SurfaceRadiation ──
     // frac_sno, snow_depth, snl flow from Step 1 (NOT re-loaded).
     load_surfrad_fresh_inputs(elm, ts);
-    ELMxxComputeSurfaceRadiation(elm, &ierr);
-    ASSERT_EQ(ierr, ELMXX_SUCCESS) << "SurfaceRadiation failed at ts=" << ts;
+    kELMComputeSurfaceRadiation(elm, &ierr);
+    ASSERT_EQ(ierr, KELM_SUCCESS) << "SurfaceRadiation failed at ts=" << ts;
     validate_surfrad_outputs(elm, ts);
 
     // ── Step 4: UrbanRadiation ──
@@ -2545,35 +2545,35 @@ protected:
     // the setters would be handed zero-length arrays and fail.
     if (numUrbanLandunits_ > 0) {
       load_urbanrad_inputs(elm, ts);
-      ELMxxComputeUrbanRadiation(elm, &ierr);
-      ASSERT_EQ(ierr, ELMXX_SUCCESS) << "UrbanRadiation failed at ts=" << ts;
+      kELMComputeUrbanRadiation(elm, &ierr);
+      ASSERT_EQ(ierr, KELM_SUCCESS) << "UrbanRadiation failed at ts=" << ts;
       validate_urbanrad_outputs(elm, ts);
     }
 
     // ── Step 5: CanopyTemperature ──
     load_cantemp_fresh_inputs(elm, ts);
-    ELMxxComputeCanopyTemperature(elm, &ierr);
-    ASSERT_EQ(ierr, ELMXX_SUCCESS) << "CanopyTemperature failed at ts=" << ts;
+    kELMComputeCanopyTemperature(elm, &ierr);
+    ASSERT_EQ(ierr, KELM_SUCCESS) << "CanopyTemperature failed at ts=" << ts;
     validate_cantemp_outputs(elm, ts);
 
     // ── Step 6: BareGroundFluxes ──
     load_bgflux_fresh_inputs(elm, ts);
-    ELMxxComputeBareGroundFluxes(elm, &ierr);
-    ASSERT_EQ(ierr, ELMXX_SUCCESS) << "BareGroundFluxes failed at ts=" << ts;
+    kELMComputeBareGroundFluxes(elm, &ierr);
+    ASSERT_EQ(ierr, KELM_SUCCESS) << "BareGroundFluxes failed at ts=" << ts;
     validate_bgflux_outputs(elm, ts);
 
     // ── Step 7: CanopyFluxes ──
     load_canflx_fresh_inputs(elm, ts);
     validate_canflx_chained_inputs(elm, ts);
-    ELMxxComputeCanopyFluxes(elm, DTIME, &ierr);
-    ASSERT_EQ(ierr, ELMXX_SUCCESS) << "CanopyFluxes failed at ts=" << ts;
+    kELMComputeCanopyFluxes(elm, DTIME, &ierr);
+    ASSERT_EQ(ierr, KELM_SUCCESS) << "CanopyFluxes failed at ts=" << ts;
     validate_canflx_outputs(elm, ts);
 
     // ── Step 8: UrbanFluxes ──
     if (numUrbanLandunits_ > 0) {
       load_urbanflux_inputs(elm, ts);
-      ELMxxComputeUrbanFluxes(elm, &ierr);
-      ASSERT_EQ(ierr, ELMXX_SUCCESS) << "UrbanFluxes failed at ts=" << ts;
+      kELMComputeUrbanFluxes(elm, &ierr);
+      ASSERT_EQ(ierr, KELM_SUCCESS) << "UrbanFluxes failed at ts=" << ts;
       // Skip validation at ts=1: C++ uses QSat(T_grnd) for surface humidity
       // while Fortran uses pre-computed qg; the two diverge during cold-start
       // spin-up (ts 1-9) by up to ~30% on moisture-sensitive outputs.
@@ -2594,7 +2594,7 @@ protected:
     // ── Step 12: HydrologyDrainage (e2e – receives SoilFluxes p2c + SurfaceRunoffInfiltration) ──
     run_hydrodrain_e2e(elm, ts, sff, srf);
 
-    ELMxxDestroy(&elm, &ierr);
+    kELMDestroy(&elm, &ierr);
   }
 };
 
@@ -2633,7 +2633,7 @@ protected:
   // ── SetUpTestSuite: load binary + parse lake topology once ──
 
   static void SetUpTestSuite() {
-    std::string path = ELMXX_LAKE_DIAG_BINARY_PATH;
+    std::string path = KELM_LAKE_DIAG_BINARY_PATH;
     if (path.empty()) return;
     std::ifstream check(path);
     if (!check) return;
@@ -2744,166 +2744,166 @@ protected:
 
   // ── C-API 1D setter helpers (dense: single element at index 0) ──
 
-  void set_col_1d(ELMxxType elm, const char *var,
+  void set_col_1d(kELMType elm, const char *var,
                   const std::map<std::string, const DiagRecord *> &rec,
                   int full_idx,
-                  void (*setter)(ELMxxType, const double *, int,
-                                 ELMxxErrorCode *)) {
+                  void (*setter)(kELMType, const double *, int,
+                                 kELMErrorCode *)) {
     double val = get_1d_at(rec, var, full_idx);
-    ELMxxErrorCode ierr;
+    kELMErrorCode ierr;
     setter(elm, &val, NC, &ierr);
-    ASSERT_EQ(ierr, ELMXX_SUCCESS) << "set_col_1d failed for " << var;
+    ASSERT_EQ(ierr, KELM_SUCCESS) << "set_col_1d failed for " << var;
   }
 
-  void set_col_1d_int(ELMxxType elm, const char *var,
+  void set_col_1d_int(kELMType elm, const char *var,
                       const std::map<std::string, const DiagRecord *> &rec,
                       int full_idx,
-                      void (*setter)(ELMxxType, const int *, int,
-                                     ELMxxErrorCode *)) {
+                      void (*setter)(kELMType, const int *, int,
+                                     kELMErrorCode *)) {
     int val = get_int_at(rec, var, full_idx);
-    ELMxxErrorCode ierr;
+    kELMErrorCode ierr;
     setter(elm, &val, NC, &ierr);
-    ASSERT_EQ(ierr, ELMXX_SUCCESS) << "set_col_1d_int failed for " << var;
+    ASSERT_EQ(ierr, KELM_SUCCESS) << "set_col_1d_int failed for " << var;
   }
 
-  void set_patch_1d(ELMxxType elm, const char *var,
+  void set_patch_1d(kELMType elm, const char *var,
                     const std::map<std::string, const DiagRecord *> &rec,
                     int full_idx,
-                    void (*setter)(ELMxxType, const double *, int,
-                                   ELMxxErrorCode *)) {
+                    void (*setter)(kELMType, const double *, int,
+                                   kELMErrorCode *)) {
     double val = get_1d_at(rec, var, full_idx);
-    ELMxxErrorCode ierr;
+    kELMErrorCode ierr;
     setter(elm, &val, NP, &ierr);
-    ASSERT_EQ(ierr, ELMXX_SUCCESS) << "set_patch_1d failed for " << var;
+    ASSERT_EQ(ierr, KELM_SUCCESS) << "set_patch_1d failed for " << var;
   }
 
-  void set_topo_1d(ELMxxType elm, const char *var,
+  void set_topo_1d(kELMType elm, const char *var,
                    const std::map<std::string, const DiagRecord *> &rec,
                    int full_idx,
-                   void (*setter)(ELMxxType, const double *, int,
-                                  ELMxxErrorCode *)) {
+                   void (*setter)(kELMType, const double *, int,
+                                  kELMErrorCode *)) {
     double val = get_1d_at(rec, var, full_idx);
-    ELMxxErrorCode ierr;
+    kELMErrorCode ierr;
     setter(elm, &val, NT, &ierr);
-    ASSERT_EQ(ierr, ELMXX_SUCCESS) << "set_topo_1d failed for " << var;
+    ASSERT_EQ(ierr, KELM_SUCCESS) << "set_topo_1d failed for " << var;
   }
 
-  void set_gc_1d(ELMxxType elm, const char *var,
+  void set_gc_1d(kELMType elm, const char *var,
                  const std::map<std::string, const DiagRecord *> &rec,
                  int full_idx,
-                 void (*setter)(ELMxxType, const double *, int,
-                                ELMxxErrorCode *)) {
+                 void (*setter)(kELMType, const double *, int,
+                                kELMErrorCode *)) {
     double val = get_1d_at(rec, var, full_idx);
-    ELMxxErrorCode ierr;
+    kELMErrorCode ierr;
     setter(elm, &val, NG, &ierr);
-    ASSERT_EQ(ierr, ELMXX_SUCCESS) << "set_gc_1d failed for " << var;
+    ASSERT_EQ(ierr, KELM_SUCCESS) << "set_gc_1d failed for " << var;
   }
 
   // ── C-API 2D setter helper (column-level) ──
 
-  void set_col_2d(ELMxxType elm, const char *var,
+  void set_col_2d(kELMType elm, const char *var,
                   const std::map<std::string, const DiagRecord *> &rec,
                   int full_idx, int nlev,
-                  void (*setter)(ELMxxType, const double *, const int[2],
-                                 ELMxxErrorCode *)) {
+                  void (*setter)(kELMType, const double *, const int[2],
+                                 kELMErrorCode *)) {
     int n2;
     const double *row = get_2d_row(rec, var, full_idx, n2);
     if (!row) return;
     std::vector<double> cm;
     row_to_colmaj(row, nlev, cm);
     int sz[2] = {NC, nlev};
-    ELMxxErrorCode ierr;
+    kELMErrorCode ierr;
     setter(elm, cm.data(), sz, &ierr);
-    ASSERT_EQ(ierr, ELMXX_SUCCESS) << "set_col_2d failed for " << var;
+    ASSERT_EQ(ierr, KELM_SUCCESS) << "set_col_2d failed for " << var;
   }
 
   // ── C-API 2D setter helper (patch-level) ──
 
-  void set_patch_2d(ELMxxType elm, const char *var,
+  void set_patch_2d(kELMType elm, const char *var,
                     const std::map<std::string, const DiagRecord *> &rec,
                     int full_idx, int nlev,
-                    void (*setter)(ELMxxType, const double *, const int[2],
-                                   ELMxxErrorCode *)) {
+                    void (*setter)(kELMType, const double *, const int[2],
+                                   kELMErrorCode *)) {
     int n2;
     const double *row = get_2d_row(rec, var, full_idx, n2);
     if (!row) return;
     std::vector<double> cm;
     row_to_colmaj(row, nlev, cm);
     int sz[2] = {NP, nlev};
-    ELMxxErrorCode ierr;
+    kELMErrorCode ierr;
     setter(elm, cm.data(), sz, &ierr);
-    ASSERT_EQ(ierr, ELMXX_SUCCESS) << "set_patch_2d failed for " << var;
+    ASSERT_EQ(ierr, KELM_SUCCESS) << "set_patch_2d failed for " << var;
   }
 
   // ── C-API 1D getter helper ──
 
-  double get_col_out(ELMxxType elm,
-                     void (*getter)(ELMxxType, double *, int,
-                                    ELMxxErrorCode *)) {
+  double get_col_out(kELMType elm,
+                     void (*getter)(kELMType, double *, int,
+                                    kELMErrorCode *)) {
     double val;
-    ELMxxErrorCode ierr;
+    kELMErrorCode ierr;
     getter(elm, &val, NC, &ierr);
-    EXPECT_EQ(ierr, ELMXX_SUCCESS);
+    EXPECT_EQ(ierr, KELM_SUCCESS);
     return val;
   }
 
-  double get_patch_out(ELMxxType elm,
-                       void (*getter)(ELMxxType, double *, int,
-                                      ELMxxErrorCode *)) {
+  double get_patch_out(kELMType elm,
+                       void (*getter)(kELMType, double *, int,
+                                      kELMErrorCode *)) {
     double val;
-    ELMxxErrorCode ierr;
+    kELMErrorCode ierr;
     getter(elm, &val, NP, &ierr);
-    EXPECT_EQ(ierr, ELMXX_SUCCESS);
+    EXPECT_EQ(ierr, KELM_SUCCESS);
     return val;
   }
 
   // ── C-API 2D getter helper ──
 
-  void get_col_2d_out(ELMxxType elm, int nlev, double *buf,
-                      void (*getter)(ELMxxType, double *, const int[2],
-                                     ELMxxErrorCode *)) {
+  void get_col_2d_out(kELMType elm, int nlev, double *buf,
+                      void (*getter)(kELMType, double *, const int[2],
+                                     kELMErrorCode *)) {
     int sz[2] = {NC, nlev};
-    ELMxxErrorCode ierr;
+    kELMErrorCode ierr;
     getter(elm, buf, sz, &ierr);
-    EXPECT_EQ(ierr, ELMXX_SUCCESS);
+    EXPECT_EQ(ierr, KELM_SUCCESS);
   }
 
   // ── Direct value setter helpers (for flowing state) ──
 
-  void set_val(ELMxxType elm, double val,
-               void (*setter)(ELMxxType, const double *, int,
-                              ELMxxErrorCode *),
+  void set_val(kELMType elm, double val,
+               void (*setter)(kELMType, const double *, int,
+                              kELMErrorCode *),
                int len = 1) {
-    ELMxxErrorCode ierr;
+    kELMErrorCode ierr;
     setter(elm, &val, len, &ierr);
-    ASSERT_EQ(ierr, ELMXX_SUCCESS);
+    ASSERT_EQ(ierr, KELM_SUCCESS);
   }
 
-  void set_val_int(ELMxxType elm, int val,
-                   void (*setter)(ELMxxType, const int *, int,
-                                  ELMxxErrorCode *),
+  void set_val_int(kELMType elm, int val,
+                   void (*setter)(kELMType, const int *, int,
+                                  kELMErrorCode *),
                    int len = 1) {
-    ELMxxErrorCode ierr;
+    kELMErrorCode ierr;
     setter(elm, &val, len, &ierr);
-    ASSERT_EQ(ierr, ELMXX_SUCCESS);
+    ASSERT_EQ(ierr, KELM_SUCCESS);
   }
 
-  void set_2d_arr(ELMxxType elm, const double *data, int nrows, int ncols,
-                  void (*setter)(ELMxxType, const double *, const int[2],
-                                 ELMxxErrorCode *)) {
+  void set_2d_arr(kELMType elm, const double *data, int nrows, int ncols,
+                  void (*setter)(kELMType, const double *, const int[2],
+                                 kELMErrorCode *)) {
     int sz[2] = {nrows, ncols};
-    ELMxxErrorCode ierr;
+    kELMErrorCode ierr;
     setter(elm, data, sz, &ierr);
-    ASSERT_EQ(ierr, ELMXX_SUCCESS);
+    ASSERT_EQ(ierr, KELM_SUCCESS);
   }
 
-  void set_2d_arr_int(ELMxxType elm, const int *data, int nrows, int ncols,
-                      void (*setter)(ELMxxType, const int *, const int[2],
-                                     ELMxxErrorCode *)) {
+  void set_2d_arr_int(kELMType elm, const int *data, int nrows, int ncols,
+                      void (*setter)(kELMType, const int *, const int[2],
+                                     kELMErrorCode *)) {
     int sz[2] = {nrows, ncols};
-    ELMxxErrorCode ierr;
+    kELMErrorCode ierr;
     setter(elm, data, sz, &ierr);
-    ASSERT_EQ(ierr, ELMXX_SUCCESS);
+    ASSERT_EQ(ierr, KELM_SUCCESS);
   }
 
   // ═══════════════════════════════════════════════════════════════════
@@ -2931,155 +2931,155 @@ protected:
     double sabg_chk = 0.0;
   };
 
-  LakeFluxFlow run_lakeflux(ELMxxType elm, int ts) {
+  LakeFluxFlow run_lakeflux(kELMType elm, int ts) {
     auto inputs = reader().get_inputs("lakeflux", ts);
     const int lc = lake_col_idx_;
     const int lp = lake_patch_idx_;
     const int lt = topounit_idx_;
     const int lg = gridcell_idx_;
-    ELMxxErrorCode ierr;
+    kELMErrorCode ierr;
 
     // ── Init LakeFluxes data ──
-    ELMxxInitLF(elm, NC, NP, NT, NG, &ierr);
-    EXPECT_EQ(ierr, ELMXX_SUCCESS);
+    kELMInitLF(elm, NC, NP, NT, NG, &ierr);
+    EXPECT_EQ(ierr, KELM_SUCCESS);
 
     // ── Mapping (dense: all map to 0) ──
     int zero = 0;
-    set_val_int(elm, zero, ELMxxSetLF_PatchColumn, NP);
-    set_val_int(elm, zero, ELMxxSetLF_PatchTopounit, NP);
-    set_val_int(elm, zero, ELMxxSetLF_ColGridcell, NC);
+    set_val_int(elm, zero, kELMSetLF_PatchColumn, NP);
+    set_val_int(elm, zero, kELMSetLF_PatchTopounit, NP);
+    set_val_int(elm, zero, kELMSetLF_ColGridcell, NC);
 
     // ── Column 1D inputs ──
-    set_col_1d_int(elm, "snl", inputs, lc, ELMxxSetLF_Snl);
-    set_col_1d(elm, "t_grnd", inputs, lc, ELMxxSetLF_TGrndIn);
-    set_col_1d(elm, "lakedepth", inputs, lc, ELMxxSetLF_Lakedepth);
-    set_col_1d(elm, "lakefetch", inputs, lc, ELMxxSetLF_Lakefetch);
-    set_col_1d(elm, "savedtke1", inputs, lc, ELMxxSetLF_Savedtke1);
-    set_col_1d(elm, "ust_lake", inputs, lc, ELMxxSetLF_UstLakeIn);
-    set_col_1d(elm, "z0mg_col", inputs, lc, ELMxxSetLF_Z0mgColIn);
+    set_col_1d_int(elm, "snl", inputs, lc, kELMSetLF_Snl);
+    set_col_1d(elm, "t_grnd", inputs, lc, kELMSetLF_TGrndIn);
+    set_col_1d(elm, "lakedepth", inputs, lc, kELMSetLF_Lakedepth);
+    set_col_1d(elm, "lakefetch", inputs, lc, kELMSetLF_Lakefetch);
+    set_col_1d(elm, "savedtke1", inputs, lc, kELMSetLF_Savedtke1);
+    set_col_1d(elm, "ust_lake", inputs, lc, kELMSetLF_UstLakeIn);
+    set_col_1d(elm, "z0mg_col", inputs, lc, kELMSetLF_Z0mgColIn);
 
     // ── Column 2D inputs ──
-    set_col_2d(elm, "dz", inputs, lc, NLEVTOT, ELMxxSetLF_Dz);
-    set_col_2d(elm, "dz_lake", inputs, lc, NLEVLAK, ELMxxSetLF_DzLake);
-    set_col_2d(elm, "t_lake", inputs, lc, NLEVLAK, ELMxxSetLF_TLake);
-    set_col_2d(elm, "t_soisno", inputs, lc, NLEVTOT, ELMxxSetLF_TSoisno);
-    set_col_2d(elm, "h2osoi_liq", inputs, lc, NLEVTOT, ELMxxSetLF_H2osoiLiq);
-    set_col_2d(elm, "h2osoi_ice", inputs, lc, NLEVTOT, ELMxxSetLF_H2osoiIce);
+    set_col_2d(elm, "dz", inputs, lc, NLEVTOT, kELMSetLF_Dz);
+    set_col_2d(elm, "dz_lake", inputs, lc, NLEVLAK, kELMSetLF_DzLake);
+    set_col_2d(elm, "t_lake", inputs, lc, NLEVLAK, kELMSetLF_TLake);
+    set_col_2d(elm, "t_soisno", inputs, lc, NLEVTOT, kELMSetLF_TSoisno);
+    set_col_2d(elm, "h2osoi_liq", inputs, lc, NLEVTOT, kELMSetLF_H2osoiLiq);
+    set_col_2d(elm, "h2osoi_ice", inputs, lc, NLEVTOT, kELMSetLF_H2osoiIce);
 
     // ── Patch 1D inputs ──
-    set_patch_1d(elm, "sabg", inputs, lp, ELMxxSetLF_Sabg);
-    set_patch_1d(elm, "forc_hgt_u_patch", inputs, lp, ELMxxSetLF_ForcHgtUPatch);
-    set_patch_1d(elm, "forc_hgt_t_patch", inputs, lp, ELMxxSetLF_ForcHgtTPatch);
-    set_patch_1d(elm, "forc_hgt_q_patch", inputs, lp, ELMxxSetLF_ForcHgtQPatch);
-    set_patch_1d(elm, "fsds_nir_d", inputs, lp, ELMxxSetLF_FsdsNirD);
-    set_patch_1d(elm, "fsds_nir_i", inputs, lp, ELMxxSetLF_FsdsNirI);
-    set_patch_1d(elm, "fsr_nir_d", inputs, lp, ELMxxSetLF_FsrNirD);
-    set_patch_1d(elm, "fsr_nir_i", inputs, lp, ELMxxSetLF_FsrNirI);
+    set_patch_1d(elm, "sabg", inputs, lp, kELMSetLF_Sabg);
+    set_patch_1d(elm, "forc_hgt_u_patch", inputs, lp, kELMSetLF_ForcHgtUPatch);
+    set_patch_1d(elm, "forc_hgt_t_patch", inputs, lp, kELMSetLF_ForcHgtTPatch);
+    set_patch_1d(elm, "forc_hgt_q_patch", inputs, lp, kELMSetLF_ForcHgtQPatch);
+    set_patch_1d(elm, "fsds_nir_d", inputs, lp, kELMSetLF_FsdsNirD);
+    set_patch_1d(elm, "fsds_nir_i", inputs, lp, kELMSetLF_FsdsNirI);
+    set_patch_1d(elm, "fsr_nir_d", inputs, lp, kELMSetLF_FsrNirD);
+    set_patch_1d(elm, "fsr_nir_i", inputs, lp, kELMSetLF_FsrNirI);
 
     // ── Patch 2D inputs (sabg_lyr) ──
-    set_patch_2d(elm, "sabg_lyr", inputs, lp, NLEVSNO + 1, ELMxxSetLF_SabgLyr);
+    set_patch_2d(elm, "sabg_lyr", inputs, lp, NLEVSNO + 1, kELMSetLF_SabgLyr);
 
     // ── Topounit forcing ──
-    set_topo_1d(elm, "forc_t", inputs, lt, ELMxxSetLF_ForcT);
-    set_topo_1d(elm, "forc_th", inputs, lt, ELMxxSetLF_ForcTh);
-    set_topo_1d(elm, "forc_q", inputs, lt, ELMxxSetLF_ForcQ);
-    set_topo_1d(elm, "forc_pbot", inputs, lt, ELMxxSetLF_ForcPbot);
-    set_topo_1d(elm, "forc_rho", inputs, lt, ELMxxSetLF_ForcRho);
-    set_topo_1d(elm, "forc_u", inputs, lt, ELMxxSetLF_ForcU);
-    set_topo_1d(elm, "forc_v", inputs, lt, ELMxxSetLF_ForcV);
-    set_topo_1d(elm, "forc_lwrad", inputs, lt, ELMxxSetLF_ForcLwrad);
-    set_topo_1d(elm, "forc_rain", inputs, lt, ELMxxSetLF_ForcRain);
-    set_topo_1d(elm, "forc_snow", inputs, lt, ELMxxSetLF_ForcSnow);
+    set_topo_1d(elm, "forc_t", inputs, lt, kELMSetLF_ForcT);
+    set_topo_1d(elm, "forc_th", inputs, lt, kELMSetLF_ForcTh);
+    set_topo_1d(elm, "forc_q", inputs, lt, kELMSetLF_ForcQ);
+    set_topo_1d(elm, "forc_pbot", inputs, lt, kELMSetLF_ForcPbot);
+    set_topo_1d(elm, "forc_rho", inputs, lt, kELMSetLF_ForcRho);
+    set_topo_1d(elm, "forc_u", inputs, lt, kELMSetLF_ForcU);
+    set_topo_1d(elm, "forc_v", inputs, lt, kELMSetLF_ForcV);
+    set_topo_1d(elm, "forc_lwrad", inputs, lt, kELMSetLF_ForcLwrad);
+    set_topo_1d(elm, "forc_rain", inputs, lt, kELMSetLF_ForcRain);
+    set_topo_1d(elm, "forc_snow", inputs, lt, kELMSetLF_ForcSnow);
 
     // ── Gridcell ──
-    set_gc_1d(elm, "lat", inputs, lg, ELMxxSetLF_Lat);
+    set_gc_1d(elm, "lat", inputs, lg, kELMSetLF_Lat);
 
     // ── Compute ──
-    ELMxxComputeLakeFluxes(elm, &ierr);
-    EXPECT_EQ(ierr, ELMXX_SUCCESS) << "LakeFluxes failed at ts=" << ts;
+    kELMComputeLakeFluxes(elm, &ierr);
+    EXPECT_EQ(ierr, KELM_SUCCESS) << "LakeFluxes failed at ts=" << ts;
 
     // ── Validate column outputs ──
     auto outputs = reader().get_outputs("lakeflux", ts);
 
-    expect_near(get_col_out(elm, ELMxxGetLF_TGrndOut),
+    expect_near(get_col_out(elm, kELMGetLF_TGrndOut),
                 get_1d_at(outputs, "t_grnd", lc), "lf:t_grnd");
-    expect_near(get_col_out(elm, ELMxxGetLF_Z0mgColOut),
+    expect_near(get_col_out(elm, kELMGetLF_Z0mgColOut),
                 get_1d_at(outputs, "z0mg_col", lc), "lf:z0mg_col");
-    expect_near(get_col_out(elm, ELMxxGetLF_Z0hgCol),
+    expect_near(get_col_out(elm, kELMGetLF_Z0hgCol),
                 get_1d_at(outputs, "z0hg_col", lc), "lf:z0hg_col");
-    expect_near(get_col_out(elm, ELMxxGetLF_Z0qgCol),
+    expect_near(get_col_out(elm, kELMGetLF_Z0qgCol),
                 get_1d_at(outputs, "z0qg_col", lc), "lf:z0qg_col");
-    expect_near(get_col_out(elm, ELMxxGetLF_UstLakeOut),
+    expect_near(get_col_out(elm, kELMGetLF_UstLakeOut),
                 get_1d_at(outputs, "ust_lake", lc), "lf:ust_lake");
-    expect_near(get_col_out(elm, ELMxxGetLF_Betaprime),
+    expect_near(get_col_out(elm, kELMGetLF_Betaprime),
                 get_1d_at(outputs, "betaprime", lc), "lf:betaprime");
-    expect_near(get_col_out(elm, ELMxxGetLF_Ks),
+    expect_near(get_col_out(elm, kELMGetLF_Ks),
                 get_1d_at(outputs, "ks", lc), "lf:ks");
-    expect_near(get_col_out(elm, ELMxxGetLF_Ws),
+    expect_near(get_col_out(elm, kELMGetLF_Ws),
                 get_1d_at(outputs, "ws", lc), "lf:ws");
-    expect_near(get_col_out(elm, ELMxxGetLF_LakeRaw),
+    expect_near(get_col_out(elm, kELMGetLF_LakeRaw),
                 get_1d_at(outputs, "lake_raw", lc), "lf:lake_raw");
 
     // ── Validate patch outputs ──
-    expect_near(get_patch_out(elm, ELMxxGetLF_EflxShGrnd),
+    expect_near(get_patch_out(elm, kELMGetLF_EflxShGrnd),
                 get_1d_at(outputs, "eflx_sh_grnd", lp), "lf:eflx_sh_grnd");
-    expect_near(get_patch_out(elm, ELMxxGetLF_EflxShTot),
+    expect_near(get_patch_out(elm, kELMGetLF_EflxShTot),
                 get_1d_at(outputs, "eflx_sh_tot", lp), "lf:eflx_sh_tot");
-    expect_near(get_patch_out(elm, ELMxxGetLF_EflxLhGrnd),
+    expect_near(get_patch_out(elm, kELMGetLF_EflxLhGrnd),
                 get_1d_at(outputs, "eflx_lh_grnd", lp), "lf:eflx_lh_grnd");
-    expect_near(get_patch_out(elm, ELMxxGetLF_EflxLhTot),
+    expect_near(get_patch_out(elm, kELMGetLF_EflxLhTot),
                 get_1d_at(outputs, "eflx_lh_tot", lp), "lf:eflx_lh_tot");
-    expect_near(get_patch_out(elm, ELMxxGetLF_EflxLwradOut),
+    expect_near(get_patch_out(elm, kELMGetLF_EflxLwradOut),
                 get_1d_at(outputs, "eflx_lwrad_out", lp), "lf:eflx_lwrad_out");
-    expect_near(get_patch_out(elm, ELMxxGetLF_EflxLwradNet),
+    expect_near(get_patch_out(elm, kELMGetLF_EflxLwradNet),
                 get_1d_at(outputs, "eflx_lwrad_net", lp), "lf:eflx_lwrad_net");
-    expect_near(get_patch_out(elm, ELMxxGetLF_EflxGnet),
+    expect_near(get_patch_out(elm, kELMGetLF_EflxGnet),
                 get_1d_at(outputs, "eflx_gnet", lp), "lf:eflx_gnet");
-    expect_near(get_patch_out(elm, ELMxxGetLF_EflxSoilGrnd),
+    expect_near(get_patch_out(elm, kELMGetLF_EflxSoilGrnd),
                 get_1d_at(outputs, "eflx_soil_grnd", lp), "lf:eflx_soil_grnd");
-    expect_near(get_patch_out(elm, ELMxxGetLF_Taux),
+    expect_near(get_patch_out(elm, kELMGetLF_Taux),
                 get_1d_at(outputs, "taux", lp), "lf:taux");
-    expect_near(get_patch_out(elm, ELMxxGetLF_Tauy),
+    expect_near(get_patch_out(elm, kELMGetLF_Tauy),
                 get_1d_at(outputs, "tauy", lp), "lf:tauy");
-    expect_near(get_patch_out(elm, ELMxxGetLF_QflxEvapSoi),
+    expect_near(get_patch_out(elm, kELMGetLF_QflxEvapSoi),
                 get_1d_at(outputs, "qflx_evap_soi", lp), "lf:qflx_evap_soi");
-    expect_near(get_patch_out(elm, ELMxxGetLF_QflxEvapTot),
+    expect_near(get_patch_out(elm, kELMGetLF_QflxEvapTot),
                 get_1d_at(outputs, "qflx_evap_tot", lp), "lf:qflx_evap_tot");
-    expect_near(get_patch_out(elm, ELMxxGetLF_QflxPrecGrnd),
+    expect_near(get_patch_out(elm, kELMGetLF_QflxPrecGrnd),
                 get_1d_at(outputs, "qflx_prec_grnd", lp), "lf:qflx_prec_grnd");
-    expect_near(get_patch_out(elm, ELMxxGetLF_Ram1),
+    expect_near(get_patch_out(elm, kELMGetLF_Ram1),
                 get_1d_at(outputs, "ram1", lp), "lf:ram1");
-    expect_near(get_patch_out(elm, ELMxxGetLF_Ram1Lake),
+    expect_near(get_patch_out(elm, kELMGetLF_Ram1Lake),
                 get_1d_at(outputs, "ram1_lake", lp), "lf:ram1_lake");
-    expect_near(get_patch_out(elm, ELMxxGetLF_TRef2m),
+    expect_near(get_patch_out(elm, kELMGetLF_TRef2m),
                 get_1d_at(outputs, "t_ref2m", lp), "lf:t_ref2m");
-    expect_near(get_patch_out(elm, ELMxxGetLF_QRef2m),
+    expect_near(get_patch_out(elm, kELMGetLF_QRef2m),
                 get_1d_at(outputs, "q_ref2m", lp), "lf:q_ref2m");
-    expect_near(get_patch_out(elm, ELMxxGetLF_RhRef2m),
+    expect_near(get_patch_out(elm, kELMGetLF_RhRef2m),
                 get_1d_at(outputs, "rh_ref2m", lp), "lf:rh_ref2m");
-    expect_near(get_patch_out(elm, ELMxxGetLF_TVeg),
+    expect_near(get_patch_out(elm, kELMGetLF_TVeg),
                 get_1d_at(outputs, "t_veg", lp), "lf:t_veg");
-    expect_near(get_patch_out(elm, ELMxxGetLF_SabgChk),
+    expect_near(get_patch_out(elm, kELMGetLF_SabgChk),
                 get_1d_at(outputs, "sabg_chk", lp), "lf:sabg_chk");
 
     // ── Capture flowing outputs ──
     LakeFluxFlow flow;
-    flow.t_grnd        = get_col_out(elm, ELMxxGetLF_TGrndOut);
-    flow.z0mg_col      = get_col_out(elm, ELMxxGetLF_Z0mgColOut);
-    flow.ust_lake      = get_col_out(elm, ELMxxGetLF_UstLakeOut);
-    flow.betaprime     = get_col_out(elm, ELMxxGetLF_Betaprime);
-    flow.savedtke1     = get_col_out(elm, ELMxxGetLF_Ks); // ks flows, savedtke1 is input-carried
-    flow.ks            = get_col_out(elm, ELMxxGetLF_Ks);
-    flow.ws            = get_col_out(elm, ELMxxGetLF_Ws);
-    flow.lake_raw      = get_col_out(elm, ELMxxGetLF_LakeRaw);
-    flow.eflx_sh_grnd  = get_patch_out(elm, ELMxxGetLF_EflxShGrnd);
-    flow.eflx_sh_tot   = get_patch_out(elm, ELMxxGetLF_EflxShTot);
-    flow.eflx_gnet     = get_patch_out(elm, ELMxxGetLF_EflxGnet);
-    flow.eflx_soil_grnd= get_patch_out(elm, ELMxxGetLF_EflxSoilGrnd);
-    flow.qflx_evap_soi = get_patch_out(elm, ELMxxGetLF_QflxEvapSoi);
-    flow.qflx_evap_tot = get_patch_out(elm, ELMxxGetLF_QflxEvapTot);
-    flow.qflx_prec_grnd= get_patch_out(elm, ELMxxGetLF_QflxPrecGrnd);
-    flow.sabg_chk      = get_patch_out(elm, ELMxxGetLF_SabgChk);
+    flow.t_grnd        = get_col_out(elm, kELMGetLF_TGrndOut);
+    flow.z0mg_col      = get_col_out(elm, kELMGetLF_Z0mgColOut);
+    flow.ust_lake      = get_col_out(elm, kELMGetLF_UstLakeOut);
+    flow.betaprime     = get_col_out(elm, kELMGetLF_Betaprime);
+    flow.savedtke1     = get_col_out(elm, kELMGetLF_Ks); // ks flows, savedtke1 is input-carried
+    flow.ks            = get_col_out(elm, kELMGetLF_Ks);
+    flow.ws            = get_col_out(elm, kELMGetLF_Ws);
+    flow.lake_raw      = get_col_out(elm, kELMGetLF_LakeRaw);
+    flow.eflx_sh_grnd  = get_patch_out(elm, kELMGetLF_EflxShGrnd);
+    flow.eflx_sh_tot   = get_patch_out(elm, kELMGetLF_EflxShTot);
+    flow.eflx_gnet     = get_patch_out(elm, kELMGetLF_EflxGnet);
+    flow.eflx_soil_grnd= get_patch_out(elm, kELMGetLF_EflxSoilGrnd);
+    flow.qflx_evap_soi = get_patch_out(elm, kELMGetLF_QflxEvapSoi);
+    flow.qflx_evap_tot = get_patch_out(elm, kELMGetLF_QflxEvapTot);
+    flow.qflx_prec_grnd= get_patch_out(elm, kELMGetLF_QflxPrecGrnd);
+    flow.sabg_chk      = get_patch_out(elm, kELMGetLF_SabgChk);
 
     return flow;
   }
@@ -3109,100 +3109,100 @@ protected:
     double frac_iceold[NLEVTOT];
   };
 
-  LakeTempFlow run_laketemp(ELMxxType elm, int ts, const LakeFluxFlow &lff) {
+  LakeTempFlow run_laketemp(kELMType elm, int ts, const LakeFluxFlow &lff) {
     auto inputs = reader().get_inputs("laketemp", ts);
     const int lc = lake_col_idx_;
     const int lp = lake_patch_idx_;
-    ELMxxErrorCode ierr;
+    kELMErrorCode ierr;
 
     // ── Init LakeTemperature data ──
-    ELMxxInitLT(elm, NC, NP, DTIME, &ierr);
-    EXPECT_EQ(ierr, ELMXX_SUCCESS);
+    kELMInitLT(elm, NC, NP, DTIME, &ierr);
+    EXPECT_EQ(ierr, KELM_SUCCESS);
 
     // ── Mapping ──
     int zero = 0;
-    set_val_int(elm, zero, ELMxxSetLT_PatchColumn, NP);
+    set_val_int(elm, zero, kELMSetLT_PatchColumn, NP);
 
     // ── Column 1D inputs ──
-    set_col_1d_int(elm, "snl", inputs, lc, ELMxxSetLT_Snl);
-    set_col_1d(elm, "lakedepth", inputs, lc, ELMxxSetLT_Lakedepth);
-    set_col_1d(elm, "etal", inputs, lc, ELMxxSetLT_Etal);
+    set_col_1d_int(elm, "snl", inputs, lc, kELMSetLT_Snl);
+    set_col_1d(elm, "lakedepth", inputs, lc, kELMSetLT_Lakedepth);
+    set_col_1d(elm, "etal", inputs, lc, kELMSetLT_Etal);
 
     // Flowing from LakeFluxes
-    set_val(elm, lff.ks, ELMxxSetLT_Ks);
-    set_val(elm, lff.ws, ELMxxSetLT_Ws);
-    set_val(elm, lff.lake_raw, ELMxxSetLT_LakeRaw);
-    set_val(elm, lff.t_grnd, ELMxxSetLT_TGrnd);
+    set_val(elm, lff.ks, kELMSetLT_Ks);
+    set_val(elm, lff.ws, kELMSetLT_Ws);
+    set_val(elm, lff.lake_raw, kELMSetLT_LakeRaw);
+    set_val(elm, lff.t_grnd, kELMSetLT_TGrnd);
 
     // From binary (non-flowing)
-    set_col_1d(elm, "h2osno", inputs, lc, ELMxxSetLT_H2osnoIn);
-    set_col_1d(elm, "snow_depth", inputs, lc, ELMxxSetLT_SnowDepthIn);
+    set_col_1d(elm, "h2osno", inputs, lc, kELMSetLT_H2osnoIn);
+    set_col_1d(elm, "snow_depth", inputs, lc, kELMSetLT_SnowDepthIn);
 
     // ── Column 2D inputs ──
-    set_col_2d(elm, "dz_lake", inputs, lc, NLEVLAK, ELMxxSetLT_DzLake);
-    set_col_2d(elm, "z_lake", inputs, lc, NLEVLAK, ELMxxSetLT_ZLake);
-    set_col_2d(elm, "dz", inputs, lc, NLEVTOT, ELMxxSetLT_Dz);
-    set_col_2d(elm, "z", inputs, lc, NLEVTOT, ELMxxSetLT_Z);
-    set_col_2d(elm, "zi", inputs, lc, NLEVTOT, ELMxxSetLT_Zi);
-    set_col_2d(elm, "t_lake", inputs, lc, NLEVLAK, ELMxxSetLT_TLakeIn);
-    set_col_2d(elm, "t_soisno", inputs, lc, NLEVTOT, ELMxxSetLT_TSoisnoIn);
-    set_col_2d(elm, "lake_icefrac", inputs, lc, NLEVLAK, ELMxxSetLT_LakeIcefracIn);
-    set_col_2d(elm, "h2osoi_liq", inputs, lc, NLEVTOT, ELMxxSetLT_H2osoiLiqIn);
-    set_col_2d(elm, "h2osoi_ice", inputs, lc, NLEVTOT, ELMxxSetLT_H2osoiIceIn);
+    set_col_2d(elm, "dz_lake", inputs, lc, NLEVLAK, kELMSetLT_DzLake);
+    set_col_2d(elm, "z_lake", inputs, lc, NLEVLAK, kELMSetLT_ZLake);
+    set_col_2d(elm, "dz", inputs, lc, NLEVTOT, kELMSetLT_Dz);
+    set_col_2d(elm, "z", inputs, lc, NLEVTOT, kELMSetLT_Z);
+    set_col_2d(elm, "zi", inputs, lc, NLEVTOT, kELMSetLT_Zi);
+    set_col_2d(elm, "t_lake", inputs, lc, NLEVLAK, kELMSetLT_TLakeIn);
+    set_col_2d(elm, "t_soisno", inputs, lc, NLEVTOT, kELMSetLT_TSoisnoIn);
+    set_col_2d(elm, "lake_icefrac", inputs, lc, NLEVLAK, kELMSetLT_LakeIcefracIn);
+    set_col_2d(elm, "h2osoi_liq", inputs, lc, NLEVTOT, kELMSetLT_H2osoiLiqIn);
+    set_col_2d(elm, "h2osoi_ice", inputs, lc, NLEVTOT, kELMSetLT_H2osoiIceIn);
 
     // ── Soil properties ──
-    set_col_2d(elm, "watsat", inputs, lc, NLEVGRND, ELMxxSetLT_Watsat);
-    set_col_2d(elm, "tksatu", inputs, lc, NLEVGRND, ELMxxSetLT_Tksatu);
-    set_col_2d(elm, "tkmg", inputs, lc, NLEVGRND, ELMxxSetLT_Tkmg);
-    set_col_2d(elm, "tkdry", inputs, lc, NLEVGRND, ELMxxSetLT_Tkdry);
-    set_col_2d(elm, "csol", inputs, lc, NLEVGRND, ELMxxSetLT_Csol);
+    set_col_2d(elm, "watsat", inputs, lc, NLEVGRND, kELMSetLT_Watsat);
+    set_col_2d(elm, "tksatu", inputs, lc, NLEVGRND, kELMSetLT_Tksatu);
+    set_col_2d(elm, "tkmg", inputs, lc, NLEVGRND, kELMSetLT_Tkmg);
+    set_col_2d(elm, "tkdry", inputs, lc, NLEVGRND, kELMSetLT_Tkdry);
+    set_col_2d(elm, "csol", inputs, lc, NLEVGRND, kELMSetLT_Csol);
 
     // ── Patch 1D inputs ──
-    set_patch_1d(elm, "sabg", inputs, lp, ELMxxSetLT_Sabg);
-    set_patch_1d(elm, "fsds_nir_d", inputs, lp, ELMxxSetLT_FsdsNirD);
-    set_patch_1d(elm, "fsds_nir_i", inputs, lp, ELMxxSetLT_FsdsNirI);
-    set_patch_1d(elm, "fsr_nir_d", inputs, lp, ELMxxSetLT_FsrNirD);
-    set_patch_1d(elm, "fsr_nir_i", inputs, lp, ELMxxSetLT_FsrNirI);
+    set_patch_1d(elm, "sabg", inputs, lp, kELMSetLT_Sabg);
+    set_patch_1d(elm, "fsds_nir_d", inputs, lp, kELMSetLT_FsdsNirD);
+    set_patch_1d(elm, "fsds_nir_i", inputs, lp, kELMSetLT_FsdsNirI);
+    set_patch_1d(elm, "fsr_nir_d", inputs, lp, kELMSetLT_FsrNirD);
+    set_patch_1d(elm, "fsr_nir_i", inputs, lp, kELMSetLT_FsrNirI);
 
     // Flowing from LakeFluxes
-    set_val(elm, lff.eflx_gnet, ELMxxSetLT_EflxGnetIn);
-    set_val(elm, lff.eflx_sh_tot, ELMxxSetLT_EflxShTotIn);
-    set_val(elm, lff.eflx_sh_grnd, ELMxxSetLT_EflxShGrndIn);
-    set_val(elm, lff.eflx_soil_grnd, ELMxxSetLT_EflxSoilGrndIn);
+    set_val(elm, lff.eflx_gnet, kELMSetLT_EflxGnetIn);
+    set_val(elm, lff.eflx_sh_tot, kELMSetLT_EflxShTotIn);
+    set_val(elm, lff.eflx_sh_grnd, kELMSetLT_EflxShGrndIn);
+    set_val(elm, lff.eflx_soil_grnd, kELMSetLT_EflxSoilGrndIn);
 
     // ── Patch 2D inputs ──
-    set_patch_2d(elm, "sabg_lyr", inputs, lp, NLEVSNO + 1, ELMxxSetLT_SabgLyr);
+    set_patch_2d(elm, "sabg_lyr", inputs, lp, NLEVSNO + 1, kELMSetLT_SabgLyr);
 
     // ── Compute ──
-    ELMxxComputeLakeTemperature(elm, &ierr);
-    EXPECT_EQ(ierr, ELMXX_SUCCESS) << "LakeTemperature failed at ts=" << ts;
+    kELMComputeLakeTemperature(elm, &ierr);
+    EXPECT_EQ(ierr, KELM_SUCCESS) << "LakeTemperature failed at ts=" << ts;
 
     // ── Validate column 1D outputs ──
     auto outputs = reader().get_outputs("laketemp", ts);
 
-    expect_near(get_col_out(elm, ELMxxGetLT_LakeIcethick),
+    expect_near(get_col_out(elm, kELMGetLT_LakeIcethick),
                 get_1d_at(outputs, "lake_icethick", lc), "lt:lake_icethick");
-    expect_near(get_col_out(elm, ELMxxGetLT_Savedtke1),
+    expect_near(get_col_out(elm, kELMGetLT_Savedtke1),
                 get_1d_at(outputs, "savedtke1", lc), "lt:savedtke1");
-    expect_near(get_col_out(elm, ELMxxGetLT_Betaprime),
+    expect_near(get_col_out(elm, kELMGetLT_Betaprime),
                 get_1d_at(outputs, "betaprime", lc), "lt:betaprime");
-    expect_near(get_col_out(elm, ELMxxGetLT_HcSoi),
+    expect_near(get_col_out(elm, kELMGetLT_HcSoi),
                 get_1d_at(outputs, "hc_soi", lc), "lt:hc_soi");
-    expect_near(get_col_out(elm, ELMxxGetLT_HcSoisno),
+    expect_near(get_col_out(elm, kELMGetLT_HcSoisno),
                 get_1d_at(outputs, "hc_soisno", lc), "lt:hc_soisno");
-    expect_near(get_col_out(elm, ELMxxGetLT_Errsoi),
+    expect_near(get_col_out(elm, kELMGetLT_Errsoi),
                 get_1d_at(outputs, "errsoi", lc), "lt:errsoi");
-    expect_near(get_col_out(elm, ELMxxGetLT_H2osnoOut),
+    expect_near(get_col_out(elm, kELMGetLT_H2osnoOut),
                 get_1d_at(outputs, "h2osno", lc), "lt:h2osno");
-    expect_near(get_col_out(elm, ELMxxGetLT_SnowDepthOut),
+    expect_near(get_col_out(elm, kELMGetLT_SnowDepthOut),
                 get_1d_at(outputs, "snow_depth", lc), "lt:snow_depth");
-    expect_near(get_col_out(elm, ELMxxGetLT_QflxSnofrzCol),
+    expect_near(get_col_out(elm, kELMGetLT_QflxSnofrzCol),
                 get_1d_at(outputs, "qflx_snofrz_col", lc), "lt:qflx_snofrz_col");
-    expect_near(get_col_out(elm, ELMxxGetLT_QflxSnomelt),
+    expect_near(get_col_out(elm, kELMGetLT_QflxSnomelt),
                 get_1d_at(outputs, "qflx_snomelt", lc), "lt:qflx_snomelt");
-    expect_near(get_col_out(elm, ELMxxGetLT_QflxSnowMelt),
+    expect_near(get_col_out(elm, kELMGetLT_QflxSnowMelt),
                 get_1d_at(outputs, "qflx_snow_melt", lc), "lt:qflx_snow_melt");
-    expect_near(get_col_out(elm, ELMxxGetLT_EflxSnomelt),
+    expect_near(get_col_out(elm, kELMGetLT_EflxSnomelt),
                 get_1d_at(outputs, "eflx_snomelt", lc), "lt:eflx_snomelt");
 
     // ── Validate column 2D outputs ──
@@ -3211,66 +3211,66 @@ protected:
 
     // t_lake
     double actual_lake[NLEVLAK];
-    get_col_2d_out(elm, NLEVLAK, actual_lake, ELMxxGetLT_TLakeOut);
+    get_col_2d_out(elm, NLEVLAK, actual_lake, kELMGetLT_TLakeOut);
     ref_row = get_2d_row(outputs, "t_lake", lc, n2);
     if (ref_row) expect_near_arr(actual_lake, ref_row, NLEVLAK, "lt:t_lake");
 
     // lake_icefrac
     double actual_icefrac[NLEVLAK];
-    get_col_2d_out(elm, NLEVLAK, actual_icefrac, ELMxxGetLT_LakeIcefracOut);
+    get_col_2d_out(elm, NLEVLAK, actual_icefrac, kELMGetLT_LakeIcefracOut);
     ref_row = get_2d_row(outputs, "lake_icefrac", lc, n2);
     if (ref_row) expect_near_arr(actual_icefrac, ref_row, NLEVLAK, "lt:lake_icefrac");
 
     // t_soisno
     double actual_ts[NLEVTOT];
-    get_col_2d_out(elm, NLEVTOT, actual_ts, ELMxxGetLT_TSoisnoOut);
+    get_col_2d_out(elm, NLEVTOT, actual_ts, kELMGetLT_TSoisnoOut);
     ref_row = get_2d_row(outputs, "t_soisno", lc, n2);
     if (ref_row) expect_near_arr(actual_ts, ref_row, NLEVTOT, "lt:t_soisno");
 
     // h2osoi_liq
     double actual_liq[NLEVTOT];
-    get_col_2d_out(elm, NLEVTOT, actual_liq, ELMxxGetLT_H2osoiLiqOut);
+    get_col_2d_out(elm, NLEVTOT, actual_liq, kELMGetLT_H2osoiLiqOut);
     ref_row = get_2d_row(outputs, "h2osoi_liq", lc, n2);
     if (ref_row) expect_near_arr(actual_liq, ref_row, NLEVTOT, "lt:h2osoi_liq");
 
     // h2osoi_ice
     double actual_ice[NLEVTOT];
-    get_col_2d_out(elm, NLEVTOT, actual_ice, ELMxxGetLT_H2osoiIceOut);
+    get_col_2d_out(elm, NLEVTOT, actual_ice, kELMGetLT_H2osoiIceOut);
     ref_row = get_2d_row(outputs, "h2osoi_ice", lc, n2);
     if (ref_row) expect_near_arr(actual_ice, ref_row, NLEVTOT, "lt:h2osoi_ice");
 
     // frac_iceold
     double actual_fio[NLEVTOT];
-    get_col_2d_out(elm, NLEVTOT, actual_fio, ELMxxGetLT_FracIceold);
+    get_col_2d_out(elm, NLEVTOT, actual_fio, kELMGetLT_FracIceold);
 
     // ── Validate patch outputs ──
-    expect_near(get_patch_out(elm, ELMxxGetLT_EflxShTotOut),
+    expect_near(get_patch_out(elm, kELMGetLT_EflxShTotOut),
                 get_1d_at(outputs, "eflx_sh_tot", lp), "lt:eflx_sh_tot");
-    expect_near(get_patch_out(elm, ELMxxGetLT_EflxShGrndOut),
+    expect_near(get_patch_out(elm, kELMGetLT_EflxShGrndOut),
                 get_1d_at(outputs, "eflx_sh_grnd", lp), "lt:eflx_sh_grnd");
-    expect_near(get_patch_out(elm, ELMxxGetLT_EflxSoilGrndOut),
+    expect_near(get_patch_out(elm, kELMGetLT_EflxSoilGrndOut),
                 get_1d_at(outputs, "eflx_soil_grnd", lp), "lt:eflx_soil_grnd");
-    expect_near(get_patch_out(elm, ELMxxGetLT_EflxGnetOut),
+    expect_near(get_patch_out(elm, kELMGetLT_EflxGnetOut),
                 get_1d_at(outputs, "eflx_gnet", lp), "lt:eflx_gnet");
 
     // ── Capture flowing outputs ──
     LakeTempFlow flow;
-    flow.h2osno         = get_col_out(elm, ELMxxGetLT_H2osnoOut);
-    flow.snow_depth     = get_col_out(elm, ELMxxGetLT_SnowDepthOut);
-    flow.qflx_snomelt   = get_col_out(elm, ELMxxGetLT_QflxSnomelt);
-    flow.qflx_snow_melt = get_col_out(elm, ELMxxGetLT_QflxSnowMelt);
-    flow.eflx_snomelt   = get_col_out(elm, ELMxxGetLT_EflxSnomelt);
-    flow.eflx_sh_tot    = get_patch_out(elm, ELMxxGetLT_EflxShTotOut);
-    flow.eflx_sh_grnd   = get_patch_out(elm, ELMxxGetLT_EflxShGrndOut);
-    flow.eflx_soil_grnd = get_patch_out(elm, ELMxxGetLT_EflxSoilGrndOut);
-    flow.eflx_gnet      = get_patch_out(elm, ELMxxGetLT_EflxGnetOut);
+    flow.h2osno         = get_col_out(elm, kELMGetLT_H2osnoOut);
+    flow.snow_depth     = get_col_out(elm, kELMGetLT_SnowDepthOut);
+    flow.qflx_snomelt   = get_col_out(elm, kELMGetLT_QflxSnomelt);
+    flow.qflx_snow_melt = get_col_out(elm, kELMGetLT_QflxSnowMelt);
+    flow.eflx_snomelt   = get_col_out(elm, kELMGetLT_EflxSnomelt);
+    flow.eflx_sh_tot    = get_patch_out(elm, kELMGetLT_EflxShTotOut);
+    flow.eflx_sh_grnd   = get_patch_out(elm, kELMGetLT_EflxShGrndOut);
+    flow.eflx_soil_grnd = get_patch_out(elm, kELMGetLT_EflxSoilGrndOut);
+    flow.eflx_gnet      = get_patch_out(elm, kELMGetLT_EflxGnetOut);
     // 2D outputs
-    get_col_2d_out(elm, NLEVLAK, flow.t_lake, ELMxxGetLT_TLakeOut);
-    get_col_2d_out(elm, NLEVLAK, flow.lake_icefrac, ELMxxGetLT_LakeIcefracOut);
-    get_col_2d_out(elm, NLEVTOT, flow.t_soisno, ELMxxGetLT_TSoisnoOut);
-    get_col_2d_out(elm, NLEVTOT, flow.h2osoi_liq, ELMxxGetLT_H2osoiLiqOut);
-    get_col_2d_out(elm, NLEVTOT, flow.h2osoi_ice, ELMxxGetLT_H2osoiIceOut);
-    get_col_2d_out(elm, NLEVTOT, flow.frac_iceold, ELMxxGetLT_FracIceold);
+    get_col_2d_out(elm, NLEVLAK, flow.t_lake, kELMGetLT_TLakeOut);
+    get_col_2d_out(elm, NLEVLAK, flow.lake_icefrac, kELMGetLT_LakeIcefracOut);
+    get_col_2d_out(elm, NLEVTOT, flow.t_soisno, kELMGetLT_TSoisnoOut);
+    get_col_2d_out(elm, NLEVTOT, flow.h2osoi_liq, kELMGetLT_H2osoiLiqOut);
+    get_col_2d_out(elm, NLEVTOT, flow.h2osoi_ice, kELMGetLT_H2osoiIceOut);
+    get_col_2d_out(elm, NLEVTOT, flow.frac_iceold, kELMGetLT_FracIceold);
 
     return flow;
   }
@@ -3279,68 +3279,68 @@ protected:
   // Step 11c: LakeHydrology
   // ═══════════════════════════════════════════════════════════════════
 
-  void run_lakehydro(ELMxxType elm, int ts,
+  void run_lakehydro(kELMType elm, int ts,
                      const LakeFluxFlow &lff,
                      const LakeTempFlow &ltf) {
     auto inputs = reader().get_inputs("lakehydro", ts);
     const int lc = lake_col_idx_;
     const int lp = lake_patch_idx_;
-    ELMxxErrorCode ierr;
+    kELMErrorCode ierr;
 
     // ── Init LakeHydrology data ──
-    ELMxxInitLH(elm, NC, NP, NT, NG, DTIME, &ierr);
-    EXPECT_EQ(ierr, ELMXX_SUCCESS);
+    kELMInitLH(elm, NC, NP, NT, NG, DTIME, &ierr);
+    EXPECT_EQ(ierr, KELM_SUCCESS);
 
     // ── Mapping ──
     int zero = 0;
-    set_val_int(elm, zero, ELMxxSetLH_PatchColumn, NP);
-    set_val_int(elm, zero, ELMxxSetLH_PatchTopounit, NP);
-    set_val_int(elm, zero, ELMxxSetLH_ColTopounit, NC);
-    set_val_int(elm, zero, ELMxxSetLH_ColGridcell, NC);
+    set_val_int(elm, zero, kELMSetLH_PatchColumn, NP);
+    set_val_int(elm, zero, kELMSetLH_PatchTopounit, NP);
+    set_val_int(elm, zero, kELMSetLH_ColTopounit, NC);
+    set_val_int(elm, zero, kELMSetLH_ColGridcell, NC);
 
     // ── Topounit forcing ──
-    set_topo_1d(elm, "forc_rain", inputs, topounit_idx_, ELMxxSetLH_ForcRain);
-    set_topo_1d(elm, "forc_snow", inputs, topounit_idx_, ELMxxSetLH_ForcSnow);
-    set_topo_1d(elm, "forc_t", inputs, topounit_idx_, ELMxxSetLH_ForcT);
+    set_topo_1d(elm, "forc_rain", inputs, topounit_idx_, kELMSetLH_ForcRain);
+    set_topo_1d(elm, "forc_snow", inputs, topounit_idx_, kELMSetLH_ForcSnow);
+    set_topo_1d(elm, "forc_t", inputs, topounit_idx_, kELMSetLH_ForcT);
 
     // ── Gridcell ──
-    set_gc_1d(elm, "qflx_floodg", inputs, gridcell_idx_, ELMxxSetLH_QflxFloodg);
+    set_gc_1d(elm, "qflx_floodg", inputs, gridcell_idx_, kELMSetLH_QflxFloodg);
 
     // ── Column 1D int inputs ──
-    set_col_1d_int(elm, "snl", inputs, lc, ELMxxSetLH_Snl);
-    set_col_1d_int(elm, "do_capsnow", inputs, lc, ELMxxSetLH_DoCapsnow);
+    set_col_1d_int(elm, "snl", inputs, lc, kELMSetLH_Snl);
+    set_col_1d_int(elm, "do_capsnow", inputs, lc, kELMSetLH_DoCapsnow);
 
     // ── Column 1D double inputs ──
     // Flowing from LakeTemperature
-    set_val(elm, ltf.h2osno, ELMxxSetLH_H2osno);
-    set_val(elm, ltf.snow_depth, ELMxxSetLH_SnowDepth);
-    set_val(elm, ltf.qflx_snomelt, ELMxxSetLH_QflxSnomelt);
-    set_val(elm, ltf.qflx_snow_melt, ELMxxSetLH_QflxSnowMelt);
-    set_val(elm, ltf.eflx_snomelt, ELMxxSetLH_EflxSnomelt);
+    set_val(elm, ltf.h2osno, kELMSetLH_H2osno);
+    set_val(elm, ltf.snow_depth, kELMSetLH_SnowDepth);
+    set_val(elm, ltf.qflx_snomelt, kELMSetLH_QflxSnomelt);
+    set_val(elm, ltf.qflx_snow_melt, kELMSetLH_QflxSnowMelt);
+    set_val(elm, ltf.eflx_snomelt, kELMSetLH_EflxSnomelt);
 
     // From binary (non-flowing)
-    set_col_1d(elm, "t_grnd", inputs, lc, ELMxxSetLH_TGrnd);
-    set_col_1d(elm, "begwb", inputs, lc, ELMxxSetLH_Begwb);
-    set_col_1d(elm, "h2osoi_liq_depth_intg", inputs, lc, ELMxxSetLH_H2osoiLiqDepthIntg);
-    set_col_1d(elm, "h2osoi_ice_depth_intg", inputs, lc, ELMxxSetLH_H2osoiIceDepthIntg);
+    set_col_1d(elm, "t_grnd", inputs, lc, kELMSetLH_TGrnd);
+    set_col_1d(elm, "begwb", inputs, lc, kELMSetLH_Begwb);
+    set_col_1d(elm, "h2osoi_liq_depth_intg", inputs, lc, kELMSetLH_H2osoiLiqDepthIntg);
+    set_col_1d(elm, "h2osoi_ice_depth_intg", inputs, lc, kELMSetLH_H2osoiIceDepthIntg);
 
     // ── Column 2D inputs ──
-    set_col_2d(elm, "dz", inputs, lc, NLEVTOT, ELMxxSetLH_Dz);
-    set_col_2d(elm, "z", inputs, lc, NLEVTOT, ELMxxSetLH_Z);
-    set_col_2d(elm, "zi", inputs, lc, NLEVTOT + 1, ELMxxSetLH_Zi);
+    set_col_2d(elm, "dz", inputs, lc, NLEVTOT, kELMSetLH_Dz);
+    set_col_2d(elm, "z", inputs, lc, NLEVTOT, kELMSetLH_Z);
+    set_col_2d(elm, "zi", inputs, lc, NLEVTOT + 1, kELMSetLH_Zi);
 
     // Flowing 2D from LakeTemperature
-    set_2d_arr(elm, ltf.h2osoi_liq, NC, NLEVTOT, ELMxxSetLH_H2osoiLiq);
-    set_2d_arr(elm, ltf.h2osoi_ice, NC, NLEVTOT, ELMxxSetLH_H2osoiIce);
-    set_2d_arr(elm, ltf.t_soisno, NC, NLEVTOT, ELMxxSetLH_TSoisno);
-    set_2d_arr(elm, ltf.frac_iceold, NC, NLEVTOT, ELMxxSetLH_FracIceold);
-    set_2d_arr(elm, ltf.t_lake, NC, NLEVLAK, ELMxxSetLH_TLake);
-    set_2d_arr(elm, ltf.lake_icefrac, NC, NLEVLAK, ELMxxSetLH_LakeIcefrac);
+    set_2d_arr(elm, ltf.h2osoi_liq, NC, NLEVTOT, kELMSetLH_H2osoiLiq);
+    set_2d_arr(elm, ltf.h2osoi_ice, NC, NLEVTOT, kELMSetLH_H2osoiIce);
+    set_2d_arr(elm, ltf.t_soisno, NC, NLEVTOT, kELMSetLH_TSoisno);
+    set_2d_arr(elm, ltf.frac_iceold, NC, NLEVTOT, kELMSetLH_FracIceold);
+    set_2d_arr(elm, ltf.t_lake, NC, NLEVLAK, kELMSetLH_TLake);
+    set_2d_arr(elm, ltf.lake_icefrac, NC, NLEVLAK, kELMSetLH_LakeIcefrac);
 
     // From binary (non-flowing 2D)
-    set_col_2d(elm, "snw_rds", inputs, lc, NLEVSNO, ELMxxSetLH_SnwRds);
-    set_col_2d(elm, "watsat", inputs, lc, NLEVGRND, ELMxxSetLH_Watsat);
-    set_col_2d(elm, "dz_lake", inputs, lc, NLEVLAK, ELMxxSetLH_DzLake);
+    set_col_2d(elm, "snw_rds", inputs, lc, NLEVSNO, kELMSetLH_SnwRds);
+    set_col_2d(elm, "watsat", inputs, lc, NLEVGRND, kELMSetLH_Watsat);
+    set_col_2d(elm, "dz_lake", inputs, lc, NLEVLAK, kELMSetLH_DzLake);
 
     // imelt (2D int via double binary → int conversion)
     {
@@ -3350,50 +3350,50 @@ protected:
         int imelt_int[NLEVTOT];
         for (int j = 0; j < NLEVTOT; ++j)
           imelt_int[j] = static_cast<int>(row[j]);
-        set_2d_arr_int(elm, imelt_int, NC, NLEVTOT, ELMxxSetLH_Imelt);
+        set_2d_arr_int(elm, imelt_int, NC, NLEVTOT, kELMSetLH_Imelt);
       }
     }
 
     // ── Patch 1D inputs — flowing from LakeFluxes/LakeTemperature ──
-    set_val(elm, lff.qflx_evap_soi, ELMxxSetLH_QflxEvapSoi);
-    set_val(elm, lff.qflx_evap_tot, ELMxxSetLH_QflxEvapTot);
-    set_val(elm, ltf.eflx_sh_tot, ELMxxSetLH_EflxShTot);
-    set_val(elm, ltf.eflx_sh_grnd, ELMxxSetLH_EflxShGrnd);
-    set_val(elm, ltf.eflx_soil_grnd, ELMxxSetLH_EflxSoilGrnd);
-    set_val(elm, ltf.eflx_gnet, ELMxxSetLH_EflxGnet);
+    set_val(elm, lff.qflx_evap_soi, kELMSetLH_QflxEvapSoi);
+    set_val(elm, lff.qflx_evap_tot, kELMSetLH_QflxEvapTot);
+    set_val(elm, ltf.eflx_sh_tot, kELMSetLH_EflxShTot);
+    set_val(elm, ltf.eflx_sh_grnd, kELMSetLH_EflxShGrnd);
+    set_val(elm, ltf.eflx_soil_grnd, kELMSetLH_EflxSoilGrnd);
+    set_val(elm, ltf.eflx_gnet, kELMSetLH_EflxGnet);
 
     // ── Compute ──
-    ELMxxComputeLakeHydrology(elm, &ierr);
-    EXPECT_EQ(ierr, ELMXX_SUCCESS) << "LakeHydrology failed at ts=" << ts;
+    kELMComputeLakeHydrology(elm, &ierr);
+    EXPECT_EQ(ierr, KELM_SUCCESS) << "LakeHydrology failed at ts=" << ts;
 
     // ── Validate column 1D outputs ──
     auto outputs = reader().get_outputs("lakehydro", ts);
 
-    expect_near(get_col_out(elm, ELMxxGetLH_Endwb),
+    expect_near(get_col_out(elm, kELMGetLH_Endwb),
                 get_1d_at(outputs, "endwb", lc), "lh:endwb");
-    expect_near(get_col_out(elm, ELMxxGetLH_FracSnoEff),
+    expect_near(get_col_out(elm, kELMGetLH_FracSnoEff),
                 get_1d_at(outputs, "frac_sno_eff", lc), "lh:frac_sno_eff");
-    expect_near(get_col_out(elm, ELMxxGetLH_QflxQrgwl),
+    expect_near(get_col_out(elm, kELMGetLH_QflxQrgwl),
                 get_1d_at(outputs, "qflx_qrgwl", lc), "lh:qflx_qrgwl");
-    expect_near(get_col_out(elm, ELMxxGetLH_QflxRunoff),
+    expect_near(get_col_out(elm, kELMGetLH_QflxRunoff),
                 get_1d_at(outputs, "qflx_runoff", lc), "lh:qflx_runoff");
-    expect_near(get_col_out(elm, ELMxxGetLH_QflxSurf),
+    expect_near(get_col_out(elm, kELMGetLH_QflxSurf),
                 get_1d_at(outputs, "qflx_surf", lc), "lh:qflx_surf");
-    expect_near(get_col_out(elm, ELMxxGetLH_QflxDrain),
+    expect_near(get_col_out(elm, kELMGetLH_QflxDrain),
                 get_1d_at(outputs, "qflx_drain", lc), "lh:qflx_drain");
-    expect_near(get_col_out(elm, ELMxxGetLH_QflxTopSoil),
+    expect_near(get_col_out(elm, kELMGetLH_QflxTopSoil),
                 get_1d_at(outputs, "qflx_top_soil", lc), "lh:qflx_top_soil");
-    expect_near(get_col_out(elm, ELMxxGetLH_QflxSlTopSoil),
+    expect_near(get_col_out(elm, kELMGetLH_QflxSlTopSoil),
                 get_1d_at(outputs, "qflx_sl_top_soil", lc), "lh:qflx_sl_top_soil");
-    expect_near(get_col_out(elm, ELMxxGetLH_QflxFloodc),
+    expect_near(get_col_out(elm, kELMGetLH_QflxFloodc),
                 get_1d_at(outputs, "qflx_floodc", lc), "lh:qflx_floodc");
-    expect_near(get_col_out(elm, ELMxxGetLH_QflxInfl),
+    expect_near(get_col_out(elm, kELMGetLH_QflxInfl),
                 get_1d_at(outputs, "qflx_infl", lc), "lh:qflx_infl");
-    expect_near(get_col_out(elm, ELMxxGetLH_Snowice),
+    expect_near(get_col_out(elm, kELMGetLH_Snowice),
                 get_1d_at(outputs, "snowice", lc), "lh:snowice");
-    expect_near(get_col_out(elm, ELMxxGetLH_Snowliq),
+    expect_near(get_col_out(elm, kELMGetLH_Snowliq),
                 get_1d_at(outputs, "snowliq", lc), "lh:snowliq");
-    expect_near(get_col_out(elm, ELMxxGetLH_H2osnoTop),
+    expect_near(get_col_out(elm, kELMGetLH_H2osnoTop),
                 get_1d_at(outputs, "h2osno_top", lc), "lh:h2osno_top");
 
     // SPVAL diagnostics
@@ -3407,17 +3407,17 @@ protected:
         expect_near(act, exp, std::string("lh:") + varname);
       }
     };
-    check_spval("snot_top", ELMxxGetLH_SnotTop);
-    check_spval("dTdz_top", ELMxxGetLH_DTdzTop);
-    check_spval("snw_rds_top", ELMxxGetLH_SnwRdsTop);
-    check_spval("sno_liq_top", ELMxxGetLH_SnoLiqTop);
+    check_spval("snot_top", kELMGetLH_SnotTop);
+    check_spval("dTdz_top", kELMGetLH_DTdzTop);
+    check_spval("snw_rds_top", kELMGetLH_SnwRdsTop);
+    check_spval("sno_liq_top", kELMGetLH_SnoLiqTop);
 
     // ── Validate column 2D output: h2osoi_vol ──
     {
       double actual_vol[NLEVGRND];
       int sz[2] = {NC, NLEVGRND};
-      ELMxxGetLH_H2osoiVol(elm, actual_vol, sz, &ierr);
-      EXPECT_EQ(ierr, ELMXX_SUCCESS);
+      kELMGetLH_H2osoiVol(elm, actual_vol, sz, &ierr);
+      EXPECT_EQ(ierr, KELM_SUCCESS);
       int n2;
       const double *ref_row = get_2d_row(outputs, "h2osoi_vol", lc, n2);
       if (ref_row) {
@@ -3426,25 +3426,25 @@ protected:
     }
 
     // ── Validate patch outputs ──
-    expect_near(get_patch_out(elm, ELMxxGetLH_QflxPrecGrnd),
+    expect_near(get_patch_out(elm, kELMGetLH_QflxPrecGrnd),
                 get_1d_at(outputs, "qflx_prec_grnd", lp), "lh:qflx_prec_grnd");
-    expect_near(get_patch_out(elm, ELMxxGetLH_QflxSnowGrndPatch),
+    expect_near(get_patch_out(elm, kELMGetLH_QflxSnowGrndPatch),
                 get_1d_at(outputs, "qflx_snow_grnd_patch", lp), "lh:qflx_snow_grnd_patch");
-    expect_near(get_patch_out(elm, ELMxxGetLH_QflxRainGrnd),
+    expect_near(get_patch_out(elm, kELMGetLH_QflxRainGrnd),
                 get_1d_at(outputs, "qflx_rain_grnd", lp), "lh:qflx_rain_grnd");
-    expect_near(get_patch_out(elm, ELMxxGetLH_QflxEvapGrnd),
+    expect_near(get_patch_out(elm, kELMGetLH_QflxEvapGrnd),
                 get_1d_at(outputs, "qflx_evap_grnd", lp), "lh:qflx_evap_grnd");
-    expect_near(get_patch_out(elm, ELMxxGetLH_QflxSubSnow),
+    expect_near(get_patch_out(elm, kELMGetLH_QflxSubSnow),
                 get_1d_at(outputs, "qflx_sub_snow", lp), "lh:qflx_sub_snow");
-    expect_near(get_patch_out(elm, ELMxxGetLH_QflxDewSnow),
+    expect_near(get_patch_out(elm, kELMGetLH_QflxDewSnow),
                 get_1d_at(outputs, "qflx_dew_snow", lp), "lh:qflx_dew_snow");
-    expect_near(get_patch_out(elm, ELMxxGetLH_QflxDewGrnd),
+    expect_near(get_patch_out(elm, kELMGetLH_QflxDewGrnd),
                 get_1d_at(outputs, "qflx_dew_grnd", lp), "lh:qflx_dew_grnd");
-    expect_near(get_patch_out(elm, ELMxxGetLH_QflxSnwcpIce),
+    expect_near(get_patch_out(elm, kELMGetLH_QflxSnwcpIce),
                 get_1d_at(outputs, "qflx_snwcp_ice", lp), "lh:qflx_snwcp_ice");
-    expect_near(get_patch_out(elm, ELMxxGetLH_QflxSnwcpLiq),
+    expect_near(get_patch_out(elm, kELMGetLH_QflxSnwcpLiq),
                 get_1d_at(outputs, "qflx_snwcp_liq", lp), "lh:qflx_snwcp_liq");
-    expect_near(get_patch_out(elm, ELMxxGetLH_EflxGrndLake),
+    expect_near(get_patch_out(elm, kELMGetLH_EflxGrndLake),
                 get_1d_at(outputs, "eflx_grnd_lake", lp), "lh:eflx_grnd_lake");
   }
 
@@ -3453,13 +3453,13 @@ protected:
   // ═══════════════════════════════════════════════════════════════════
 
   void validate_timestep(int ts) {
-    ELMxxType elm = nullptr;
-    ELMxxErrorCode ierr;
+    kELMType elm = nullptr;
+    kELMErrorCode ierr;
 
-    // Create an ELMxx instance — natural cols/patches must be >= 1 even
+    // Create an kELM instance — natural cols/patches must be >= 1 even
     // though we only run lake kernels.  Pass 1/1/0 as placeholders.
-    ELMxxCreate(1, 1, 0, &elm, &ierr);
-    ASSERT_EQ(ierr, ELMXX_SUCCESS);
+    kELMCreate(1, 1, 0, &elm, &ierr);
+    ASSERT_EQ(ierr, KELM_SUCCESS);
     ASSERT_NE(elm, nullptr);
 
     // ── Step 8b: LakeFluxes ──
@@ -3471,7 +3471,7 @@ protected:
     // ── Step 11c: LakeHydrology ──
     run_lakehydro(elm, ts, lff, ltf);
 
-    ELMxxDestroy(&elm, &ierr);
+    kELMDestroy(&elm, &ierr);
   }
 };
 

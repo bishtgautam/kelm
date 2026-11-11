@@ -1,5 +1,5 @@
-#ifndef ELMXX_SNOW_SNICAR_TABLES_LOADER_H
-#define ELMXX_SNOW_SNICAR_TABLES_LOADER_H
+#ifndef KELM_SNOW_SNICAR_TABLES_LOADER_H
+#define KELM_SNOW_SNICAR_TABLES_LOADER_H
 
 /// @file SnowSnicarTablesLoader.h
 /// Host-side loader for the pure-snow SNICAR Mie tables.
@@ -10,7 +10,7 @@
 ///   ss_alb_drc, asm_prm_drc, ext_cff_mss_drc,
 ///   ss_alb_dfs, asm_prm_dfs, ext_cff_mss_dfs
 ///
-/// Deliberately not a NetCDF reader. ELMxx has no NetCDF dependency and the
+/// Deliberately not a NetCDF reader. kELM has no NetCDF dependency and the
 /// coupled model will get these tables pushed across from Fortran, which
 /// already reads fsnowoptics; this exists so tests can run standalone.
 
@@ -26,7 +26,7 @@
 #include <string>
 #include <vector>
 
-namespace ELMXX {
+namespace KELM {
 
 /// Load the tables into `opt`. Throws std::runtime_error on any mismatch --
 /// a silently half-loaded optics table would show up as a plausible-looking
@@ -153,6 +153,6 @@ inline void LoadSnowAgeTables(const std::string &path, SnowAgeTables &t) {
   fill(t.drdt0);
 }
 
-} // namespace ELMXX
+} // namespace KELM
 
-#endif // ELMXX_SNOW_SNICAR_TABLES_LOADER_H
+#endif // KELM_SNOW_SNICAR_TABLES_LOADER_H

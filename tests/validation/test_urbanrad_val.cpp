@@ -2,7 +2,7 @@
 /// Data-driven validation of UrbanRadiation kernel against Fortran reference.
 ///
 /// Reads inputs/outputs from elm_diagnostics.bin (2x1_brazil case) and compares
-/// ELMxx results against Fortran at rtol = 1e-10 (iterative LW + linear SW).
+/// kELM results against Fortran at rtol = 1e-10 (iterative LW + linear SW).
 ///
 /// The binary stores:
 ///   - Landunit-level inputs (size 8): canyon_hwr, view factors, emissivities,
@@ -20,12 +20,12 @@
 /// views expect column-major. Convert via to_layout_left().
 
 #include "utils/DiagnosticReader.h"
-#include "ELMxx.h"
+#include "kELM.h"
 #include "UrbanValidationFixture.h"
 #include <Kokkos_Core.hpp>
 #include <gtest/gtest.h>
 
-using namespace elmxx;
+using namespace kelm;
 
 // ─── Fixture ────────────────────────────────────────────────────────────
 
@@ -41,74 +41,74 @@ protected:
 
     const int nLU = numUrbanLU_;
 
-    // Create ELMxx instance: 0 natural columns/patches, nLU urban landunits
-    ELMxxType elm = nullptr;
-    ELMxxErrorCode ierr;
-    ELMxxCreate(1, 1, nLU, &elm, &ierr);
-    ASSERT_EQ(ierr, ELMXX_SUCCESS);
+    // Create kELM instance: 0 natural columns/patches, nLU urban landunits
+    kELMType elm = nullptr;
+    kELMErrorCode ierr;
+    kELMCreate(1, 1, nLU, &elm, &ierr);
+    ASSERT_EQ(ierr, KELM_SUCCESS);
 
     // ── Canyon geometry ──
 
     {
       auto v = extract_urban_lu(get_1d(inputs, "canyon_hwr"));
-      ELMxxSetUrbanCanyonHWR(elm, v.data(), nLU, &ierr);
-      ASSERT_EQ(ierr, ELMXX_SUCCESS);
+      kELMSetUrbanCanyonHWR(elm, v.data(), nLU, &ierr);
+      ASSERT_EQ(ierr, KELM_SUCCESS);
     }
     {
       auto v = extract_urban_lu(get_1d(inputs, "wtroad_perv"));
-      ELMxxSetUrbanWtRoadPerv(elm, v.data(), nLU, &ierr);
-      ASSERT_EQ(ierr, ELMXX_SUCCESS);
+      kELMSetUrbanWtRoadPerv(elm, v.data(), nLU, &ierr);
+      ASSERT_EQ(ierr, KELM_SUCCESS);
     }
 
     // ── View factors ──
 
     {
       auto v = extract_urban_lu(get_1d(inputs, "vf_sr"));
-      ELMxxSetUrbanViewFactorSR(elm, v.data(), nLU, &ierr);
-      ASSERT_EQ(ierr, ELMXX_SUCCESS);
+      kELMSetUrbanViewFactorSR(elm, v.data(), nLU, &ierr);
+      ASSERT_EQ(ierr, KELM_SUCCESS);
     }
     {
       auto v = extract_urban_lu(get_1d(inputs, "vf_sw"));
-      ELMxxSetUrbanViewFactorSW(elm, v.data(), nLU, &ierr);
-      ASSERT_EQ(ierr, ELMXX_SUCCESS);
+      kELMSetUrbanViewFactorSW(elm, v.data(), nLU, &ierr);
+      ASSERT_EQ(ierr, KELM_SUCCESS);
     }
     {
       auto v = extract_urban_lu(get_1d(inputs, "vf_wr"));
-      ELMxxSetUrbanViewFactorWR(elm, v.data(), nLU, &ierr);
-      ASSERT_EQ(ierr, ELMXX_SUCCESS);
+      kELMSetUrbanViewFactorWR(elm, v.data(), nLU, &ierr);
+      ASSERT_EQ(ierr, KELM_SUCCESS);
     }
     {
       auto v = extract_urban_lu(get_1d(inputs, "vf_rw"));
-      ELMxxSetUrbanViewFactorRW(elm, v.data(), nLU, &ierr);
-      ASSERT_EQ(ierr, ELMXX_SUCCESS);
+      kELMSetUrbanViewFactorRW(elm, v.data(), nLU, &ierr);
+      ASSERT_EQ(ierr, KELM_SUCCESS);
     }
     {
       auto v = extract_urban_lu(get_1d(inputs, "vf_ww"));
-      ELMxxSetUrbanViewFactorWW(elm, v.data(), nLU, &ierr);
-      ASSERT_EQ(ierr, ELMXX_SUCCESS);
+      kELMSetUrbanViewFactorWW(elm, v.data(), nLU, &ierr);
+      ASSERT_EQ(ierr, KELM_SUCCESS);
     }
 
     // ── Emissivities ──
 
     {
       auto v = extract_urban_lu(get_1d(inputs, "em_roof"));
-      ELMxxSetUrbanEmissivityRoof(elm, v.data(), nLU, &ierr);
-      ASSERT_EQ(ierr, ELMXX_SUCCESS);
+      kELMSetUrbanEmissivityRoof(elm, v.data(), nLU, &ierr);
+      ASSERT_EQ(ierr, KELM_SUCCESS);
     }
     {
       auto v = extract_urban_lu(get_1d(inputs, "em_wall"));
-      ELMxxSetUrbanEmissivityWall(elm, v.data(), nLU, &ierr);
-      ASSERT_EQ(ierr, ELMXX_SUCCESS);
+      kELMSetUrbanEmissivityWall(elm, v.data(), nLU, &ierr);
+      ASSERT_EQ(ierr, KELM_SUCCESS);
     }
     {
       auto v = extract_urban_lu(get_1d(inputs, "em_improad"));
-      ELMxxSetUrbanEmissivityImpRoad(elm, v.data(), nLU, &ierr);
-      ASSERT_EQ(ierr, ELMXX_SUCCESS);
+      kELMSetUrbanEmissivityImpRoad(elm, v.data(), nLU, &ierr);
+      ASSERT_EQ(ierr, KELM_SUCCESS);
     }
     {
       auto v = extract_urban_lu(get_1d(inputs, "em_perroad"));
-      ELMxxSetUrbanEmissivityPerRoad(elm, v.data(), nLU, &ierr);
-      ASSERT_EQ(ierr, ELMXX_SUCCESS);
+      kELMSetUrbanEmissivityPerRoad(elm, v.data(), nLU, &ierr);
+      ASSERT_EQ(ierr, KELM_SUCCESS);
     }
 
     // ── Surface temperatures (from column-level t_grnd) ──
@@ -117,28 +117,28 @@ protected:
       auto full = get_1d(inputs, "t_grnd");
       {
         auto v = extract_surface_col(full, roof_col_idx_);
-        ELMxxSetUrbanTempRoof(elm, v.data(), nLU, &ierr);
-        ASSERT_EQ(ierr, ELMXX_SUCCESS);
+        kELMSetUrbanTempRoof(elm, v.data(), nLU, &ierr);
+        ASSERT_EQ(ierr, KELM_SUCCESS);
       }
       {
         auto v = extract_surface_col(full, sunwall_col_idx_);
-        ELMxxSetUrbanTempSunWall(elm, v.data(), nLU, &ierr);
-        ASSERT_EQ(ierr, ELMXX_SUCCESS);
+        kELMSetUrbanTempSunWall(elm, v.data(), nLU, &ierr);
+        ASSERT_EQ(ierr, KELM_SUCCESS);
       }
       {
         auto v = extract_surface_col(full, shadewall_col_idx_);
-        ELMxxSetUrbanTempShadeWall(elm, v.data(), nLU, &ierr);
-        ASSERT_EQ(ierr, ELMXX_SUCCESS);
+        kELMSetUrbanTempShadeWall(elm, v.data(), nLU, &ierr);
+        ASSERT_EQ(ierr, KELM_SUCCESS);
       }
       {
         auto v = extract_surface_col(full, improad_col_idx_);
-        ELMxxSetUrbanTempImpRoad(elm, v.data(), nLU, &ierr);
-        ASSERT_EQ(ierr, ELMXX_SUCCESS);
+        kELMSetUrbanTempImpRoad(elm, v.data(), nLU, &ierr);
+        ASSERT_EQ(ierr, KELM_SUCCESS);
       }
       {
         auto v = extract_surface_col(full, perroad_col_idx_);
-        ELMxxSetUrbanTempPerRoad(elm, v.data(), nLU, &ierr);
-        ASSERT_EQ(ierr, ELMXX_SUCCESS);
+        kELMSetUrbanTempPerRoad(elm, v.data(), nLU, &ierr);
+        ASSERT_EQ(ierr, KELM_SUCCESS);
       }
     }
 
@@ -149,8 +149,8 @@ protected:
       // share the same value. Extract one per LU.
       auto full = get_1d(inputs, "forc_lwrad");
       auto v = extract_forcing_per_lu(full);
-      ELMxxSetUrbanForcLwDown(elm, v.data(), nLU, &ierr);
-      ASSERT_EQ(ierr, ELMXX_SUCCESS);
+      kELMSetUrbanForcLwDown(elm, v.data(), nLU, &ierr);
+      ASSERT_EQ(ierr, KELM_SUCCESS);
     }
     {
       // forc_solad: (64, 2) at patch level → (nLU, 2) → LayoutLeft
@@ -159,8 +159,8 @@ protected:
       auto dense = extract_forcing_per_lu_2d(full, n1, n2);
       auto cm = to_layout_left(dense, nLU, n2);
       int sz[2] = {nLU, n2};
-      ELMxxSetUrbanForcSolad(elm, cm.data(), sz, &ierr);
-      ASSERT_EQ(ierr, ELMXX_SUCCESS);
+      kELMSetUrbanForcSolad(elm, cm.data(), sz, &ierr);
+      ASSERT_EQ(ierr, KELM_SUCCESS);
     }
     {
       int n1, n2;
@@ -168,35 +168,35 @@ protected:
       auto dense = extract_forcing_per_lu_2d(full, n1, n2);
       auto cm = to_layout_left(dense, nLU, n2);
       int sz[2] = {nLU, n2};
-      ELMxxSetUrbanForcSolai(elm, cm.data(), sz, &ierr);
-      ASSERT_EQ(ierr, ELMXX_SUCCESS);
+      kELMSetUrbanForcSolai(elm, cm.data(), sz, &ierr);
+      ASSERT_EQ(ierr, KELM_SUCCESS);
     }
 
     // ── SW absorption factors (landunit-level 2D: 8 × 2) ──
 
     auto set_sabs_2d = [&](const std::string &varname,
-                           void (*setter)(ELMxxType, const double *,
+                           void (*setter)(kELMType, const double *,
                                           const int[2],
-                                          ELMxxErrorCode *)) {
+                                          kELMErrorCode *)) {
       int n1, n2;
       auto full = get_2d(inputs, varname, n1, n2);
       auto dense = extract_urban_lu_2d(full, n1, n2);
       auto cm = to_layout_left(dense, nLU, n2);
       int sz[2] = {nLU, n2};
       setter(elm, cm.data(), sz, &ierr);
-      ASSERT_EQ(ierr, ELMXX_SUCCESS);
+      ASSERT_EQ(ierr, KELM_SUCCESS);
     };
 
-    set_sabs_2d("sabs_roof_dir",       ELMxxSetUrbanSabsDirRoof);
-    set_sabs_2d("sabs_roof_dif",       ELMxxSetUrbanSabsDifRoof);
-    set_sabs_2d("sabs_sunwall_dir",    ELMxxSetUrbanSabsDirSunWall);
-    set_sabs_2d("sabs_sunwall_dif",    ELMxxSetUrbanSabsDifSunWall);
-    set_sabs_2d("sabs_shadewall_dir",  ELMxxSetUrbanSabsDirShadeWall);
-    set_sabs_2d("sabs_shadewall_dif",  ELMxxSetUrbanSabsDifShadeWall);
-    set_sabs_2d("sabs_improad_dir",    ELMxxSetUrbanSabsDirImpRoad);
-    set_sabs_2d("sabs_improad_dif",    ELMxxSetUrbanSabsDifImpRoad);
-    set_sabs_2d("sabs_perroad_dir",    ELMxxSetUrbanSabsDirPerRoad);
-    set_sabs_2d("sabs_perroad_dif",    ELMxxSetUrbanSabsDifPerRoad);
+    set_sabs_2d("sabs_roof_dir",       kELMSetUrbanSabsDirRoof);
+    set_sabs_2d("sabs_roof_dif",       kELMSetUrbanSabsDifRoof);
+    set_sabs_2d("sabs_sunwall_dir",    kELMSetUrbanSabsDirSunWall);
+    set_sabs_2d("sabs_sunwall_dif",    kELMSetUrbanSabsDifSunWall);
+    set_sabs_2d("sabs_shadewall_dir",  kELMSetUrbanSabsDirShadeWall);
+    set_sabs_2d("sabs_shadewall_dif",  kELMSetUrbanSabsDifShadeWall);
+    set_sabs_2d("sabs_improad_dir",    kELMSetUrbanSabsDirImpRoad);
+    set_sabs_2d("sabs_improad_dif",    kELMSetUrbanSabsDifImpRoad);
+    set_sabs_2d("sabs_perroad_dir",    kELMSetUrbanSabsDirPerRoad);
+    set_sabs_2d("sabs_perroad_dif",    kELMSetUrbanSabsDifPerRoad);
 
     // ── Snow fractions ──
 
@@ -204,18 +204,18 @@ protected:
       auto full = get_1d(inputs, "frac_sno");
       {
         auto v = extract_surface_col(full, roof_col_idx_);
-        ELMxxSetUrbanFracSnoRoof(elm, v.data(), nLU, &ierr);
-        ASSERT_EQ(ierr, ELMXX_SUCCESS);
+        kELMSetUrbanFracSnoRoof(elm, v.data(), nLU, &ierr);
+        ASSERT_EQ(ierr, KELM_SUCCESS);
       }
       {
         auto v = extract_surface_col(full, improad_col_idx_);
-        ELMxxSetUrbanFracSnoImpRoad(elm, v.data(), nLU, &ierr);
-        ASSERT_EQ(ierr, ELMXX_SUCCESS);
+        kELMSetUrbanFracSnoImpRoad(elm, v.data(), nLU, &ierr);
+        ASSERT_EQ(ierr, KELM_SUCCESS);
       }
       {
         auto v = extract_surface_col(full, perroad_col_idx_);
-        ELMxxSetUrbanFracSnoPerRoad(elm, v.data(), nLU, &ierr);
-        ASSERT_EQ(ierr, ELMXX_SUCCESS);
+        kELMSetUrbanFracSnoPerRoad(elm, v.data(), nLU, &ierr);
+        ASSERT_EQ(ierr, KELM_SUCCESS);
       }
     }
 
@@ -223,8 +223,8 @@ protected:
     //  Run the kernel
     // ════════════════════════════════════════════════════════════════════
 
-    ELMxxComputeUrbanRadiation(elm, &ierr);
-    ASSERT_EQ(ierr, ELMXX_SUCCESS);
+    kELMComputeUrbanRadiation(elm, &ierr);
+    ASSERT_EQ(ierr, KELM_SUCCESS);
 
     // ════════════════════════════════════════════════════════════════════
     //  Compare outputs
@@ -241,22 +241,22 @@ protected:
     // Helper to compare a per-surface output
     auto compare_surface = [&](const std::string &surf_name,
                                const std::vector<int> &patch_idx,
-                               void (*getter_netlw)(ELMxxType, double *, int,
-                                                    ELMxxErrorCode *),
-                               void (*getter_uplw)(ELMxxType, double *, int,
-                                                   ELMxxErrorCode *),
-                               void (*getter_sabg)(ELMxxType, double *, int,
-                                                   ELMxxErrorCode *),
-                               void (*getter_fsa)(ELMxxType, double *, int,
-                                                  ELMxxErrorCode *),
-                               void (*getter_fsa_u)(ELMxxType, double *, int,
-                                                    ELMxxErrorCode *)) {
+                               void (*getter_netlw)(kELMType, double *, int,
+                                                    kELMErrorCode *),
+                               void (*getter_uplw)(kELMType, double *, int,
+                                                   kELMErrorCode *),
+                               void (*getter_sabg)(kELMType, double *, int,
+                                                   kELMErrorCode *),
+                               void (*getter_fsa)(kELMType, double *, int,
+                                                  kELMErrorCode *),
+                               void (*getter_fsa_u)(kELMType, double *, int,
+                                                    kELMErrorCode *)) {
       std::vector<double> actual(nLU);
 
       // Net longwave
       {
         getter_netlw(elm, actual.data(), nLU, &ierr);
-        ASSERT_EQ(ierr, ELMXX_SUCCESS);
+        ASSERT_EQ(ierr, KELM_SUCCESS);
         auto expected = extract_surface_patch(out_lwnet, patch_idx);
         expect_near_1d(actual.data(), expected, nLU, RTOL,
                        surf_name + ".netLw");
@@ -265,7 +265,7 @@ protected:
       // Upward longwave
       {
         getter_uplw(elm, actual.data(), nLU, &ierr);
-        ASSERT_EQ(ierr, ELMXX_SUCCESS);
+        ASSERT_EQ(ierr, KELM_SUCCESS);
         auto expected = extract_surface_patch(out_lwup, patch_idx);
         expect_near_1d(actual.data(), expected, nLU, RTOL,
                        surf_name + ".upLw");
@@ -274,7 +274,7 @@ protected:
       // Absorbed shortwave
       {
         getter_sabg(elm, actual.data(), nLU, &ierr);
-        ASSERT_EQ(ierr, ELMXX_SUCCESS);
+        ASSERT_EQ(ierr, KELM_SUCCESS);
         auto expected = extract_surface_patch(out_sabg, patch_idx);
         expect_near_1d(actual.data(), expected, nLU, RTOL,
                        surf_name + ".sabg");
@@ -283,7 +283,7 @@ protected:
       // Total absorbed solar
       {
         getter_fsa(elm, actual.data(), nLU, &ierr);
-        ASSERT_EQ(ierr, ELMXX_SUCCESS);
+        ASSERT_EQ(ierr, KELM_SUCCESS);
         auto expected = extract_surface_patch(out_fsa, patch_idx);
         expect_near_1d(actual.data(), expected, nLU, RTOL,
                        surf_name + ".fsa");
@@ -292,7 +292,7 @@ protected:
       // Urban-specific absorbed solar
       {
         getter_fsa_u(elm, actual.data(), nLU, &ierr);
-        ASSERT_EQ(ierr, ELMXX_SUCCESS);
+        ASSERT_EQ(ierr, KELM_SUCCESS);
         auto expected = extract_surface_patch(out_fsa_u, patch_idx);
         expect_near_1d(actual.data(), expected, nLU, RTOL,
                        surf_name + ".fsa_u");
@@ -301,33 +301,33 @@ protected:
 
     // Compare all 5 surfaces
     compare_surface("roof", roof_patch_idx_,
-                    ELMxxGetUrbanNetLwRoof, ELMxxGetUrbanUpLwRoof,
-                    ELMxxGetUrbanSabgRoof, ELMxxGetUrbanFsaRoof,
-                    ELMxxGetUrbanFsaURoof);
+                    kELMGetUrbanNetLwRoof, kELMGetUrbanUpLwRoof,
+                    kELMGetUrbanSabgRoof, kELMGetUrbanFsaRoof,
+                    kELMGetUrbanFsaURoof);
 
     compare_surface("sunwall", sunwall_patch_idx_,
-                    ELMxxGetUrbanNetLwSunWall, ELMxxGetUrbanUpLwSunWall,
-                    ELMxxGetUrbanSabgSunWall, ELMxxGetUrbanFsaSunWall,
-                    ELMxxGetUrbanFsaUSunWall);
+                    kELMGetUrbanNetLwSunWall, kELMGetUrbanUpLwSunWall,
+                    kELMGetUrbanSabgSunWall, kELMGetUrbanFsaSunWall,
+                    kELMGetUrbanFsaUSunWall);
 
     compare_surface("shadewall", shadewall_patch_idx_,
-                    ELMxxGetUrbanNetLwShadeWall, ELMxxGetUrbanUpLwShadeWall,
-                    ELMxxGetUrbanSabgShadeWall, ELMxxGetUrbanFsaShadeWall,
-                    ELMxxGetUrbanFsaUShadeWall);
+                    kELMGetUrbanNetLwShadeWall, kELMGetUrbanUpLwShadeWall,
+                    kELMGetUrbanSabgShadeWall, kELMGetUrbanFsaShadeWall,
+                    kELMGetUrbanFsaUShadeWall);
 
     compare_surface("improad", improad_patch_idx_,
-                    ELMxxGetUrbanNetLwImpRoad, ELMxxGetUrbanUpLwImpRoad,
-                    ELMxxGetUrbanSabgImpRoad, ELMxxGetUrbanFsaImpRoad,
-                    ELMxxGetUrbanFsaUImpRoad);
+                    kELMGetUrbanNetLwImpRoad, kELMGetUrbanUpLwImpRoad,
+                    kELMGetUrbanSabgImpRoad, kELMGetUrbanFsaImpRoad,
+                    kELMGetUrbanFsaUImpRoad);
 
     compare_surface("perroad", perroad_patch_idx_,
-                    ELMxxGetUrbanNetLwPerRoad, ELMxxGetUrbanUpLwPerRoad,
-                    ELMxxGetUrbanSabgPerRoad, ELMxxGetUrbanFsaPerRoad,
-                    ELMxxGetUrbanFsaUPerRoad);
+                    kELMGetUrbanNetLwPerRoad, kELMGetUrbanUpLwPerRoad,
+                    kELMGetUrbanSabgPerRoad, kELMGetUrbanFsaPerRoad,
+                    kELMGetUrbanFsaUPerRoad);
 
     // Clean up
-    ELMxxDestroy(&elm, &ierr);
-    ASSERT_EQ(ierr, ELMXX_SUCCESS);
+    kELMDestroy(&elm, &ierr);
+    ASSERT_EQ(ierr, KELM_SUCCESS);
   }
 };
 
@@ -342,8 +342,8 @@ TEST_F(UrbanRadValidation, Timestep200) { validate_timestep(200); }
 
 int main(int argc, char **argv) {
   ::testing::InitGoogleTest(&argc, argv);
-  ELMxxKokkosInitialize();
+  kELMKokkosInitialize();
   int result = RUN_ALL_TESTS();
-  ELMxxKokkosFinalize();
+  kELMKokkosFinalize();
   return result;
 }

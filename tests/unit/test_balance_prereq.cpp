@@ -9,7 +9,7 @@
 ///      the failure mode a balance check exists to rule out, so a test that
 ///      only checked "begwb is finite and positive" would be worthless.
 ///   2. The patch->column reduction for h2ocan is wtcol-weighted and drops
-///      zero-weight patches *before* the multiply. ELMxx carries patches with
+///      zero-weight patches *before* the multiply. kELM carries patches with
 ///      wtcol == 0 holding junk values, and 0 * NaN is NaN, so testing the
 ///      weight after the multiply would poison the column.
 ///
@@ -33,7 +33,7 @@ namespace {
 
 constexpr int NC = 2;
 constexpr int NP = 4;
-constexpr int NL = ELMXX::NLEVGRND;
+constexpr int NL = KELM::NLEVGRND;
 
 constexpr double kH2osno = 41.0;
 constexpr double kH2osfc = 7.75;
@@ -49,28 +49,28 @@ constexpr double kH2ocanCol1 = 1.5;
 /// Everything allocated and seeded, so each test can perturb one term and
 /// re-run the kernel.
 struct Fixture {
-  ELMXX::BalanceCheckData d;
-  ELMXX::Array1DReal h2ocan, h2ocan_col, h2osno, h2osno_old, h2osfc, wa, tps,
+  KELM::BalanceCheckData d;
+  KELM::Array1DReal h2ocan, h2ocan_col, h2osno, h2osno_old, h2osfc, wa, tps,
       begwb, wtcol;
-  ELMXX::Array2DReal liq, ice;
-  ELMXX::Array1DI4 filter, ctype, npfts, pfti;
+  KELM::Array2DReal liq, ice;
+  KELM::Array1DI4 filter, ctype, npfts, pfti;
 
   Fixture() {
-    h2ocan = ELMXX::Array1DReal("h2ocan", NP);
-    wtcol = ELMXX::Array1DReal("wtcol", NP);
-    h2ocan_col = ELMXX::Array1DReal("h2ocan_col", NC);
-    h2osno = ELMXX::Array1DReal("h2osno", NC);
-    h2osno_old = ELMXX::Array1DReal("h2osno_old", NC);
-    h2osfc = ELMXX::Array1DReal("h2osfc", NC);
-    wa = ELMXX::Array1DReal("wa", NC);
-    tps = ELMXX::Array1DReal("tps", NC);
-    begwb = ELMXX::Array1DReal("begwb", NC);
-    liq = ELMXX::Array2DReal("liq", NC, NL);
-    ice = ELMXX::Array2DReal("ice", NC, NL);
-    filter = ELMXX::Array1DI4("filter", NC);
-    ctype = ELMXX::Array1DI4("ctype", NC);
-    npfts = ELMXX::Array1DI4("npfts", NC);
-    pfti = ELMXX::Array1DI4("pfti", NC);
+    h2ocan = KELM::Array1DReal("h2ocan", NP);
+    wtcol = KELM::Array1DReal("wtcol", NP);
+    h2ocan_col = KELM::Array1DReal("h2ocan_col", NC);
+    h2osno = KELM::Array1DReal("h2osno", NC);
+    h2osno_old = KELM::Array1DReal("h2osno_old", NC);
+    h2osfc = KELM::Array1DReal("h2osfc", NC);
+    wa = KELM::Array1DReal("wa", NC);
+    tps = KELM::Array1DReal("tps", NC);
+    begwb = KELM::Array1DReal("begwb", NC);
+    liq = KELM::Array2DReal("liq", NC, NL);
+    ice = KELM::Array2DReal("ice", NC, NL);
+    filter = KELM::Array1DI4("filter", NC);
+    ctype = KELM::Array1DI4("ctype", NC);
+    npfts = KELM::Array1DI4("npfts", NC);
+    pfti = KELM::Array1DI4("pfti", NC);
 
     auto h_h2ocan = Kokkos::create_mirror_view(h2ocan);
     auto h_wtcol = Kokkos::create_mirror_view(wtcol);
@@ -133,20 +133,20 @@ struct Fixture {
     d.begwb = begwb;
   }
 
-  static void SetLayer(ELMXX::Array2DReal v, int j, double val) {
+  static void SetLayer(KELM::Array2DReal v, int j, double val) {
     auto h = Kokkos::create_mirror_view(v);
     Kokkos::deep_copy(h, v);
     for (int c = 0; c < NC; ++c) h(c, j) = val;
     Kokkos::deep_copy(v, h);
   }
 
-  static void Fill(ELMXX::Array1DReal v, double val) {
+  static void Fill(KELM::Array1DReal v, double val) {
     Kokkos::deep_copy(v, val);
   }
 
   /// Run the kernel and return one column field on the host.
-  std::vector<double> Run(ELMXX::Array1DReal out) {
-    ELMXX::BeginColWaterBalanceColumn(d);
+  std::vector<double> Run(KELM::Array1DReal out) {
+    KELM::BeginColWaterBalanceColumn(d);
     auto h = Kokkos::create_mirror_view(out);
     Kokkos::deep_copy(h, out);
     return {h(0), h(1)};

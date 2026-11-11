@@ -3,14 +3,14 @@
 ///
 /// Single kernel: BareGroundFluxesPatch — per-patch with frac_veg_nosno guard.
 ///
-/// Invoked from the C API via ELMxxComputeBareGroundFluxes().
+/// Invoked from the C API via kELMComputeBareGroundFluxes().
 
 #include "main/ELMImpl.h"
 #include "biogeophys/BareGroundFluxesImpl.h"
 
 #include <Kokkos_Core.hpp>
 
-namespace ELMXX {
+namespace KELM {
 
 /// Launch BareGroundFluxes over all natural-vegetation patches.
 ///
@@ -19,7 +19,7 @@ namespace ELMXX {
 /// cgrnd, eflx_sh_tot, qflx_evap_tot).  Then computes the full kernel
 /// only for bare-ground patches (frac_veg_nosno == 0).
 // ELM: BareGroundFluxesMod :: BareGroundFluxes (driver)
-void ComputeBareGroundFluxes(_p_ELMxx &elm) {
+void ComputeBareGroundFluxes(_p_kELM &elm) {
   const int nPatches = elm.numNaturalPatches;
   const auto col   = elm.naturalCol;
   const auto patch = elm.naturalPatch;
@@ -59,4 +59,4 @@ void ComputeBareGroundFluxes(_p_ELMxx &elm) {
   Kokkos::fence();
 }
 
-} // namespace ELMXX
+} // namespace KELM

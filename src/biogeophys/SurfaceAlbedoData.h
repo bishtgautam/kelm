@@ -1,7 +1,7 @@
 /// @file SurfaceAlbedoData.h
 /// View-aliasing struct for SurfaceAlbedo (SoilAlbedo + Sellers two-stream).
-#ifndef ELMXX_SURFACE_ALBEDO_DATA_H
-#define ELMXX_SURFACE_ALBEDO_DATA_H
+#ifndef KELM_SURFACE_ALBEDO_DATA_H
+#define KELM_SURFACE_ALBEDO_DATA_H
 
 #include "main/Constants.h"
 #include "utils/DataTypes.h"
@@ -9,7 +9,7 @@
 
 #include <Kokkos_Core.hpp>
 
-namespace ELMXX {
+namespace KELM {
 
 struct SurfaceAlbedoData {
   int numCols = 0;
@@ -57,7 +57,7 @@ struct SurfaceAlbedoData {
   /// ELM's albsnd_hst/albsni_hst. These are NOT the same as albgrd/albgri,
   /// which are the snow/soil weighted ground albedo, and the difference is
   /// not small on a snowy column: SNICAR gives ~0.97 visible where the
-  /// weighted ground albedo is ~0.83. Nothing in ELMxx wrote them until
+  /// weighted ground albedo is ~0.83. Nothing in kELM wrote them until
   /// 2026-09-03 -- they sat at the 0.6 cold-start constant all run, which
   /// made sabg_snow nearly 3x ELM's and melted the 1x1_glc snowpack out from
   /// the inside in January (G24).
@@ -83,6 +83,6 @@ struct SurfaceAlbedoData {
   DECLARE_DEVICE_VIEW(1DReal, vcmaxcintsha);
 };
 
-} // namespace ELMXX
+} // namespace KELM
 
-#endif // ELMXX_SURFACE_ALBEDO_DATA_H
+#endif // KELM_SURFACE_ALBEDO_DATA_H

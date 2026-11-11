@@ -1,7 +1,7 @@
 /// @file SoilMoistStressData.h
 /// View-aliasing struct for the root water stress kernel.
-#ifndef ELMXX_SOIL_MOIST_STRESS_DATA_H
-#define ELMXX_SOIL_MOIST_STRESS_DATA_H
+#ifndef KELM_SOIL_MOIST_STRESS_DATA_H
+#define KELM_SOIL_MOIST_STRESS_DATA_H
 
 #include "main/Constants.h"
 #include "utils/DataTypes.h"
@@ -9,7 +9,7 @@
 
 #include <Kokkos_Core.hpp>
 
-namespace ELMXX {
+namespace KELM {
 
 /// Inputs and outputs of ELM's calc_root_moist_stress_clm45default.
 ///
@@ -46,6 +46,6 @@ struct RootStressData {
   DECLARE_DEVICE_VIEW(1DReal, btran);
 };
 
-} // namespace ELMXX
+} // namespace KELM
 
-#endif // ELMXX_SOIL_MOIST_STRESS_DATA_H
+#endif // KELM_SOIL_MOIST_STRESS_DATA_H

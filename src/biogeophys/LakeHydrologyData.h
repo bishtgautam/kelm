@@ -1,11 +1,11 @@
-#ifndef ELMXX_LAKE_HYDROLOGY_DATA_H
-#define ELMXX_LAKE_HYDROLOGY_DATA_H
+#ifndef KELM_LAKE_HYDROLOGY_DATA_H
+#define KELM_LAKE_HYDROLOGY_DATA_H
 
 #include "main/Constants.h"
 #include "utils/DataTypes.h"
 #include "utils/KokkosViewMacros.h"
 
-namespace ELMXX {
+namespace KELM {
 
 /// Data structure for the LakeHydrology kernel.
 ///
@@ -74,7 +74,7 @@ struct LakeHydrologyData {
   DECLARE_DEVICE_VIEW(2DReal, t_lake)        // (numCols, NLEVLAK) [K]
   DECLARE_DEVICE_VIEW(2DReal, lake_icefrac)  // (numCols, NLEVLAK)
   DECLARE_DEVICE_VIEW(2DI4,   imelt)         // (numCols, NLEVTOT)
-  DECLARE_DEVICE_VIEW(1DI4,   in_snow_filter) // ELMxx-only: ELM filter_shlakesnowc membership, as built before SnowWater
+  DECLARE_DEVICE_VIEW(1DI4,   in_snow_filter) // kELM-only: ELM filter_shlakesnowc membership, as built before SnowWater
 
   // Aerosol in the lake snow (Stage 6.5 L3). Optional: left unallocated by
   // the standalone constructor, and every aerosol step is skipped then.
@@ -234,6 +234,6 @@ struct LakeHydrologyData {
   }
 };
 
-} // namespace ELMXX
+} // namespace KELM
 
-#endif // ELMXX_LAKE_HYDROLOGY_DATA_H
+#endif // KELM_LAKE_HYDROLOGY_DATA_H

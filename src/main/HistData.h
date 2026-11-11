@@ -3,10 +3,10 @@
 /// aliased state Views (ELM's hist_addfld1d/hist_fincl split), device-side
 /// accumulation, and month-end normalize/read-back.
 ///
-/// See plans/active/2026_08_23_elmxx_history_output_plan.md for the design
+/// See plans/active/2026_08_23_kelm_history_output_plan.md for the design
 /// this implements ("Design — C++ side").
-#ifndef ELMXX_HIST_DATA_H
-#define ELMXX_HIST_DATA_H
+#ifndef KELM_HIST_DATA_H
+#define KELM_HIST_DATA_H
 
 #include "utils/DataTypes.h"
 
@@ -14,7 +14,7 @@
 #include <unordered_map>
 #include <vector>
 
-namespace ELMXX {
+namespace KELM {
 
 /// Native subgrid level a field is accumulated at — ELM's type1d/type1d_out.
 /// COL: source is already a column-level View. PATCH_TO_COL: source is a
@@ -98,7 +98,7 @@ struct HistFieldDef {
   // cell's lake column profile, spval where the cell has no lake. Resolved
   // per accumulate call, like LakeView (the lake surface is allocated later).
   int lake2d = 0;
-  // A field whose value ELMxx knows structurally rather than computes: zero
+  // A field whose value kELM knows structurally rather than computes: zero
   // for a process it does not model and ELM reports as zero without it
   // (dynamic land use, irrigation), spval for a landunit it never has
   // (glacier). Every cell takes const_val; no lake/urban blending.
@@ -195,7 +195,7 @@ struct HistoryData {
   Array1DReal urb_col_wt, urb_col_sf, urb_col_ss;
 
   // History-only diagnostics, recomputed each step before accumulation from
-  // state ELMxx already holds (HistoryDiagnostics in History.cpp). ELM
+  // state kELM already holds (HistoryDiagnostics in History.cpp). ELM
   // computes each of these in its physics for history output only.
   Array1DReal dg_fsds;       // patch: incident solar, sum of the 4 bands
   Array1DReal dg_wind;       // col: sqrt(forc_u^2 + forc_v^2)
@@ -239,6 +239,6 @@ void Combine(Real &hbuf, Real val, AvgFlag flag, int nacs) {
   }
 }
 
-} // namespace ELMXX
+} // namespace KELM
 
-#endif // ELMXX_HIST_DATA_H
+#endif // KELM_HIST_DATA_H

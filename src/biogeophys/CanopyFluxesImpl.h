@@ -1,5 +1,5 @@
-#ifndef ELMXX_CANOPY_FLUXES_IMPL_H
-#define ELMXX_CANOPY_FLUXES_IMPL_H
+#ifndef KELM_CANOPY_FLUXES_IMPL_H
+#define KELM_CANOPY_FLUXES_IMPL_H
 
 /// @file CanopyFluxesImpl.h
 /// Per-patch KOKKOS_INLINE_FUNCTION kernel for CanopyFluxes.
@@ -22,7 +22,7 @@
 
 #include <Kokkos_Core.hpp>
 
-namespace ELMXX {
+namespace KELM {
 
 /// Canopy flux kernel for a single vegetated patch.
 ///
@@ -621,6 +621,6 @@ void CanopyFluxesPatch(int p,
   // btran is not modified — leave as-is (already set via input)
 }
 
-} // namespace ELMXX
+} // namespace KELM
 
-#endif // ELMXX_CANOPY_FLUXES_IMPL_H
+#endif // KELM_CANOPY_FLUXES_IMPL_H

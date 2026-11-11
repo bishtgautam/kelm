@@ -8,7 +8,7 @@
 #include <Kokkos_Core.hpp>
 #include <gtest/gtest.h>
 
-using namespace elmxx;
+using namespace kelm;
 
 static constexpr int NLEVSOI = 10;
 
@@ -20,55 +20,55 @@ protected:
     auto inputs = reader().get_inputs("bgflux", ts);
     auto outputs = reader().get_outputs("bgflux", ts);
 
-    ELMxxType elm = nullptr;
-    ELMxxErrorCode ierr;
-    ELMxxCreate(numNatCol_, numNatPatch_, 0, &elm, &ierr);
-    ASSERT_EQ(ierr, ELMXX_SUCCESS);
+    kELMType elm = nullptr;
+    kELMErrorCode ierr;
+    kELMCreate(numNatCol_, numNatPatch_, 0, &elm, &ierr);
+    ASSERT_EQ(ierr, KELM_SUCCESS);
 
     // ── Column-level inputs ──
-    set_col_int(elm, inputs, {{"snl", ELMxxSetSnl}});
+    set_col_int(elm, inputs, {{"snl", kELMSetSnl}});
     set_col_1d(elm, inputs, {
-      {"frac_sno", ELMxxSetFracSno}, {"t_grnd", ELMxxSetTGrnd},
-      {"t_h2osfc", ELMxxSetTH2osfc}, {"thv", ELMxxSetThv},
-      {"emg", ELMxxSetEmg}, {"htvp", ELMxxSetHtvp},
-      {"z0mg", ELMxxSetZ0mg}, {"z0hg", ELMxxSetZ0hg},
-      {"z0qg", ELMxxSetZ0qg}, {"qg", ELMxxSetQg},
-      {"qg_snow", ELMxxSetQgSnow}, {"qg_soil", ELMxxSetQgSoil},
-      {"qg_h2osfc", ELMxxSetQgH2osfc}, {"dqgdT", ELMxxSetDqgdT},
-      {"soilbeta", ELMxxSetSoilbeta}, {"zii", ELMxxSetZii},
+      {"frac_sno", kELMSetFracSno}, {"t_grnd", kELMSetTGrnd},
+      {"t_h2osfc", kELMSetTH2osfc}, {"thv", kELMSetThv},
+      {"emg", kELMSetEmg}, {"htvp", kELMSetHtvp},
+      {"z0mg", kELMSetZ0mg}, {"z0hg", kELMSetZ0hg},
+      {"z0qg", kELMSetZ0qg}, {"qg", kELMSetQg},
+      {"qg_snow", kELMSetQgSnow}, {"qg_soil", kELMSetQgSoil},
+      {"qg_h2osfc", kELMSetQgH2osfc}, {"dqgdT", kELMSetDqgdT},
+      {"soilbeta", kELMSetSoilbeta}, {"zii", kELMSetZii},
     });
     set_col_2d(elm, inputs, {
-      {"t_soisno", ELMxxSetTSoisno}, {"h2osoi_liq", ELMxxSetH2osoiLiq},
-      {"h2osoi_ice", ELMxxSetH2osoiIce}, {"dz", ELMxxSetDz},
+      {"t_soisno", kELMSetTSoisno}, {"h2osoi_liq", kELMSetH2osoiLiq},
+      {"h2osoi_ice", kELMSetH2osoiIce}, {"dz", kELMSetDz},
     });
-    set_col_2d(elm, inputs, {{"watsat", ELMxxSetWatsat}});
+    set_col_2d(elm, inputs, {{"watsat", kELMSetWatsat}});
 
     // ── Gridcell → column broadcast ──
     set_gc_to_col(elm, inputs, {
-      {"forc_pbot", ELMxxSetForcPbotCol}, {"forc_q", ELMxxSetForcQCol},
-      {"forc_th", ELMxxSetForcThCol}, {"forc_rho", ELMxxSetForcRhoCol},
-      {"forc_u", ELMxxSetForcUCol}, {"forc_v", ELMxxSetForcVCol},
-      {"ugust", ELMxxSetUgustCol},
+      {"forc_pbot", kELMSetForcPbotCol}, {"forc_q", kELMSetForcQCol},
+      {"forc_th", kELMSetForcThCol}, {"forc_rho", kELMSetForcRhoCol},
+      {"forc_u", kELMSetForcUCol}, {"forc_v", kELMSetForcVCol},
+      {"ugust", kELMSetUgustCol},
     });
 
     // ── Patch-level inputs ──
-    ELMxxSetPatchColumn(elm, patch_column_natural_.data(), numNatPatch_, &ierr);
-    ASSERT_EQ(ierr, ELMXX_SUCCESS);
+    kELMSetPatchColumn(elm, patch_column_natural_.data(), numNatPatch_, &ierr);
+    ASSERT_EQ(ierr, KELM_SUCCESS);
 
     // frac_veg_nosno — keep copy for masking output comparisons
     auto fvn_nat = extract_natural_patches_int(get_int(inputs, "frac_veg_nosno"));
-    ELMxxSetFracVegNosno(elm, fvn_nat.data(), numNatPatch_, &ierr);
-    ASSERT_EQ(ierr, ELMXX_SUCCESS);
+    kELMSetFracVegNosno(elm, fvn_nat.data(), numNatPatch_, &ierr);
+    ASSERT_EQ(ierr, KELM_SUCCESS);
 
     set_patch_1d(elm, inputs, {
-      {"thm", ELMxxSetThm}, {"forc_hgt_u_patch", ELMxxSetForcHgtUPatch},
-      {"forc_hgt_t_patch", ELMxxSetForcHgtTPatch},
-      {"forc_hgt_q_patch", ELMxxSetForcHgtQPatch},
+      {"thm", kELMSetThm}, {"forc_hgt_u_patch", kELMSetForcHgtUPatch},
+      {"forc_hgt_t_patch", kELMSetForcHgtTPatch},
+      {"forc_hgt_q_patch", kELMSetForcHgtQPatch},
     });
 
     // ── Compute ──
-    ELMxxComputeBareGroundFluxes(elm, &ierr);
-    ASSERT_EQ(ierr, ELMXX_SUCCESS);
+    kELMComputeBareGroundFluxes(elm, &ierr);
+    ASSERT_EQ(ierr, KELM_SUCCESS);
 
     // ── Compare outputs (bare-ground patches only) ──
     auto check_patch_1d = [&](const char *varname, Getter1D getter_fn) {
@@ -77,7 +77,7 @@ protected:
       auto expected = extract_natural_patches(full);
       std::vector<double> actual(numNatPatch_);
       getter_fn(elm, actual.data(), numNatPatch_, &ierr);
-      ASSERT_EQ(ierr, ELMXX_SUCCESS);
+      ASSERT_EQ(ierr, KELM_SUCCESS);
       for (int i = 0; i < numNatPatch_; ++i) {
         if (fvn_nat[i] != 0) continue;
         double exp_val = expected[i];
@@ -92,31 +92,31 @@ protected:
       }
     };
 
-    check_patch_1d("taux", ELMxxGetTaux);
-    check_patch_1d("tauy", ELMxxGetTauy);
-    check_patch_1d("eflx_sh_grnd", ELMxxGetEflxShGrnd);
-    check_patch_1d("eflx_sh_snow", ELMxxGetEflxShSnow);
-    check_patch_1d("eflx_sh_soil", ELMxxGetEflxShSoil);
-    check_patch_1d("eflx_sh_h2osfc", ELMxxGetEflxShH2osfc);
-    check_patch_1d("eflx_sh_tot", ELMxxGetEflxShTot);
-    check_patch_1d("qflx_evap_soi", ELMxxGetQflxEvapSoi);
-    check_patch_1d("qflx_evap_tot", ELMxxGetQflxEvapTot);
-    check_patch_1d("qflx_ev_snow", ELMxxGetQflxEvSnow);
-    check_patch_1d("qflx_ev_soil", ELMxxGetQflxEvSoil);
-    check_patch_1d("qflx_ev_h2osfc", ELMxxGetQflxEvH2osfc);
-    check_patch_1d("dlrad", ELMxxGetDlrad);
-    check_patch_1d("ulrad", ELMxxGetUlrad);
-    check_patch_1d("cgrnds", ELMxxGetCgrnds);
-    check_patch_1d("cgrndl", ELMxxGetCgrndl);
-    check_patch_1d("cgrnd", ELMxxGetCgrnd);
-    check_patch_1d("ram1", ELMxxGetRam1);
-    check_patch_1d("t_ref2m", ELMxxGetTRef2m);
-    check_patch_1d("t_ref2m_r", ELMxxGetTRef2mR);
-    check_patch_1d("q_ref2m", ELMxxGetQRef2m);
-    check_patch_1d("rh_ref2m", ELMxxGetRhRef2m);
-    check_patch_1d("rh_ref2m_r", ELMxxGetRhRef2mR);
+    check_patch_1d("taux", kELMGetTaux);
+    check_patch_1d("tauy", kELMGetTauy);
+    check_patch_1d("eflx_sh_grnd", kELMGetEflxShGrnd);
+    check_patch_1d("eflx_sh_snow", kELMGetEflxShSnow);
+    check_patch_1d("eflx_sh_soil", kELMGetEflxShSoil);
+    check_patch_1d("eflx_sh_h2osfc", kELMGetEflxShH2osfc);
+    check_patch_1d("eflx_sh_tot", kELMGetEflxShTot);
+    check_patch_1d("qflx_evap_soi", kELMGetQflxEvapSoi);
+    check_patch_1d("qflx_evap_tot", kELMGetQflxEvapTot);
+    check_patch_1d("qflx_ev_snow", kELMGetQflxEvSnow);
+    check_patch_1d("qflx_ev_soil", kELMGetQflxEvSoil);
+    check_patch_1d("qflx_ev_h2osfc", kELMGetQflxEvH2osfc);
+    check_patch_1d("dlrad", kELMGetDlrad);
+    check_patch_1d("ulrad", kELMGetUlrad);
+    check_patch_1d("cgrnds", kELMGetCgrnds);
+    check_patch_1d("cgrndl", kELMGetCgrndl);
+    check_patch_1d("cgrnd", kELMGetCgrnd);
+    check_patch_1d("ram1", kELMGetRam1);
+    check_patch_1d("t_ref2m", kELMGetTRef2m);
+    check_patch_1d("t_ref2m_r", kELMGetTRef2mR);
+    check_patch_1d("q_ref2m", kELMGetQRef2m);
+    check_patch_1d("rh_ref2m", kELMGetRhRef2m);
+    check_patch_1d("rh_ref2m_r", kELMGetRhRef2mR);
 
-    ELMxxDestroy(&elm, &ierr);
+    kELMDestroy(&elm, &ierr);
   }
 };
 

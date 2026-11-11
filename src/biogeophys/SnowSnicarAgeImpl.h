@@ -1,5 +1,5 @@
-#ifndef ELMXX_SNOW_SNICAR_AGE_IMPL_H
-#define ELMXX_SNOW_SNICAR_AGE_IMPL_H
+#ifndef KELM_SNOW_SNICAR_AGE_IMPL_H
+#define KELM_SNOW_SNICAR_AGE_IMPL_H
 
 /// @file SnowSnicarAgeImpl.h
 /// Snow effective grain radius evolution -- port of ELM SnowAge_grain.
@@ -20,7 +20,7 @@
 
 #include <Kokkos_Core.hpp>
 
-namespace ELMXX {
+namespace KELM {
 
 /// Advance grain radius for one column over one timestep.
 // ELM: SnowSnicarMod :: SnowAge_grain
@@ -164,6 +164,6 @@ inline void SnowAgeGrain(const SnowAgeData &d, const SnowAgeTables &t) {
   Kokkos::fence();
 }
 
-} // namespace ELMXX
+} // namespace KELM
 
-#endif // ELMXX_SNOW_SNICAR_AGE_IMPL_H
+#endif // KELM_SNOW_SNICAR_AGE_IMPL_H

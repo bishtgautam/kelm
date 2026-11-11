@@ -7,7 +7,7 @@
 ///
 /// Unlike the natural-PFT tests, this test directly creates LakeData
 /// views and invokes the kernel via Kokkos::parallel_for, bypassing
-/// the ELMxx C API.
+/// the kELM C API.
 
 #include "utils/DiagnosticReader.h"
 #include "main/Constants.h"
@@ -24,12 +24,12 @@
 #include <string>
 #include <vector>
 
-#ifndef ELMXX_LAKE_DIAG_BINARY_PATH
-#define ELMXX_LAKE_DIAG_BINARY_PATH ""
+#ifndef KELM_LAKE_DIAG_BINARY_PATH
+#define KELM_LAKE_DIAG_BINARY_PATH ""
 #endif
 
-using namespace elmxx;
-using namespace ELMXX;
+using namespace kelm;
+using namespace KELM;
 
 // ── Relative tolerance for comparison ──
 // Lake fluxes uses a 4-iteration MO loop with dynamic Charnock roughness,
@@ -84,7 +84,7 @@ protected:
   static inline int gridcell_idx_ = -1;  // 0-based
 
   static void SetUpTestSuite() {
-    std::string path = ELMXX_LAKE_DIAG_BINARY_PATH;
+    std::string path = KELM_LAKE_DIAG_BINARY_PATH;
     if (path.empty()) {
       return;
     }
@@ -341,22 +341,22 @@ TEST_F(LakeFluxValidation, Timestep100) { validate_timestep(100); }
 TEST_F(LakeFluxValidation, Timestep200) { validate_timestep(200); }
 
 // Every recorded step, stopping at the first that fails. Opt-in
-// (ELMXX_LAKE_SWEEP=1): the four fixed steps above are the CTest default,
+// (KELM_LAKE_SWEEP=1): the four fixed steps above are the CTest default,
 // and a long probe binary has thousands. The coupled lake twins showed an
 // August-September excursion (Stage 6.5); this is how to grade a window.
 TEST_F(LakeFluxValidation, SweepAll) {
-  if (!std::getenv("ELMXX_LAKE_SWEEP")) {
-    GTEST_SKIP() << "set ELMXX_LAKE_SWEEP=1 to replay every recorded step";
+  if (!std::getenv("KELM_LAKE_SWEEP")) {
+    GTEST_SKIP() << "set KELM_LAKE_SWEEP=1 to replay every recorded step";
   }
   int n = 0;
-  // ELMXX_LAKE_SWEEP=<step>: replay that one step only.
-  const int only = std::atoi(std::getenv("ELMXX_LAKE_SWEEP"));
+  // KELM_LAKE_SWEEP=<step>: replay that one step only.
+  const int only = std::atoi(std::getenv("KELM_LAKE_SWEEP"));
   for (int ts : reader_->timesteps()) {
     if (only > 0 && ts != only) continue;
     if (reader_->get_outputs("lakeflux", ts).empty()) continue;
-    // ELMXX_LAKE_SWEEP=all: grade every step rather than stop at the first
+    // KELM_LAKE_SWEEP=all: grade every step rather than stop at the first
     // failure; "STEP n" tags the messages that follow for post-processing.
-    if (std::string(std::getenv("ELMXX_LAKE_SWEEP")) == "all") {
+    if (std::string(std::getenv("KELM_LAKE_SWEEP")) == "all") {
       std::printf("STEP %d\n", ts);
       validate_timestep(ts);
       ++n;

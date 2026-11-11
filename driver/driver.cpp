@@ -1,5 +1,5 @@
 /// @file driver.cpp
-/// ELMxx production driver â reads atmospheric forcing from an ELM
+/// kELM production driver â reads atmospheric forcing from an ELM
 /// diagnostic binary and runs the full physics sequence per timestep.
 ///
 /// Architecture:
@@ -7,12 +7,12 @@
 ///   setAtmosphericForcing() â per-timestep atmospheric forcing only
 ///   main()                  â clean timestep loop calling all physics
 ///
-/// Usage:  mpirun -n 1 elmxx_driver /path/to/elm_diagnostics.bin
+/// Usage:  mpirun -n 1 kelm_driver /path/to/elm_diagnostics.bin
 
 #include "utils/DiagnosticReader.h"
 #include "main/Topology.h"
-#include <ELMxx.h>
-#include <ELMxxMacros.h>
+#include <kELM.h>
+#include <kELMMacros.h>
 #include <Kokkos_Core.hpp>
 #include <algorithm>
 #include <cmath>
@@ -39,7 +39,7 @@ static constexpr int ISTSOIL = 1;
 static constexpr int ISTCROP = 2;
 static constexpr int ISTWET  = 6;
 
-using InputMap = std::map<std::string, const elmxx::DiagRecord *>;
+using InputMap = std::map<std::string, const kelm::DiagRecord *>;
 
 // ââ Extraction helpers ââââââââââââââââââââââââââââââââââââââââââââââââââââââ
 
@@ -94,14 +94,14 @@ static std::vector<double> extractSoilColMajor(const std::vector<double> &rm,
 // ââ NatIO: natural-subset setter helper ââââââââââââââââââââââââââââââââââââââââââââââ
 
 struct NatIO {
-  ELMxxType elm;
-  ELMxxErrorCode &ierr;
+  kELMType elm;
+  kELMErrorCode &ierr;
   const std::vector<int> &colIdx, &patchIdx;
   int nC, nP;
   std::vector<double> b1, b2;
   std::vector<int> bi;
 
-  NatIO(ELMxxType e, ELMxxErrorCode &err,
+  NatIO(kELMType e, kELMErrorCode &err,
         const std::vector<int> &ci, const std::vector<int> &pi,
         int nc, int np)
       : elm(e), ierr(err), colIdx(ci), patchIdx(pi), nC(nc), nP(np) {}
@@ -109,48 +109,48 @@ struct NatIO {
   template <typename Fn> void setC1D(const InputMap &m, const char *v, Fn fn) {
     auto it = m.find(v); if (it == m.end()) return;
     extract1D(it->second->data1d, colIdx, b1);
-    ELMxxCall(fn(elm, b1.data(), nC, &ierr), &ierr);
+    kELMCall(fn(elm, b1.data(), nC, &ierr), &ierr);
   }
   template <typename Fn> void setC1DI(const InputMap &m, const char *v, Fn fn) {
     auto it = m.find(v); if (it == m.end()) return;
     extractInt1D(it->second->idata, colIdx, bi);
-    ELMxxCall(fn(elm, bi.data(), nC, &ierr), &ierr);
+    kELMCall(fn(elm, bi.data(), nC, &ierr), &ierr);
   }
   template <typename Fn> void setC2D(const InputMap &m, const char *v, int d2, Fn fn) {
     auto it = m.find(v); if (it == m.end()) return;
     extract2D(it->second->data2d, colIdx, it->second->n1, d2, b2);
     int sz[2] = {nC, d2};
-    ELMxxCall(fn(elm, b2.data(), sz, &ierr), &ierr);
+    kELMCall(fn(elm, b2.data(), sz, &ierr), &ierr);
   }
   template <typename Fn> void setP1D(const InputMap &m, const char *v, Fn fn) {
     auto it = m.find(v); if (it == m.end()) return;
     extract1D(it->second->data1d, patchIdx, b1);
-    ELMxxCall(fn(elm, b1.data(), nP, &ierr), &ierr);
+    kELMCall(fn(elm, b1.data(), nP, &ierr), &ierr);
   }
   template <typename Fn> void setP1DI(const InputMap &m, const char *v, Fn fn) {
     auto it = m.find(v); if (it == m.end()) return;
     extractInt1D(it->second->idata, patchIdx, bi);
-    ELMxxCall(fn(elm, bi.data(), nP, &ierr), &ierr);
+    kELMCall(fn(elm, bi.data(), nP, &ierr), &ierr);
   }
   template <typename Fn> void setP2D(const InputMap &m, const char *v, int d2, Fn fn) {
     auto it = m.find(v); if (it == m.end()) return;
     extract2D(it->second->data2d, patchIdx, it->second->n1, d2, b2);
     int sz[2] = {nP, d2};
-    ELMxxCall(fn(elm, b2.data(), sz, &ierr), &ierr);
+    kELMCall(fn(elm, b2.data(), sz, &ierr), &ierr);
   }
 };
 
 // ── LakeIO: lake-subset setter helper ────────────────────────────────────
 
 struct LakeIO {
-  ELMxxType elm;
-  ELMxxErrorCode &ierr;
+  kELMType elm;
+  kELMErrorCode &ierr;
   const std::vector<int> &colIdx, &patchIdx, &topoIdx, &gcIdx;
   int nC, nP, nT, nG;
   std::vector<double> b1, b2;
   std::vector<int> bi;
 
-  LakeIO(ELMxxType e, ELMxxErrorCode &err,
+  LakeIO(kELMType e, kELMErrorCode &err,
          const std::vector<int> &ci, const std::vector<int> &pi,
          const std::vector<int> &ti, const std::vector<int> &gi,
          int nc, int np, int nt, int ng)
@@ -160,48 +160,48 @@ struct LakeIO {
   template <typename Fn> void setC1D(const InputMap &m, const char *v, Fn fn) {
     auto it = m.find(v); if (it == m.end()) return;
     extract1D(it->second->data1d, colIdx, b1);
-    ELMxxCall(fn(elm, b1.data(), nC, &ierr), &ierr);
+    kELMCall(fn(elm, b1.data(), nC, &ierr), &ierr);
   }
   template <typename Fn> void setC1DI(const InputMap &m, const char *v, Fn fn) {
     auto it = m.find(v); if (it == m.end()) return;
     extractInt1D(it->second->idata, colIdx, bi);
-    ELMxxCall(fn(elm, bi.data(), nC, &ierr), &ierr);
+    kELMCall(fn(elm, bi.data(), nC, &ierr), &ierr);
   }
   template <typename Fn> void setC2D(const InputMap &m, const char *v, int d2, Fn fn) {
     auto it = m.find(v); if (it == m.end()) return;
     extract2D(it->second->data2d, colIdx, it->second->n1, d2, b2);
     int sz[2] = {nC, d2};
-    ELMxxCall(fn(elm, b2.data(), sz, &ierr), &ierr);
+    kELMCall(fn(elm, b2.data(), sz, &ierr), &ierr);
   }
   template <typename Fn> void setP1D(const InputMap &m, const char *v, Fn fn) {
     auto it = m.find(v); if (it == m.end()) return;
     extract1D(it->second->data1d, patchIdx, b1);
-    ELMxxCall(fn(elm, b1.data(), nP, &ierr), &ierr);
+    kELMCall(fn(elm, b1.data(), nP, &ierr), &ierr);
   }
   template <typename Fn> void setP2D(const InputMap &m, const char *v, int d2, Fn fn) {
     auto it = m.find(v); if (it == m.end()) return;
     extract2D(it->second->data2d, patchIdx, it->second->n1, d2, b2);
     int sz[2] = {nP, d2};
-    ELMxxCall(fn(elm, b2.data(), sz, &ierr), &ierr);
+    kELMCall(fn(elm, b2.data(), sz, &ierr), &ierr);
   }
   template <typename Fn> void setT1D(const InputMap &m, const char *v, Fn fn) {
     auto it = m.find(v); if (it == m.end()) return;
     extract1D(it->second->data1d, topoIdx, b1);
-    ELMxxCall(fn(elm, b1.data(), nT, &ierr), &ierr);
+    kELMCall(fn(elm, b1.data(), nT, &ierr), &ierr);
   }
   template <typename Fn> void setG1D(const InputMap &m, const char *v, Fn fn) {
     auto it = m.find(v); if (it == m.end()) return;
     extract1D(it->second->data1d, gcIdx, b1);
-    ELMxxCall(fn(elm, b1.data(), nG, &ierr), &ierr);
+    kELMCall(fn(elm, b1.data(), nG, &ierr), &ierr);
   }
 };
 
 // -- Driver context -------------------------------------------------------
 
 struct Ctx {
-  ELMxxType elm = nullptr;
-  ELMxxErrorCode ierr{};
-  elmxx::DiagnosticReader *reader = nullptr;
+  kELMType elm = nullptr;
+  kELMErrorCode ierr{};
+  kelm::DiagnosticReader *reader = nullptr;
 
   // Natural topology
   int nC = 0, nP = 0;
@@ -295,83 +295,83 @@ static void setupInitialState(Ctx &c) {
     auto it0 = ct.find("z0mr");
     auto it1 = ct.find("displar");
     if (it0 != ct.end())
-      ELMxxCall(ELMxxSetZ0mrPft(c.elm, it0->second->data1d.data(),
+      kELMCall(kELMSetZ0mrPft(c.elm, it0->second->data1d.data(),
                 it0->second->n1, &c.ierr), &c.ierr);
     if (it1 != ct.end())
-      ELMxxCall(ELMxxSetDisplarPft(c.elm, it1->second->data1d.data(),
+      kELMCall(kELMSetDisplarPft(c.elm, it1->second->data1d.data(),
                 it1->second->n1, &c.ierr), &c.ierr);
   }
 
   // -- Soil properties --
-  io.setC1D (ct, "smpmin",      ELMxxSetSmpmin);
-  io.setC1D (ch, "micro_sigma", ELMxxSetMicroSigma);
-  io.setC2D (ct, "watsat", NLEVSOI, ELMxxSetWatsat);
-  io.setC2D (ct, "watfc",  NLEVSOI, ELMxxSetWatfc);
-  io.setC2D (ct, "sucsat", NLEVSOI, ELMxxSetSucsat);
-  io.setC2D (ct, "bsw",    NLEVSOI, ELMxxSetBsw);
-  io.setC2D (ct, "dz",     NLEVTOT, ELMxxSetDz);
+  io.setC1D (ct, "smpmin",      kELMSetSmpmin);
+  io.setC1D (ch, "micro_sigma", kELMSetMicroSigma);
+  io.setC2D (ct, "watsat", NLEVSOI, kELMSetWatsat);
+  io.setC2D (ct, "watfc",  NLEVSOI, kELMSetWatfc);
+  io.setC2D (ct, "sucsat", NLEVSOI, kELMSetSucsat);
+  io.setC2D (ct, "bsw",    NLEVSOI, kELMSetBsw);
+  io.setC2D (ct, "dz",     NLEVTOT, kELMSetDz);
 
   // -- Vegetation properties --
-  io.setP1D (ch, "dewmx",       ELMxxSetDewmx);
-  io.setP1D (ch, "wtcol",       ELMxxSetWtcol);
-  io.setP1DI(ch, "patch_itype", ELMxxSetPatchItype);
-  io.setP1D (ct, "htop",        ELMxxSetHtop);
-  io.setP1D (cf, "dleaf_patch", ELMxxSetDleaf);
+  io.setP1D (ch, "dewmx",       kELMSetDewmx);
+  io.setP1D (ch, "wtcol",       kELMSetWtcol);
+  io.setP1DI(ch, "patch_itype", kELMSetPatchItype);
+  io.setP1D (ct, "htop",        kELMSetHtop);
+  io.setP1D (cf, "dleaf_patch", kELMSetDleaf);
 
   // -- Initial snow/water state --
-  io.setC1DI(ch, "snl",        ELMxxSetSnl);
-  io.setC1D (ch, "snow_depth", ELMxxSetSnowDepth);
-  io.setC1D (ch, "frac_sno",   ELMxxSetFracSno);
-  io.setC1D (ch, "h2osno",     ELMxxSetH2osno);
-  io.setC1D (ch, "int_snow",   ELMxxSetIntSnow);
-  io.setC1D (ch, "h2osfc",     ELMxxSetH2osfc);
-  io.setC1D (ch, "t_grnd",     ELMxxSetTGrnd);
-  io.setC1D (ct, "t_h2osfc",   ELMxxSetTH2osfc);
-  io.setC2D (ct, "t_soisno",    NLEVTOT, ELMxxSetTSoisno);
-  io.setC2D (ct, "h2osoi_liq",  NLEVTOT, ELMxxSetH2osoiLiq);
-  io.setC2D (ct, "h2osoi_ice",  NLEVTOT, ELMxxSetH2osoiIce);
+  io.setC1DI(ch, "snl",        kELMSetSnl);
+  io.setC1D (ch, "snow_depth", kELMSetSnowDepth);
+  io.setC1D (ch, "frac_sno",   kELMSetFracSno);
+  io.setC1D (ch, "h2osno",     kELMSetH2osno);
+  io.setC1D (ch, "int_snow",   kELMSetIntSnow);
+  io.setC1D (ch, "h2osfc",     kELMSetH2osfc);
+  io.setC1D (ch, "t_grnd",     kELMSetTGrnd);
+  io.setC1D (ct, "t_h2osfc",   kELMSetTH2osfc);
+  io.setC2D (ct, "t_soisno",    NLEVTOT, kELMSetTSoisno);
+  io.setC2D (ct, "h2osoi_liq",  NLEVTOT, kELMSetH2osoiLiq);
+  io.setC2D (ct, "h2osoi_ice",  NLEVTOT, kELMSetH2osoiIce);
 
   // -- Initial vegetation state --
-  io.setP1D (ch, "h2ocan", ELMxxSetH2ocan);
-  io.setP1D (cf, "t_veg",  ELMxxSetTVeg);
-  io.setP1D (cf, "btran",  ELMxxSetBtran);
+  io.setP1D (ch, "h2ocan", kELMSetH2ocan);
+  io.setP1D (cf, "t_veg",  kELMSetTVeg);
+  io.setP1D (cf, "btran",  kELMSetBtran);
 
   // -- Canopy state from unported phases (Phenology, SnowMelt) --
-  io.setP1D (ch, "elai",           ELMxxSetElai);
-  io.setP1D (ch, "esai",           ELMxxSetEsai);
-  io.setP1DI(ch, "frac_veg_nosno", ELMxxSetFracVegNosno);
-  io.setC1D (ch, "n_melt",         ELMxxSetNMelt);
-  io.setC1D (ch, "qflx_snow_melt", ELMxxSetQflxSnowMelt);
-  io.setC1DI(ch, "do_capsnow",     ELMxxSetDoCapsnow);
+  io.setP1D (ch, "elai",           kELMSetElai);
+  io.setP1D (ch, "esai",           kELMSetEsai);
+  io.setP1DI(ch, "frac_veg_nosno", kELMSetFracVegNosno);
+  io.setC1D (ch, "n_melt",         kELMSetNMelt);
+  io.setC1D (ch, "qflx_snow_melt", kELMSetQflxSnowMelt);
+  io.setC1DI(ch, "do_capsnow",     kELMSetDoCapsnow);
 
   // -- Radiation state from unported phases (SNICAR, SurfaceAlbedo) --
-  io.setC2D (sr, "albgrd",     NUMRAD, ELMxxSetAlbgrd);
-  io.setC2D (sr, "albgri",     NUMRAD, ELMxxSetAlbgri);
-  io.setC2D (sr, "albsod",     NUMRAD, ELMxxSetAlbsod);
-  io.setC2D (sr, "albsoi",     NUMRAD, ELMxxSetAlbsoi);
-  io.setC2D (sr, "albsnd_hst", NUMRAD, ELMxxSetAlbsndHst);
-  io.setC2D (sr, "albsni_hst", NUMRAD, ELMxxSetAlbsniHst);
-  io.setC2D (sr, "flx_absdv",  NLYR,   ELMxxSetFlxAbsdv);
-  io.setC2D (sr, "flx_absdn",  NLYR,   ELMxxSetFlxAbsdn);
-  io.setC2D (sr, "flx_absiv",  NLYR,   ELMxxSetFlxAbsiv);
-  io.setC2D (sr, "flx_absin",  NLYR,   ELMxxSetFlxAbsin);
-  io.setP2D (sr, "albd",  NUMRAD, ELMxxSetAlbd);
-  io.setP2D (sr, "albi",  NUMRAD, ELMxxSetAlbi);
-  io.setP2D (sr, "fabd",  NUMRAD, ELMxxSetFabd);
-  io.setP2D (sr, "fabi",  NUMRAD, ELMxxSetFabi);
-  io.setP2D (sr, "ftdd",  NUMRAD, ELMxxSetFtdd);
-  io.setP2D (sr, "ftid",  NUMRAD, ELMxxSetFtid);
-  io.setP2D (sr, "ftii",  NUMRAD, ELMxxSetFtii);
-  io.setP1D (sr, "fsun",  ELMxxSetFsun);
+  io.setC2D (sr, "albgrd",     NUMRAD, kELMSetAlbgrd);
+  io.setC2D (sr, "albgri",     NUMRAD, kELMSetAlbgri);
+  io.setC2D (sr, "albsod",     NUMRAD, kELMSetAlbsod);
+  io.setC2D (sr, "albsoi",     NUMRAD, kELMSetAlbsoi);
+  io.setC2D (sr, "albsnd_hst", NUMRAD, kELMSetAlbsndHst);
+  io.setC2D (sr, "albsni_hst", NUMRAD, kELMSetAlbsniHst);
+  io.setC2D (sr, "flx_absdv",  NLYR,   kELMSetFlxAbsdv);
+  io.setC2D (sr, "flx_absdn",  NLYR,   kELMSetFlxAbsdn);
+  io.setC2D (sr, "flx_absiv",  NLYR,   kELMSetFlxAbsiv);
+  io.setC2D (sr, "flx_absin",  NLYR,   kELMSetFlxAbsin);
+  io.setP2D (sr, "albd",  NUMRAD, kELMSetAlbd);
+  io.setP2D (sr, "albi",  NUMRAD, kELMSetAlbi);
+  io.setP2D (sr, "fabd",  NUMRAD, kELMSetFabd);
+  io.setP2D (sr, "fabi",  NUMRAD, kELMSetFabi);
+  io.setP2D (sr, "ftdd",  NUMRAD, kELMSetFtdd);
+  io.setP2D (sr, "ftid",  NUMRAD, kELMSetFtid);
+  io.setP2D (sr, "ftii",  NUMRAD, kELMSetFtii);
+  io.setP1D (sr, "fsun",  kELMSetFsun);
 
   // -- Sun/shade fractions from unported SurfaceAlbedo --
-  io.setP1D (ss, "tlai_z",     ELMxxSetTlaiZ);
-  io.setP1DI(ss, "nrad",       ELMxxSetNrad);
-  io.setP1D (ss, "fsun_z",     ELMxxSetFsunZ);
-  io.setP1D (ss, "fabd_sun_z", ELMxxSetFabdSunZ);
-  io.setP1D (ss, "fabd_sha_z", ELMxxSetFabdShaZ);
-  io.setP1D (ss, "fabi_sun_z", ELMxxSetFabiSunZ);
-  io.setP1D (ss, "fabi_sha_z", ELMxxSetFabiShaZ);
+  io.setP1D (ss, "tlai_z",     kELMSetTlaiZ);
+  io.setP1DI(ss, "nrad",       kELMSetNrad);
+  io.setP1D (ss, "fsun_z",     kELMSetFsunZ);
+  io.setP1D (ss, "fabd_sun_z", kELMSetFabdSunZ);
+  io.setP1D (ss, "fabd_sha_z", kELMSetFabdShaZ);
+  io.setP1D (ss, "fabi_sun_z", kELMSetFabiSunZ);
+  io.setP1D (ss, "fabi_sha_z", kELMSetFabiShaZ);
 
   // -- Stomatal resistance from unported Photosynthesis --
   {
@@ -381,14 +381,14 @@ static void setupInitialState(Ctx &c) {
       extract2D(itRS->second->data2d, c.patchIdx,
                 itRS->second->n1, ITMAX, io.b2);
       int sz[2] = {c.nP, ITMAX};
-      ELMxxCall(ELMxxSetRssunIter(c.elm, io.b2.data(), sz, &c.ierr), &c.ierr);
+      kELMCall(kELMSetRssunIter(c.elm, io.b2.data(), sz, &c.ierr), &c.ierr);
     }
     auto itSH = cfiter.find("rssha");
     if (itSH != cfiter.end()) {
       extract2D(itSH->second->data2d, c.patchIdx,
                 itSH->second->n1, ITMAX, io.b2);
       int sz[2] = {c.nP, ITMAX};
-      ELMxxCall(ELMxxSetRsshaIter(c.elm, io.b2.data(), sz, &c.ierr), &c.ierr);
+      kELMCall(kELMSetRsshaIter(c.elm, io.b2.data(), sz, &c.ierr), &c.ierr);
     }
   }
 
@@ -399,7 +399,7 @@ static void setupInitialState(Ctx &c) {
     auto setLun1D = [&](const char *var, auto fn, const InputMap &src) {
       auto it = src.find(var); if (it == src.end()) return;
       extract1D(it->second->data1d, c.urbLunIdx, ubuf);
-      ELMxxCall(fn(c.elm, ubuf.data(), c.nUL, &c.ierr), &c.ierr);
+      kELMCall(fn(c.elm, ubuf.data(), c.nUL, &c.ierr), &c.ierr);
     };
     auto setLun2D = [&](const char *var, int d2, auto fn,
                         const InputMap &src) {
@@ -407,62 +407,62 @@ static void setupInitialState(Ctx &c) {
       std::vector<double> buf2d;
       extract2D(it->second->data2d, c.urbLunIdx, it->second->n1, d2, buf2d);
       int sz[2] = {c.nUL, d2};
-      ELMxxCall(fn(c.elm, buf2d.data(), sz, &c.ierr), &c.ierr);
+      kELMCall(fn(c.elm, buf2d.data(), sz, &c.ierr), &c.ierr);
     };
     auto setColToSurf1D = [&](const char *var, int si, auto fn,
                               const InputMap &src) {
       auto it = src.find(var); if (it == src.end()) return;
       ubuf.resize(c.nUL);
       for (int l = 0; l < c.nUL; ++l)
-        ubuf[l] = it->second->data1d[c.urbColBySurf[l * elmxx::NUM_URBAN_SURF + si]];
-      ELMxxCall(fn(c.elm, ubuf.data(), c.nUL, &c.ierr), &c.ierr);
+        ubuf[l] = it->second->data1d[c.urbColBySurf[l * kelm::NUM_URBAN_SURF + si]];
+      kELMCall(fn(c.elm, ubuf.data(), c.nUL, &c.ierr), &c.ierr);
     };
 
     // UrbanRadiation geometry
-    setLun1D("canyon_hwr",   ELMxxSetUrbanCanyonHWR,   ur);
-    setLun1D("wtroad_perv",  ELMxxSetUrbanWtRoadPerv,  ur);
-    setLun1D("vf_sr",        ELMxxSetUrbanViewFactorSR, ur);
-    setLun1D("vf_sw",        ELMxxSetUrbanViewFactorSW, ur);
-    setLun1D("vf_wr",        ELMxxSetUrbanViewFactorWR, ur);
-    setLun1D("vf_rw",        ELMxxSetUrbanViewFactorRW, ur);
-    setLun1D("vf_ww",        ELMxxSetUrbanViewFactorWW, ur);
-    setLun1D("em_roof",      ELMxxSetUrbanEmissivityRoof,    ur);
-    setLun1D("em_wall",      ELMxxSetUrbanEmissivityWall,    ur);
-    setLun1D("em_improad",   ELMxxSetUrbanEmissivityImpRoad, ur);
-    setLun1D("em_perroad",   ELMxxSetUrbanEmissivityPerRoad, ur);
+    setLun1D("canyon_hwr",   kELMSetUrbanCanyonHWR,   ur);
+    setLun1D("wtroad_perv",  kELMSetUrbanWtRoadPerv,  ur);
+    setLun1D("vf_sr",        kELMSetUrbanViewFactorSR, ur);
+    setLun1D("vf_sw",        kELMSetUrbanViewFactorSW, ur);
+    setLun1D("vf_wr",        kELMSetUrbanViewFactorWR, ur);
+    setLun1D("vf_rw",        kELMSetUrbanViewFactorRW, ur);
+    setLun1D("vf_ww",        kELMSetUrbanViewFactorWW, ur);
+    setLun1D("em_roof",      kELMSetUrbanEmissivityRoof,    ur);
+    setLun1D("em_wall",      kELMSetUrbanEmissivityWall,    ur);
+    setLun1D("em_improad",   kELMSetUrbanEmissivityImpRoad, ur);
+    setLun1D("em_perroad",   kELMSetUrbanEmissivityPerRoad, ur);
 
     // UrbanFluxes geometry
-    setLun1D("z_0_town",       ELMxxSetUrbanZ0Town,        uf);
-    setLun1D("z_d_town",       ELMxxSetUrbanZDTown,        uf);
-    setLun1D("ht_roof",        ELMxxSetUrbanHtRoof,        uf);
-    setLun1D("wtlunit_roof",   ELMxxSetUrbanWtRoof,        uf);
-    setLun1D("wind_hgt_canyon", ELMxxSetUrbanWindHgtCanyon, uf);
+    setLun1D("z_0_town",       kELMSetUrbanZ0Town,        uf);
+    setLun1D("z_d_town",       kELMSetUrbanZDTown,        uf);
+    setLun1D("ht_roof",        kELMSetUrbanHtRoof,        uf);
+    setLun1D("wtlunit_roof",   kELMSetUrbanWtRoof,        uf);
+    setLun1D("wind_hgt_canyon", kELMSetUrbanWindHgtCanyon, uf);
 
     // Initial canyon air state
-    setLun1D("taf", ELMxxSetUrbanTaf, uf);
-    setLun1D("qaf", ELMxxSetUrbanQaf, uf);
+    setLun1D("taf", kELMSetUrbanTaf, uf);
+    setLun1D("qaf", kELMSetUrbanQaf, uf);
 
     // Per-surface ground temperature + snow fraction
-    setColToSurf1D("t_grnd", elmxx::SURF_ROOF,      ELMxxSetUrbanTempRoof,      ur);
-    setColToSurf1D("t_grnd", elmxx::SURF_SUNWALL,   ELMxxSetUrbanTempSunWall,   ur);
-    setColToSurf1D("t_grnd", elmxx::SURF_SHADEWALL, ELMxxSetUrbanTempShadeWall, ur);
-    setColToSurf1D("t_grnd", elmxx::SURF_IMPROAD,   ELMxxSetUrbanTempImpRoad,   ur);
-    setColToSurf1D("t_grnd", elmxx::SURF_PERROAD,   ELMxxSetUrbanTempPerRoad,   ur);
-    setColToSurf1D("frac_sno", elmxx::SURF_ROOF,    ELMxxSetUrbanFracSnoRoof,    ur);
-    setColToSurf1D("frac_sno", elmxx::SURF_IMPROAD, ELMxxSetUrbanFracSnoImpRoad, ur);
-    setColToSurf1D("frac_sno", elmxx::SURF_PERROAD, ELMxxSetUrbanFracSnoPerRoad, ur);
+    setColToSurf1D("t_grnd", kelm::SURF_ROOF,      kELMSetUrbanTempRoof,      ur);
+    setColToSurf1D("t_grnd", kelm::SURF_SUNWALL,   kELMSetUrbanTempSunWall,   ur);
+    setColToSurf1D("t_grnd", kelm::SURF_SHADEWALL, kELMSetUrbanTempShadeWall, ur);
+    setColToSurf1D("t_grnd", kelm::SURF_IMPROAD,   kELMSetUrbanTempImpRoad,   ur);
+    setColToSurf1D("t_grnd", kelm::SURF_PERROAD,   kELMSetUrbanTempPerRoad,   ur);
+    setColToSurf1D("frac_sno", kelm::SURF_ROOF,    kELMSetUrbanFracSnoRoof,    ur);
+    setColToSurf1D("frac_sno", kelm::SURF_IMPROAD, kELMSetUrbanFracSnoImpRoad, ur);
+    setColToSurf1D("frac_sno", kelm::SURF_PERROAD, kELMSetUrbanFracSnoPerRoad, ur);
 
     // Absorbed solar from unported UrbanAlbedo
-    setLun2D("sabs_roof_dir",      NUMRAD, ELMxxSetUrbanSabsDirRoof,      ur);
-    setLun2D("sabs_roof_dif",      NUMRAD, ELMxxSetUrbanSabsDifRoof,      ur);
-    setLun2D("sabs_sunwall_dir",   NUMRAD, ELMxxSetUrbanSabsDirSunWall,   ur);
-    setLun2D("sabs_sunwall_dif",   NUMRAD, ELMxxSetUrbanSabsDifSunWall,   ur);
-    setLun2D("sabs_shadewall_dir", NUMRAD, ELMxxSetUrbanSabsDirShadeWall, ur);
-    setLun2D("sabs_shadewall_dif", NUMRAD, ELMxxSetUrbanSabsDifShadeWall, ur);
-    setLun2D("sabs_improad_dir",   NUMRAD, ELMxxSetUrbanSabsDirImpRoad,   ur);
-    setLun2D("sabs_improad_dif",   NUMRAD, ELMxxSetUrbanSabsDifImpRoad,   ur);
-    setLun2D("sabs_perroad_dir",   NUMRAD, ELMxxSetUrbanSabsDirPerRoad,   ur);
-    setLun2D("sabs_perroad_dif",   NUMRAD, ELMxxSetUrbanSabsDifPerRoad,   ur);
+    setLun2D("sabs_roof_dir",      NUMRAD, kELMSetUrbanSabsDirRoof,      ur);
+    setLun2D("sabs_roof_dif",      NUMRAD, kELMSetUrbanSabsDifRoof,      ur);
+    setLun2D("sabs_sunwall_dir",   NUMRAD, kELMSetUrbanSabsDirSunWall,   ur);
+    setLun2D("sabs_sunwall_dif",   NUMRAD, kELMSetUrbanSabsDifSunWall,   ur);
+    setLun2D("sabs_shadewall_dir", NUMRAD, kELMSetUrbanSabsDirShadeWall, ur);
+    setLun2D("sabs_shadewall_dif", NUMRAD, kELMSetUrbanSabsDifShadeWall, ur);
+    setLun2D("sabs_improad_dir",   NUMRAD, kELMSetUrbanSabsDirImpRoad,   ur);
+    setLun2D("sabs_improad_dif",   NUMRAD, kELMSetUrbanSabsDifImpRoad,   ur);
+    setLun2D("sabs_perroad_dir",   NUMRAD, kELMSetUrbanSabsDirPerRoad,   ur);
+    setLun2D("sabs_perroad_dif",   NUMRAD, kELMSetUrbanSabsDifPerRoad,   ur);
 
     // Wet fractions from unported surface water calculation
     auto itSD  = uf.find("snow_depth");
@@ -472,7 +472,7 @@ static void setupInitialState(Ctx &c) {
       auto fwet = [&](int si, auto fn) {
         ubuf.resize(c.nUL);
         for (int l = 0; l < c.nUL; ++l) {
-          int ci = c.urbColBySurf[l * elmxx::NUM_URBAN_SURF + si];
+          int ci = c.urbColBySurf[l * kelm::NUM_URBAN_SURF + si];
           double sd  = itSD->second->data1d[ci];
           double h2o = itLiq->second->data1d[ci] + itIce->second->data1d[ci];
           if (sd > 0.0)
@@ -481,10 +481,10 @@ static void setupInitialState(Ctx &c) {
             ubuf[l] = std::min(std::pow(std::max(0.0, h2o), 2.0/3.0) /
                                std::pow(PONDMX_URBAN, 2.0/3.0), 1.0);
         }
-        ELMxxCall(fn(c.elm, ubuf.data(), c.nUL, &c.ierr), &c.ierr);
+        kELMCall(fn(c.elm, ubuf.data(), c.nUL, &c.ierr), &c.ierr);
       };
-      fwet(elmxx::SURF_ROOF,    ELMxxSetUrbanFwetRoof);
-      fwet(elmxx::SURF_IMPROAD, ELMxxSetUrbanFwetImproad);
+      fwet(kelm::SURF_ROOF,    kELMSetUrbanFwetRoof);
+      fwet(kelm::SURF_IMPROAD, kELMSetUrbanFwetImproad);
     }
   }
 }
@@ -499,24 +499,24 @@ static void setAtmosphericForcing(Ctx &c, int ts) {
   // -- Solar radiation (patch-level, 2 bands) --
   {
     auto sr = c.reader->get_inputs("surfrad", ts);
-    io.setP2D(sr, "forc_solad", NUMRAD, ELMxxSetForcSolad);
-    io.setP2D(sr, "forc_solai", NUMRAD, ELMxxSetForcSolai);
+    io.setP2D(sr, "forc_solad", NUMRAD, kELMSetForcSolad);
+    io.setP2D(sr, "forc_solai", NUMRAD, kELMSetForcSolai);
   }
 
   // -- Temperature + precipitation (column-level, topo-adjusted) --
   {
     auto ch = c.reader->get_inputs("canhydro", ts);
-    io.setC1D(ch, "forc_t_topo", ELMxxSetForcTCol);
+    io.setC1D(ch, "forc_t_topo", kELMSetForcTCol);
     auto scatterC2P = [&](const char *var, auto fn) {
       auto it = ch.find(var); if (it == ch.end()) return;
       io.b1.resize(c.nP);
       for (int i = 0; i < c.nP; ++i)
         io.b1[i] = it->second->data1d[c.colIdx[c.patchCol[i]]];
-      ELMxxCall(fn(c.elm, io.b1.data(), c.nP, &c.ierr), &c.ierr);
+      kELMCall(fn(c.elm, io.b1.data(), c.nP, &c.ierr), &c.ierr);
     };
-    scatterC2P("forc_rain_topo", ELMxxSetForcRain);
-    scatterC2P("forc_snow_topo", ELMxxSetForcSnow);
-    scatterC2P("forc_t_topo",    ELMxxSetForcT);
+    scatterC2P("forc_rain_topo", kELMSetForcRain);
+    scatterC2P("forc_snow_topo", kELMSetForcSnow);
+    scatterC2P("forc_t_topo",    kELMSetForcT);
   }
 
   // -- Pressure, humidity, potential temperature (topounit -> column) --
@@ -527,11 +527,11 @@ static void setAtmosphericForcing(Ctx &c, int ts) {
       io.b1.resize(c.nC);
       for (int i = 0; i < c.nC; ++i)
         io.b1[i] = it->second->data1d[c.colTopo[i]];
-      ELMxxCall(fn(c.elm, io.b1.data(), c.nC, &c.ierr), &c.ierr);
+      kELMCall(fn(c.elm, io.b1.data(), c.nC, &c.ierr), &c.ierr);
     };
-    scatterT2C("forc_pbot", ELMxxSetForcPbotCol);
-    scatterT2C("forc_q",    ELMxxSetForcQCol);
-    scatterT2C("forc_th",   ELMxxSetForcThCol);
+    scatterT2C("forc_pbot", kELMSetForcPbotCol);
+    scatterT2C("forc_q",    kELMSetForcQCol);
+    scatterT2C("forc_th",   kELMSetForcThCol);
 
     // Forcing height (topounit -> patch)
     {
@@ -540,7 +540,7 @@ static void setAtmosphericForcing(Ctx &c, int ts) {
         io.b1.resize(c.nP);
         for (int i = 0; i < c.nP; ++i)
           io.b1[i] = it->second->data1d[c.patchTopo[i]];
-        ELMxxCall(ELMxxSetForcHgtPatch(c.elm, io.b1.data(), c.nP, &c.ierr),
+        kELMCall(kELMSetForcHgtPatch(c.elm, io.b1.data(), c.nP, &c.ierr),
                   &c.ierr);
       }
     }
@@ -554,12 +554,12 @@ static void setAtmosphericForcing(Ctx &c, int ts) {
       io.b1.resize(c.nC);
       for (int i = 0; i < c.nC; ++i)
         io.b1[i] = it->second->data1d[c.colTopo[i]];
-      ELMxxCall(fn(c.elm, io.b1.data(), c.nC, &c.ierr), &c.ierr);
+      kELMCall(fn(c.elm, io.b1.data(), c.nC, &c.ierr), &c.ierr);
     };
-    scatterT2C("forc_u",   ELMxxSetForcUCol);
-    scatterT2C("forc_v",   ELMxxSetForcVCol);
-    scatterT2C("forc_rho", ELMxxSetForcRhoCol);
-    scatterT2C("ugust",    ELMxxSetUgustCol);
+    scatterT2C("forc_u",   kELMSetForcUCol);
+    scatterT2C("forc_v",   kELMSetForcVCol);
+    scatterT2C("forc_rho", kELMSetForcRhoCol);
+    scatterT2C("ugust",    kELMSetUgustCol);
   }
 
   // -- Longwave radiation (gridcell -> column broadcast) --
@@ -570,7 +570,7 @@ static void setAtmosphericForcing(Ctx &c, int ts) {
       io.b1.resize(c.nC);
       for (int i = 0; i < c.nC; ++i)
         io.b1[i] = it->second->data1d[c.colGC[i]];
-      ELMxxCall(ELMxxSetForcLwradCol(c.elm, io.b1.data(), c.nC, &c.ierr),
+      kELMCall(kELMSetForcLwradCol(c.elm, io.b1.data(), c.nC, &c.ierr),
                 &c.ierr);
     }
   }
@@ -587,15 +587,15 @@ static void setAtmosphericForcing(Ctx &c, int ts) {
         ubuf.resize(c.nUL);
         for (int l = 0; l < c.nUL; ++l)
           ubuf[l] = it->second->data1d[c.lunGC[l]];
-        ELMxxCall(fn(c.elm, ubuf.data(), c.nUL, &c.ierr), &c.ierr);
+        kELMCall(fn(c.elm, ubuf.data(), c.nUL, &c.ierr), &c.ierr);
       };
-      gcBcast("forc_t",    ELMxxSetUrbanForcT);
-      gcBcast("forc_th",   ELMxxSetUrbanForcTh);
-      gcBcast("forc_q",    ELMxxSetUrbanForcQ);
-      gcBcast("forc_pbot", ELMxxSetUrbanForcPbot);
-      gcBcast("forc_rho",  ELMxxSetUrbanForcRho);
-      gcBcast("forc_u",    ELMxxSetUrbanForcU);
-      gcBcast("forc_v",    ELMxxSetUrbanForcV);
+      gcBcast("forc_t",    kELMSetUrbanForcT);
+      gcBcast("forc_th",   kELMSetUrbanForcTh);
+      gcBcast("forc_q",    kELMSetUrbanForcQ);
+      gcBcast("forc_pbot", kELMSetUrbanForcPbot);
+      gcBcast("forc_rho",  kELMSetUrbanForcRho);
+      gcBcast("forc_u",    kELMSetUrbanForcU);
+      gcBcast("forc_v",    kELMSetUrbanForcV);
 
       // Forcing heights (from roof representative patch)
       auto setHgt = [&](const char *v, auto fn) {
@@ -603,10 +603,10 @@ static void setAtmosphericForcing(Ctx &c, int ts) {
         ubuf.resize(c.nUL);
         for (int l = 0; l < c.nUL; ++l)
           ubuf[l] = it->second->data1d[c.lunRepPatch[l]];
-        ELMxxCall(fn(c.elm, ubuf.data(), c.nUL, &c.ierr), &c.ierr);
+        kELMCall(fn(c.elm, ubuf.data(), c.nUL, &c.ierr), &c.ierr);
       };
-      setHgt("forc_hgt_u_patch", ELMxxSetUrbanForcHgtU);
-      setHgt("forc_hgt_t_patch", ELMxxSetUrbanForcHgtT);
+      setHgt("forc_hgt_u_patch", kELMSetUrbanForcHgtU);
+      setHgt("forc_hgt_t_patch", kELMSetUrbanForcHgtT);
     }
 
     // Solar + longwave (from urbanrad, via roof representative patch)
@@ -615,17 +615,17 @@ static void setAtmosphericForcing(Ctx &c, int ts) {
       auto setPL1D = [&](const char *var, auto fn) {
         auto it = ur.find(var); if (it == ur.end()) return;
         extract1D(it->second->data1d, c.lunRepPatch, ubuf);
-        ELMxxCall(fn(c.elm, ubuf.data(), c.nUL, &c.ierr), &c.ierr);
+        kELMCall(fn(c.elm, ubuf.data(), c.nUL, &c.ierr), &c.ierr);
       };
       auto setPL2D = [&](const char *var, int d2, auto fn) {
         auto it = ur.find(var); if (it == ur.end()) return;
         extract2D(it->second->data2d, c.lunRepPatch, it->second->n1, d2, ubuf2d);
         int sz[2] = {c.nUL, d2};
-        ELMxxCall(fn(c.elm, ubuf2d.data(), sz, &c.ierr), &c.ierr);
+        kELMCall(fn(c.elm, ubuf2d.data(), sz, &c.ierr), &c.ierr);
       };
-      setPL1D("forc_lwrad", ELMxxSetUrbanForcLwDown);
-      setPL2D("forc_solad", NUMRAD, ELMxxSetUrbanForcSolad);
-      setPL2D("forc_solai", NUMRAD, ELMxxSetUrbanForcSolai);
+      setPL1D("forc_lwrad", kELMSetUrbanForcLwDown);
+      setPL2D("forc_solad", NUMRAD, kELMSetUrbanForcSolad);
+      setPL2D("forc_solai", NUMRAD, kELMSetUrbanForcSolai);
     }
   }
 
@@ -637,44 +637,44 @@ static void setAtmosphericForcing(Ctx &c, int ts) {
     auto &lio = *c.lakeIO;
 
     // LakeFluxes: topo atmospheric forcing
-    lio.setT1D(lf, "forc_t",     ELMxxSetLF_ForcT);
-    lio.setT1D(lf, "forc_th",    ELMxxSetLF_ForcTh);
-    lio.setT1D(lf, "forc_q",     ELMxxSetLF_ForcQ);
-    lio.setT1D(lf, "forc_pbot",  ELMxxSetLF_ForcPbot);
-    lio.setT1D(lf, "forc_rho",   ELMxxSetLF_ForcRho);
-    lio.setT1D(lf, "forc_u",     ELMxxSetLF_ForcU);
-    lio.setT1D(lf, "forc_v",     ELMxxSetLF_ForcV);
-    lio.setT1D(lf, "forc_lwrad", ELMxxSetLF_ForcLwrad);
-    lio.setT1D(lf, "forc_rain",  ELMxxSetLF_ForcRain);
-    lio.setT1D(lf, "forc_snow",  ELMxxSetLF_ForcSnow);
+    lio.setT1D(lf, "forc_t",     kELMSetLF_ForcT);
+    lio.setT1D(lf, "forc_th",    kELMSetLF_ForcTh);
+    lio.setT1D(lf, "forc_q",     kELMSetLF_ForcQ);
+    lio.setT1D(lf, "forc_pbot",  kELMSetLF_ForcPbot);
+    lio.setT1D(lf, "forc_rho",   kELMSetLF_ForcRho);
+    lio.setT1D(lf, "forc_u",     kELMSetLF_ForcU);
+    lio.setT1D(lf, "forc_v",     kELMSetLF_ForcV);
+    lio.setT1D(lf, "forc_lwrad", kELMSetLF_ForcLwrad);
+    lio.setT1D(lf, "forc_rain",  kELMSetLF_ForcRain);
+    lio.setT1D(lf, "forc_snow",  kELMSetLF_ForcSnow);
 
     // LakeFluxes: gridcell
-    lio.setG1D(lf, "lat", ELMxxSetLF_Lat);
+    lio.setG1D(lf, "lat", kELMSetLF_Lat);
 
     // LakeFluxes: patch-level radiation + forcing heights
-    lio.setP1D(lf, "sabg",             ELMxxSetLF_Sabg);
-    lio.setP1D(lf, "forc_hgt_u_patch", ELMxxSetLF_ForcHgtUPatch);
-    lio.setP1D(lf, "forc_hgt_t_patch", ELMxxSetLF_ForcHgtTPatch);
-    lio.setP1D(lf, "forc_hgt_q_patch", ELMxxSetLF_ForcHgtQPatch);
-    lio.setP1D(lf, "fsds_nir_d",       ELMxxSetLF_FsdsNirD);
-    lio.setP1D(lf, "fsds_nir_i",       ELMxxSetLF_FsdsNirI);
-    lio.setP1D(lf, "fsr_nir_d",        ELMxxSetLF_FsrNirD);
-    lio.setP1D(lf, "fsr_nir_i",        ELMxxSetLF_FsrNirI);
-    lio.setP2D(lf, "sabg_lyr", NLYR,   ELMxxSetLF_SabgLyr);
+    lio.setP1D(lf, "sabg",             kELMSetLF_Sabg);
+    lio.setP1D(lf, "forc_hgt_u_patch", kELMSetLF_ForcHgtUPatch);
+    lio.setP1D(lf, "forc_hgt_t_patch", kELMSetLF_ForcHgtTPatch);
+    lio.setP1D(lf, "forc_hgt_q_patch", kELMSetLF_ForcHgtQPatch);
+    lio.setP1D(lf, "fsds_nir_d",       kELMSetLF_FsdsNirD);
+    lio.setP1D(lf, "fsds_nir_i",       kELMSetLF_FsdsNirI);
+    lio.setP1D(lf, "fsr_nir_d",        kELMSetLF_FsrNirD);
+    lio.setP1D(lf, "fsr_nir_i",        kELMSetLF_FsrNirI);
+    lio.setP2D(lf, "sabg_lyr", NLYR,   kELMSetLF_SabgLyr);
 
     // LakeTemperature: patch-level radiation
-    lio.setP1D(lt, "sabg",       ELMxxSetLT_Sabg);
-    lio.setP1D(lt, "fsds_nir_d", ELMxxSetLT_FsdsNirD);
-    lio.setP1D(lt, "fsds_nir_i", ELMxxSetLT_FsdsNirI);
-    lio.setP1D(lt, "fsr_nir_d",  ELMxxSetLT_FsrNirD);
-    lio.setP1D(lt, "fsr_nir_i",  ELMxxSetLT_FsrNirI);
-    lio.setP2D(lt, "sabg_lyr", NLYR, ELMxxSetLT_SabgLyr);
+    lio.setP1D(lt, "sabg",       kELMSetLT_Sabg);
+    lio.setP1D(lt, "fsds_nir_d", kELMSetLT_FsdsNirD);
+    lio.setP1D(lt, "fsds_nir_i", kELMSetLT_FsdsNirI);
+    lio.setP1D(lt, "fsr_nir_d",  kELMSetLT_FsrNirD);
+    lio.setP1D(lt, "fsr_nir_i",  kELMSetLT_FsrNirI);
+    lio.setP2D(lt, "sabg_lyr", NLYR, kELMSetLT_SabgLyr);
 
     // LakeHydrology: topo forcing + gridcell flood
-    lio.setT1D(lh, "forc_rain",   ELMxxSetLH_ForcRain);
-    lio.setT1D(lh, "forc_snow",   ELMxxSetLH_ForcSnow);
-    lio.setT1D(lh, "forc_t",      ELMxxSetLH_ForcT);
-    lio.setG1D(lh, "qflx_floodg", ELMxxSetLH_QflxFloodg);
+    lio.setT1D(lh, "forc_rain",   kELMSetLH_ForcRain);
+    lio.setT1D(lh, "forc_snow",   kELMSetLH_ForcSnow);
+    lio.setT1D(lh, "forc_t",      kELMSetLH_ForcT);
+    lio.setG1D(lh, "qflx_floodg", kELMSetLH_QflxFloodg);
   }
 }
 
@@ -686,29 +686,29 @@ static void setAtmosphericForcing(Ctx &c, int ts) {
 /// and static properties, then allocates persistent lake state.
 static void initLakeKernels(Ctx &c) {
   // Init all three lake phases
-  ELMxxCall(ELMxxInitLF(c.elm, c.lakeNC, c.lakeNP, c.lakeNT, c.lakeNG, &c.ierr), &c.ierr);
-  ELMxxCall(ELMxxInitLT(c.elm, c.lakeNC, c.lakeNP, DTIME, &c.ierr), &c.ierr);
-  ELMxxCall(ELMxxInitLH(c.elm, c.lakeNC, c.lakeNP, c.lakeNT, c.lakeNG, DTIME, &c.ierr), &c.ierr);
+  kELMCall(kELMInitLF(c.elm, c.lakeNC, c.lakeNP, c.lakeNT, c.lakeNG, &c.ierr), &c.ierr);
+  kELMCall(kELMInitLT(c.elm, c.lakeNC, c.lakeNP, DTIME, &c.ierr), &c.ierr);
+  kELMCall(kELMInitLH(c.elm, c.lakeNC, c.lakeNP, c.lakeNT, c.lakeNG, DTIME, &c.ierr), &c.ierr);
 
   // Set dense mappings
-  ELMxxCall(ELMxxSetLF_PatchColumn(c.elm, c.lakePatchCol.data(), c.lakeNP, &c.ierr), &c.ierr);
-  ELMxxCall(ELMxxSetLF_PatchTopounit(c.elm, c.lakePatchTopo.data(), c.lakeNP, &c.ierr), &c.ierr);
-  ELMxxCall(ELMxxSetLF_ColGridcell(c.elm, c.lakeColGC.data(), c.lakeNC, &c.ierr), &c.ierr);
-  ELMxxCall(ELMxxSetLT_PatchColumn(c.elm, c.lakePatchCol.data(), c.lakeNP, &c.ierr), &c.ierr);
-  ELMxxCall(ELMxxSetLH_PatchColumn(c.elm, c.lakePatchCol.data(), c.lakeNP, &c.ierr), &c.ierr);
-  ELMxxCall(ELMxxSetLH_PatchTopounit(c.elm, c.lakePatchTopo.data(), c.lakeNP, &c.ierr), &c.ierr);
-  ELMxxCall(ELMxxSetLH_ColTopounit(c.elm, c.lakeColGC.data(), c.lakeNC, &c.ierr), &c.ierr);
-  ELMxxCall(ELMxxSetLH_ColGridcell(c.elm, c.lakeColGC.data(), c.lakeNC, &c.ierr), &c.ierr);
+  kELMCall(kELMSetLF_PatchColumn(c.elm, c.lakePatchCol.data(), c.lakeNP, &c.ierr), &c.ierr);
+  kELMCall(kELMSetLF_PatchTopounit(c.elm, c.lakePatchTopo.data(), c.lakeNP, &c.ierr), &c.ierr);
+  kELMCall(kELMSetLF_ColGridcell(c.elm, c.lakeColGC.data(), c.lakeNC, &c.ierr), &c.ierr);
+  kELMCall(kELMSetLT_PatchColumn(c.elm, c.lakePatchCol.data(), c.lakeNP, &c.ierr), &c.ierr);
+  kELMCall(kELMSetLH_PatchColumn(c.elm, c.lakePatchCol.data(), c.lakeNP, &c.ierr), &c.ierr);
+  kELMCall(kELMSetLH_PatchTopounit(c.elm, c.lakePatchTopo.data(), c.lakeNP, &c.ierr), &c.ierr);
+  kELMCall(kELMSetLH_ColTopounit(c.elm, c.lakeColGC.data(), c.lakeNC, &c.ierr), &c.ierr);
+  kELMCall(kELMSetLH_ColGridcell(c.elm, c.lakeColGC.data(), c.lakeNC, &c.ierr), &c.ierr);
 
   // Allocate persistent lake state and wire Views once
-  ELMxxCall(ELMxxAllocateLakeState(c.elm, c.lakeNC, c.lakeNP, &c.ierr), &c.ierr);
+  kELMCall(kELMAllocateLakeState(c.elm, c.lakeNC, c.lakeNP, &c.ierr), &c.ierr);
 }
 
 /// Set initial lake prognostic state from binary at t=0.
 /// Called once after initLakeKernels.  Reads snl, t_grnd, h2osno,
 /// snow_depth, t_lake, t_soisno, h2osoi_liq/ice, and lake_icefrac.
 /// All fields write into lakeState Views via the existing setters
-/// because ELMxxAllocateLakeState has already wired them.
+/// because kELMAllocateLakeState has already wired them.
 static void setupLakeInitialState(Ctx &c) {
   auto ts0  = c.reader->timesteps()[0];
   auto lf   = c.reader->get_inputs("lakeflux",  ts0);
@@ -717,49 +717,49 @@ static void setupLakeInitialState(Ctx &c) {
   auto &io  = *c.lakeIO;
 
   // Prognostic column 1D state
-  io.setC1DI(lf, "snl",         ELMxxSetLF_Snl);
-  io.setC1D (lf, "t_grnd",      ELMxxSetLF_TGrndIn);
-  io.setC1D (lf, "savedtke1",   ELMxxSetLF_Savedtke1);
-  io.setC1D (lf, "ust_lake",    ELMxxSetLF_UstLakeIn);
+  io.setC1DI(lf, "snl",         kELMSetLF_Snl);
+  io.setC1D (lf, "t_grnd",      kELMSetLF_TGrndIn);
+  io.setC1D (lf, "savedtke1",   kELMSetLF_Savedtke1);
+  io.setC1D (lf, "ust_lake",    kELMSetLF_UstLakeIn);
 
   // Prognostic column 2D state
-  io.setC2D(lf, "t_lake",      NLEVLAK, ELMxxSetLF_TLake);
-  io.setC2D(lf, "t_soisno",    NLEVTOT, ELMxxSetLF_TSoisno);
-  io.setC2D(lf, "h2osoi_liq",  NLEVTOT, ELMxxSetLF_H2osoiLiq);
-  io.setC2D(lf, "h2osoi_ice",  NLEVTOT, ELMxxSetLF_H2osoiIce);
+  io.setC2D(lf, "t_lake",      NLEVLAK, kELMSetLF_TLake);
+  io.setC2D(lf, "t_soisno",    NLEVTOT, kELMSetLF_TSoisno);
+  io.setC2D(lf, "h2osoi_liq",  NLEVTOT, kELMSetLF_H2osoiLiq);
+  io.setC2D(lf, "h2osoi_ice",  NLEVTOT, kELMSetLF_H2osoiIce);
 
   // Additional prognostic state from laketemp binary
-  io.setC1D(lt, "h2osno",       ELMxxSetLT_H2osnoIn);
-  io.setC1D(lt, "snow_depth",   ELMxxSetLT_SnowDepthIn);
-  io.setC2D(lt, "lake_icefrac", NLEVLAK, ELMxxSetLT_LakeIcefracIn);
+  io.setC1D(lt, "h2osno",       kELMSetLT_H2osnoIn);
+  io.setC1D(lt, "snow_depth",   kELMSetLT_SnowDepthIn);
+  io.setC2D(lt, "lake_icefrac", NLEVLAK, kELMSetLT_LakeIcefracIn);
   // frac_iceold is left zero; LakeTemperature computes it on the first timestep.
 
   // Static column geometry (LakeFluxes)
-  io.setC1D(lf, "lakedepth", ELMxxSetLF_Lakedepth);
-  io.setC1D(lf, "lakefetch", ELMxxSetLF_Lakefetch);
-  io.setC2D(lf, "dz",        NLEVTOT, ELMxxSetLF_Dz);
-  io.setC2D(lf, "dz_lake",   NLEVLAK, ELMxxSetLF_DzLake);
+  io.setC1D(lf, "lakedepth", kELMSetLF_Lakedepth);
+  io.setC1D(lf, "lakefetch", kELMSetLF_Lakefetch);
+  io.setC2D(lf, "dz",        NLEVTOT, kELMSetLF_Dz);
+  io.setC2D(lf, "dz_lake",   NLEVLAK, kELMSetLF_DzLake);
 
   // Static column geometry + soil properties (LakeTemperature)
-  io.setC1D(lt, "lakedepth", ELMxxSetLT_Lakedepth);
-  io.setC1D(lt, "etal",      ELMxxSetLT_Etal);
-  io.setC2D(lt, "dz_lake",   NLEVLAK, ELMxxSetLT_DzLake);
-  io.setC2D(lt, "z_lake",    NLEVLAK, ELMxxSetLT_ZLake);
-  io.setC2D(lt, "dz",        NLEVTOT, ELMxxSetLT_Dz);
-  io.setC2D(lt, "z",         NLEVTOT, ELMxxSetLT_Z);
-  io.setC2D(lt, "zi",        NLEVTOT, ELMxxSetLT_Zi);
-  io.setC2D(lt, "watsat",    NLEVGRND, ELMxxSetLT_Watsat);
-  io.setC2D(lt, "tksatu",    NLEVGRND, ELMxxSetLT_Tksatu);
-  io.setC2D(lt, "tkmg",      NLEVGRND, ELMxxSetLT_Tkmg);
-  io.setC2D(lt, "tkdry",     NLEVGRND, ELMxxSetLT_Tkdry);
-  io.setC2D(lt, "csol",      NLEVGRND, ELMxxSetLT_Csol);
+  io.setC1D(lt, "lakedepth", kELMSetLT_Lakedepth);
+  io.setC1D(lt, "etal",      kELMSetLT_Etal);
+  io.setC2D(lt, "dz_lake",   NLEVLAK, kELMSetLT_DzLake);
+  io.setC2D(lt, "z_lake",    NLEVLAK, kELMSetLT_ZLake);
+  io.setC2D(lt, "dz",        NLEVTOT, kELMSetLT_Dz);
+  io.setC2D(lt, "z",         NLEVTOT, kELMSetLT_Z);
+  io.setC2D(lt, "zi",        NLEVTOT, kELMSetLT_Zi);
+  io.setC2D(lt, "watsat",    NLEVGRND, kELMSetLT_Watsat);
+  io.setC2D(lt, "tksatu",    NLEVGRND, kELMSetLT_Tksatu);
+  io.setC2D(lt, "tkmg",      NLEVGRND, kELMSetLT_Tkmg);
+  io.setC2D(lt, "tkdry",     NLEVGRND, kELMSetLT_Tkdry);
+  io.setC2D(lt, "csol",      NLEVGRND, kELMSetLT_Csol);
 
   // Static column geometry (LakeHydrology)
-  io.setC2D(lh, "dz",      NLEVTOT,     ELMxxSetLH_Dz);
-  io.setC2D(lh, "z",       NLEVTOT,     ELMxxSetLH_Z);
-  io.setC2D(lh, "zi",      NLEVTOT + 1, ELMxxSetLH_Zi);
-  io.setC2D(lh, "watsat",  NLEVGRND,    ELMxxSetLH_Watsat);
-  io.setC2D(lh, "dz_lake", NLEVLAK,     ELMxxSetLH_DzLake);
+  io.setC2D(lh, "dz",      NLEVTOT,     kELMSetLH_Dz);
+  io.setC2D(lh, "z",       NLEVTOT,     kELMSetLH_Z);
+  io.setC2D(lh, "zi",      NLEVTOT + 1, kELMSetLH_Zi);
+  io.setC2D(lh, "watsat",  NLEVGRND,    kELMSetLH_Watsat);
+  io.setC2D(lh, "dz_lake", NLEVLAK,     kELMSetLH_DzLake);
 }
 
 /// Set LakeFluxes replay-mode overrides for a given timestep.
@@ -773,7 +773,7 @@ static void setLakeFluxInputs(Ctx &c, int ts) {
   auto &io = *c.lakeIO;
 
   // Replay-mode overrides (computed outside lake kernels in full ELM)
-  io.setC1D(lf, "z0mg_col",  ELMxxSetLF_Z0mgColIn);
+  io.setC1D(lf, "z0mg_col",  kELMSetLF_Z0mgColIn);
 }
 
 /// Capture LakeFluxes outputs — REMOVED: Views are aliased into lakeState;
@@ -790,15 +790,15 @@ static void setLakeHydroInputs(Ctx &c, int ts) {
   auto &io = *c.lakeIO;
 
   // Column 1D int (derived per-timestep, not persistent)
-  io.setC1DI(lh, "do_capsnow", ELMxxSetLH_DoCapsnow);
+  io.setC1DI(lh, "do_capsnow", kELMSetLH_DoCapsnow);
 
   // Column 1D water-balance diagnostics (reset each timestep)
-  io.setC1D(lh, "begwb",                   ELMxxSetLH_Begwb);
-  io.setC1D(lh, "h2osoi_liq_depth_intg",   ELMxxSetLH_H2osoiLiqDepthIntg);
-  io.setC1D(lh, "h2osoi_ice_depth_intg",   ELMxxSetLH_H2osoiIceDepthIntg);
+  io.setC1D(lh, "begwb",                   kELMSetLH_Begwb);
+  io.setC1D(lh, "h2osoi_liq_depth_intg",   kELMSetLH_H2osoiLiqDepthIntg);
+  io.setC1D(lh, "h2osoi_ice_depth_intg",   kELMSetLH_H2osoiIceDepthIntg);
 
   // Replay-mode overrides (computed outside lake kernels in full ELM)
-  io.setC2D(lh, "snw_rds", NLEVSNO, ELMxxSetLH_SnwRds);
+  io.setC2D(lh, "snw_rds", NLEVSNO, kELMSetLH_SnwRds);
 
   // imelt: 2D int via double binary → int conversion
   {
@@ -812,7 +812,7 @@ static void setLakeHydroInputs(Ctx &c, int ts) {
           imelt_cm[j * c.lakeNC + i] = static_cast<int>(it->second->data2d[fi * d2 + j]);
       }
       int sz[2] = {c.lakeNC, NLEVTOT};
-      ELMxxCall(ELMxxSetLH_Imelt(c.elm, imelt_cm.data(), sz, &c.ierr), &c.ierr);
+      kELMCall(kELMSetLH_Imelt(c.elm, imelt_cm.data(), sz, &c.ierr), &c.ierr);
     }
   }
 }
@@ -906,7 +906,7 @@ static void initSharedKernels(Ctx &c) {
     int numNLC   = std::max(c.sfNFC, c.hdNFC);
     int numNLP   = c.sfNFP;
     int numHC    = std::max(c.sriNFH, c.rwuNFC);
-    ELMxxCall(ELMxxInitSharedMetadata(c.elm, numTopos, numGrid,
+    kELMCall(kELMInitSharedMetadata(c.elm, numTopos, numGrid,
                                        numNLC, numNLP, numHC,
                                        DTIME, &c.ierr), &c.ierr);
   }
@@ -919,12 +919,12 @@ static void initSharedKernels(Ctx &c) {
     auto itGC = cm.find("gridcell");
     auto itLT = cm.find("lunit_itype");
     if (itCT != cm.end())
-      ELMxxCall(ELMxxSetColItype(c.elm, itCT->second->idata.data(), c.sriNC,
+      kELMCall(kELMSetColItype(c.elm, itCT->second->idata.data(), c.sriNC,
                                  &c.ierr), &c.ierr);
     if (itGC != cm.end()) {
       bi = itGC->second->idata;
       for (auto &x : bi) x -= 1;
-      ELMxxCall(ELMxxSetColGridcell(c.elm, bi.data(), c.sriNC, &c.ierr),
+      kELMCall(kELMSetColGridcell(c.elm, bi.data(), c.sriNC, &c.ierr),
                 &c.ierr);
     }
     if (itLT != cm.end()) {
@@ -934,9 +934,9 @@ static void initSharedKernels(Ctx &c) {
         if (lt == ISTSOIL) isSoil[i] = 1;
         if (lt == ISTCROP) isCrop[i] = 1;
       }
-      ELMxxCall(ELMxxSetColIsSoil(c.elm, isSoil.data(), c.sriNC, &c.ierr),
+      kELMCall(kELMSetColIsSoil(c.elm, isSoil.data(), c.sriNC, &c.ierr),
           &c.ierr);
-      ELMxxCall(ELMxxSetColIsCrop(c.elm, isCrop.data(), c.sriNC, &c.ierr),
+      kELMCall(kELMSetColIsCrop(c.elm, isCrop.data(), c.sriNC, &c.ierr),
           &c.ierr);
     }
   }
@@ -946,14 +946,14 @@ static void initSharedKernels(Ctx &c) {
     std::vector<int> bi;
     auto set1DI = [&](const char *v, auto fn) {
       auto jt = inp0.find(v); if (jt == inp0.end()) return;
-      ELMxxCall(fn(c.elm, jt->second->idata.data(), jt->second->n1, &c.ierr),
+      kELMCall(fn(c.elm, jt->second->idata.data(), jt->second->n1, &c.ierr),
                 &c.ierr);
     };
     auto set1DI_0b = [&](const char *v, auto fn) {
       auto jt = inp0.find(v); if (jt == inp0.end()) return;
       bi = jt->second->idata;
       for (auto &x : bi) x -= 1;
-      ELMxxCall(fn(c.elm, bi.data(), jt->second->n1, &c.ierr), &c.ierr);
+      kELMCall(fn(c.elm, bi.data(), jt->second->n1, &c.ierr), &c.ierr);
     };
     auto set2D_soil = [&](const char *v, auto fn) {
       auto jt = inp0.find(v); if (jt == inp0.end()) return;
@@ -963,22 +963,22 @@ static void initSharedKernels(Ctx &c) {
         int sz[2] = {jt->second->n1, NLEVGRND};
         auto cm = extractSoilColMajor(jt->second->data2d, jt->second->n1, d2,
                                       nsnow, NLEVGRND);
-        ELMxxCall(fn(c.elm, cm.data(), sz, &c.ierr), &c.ierr);
+        kELMCall(fn(c.elm, cm.data(), sz, &c.ierr), &c.ierr);
       } else {
         int sz[2] = {jt->second->n1, d2};
         auto cm = toColMajor(jt->second->data2d, jt->second->n1, d2);
-        ELMxxCall(fn(c.elm, cm.data(), sz, &c.ierr), &c.ierr);
+        kELMCall(fn(c.elm, cm.data(), sz, &c.ierr), &c.ierr);
       }
     };
 
-    set1DI("ctype",       ELMxxSetColItype);
-    set1DI("lun_itype",   ELMxxSetLunItype);
-    set1DI("col_is_soil", ELMxxSetColIsSoil);
-    set1DI("col_is_crop", ELMxxSetColIsCrop);
-    set1DI("col_active",  ELMxxSetColActive);
-    set1DI_0b("col_topounit", ELMxxSetColTopounit);
-    set1DI_0b("col_gridcell", ELMxxSetColGridcell);
-    set2D_soil("dz", ELMxxSetDzSoi);
+    set1DI("ctype",       kELMSetColItype);
+    set1DI("lun_itype",   kELMSetLunItype);
+    set1DI("col_is_soil", kELMSetColIsSoil);
+    set1DI("col_is_crop", kELMSetColIsCrop);
+    set1DI("col_active",  kELMSetColActive);
+    set1DI_0b("col_topounit", kELMSetColTopounit);
+    set1DI_0b("col_gridcell", kELMSetColGridcell);
+    set2D_soil("dz", kELMSetDzSoi);
 
     // Static filter (1-based → 0-based)
     {
@@ -986,7 +986,7 @@ static void initSharedKernels(Ctx &c) {
       if (jt != inp0.end()) {
         bi = jt->second->idata;
         for (auto &x : bi) x -= 1;
-        ELMxxCall(ELMxxSetSharedFilterNolakec(c.elm, bi.data(), c.hdNFC,
+        kELMCall(kELMSetSharedFilterNolakec(c.elm, bi.data(), c.hdNFC,
                                                 &c.ierr), &c.ierr);
       }
     }
@@ -1000,25 +1000,25 @@ int main(int argc, char **argv) {
   MPI_Init(&argc, &argv);
   int mpi_rank;
   MPI_Comm_rank(MPI_COMM_WORLD, &mpi_rank);
-  ELMxxKokkosInitialize();
+  kELMKokkosInitialize();
 
   if (argc < 2) {
     if (mpi_rank == 0)
       std::cerr << "Usage: " << argv[0] << " <elm_diagnostics.bin>\n";
-    ELMxxKokkosFinalize();
+    kELMKokkosFinalize();
     MPI_Finalize();
     return 1;
   }
 
   // -- Read binary + discover topology --
-  elmxx::DiagnosticReader reader(argv[1]);
+  kelm::DiagnosticReader reader(argv[1]);
   auto ts_all = reader.timesteps();
 
   Ctx c;
   c.reader = &reader;
   {
-    auto nat = elmxx::NaturalTopology::discover(reader, ts_all[0]);
-    auto urb = elmxx::UrbanTopology::discover(reader, ts_all[0]);
+    auto nat = kelm::NaturalTopology::discover(reader, ts_all[0]);
+    auto urb = kelm::UrbanTopology::discover(reader, ts_all[0]);
     c.nC = nat.numColumns;   c.nP = nat.numPatches;  c.nUL = urb.numLandunits;
     c.colIdx        = std::move(nat.colIdx);
     c.patchIdx      = std::move(nat.patchIdx);
@@ -1029,12 +1029,12 @@ int main(int argc, char **argv) {
     c.urbPatchBySurf = std::move(urb.patchBySurf);
     c.lunRepPatch.resize(c.nUL);
     for (int l = 0; l < c.nUL; ++l)
-      c.lunRepPatch[l] = c.urbPatchBySurf[l * elmxx::NUM_URBAN_SURF + elmxx::SURF_ROOF];
+      c.lunRepPatch[l] = c.urbPatchBySurf[l * kelm::NUM_URBAN_SURF + kelm::SURF_ROOF];
   }
 
   // Discover lake topology (may be absent in non-lake binaries)
   {
-    auto lake = elmxx::LakeTopology::discover(reader, ts_all[0]);
+    auto lake = kelm::LakeTopology::discover(reader, ts_all[0]);
     c.lakeNC = lake.numColumns;   c.lakeNP = lake.numPatches;
     c.lakeNT = lake.numTopounits; c.lakeNG = lake.numGridcells;
     c.lakeColIdx    = std::move(lake.colIdx);
@@ -1047,14 +1047,14 @@ int main(int argc, char **argv) {
   }
 
   // -- Create model --
-  ELMxxCall(ELMxxCreate(c.nC, c.nP, c.nUL, &c.elm, &c.ierr), &c.ierr);
-  ELMxxCall(ELMxxSetPatchColumn(c.elm, c.patchCol.data(), c.nP, &c.ierr),
+  kELMCall(kELMCreate(c.nC, c.nP, c.nUL, &c.elm, &c.ierr), &c.ierr);
+  kELMCall(kELMSetPatchColumn(c.elm, c.patchCol.data(), c.nP, &c.ierr),
             &c.ierr);
   c.initIO();
   if (c.lakeNC > 0) c.initLakeIO();
 
   if (mpi_rank == 0)
-    std::cout << "ELMxx driver: " << c.nC << " natural cols, "
+    std::cout << "kELM driver: " << c.nC << " natural cols, "
               << c.nP << " patches, " << c.nUL << " urban LUs, "
               << c.lakeNC << " lake cols, "
               << reader.num_timesteps() << " timesteps\n";
@@ -1077,34 +1077,34 @@ int main(int argc, char **argv) {
     setAtmosphericForcing(c, ts);
 
     // Persistent phases (shared natural column/patch state)
-    ELMxxCall(ELMxxComputeSurfaceRadiation(c.elm, &c.ierr), &c.ierr);
-    ELMxxCall(ELMxxComputeUrbanRadiation(c.elm, &c.ierr), &c.ierr);
-    ELMxxCall(ELMxxComputeCanopyHydrology(c.elm, DTIME, &c.ierr), &c.ierr);
-    ELMxxCall(ELMxxComputeCanopySunShadeFractions(c.elm, &c.ierr), &c.ierr);
-    ELMxxCall(ELMxxComputeCanopyTemperature(c.elm, &c.ierr), &c.ierr);
-    ELMxxCall(ELMxxComputeBareGroundFluxes(c.elm, &c.ierr), &c.ierr);
-    ELMxxCall(ELMxxComputeCanopyFluxes(c.elm, DTIME, &c.ierr), &c.ierr);
-    ELMxxCall(ELMxxComputeUrbanFluxes(c.elm, &c.ierr), &c.ierr);
+    kELMCall(kELMComputeSurfaceRadiation(c.elm, &c.ierr), &c.ierr);
+    kELMCall(kELMComputeUrbanRadiation(c.elm, &c.ierr), &c.ierr);
+    kELMCall(kELMComputeCanopyHydrology(c.elm, DTIME, &c.ierr), &c.ierr);
+    kELMCall(kELMComputeCanopySunShadeFractions(c.elm, &c.ierr), &c.ierr);
+    kELMCall(kELMComputeCanopyTemperature(c.elm, &c.ierr), &c.ierr);
+    kELMCall(kELMComputeBareGroundFluxes(c.elm, &c.ierr), &c.ierr);
+    kELMCall(kELMComputeCanopyFluxes(c.elm, DTIME, &c.ierr), &c.ierr);
+    kELMCall(kELMComputeUrbanFluxes(c.elm, &c.ierr), &c.ierr);
 
     // Lake phases (persistent state; only forcing + geometry set per timestep)
     if (c.lakeNC > 0) {
       setLakeFluxInputs(c, ts);
-      ELMxxCall(ELMxxComputeLakeFluxes(c.elm, &c.ierr), &c.ierr);
+      kELMCall(kELMComputeLakeFluxes(c.elm, &c.ierr), &c.ierr);
 
-      ELMxxCall(ELMxxComputeLakeTemperature(c.elm, &c.ierr), &c.ierr);
+      kELMCall(kELMComputeLakeTemperature(c.elm, &c.ierr), &c.ierr);
     }
 
     // Shared-kernel phases (read from persistent state written above)
-    ELMxxCall(ELMxxComputeSoilTemperatureNatural(c.elm, &c.ierr), &c.ierr);
-    ELMxxCall(ELMxxComputeSoilFluxesNatural(c.elm, &c.ierr), &c.ierr);
-    ELMxxCall(ELMxxComputeSurfaceRunoffInfiltration(c.elm, &c.ierr), &c.ierr);
-    ELMxxCall(ELMxxComputeRootWaterUpdateNatural(c.elm, &c.ierr), &c.ierr);
-    ELMxxCall(ELMxxComputeHydrologyDrainageNatural(c.elm, &c.ierr), &c.ierr);
+    kELMCall(kELMComputeSoilTemperatureNatural(c.elm, &c.ierr), &c.ierr);
+    kELMCall(kELMComputeSoilFluxesNatural(c.elm, &c.ierr), &c.ierr);
+    kELMCall(kELMComputeSurfaceRunoffInfiltration(c.elm, &c.ierr), &c.ierr);
+    kELMCall(kELMComputeRootWaterUpdateNatural(c.elm, &c.ierr), &c.ierr);
+    kELMCall(kELMComputeHydrologyDrainageNatural(c.elm, &c.ierr), &c.ierr);
 
     // Lake hydrology (after HydrologyDrainage, per ELM driver ordering)
     if (c.lakeNC > 0) {
       setLakeHydroInputs(c, ts);
-      ELMxxCall(ELMxxComputeLakeHydrology(c.elm, &c.ierr), &c.ierr);
+      kELMCall(kELMComputeLakeHydrology(c.elm, &c.ierr), &c.ierr);
     }
 
     if (mpi_rank == 0 && (ts == ts_all.front() || ts == ts_all.back()))
@@ -1112,8 +1112,8 @@ int main(int argc, char **argv) {
   }
 
   // -- Cleanup --
-  ELMxxCall(ELMxxDestroy(&c.elm, &c.ierr), &c.ierr);
-  ELMxxKokkosFinalize();
+  kELMCall(kELMDestroy(&c.elm, &c.ierr), &c.ierr);
+  kELMKokkosFinalize();
   MPI_Finalize();
   if (mpi_rank == 0) std::cout << "Done (" << ts_all.size() << " timesteps)\n";
   return 0;

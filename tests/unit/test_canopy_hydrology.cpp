@@ -13,7 +13,7 @@
 /// Scenario C ("Bare ground"): 1 col / 1 patch, frac_veg_nosno = 0.
 ///   All precipitation passes straight through to ground.
 
-#include "ELMxx.h"
+#include "kELM.h"
 #include <Kokkos_Core.hpp>
 #include <cmath>
 #include <gtest/gtest.h>
@@ -36,27 +36,27 @@ static double rel_err(double a, double b) {
 
 class CanopyHydrologyTest : public ::testing::Test {
 protected:
-  ELMxxType elm_ = nullptr;
-  ELMxxErrorCode ierr_;
+  kELMType elm_ = nullptr;
+  kELMErrorCode ierr_;
 
   void SetUp() override {
     // One natural column, one natural patch, zero urban
-    ELMxxCreate(1, 1, 0, &elm_, &ierr_);
-    ASSERT_EQ(ierr_, ELMXX_SUCCESS);
+    kELMCreate(1, 1, 0, &elm_, &ierr_);
+    ASSERT_EQ(ierr_, KELM_SUCCESS);
   }
 
   void TearDown() override {
-    ELMxxDestroy(&elm_, &ierr_);
+    kELMDestroy(&elm_, &ierr_);
   }
 
   /// Set the common column + patch topology (patch 0 → column 0, weight 1).
   void SetTopology() {
     int    patch_col = 0;
     double wtcol_val = 1.0;
-    ELMxxSetPatchColumn(elm_, &patch_col, 1, &ierr_);
-    ASSERT_EQ(ierr_, ELMXX_SUCCESS);
-    ELMxxSetWtcol(elm_, &wtcol_val, 1, &ierr_);
-    ASSERT_EQ(ierr_, ELMXX_SUCCESS);
+    kELMSetPatchColumn(elm_, &patch_col, 1, &ierr_);
+    ASSERT_EQ(ierr_, KELM_SUCCESS);
+    kELMSetWtcol(elm_, &wtcol_val, 1, &ierr_);
+    ASSERT_EQ(ierr_, KELM_SUCCESS);
   }
 };
 
@@ -84,19 +84,19 @@ TEST_F(CanopyHydrologyTest, RainyVegetated) {
   int    snl_val        = 0;      // no snow layers
   double snow_depth_val = 0.0;
 
-  ELMxxSetH2osno(elm_, &h2osno_val, 1, &ierr_);        ASSERT_EQ(ierr_, ELMXX_SUCCESS);
-  ELMxxSetIntSnow(elm_, &int_snow_val, 1, &ierr_);     ASSERT_EQ(ierr_, ELMXX_SUCCESS);
-  ELMxxSetFracSnoEff(elm_, &frac_sno_eff_v, 1, &ierr_);ASSERT_EQ(ierr_, ELMXX_SUCCESS);
-  ELMxxSetSnowDepth(elm_, &snow_depth_val, 1, &ierr_);  ASSERT_EQ(ierr_, ELMXX_SUCCESS);
-  ELMxxSetFracSno(elm_, &frac_sno_val, 1, &ierr_);     ASSERT_EQ(ierr_, ELMXX_SUCCESS);
-  ELMxxSetSnl(elm_, &snl_val, 1, &ierr_);              ASSERT_EQ(ierr_, ELMXX_SUCCESS);
-  ELMxxSetH2osfc(elm_, &h2osfc_val, 1, &ierr_);        ASSERT_EQ(ierr_, ELMXX_SUCCESS);
-  ELMxxSetMicroSigma(elm_, &micro_sigma_v, 1, &ierr_); ASSERT_EQ(ierr_, ELMXX_SUCCESS);
-  ELMxxSetNMelt(elm_, &n_melt_val, 1, &ierr_);         ASSERT_EQ(ierr_, ELMXX_SUCCESS);
-  ELMxxSetTGrnd(elm_, &t_grnd_val, 1, &ierr_);         ASSERT_EQ(ierr_, ELMXX_SUCCESS);
-  ELMxxSetDoCapsnow(elm_, &do_capsnow_val, 1, &ierr_); ASSERT_EQ(ierr_, ELMXX_SUCCESS);
-  ELMxxSetQflxSnowMelt(elm_, &qflx_snowmelt, 1, &ierr_);ASSERT_EQ(ierr_, ELMXX_SUCCESS);
-  ELMxxSetForcTCol(elm_, &forc_t_col_val, 1, &ierr_);  ASSERT_EQ(ierr_, ELMXX_SUCCESS);
+  kELMSetH2osno(elm_, &h2osno_val, 1, &ierr_);        ASSERT_EQ(ierr_, KELM_SUCCESS);
+  kELMSetIntSnow(elm_, &int_snow_val, 1, &ierr_);     ASSERT_EQ(ierr_, KELM_SUCCESS);
+  kELMSetFracSnoEff(elm_, &frac_sno_eff_v, 1, &ierr_);ASSERT_EQ(ierr_, KELM_SUCCESS);
+  kELMSetSnowDepth(elm_, &snow_depth_val, 1, &ierr_);  ASSERT_EQ(ierr_, KELM_SUCCESS);
+  kELMSetFracSno(elm_, &frac_sno_val, 1, &ierr_);     ASSERT_EQ(ierr_, KELM_SUCCESS);
+  kELMSetSnl(elm_, &snl_val, 1, &ierr_);              ASSERT_EQ(ierr_, KELM_SUCCESS);
+  kELMSetH2osfc(elm_, &h2osfc_val, 1, &ierr_);        ASSERT_EQ(ierr_, KELM_SUCCESS);
+  kELMSetMicroSigma(elm_, &micro_sigma_v, 1, &ierr_); ASSERT_EQ(ierr_, KELM_SUCCESS);
+  kELMSetNMelt(elm_, &n_melt_val, 1, &ierr_);         ASSERT_EQ(ierr_, KELM_SUCCESS);
+  kELMSetTGrnd(elm_, &t_grnd_val, 1, &ierr_);         ASSERT_EQ(ierr_, KELM_SUCCESS);
+  kELMSetDoCapsnow(elm_, &do_capsnow_val, 1, &ierr_); ASSERT_EQ(ierr_, KELM_SUCCESS);
+  kELMSetQflxSnowMelt(elm_, &qflx_snowmelt, 1, &ierr_);ASSERT_EQ(ierr_, KELM_SUCCESS);
+  kELMSetForcTCol(elm_, &forc_t_col_val, 1, &ierr_);  ASSERT_EQ(ierr_, KELM_SUCCESS);
 
   // ── Patch-level inputs ──
   double elai_val  = 2.0;   // effective LAI
@@ -109,19 +109,19 @@ TEST_F(CanopyHydrologyTest, RainyVegetated) {
   double forc_t    = TFRZ + 15.0;
   int    pitype    = 1;      // PFT type (not used in kernel)
 
-  ELMxxSetElai(elm_, &elai_val, 1, &ierr_);            ASSERT_EQ(ierr_, ELMXX_SUCCESS);
-  ELMxxSetEsai(elm_, &esai_val, 1, &ierr_);            ASSERT_EQ(ierr_, ELMXX_SUCCESS);
-  ELMxxSetDewmx(elm_, &dewmx_val, 1, &ierr_);          ASSERT_EQ(ierr_, ELMXX_SUCCESS);
-  ELMxxSetFracVegNosno(elm_, &fvn_val, 1, &ierr_);     ASSERT_EQ(ierr_, ELMXX_SUCCESS);
-  ELMxxSetH2ocan(elm_, &h2ocan_init, 1, &ierr_);       ASSERT_EQ(ierr_, ELMXX_SUCCESS);
-  ELMxxSetForcRain(elm_, &forc_rain, 1, &ierr_);       ASSERT_EQ(ierr_, ELMXX_SUCCESS);
-  ELMxxSetForcSnow(elm_, &forc_snow, 1, &ierr_);       ASSERT_EQ(ierr_, ELMXX_SUCCESS);
-  ELMxxSetForcT(elm_, &forc_t, 1, &ierr_);             ASSERT_EQ(ierr_, ELMXX_SUCCESS);
-  ELMxxSetPatchItype(elm_, &pitype, 1, &ierr_);        ASSERT_EQ(ierr_, ELMXX_SUCCESS);
+  kELMSetElai(elm_, &elai_val, 1, &ierr_);            ASSERT_EQ(ierr_, KELM_SUCCESS);
+  kELMSetEsai(elm_, &esai_val, 1, &ierr_);            ASSERT_EQ(ierr_, KELM_SUCCESS);
+  kELMSetDewmx(elm_, &dewmx_val, 1, &ierr_);          ASSERT_EQ(ierr_, KELM_SUCCESS);
+  kELMSetFracVegNosno(elm_, &fvn_val, 1, &ierr_);     ASSERT_EQ(ierr_, KELM_SUCCESS);
+  kELMSetH2ocan(elm_, &h2ocan_init, 1, &ierr_);       ASSERT_EQ(ierr_, KELM_SUCCESS);
+  kELMSetForcRain(elm_, &forc_rain, 1, &ierr_);       ASSERT_EQ(ierr_, KELM_SUCCESS);
+  kELMSetForcSnow(elm_, &forc_snow, 1, &ierr_);       ASSERT_EQ(ierr_, KELM_SUCCESS);
+  kELMSetForcT(elm_, &forc_t, 1, &ierr_);             ASSERT_EQ(ierr_, KELM_SUCCESS);
+  kELMSetPatchItype(elm_, &pitype, 1, &ierr_);        ASSERT_EQ(ierr_, KELM_SUCCESS);
 
   // ── Compute ──
-  ELMxxComputeCanopyHydrology(elm_, dtime, &ierr_);
-  ASSERT_EQ(ierr_, ELMXX_SUCCESS);
+  kELMComputeCanopyHydrology(elm_, dtime, &ierr_);
+  ASSERT_EQ(ierr_, KELM_SUCCESS);
 
   // ── Read outputs ──
   double h2ocan_out = -1.0, prec_intr_out = -1.0, prec_grnd_out = -1.0;
@@ -130,19 +130,19 @@ TEST_F(CanopyHydrologyTest, RainyVegetated) {
   double rain_grnd_col = -1.0, snow_grnd_col = -1.0;
   int    snl_out = -99;
 
-  ELMxxGetH2ocan(elm_, &h2ocan_out, 1, &ierr_);
-  ELMxxGetQflxPrecIntr(elm_, &prec_intr_out, 1, &ierr_);
-  ELMxxGetQflxPrecGrnd(elm_, &prec_grnd_out, 1, &ierr_);
-  ELMxxGetQflxRainGrndPatch(elm_, &rain_grnd_p, 1, &ierr_);
-  ELMxxGetQflxSnowGrndPatch(elm_, &snow_grnd_p, 1, &ierr_);
-  ELMxxGetFwet(elm_, &fwet_out, 1, &ierr_);
-  ELMxxGetFdry(elm_, &fdry_out, 1, &ierr_);
-  ELMxxGetH2osno(elm_, &h2osno_out, 1, &ierr_);
-  ELMxxGetSnowDepth(elm_, &snow_depth_out, 1, &ierr_);
-  ELMxxGetFracSno(elm_, &frac_sno_out, 1, &ierr_);
-  ELMxxGetQflxRainGrnd(elm_, &rain_grnd_col, 1, &ierr_);
-  ELMxxGetQflxSnowGrnd(elm_, &snow_grnd_col, 1, &ierr_);
-  ELMxxGetSnl(elm_, &snl_out, 1, &ierr_);
+  kELMGetH2ocan(elm_, &h2ocan_out, 1, &ierr_);
+  kELMGetQflxPrecIntr(elm_, &prec_intr_out, 1, &ierr_);
+  kELMGetQflxPrecGrnd(elm_, &prec_grnd_out, 1, &ierr_);
+  kELMGetQflxRainGrndPatch(elm_, &rain_grnd_p, 1, &ierr_);
+  kELMGetQflxSnowGrndPatch(elm_, &snow_grnd_p, 1, &ierr_);
+  kELMGetFwet(elm_, &fwet_out, 1, &ierr_);
+  kELMGetFdry(elm_, &fdry_out, 1, &ierr_);
+  kELMGetH2osno(elm_, &h2osno_out, 1, &ierr_);
+  kELMGetSnowDepth(elm_, &snow_depth_out, 1, &ierr_);
+  kELMGetFracSno(elm_, &frac_sno_out, 1, &ierr_);
+  kELMGetQflxRainGrnd(elm_, &rain_grnd_col, 1, &ierr_);
+  kELMGetQflxSnowGrnd(elm_, &snow_grnd_col, 1, &ierr_);
+  kELMGetSnl(elm_, &snl_out, 1, &ierr_);
 
   // ── Hand-calculated expected values ──
   //
@@ -236,19 +236,19 @@ TEST_F(CanopyHydrologyTest, SnowyNewLayer) {
   int    snl_val        = 0;
   double snow_depth_val = 0.0;
 
-  ELMxxSetH2osno(elm_, &h2osno_val, 1, &ierr_);        ASSERT_EQ(ierr_, ELMXX_SUCCESS);
-  ELMxxSetIntSnow(elm_, &int_snow_val, 1, &ierr_);     ASSERT_EQ(ierr_, ELMXX_SUCCESS);
-  ELMxxSetFracSnoEff(elm_, &frac_sno_eff_v, 1, &ierr_);ASSERT_EQ(ierr_, ELMXX_SUCCESS);
-  ELMxxSetSnowDepth(elm_, &snow_depth_val, 1, &ierr_);  ASSERT_EQ(ierr_, ELMXX_SUCCESS);
-  ELMxxSetFracSno(elm_, &frac_sno_val, 1, &ierr_);     ASSERT_EQ(ierr_, ELMXX_SUCCESS);
-  ELMxxSetSnl(elm_, &snl_val, 1, &ierr_);              ASSERT_EQ(ierr_, ELMXX_SUCCESS);
-  ELMxxSetH2osfc(elm_, &h2osfc_val, 1, &ierr_);        ASSERT_EQ(ierr_, ELMXX_SUCCESS);
-  ELMxxSetMicroSigma(elm_, &micro_sigma_v, 1, &ierr_); ASSERT_EQ(ierr_, ELMXX_SUCCESS);
-  ELMxxSetNMelt(elm_, &n_melt_val, 1, &ierr_);         ASSERT_EQ(ierr_, ELMXX_SUCCESS);
-  ELMxxSetTGrnd(elm_, &t_grnd_val, 1, &ierr_);         ASSERT_EQ(ierr_, ELMXX_SUCCESS);
-  ELMxxSetDoCapsnow(elm_, &do_capsnow_val, 1, &ierr_); ASSERT_EQ(ierr_, ELMXX_SUCCESS);
-  ELMxxSetQflxSnowMelt(elm_, &qflx_snowmelt, 1, &ierr_);ASSERT_EQ(ierr_, ELMXX_SUCCESS);
-  ELMxxSetForcTCol(elm_, &forc_t_col_val, 1, &ierr_);  ASSERT_EQ(ierr_, ELMXX_SUCCESS);
+  kELMSetH2osno(elm_, &h2osno_val, 1, &ierr_);        ASSERT_EQ(ierr_, KELM_SUCCESS);
+  kELMSetIntSnow(elm_, &int_snow_val, 1, &ierr_);     ASSERT_EQ(ierr_, KELM_SUCCESS);
+  kELMSetFracSnoEff(elm_, &frac_sno_eff_v, 1, &ierr_);ASSERT_EQ(ierr_, KELM_SUCCESS);
+  kELMSetSnowDepth(elm_, &snow_depth_val, 1, &ierr_);  ASSERT_EQ(ierr_, KELM_SUCCESS);
+  kELMSetFracSno(elm_, &frac_sno_val, 1, &ierr_);     ASSERT_EQ(ierr_, KELM_SUCCESS);
+  kELMSetSnl(elm_, &snl_val, 1, &ierr_);              ASSERT_EQ(ierr_, KELM_SUCCESS);
+  kELMSetH2osfc(elm_, &h2osfc_val, 1, &ierr_);        ASSERT_EQ(ierr_, KELM_SUCCESS);
+  kELMSetMicroSigma(elm_, &micro_sigma_v, 1, &ierr_); ASSERT_EQ(ierr_, KELM_SUCCESS);
+  kELMSetNMelt(elm_, &n_melt_val, 1, &ierr_);         ASSERT_EQ(ierr_, KELM_SUCCESS);
+  kELMSetTGrnd(elm_, &t_grnd_val, 1, &ierr_);         ASSERT_EQ(ierr_, KELM_SUCCESS);
+  kELMSetDoCapsnow(elm_, &do_capsnow_val, 1, &ierr_); ASSERT_EQ(ierr_, KELM_SUCCESS);
+  kELMSetQflxSnowMelt(elm_, &qflx_snowmelt, 1, &ierr_);ASSERT_EQ(ierr_, KELM_SUCCESS);
+  kELMSetForcTCol(elm_, &forc_t_col_val, 1, &ierr_);  ASSERT_EQ(ierr_, KELM_SUCCESS);
 
   // ── Patch-level inputs ──
   double elai_val  = 1.0;
@@ -261,19 +261,19 @@ TEST_F(CanopyHydrologyTest, SnowyNewLayer) {
   double forc_t    = TFRZ - 5.0;
   int    pitype    = 1;
 
-  ELMxxSetElai(elm_, &elai_val, 1, &ierr_);
-  ELMxxSetEsai(elm_, &esai_val, 1, &ierr_);
-  ELMxxSetDewmx(elm_, &dewmx_val, 1, &ierr_);
-  ELMxxSetFracVegNosno(elm_, &fvn_val, 1, &ierr_);
-  ELMxxSetH2ocan(elm_, &h2ocan_init, 1, &ierr_);
-  ELMxxSetForcRain(elm_, &forc_rain, 1, &ierr_);
-  ELMxxSetForcSnow(elm_, &forc_snow, 1, &ierr_);
-  ELMxxSetForcT(elm_, &forc_t, 1, &ierr_);
-  ELMxxSetPatchItype(elm_, &pitype, 1, &ierr_);
+  kELMSetElai(elm_, &elai_val, 1, &ierr_);
+  kELMSetEsai(elm_, &esai_val, 1, &ierr_);
+  kELMSetDewmx(elm_, &dewmx_val, 1, &ierr_);
+  kELMSetFracVegNosno(elm_, &fvn_val, 1, &ierr_);
+  kELMSetH2ocan(elm_, &h2ocan_init, 1, &ierr_);
+  kELMSetForcRain(elm_, &forc_rain, 1, &ierr_);
+  kELMSetForcSnow(elm_, &forc_snow, 1, &ierr_);
+  kELMSetForcT(elm_, &forc_t, 1, &ierr_);
+  kELMSetPatchItype(elm_, &pitype, 1, &ierr_);
 
   // ── Compute ──
-  ELMxxComputeCanopyHydrology(elm_, dtime, &ierr_);
-  ASSERT_EQ(ierr_, ELMXX_SUCCESS);
+  kELMComputeCanopyHydrology(elm_, dtime, &ierr_);
+  ASSERT_EQ(ierr_, KELM_SUCCESS);
 
   // ── Read outputs ──
   double h2osno_out = -1.0, snow_depth_out = -1.0, frac_sno_out = -1.0;
@@ -282,13 +282,13 @@ TEST_F(CanopyHydrologyTest, SnowyNewLayer) {
   double snow_grnd_col = -1.0;
   double h2ocan_out = -1.0;
 
-  ELMxxGetH2osno(elm_, &h2osno_out, 1, &ierr_);
-  ELMxxGetSnowDepth(elm_, &snow_depth_out, 1, &ierr_);
-  ELMxxGetFracSno(elm_, &frac_sno_out, 1, &ierr_);
-  ELMxxGetFracSnoEff(elm_, &frac_sno_eff_out, 1, &ierr_);
-  ELMxxGetSnl(elm_, &snl_out, 1, &ierr_);
-  ELMxxGetQflxSnowGrnd(elm_, &snow_grnd_col, 1, &ierr_);
-  ELMxxGetH2ocan(elm_, &h2ocan_out, 1, &ierr_);
+  kELMGetH2osno(elm_, &h2osno_out, 1, &ierr_);
+  kELMGetSnowDepth(elm_, &snow_depth_out, 1, &ierr_);
+  kELMGetFracSno(elm_, &frac_sno_out, 1, &ierr_);
+  kELMGetFracSnoEff(elm_, &frac_sno_eff_out, 1, &ierr_);
+  kELMGetSnl(elm_, &snl_out, 1, &ierr_);
+  kELMGetQflxSnowGrnd(elm_, &snow_grnd_col, 1, &ierr_);
+  kELMGetH2ocan(elm_, &h2ocan_out, 1, &ierr_);
 
   // ── Hand-calculated expected values ──
   //
@@ -377,19 +377,19 @@ TEST_F(CanopyHydrologyTest, BareGround) {
   double forc_t_col_v = TFRZ + 20.0;
   int    snl_val = 0;
 
-  ELMxxSetH2osno(elm_, &zero, 1, &ierr_);
-  ELMxxSetIntSnow(elm_, &zero, 1, &ierr_);
-  ELMxxSetFracSnoEff(elm_, &zero, 1, &ierr_);
-  ELMxxSetSnowDepth(elm_, &zero, 1, &ierr_);
-  ELMxxSetFracSno(elm_, &zero, 1, &ierr_);
-  ELMxxSetSnl(elm_, &snl_val, 1, &ierr_);
-  ELMxxSetH2osfc(elm_, &zero, 1, &ierr_);
-  ELMxxSetMicroSigma(elm_, &micro_sigma_v, 1, &ierr_);
-  ELMxxSetNMelt(elm_, &n_melt_val, 1, &ierr_);
-  ELMxxSetTGrnd(elm_, &t_grnd_val, 1, &ierr_);
-  ELMxxSetDoCapsnow(elm_, &do_capsnow_val, 1, &ierr_);
-  ELMxxSetQflxSnowMelt(elm_, &zero, 1, &ierr_);
-  ELMxxSetForcTCol(elm_, &forc_t_col_v, 1, &ierr_);
+  kELMSetH2osno(elm_, &zero, 1, &ierr_);
+  kELMSetIntSnow(elm_, &zero, 1, &ierr_);
+  kELMSetFracSnoEff(elm_, &zero, 1, &ierr_);
+  kELMSetSnowDepth(elm_, &zero, 1, &ierr_);
+  kELMSetFracSno(elm_, &zero, 1, &ierr_);
+  kELMSetSnl(elm_, &snl_val, 1, &ierr_);
+  kELMSetH2osfc(elm_, &zero, 1, &ierr_);
+  kELMSetMicroSigma(elm_, &micro_sigma_v, 1, &ierr_);
+  kELMSetNMelt(elm_, &n_melt_val, 1, &ierr_);
+  kELMSetTGrnd(elm_, &t_grnd_val, 1, &ierr_);
+  kELMSetDoCapsnow(elm_, &do_capsnow_val, 1, &ierr_);
+  kELMSetQflxSnowMelt(elm_, &zero, 1, &ierr_);
+  kELMSetForcTCol(elm_, &forc_t_col_v, 1, &ierr_);
 
   // ── Patch-level inputs: bare ground ──
   double elai_val = 0.0;   // no leaves
@@ -402,30 +402,30 @@ TEST_F(CanopyHydrologyTest, BareGround) {
   double forc_t_p  = TFRZ + 20.0;
   int    pitype = 0;
 
-  ELMxxSetElai(elm_, &elai_val, 1, &ierr_);
-  ELMxxSetEsai(elm_, &esai_val, 1, &ierr_);
-  ELMxxSetDewmx(elm_, &dewmx_val, 1, &ierr_);
-  ELMxxSetFracVegNosno(elm_, &fvn_val, 1, &ierr_);
-  ELMxxSetH2ocan(elm_, &h2ocan_init, 1, &ierr_);
-  ELMxxSetForcRain(elm_, &forc_rain, 1, &ierr_);
-  ELMxxSetForcSnow(elm_, &forc_snow, 1, &ierr_);
-  ELMxxSetForcT(elm_, &forc_t_p, 1, &ierr_);
-  ELMxxSetPatchItype(elm_, &pitype, 1, &ierr_);
+  kELMSetElai(elm_, &elai_val, 1, &ierr_);
+  kELMSetEsai(elm_, &esai_val, 1, &ierr_);
+  kELMSetDewmx(elm_, &dewmx_val, 1, &ierr_);
+  kELMSetFracVegNosno(elm_, &fvn_val, 1, &ierr_);
+  kELMSetH2ocan(elm_, &h2ocan_init, 1, &ierr_);
+  kELMSetForcRain(elm_, &forc_rain, 1, &ierr_);
+  kELMSetForcSnow(elm_, &forc_snow, 1, &ierr_);
+  kELMSetForcT(elm_, &forc_t_p, 1, &ierr_);
+  kELMSetPatchItype(elm_, &pitype, 1, &ierr_);
 
   // ── Compute ──
-  ELMxxComputeCanopyHydrology(elm_, dtime, &ierr_);
-  ASSERT_EQ(ierr_, ELMXX_SUCCESS);
+  kELMComputeCanopyHydrology(elm_, dtime, &ierr_);
+  ASSERT_EQ(ierr_, KELM_SUCCESS);
 
   // ── Read outputs ──
   double h2ocan_out, prec_intr_out, prec_grnd_out;
   double rain_grnd_p, snow_grnd_p, fwet_out, fdry_out;
-  ELMxxGetH2ocan(elm_, &h2ocan_out, 1, &ierr_);
-  ELMxxGetQflxPrecIntr(elm_, &prec_intr_out, 1, &ierr_);
-  ELMxxGetQflxPrecGrnd(elm_, &prec_grnd_out, 1, &ierr_);
-  ELMxxGetQflxRainGrndPatch(elm_, &rain_grnd_p, 1, &ierr_);
-  ELMxxGetQflxSnowGrndPatch(elm_, &snow_grnd_p, 1, &ierr_);
-  ELMxxGetFwet(elm_, &fwet_out, 1, &ierr_);
-  ELMxxGetFdry(elm_, &fdry_out, 1, &ierr_);
+  kELMGetH2ocan(elm_, &h2ocan_out, 1, &ierr_);
+  kELMGetQflxPrecIntr(elm_, &prec_intr_out, 1, &ierr_);
+  kELMGetQflxPrecGrnd(elm_, &prec_grnd_out, 1, &ierr_);
+  kELMGetQflxRainGrndPatch(elm_, &rain_grnd_p, 1, &ierr_);
+  kELMGetQflxSnowGrndPatch(elm_, &snow_grnd_p, 1, &ierr_);
+  kELMGetFwet(elm_, &fwet_out, 1, &ierr_);
+  kELMGetFdry(elm_, &fdry_out, 1, &ierr_);
 
   // ── Bare ground: all rain reaches ground, no interception ──
   EXPECT_DOUBLE_EQ(h2ocan_out, 0.0);

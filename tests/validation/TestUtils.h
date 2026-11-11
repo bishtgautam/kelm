@@ -5,8 +5,8 @@
 /// UrbanValidationFixture to avoid duplicating layout-conversion,
 /// comparison, and record-access helpers.
 
-#ifndef ELMXX_TEST_UTILS_H
-#define ELMXX_TEST_UTILS_H
+#ifndef KELM_TEST_UTILS_H
+#define KELM_TEST_UTILS_H
 
 #include "utils/DiagnosticReader.h"
 #include <cmath>
@@ -15,7 +15,7 @@
 #include <string>
 #include <vector>
 
-namespace elmxx {
+namespace kelm {
 
 /// Relative-error comparison (with absolute fallback for values near zero).
 inline bool relClose(double computed, double expected, double rtol,
@@ -93,6 +93,6 @@ get_int(const std::map<std::string, const DiagRecord *> &records,
   return it->second->idata;
 }
 
-} // namespace elmxx
+} // namespace kelm
 
-#endif // ELMXX_TEST_UTILS_H
+#endif // KELM_TEST_UTILS_H

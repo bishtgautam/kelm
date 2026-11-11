@@ -1,5 +1,5 @@
 cmake_minimum_required(VERSION 3.16 FATAL_ERROR)
-project(ELMxx LANGUAGES CXX C Fortran)
+project(kELM LANGUAGES CXX C Fortran)
 
 # Set C++ standard
 set(CMAKE_CXX_STANDARD 17)
@@ -54,20 +54,20 @@ find_package(MPI REQUIRED)
 # Kokkos: either provided by a parent build (E3SM, via EKAT) or built here
 # from the bundled submodule for standalone use.
 #
-# ELMXX_STANDALONE gates everything that only makes sense outside E3SM: the
+# KELM_STANDALONE gates everything that only makes sense outside E3SM: the
 # bundled Kokkos, the example drivers, and the test suite (whose googletest
 # lives inside the Kokkos submodule at externals/kokkos/tpls/gtest and is
 # therefore unavailable when Kokkos comes from elsewhere).
 #
-# ELMxx's bundled Kokkos and EKAT's are the same E3SM-Project/kokkos fork at
-# version 4.5.1, two commits apart, so either satisfies ELMxx identically.
+# kELM's bundled Kokkos and EKAT's are the same E3SM-Project/kokkos fork at
+# version 4.5.1, two commits apart, so either satisfies kELM identically.
 # ---------------------------------------------------------------------------
 if (TARGET Kokkos::kokkos)
-    set(ELMXX_STANDALONE FALSE)
-    message(STATUS "ELMxx: using Kokkos provided by the parent build")
+    set(KELM_STANDALONE FALSE)
+    message(STATUS "kELM: using Kokkos provided by the parent build")
 else()
-    set(ELMXX_STANDALONE TRUE)
-    message(STATUS "ELMxx: building bundled Kokkos from externals/kokkos")
+    set(KELM_STANDALONE TRUE)
+    message(STATUS "kELM: building bundled Kokkos from externals/kokkos")
 
     set(Kokkos_ENABLE_SERIAL ${ENABLE_SERIAL} CACHE BOOL "Enable Serial backend")
     set(Kokkos_ENABLE_OPENMP ${ENABLE_OPENMP} CACHE BOOL "Enable OpenMP backend")
@@ -80,7 +80,7 @@ endif()
 
 # Include directories
 include_directories(${PROJECT_SOURCE_DIR}/include)
-if (ELMXX_STANDALONE)
+if (KELM_STANDALONE)
     # When Kokkos is provided by the parent build, the Kokkos::kokkos target
     # carries its own usage requirements and this path does not exist.
     include_directories(${PROJECT_SOURCE_DIR}/externals/kokkos/core/src)
@@ -111,13 +111,13 @@ elseif(LAYOUT_LEFT)
     add_compile_definitions(LAYOUT_LEFT)
 endif()
 
-# Add src subdirectory to build libelmxx.a
+# Add src subdirectory to build libkelm.a
 add_subdirectory(src)
 
 # Example drivers and the test suite are standalone-only: E3SM needs just
-# libelmxx.a, and the tests depend on googletest vendored inside the Kokkos
+# libkelm.a, and the tests depend on googletest vendored inside the Kokkos
 # submodule (externals/kokkos/tpls/gtest).
-if (ELMXX_STANDALONE)
+if (KELM_STANDALONE)
     # Add driver subdirectory
     add_subdirectory(driver)
 
@@ -125,6 +125,22 @@ if (ELMXX_STANDALONE)
     option(BUILD_TESTING "Build tests" ON)
     if(BUILD_TESTING)
         enable_testing()
+        # The diag-path cache variables were ELMXX_* before the rename to
+        # kELM. An unrecognized name is silently ignored and the data-driven
+        # tests then skip and report Passed, so forward an old -DELMXX_* value
+        # to its KELM_* name (unless that is set) and say so.
+        foreach(_kelm_suffix DIAG_BINARY_PATH LAKE_DIAG_BINARY_PATH
+                             SNICAR_DIAG_BINARY_PATH SOILHYDRO_DIAG_BINARY_PATH)
+            if(ELMXX_${_kelm_suffix})
+                if(NOT KELM_${_kelm_suffix})
+                    set(KELM_${_kelm_suffix} "${ELMXX_${_kelm_suffix}}"
+                        CACHE FILEPATH "" FORCE)
+                endif()
+                message(WARNING "ELMXX_${_kelm_suffix} is deprecated; use "
+                        "KELM_${_kelm_suffix}. Using "
+                        "KELM_${_kelm_suffix}=${KELM_${_kelm_suffix}}")
+            endif()
+        endforeach()
         add_subdirectory(tests)
     endif()
 endif()

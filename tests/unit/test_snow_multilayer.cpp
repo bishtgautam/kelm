@@ -1,7 +1,7 @@
 /// @file test_snow_multilayer.cpp
 /// A snowpack with more than one layer, through the public entry point.
 ///
-/// ELMxx never held more than one snow layer on any tested configuration
+/// kELM never held more than one snow layer on any tested configuration
 /// until the G6 fix let 1x1_glc accumulate a real pack. The first time snl
 /// reached -3 the layer temperatures went non-finite (G8), so this drives
 /// SnowLayers on a multi-layer column and checks the result is finite and
@@ -11,7 +11,7 @@
 /// arrays and apply the H7 reflection, so this exercises the same path the
 /// coupled model uses.
 
-#include "ELMxx.h"
+#include "kELM.h"
 #include "main/Constants.h"
 
 #include <Kokkos_Core.hpp>
@@ -23,8 +23,8 @@
 namespace {
 constexpr int NC = 1;
 constexpr int NP = 1;
-constexpr int NLEVSNO_T = ELMXX::NLEVSNO;
-constexpr int NLEVGRND_T = ELMXX::NLEVGRND;
+constexpr int NLEVSNO_T = KELM::NLEVSNO;
+constexpr int NLEVGRND_T = KELM::NLEVGRND;
 constexpr int NLEVTOT_T = NLEVSNO_T + NLEVGRND_T;
 constexpr double DTIME = 1800.0;
 
@@ -36,16 +36,16 @@ void RunMultilayer(int nsnow, const std::vector<double> &dz_top_first,
                    double t_snow, double frac_sno_eff,
                    std::vector<double> &dz_out, std::vector<double> &ice_out,
                    std::vector<double> &liq_out, std::vector<double> &t_out) {
-  ELMxxErrorCode ierr = ELMXX_SUCCESS;
-  ELMxxType elm = nullptr;
-  ELMxxCreate(NC, NP, 0, &elm, &ierr);
-  ASSERT_EQ(ierr, ELMXX_SUCCESS);
+  kELMErrorCode ierr = KELM_SUCCESS;
+  kELMType elm = nullptr;
+  kELMCreate(NC, NP, 0, &elm, &ierr);
+  ASSERT_EQ(ierr, KELM_SUCCESS);
 
   int snl = -nsnow;
-  ELMxxSetSnl(elm, &snl, NC, &ierr);
+  kELMSetSnl(elm, &snl, NC, &ierr);
   double fse = frac_sno_eff;
-  ELMxxSetFracSnoEff(elm, &fse, NC, &ierr);
-  ELMxxSetFracSno(elm, &fse, NC, &ierr);
+  kELMSetFracSnoEff(elm, &fse, NC, &ierr);
+  kELMSetFracSno(elm, &fse, NC, &ierr);
 
   // NLEVTOT arrays in ELM ordering: the pack occupies the slots just above
   // the soil, i.e. NLEVSNO-nsnow .. NLEVSNO-1, top first.
@@ -61,24 +61,24 @@ void RunMultilayer(int nsnow, const std::vector<double> &dz_top_first,
   for (int j = NLEVSNO_T; j < NLEVTOT_T; ++j) { dz[j] = 0.1; tt[j] = 272.0; }
 
   int sz[2] = {NC, NLEVTOT_T};
-  ELMxxSetDz(elm, dz.data(), sz, &ierr);          ASSERT_EQ(ierr, ELMXX_SUCCESS);
-  ELMxxSetH2osoiIce(elm, ice.data(), sz, &ierr);  ASSERT_EQ(ierr, ELMXX_SUCCESS);
-  ELMxxSetH2osoiLiq(elm, liq.data(), sz, &ierr);  ASSERT_EQ(ierr, ELMXX_SUCCESS);
-  ELMxxSetTSoisno(elm, tt.data(), sz, &ierr);     ASSERT_EQ(ierr, ELMXX_SUCCESS);
+  kELMSetDz(elm, dz.data(), sz, &ierr);          ASSERT_EQ(ierr, KELM_SUCCESS);
+  kELMSetH2osoiIce(elm, ice.data(), sz, &ierr);  ASSERT_EQ(ierr, KELM_SUCCESS);
+  kELMSetH2osoiLiq(elm, liq.data(), sz, &ierr);  ASSERT_EQ(ierr, KELM_SUCCESS);
+  kELMSetTSoisno(elm, tt.data(), sz, &ierr);     ASSERT_EQ(ierr, KELM_SUCCESS);
 
-  ELMxxComputeSnowLayers(elm, DTIME, &ierr);
-  ASSERT_EQ(ierr, ELMXX_SUCCESS);
+  kELMComputeSnowLayers(elm, DTIME, &ierr);
+  ASSERT_EQ(ierr, KELM_SUCCESS);
 
   dz_out.assign(NC * NLEVTOT_T, 0.0);
   ice_out.assign(NC * NLEVTOT_T, 0.0);
   liq_out.assign(NC * NLEVTOT_T, 0.0);
   t_out.assign(NC * NLEVTOT_T, 0.0);
-  ELMxxGetDz(elm, dz_out.data(), sz, &ierr);
-  ELMxxGetH2osoiIce(elm, ice_out.data(), sz, &ierr);
-  ELMxxGetH2osoiLiq(elm, liq_out.data(), sz, &ierr);
-  ELMxxGetTSoisno(elm, t_out.data(), sz, &ierr);
+  kELMGetDz(elm, dz_out.data(), sz, &ierr);
+  kELMGetH2osoiIce(elm, ice_out.data(), sz, &ierr);
+  kELMGetH2osoiLiq(elm, liq_out.data(), sz, &ierr);
+  kELMGetTSoisno(elm, t_out.data(), sz, &ierr);
 
-  ELMxxDestroy(&elm, &ierr);
+  kELMDestroy(&elm, &ierr);
 }
 } // namespace
 
@@ -117,7 +117,7 @@ TEST(SnowMultilayer, TwoLayersStayFinite) {
 /// step's inflow: vol_liq is computed once, ahead of the top-to-bottom flow
 /// loop, and not refreshed after qin is added. So water arriving from above
 /// stops in the first layer that was under capacity to begin with, even if
-/// the inflow takes it over. ELMxx used to refresh vol_liq after adding qin,
+/// the inflow takes it over. kELM used to refresh vol_liq after adding qin,
 /// letting the water run on -- the first snow-layer divergence of the year on
 /// 1x1_glc (ts 4003).
 ///
@@ -126,12 +126,12 @@ TEST(SnowMultilayer, TwoLayersStayFinite) {
 /// before the inflow and over it after. ELM keeps all of the inflow in the
 /// middle layer and passes nothing to the bottom.
 TEST(SnowMultilayer, PercolationUsesPreInflowLiquid) {
-  using ELMXX::NLEVSNO;
+  using KELM::NLEVSNO;
   constexpr double DENICE = 917.0, SSI = 0.033, DTIME = 1800.0;
-  ELMxxType elm = nullptr;
-  ELMxxErrorCode ierr;
-  ELMxxCreate(1, 1, 0, &elm, &ierr);
-  ASSERT_EQ(ierr, ELMXX_SUCCESS);
+  kELMType elm = nullptr;
+  kELMErrorCode ierr;
+  kELMCreate(1, 1, 0, &elm, &ierr);
+  ASSERT_EQ(ierr, KELM_SUCCESS);
 
   const int snl = -3, top = NLEVSNO + snl, mid = top + 1, bot = top + 2;
   std::vector<double> ice(NLEVSNO, 0.0), liq(NLEVSNO, 0.0), dz(NLEVSNO, 0.0);
@@ -139,14 +139,14 @@ TEST(SnowMultilayer, PercolationUsesPreInflowLiquid) {
   ice[mid] = 7.0;  dz[mid] = 0.05; liq[mid] = 1.2;
   ice[bot] = 20.0; dz[bot] = 0.11; liq[bot] = 0.0;
   int sz[2] = {1, NLEVSNO};
-  ELMxxSetH2osoiIceSno(elm, ice.data(), sz, &ierr);
-  ELMxxSetH2osoiLiqSno(elm, liq.data(), sz, &ierr);
-  ELMxxSetDzSno(elm, dz.data(), sz, &ierr);
+  kELMSetH2osoiIceSno(elm, ice.data(), sz, &ierr);
+  kELMSetH2osoiLiqSno(elm, liq.data(), sz, &ierr);
+  kELMSetDzSno(elm, dz.data(), sz, &ierr);
   int snl_v[1] = {snl}, nocap[1] = {0};
-  ELMxxSetSnl(elm, snl_v, 1, &ierr);
-  ELMxxSetDoCapsnow(elm, nocap, 1, &ierr);
+  kELMSetSnl(elm, snl_v, 1, &ierr);
+  kELMSetDoCapsnow(elm, nocap, 1, &ierr);
   double one[1] = {1.0};
-  ELMxxSetFracSnoEff(elm, one, 1, &ierr);
+  kELMSetFracSnoEff(elm, one, 1, &ierr);
 
   // ELM, by hand (frac_sno_eff = 1). Holding capacity of a layer, in kg/m2:
   // SSI * porosity * dz * 1000, porosity = 1 - ice / (dz * DENICE).
@@ -158,10 +158,10 @@ TEST(SnowMultilayer, PercolationUsesPreInflowLiquid) {
   ASSERT_LT(liq[mid], capacity(mid));                  // under, before inflow
   ASSERT_GT(liq[mid] + drain_top, capacity(mid));      // over, after it
 
-  ELMxxComputeSnowWater(elm, DTIME, &ierr);
-  ASSERT_EQ(ierr, ELMXX_SUCCESS);
+  kELMComputeSnowWater(elm, DTIME, &ierr);
+  ASSERT_EQ(ierr, KELM_SUCCESS);
   std::vector<double> out(NLEVSNO);
-  ELMxxGetH2osoiLiqSno(elm, out.data(), sz, &ierr);
+  kELMGetH2osoiLiqSno(elm, out.data(), sz, &ierr);
 
   EXPECT_NEAR(out[top], capacity(top), 1e-12) << "top layer drains to capacity";
   EXPECT_NEAR(out[mid], liq[mid] + drain_top, 1e-12)
@@ -169,7 +169,7 @@ TEST(SnowMultilayer, PercolationUsesPreInflowLiquid) {
          "computes qout = 0 there and keeps all of it";
   EXPECT_NEAR(out[bot], 0.0, 1e-12)
       << "water passed through the middle layer in the same step it arrived";
-  ELMxxDestroy(&elm, &ierr);
+  kELMDestroy(&elm, &ierr);
 }
 
 int main(int argc, char **argv) {

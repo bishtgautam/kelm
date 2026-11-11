@@ -19,8 +19,8 @@
 /// uniform root fraction; a vegetated column instead uses RootWaterUpdate's
 /// qflx_rootsoi, which already carries the Zeng (1998) profile and btran.
 
-#ifndef ELMXX_SOIL_WATER_MOVEMENT_IMPL_H
-#define ELMXX_SOIL_WATER_MOVEMENT_IMPL_H
+#ifndef KELM_SOIL_WATER_MOVEMENT_IMPL_H
+#define KELM_SOIL_WATER_MOVEMENT_IMPL_H
 
 #include "main/Constants.h"
 #include "biogeophys/SoilWaterMovementData.h"
@@ -28,7 +28,7 @@
 
 #include <Kokkos_Core.hpp>
 
-namespace ELMXX {
+namespace KELM {
 
 // ============================================================================
 // Phase 3.1: Preprocessing - Compute Hydraulic Properties
@@ -261,7 +261,7 @@ inline void SetupHydrologyTridiagonal(const SoilWaterData &d, double dtime) {
         // layer temperature. That is the right call for a pervious road,
         // which has no real rooting profile.
         //
-        // A vegetated column does. ELMxx already carries one: elmxxRootMod
+        // A vegetated column does. kELM already carries one: kelmRootMod
         // builds rootfr from the Zeng (1998) two-exponential profile and
         // RootWaterUpdate turns it into
         //     qflx_rootsoi(c,j) = rootr_col(c,j) * qflx_tran_veg_col(c)
@@ -640,6 +640,6 @@ inline void UpdateSoilWater(const SoilWaterData &d, double dtime) {
 // Internal wrapper for time-stepping integration
 // ============================================================================
 
-} // namespace ELMXX
+} // namespace KELM
 
-#endif // ELMXX_SOIL_WATER_MOVEMENT_IMPL_H
+#endif // KELM_SOIL_WATER_MOVEMENT_IMPL_H

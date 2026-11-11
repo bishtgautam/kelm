@@ -1,8 +1,8 @@
 /// @file Timers.h
-/// Timers for the C++ side of ELMxx.
+/// Timers for the C++ side of kELM.
 ///
-/// ELMxx-only: ELM's timers are Fortran (perf_mod t_startf/t_stopf), and the
-/// ELMxx Fortran driver keeps those names for each step (canflux, hbuf, ...),
+/// kELM-only: ELM's timers are Fortran (perf_mod t_startf/t_stopf), and the
+/// kELM Fortran driver keeps those names for each step (canflux, hbuf, ...),
 /// so both models' timing files line up. These timers break those steps down
 /// further, from inside the C++ that the Fortran timer can only see as one
 /// call.
@@ -26,7 +26,7 @@
 /// Use the scoped form, which stops on every exit from the scope:
 ///
 ///   void ComputeCanopyFluxes(...) {
-///     ELMXX_TIMER("ELMxx::CanopyFluxes::Patch", 1);
+///     KELM_TIMER("kELM::CanopyFluxes::Patch", 1);
 ///     Kokkos::parallel_for(...);
 ///   }
 
@@ -34,12 +34,12 @@
 
 #include <mpi.h>
 
-namespace ELMXX {
+namespace KELM {
 
 /// Turn the timers on at the given level (0 leaves them off). Call once,
 /// after the host model has initialised GPTL. Returns false if the timers
 /// could not be turned on (no Pacer in this build, or GPTL not initialised);
-/// ELMxx then runs untimed.
+/// kELM then runs untimed.
 bool TimersInitialize(MPI_Comm comm, int level);
 
 /// Turn the timers off. Safe to call when they were never on.
@@ -67,10 +67,10 @@ private:
   int level_;
 };
 
-} // namespace ELMXX
+} // namespace KELM
 
-#define ELMXX_TIMER_CAT2(a, b) a##b
-#define ELMXX_TIMER_CAT(a, b) ELMXX_TIMER_CAT2(a, b)
+#define KELM_TIMER_CAT2(a, b) a##b
+#define KELM_TIMER_CAT(a, b) KELM_TIMER_CAT2(a, b)
 /// Time the rest of the enclosing scope.
-#define ELMXX_TIMER(name, level) \
-  ::ELMXX::ScopedTimer ELMXX_TIMER_CAT(elmxxScopedTimer_, __LINE__)(name, level)
+#define KELM_TIMER(name, level) \
+  ::KELM::ScopedTimer KELM_TIMER_CAT(kelmScopedTimer_, __LINE__)(name, level)

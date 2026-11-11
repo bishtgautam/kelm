@@ -6,8 +6,8 @@
 /// Used by test_integration.cpp, test_soiltemp_val.cpp, and
 /// test_soiltemp_urban_val.cpp.
 
-#ifndef ELMXX_KOKKOS_VIEW_HELPERS_H
-#define ELMXX_KOKKOS_VIEW_HELPERS_H
+#ifndef KELM_KOKKOS_VIEW_HELPERS_H
+#define KELM_KOKKOS_VIEW_HELPERS_H
 
 #include "utils/DiagnosticReader.h" // DiagRecord
 #include "main/Constants.h" // NLEVSNO, NLEVGRND
@@ -17,7 +17,7 @@
 
 namespace kv {
 
-using namespace ELMXX; // NLEVSNO, NLEVGRND
+using namespace KELM; // NLEVSNO, NLEVGRND
 
 // ── Scalar access ──────────────────────────────────────────────────
 
@@ -75,7 +75,7 @@ void bulk_int(V view, const std::vector<int32_t> &src) {
 
 /// Bulk-copy a 2D DiagRecord (row-major) into a Kokkos 2D view.
 template <typename V>
-void bulk_2d(V view, const elmxx::DiagRecord &rec) {
+void bulk_2d(V view, const kelm::DiagRecord &rec) {
   auto h = Kokkos::create_mirror_view(view);
   for (int i = 0; i < rec.n1; ++i)
     for (int j = 0; j < rec.n2; ++j)
@@ -147,4 +147,4 @@ void set_2d_row_20to21(V view, int row, const double *src20, double ssw) {
 
 } // namespace kv
 
-#endif // ELMXX_KOKKOS_VIEW_HELPERS_H
+#endif // KELM_KOKKOS_VIEW_HELPERS_H

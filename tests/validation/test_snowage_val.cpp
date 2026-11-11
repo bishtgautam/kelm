@@ -21,15 +21,15 @@
 #include <string>
 #include <vector>
 
-#ifndef ELMXX_DIAG_BINARY_PATH
-#define ELMXX_DIAG_BINARY_PATH ""
+#ifndef KELM_DIAG_BINARY_PATH
+#define KELM_DIAG_BINARY_PATH ""
 #endif
-#ifndef ELMXX_SNICAR_AGING_PATH
-#define ELMXX_SNICAR_AGING_PATH ""
+#ifndef KELM_SNICAR_AGING_PATH
+#define KELM_SNICAR_AGING_PATH ""
 #endif
 
-using namespace elmxx;
-using namespace ELMXX;
+using namespace kelm;
+using namespace KELM;
 
 /// Absolute tolerance in microns. Grain radius runs 54.5 to 1500, so 1e-9 um
 /// is far below anything physically meaningful and still leaves room for the
@@ -46,8 +46,8 @@ protected:
   static inline bool ready_ = false;
 
   static void SetUpTestSuite() {
-    const std::string path = ELMXX_DIAG_BINARY_PATH;
-    const std::string tbl  = ELMXX_SNICAR_AGING_PATH;
+    const std::string path = KELM_DIAG_BINARY_PATH;
+    const std::string tbl  = KELM_SNICAR_AGING_PATH;
     if (path.empty() || tbl.empty()) return;
     { std::ifstream c(path); if (!c) return; }
     { std::ifstream c(tbl);  if (!c) return; }

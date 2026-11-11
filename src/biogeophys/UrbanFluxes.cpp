@@ -1,21 +1,21 @@
 /// @file UrbanFluxes.cpp
 /// Kokkos parallel_for launch for UrbanFluxes.
 ///
-/// Invoked from the C API via ELMxxComputeUrbanFluxes().
+/// Invoked from the C API via kELMComputeUrbanFluxes().
 
 #include "main/ELMImpl.h"
 #include "biogeophys/UrbanFluxesImpl.h"
 
 #include <Kokkos_Core.hpp>
 
-namespace ELMXX {
+namespace KELM {
 
 /// Launch the UrbanFluxes kernel over all urban landunits.
 // ELM: UrbanFluxesMod :: UrbanFluxes (driver)
-/// U is the device copy of elm.urban (_p_ELMxx::urbanDevice): the kernels
+/// U is the device copy of elm.urban (_p_kELM::urbanDevice): the kernels
 /// read the record through it instead of capturing it, about a thousand
 /// views (utils/DeviceStructCopy.h).
-void ComputeUrbanFluxes(_p_ELMxx &elm, const UrbanData *U) {
+void ComputeUrbanFluxes(_p_kELM &elm, const UrbanData *U) {
   const int nLandunits = elm.urban.numLandunits;
   if (nLandunits == 0) return;
 
@@ -68,8 +68,8 @@ void ComputeUrbanFluxes(_p_ELMxx &elm, const UrbanData *U) {
   Kokkos::fence();
 }
 
-void ComputeUrbanFluxes(_p_ELMxx &elm) {
+void ComputeUrbanFluxes(_p_kELM &elm) {
   ComputeUrbanFluxes(elm, elm.urbanDevice.Sync(&elm.urban));
 }
 
-} // namespace ELMXX
+} // namespace KELM

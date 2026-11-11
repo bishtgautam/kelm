@@ -15,7 +15,7 @@
 
 #include <cmath>
 
-using namespace ELMXX;
+using namespace KELM;
 
 // ── Helper: relative tolerance check ────────────────────────────────────
 static bool relClose(double a, double b, double rtol = 1.0e-10) {

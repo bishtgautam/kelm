@@ -1,7 +1,7 @@
 /// @file SatellitePhenologyImpl.h
 /// Satellite phenology: interpolate the monthly LAI/SAI/height fields in time.
 ///
-/// Ported from elmxx_update_phenology. The monthly fields come from the surface
+/// Ported from kelm_update_phenology. The monthly fields come from the surface
 /// dataset and are pushed ONCE; only the calendar scalars cross per step, so
 /// this replaces a per-step push of interpolated leaf area with a per-step
 /// kernel launch over resident data.
@@ -11,15 +11,15 @@
 /// the host no longer derives them.
 ///
 /// Snow burial is applied before that cutoff, as ELM does.
-#ifndef ELMXX_SATELLITE_PHENOLOGY_IMPL_H
-#define ELMXX_SATELLITE_PHENOLOGY_IMPL_H
+#ifndef KELM_SATELLITE_PHENOLOGY_IMPL_H
+#define KELM_SATELLITE_PHENOLOGY_IMPL_H
 
 #include "main/Constants.h"
 #include "biogeochem/SatellitePhenologyData.h"
 
 #include <Kokkos_Core.hpp>
 
-namespace ELMXX {
+namespace KELM {
 
 // ELM: SatellitePhenologyMod :: SatellitePhenology
 inline void SatellitePhenology(const PhenologyData &d) {
@@ -51,7 +51,7 @@ inline void SatellitePhenology(const PhenologyData &d) {
         // TLAI as ELAI. On 1x1_brazil fb is identically 1 and the term is the
         // identity, so nothing saw it. On 1x1_glc it is the whole story for
         // short vegetation -- 0.2 m of snow buries grasses completely, and
-        // March carries 0.34 m, so ELM zeroes PFTs 12/13/15 while ELMxx
+        // March carries 0.34 m, so ELM zeroes PFTs 12/13/15 while kELM
         // carried a full canopy on 12% of the gridcell.
         //
         // Two branches, on the woody lifeform flag: the geometric one for
@@ -84,6 +84,6 @@ inline void SatellitePhenology(const PhenologyData &d) {
   Kokkos::fence();
 }
 
-} // namespace ELMXX
+} // namespace KELM
 
-#endif // ELMXX_SATELLITE_PHENOLOGY_IMPL_H
+#endif // KELM_SATELLITE_PHENOLOGY_IMPL_H

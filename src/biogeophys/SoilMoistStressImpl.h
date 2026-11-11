@@ -1,7 +1,7 @@
 /// @file SoilMoistStressImpl.h
 /// Root water stress: ELM SoilMoistStressMod calc_root_moist_stress_clm45default.
 ///
-/// Ported from elmxxRootKernelMod.F90, which this replaces. That Fortran
+/// Ported from kelmRootKernelMod.F90, which this replaces. That Fortran
 /// kernel is bit-identical to ELM over 30 timesteps (tools/root_stress_replay),
 /// so it is the reference this was written against.
 ///
@@ -13,15 +13,15 @@
 ///   rresis       = min((eff_porosity/watsat)*(smp_node-smpsc)/(smpso-smpsc), 1)
 ///   rootr        = rootfr*rresis,  btran = sum(max(rootr,0))
 /// then rootr is normalised by btran so the layers partition the uptake.
-#ifndef ELMXX_SOIL_MOIST_STRESS_IMPL_H
-#define ELMXX_SOIL_MOIST_STRESS_IMPL_H
+#ifndef KELM_SOIL_MOIST_STRESS_IMPL_H
+#define KELM_SOIL_MOIST_STRESS_IMPL_H
 
 #include "main/Constants.h"
 #include "biogeophys/SoilMoistStressData.h"
 
 #include <Kokkos_Core.hpp>
 
-namespace ELMXX {
+namespace KELM {
 
 // ELM: SoilMoistStressMod :: calc_root_moist_stress (clm45default branch)
 inline void CalcRootMoistStress(const RootStressData &d) {
@@ -38,7 +38,7 @@ inline void CalcRootMoistStress(const RootStressData &d) {
 
         // Nor does a patch with no exposed leaf area. ELM calls
         // calc_root_moist_stress only for its vegetated filter, so leafless
-        // patches keep the btran = 0 that CanopyFluxes set; ELMxx ran the
+        // patches keep the btran = 0 that CanopyFluxes set; kELM ran the
         // kernel for every patch and produced btran = 0.886 where ELM had 0
         // (G7).
         if (d.frac_veg_nosno(p) == 0) return;
@@ -84,6 +84,6 @@ inline void CalcRootMoistStress(const RootStressData &d) {
   Kokkos::fence();
 }
 
-} // namespace ELMXX
+} // namespace KELM
 
-#endif // ELMXX_SOIL_MOIST_STRESS_IMPL_H
+#endif // KELM_SOIL_MOIST_STRESS_IMPL_H

@@ -1,9 +1,9 @@
 /// @file Topology.h
-/// Shared topology discovery for ELMxx: extracts natural-column/patch and
+/// Shared topology discovery for kELM: extracts natural-column/patch and
 /// urban-landunit index mappings from an ELM diagnostic binary.
 
-#ifndef ELMXX_TOPOLOGY_H
-#define ELMXX_TOPOLOGY_H
+#ifndef KELM_TOPOLOGY_H
+#define KELM_TOPOLOGY_H
 
 #include "utils/DiagnosticReader.h"
 #include <algorithm>
@@ -11,7 +11,7 @@
 #include <set>
 #include <vector>
 
-namespace elmxx {
+namespace kelm {
 
 // ── Urban surface constants ──────────────────────────────────────────
 
@@ -266,6 +266,6 @@ struct LakeTopology {
   }
 };
 
-} // namespace elmxx
+} // namespace kelm
 
-#endif // ELMXX_TOPOLOGY_H
+#endif // KELM_TOPOLOGY_H

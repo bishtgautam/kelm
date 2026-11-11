@@ -8,22 +8,22 @@
 ///   4. FracWetPatch            — patch-level wet/dry fractions
 ///   5. FracH2OSfcColumn        — column-level surface water fraction
 ///
-/// Invoked from the C API via ELMxxComputeCanopyHydrology().
+/// Invoked from the C API via kELMComputeCanopyHydrology().
 
 #include "main/ELMImpl.h"
 #include "biogeophys/CanopyHydrologyImpl.h"
 
 #include <Kokkos_Core.hpp>
 
-namespace ELMXX {
+namespace KELM {
 
 /// Launch the full CanopyHydrology physics sequence over all natural-vegetation
 /// columns and patches.
 ///
-/// @param elm   Top-level ELMxx model object
+/// @param elm   Top-level kELM model object
 /// @param dtime Timestep length [s]
 // ELM: CanopyHydrologyMod :: CanopyHydrology (driver)
-void ComputeCanopyHydrology(_p_ELMxx &elm, const Real dtime) {
+void ComputeCanopyHydrology(_p_kELM &elm, const Real dtime) {
   const int nPatches = elm.numNaturalPatches;
   const int nColumns = elm.numNaturalColumns;
   const auto col   = elm.naturalCol;
@@ -99,4 +99,4 @@ void ComputeCanopyHydrology(_p_ELMxx &elm, const Real dtime) {
   Kokkos::fence();
 }
 
-} // namespace ELMXX
+} // namespace KELM

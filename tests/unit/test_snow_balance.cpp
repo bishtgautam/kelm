@@ -25,7 +25,7 @@ namespace {
 
 constexpr int NC = 2;
 constexpr int NP = 2;
-constexpr int NL = ELMXX::NLEVGRND;
+constexpr int NL = KELM::NLEVGRND;
 constexpr double kDtime = 1800.0;
 
 // A pack that is gaining mass: snowfall and dew in, a little sublimation and
@@ -60,8 +60,8 @@ constexpr double kH2osnoConserving =
 /// Everything allocated and seeded to a conserving column, so each test can
 /// perturb exactly one term and re-run.
 struct Fixture {
-  ELMXX::BalanceCheckData d;
-  ELMXX::Array1DReal h2ocan, h2ocan_col, h2osno, h2osno_old, h2osfc, wa, tps,
+  KELM::BalanceCheckData d;
+  KELM::Array1DReal h2ocan, h2ocan_col, h2osno, h2osno_old, h2osfc, wa, tps,
       begwb, wtcol, endwb, frac_sno_eff, qflx_prec_grnd, qflx_snow_grnd,
       qflx_rain_grnd, qflx_snow_h2osfc, qflx_h2osfc_to_ice, qflx_dew_snow,
       qflx_dew_grnd, qflx_sub_snow, qflx_evap_grnd, qflx_snow_melt,
@@ -69,18 +69,18 @@ struct Fixture {
       snow_sinks, errh2o, dwb, forc_rain, forc_snow, qflx_floodg, qflx_evap_tot,
       qflx_surf, qflx_h2osfc_surf, qflx_qrgwl, qflx_drain, qflx_drain_perched,
       qflx_lnd2ocn, forc_lwrad;
-  ELMXX::Array2DReal liq, ice, forc_solad, forc_solai;
-  ELMXX::Array1DReal fsa, fsr, sabv, sabg_chk, eflx_lwrad_out, eflx_lwrad_net,
+  KELM::Array2DReal liq, ice, forc_solad, forc_solai;
+  KELM::Array1DReal fsa, fsr, sabv, sabg_chk, eflx_lwrad_out, eflx_lwrad_net,
       eflx_sh_tot, eflx_lh_tot, eflx_soil_grnd, errsol, errlon, errseb, netrad;
-  ELMXX::Array1DI4 filter, ctype, npfts, pfti, col_active, col_topounit,
+  KELM::Array1DI4 filter, ctype, npfts, pfti, col_active, col_topounit,
       col_gridcell, filterp, patch_active, patch_column, snl, do_capsnow;
 
   Fixture() {
     auto R = [](const std::string &n, int len) {
-      return ELMXX::Array1DReal(n, len);
+      return KELM::Array1DReal(n, len);
     };
     auto I = [](const std::string &n, int len) {
-      return ELMXX::Array1DI4(n, len);
+      return KELM::Array1DI4(n, len);
     };
 
     h2ocan = R("h2ocan", NP);
@@ -138,10 +138,10 @@ struct Fixture {
     errseb = R("errseb", NP);
     netrad = R("netrad", NP);
 
-    liq = ELMXX::Array2DReal("liq", NC, NL);
-    ice = ELMXX::Array2DReal("ice", NC, NL);
-    forc_solad = ELMXX::Array2DReal("forc_solad", NP, 2);
-    forc_solai = ELMXX::Array2DReal("forc_solai", NP, 2);
+    liq = KELM::Array2DReal("liq", NC, NL);
+    ice = KELM::Array2DReal("ice", NC, NL);
+    forc_solad = KELM::Array2DReal("forc_solad", NP, 2);
+    forc_solai = KELM::Array2DReal("forc_solai", NP, 2);
 
     filter = I("filter", NC);
     ctype = I("ctype", NC);
@@ -269,21 +269,21 @@ struct Fixture {
     d.netrad = netrad;
   }
 
-  template <typename F> static void FillI(ELMXX::Array1DI4 v, F f) {
+  template <typename F> static void FillI(KELM::Array1DI4 v, F f) {
     auto h = Kokkos::create_mirror_view(v);
     for (int i = 0; i < static_cast<int>(v.extent(0)); ++i) h(i) = f(i);
     Kokkos::deep_copy(v, h);
   }
 
-  static void Set(ELMXX::Array1DReal v, int c, double val) {
+  static void Set(KELM::Array1DReal v, int c, double val) {
     auto h = Kokkos::create_mirror_view(v);
     Kokkos::deep_copy(h, v);
     h(c) = val;
     Kokkos::deep_copy(v, h);
   }
 
-  std::vector<double> Run(ELMXX::Array1DReal out) {
-    ELMXX::ColWaterBalanceCheckColumn(d);
+  std::vector<double> Run(KELM::Array1DReal out) {
+    KELM::ColWaterBalanceCheckColumn(d);
     auto h = Kokkos::create_mirror_view(out);
     Kokkos::deep_copy(h, out);
     return {h(0), h(1)};
@@ -329,7 +329,7 @@ TEST(SnowBalance, UnexplainedMassGainIsReported) {
 /// the wrong way. Both show up here and nowhere else.
 struct TermCase {
   const char *name;
-  ELMXX::Array1DReal Fixture::*view;
+  KELM::Array1DReal Fixture::*view;
   double weight; ///< d(errh2osno) / d(flux * dtime); sign included
 };
 

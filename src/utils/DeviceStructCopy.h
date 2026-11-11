@@ -20,8 +20,8 @@
 /// references, so the host struct must outlive every kernel that reads it,
 /// and kernels must only read the views (through them they may write the
 /// data) -- the same contract as a functor Kokkos copies to device memory.
-#ifndef ELMXX_DEVICE_STRUCT_COPY_H
-#define ELMXX_DEVICE_STRUCT_COPY_H
+#ifndef KELM_DEVICE_STRUCT_COPY_H
+#define KELM_DEVICE_STRUCT_COPY_H
 
 #include <Kokkos_Core.hpp>
 
@@ -29,7 +29,7 @@
 #include <string>
 #include <vector>
 
-namespace ELMXX {
+namespace KELM {
 
 template <class T>
 class DeviceStructCopy {
@@ -65,6 +65,6 @@ class DeviceStructCopy {
   unsigned long generation_ = 0;
 };
 
-} // namespace ELMXX
+} // namespace KELM
 
-#endif // ELMXX_DEVICE_STRUCT_COPY_H
+#endif // KELM_DEVICE_STRUCT_COPY_H

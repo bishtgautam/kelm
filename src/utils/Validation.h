@@ -1,47 +1,47 @@
-#ifndef ELMXX_VALIDATION_H
-#define ELMXX_VALIDATION_H
+#ifndef KELM_VALIDATION_H
+#define KELM_VALIDATION_H
 
-#include "ELMxx.h"
+#include "kELM.h"
 
 /// Inline validation helpers to reduce boilerplate in C API setters/getters.
 /// Follows URBANxx's UrbanValidation.h pattern.
 
-namespace ELMXX {
+namespace KELM {
 
 /// Validate handle + status pointer.
-static inline bool ValidateInputs(ELMxxType elm, ELMxxErrorCode *status) {
+static inline bool ValidateInputs(kELMType elm, kELMErrorCode *status) {
   if (elm == nullptr || status == nullptr) {
     if (status)
-      *status = ELMXX_ERR_INVALID_ARGUMENT;
+      *status = KELM_ERR_INVALID_ARGUMENT;
     return false;
   }
   return true;
 }
 
 /// Validate handle + data pointer + status pointer.
-static inline bool ValidateInputsWithData(ELMxxType elm, const void *data,
-                                          ELMxxErrorCode *status) {
+static inline bool ValidateInputsWithData(kELMType elm, const void *data,
+                                          kELMErrorCode *status) {
   if (elm == nullptr || data == nullptr || status == nullptr) {
     if (status)
-      *status = ELMXX_ERR_INVALID_ARGUMENT;
+      *status = KELM_ERR_INVALID_ARGUMENT;
     return false;
   }
   return true;
 }
 
 /// Validate handle + data pointer + size array + status pointer.
-static inline bool ValidateInputsWithSize(ELMxxType elm, const void *data,
+static inline bool ValidateInputsWithSize(kELMType elm, const void *data,
                                           const int *size,
-                                          ELMxxErrorCode *status) {
+                                          kELMErrorCode *status) {
   if (elm == nullptr || data == nullptr || size == nullptr ||
       status == nullptr) {
     if (status)
-      *status = ELMXX_ERR_INVALID_ARGUMENT;
+      *status = KELM_ERR_INVALID_ARGUMENT;
     return false;
   }
   return true;
 }
 
-} // namespace ELMXX
+} // namespace KELM
 
-#endif // ELMXX_VALIDATION_H
+#endif // KELM_VALIDATION_H

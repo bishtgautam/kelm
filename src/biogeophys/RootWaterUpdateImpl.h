@@ -1,8 +1,8 @@
-#ifndef ELMXX_ROOT_WATER_UPDATE_IMPL_H
-#define ELMXX_ROOT_WATER_UPDATE_IMPL_H
+#ifndef KELM_ROOT_WATER_UPDATE_IMPL_H
+#define KELM_ROOT_WATER_UPDATE_IMPL_H
 
 /// @file RootWaterUpdateImpl.h
-/// RootWaterUpdate kernel for ELMxx.
+/// RootWaterUpdate kernel for kELM.
 ///
 /// Translated from Fortran SoilWaterMovementMod.F90:
 ///   Compute_EffecRootFrac_And_VertTranSink_Default (lines 1142-1260)
@@ -21,7 +21,7 @@
 
 #include <Kokkos_Core.hpp>
 
-namespace ELMXX {
+namespace KELM {
 
 /// Host-level RootWaterUpdate function.
 // ELM: SoilWaterMovementMod :: Compute_EffecRootFrac_And_VertTranSink_Default
@@ -82,6 +82,6 @@ static void RootWaterUpdate(RootWaterUpdateData &d) {
   Kokkos::fence();
 }
 
-} // namespace ELMXX
+} // namespace KELM
 
-#endif // ELMXX_ROOT_WATER_UPDATE_IMPL_H
+#endif // KELM_ROOT_WATER_UPDATE_IMPL_H

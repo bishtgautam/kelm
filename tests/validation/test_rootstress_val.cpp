@@ -1,12 +1,12 @@
 /// @file test_rootstress_val.cpp
 /// Replay the C++ root water stress kernel against ELM's own records.
 ///
-/// The Fortran elmxxRootKernelMod this replaces is bit-identical to ELM over
+/// The Fortran kelmRootKernelMod this replaces is bit-identical to ELM over
 /// 30 timesteps (tools/root_stress_replay), so "matches ELM" and "matches the
 /// Fortran it replaces" are the same requirement here.
 
 #include "utils/DiagnosticReader.h"
-#include "ELMxx.h"
+#include "kELM.h"
 #include "ValidationFixture.h"
 #include "VarSpec.h"
 #include "main/Constants.h"
@@ -17,26 +17,26 @@
 #include <cmath>
 #include <vector>
 
-using namespace elmxx;
+using namespace kelm;
 
 class RootStressValidation : public ValidationFixture {
 protected:
   static constexpr double RTOL = 1.0e-13;
 
-  void set_soi(ELMxxType elm, const RecordMap &in, const char *name,
-               Setter2D setter, ELMxxErrorCode *ierr) {
+  void set_soi(kELMType elm, const RecordMap &in, const char *name,
+               Setter2D setter, kELMErrorCode *ierr) {
     int n1, n2;
     auto full = get_2d(in, name, n1, n2);
-    ASSERT_GE(n2, ELMXX::NLEVGRND) << name;
+    ASSERT_GE(n2, KELM::NLEVGRND) << name;
     auto nat = extract_natural_columns_2d(full, n1, n2);
-    std::vector<double> t(numNatCol_ * ELMXX::NLEVGRND);
+    std::vector<double> t(numNatCol_ * KELM::NLEVGRND);
     for (int c = 0; c < numNatCol_; ++c)
-      for (int j = 0; j < ELMXX::NLEVGRND; ++j)
-        t[c * ELMXX::NLEVGRND + j] = nat[c * n2 + j];
-    auto cm = to_layout_left(t, numNatCol_, ELMXX::NLEVGRND);
-    int size[2] = {numNatCol_, ELMXX::NLEVGRND};
+      for (int j = 0; j < KELM::NLEVGRND; ++j)
+        t[c * KELM::NLEVGRND + j] = nat[c * n2 + j];
+    auto cm = to_layout_left(t, numNatCol_, KELM::NLEVGRND);
+    int size[2] = {numNatCol_, KELM::NLEVGRND};
     setter(elm, cm.data(), size, ierr);
-    ASSERT_EQ(*ierr, ELMXX_SUCCESS) << name;
+    ASSERT_EQ(*ierr, KELM_SUCCESS) << name;
   }
 
   void validate_timestep(int ts) {
@@ -46,32 +46,32 @@ protected:
       GTEST_SKIP() << "No rootstress records at timestep " << ts;
     ASSERT_FALSE(out.empty());
 
-    ELMxxType elm = nullptr;
-    ELMxxErrorCode ierr;
-    ELMxxCreate(numNatCol_, numNatPatch_, 0, &elm, &ierr);
-    ASSERT_EQ(ierr, ELMXX_SUCCESS);
+    kELMType elm = nullptr;
+    kELMErrorCode ierr;
+    kELMCreate(numNatCol_, numNatPatch_, 0, &elm, &ierr);
+    ASSERT_EQ(ierr, KELM_SUCCESS);
 
     // Soil state and properties, as this routine sees them.
-    set_soi(elm, in, "h2osoi_liq", ELMxxSetH2osoiLiqSoi, &ierr);
-    set_soi(elm, in, "h2osoi_ice", ELMxxSetH2osoiIceSoi, &ierr);
-    set_soi(elm, in, "dz", ELMxxSetDzSoi, &ierr);
-    set_soi(elm, in, "watsat", ELMxxSetWatsatSoi, &ierr);
-    set_soi(elm, in, "bsw", ELMxxSetBsw, &ierr);
-    set_soi(elm, in, "sucsat", ELMxxSetSucsat, &ierr);
+    set_soi(elm, in, "h2osoi_liq", kELMSetH2osoiLiqSoi, &ierr);
+    set_soi(elm, in, "h2osoi_ice", kELMSetH2osoiIceSoi, &ierr);
+    set_soi(elm, in, "dz", kELMSetDzSoi, &ierr);
+    set_soi(elm, in, "watsat", kELMSetWatsatSoi, &ierr);
+    set_soi(elm, in, "bsw", kELMSetBsw, &ierr);
+    set_soi(elm, in, "sucsat", kELMSetSucsat, &ierr);
 
     // t_soisno is the NLEVTOT array; ELM records soil layers only, so widen.
     {
       int n1, n2;
       auto full = get_2d(in, "t_soisno", n1, n2);
       auto nat = extract_natural_columns_2d(full, n1, n2);
-      std::vector<double> wide(numNatCol_ * ELMXX::NLEVTOT, 0.0);
+      std::vector<double> wide(numNatCol_ * KELM::NLEVTOT, 0.0);
       for (int c = 0; c < numNatCol_; ++c)
-        for (int j = 0; j < ELMXX::NLEVGRND; ++j)
-          wide[c * ELMXX::NLEVTOT + ELMXX::NLEVSNO + j] = nat[c * n2 + j];
-      auto cm = to_layout_left(wide, numNatCol_, ELMXX::NLEVTOT);
-      int sz[2] = {numNatCol_, ELMXX::NLEVTOT};
-      ELMxxSetTSoisno(elm, cm.data(), sz, &ierr);
-      ASSERT_EQ(ierr, ELMXX_SUCCESS) << "t_soisno";
+        for (int j = 0; j < KELM::NLEVGRND; ++j)
+          wide[c * KELM::NLEVTOT + KELM::NLEVSNO + j] = nat[c * n2 + j];
+      auto cm = to_layout_left(wide, numNatCol_, KELM::NLEVTOT);
+      int sz[2] = {numNatCol_, KELM::NLEVTOT};
+      kELMSetTSoisno(elm, cm.data(), sz, &ierr);
+      ASSERT_EQ(ierr, KELM_SUCCESS) << "t_soisno";
     }
 
     // Patch parameters and topology.
@@ -79,16 +79,16 @@ protected:
       int n1, n2;
       auto full = get_2d(in, "rootfr", n1, n2);
       auto nat = extract_natural_patches_2d(full, n1, n2);
-      auto cm = to_layout_left(nat, numNatPatch_, ELMXX::NLEVGRND);
-      int sz[2] = {numNatPatch_, ELMXX::NLEVGRND};
-      ELMxxSetRootfr(elm, cm.data(), sz, &ierr);
-      ASSERT_EQ(ierr, ELMXX_SUCCESS) << "rootfr";
+      auto cm = to_layout_left(nat, numNatPatch_, KELM::NLEVGRND);
+      int sz[2] = {numNatPatch_, KELM::NLEVGRND};
+      kELMSetRootfr(elm, cm.data(), sz, &ierr);
+      ASSERT_EQ(ierr, KELM_SUCCESS) << "rootfr";
     }
-    set_patch_1d(elm, in, {{"smpsc", ELMxxSetSmpsc}, {"smpso", ELMxxSetSmpso}});
-    set_patch_int(elm, in, {{"patch_itype", ELMxxSetPatchItype}});
+    set_patch_1d(elm, in, {{"smpsc", kELMSetSmpsc}, {"smpso", kELMSetSmpso}});
+    set_patch_int(elm, in, {{"patch_itype", kELMSetPatchItype}});
     {
       // ELM calls calc_root_moist_stress only for its vegetated filter, so a
-      // leafless patch keeps btran = 0. ELMxx's kernel now honours the same
+      // leafless patch keeps btran = 0. kELM's kernel now honours the same
       // rule, which means the test has to supply frac_veg_nosno -- ELM does
       // not record it under rootstress_in, so take it from the canflx record
       // for the same step (the filter above is sourced the same way).
@@ -96,29 +96,29 @@ protected:
       std::vector<int> nat(numNatPatch_);
       for (int p = 0; p < numNatPatch_; ++p)
         nat[p] = fvn[natural_patch_idx_[p]];
-      ELMxxSetFracVegNosno(elm, nat.data(), numNatPatch_, &ierr);
-      ASSERT_EQ(ierr, ELMXX_SUCCESS) << "frac_veg_nosno";
+      kELMSetFracVegNosno(elm, nat.data(), numNatPatch_, &ierr);
+      ASSERT_EQ(ierr, KELM_SUCCESS) << "frac_veg_nosno";
     }
     {
       auto pc = get_int(in, "patch_column");
       std::vector<int> nat(numNatPatch_);
       for (int p = 0; p < numNatPatch_; ++p)
         nat[p] = pc[natural_patch_idx_[p]] - 1;   // ELM is 1-based
-      ELMxxSetPatchColumn(elm, nat.data(), numNatPatch_, &ierr);
-      ASSERT_EQ(ierr, ELMXX_SUCCESS) << "patch_column";
+      kELMSetPatchColumn(elm, nat.data(), numNatPatch_, &ierr);
+      ASSERT_EQ(ierr, KELM_SUCCESS) << "patch_column";
     }
     {
       auto nb = get_int(in, "nlevbed");
       std::vector<int> nat(numNatCol_);
       for (int c = 0; c < numNatCol_; ++c) nat[c] = nb[natural_col_idx_[c]];
-      ELMxxSetNlevbed(elm, nat.data(), numNatCol_, &ierr);
-      ASSERT_EQ(ierr, ELMXX_SUCCESS) << "nlevbed";
+      kELMSetNlevbed(elm, nat.data(), numNatCol_, &ierr);
+      ASSERT_EQ(ierr, KELM_SUCCESS) << "nlevbed";
     }
-    ELMxxSetRootStressTcStress(elm, get_1d(in, "tc_stress")[0], &ierr);
-    ASSERT_EQ(ierr, ELMXX_SUCCESS);
+    kELMSetRootStressTcStress(elm, get_1d(in, "tc_stress")[0], &ierr);
+    ASSERT_EQ(ierr, KELM_SUCCESS);
 
-    ELMxxComputeSoilMoistStressNatural(elm, &ierr);
-    ASSERT_EQ(ierr, ELMXX_SUCCESS);
+    kELMComputeSoilMoistStressNatural(elm, &ierr);
+    ASSERT_EQ(ierr, KELM_SUCCESS);
 
     // ── Compare, on the patches ELM integrates ──
     // calc_root_moist_stress runs over filter_nolakep; untouched patches keep
@@ -128,11 +128,11 @@ protected:
     ASSERT_FALSE(filt.empty()) << "no patch filter";
 
     std::vector<double> btran(numNatPatch_);
-    ELMxxGetBtran(elm, btran.data(), numNatPatch_, &ierr);
-    std::vector<double> rcm(numNatPatch_ * ELMXX::NLEVGRND);
-    int sz[2] = {numNatPatch_, ELMXX::NLEVGRND};
-    ELMxxGetRootrPatch(elm, rcm.data(), sz, &ierr);
-    auto rootr = to_row_major(rcm, numNatPatch_, ELMXX::NLEVGRND);
+    kELMGetBtran(elm, btran.data(), numNatPatch_, &ierr);
+    std::vector<double> rcm(numNatPatch_ * KELM::NLEVGRND);
+    int sz[2] = {numNatPatch_, KELM::NLEVGRND};
+    kELMGetRootrPatch(elm, rcm.data(), sz, &ierr);
+    auto rootr = to_row_major(rcm, numNatPatch_, KELM::NLEVGRND);
 
     auto eb = get_1d(out, "btran");
     int on1, on2;
@@ -146,14 +146,14 @@ protected:
       if (kp < 0) continue;
       EXPECT_NEAR(btran[kp], eb[p], RTOL * std::max(1.0, std::fabs(eb[p])))
           << "ts=" << ts << " btran[" << p << "]";
-      for (int j = 0; j < ELMXX::NLEVGRND; ++j) {
+      for (int j = 0; j < KELM::NLEVGRND; ++j) {
         const double e = er_full[p * on2 + j];
-        EXPECT_NEAR(rootr[kp * ELMXX::NLEVGRND + j], e,
+        EXPECT_NEAR(rootr[kp * KELM::NLEVGRND + j], e,
                     RTOL * std::max(1.0, std::fabs(e)))
             << "ts=" << ts << " rootr[" << p << "," << j << "]";
       }
     }
-    ELMxxDestroy(&elm, &ierr);
+    kELMDestroy(&elm, &ierr);
   }
 };
 

@@ -7,7 +7,7 @@
 /// it is in sync with them is a separate CTest (RestartRegistrySync), which
 /// re-runs tools/gen_restart_registry.py --check.
 
-#include "ELMxx.h"
+#include "kELM.h"
 
 #include <Kokkos_Core.hpp>
 #include <gtest/gtest.h>
@@ -23,25 +23,25 @@ constexpr int NP = 5;
 
 class RestartRegistryTest : public ::testing::Test {
 protected:
-  ELMxxType elm = nullptr;
-  ELMxxErrorCode ierr = ELMXX_SUCCESS;
+  kELMType elm = nullptr;
+  kELMErrorCode ierr = KELM_SUCCESS;
 
   void SetUp() override {
-    ELMxxCreate(NC, NP, 0, &elm, &ierr);
-    ASSERT_EQ(ierr, ELMXX_SUCCESS);
+    kELMCreate(NC, NP, 0, &elm, &ierr);
+    ASSERT_EQ(ierr, KELM_SUCCESS);
   }
-  void TearDown() override { ELMxxDestroy(&elm, &ierr); }
+  void TearDown() override { kELMDestroy(&elm, &ierr); }
 
   int count() {
     int n = 0;
-    ELMxxRestartFieldCount(elm, &n, &ierr);
-    EXPECT_EQ(ierr, ELMXX_SUCCESS);
+    kELMRestartFieldCount(elm, &n, &ierr);
+    EXPECT_EQ(ierr, KELM_SUCCESS);
     return n;
   }
   std::string info(int i, int &n1, int &n2, int &kind) {
     char buf[256];
-    ELMxxRestartFieldInfo(elm, i, buf, sizeof(buf), &n1, &n2, &kind, &ierr);
-    EXPECT_EQ(ierr, ELMXX_SUCCESS);
+    kELMRestartFieldInfo(elm, i, buf, sizeof(buf), &n1, &n2, &kind, &ierr);
+    EXPECT_EQ(ierr, KELM_SUCCESS);
     return buf;
   }
   std::string info(int i, int &n1, int &n2) {
@@ -86,10 +86,10 @@ TEST_F(RestartRegistryTest, EveryFieldRoundTripsExactly) {
     if (len == 0) continue;
     std::vector<double> in(len), out(len, -1.0);
     for (int k = 0; k < len; ++k) in[k] = static_cast<double>((i * 7 + k * 3) % 997 + 1);
-    ELMxxRestartFieldSet(elm, i, in.data(), len, &ierr);
-    ASSERT_EQ(ierr, ELMXX_SUCCESS) << nm;
-    ELMxxRestartFieldGet(elm, i, out.data(), len, &ierr);
-    ASSERT_EQ(ierr, ELMXX_SUCCESS) << nm;
+    kELMRestartFieldSet(elm, i, in.data(), len, &ierr);
+    ASSERT_EQ(ierr, KELM_SUCCESS) << nm;
+    kELMRestartFieldGet(elm, i, out.data(), len, &ierr);
+    ASSERT_EQ(ierr, KELM_SUCCESS) << nm;
     for (int k = 0; k < len; ++k) ASSERT_EQ(out[k], in[k]) << nm << "[" << k << "]";
     ++exercised;
   }
@@ -102,11 +102,11 @@ TEST_F(RestartRegistryTest, SetReachesLiveState) {
   const int i = find("natcol:t_grnd");
   ASSERT_GE(i, 0);
   std::vector<double> in = {271.25, 272.5, 273.75};
-  ELMxxRestartFieldSet(elm, i, in.data(), NC, &ierr);
-  ASSERT_EQ(ierr, ELMXX_SUCCESS);
+  kELMRestartFieldSet(elm, i, in.data(), NC, &ierr);
+  ASSERT_EQ(ierr, KELM_SUCCESS);
   std::vector<double> out(NC, 0.0);
-  ELMxxGetTGrnd(elm, out.data(), NC, &ierr);
-  ASSERT_EQ(ierr, ELMXX_SUCCESS);
+  kELMGetTGrnd(elm, out.data(), NC, &ierr);
+  ASSERT_EQ(ierr, KELM_SUCCESS);
   for (int c = 0; c < NC; ++c) EXPECT_EQ(out[c], in[c]);
 }
 
@@ -124,10 +124,10 @@ TEST_F(RestartRegistryTest, TwoDimensionalFieldShape) {
 TEST_F(RestartRegistryTest, HistoryAccumulatorsAndNacs) {
   const int before = count();
   // One column-level field is enough; ActivateDefaults would also pull in
-  // fields whose sources need state a bare ELMxxCreate does not set up.
-  ELMxxHistoryActivate(elm, "TG", &ierr);
-  ASSERT_EQ(ierr, ELMXX_SUCCESS);
-  EXPECT_EQ(ELMxxHistoryActiveCount(elm, &ierr), 1);
+  // fields whose sources need state a bare kELMCreate does not set up.
+  kELMHistoryActivate(elm, "TG", &ierr);
+  ASSERT_EQ(ierr, KELM_SUCCESS);
+  EXPECT_EQ(kELMHistoryActiveCount(elm, &ierr), 1);
   EXPECT_EQ(count(), before + 1);
 
   const int i = find("hist:TG");
@@ -136,12 +136,12 @@ TEST_F(RestartRegistryTest, HistoryAccumulatorsAndNacs) {
   info(i, n1, n2);
   EXPECT_EQ(n1, NC);
   std::vector<double> in = {1.0, 2.0, 3.0}, out(NC, 0.0);
-  ELMxxRestartFieldSet(elm, i, in.data(), NC, &ierr);
-  ELMxxRestartFieldGet(elm, i, out.data(), NC, &ierr);
+  kELMRestartFieldSet(elm, i, in.data(), NC, &ierr);
+  kELMRestartFieldGet(elm, i, out.data(), NC, &ierr);
   for (int c = 0; c < NC; ++c) EXPECT_EQ(out[c], in[c]);
 
-  ELMxxHistorySetNacs(elm, 17, &ierr);
-  EXPECT_EQ(ELMxxHistoryGetNacs(elm, &ierr), 17);
+  kELMHistorySetNacs(elm, 17, &ierr);
+  EXPECT_EQ(kELMHistoryGetNacs(elm, &ierr), 17);
 }
 
 /// The writer maps each field to global positions by its kind, so a kind
@@ -153,31 +153,31 @@ TEST_F(RestartRegistryTest, KindMatchesLeadingExtent) {
     int n1, n2, kind;
     const std::string nm = info(i, n1, n2, kind);
     if (n1 == 0) continue;
-    if (kind == ELMXX_RESTART_KIND_NATCOL) { EXPECT_EQ(n1, NC) << nm; ++checked; }
-    if (kind == ELMXX_RESTART_KIND_NATPATCH) { EXPECT_EQ(n1, NP) << nm; ++checked; }
+    if (kind == KELM_RESTART_KIND_NATCOL) { EXPECT_EQ(n1, NC) << nm; ++checked; }
+    if (kind == KELM_RESTART_KIND_NATPATCH) { EXPECT_EQ(n1, NP) << nm; ++checked; }
   }
   EXPECT_GT(checked, 300);
 
   int n1, n2, kind;
   info(find("natcol:t_grnd"), n1, n2, kind);
-  EXPECT_EQ(kind, ELMXX_RESTART_KIND_NATCOL);
+  EXPECT_EQ(kind, KELM_RESTART_KIND_NATCOL);
   info(find("natpatch:t_veg"), n1, n2, kind);
-  EXPECT_EQ(kind, ELMXX_RESTART_KIND_NATPATCH);
+  EXPECT_EQ(kind, KELM_RESTART_KIND_NATPATCH);
   info(find("natcol:col_gridcell"), n1, n2, kind);
-  EXPECT_EQ(kind, ELMXX_RESTART_KIND_TOPO);
+  EXPECT_EQ(kind, KELM_RESTART_KIND_TOPO);
   info(find("natpatch:patch_column"), n1, n2, kind);
-  EXPECT_EQ(kind, ELMXX_RESTART_KIND_TOPO);
+  EXPECT_EQ(kind, KELM_RESTART_KIND_TOPO);
 }
 
 TEST_F(RestartRegistryTest, RejectsBadIndexAndLength) {
   int n1, n2, kind;
   char buf[64];
-  ELMxxRestartFieldInfo(elm, count(), buf, sizeof(buf), &n1, &n2, &kind, &ierr);
-  EXPECT_EQ(ierr, ELMXX_ERR_INVALID_ARGUMENT);
+  kELMRestartFieldInfo(elm, count(), buf, sizeof(buf), &n1, &n2, &kind, &ierr);
+  EXPECT_EQ(ierr, KELM_ERR_INVALID_ARGUMENT);
   const int i = find("natcol:t_grnd");
   double v[NC + 1] = {0};
-  ELMxxRestartFieldGet(elm, i, v, NC + 1, &ierr);
-  EXPECT_EQ(ierr, ELMXX_ERR_INVALID_ARGUMENT);
+  kELMRestartFieldGet(elm, i, v, NC + 1, &ierr);
+  EXPECT_EQ(ierr, KELM_ERR_INVALID_ARGUMENT);
 }
 
 } // namespace

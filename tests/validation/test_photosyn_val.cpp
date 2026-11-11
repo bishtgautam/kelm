@@ -2,7 +2,7 @@
 /// Data-driven validation for the Photosynthesis leaf model.
 ///
 /// Replays ELM's own recorded inputs through PhotosynthesisPatch and compares
-/// against ELM's own outputs. Nothing about ELMxx's state is involved: the
+/// against ELM's own outputs. Nothing about kELM's state is involved: the
 /// kernel is argument-only, so this grades the physics and nothing else.
 ///
 /// The records come from PhotosynthesisMod.F90, instrumented for this. Note
@@ -27,19 +27,19 @@
 #include <string>
 #include <vector>
 
-#ifndef ELMXX_DIAG_BINARY_PATH
-#define ELMXX_DIAG_BINARY_PATH ""
+#ifndef KELM_DIAG_BINARY_PATH
+#define KELM_DIAG_BINARY_PATH ""
 #endif
 
-using namespace elmxx;
-using namespace ELMXX;
+using namespace kelm;
+using namespace KELM;
 
 class PhotosynValidation : public ::testing::Test {
 protected:
   static inline std::unique_ptr<DiagnosticReader> reader_;
 
   static void SetUpTestSuite() {
-    std::string path = ELMXX_DIAG_BINARY_PATH;
+    std::string path = KELM_DIAG_BINARY_PATH;
     if (path.empty()) return;
     std::ifstream check(path);
     if (!check) return;
@@ -176,7 +176,7 @@ protected:
               << day << " day, " << night << " night)\n"
               << "    worst |d rs|  " << worst_rs << " s/m   at step "
               << worst_ts << " patch " << worst_p
-              << " (ELM " << worst_ref << ", ELMxx " << worst_got << ")\n"
+              << " (ELM " << worst_ref << ", kELM " << worst_got << ")\n"
               << "    worst |d psn| " << worst_psn << " umol/m2/s\n"
               << "    worst |d lmr| " << worst_lmr << " umol/m2/s\n"
               << "    worst |d ci|  " << worst_ci << " Pa\n"

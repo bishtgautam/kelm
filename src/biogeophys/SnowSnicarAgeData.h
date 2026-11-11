@@ -1,5 +1,5 @@
-#ifndef ELMXX_SNOW_SNICAR_AGE_DATA_H
-#define ELMXX_SNOW_SNICAR_AGE_DATA_H
+#ifndef KELM_SNOW_SNICAR_AGE_DATA_H
+#define KELM_SNOW_SNICAR_AGE_DATA_H
 
 /// @file SnowSnicarAgeData.h
 /// Kokkos view struct for snow grain-size evolution (ELM SnowAge_grain).
@@ -18,7 +18,7 @@
 
 #include <Kokkos_Core.hpp>
 
-namespace ELMXX {
+namespace KELM {
 
 /// Aging lookup table axes (ELM idx_T_max / idx_Tgrd_max / idx_rhos_max).
 constexpr int IDX_T_MAX    = 11;
@@ -125,6 +125,6 @@ struct SnowAgeData {
   }
 };
 
-} // namespace ELMXX
+} // namespace KELM
 
-#endif // ELMXX_SNOW_SNICAR_AGE_DATA_H
+#endif // KELM_SNOW_SNICAR_AGE_DATA_H

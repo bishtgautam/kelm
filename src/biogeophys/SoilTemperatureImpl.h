@@ -1,5 +1,5 @@
-#ifndef ELMXX_SOIL_TEMPERATURE_IMPL_H
-#define ELMXX_SOIL_TEMPERATURE_IMPL_H
+#ifndef KELM_SOIL_TEMPERATURE_IMPL_H
+#define KELM_SOIL_TEMPERATURE_IMPL_H
 
 /// @file SoilTemperatureImpl.h
 /// Kokkos kernels for the SoilTemperature solve (non-urban natural columns).
@@ -23,7 +23,7 @@
 #include <Kokkos_Core.hpp>
 #include <cmath>
 
-namespace ELMXX {
+namespace KELM {
 
 // ── Local constants ────────────────────────────────────────────────
 
@@ -252,8 +252,8 @@ void ComputeHeatDiffFluxAndFactor(
 // state; dz_h2osfc is a pure local there and c_h2osfc is kept only so
 // PhaseChangeH2osfc can read it later in the same call.
 //
-// ELMxx used to READ naturalCol.dz_h2osfc instead. That view is seeded to 0.0
-// by elmxx_soil_kernel_init and written by nothing else on the coupled path
+// kELM used to READ naturalCol.dz_h2osfc instead. That view is seeded to 0.0
+// by kelm_soil_kernel_init and written by nothing else on the coupled path
 // -- the dead-view trap again -- so c_h2osfc = 4.188e6 * 0 = 0 for the whole
 // run. Every standing-water term then either divided by zero or was skipped
 // by a `c_h2osfc > 0` guard, leaving the SSW node of the pentadiagonal solve
@@ -778,7 +778,7 @@ void PhaseChangeBetaEx(
     // The reason recorded then was that the branch was being switched on over
     // a snowpack whose LAYER STRUCTURE already disagreed with ELM -- snl = -3
     // against 0/-1 at ts 1220-1223, so swe_old was legitimately zero for
-    // layers ELMxx did not have. G26/G27/G28 fixed that: snl now disagrees at
+    // layers kELM did not have. G26/G27/G28 fixed that: snl now disagrees at
     // 33 of 1488 steps in the annual run, against 371 before.
 
     if (imelt_j == 0) return;
@@ -976,7 +976,7 @@ void PhaseChangeBeta(
 // ═══════════════════════════════════════════════════════════════════════
 //
 // Port of ELM's PhaseChangeH2osfc (SoilTemperatureMod.F90:1082-1290), which
-// ELMxx did not have. ELM calls it between the temperature solve and
+// kELM did not have. ELM calls it between the temperature solve and
 // Phasechange_beta (:632); freezing only, never melting -- melting standing
 // water is not a phase change ELM tracks here.
 //
@@ -989,7 +989,7 @@ void PhaseChangeBeta(
 //
 // qflx_h2osfc_to_ice IS carried: it is the snow balance's only source term
 // for pond ice, and errh2osno is meaningless without it. ELM's urban branch
-// is still not ported, since every ELMxx urban column has frac_h2osfc = 0 and
+// is still not ported, since every kELM urban column has frac_h2osfc = 0 and
 // this routine returns immediately there.
 //
 // Index note: ELM's t_soisno(c,0)/h2osoi_ice(c,0)/fact(c,0) are the BOTTOM
@@ -1623,6 +1623,6 @@ void SoilTemperatureUrban(int c, const SoilTemperatureData &d)
   d.t_grnd_out(c) = t_grnd;
 }
 
-} // namespace ELMXX
+} // namespace KELM
 
-#endif // ELMXX_SOIL_TEMPERATURE_IMPL_H
+#endif // KELM_SOIL_TEMPERATURE_IMPL_H

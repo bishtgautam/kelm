@@ -1,5 +1,5 @@
-#ifndef ELMXX_SNOW_SNICAR_RT_DATA_H
-#define ELMXX_SNOW_SNICAR_RT_DATA_H
+#ifndef KELM_SNOW_SNICAR_RT_DATA_H
+#define KELM_SNOW_SNICAR_RT_DATA_H
 
 /// @file SnowSnicarRTData.h
 /// Kokkos view struct for the SNICAR-AD snow radiative transfer kernel.
@@ -12,7 +12,7 @@
 /// (Apr) as aerosol accumulates, against a grain radius that is FINER in
 /// March than January -- so grain size cannot be the cause, and visible
 /// albedo is only weakly grain-dependent in any case. Clean snow is what made
-/// ELMxx's pack ~11% too bright in the visible and melt out a month late
+/// kELM's pack ~11% too bright in the visible and melt out a month late
 /// (G26).
 ///
 /// MASS, NOT CONCENTRATION. ELM carries mss_cnc_aer (kg aerosol / kg snow)
@@ -42,7 +42,7 @@
 
 #include <Kokkos_Core.hpp>
 
-namespace ELMXX {
+namespace KELM {
 
 /// Spectral bands used internally by SNICAR (1 visible + 4 NIR).
 constexpr int NUMRAD_SNW = 5;
@@ -163,6 +163,6 @@ struct SnicarData {
   }
 };
 
-} // namespace ELMXX
+} // namespace KELM
 
-#endif // ELMXX_SNOW_SNICAR_RT_DATA_H
+#endif // KELM_SNOW_SNICAR_RT_DATA_H

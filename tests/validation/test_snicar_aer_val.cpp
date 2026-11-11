@@ -18,7 +18,7 @@
 /// SurfaceAlbedo passes -- with ALL EIGHT species seeded, OC included, so the
 /// DO_SNO_OC rule is exercised inside SnicarAdRt rather than assumed.
 ///
-/// Reference: ELMXX_SNICAR_AER_DIAG_BINARY_PATH, by default
+/// Reference: KELM_SNICAR_AER_DIAG_BINARY_PATH, by default
 /// tests/data/snicar_aer_ref.bin -- 1x1_glc's 04-01 probe (first April ponds)
 /// cut to these records and the vegetated column. Any ordinary ELM binary with
 /// snow, sun and aerosol works. Aerosol Mie tables:
@@ -40,18 +40,18 @@
 #include <string>
 #include <vector>
 
-#ifndef ELMXX_SNICAR_AER_DIAG_BINARY_PATH
-#define ELMXX_SNICAR_AER_DIAG_BINARY_PATH ""
+#ifndef KELM_SNICAR_AER_DIAG_BINARY_PATH
+#define KELM_SNICAR_AER_DIAG_BINARY_PATH ""
 #endif
-#ifndef ELMXX_SNICAR_OPTICS_PATH
-#define ELMXX_SNICAR_OPTICS_PATH ""
+#ifndef KELM_SNICAR_OPTICS_PATH
+#define KELM_SNICAR_OPTICS_PATH ""
 #endif
-#ifndef ELMXX_SNICAR_AEROSOL_OPTICS_PATH
-#define ELMXX_SNICAR_AEROSOL_OPTICS_PATH ""
+#ifndef KELM_SNICAR_AEROSOL_OPTICS_PATH
+#define KELM_SNICAR_AEROSOL_OPTICS_PATH ""
 #endif
 
-using namespace elmxx;
-using namespace ELMXX;
+using namespace kelm;
+using namespace KELM;
 
 /// Measured 1.7e-14 (albedo) and 2.1e-14 (absorbed flux) on the 04-01 probe;
 /// the G35 defects were 1e-4..9e-4, so this cannot miss either.
@@ -64,9 +64,9 @@ protected:
   static inline bool ok_ = false;
 
   static void SetUpTestSuite() {
-    const std::string path = ELMXX_SNICAR_AER_DIAG_BINARY_PATH;
-    const std::string snw = ELMXX_SNICAR_OPTICS_PATH;
-    const std::string aer = ELMXX_SNICAR_AEROSOL_OPTICS_PATH;
+    const std::string path = KELM_SNICAR_AER_DIAG_BINARY_PATH;
+    const std::string snw = KELM_SNICAR_OPTICS_PATH;
+    const std::string aer = KELM_SNICAR_AEROSOL_OPTICS_PATH;
     if (path.empty() || snw.empty() || aer.empty()) return;
     for (const auto &p : {path, snw, aer}) {
       std::ifstream c(p);
@@ -217,8 +217,8 @@ TEST_F(SnicarAerosolValidation, SweepAllTimesteps) {
 }
 
 int main(int argc, char **argv) {
-  for (const char *p : {ELMXX_SNICAR_AER_DIAG_BINARY_PATH, ELMXX_SNICAR_OPTICS_PATH,
-                        ELMXX_SNICAR_AEROSOL_OPTICS_PATH}) {
+  for (const char *p : {KELM_SNICAR_AER_DIAG_BINARY_PATH, KELM_SNICAR_OPTICS_PATH,
+                        KELM_SNICAR_AEROSOL_OPTICS_PATH}) {
     std::ifstream c(p);
     if (std::string(p).empty() || !c) {
       std::cout << "SKIP: reference not found: '" << p << "'\n";

@@ -1,10 +1,10 @@
-#ifndef ELMXX_SOIL_FLUXES_DATA_H
-#define ELMXX_SOIL_FLUXES_DATA_H
+#ifndef KELM_SOIL_FLUXES_DATA_H
+#define KELM_SOIL_FLUXES_DATA_H
 
 /// @file SoilFluxesData.h
 /// Kokkos view struct for the SoilFluxes kernel I/O.
 ///
-/// This is the first dual-level (column + patch) data struct in ELMxx.
+/// This is the first dual-level (column + patch) data struct in kELM.
 /// Column-level arrays have dimension (numCols, ...) and patch-level
 /// arrays have dimension (numPatches, ...).
 ///
@@ -21,7 +21,7 @@
 
 #include <Kokkos_Core.hpp>
 
-namespace ELMXX {
+namespace KELM {
 
 
 /// Dual-level data for the SoilFluxes kernel (column + patch).
@@ -301,6 +301,6 @@ struct SoilFluxesData {
 };
 
 
-} // namespace ELMXX
+} // namespace KELM
 
-#endif // ELMXX_SOIL_FLUXES_DATA_H
+#endif // KELM_SOIL_FLUXES_DATA_H

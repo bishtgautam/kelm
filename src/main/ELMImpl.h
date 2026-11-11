@@ -1,5 +1,5 @@
-#ifndef ELMXX_IMPL_H
-#define ELMXX_IMPL_H
+#ifndef KELM_IMPL_H
+#define KELM_IMPL_H
 
 #include "main/Constants.h"
 #include "utils/DataTypes.h"
@@ -34,15 +34,15 @@
 
 #include <memory>
 
-namespace ELMXX {
+namespace KELM {
 
-/// Top-level ELMxx implementation struct.
+/// Top-level kELM implementation struct.
 ///
 /// This is the whole ELM model: state, parameters, shared metadata,
 /// and configuration. Each sub-struct owns its own Kokkos::View arrays
 /// indexed 0:N for that surface type, rather than a single flat begc:endc
 /// allocation spanning all column types.
-struct _p_ELMxx {
+struct _p_kELM {
 
   // --- Counts ---
   int numNaturalColumns;
@@ -72,7 +72,7 @@ struct _p_ELMxx {
   /// temporaries, and stand-ins for members a surface does not carry (a
   /// wall's snow and water, the roof's and walls' road soil), which the
   /// validated column kernels still read as zero water / spval soil. Rebuilt
-  /// at init (ELMxxUrbanBuildFilters), never restarted, so it is not a
+  /// at init (kELMUrbanBuildFilters), never restarted, so it is not a
   /// registry container.
   struct UrbanAux {
     bool built = false;
@@ -91,7 +91,7 @@ struct _p_ELMxx {
   /// Device copies of `urban`, `urbanAux` and `cell` that the urban kernels
   /// read through a pointer instead of capturing them (utils/DeviceStructCopy.h:
   /// `urban` alone is about a thousand views), and the urban drivers' cache of
-  /// the surface references made from them (ELMxxUrban.cpp).
+  /// the surface references made from them (kELMUrban.cpp).
   DeviceStructCopy<UrbanData> urbanDevice{"urban_device"};
   DeviceStructCopy<UrbanAux> urbanAuxDevice{"urbanAux_device"};
   DeviceStructCopy<CellData> cellDevice{"cell_device"};
@@ -118,7 +118,7 @@ struct _p_ELMxx {
   double groundHeatFluxSb = 0.0;
   // OFF by default. With it false CanopyFluxes reads rssun_iter as before, so
   // a run that has not been given photosynthesis parameters behaves exactly as
-  // it did. Turning it on is a deliberate act, like elmxx_do_albedo.
+  // it did. Turning it on is a deliberate act, like kelm_do_albedo.
   bool usePhotosynthesis = false;
 
   // --- SNICAR: snow radiative transfer and grain aging ---
@@ -187,7 +187,7 @@ struct _p_ELMxx {
   // h2osfc_thresh is built from -- and takes mu from elm_varcon (:45). These
   // were 0.5/0.5, which only matters once h2osfc exceeds h2osfc_thresh: no
   // twin reached that until nhcell_urban's March melt (U-N1), where ELM
-  // drains 45 mm in the step frac_h2osfc crosses 0.4 and ELMxx kept it.
+  // drains 45 mm in the step frac_h2osfc crosses 0.4 and kELM kept it.
   double pc               = 0.4;    // SurfaceRunoffInfiltration: percolation threshold
   double mu               = 0.13889; // SurfaceRunoffInfiltration: connectivity exponent (elm_varcon mu)
   // ELM's elm_varcon value; it was 10.0 here, latent while urban hydrology
@@ -198,7 +198,7 @@ struct _p_ELMxx {
   double rsub_top_globalmax = 10.0; // max topographic baseflow [mm/s]
 
   /// Constructor: stores dimensions and allocates per-surface-type views.
-  _p_ELMxx(int numNatCols, int numNatPatches, int numUrbLandunits = 0)
+  _p_kELM(int numNatCols, int numNatPatches, int numUrbLandunits = 0)
       : numNaturalColumns(numNatCols),
         numNaturalPatches(numNatPatches),
         numUrbanLandunits(numUrbLandunits),
@@ -266,7 +266,7 @@ struct _p_ELMxx {
 
   /// Allocate persistent lake column/patch state.
   /// Call once after the grid is known; initial values are written via
-  /// ELMxxSetupLakeInitialState (Step 3 of the persistent-state refactor).
+  /// kELMSetupLakeInitialState (Step 3 of the persistent-state refactor).
   void AllocateLakeState(int nCols, int nPatches) {
     numLakeColumns = nCols;
     numLakePatches = nPatches;
@@ -274,6 +274,6 @@ struct _p_ELMxx {
   }
 };
 
-} // namespace ELMXX
+} // namespace KELM
 
-#endif // ELMXX_IMPL_H
+#endif // KELM_IMPL_H

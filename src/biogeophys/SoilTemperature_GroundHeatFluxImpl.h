@@ -2,7 +2,7 @@
 /// Ground surface energy balance: ELM SoilTemperatureMod
 /// ComputeGroundHeatFluxAndDeriv, non-urban branch.
 ///
-/// Ported from elmxxGroundHeatFluxKernelMod.F90, which this replaces. That
+/// Ported from kelmGroundHeatFluxKernelMod.F90, which this replaces. That
 /// Fortran kernel replays against ELM at 5.7e-14 W/m² on brazil and 1.4e-13
 /// with snow (tools/validate_ground_heat_flux.py), so it is the reference.
 ///
@@ -17,8 +17,8 @@
 ///
 /// The loop is over COLUMNS, walking each column's patches via pfti/npfts, so
 /// the patch-to-column reduction needs no atomics.
-#ifndef ELMXX_SOIL_TEMPERATURE_GROUND_HEAT_FLUX_IMPL_H
-#define ELMXX_SOIL_TEMPERATURE_GROUND_HEAT_FLUX_IMPL_H
+#ifndef KELM_SOIL_TEMPERATURE_GROUND_HEAT_FLUX_IMPL_H
+#define KELM_SOIL_TEMPERATURE_GROUND_HEAT_FLUX_IMPL_H
 
 #include "main/Constants.h"
 #include "main/SnowIndexing.h"
@@ -26,7 +26,7 @@
 
 #include <Kokkos_Core.hpp>
 
-namespace ELMXX {
+namespace KELM {
 
 // ELM: SoilTemperatureMod :: ComputeGroundHeatFluxAndDeriv
 inline void ComputeGroundHeatFluxAndDeriv(const GroundHeatFluxData &d) {
@@ -131,7 +131,7 @@ inline void ComputeGroundHeatFluxAndDeriv(const GroundHeatFluxData &d) {
 ///
 /// All three are pure device work; they crossed only because the surrounding
 /// ground-heat-flux calculation lived on the host.
-// ELMxx-only: device-side terms needed before SoilTemperature (t_ssbef, qflx_top_soil, qflx_tran_veg_col)
+// kELM-only: device-side terms needed before SoilTemperature (t_ssbef, qflx_top_soil, qflx_tran_veg_col)
 inline void ComputePreSoilTemperature(const GroundHeatFluxData &d) {
   Kokkos::parallel_for(
       "PreSoilTemperature", d.numCols, KOKKOS_LAMBDA(const int c) {
@@ -155,6 +155,6 @@ inline void ComputePreSoilTemperature(const GroundHeatFluxData &d) {
   Kokkos::fence();
 }
 
-} // namespace ELMXX
+} // namespace KELM
 
-#endif // ELMXX_SOIL_TEMPERATURE_GROUND_HEAT_FLUX_IMPL_H
+#endif // KELM_SOIL_TEMPERATURE_GROUND_HEAT_FLUX_IMPL_H

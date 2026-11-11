@@ -16,7 +16,7 @@
 ///   multi-reflection.  Verifies that canyon LW energy is conserved:
 ///   total absorbed ≈ total emitted + net exchange with atmosphere.
 
-#include "ELMxx.h"
+#include "kELM.h"
 #include <Kokkos_Core.hpp>
 #include <cmath>
 #include <gtest/gtest.h>
@@ -40,18 +40,18 @@ static double rel_err(double a, double b) {
 
 class UrbanRadiationTest : public ::testing::Test {
 protected:
-  ELMxxType elm_      = nullptr;
-  ELMxxErrorCode ierr_ = ELMXX_SUCCESS;
+  kELMType elm_      = nullptr;
+  kELMErrorCode ierr_ = KELM_SUCCESS;
   static constexpr int nLun_ = 1;  // one urban landunit
 
   void SetUp() override {
     // 1 natural column/patch (required >0), 1 urban landunit
-    ELMxxCreate(1, 1, nLun_, &elm_, &ierr_);
-    ASSERT_EQ(ierr_, ELMXX_SUCCESS);
+    kELMCreate(1, 1, nLun_, &elm_, &ierr_);
+    ASSERT_EQ(ierr_, KELM_SUCCESS);
   }
 
   void TearDown() override {
-    ELMxxDestroy(&elm_, &ierr_);
+    kELMDestroy(&elm_, &ierr_);
   }
 
   // Convenience: set all 5 view factors for a given H/W ratio
@@ -63,39 +63,39 @@ protected:
     const double vf_rw = vf_sw;  // reciprocity
     const double vf_ww = 1.0 - vf_sw - vf_rw;
 
-    ELMxxSetUrbanViewFactorSR(elm_, &vf_sr, nLun_, &ierr_); ASSERT_EQ(ierr_, ELMXX_SUCCESS);
-    ELMxxSetUrbanViewFactorSW(elm_, &vf_sw, nLun_, &ierr_); ASSERT_EQ(ierr_, ELMXX_SUCCESS);
-    ELMxxSetUrbanViewFactorWR(elm_, &vf_wr, nLun_, &ierr_); ASSERT_EQ(ierr_, ELMXX_SUCCESS);
-    ELMxxSetUrbanViewFactorRW(elm_, &vf_rw, nLun_, &ierr_); ASSERT_EQ(ierr_, ELMXX_SUCCESS);
-    ELMxxSetUrbanViewFactorWW(elm_, &vf_ww, nLun_, &ierr_); ASSERT_EQ(ierr_, ELMXX_SUCCESS);
+    kELMSetUrbanViewFactorSR(elm_, &vf_sr, nLun_, &ierr_); ASSERT_EQ(ierr_, KELM_SUCCESS);
+    kELMSetUrbanViewFactorSW(elm_, &vf_sw, nLun_, &ierr_); ASSERT_EQ(ierr_, KELM_SUCCESS);
+    kELMSetUrbanViewFactorWR(elm_, &vf_wr, nLun_, &ierr_); ASSERT_EQ(ierr_, KELM_SUCCESS);
+    kELMSetUrbanViewFactorRW(elm_, &vf_rw, nLun_, &ierr_); ASSERT_EQ(ierr_, KELM_SUCCESS);
+    kELMSetUrbanViewFactorWW(elm_, &vf_ww, nLun_, &ierr_); ASSERT_EQ(ierr_, KELM_SUCCESS);
   }
 
   // Set emissivities for all 5 surfaces
   void SetEmissivities(double em_roof, double em_wall,
                        double em_improad, double em_perroad) {
-    ELMxxSetUrbanEmissivityRoof(elm_, &em_roof, nLun_, &ierr_);
-    ASSERT_EQ(ierr_, ELMXX_SUCCESS);
-    ELMxxSetUrbanEmissivityWall(elm_, &em_wall, nLun_, &ierr_);
-    ASSERT_EQ(ierr_, ELMXX_SUCCESS);
-    ELMxxSetUrbanEmissivityImpRoad(elm_, &em_improad, nLun_, &ierr_);
-    ASSERT_EQ(ierr_, ELMXX_SUCCESS);
-    ELMxxSetUrbanEmissivityPerRoad(elm_, &em_perroad, nLun_, &ierr_);
-    ASSERT_EQ(ierr_, ELMXX_SUCCESS);
+    kELMSetUrbanEmissivityRoof(elm_, &em_roof, nLun_, &ierr_);
+    ASSERT_EQ(ierr_, KELM_SUCCESS);
+    kELMSetUrbanEmissivityWall(elm_, &em_wall, nLun_, &ierr_);
+    ASSERT_EQ(ierr_, KELM_SUCCESS);
+    kELMSetUrbanEmissivityImpRoad(elm_, &em_improad, nLun_, &ierr_);
+    ASSERT_EQ(ierr_, KELM_SUCCESS);
+    kELMSetUrbanEmissivityPerRoad(elm_, &em_perroad, nLun_, &ierr_);
+    ASSERT_EQ(ierr_, KELM_SUCCESS);
   }
 
   // Set temperatures for all 5 surfaces
   void SetTemperatures(double t_roof, double t_sunwall, double t_shadewall,
                        double t_improad, double t_perroad) {
-    ELMxxSetUrbanTempRoof(elm_, &t_roof, nLun_, &ierr_);
-    ASSERT_EQ(ierr_, ELMXX_SUCCESS);
-    ELMxxSetUrbanTempSunWall(elm_, &t_sunwall, nLun_, &ierr_);
-    ASSERT_EQ(ierr_, ELMXX_SUCCESS);
-    ELMxxSetUrbanTempShadeWall(elm_, &t_shadewall, nLun_, &ierr_);
-    ASSERT_EQ(ierr_, ELMXX_SUCCESS);
-    ELMxxSetUrbanTempImpRoad(elm_, &t_improad, nLun_, &ierr_);
-    ASSERT_EQ(ierr_, ELMXX_SUCCESS);
-    ELMxxSetUrbanTempPerRoad(elm_, &t_perroad, nLun_, &ierr_);
-    ASSERT_EQ(ierr_, ELMXX_SUCCESS);
+    kELMSetUrbanTempRoof(elm_, &t_roof, nLun_, &ierr_);
+    ASSERT_EQ(ierr_, KELM_SUCCESS);
+    kELMSetUrbanTempSunWall(elm_, &t_sunwall, nLun_, &ierr_);
+    ASSERT_EQ(ierr_, KELM_SUCCESS);
+    kELMSetUrbanTempShadeWall(elm_, &t_shadewall, nLun_, &ierr_);
+    ASSERT_EQ(ierr_, KELM_SUCCESS);
+    kELMSetUrbanTempImpRoad(elm_, &t_improad, nLun_, &ierr_);
+    ASSERT_EQ(ierr_, KELM_SUCCESS);
+    kELMSetUrbanTempPerRoad(elm_, &t_perroad, nLun_, &ierr_);
+    ASSERT_EQ(ierr_, KELM_SUCCESS);
   }
 
   // Set zero SW inputs (no solar)
@@ -104,27 +104,27 @@ protected:
     double zero2d[2] = {0.0, 0.0};
     int size2[2] = {nLun_, NUMRAD};
 
-    ELMxxSetUrbanForcSolad(elm_, zero2d, size2, &ierr_); ASSERT_EQ(ierr_, ELMXX_SUCCESS);
-    ELMxxSetUrbanForcSolai(elm_, zero2d, size2, &ierr_); ASSERT_EQ(ierr_, ELMXX_SUCCESS);
+    kELMSetUrbanForcSolad(elm_, zero2d, size2, &ierr_); ASSERT_EQ(ierr_, KELM_SUCCESS);
+    kELMSetUrbanForcSolai(elm_, zero2d, size2, &ierr_); ASSERT_EQ(ierr_, KELM_SUCCESS);
 
-    ELMxxSetUrbanSabsDirRoof(elm_, zero2d, size2, &ierr_);      ASSERT_EQ(ierr_, ELMXX_SUCCESS);
-    ELMxxSetUrbanSabsDifRoof(elm_, zero2d, size2, &ierr_);      ASSERT_EQ(ierr_, ELMXX_SUCCESS);
-    ELMxxSetUrbanSabsDirSunWall(elm_, zero2d, size2, &ierr_);   ASSERT_EQ(ierr_, ELMXX_SUCCESS);
-    ELMxxSetUrbanSabsDifSunWall(elm_, zero2d, size2, &ierr_);   ASSERT_EQ(ierr_, ELMXX_SUCCESS);
-    ELMxxSetUrbanSabsDirShadeWall(elm_, zero2d, size2, &ierr_); ASSERT_EQ(ierr_, ELMXX_SUCCESS);
-    ELMxxSetUrbanSabsDifShadeWall(elm_, zero2d, size2, &ierr_); ASSERT_EQ(ierr_, ELMXX_SUCCESS);
-    ELMxxSetUrbanSabsDirImpRoad(elm_, zero2d, size2, &ierr_);   ASSERT_EQ(ierr_, ELMXX_SUCCESS);
-    ELMxxSetUrbanSabsDifImpRoad(elm_, zero2d, size2, &ierr_);   ASSERT_EQ(ierr_, ELMXX_SUCCESS);
-    ELMxxSetUrbanSabsDirPerRoad(elm_, zero2d, size2, &ierr_);   ASSERT_EQ(ierr_, ELMXX_SUCCESS);
-    ELMxxSetUrbanSabsDifPerRoad(elm_, zero2d, size2, &ierr_);   ASSERT_EQ(ierr_, ELMXX_SUCCESS);
+    kELMSetUrbanSabsDirRoof(elm_, zero2d, size2, &ierr_);      ASSERT_EQ(ierr_, KELM_SUCCESS);
+    kELMSetUrbanSabsDifRoof(elm_, zero2d, size2, &ierr_);      ASSERT_EQ(ierr_, KELM_SUCCESS);
+    kELMSetUrbanSabsDirSunWall(elm_, zero2d, size2, &ierr_);   ASSERT_EQ(ierr_, KELM_SUCCESS);
+    kELMSetUrbanSabsDifSunWall(elm_, zero2d, size2, &ierr_);   ASSERT_EQ(ierr_, KELM_SUCCESS);
+    kELMSetUrbanSabsDirShadeWall(elm_, zero2d, size2, &ierr_); ASSERT_EQ(ierr_, KELM_SUCCESS);
+    kELMSetUrbanSabsDifShadeWall(elm_, zero2d, size2, &ierr_); ASSERT_EQ(ierr_, KELM_SUCCESS);
+    kELMSetUrbanSabsDirImpRoad(elm_, zero2d, size2, &ierr_);   ASSERT_EQ(ierr_, KELM_SUCCESS);
+    kELMSetUrbanSabsDifImpRoad(elm_, zero2d, size2, &ierr_);   ASSERT_EQ(ierr_, KELM_SUCCESS);
+    kELMSetUrbanSabsDirPerRoad(elm_, zero2d, size2, &ierr_);   ASSERT_EQ(ierr_, KELM_SUCCESS);
+    kELMSetUrbanSabsDifPerRoad(elm_, zero2d, size2, &ierr_);   ASSERT_EQ(ierr_, KELM_SUCCESS);
   }
 
   // Set zero snow fractions
   void SetZeroSnow() {
     double zero = 0.0;
-    ELMxxSetUrbanFracSnoRoof(elm_, &zero, nLun_, &ierr_);    ASSERT_EQ(ierr_, ELMXX_SUCCESS);
-    ELMxxSetUrbanFracSnoImpRoad(elm_, &zero, nLun_, &ierr_); ASSERT_EQ(ierr_, ELMXX_SUCCESS);
-    ELMxxSetUrbanFracSnoPerRoad(elm_, &zero, nLun_, &ierr_); ASSERT_EQ(ierr_, ELMXX_SUCCESS);
+    kELMSetUrbanFracSnoRoof(elm_, &zero, nLun_, &ierr_);    ASSERT_EQ(ierr_, KELM_SUCCESS);
+    kELMSetUrbanFracSnoImpRoad(elm_, &zero, nLun_, &ierr_); ASSERT_EQ(ierr_, KELM_SUCCESS);
+    kELMSetUrbanFracSnoPerRoad(elm_, &zero, nLun_, &ierr_); ASSERT_EQ(ierr_, KELM_SUCCESS);
   }
 };
 
@@ -159,9 +159,9 @@ TEST_F(UrbanRadiationTest, BlackBody_LW_NoReflections) {
   const double wt_perv = 0.4;
 
   // Set inputs
-  ELMxxSetUrbanCanyonHWR(elm_, &hwr, nLun_, &ierr_);   ASSERT_EQ(ierr_, ELMXX_SUCCESS);
-  ELMxxSetUrbanWtRoadPerv(elm_, &wt_perv, nLun_, &ierr_); ASSERT_EQ(ierr_, ELMXX_SUCCESS);
-  ELMxxSetUrbanForcLwDown(elm_, &lwdown, nLun_, &ierr_); ASSERT_EQ(ierr_, ELMXX_SUCCESS);
+  kELMSetUrbanCanyonHWR(elm_, &hwr, nLun_, &ierr_);   ASSERT_EQ(ierr_, KELM_SUCCESS);
+  kELMSetUrbanWtRoadPerv(elm_, &wt_perv, nLun_, &ierr_); ASSERT_EQ(ierr_, KELM_SUCCESS);
+  kELMSetUrbanForcLwDown(elm_, &lwdown, nLun_, &ierr_); ASSERT_EQ(ierr_, KELM_SUCCESS);
   SetViewFactors(hwr);
   SetEmissivities(1.0, 1.0, 1.0, 1.0);  // all black body
   SetTemperatures(T, T, T, T, T);        // uniform temperature
@@ -169,36 +169,36 @@ TEST_F(UrbanRadiationTest, BlackBody_LW_NoReflections) {
   SetZeroSnow();
 
   // Compute
-  ELMxxComputeUrbanRadiation(elm_, &ierr_);
-  ASSERT_EQ(ierr_, ELMXX_SUCCESS);
+  kELMComputeUrbanRadiation(elm_, &ierr_);
+  ASSERT_EQ(ierr_, KELM_SUCCESS);
 
   // --- Get outputs ---
   double lwnet_roof, lwup_roof;
   double lwnet_sunwall, lwnet_shadewall, lwnet_improad, lwnet_perroad;
   double lwup_sunwall, lwup_shadewall, lwup_improad, lwup_perroad;
 
-  ELMxxGetUrbanNetLwRoof(elm_, &lwnet_roof, nLun_, &ierr_);
-  ASSERT_EQ(ierr_, ELMXX_SUCCESS);
-  ELMxxGetUrbanUpLwRoof(elm_, &lwup_roof, nLun_, &ierr_);
-  ASSERT_EQ(ierr_, ELMXX_SUCCESS);
+  kELMGetUrbanNetLwRoof(elm_, &lwnet_roof, nLun_, &ierr_);
+  ASSERT_EQ(ierr_, KELM_SUCCESS);
+  kELMGetUrbanUpLwRoof(elm_, &lwup_roof, nLun_, &ierr_);
+  ASSERT_EQ(ierr_, KELM_SUCCESS);
 
-  ELMxxGetUrbanNetLwSunWall(elm_, &lwnet_sunwall, nLun_, &ierr_);
-  ASSERT_EQ(ierr_, ELMXX_SUCCESS);
-  ELMxxGetUrbanNetLwShadeWall(elm_, &lwnet_shadewall, nLun_, &ierr_);
-  ASSERT_EQ(ierr_, ELMXX_SUCCESS);
-  ELMxxGetUrbanNetLwImpRoad(elm_, &lwnet_improad, nLun_, &ierr_);
-  ASSERT_EQ(ierr_, ELMXX_SUCCESS);
-  ELMxxGetUrbanNetLwPerRoad(elm_, &lwnet_perroad, nLun_, &ierr_);
-  ASSERT_EQ(ierr_, ELMXX_SUCCESS);
+  kELMGetUrbanNetLwSunWall(elm_, &lwnet_sunwall, nLun_, &ierr_);
+  ASSERT_EQ(ierr_, KELM_SUCCESS);
+  kELMGetUrbanNetLwShadeWall(elm_, &lwnet_shadewall, nLun_, &ierr_);
+  ASSERT_EQ(ierr_, KELM_SUCCESS);
+  kELMGetUrbanNetLwImpRoad(elm_, &lwnet_improad, nLun_, &ierr_);
+  ASSERT_EQ(ierr_, KELM_SUCCESS);
+  kELMGetUrbanNetLwPerRoad(elm_, &lwnet_perroad, nLun_, &ierr_);
+  ASSERT_EQ(ierr_, KELM_SUCCESS);
 
-  ELMxxGetUrbanUpLwSunWall(elm_, &lwup_sunwall, nLun_, &ierr_);
-  ASSERT_EQ(ierr_, ELMXX_SUCCESS);
-  ELMxxGetUrbanUpLwShadeWall(elm_, &lwup_shadewall, nLun_, &ierr_);
-  ASSERT_EQ(ierr_, ELMXX_SUCCESS);
-  ELMxxGetUrbanUpLwImpRoad(elm_, &lwup_improad, nLun_, &ierr_);
-  ASSERT_EQ(ierr_, ELMXX_SUCCESS);
-  ELMxxGetUrbanUpLwPerRoad(elm_, &lwup_perroad, nLun_, &ierr_);
-  ASSERT_EQ(ierr_, ELMXX_SUCCESS);
+  kELMGetUrbanUpLwSunWall(elm_, &lwup_sunwall, nLun_, &ierr_);
+  ASSERT_EQ(ierr_, KELM_SUCCESS);
+  kELMGetUrbanUpLwShadeWall(elm_, &lwup_shadewall, nLun_, &ierr_);
+  ASSERT_EQ(ierr_, KELM_SUCCESS);
+  kELMGetUrbanUpLwImpRoad(elm_, &lwup_improad, nLun_, &ierr_);
+  ASSERT_EQ(ierr_, KELM_SUCCESS);
+  kELMGetUrbanUpLwPerRoad(elm_, &lwup_perroad, nLun_, &ierr_);
+  ASSERT_EQ(ierr_, KELM_SUCCESS);
 
   // --- Verify roof ---
   const double sigmaT4 = SB * std::pow(T, 4.0);
@@ -249,9 +249,9 @@ TEST_F(UrbanRadiationTest, BlackBody_LW_NoReflections) {
 
   // SW outputs should all be zero
   double sabg_roof, fsa_roof, fsa_u_roof;
-  ELMxxGetUrbanSabgRoof(elm_, &sabg_roof, nLun_, &ierr_);
-  ELMxxGetUrbanFsaRoof(elm_, &fsa_roof, nLun_, &ierr_);
-  ELMxxGetUrbanFsaURoof(elm_, &fsa_u_roof, nLun_, &ierr_);
+  kELMGetUrbanSabgRoof(elm_, &sabg_roof, nLun_, &ierr_);
+  kELMGetUrbanFsaRoof(elm_, &fsa_roof, nLun_, &ierr_);
+  kELMGetUrbanFsaURoof(elm_, &fsa_u_roof, nLun_, &ierr_);
   EXPECT_EQ(sabg_roof, 0.0);
   EXPECT_EQ(fsa_roof, 0.0);
   EXPECT_EQ(fsa_u_roof, 0.0);
@@ -271,9 +271,9 @@ TEST_F(UrbanRadiationTest, SW_DotProduct) {
   const double wt_perv = 0.5;
   const double lwdown  = 0.0;
 
-  ELMxxSetUrbanCanyonHWR(elm_, &hwr, nLun_, &ierr_);
-  ELMxxSetUrbanWtRoadPerv(elm_, &wt_perv, nLun_, &ierr_);
-  ELMxxSetUrbanForcLwDown(elm_, &lwdown, nLun_, &ierr_);
+  kELMSetUrbanCanyonHWR(elm_, &hwr, nLun_, &ierr_);
+  kELMSetUrbanWtRoadPerv(elm_, &wt_perv, nLun_, &ierr_);
+  kELMSetUrbanForcLwDown(elm_, &lwdown, nLun_, &ierr_);
   SetViewFactors(hwr);
   SetEmissivities(1.0, 1.0, 1.0, 1.0);
   SetTemperatures(0.0, 0.0, 0.0, 0.0, 0.0);  // zero → no LW emission
@@ -284,42 +284,42 @@ TEST_F(UrbanRadiationTest, SW_DotProduct) {
   double solai[2] = {50.0,  100.0};
   int size2[2] = {nLun_, NUMRAD};
 
-  ELMxxSetUrbanForcSolad(elm_, solad, size2, &ierr_); ASSERT_EQ(ierr_, ELMXX_SUCCESS);
-  ELMxxSetUrbanForcSolai(elm_, solai, size2, &ierr_); ASSERT_EQ(ierr_, ELMXX_SUCCESS);
+  kELMSetUrbanForcSolad(elm_, solad, size2, &ierr_); ASSERT_EQ(ierr_, KELM_SUCCESS);
+  kELMSetUrbanForcSolai(elm_, solai, size2, &ierr_); ASSERT_EQ(ierr_, KELM_SUCCESS);
 
   // Roof: sabsDir = [0.80, 0.60], sabsDif = [0.75, 0.55]
   double roof_sdir[2] = {0.80, 0.60};
   double roof_sdif[2] = {0.75, 0.55};
-  ELMxxSetUrbanSabsDirRoof(elm_, roof_sdir, size2, &ierr_);
-  ELMxxSetUrbanSabsDifRoof(elm_, roof_sdif, size2, &ierr_);
+  kELMSetUrbanSabsDirRoof(elm_, roof_sdir, size2, &ierr_);
+  kELMSetUrbanSabsDifRoof(elm_, roof_sdif, size2, &ierr_);
 
   // Sunlit wall: sabsDir = [0.90, 0.70], sabsDif = [0.85, 0.65]
   double sunw_sdir[2] = {0.90, 0.70};
   double sunw_sdif[2] = {0.85, 0.65};
-  ELMxxSetUrbanSabsDirSunWall(elm_, sunw_sdir, size2, &ierr_);
-  ELMxxSetUrbanSabsDifSunWall(elm_, sunw_sdif, size2, &ierr_);
+  kELMSetUrbanSabsDirSunWall(elm_, sunw_sdir, size2, &ierr_);
+  kELMSetUrbanSabsDifSunWall(elm_, sunw_sdif, size2, &ierr_);
 
   // Shaded wall: sabsDir = [0.88, 0.68], sabsDif = [0.83, 0.63]
   double shw_sdir[2] = {0.88, 0.68};
   double shw_sdif[2] = {0.83, 0.63};
-  ELMxxSetUrbanSabsDirShadeWall(elm_, shw_sdir, size2, &ierr_);
-  ELMxxSetUrbanSabsDifShadeWall(elm_, shw_sdif, size2, &ierr_);
+  kELMSetUrbanSabsDirShadeWall(elm_, shw_sdir, size2, &ierr_);
+  kELMSetUrbanSabsDifShadeWall(elm_, shw_sdif, size2, &ierr_);
 
   // Impervious road: sabsDir = [0.70, 0.50], sabsDif = [0.65, 0.45]
   double imp_sdir[2] = {0.70, 0.50};
   double imp_sdif[2] = {0.65, 0.45};
-  ELMxxSetUrbanSabsDirImpRoad(elm_, imp_sdir, size2, &ierr_);
-  ELMxxSetUrbanSabsDifImpRoad(elm_, imp_sdif, size2, &ierr_);
+  kELMSetUrbanSabsDirImpRoad(elm_, imp_sdir, size2, &ierr_);
+  kELMSetUrbanSabsDifImpRoad(elm_, imp_sdif, size2, &ierr_);
 
   // Pervious road: sabsDir = [0.72, 0.52], sabsDif = [0.67, 0.47]
   double per_sdir[2] = {0.72, 0.52};
   double per_sdif[2] = {0.67, 0.47};
-  ELMxxSetUrbanSabsDirPerRoad(elm_, per_sdir, size2, &ierr_);
-  ELMxxSetUrbanSabsDifPerRoad(elm_, per_sdif, size2, &ierr_);
+  kELMSetUrbanSabsDirPerRoad(elm_, per_sdir, size2, &ierr_);
+  kELMSetUrbanSabsDifPerRoad(elm_, per_sdif, size2, &ierr_);
 
   // Compute
-  ELMxxComputeUrbanRadiation(elm_, &ierr_);
-  ASSERT_EQ(ierr_, ELMXX_SUCCESS);
+  kELMComputeUrbanRadiation(elm_, &ierr_);
+  ASSERT_EQ(ierr_, KELM_SUCCESS);
 
   // Expected: sabg = Σ_band (sabsDir[band]*solad[band] + sabsDif[band]*solai[band])
   auto expected_sabg = [&](const double sdir[2], const double sdif[2]) {
@@ -338,23 +338,23 @@ TEST_F(UrbanRadiationTest, SW_DotProduct) {
   double fsa_roof, fsa_sunw, fsa_shw, fsa_imp, fsa_per;
   double fsa_u_roof, fsa_u_sunw, fsa_u_shw, fsa_u_imp, fsa_u_per;
 
-  ELMxxGetUrbanSabgRoof(elm_, &sabg_roof, nLun_, &ierr_);
-  ELMxxGetUrbanSabgSunWall(elm_, &sabg_sunw, nLun_, &ierr_);
-  ELMxxGetUrbanSabgShadeWall(elm_, &sabg_shw, nLun_, &ierr_);
-  ELMxxGetUrbanSabgImpRoad(elm_, &sabg_imp, nLun_, &ierr_);
-  ELMxxGetUrbanSabgPerRoad(elm_, &sabg_per, nLun_, &ierr_);
+  kELMGetUrbanSabgRoof(elm_, &sabg_roof, nLun_, &ierr_);
+  kELMGetUrbanSabgSunWall(elm_, &sabg_sunw, nLun_, &ierr_);
+  kELMGetUrbanSabgShadeWall(elm_, &sabg_shw, nLun_, &ierr_);
+  kELMGetUrbanSabgImpRoad(elm_, &sabg_imp, nLun_, &ierr_);
+  kELMGetUrbanSabgPerRoad(elm_, &sabg_per, nLun_, &ierr_);
 
-  ELMxxGetUrbanFsaRoof(elm_, &fsa_roof, nLun_, &ierr_);
-  ELMxxGetUrbanFsaSunWall(elm_, &fsa_sunw, nLun_, &ierr_);
-  ELMxxGetUrbanFsaShadeWall(elm_, &fsa_shw, nLun_, &ierr_);
-  ELMxxGetUrbanFsaImpRoad(elm_, &fsa_imp, nLun_, &ierr_);
-  ELMxxGetUrbanFsaPerRoad(elm_, &fsa_per, nLun_, &ierr_);
+  kELMGetUrbanFsaRoof(elm_, &fsa_roof, nLun_, &ierr_);
+  kELMGetUrbanFsaSunWall(elm_, &fsa_sunw, nLun_, &ierr_);
+  kELMGetUrbanFsaShadeWall(elm_, &fsa_shw, nLun_, &ierr_);
+  kELMGetUrbanFsaImpRoad(elm_, &fsa_imp, nLun_, &ierr_);
+  kELMGetUrbanFsaPerRoad(elm_, &fsa_per, nLun_, &ierr_);
 
-  ELMxxGetUrbanFsaURoof(elm_, &fsa_u_roof, nLun_, &ierr_);
-  ELMxxGetUrbanFsaUSunWall(elm_, &fsa_u_sunw, nLun_, &ierr_);
-  ELMxxGetUrbanFsaUShadeWall(elm_, &fsa_u_shw, nLun_, &ierr_);
-  ELMxxGetUrbanFsaUImpRoad(elm_, &fsa_u_imp, nLun_, &ierr_);
-  ELMxxGetUrbanFsaUPerRoad(elm_, &fsa_u_per, nLun_, &ierr_);
+  kELMGetUrbanFsaURoof(elm_, &fsa_u_roof, nLun_, &ierr_);
+  kELMGetUrbanFsaUSunWall(elm_, &fsa_u_sunw, nLun_, &ierr_);
+  kELMGetUrbanFsaUShadeWall(elm_, &fsa_u_shw, nLun_, &ierr_);
+  kELMGetUrbanFsaUImpRoad(elm_, &fsa_u_imp, nLun_, &ierr_);
+  kELMGetUrbanFsaUPerRoad(elm_, &fsa_u_per, nLun_, &ierr_);
 
   // Verify sabg = expected
   EXPECT_NEAR(sabg_roof, exp_roof, 1.0e-12) << "Roof sabg mismatch";
@@ -415,9 +415,9 @@ TEST_F(UrbanRadiationTest, Canyon_LW_EnergyConservation) {
   const double wt_imperv = 1.0 - wt_perv;
 
   // Set inputs
-  ELMxxSetUrbanCanyonHWR(elm_, &hwr, nLun_, &ierr_);
-  ELMxxSetUrbanWtRoadPerv(elm_, &wt_perv, nLun_, &ierr_);
-  ELMxxSetUrbanForcLwDown(elm_, &lwdown, nLun_, &ierr_);
+  kELMSetUrbanCanyonHWR(elm_, &hwr, nLun_, &ierr_);
+  kELMSetUrbanWtRoadPerv(elm_, &wt_perv, nLun_, &ierr_);
+  kELMSetUrbanForcLwDown(elm_, &lwdown, nLun_, &ierr_);
   SetViewFactors(hwr);
   SetEmissivities(em_roof, em_wall, em_imp, em_per);
   SetTemperatures(T_roof, T_sunw, T_shadew, T_imp, T_per);
@@ -425,24 +425,24 @@ TEST_F(UrbanRadiationTest, Canyon_LW_EnergyConservation) {
   SetZeroSnow();
 
   // Compute
-  ELMxxComputeUrbanRadiation(elm_, &ierr_);
-  ASSERT_EQ(ierr_, ELMXX_SUCCESS);
+  kELMComputeUrbanRadiation(elm_, &ierr_);
+  ASSERT_EQ(ierr_, KELM_SUCCESS);
 
   // Get LW outputs
   double lwnet_roof, lwup_roof;
   double lwnet_sunw, lwnet_shadew, lwnet_imp, lwnet_per;
   double lwup_sunw, lwup_shadew, lwup_imp, lwup_per;
 
-  ELMxxGetUrbanNetLwRoof(elm_, &lwnet_roof, nLun_, &ierr_);
-  ELMxxGetUrbanUpLwRoof(elm_, &lwup_roof, nLun_, &ierr_);
-  ELMxxGetUrbanNetLwSunWall(elm_, &lwnet_sunw, nLun_, &ierr_);
-  ELMxxGetUrbanNetLwShadeWall(elm_, &lwnet_shadew, nLun_, &ierr_);
-  ELMxxGetUrbanNetLwImpRoad(elm_, &lwnet_imp, nLun_, &ierr_);
-  ELMxxGetUrbanNetLwPerRoad(elm_, &lwnet_per, nLun_, &ierr_);
-  ELMxxGetUrbanUpLwSunWall(elm_, &lwup_sunw, nLun_, &ierr_);
-  ELMxxGetUrbanUpLwShadeWall(elm_, &lwup_shadew, nLun_, &ierr_);
-  ELMxxGetUrbanUpLwImpRoad(elm_, &lwup_imp, nLun_, &ierr_);
-  ELMxxGetUrbanUpLwPerRoad(elm_, &lwup_per, nLun_, &ierr_);
+  kELMGetUrbanNetLwRoof(elm_, &lwnet_roof, nLun_, &ierr_);
+  kELMGetUrbanUpLwRoof(elm_, &lwup_roof, nLun_, &ierr_);
+  kELMGetUrbanNetLwSunWall(elm_, &lwnet_sunw, nLun_, &ierr_);
+  kELMGetUrbanNetLwShadeWall(elm_, &lwnet_shadew, nLun_, &ierr_);
+  kELMGetUrbanNetLwImpRoad(elm_, &lwnet_imp, nLun_, &ierr_);
+  kELMGetUrbanNetLwPerRoad(elm_, &lwnet_per, nLun_, &ierr_);
+  kELMGetUrbanUpLwSunWall(elm_, &lwup_sunw, nLun_, &ierr_);
+  kELMGetUrbanUpLwShadeWall(elm_, &lwup_shadew, nLun_, &ierr_);
+  kELMGetUrbanUpLwImpRoad(elm_, &lwup_imp, nLun_, &ierr_);
+  kELMGetUrbanUpLwPerRoad(elm_, &lwup_per, nLun_, &ierr_);
 
   // --- Verify roof: simple check ---
   // Roof: lwup = em_roof * σT⁴ + (1-em_roof) * lwdown

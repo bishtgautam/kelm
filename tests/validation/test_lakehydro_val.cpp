@@ -19,12 +19,12 @@
 #include <cmath>
 #include <string>
 
-#ifndef ELMXX_LAKE_DIAG_BINARY_PATH
-#define ELMXX_LAKE_DIAG_BINARY_PATH ""
+#ifndef KELM_LAKE_DIAG_BINARY_PATH
+#define KELM_LAKE_DIAG_BINARY_PATH ""
 #endif
 
-using namespace elmxx;
-using namespace ELMXX;
+using namespace kelm;
+using namespace KELM;
 
 // Relative tolerance — snow layer dynamics involve complex branching
 // (combine/divide/compaction), so FP differences can accumulate.
@@ -111,7 +111,7 @@ protected:
   static inline int lake_grid_idx_ = -1;
 
   static void SetUpTestSuite() {
-    std::string path = ELMXX_LAKE_DIAG_BINARY_PATH;
+    std::string path = KELM_LAKE_DIAG_BINARY_PATH;
     if (path.empty()) return;
     std::ifstream check(path);
     if (!check) return;
@@ -543,19 +543,19 @@ TEST_F(LakeHydroValidation, Timestep100) { validate_timestep(100); }
 TEST_F(LakeHydroValidation, Timestep200) { validate_timestep(200); }
 
 // Every recorded step, stopping at the first that fails. Opt-in
-// (ELMXX_LAKE_SWEEP=1): the four fixed steps above are the CTest default,
+// (KELM_LAKE_SWEEP=1): the four fixed steps above are the CTest default,
 // and a long probe binary has thousands. The coupled lake twins showed an
 // August-September excursion (Stage 6.5); this is how to grade a window.
 TEST_F(LakeHydroValidation, SweepAll) {
-  if (!std::getenv("ELMXX_LAKE_SWEEP")) {
-    GTEST_SKIP() << "set ELMXX_LAKE_SWEEP=1 to replay every recorded step";
+  if (!std::getenv("KELM_LAKE_SWEEP")) {
+    GTEST_SKIP() << "set KELM_LAKE_SWEEP=1 to replay every recorded step";
   }
   int n = 0;
   for (int ts : reader_->timesteps()) {
     if (reader_->get_outputs("lakehydro", ts).empty()) continue;
-    // ELMXX_LAKE_SWEEP=all: grade every step rather than stop at the first
+    // KELM_LAKE_SWEEP=all: grade every step rather than stop at the first
     // failure; "STEP n" tags the messages that follow for post-processing.
-    if (std::string(std::getenv("ELMXX_LAKE_SWEEP")) == "all") {
+    if (std::string(std::getenv("KELM_LAKE_SWEEP")) == "all") {
       std::printf("STEP %d\n", ts);
       validate_timestep(ts);
       ++n;

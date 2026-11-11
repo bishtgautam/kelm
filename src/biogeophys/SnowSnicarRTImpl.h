@@ -1,5 +1,5 @@
-#ifndef ELMXX_SNOW_SNICAR_RT_IMPL_H
-#define ELMXX_SNOW_SNICAR_RT_IMPL_H
+#ifndef KELM_SNOW_SNICAR_RT_IMPL_H
+#define KELM_SNOW_SNICAR_RT_IMPL_H
 
 /// @file SnowSnicarRTImpl.h
 /// SNICAR-AD snow radiative transfer: delta-Eddington adding-doubling.
@@ -15,7 +15,7 @@
 
 #include <Kokkos_Core.hpp>
 
-namespace ELMXX {
+namespace KELM {
 
 namespace snicar_detail {
 
@@ -269,7 +269,7 @@ void SnicarAdRtColumn(const int c, const SnicarData &d,
       // ELM zeroes the aerosol in the two deepest NIR bands of the 5-band
       // scheme (SnowSnicarMod.F90, band loop: "if numrad_snw == 5 and
       // bnd_idx == 4 or 5, mss_cnc_aer_lcl = 0"), i.e. 0-based bands 3-4.
-      // Including it there brightened ELMxx's NIR snow albedo: in those
+      // Including it there brightened kELM's NIR snow albedo: in those
       // bands ice absorbs strongly and dust mostly scatters.
       const int naer_bnd = (bnd >= 3) ? 0 : NAER_SNW;
       for (int j = 0; j < naer_bnd; ++j) {
@@ -477,6 +477,6 @@ inline void SnicarAdRt(const SnicarData &d, const SnicarOptics &opt) {
   Kokkos::fence();
 }
 
-} // namespace ELMXX
+} // namespace KELM
 
-#endif // ELMXX_SNOW_SNICAR_RT_IMPL_H
+#endif // KELM_SNOW_SNICAR_RT_IMPL_H

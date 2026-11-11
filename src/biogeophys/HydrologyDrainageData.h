@@ -1,5 +1,5 @@
-#ifndef ELMXX_HYDROLOGY_DRAINAGE_DATA_H
-#define ELMXX_HYDROLOGY_DRAINAGE_DATA_H
+#ifndef KELM_HYDROLOGY_DRAINAGE_DATA_H
+#define KELM_HYDROLOGY_DRAINAGE_DATA_H
 
 /// @file HydrologyDrainageData.h
 /// Kokkos view struct for the HydrologyDrainage kernel I/O.
@@ -19,7 +19,7 @@
 
 #include <Kokkos_Core.hpp>
 
-namespace ELMXX {
+namespace KELM {
 
 
 /// Column-level data for the HydrologyDrainage kernel.
@@ -192,6 +192,6 @@ struct HydrologyDrainageData {
 };
 
 
-} // namespace ELMXX
+} // namespace KELM
 
-#endif // ELMXX_HYDROLOGY_DRAINAGE_DATA_H
+#endif // KELM_HYDROLOGY_DRAINAGE_DATA_H

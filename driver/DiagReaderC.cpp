@@ -21,7 +21,7 @@
 // ─────────────────────────────────────────────────────────────────────────────
 
 struct DiagReaderState {
-  elmxx::DiagnosticReader    reader;
+  kelm::DiagnosticReader    reader;
   std::vector<int>           allTimesteps;
 
   // ── Natural topology ─────────────────────────────────────────────────
@@ -123,14 +123,14 @@ struct DiagReaderState {
 
     // ── Urban topology ────────────────────────────────────────────────
     {
-      auto urb = elmxx::UrbanTopology::discover(reader, ts0);
+      auto urb = kelm::UrbanTopology::discover(reader, ts0);
       numUrbanLuns   = urb.numLandunits;
       urbLunIdx      = std::move(urb.lunIdx);
       urbColBySurf   = std::move(urb.colBySurf);
       urbPatchBySurf = std::move(urb.patchBySurf);
       lunRepPatch.resize(numUrbanLuns);
       for (int l = 0; l < numUrbanLuns; ++l)
-        lunRepPatch[l] = urbPatchBySurf[l * elmxx::NUM_URBAN_SURF + elmxx::SURF_ROOF];
+        lunRepPatch[l] = urbPatchBySurf[l * kelm::NUM_URBAN_SURF + kelm::SURF_ROOF];
 
       if (numUrbanLuns > 0) {
         auto uf = reader.get_inputs("urbanflux", ts0);
@@ -145,7 +145,7 @@ struct DiagReaderState {
 
     // ── Lake topology ─────────────────────────────────────────────────
     {
-      auto lake = elmxx::LakeTopology::discover(reader, ts0);
+      auto lake = kelm::LakeTopology::discover(reader, ts0);
       lakeNC = lake.numColumns;   lakeNP = lake.numPatches;
       lakeNT = lake.numTopounits; lakeNG = lake.numGridcells;
       lakeColFullIdx   = std::move(lake.colIdx);
@@ -160,10 +160,10 @@ struct DiagReaderState {
 
   // ── Record lookup ────────────────────────────────────────────────────
 
-  const elmxx::DiagRecord *findRecord(int ts, const std::string &routine,
+  const kelm::DiagRecord *findRecord(int ts, const std::string &routine,
                                        const std::string &varname,
                                        int direction) const {
-    std::map<std::string, const elmxx::DiagRecord *> m;
+    std::map<std::string, const kelm::DiagRecord *> m;
     if (direction == 0)      m = reader.get_inputs(routine, ts);
     else if (direction == 1) m = reader.get_outputs(routine, ts);
     else                     m = reader.get_snapshots(routine, ts);
@@ -203,46 +203,46 @@ struct DiagReaderState {
 
 #define STATE static_cast<DiagReaderState *>(dr)
 
-void ELMxxDiagCreate(const char *path, ELMxxDiagReader_t *dr, int *status) {
+void kELMDiagCreate(const char *path, kELMDiagReader_t *dr, int *status) {
   *dr = nullptr; *status = 0;
-  try { *dr = static_cast<ELMxxDiagReader_t>(new DiagReaderState(path)); }
-  catch (const std::exception &e) { std::cerr << "[ELMxxDiagCreate] " << e.what() << "\n"; *status = 1; }
-  catch (...) { std::cerr << "[ELMxxDiagCreate] unknown exception\n"; *status = 1; }
+  try { *dr = static_cast<kELMDiagReader_t>(new DiagReaderState(path)); }
+  catch (const std::exception &e) { std::cerr << "[kELMDiagCreate] " << e.what() << "\n"; *status = 1; }
+  catch (...) { std::cerr << "[kELMDiagCreate] unknown exception\n"; *status = 1; }
 }
-void ELMxxDiagDestroy(ELMxxDiagReader_t dr) {
+void kELMDiagDestroy(kELMDiagReader_t dr) {
   if (dr) delete STATE;
 }
-int  ELMxxDiagNumTimesteps(ELMxxDiagReader_t dr) {
+int  kELMDiagNumTimesteps(kELMDiagReader_t dr) {
   return (int)STATE->allTimesteps.size();
 }
-void ELMxxDiagGetTimesteps(ELMxxDiagReader_t dr, int *buf, int n) {
+void kELMDiagGetTimesteps(kELMDiagReader_t dr, int *buf, int n) {
   auto *st = STATE; int sz = std::min(n,(int)st->allTimesteps.size());
   for (int i=0;i<sz;++i) buf[i]=st->allTimesteps[i];
 }
-int  ELMxxDiagNumNatCols(ELMxxDiagReader_t dr)    { return STATE->numNatCols; }
-int  ELMxxDiagNumNatPatches(ELMxxDiagReader_t dr)  { return STATE->numNatPatches; }
-void ELMxxDiagGetPatchColumn(ELMxxDiagReader_t dr, int *buf, int n) {
+int  kELMDiagNumNatCols(kELMDiagReader_t dr)    { return STATE->numNatCols; }
+int  kELMDiagNumNatPatches(kELMDiagReader_t dr)  { return STATE->numNatPatches; }
+void kELMDiagGetPatchColumn(kELMDiagReader_t dr, int *buf, int n) {
   auto *st = STATE; int sz=std::min(n,(int)st->natPatchColumn.size());
   for (int i=0;i<sz;++i) buf[i]=st->natPatchColumn[i];
 }
 
 // ── Original natural-subset getters ──────────────────────────────────────────
 
-int ELMxxDiagGetCol1DInt(ELMxxDiagReader_t dr, int ts,
+int kELMDiagGetCol1DInt(kELMDiagReader_t dr, int ts,
                           const char *r, const char *v, int dir, int *buf, int n) {
   auto *st = STATE;
   auto *rec = st->findRecord(ts, r, v, dir);
   if (!rec) return 1;
   DiagReaderState::extrI1D(rec->idata, st->natColFullIdx, buf); return 0;
 }
-int ELMxxDiagGetCol1D(ELMxxDiagReader_t dr, int ts,
+int kELMDiagGetCol1D(kELMDiagReader_t dr, int ts,
                        const char *r, const char *v, int dir, double *buf, int n) {
   auto *st = STATE;
   auto *rec = st->findRecord(ts, r, v, dir);
   if (!rec) return 1;
   DiagReaderState::extr1D(rec->data1d, st->natColFullIdx, buf); return 0;
 }
-int ELMxxDiagGetCol2D(ELMxxDiagReader_t dr, int ts,
+int kELMDiagGetCol2D(kELMDiagReader_t dr, int ts,
                        const char *r, const char *v, int dir,
                        double *buf, int nrows, int ncols) {
   auto *st = STATE;
@@ -250,14 +250,14 @@ int ELMxxDiagGetCol2D(ELMxxDiagReader_t dr, int ts,
   if (!rec) return 1;
   DiagReaderState::extr2D(rec->data2d, st->natColFullIdx, ncols, buf); return 0;
 }
-int ELMxxDiagGetPatch1D(ELMxxDiagReader_t dr, int ts,
+int kELMDiagGetPatch1D(kELMDiagReader_t dr, int ts,
                          const char *r, const char *v, int dir, double *buf, int n) {
   auto *st = STATE;
   auto *rec = st->findRecord(ts, r, v, dir);
   if (!rec) return 1;
   DiagReaderState::extr1D(rec->data1d, st->natPatchFullIdx, buf); return 0;
 }
-int ELMxxDiagGetPatch2D(ELMxxDiagReader_t dr, int ts,
+int kELMDiagGetPatch2D(kELMDiagReader_t dr, int ts,
                          const char *r, const char *v, int dir,
                          double *buf, int nrows, int ncols) {
   auto *st = STATE;
@@ -265,7 +265,7 @@ int ELMxxDiagGetPatch2D(ELMxxDiagReader_t dr, int ts,
   if (!rec) return 1;
   DiagReaderState::extr2D(rec->data2d, st->natPatchFullIdx, ncols, buf); return 0;
 }
-int ELMxxDiagGetPatch1DInt(ELMxxDiagReader_t dr, int ts,
+int kELMDiagGetPatch1DInt(kELMDiagReader_t dr, int ts,
                             const char *r, const char *v, int dir, int *buf, int n) {
   auto *st = STATE;
   auto *rec = st->findRecord(ts, r, v, dir);
@@ -275,41 +275,41 @@ int ELMxxDiagGetPatch1DInt(ELMxxDiagReader_t dr, int ts,
 
 // ── Scatter-mapping getters ───────────────────────────────────────────────────
 
-void ELMxxDiagGetColTopounit(ELMxxDiagReader_t dr, int *buf, int n) {
+void kELMDiagGetColTopounit(kELMDiagReader_t dr, int *buf, int n) {
   auto *st = STATE; int sz=std::min(n,(int)st->colTopo.size());
   for (int i=0;i<sz;++i) buf[i]=st->colTopo[i];
 }
-void ELMxxDiagGetPatchTopounit(ELMxxDiagReader_t dr, int *buf, int n) {
+void kELMDiagGetPatchTopounit(kELMDiagReader_t dr, int *buf, int n) {
   auto *st = STATE; int sz=std::min(n,(int)st->patchTopo.size());
   for (int i=0;i<sz;++i) buf[i]=st->patchTopo[i];
 }
-void ELMxxDiagGetColGridcell(ELMxxDiagReader_t dr, int *buf, int n) {
+void kELMDiagGetColGridcell(kELMDiagReader_t dr, int *buf, int n) {
   auto *st = STATE; int sz=std::min(n,(int)st->colGC.size());
   for (int i=0;i<sz;++i) buf[i]=st->colGC[i];
 }
 
-int ELMxxDiagGetTopo1D(ELMxxDiagReader_t dr, int ts,
+int kELMDiagGetTopo1D(kELMDiagReader_t dr, int ts,
                         const char *r, const char *v, int dir, double *buf, int n) {
   auto *st = STATE;
   auto *rec = st->findRecord(ts, r, v, dir);
   if (!rec || st->colTopo.empty()) return 1;
   for (int i=0;i<n;++i) buf[i]=rec->data1d[st->colTopo[i]]; return 0;
 }
-int ELMxxDiagGetTopoP1D(ELMxxDiagReader_t dr, int ts,
+int kELMDiagGetTopoP1D(kELMDiagReader_t dr, int ts,
                           const char *r, const char *v, int dir, double *buf, int n) {
   auto *st = STATE;
   auto *rec = st->findRecord(ts, r, v, dir);
   if (!rec || st->patchTopo.empty()) return 1;
   for (int i=0;i<n;++i) buf[i]=rec->data1d[st->patchTopo[i]]; return 0;
 }
-int ELMxxDiagGetGC1D(ELMxxDiagReader_t dr, int ts,
+int kELMDiagGetGC1D(kELMDiagReader_t dr, int ts,
                       const char *r, const char *v, int dir, double *buf, int n) {
   auto *st = STATE;
   auto *rec = st->findRecord(ts, r, v, dir);
   if (!rec || st->colGC.empty()) return 1;
   for (int i=0;i<n;++i) buf[i]=rec->data1d[st->colGC[i]]; return 0;
 }
-int ELMxxDiagGetPatchFromCol1D(ELMxxDiagReader_t dr, int ts,
+int kELMDiagGetPatchFromCol1D(kELMDiagReader_t dr, int ts,
                                 const char *r, const char *v, int dir,
                                 double *buf, int n) {
   auto *st = STATE;
@@ -322,105 +322,105 @@ int ELMxxDiagGetPatchFromCol1D(ELMxxDiagReader_t dr, int ts,
 
 // ── Urban topology getters ────────────────────────────────────────────────────
 
-int  ELMxxDiagNumUrbanLuns(ELMxxDiagReader_t dr) { return STATE->numUrbanLuns; }
-void ELMxxDiagGetUrbanLunGC(ELMxxDiagReader_t dr, int *buf, int n) {
+int  kELMDiagNumUrbanLuns(kELMDiagReader_t dr) { return STATE->numUrbanLuns; }
+void kELMDiagGetUrbanLunGC(kELMDiagReader_t dr, int *buf, int n) {
   auto *st=STATE; int sz=std::min(n,(int)st->lunGC.size());
   for (int i=0;i<sz;++i) buf[i]=st->lunGC[i];
 }
-void ELMxxDiagGetUrbanLunRepPatch(ELMxxDiagReader_t dr, int *buf, int n) {
+void kELMDiagGetUrbanLunRepPatch(kELMDiagReader_t dr, int *buf, int n) {
   auto *st=STATE; int sz=std::min(n,(int)st->lunRepPatch.size());
   for (int i=0;i<sz;++i) buf[i]=st->lunRepPatch[i];
 }
-void ELMxxDiagGetUrbanColBySurf(ELMxxDiagReader_t dr, int *buf, int n) {
+void kELMDiagGetUrbanColBySurf(kELMDiagReader_t dr, int *buf, int n) {
   auto *st=STATE; int sz=std::min(n,(int)st->urbColBySurf.size());
   for (int i=0;i<sz;++i) buf[i]=st->urbColBySurf[i];
 }
-int ELMxxDiagGetLun1D(ELMxxDiagReader_t dr, int ts,
+int kELMDiagGetLun1D(kELMDiagReader_t dr, int ts,
                        const char *r, const char *v, int dir, double *buf, int n) {
   auto *st=STATE; auto *rec=st->findRecord(ts,r,v,dir);
   if (!rec) return 1;
   DiagReaderState::extr1D(rec->data1d, st->urbLunIdx, buf); return 0;
 }
-int ELMxxDiagGetLun2D(ELMxxDiagReader_t dr, int ts,
+int kELMDiagGetLun2D(kELMDiagReader_t dr, int ts,
                        const char *r, const char *v, int dir,
                        double *buf, int nrows, int ncols) {
   auto *st=STATE; auto *rec=st->findRecord(ts,r,v,dir);
   if (!rec) return 1;
   DiagReaderState::extr2D(rec->data2d, st->urbLunIdx, ncols, buf); return 0;
 }
-int ELMxxDiagGetGCUrban1D(ELMxxDiagReader_t dr, int ts,
+int kELMDiagGetGCUrban1D(kELMDiagReader_t dr, int ts,
                             const char *r, const char *v, int dir,
                             double *buf, int n) {
   auto *st=STATE; auto *rec=st->findRecord(ts,r,v,dir);
   if (!rec || st->lunGC.empty()) return 1;
   for (int l=0;l<n;++l) buf[l]=rec->data1d[st->lunGC[l]]; return 0;
 }
-int ELMxxDiagGetRepPatch1D(ELMxxDiagReader_t dr, int ts,
+int kELMDiagGetRepPatch1D(kELMDiagReader_t dr, int ts,
                              const char *r, const char *v, int dir,
                              double *buf, int n) {
   auto *st=STATE; auto *rec=st->findRecord(ts,r,v,dir);
   if (!rec || st->lunRepPatch.empty()) return 1;
   for (int l=0;l<n;++l) buf[l]=rec->data1d[st->lunRepPatch[l]]; return 0;
 }
-int ELMxxDiagGetRepPatch2D(ELMxxDiagReader_t dr, int ts,
+int kELMDiagGetRepPatch2D(kELMDiagReader_t dr, int ts,
                              const char *r, const char *v, int dir,
                              double *buf, int nrows, int ncols) {
   auto *st=STATE; auto *rec=st->findRecord(ts,r,v,dir);
   if (!rec || st->lunRepPatch.empty()) return 1;
   DiagReaderState::extr2D(rec->data2d, st->lunRepPatch, ncols, buf); return 0;
 }
-int ELMxxDiagGetColSurf1D(ELMxxDiagReader_t dr, int ts,
+int kELMDiagGetColSurf1D(kELMDiagReader_t dr, int ts,
                             const char *r, const char *v, int dir,
                             int surf, double *buf, int n) {
   auto *st=STATE; auto *rec=st->findRecord(ts,r,v,dir);
   if (!rec || st->urbColBySurf.empty()) return 1;
   for (int l=0;l<n;++l)
-    buf[l]=rec->data1d[st->urbColBySurf[l*elmxx::NUM_URBAN_SURF + surf]];
+    buf[l]=rec->data1d[st->urbColBySurf[l*kelm::NUM_URBAN_SURF + surf]];
   return 0;
 }
 
 // ── Lake topology getters ─────────────────────────────────────────────────────
 
-int  ELMxxDiagNumLakeCols(ELMxxDiagReader_t dr)    { return STATE->lakeNC; }
-int  ELMxxDiagNumLakePatches(ELMxxDiagReader_t dr)  { return STATE->lakeNP; }
-int  ELMxxDiagNumLakeTopo(ELMxxDiagReader_t dr)     { return STATE->lakeNT; }
-int  ELMxxDiagNumLakeGC(ELMxxDiagReader_t dr)       { return STATE->lakeNG; }
+int  kELMDiagNumLakeCols(kELMDiagReader_t dr)    { return STATE->lakeNC; }
+int  kELMDiagNumLakePatches(kELMDiagReader_t dr)  { return STATE->lakeNP; }
+int  kELMDiagNumLakeTopo(kELMDiagReader_t dr)     { return STATE->lakeNT; }
+int  kELMDiagNumLakeGC(kELMDiagReader_t dr)       { return STATE->lakeNG; }
 
-void ELMxxDiagGetLakePatchColumn(ELMxxDiagReader_t dr, int *buf, int n) {
+void kELMDiagGetLakePatchColumn(kELMDiagReader_t dr, int *buf, int n) {
   auto *st=STATE; int sz=std::min(n,(int)st->lakePatchColumn.size());
   for (int i=0;i<sz;++i) buf[i]=st->lakePatchColumn[i];
 }
-void ELMxxDiagGetLakePatchTopo(ELMxxDiagReader_t dr, int *buf, int n) {
+void kELMDiagGetLakePatchTopo(kELMDiagReader_t dr, int *buf, int n) {
   auto *st=STATE; int sz=std::min(n,(int)st->lakePatchTopo.size());
   for (int i=0;i<sz;++i) buf[i]=st->lakePatchTopo[i];
 }
-void ELMxxDiagGetLakeColGC(ELMxxDiagReader_t dr, int *buf, int n) {
+void kELMDiagGetLakeColGC(kELMDiagReader_t dr, int *buf, int n) {
   auto *st=STATE; int sz=std::min(n,(int)st->lakeColGC.size());
   for (int i=0;i<sz;++i) buf[i]=st->lakeColGC[i];
 }
 
-int ELMxxDiagGetLakeCol1DInt(ELMxxDiagReader_t dr, int ts,
+int kELMDiagGetLakeCol1DInt(kELMDiagReader_t dr, int ts,
                                const char *r, const char *v, int dir,
                                int *buf, int n) {
   auto *st=STATE; auto *rec=st->findRecord(ts,r,v,dir);
   if (!rec) return 1;
   DiagReaderState::extrI1D(rec->idata, st->lakeColFullIdx, buf); return 0;
 }
-int ELMxxDiagGetLakeCol1D(ELMxxDiagReader_t dr, int ts,
+int kELMDiagGetLakeCol1D(kELMDiagReader_t dr, int ts,
                             const char *r, const char *v, int dir,
                             double *buf, int n) {
   auto *st=STATE; auto *rec=st->findRecord(ts,r,v,dir);
   if (!rec) return 1;
   DiagReaderState::extr1D(rec->data1d, st->lakeColFullIdx, buf); return 0;
 }
-int ELMxxDiagGetLakeCol2D(ELMxxDiagReader_t dr, int ts,
+int kELMDiagGetLakeCol2D(kELMDiagReader_t dr, int ts,
                             const char *r, const char *v, int dir,
                             double *buf, int nrows, int ncols) {
   auto *st=STATE; auto *rec=st->findRecord(ts,r,v,dir);
   if (!rec) return 1;
   DiagReaderState::extr2D(rec->data2d, st->lakeColFullIdx, ncols, buf); return 0;
 }
-int ELMxxDiagGetLakeCol2DAsInt(ELMxxDiagReader_t dr, int ts,
+int kELMDiagGetLakeCol2DAsInt(kELMDiagReader_t dr, int ts,
                                  const char *r, const char *v, int dir,
                                  int *buf, int nrows, int ncols) {
   auto *st=STATE; auto *rec=st->findRecord(ts,r,v,dir);
@@ -428,28 +428,28 @@ int ELMxxDiagGetLakeCol2DAsInt(ELMxxDiagReader_t dr, int ts,
   DiagReaderState::extrI2D_as_int(rec->data2d, st->lakeColFullIdx, ncols, buf);
   return 0;
 }
-int ELMxxDiagGetLakePatch1D(ELMxxDiagReader_t dr, int ts,
+int kELMDiagGetLakePatch1D(kELMDiagReader_t dr, int ts,
                               const char *r, const char *v, int dir,
                               double *buf, int n) {
   auto *st=STATE; auto *rec=st->findRecord(ts,r,v,dir);
   if (!rec) return 1;
   DiagReaderState::extr1D(rec->data1d, st->lakePatchFullIdx, buf); return 0;
 }
-int ELMxxDiagGetLakePatch2D(ELMxxDiagReader_t dr, int ts,
+int kELMDiagGetLakePatch2D(kELMDiagReader_t dr, int ts,
                               const char *r, const char *v, int dir,
                               double *buf, int nrows, int ncols) {
   auto *st=STATE; auto *rec=st->findRecord(ts,r,v,dir);
   if (!rec) return 1;
   DiagReaderState::extr2D(rec->data2d, st->lakePatchFullIdx, ncols, buf); return 0;
 }
-int ELMxxDiagGetLakeTopo1D(ELMxxDiagReader_t dr, int ts,
+int kELMDiagGetLakeTopo1D(kELMDiagReader_t dr, int ts,
                              const char *r, const char *v, int dir,
                              double *buf, int n) {
   auto *st=STATE; auto *rec=st->findRecord(ts,r,v,dir);
   if (!rec || st->lakeTopoFullIdx.empty()) return 1;
   for (int i=0;i<n;++i) buf[i]=rec->data1d[st->lakeTopoFullIdx[i]]; return 0;
 }
-int ELMxxDiagGetLakeGC1D(ELMxxDiagReader_t dr, int ts,
+int kELMDiagGetLakeGC1D(kELMDiagReader_t dr, int ts,
                            const char *r, const char *v, int dir,
                            double *buf, int n) {
   auto *st=STATE; auto *rec=st->findRecord(ts,r,v,dir);
@@ -459,12 +459,12 @@ int ELMxxDiagGetLakeGC1D(ELMxxDiagReader_t dr, int ts,
 
 // ── Full-domain getters ───────────────────────────────────────────────────────
 
-int ELMxxDiagGetFullDim1(ELMxxDiagReader_t dr, int ts,
+int kELMDiagGetFullDim1(kELMDiagReader_t dr, int ts,
                           const char *r, const char *v, int dir) {
   auto *rec = STATE->findRecord(ts, r, v, dir);
   return rec ? rec->n1 : -1;
 }
-int ELMxxDiagGetFull1DInt(ELMxxDiagReader_t dr, int ts,
+int kELMDiagGetFull1DInt(kELMDiagReader_t dr, int ts,
                             const char *r, const char *v, int dir,
                             int *buf, int n) {
   auto *rec = STATE->findRecord(ts, r, v, dir);
@@ -472,7 +472,7 @@ int ELMxxDiagGetFull1DInt(ELMxxDiagReader_t dr, int ts,
   int sz=std::min(n,rec->n1);
   for (int i=0;i<sz;++i) buf[i]=rec->idata[i]; return 0;
 }
-int ELMxxDiagGetFull1D(ELMxxDiagReader_t dr, int ts,
+int kELMDiagGetFull1D(kELMDiagReader_t dr, int ts,
                          const char *r, const char *v, int dir,
                          double *buf, int n) {
   auto *rec = STATE->findRecord(ts, r, v, dir);
@@ -480,7 +480,7 @@ int ELMxxDiagGetFull1D(ELMxxDiagReader_t dr, int ts,
   int sz=std::min(n,rec->n1);
   for (int i=0;i<sz;++i) buf[i]=rec->data1d[i]; return 0;
 }
-int ELMxxDiagGetFull2D(ELMxxDiagReader_t dr, int ts,
+int kELMDiagGetFull2D(kELMDiagReader_t dr, int ts,
                          const char *r, const char *v, int dir,
                          double *buf, int nrows, int ncols) {
   auto *rec = STATE->findRecord(ts, r, v, dir);
@@ -491,7 +491,7 @@ int ELMxxDiagGetFull2D(ELMxxDiagReader_t dr, int ts,
       buf[j*nrows+i]=rec->data2d[i*d2+j];
   return 0;
 }
-int ELMxxDiagGetFull2DSkip(ELMxxDiagReader_t dr, int ts,
+int kELMDiagGetFull2DSkip(kELMDiagReader_t dr, int ts,
                              const char *r, const char *v, int dir,
                              int nskip, double *buf, int nrows, int ncols) {
   auto *rec = STATE->findRecord(ts, r, v, dir);
@@ -505,7 +505,7 @@ int ELMxxDiagGetFull2DSkip(ELMxxDiagReader_t dr, int ts,
 
 // ── Snapshot getters ──────────────────────────────────────────────────────────
 
-int ELMxxDiagGetSnapFull1DInt(ELMxxDiagReader_t dr, int ts,
+int kELMDiagGetSnapFull1DInt(kELMDiagReader_t dr, int ts,
                                 const char *r, const char *v,
                                 int *buf, int n) {
   auto *rec = STATE->findRecord(ts, r, v, 2);
@@ -513,7 +513,7 @@ int ELMxxDiagGetSnapFull1DInt(ELMxxDiagReader_t dr, int ts,
   int sz=std::min(n,rec->n1);
   for (int i=0;i<sz;++i) buf[i]=rec->idata[i]; return 0;
 }
-int ELMxxDiagGetSnapFull1D(ELMxxDiagReader_t dr, int ts,
+int kELMDiagGetSnapFull1D(kELMDiagReader_t dr, int ts,
                              const char *r, const char *v,
                              double *buf, int n) {
   auto *rec = STATE->findRecord(ts, r, v, 2);
@@ -521,7 +521,7 @@ int ELMxxDiagGetSnapFull1D(ELMxxDiagReader_t dr, int ts,
   int sz=std::min(n,rec->n1);
   for (int i=0;i<sz;++i) buf[i]=rec->data1d[i]; return 0;
 }
-int ELMxxDiagGetSnapPatch2D(ELMxxDiagReader_t dr, int ts,
+int kELMDiagGetSnapPatch2D(kELMDiagReader_t dr, int ts,
                               const char *r, const char *v,
                               double *buf, int nrows, int ncols) {
   auto *st=STATE; auto *rec=st->findRecord(ts,r,v,2);

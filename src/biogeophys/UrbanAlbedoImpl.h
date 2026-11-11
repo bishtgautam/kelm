@@ -9,11 +9,11 @@
 ///
 /// Reference: components/elm/src/biogeophys/UrbanAlbedoMod.F90
 /// URBANxx:   urbanxx/src/UrbanShortwaveRad.cpp (the same algorithm, ported
-///            earlier; ELMxx follows ELM's arithmetic order instead, so that a
+///            earlier; kELM follows ELM's arithmetic order instead, so that a
 ///            replay against ELM agrees at round-off)
 
-#ifndef ELMXX_URBAN_ALBEDO_IMPL_H
-#define ELMXX_URBAN_ALBEDO_IMPL_H
+#ifndef KELM_URBAN_ALBEDO_IMPL_H
+#define KELM_URBAN_ALBEDO_IMPL_H
 
 #include "main/Constants.h"
 #include "utils/DataTypes.h"
@@ -21,7 +21,7 @@
 
 #include <Kokkos_Core.hpp>
 
-namespace ELMXX {
+namespace KELM {
 
 // ELM: UrbanAlbedoMod :: net_solar local n, errcrit
 constexpr int    URBAN_SW_MAX_ITERATIONS = 50;
@@ -343,6 +343,6 @@ void UrbanAlbedoLandunit(const int l, const UrbanData& urban,
   }
 }
 
-} // namespace ELMXX
+} // namespace KELM
 
-#endif // ELMXX_URBAN_ALBEDO_IMPL_H
+#endif // KELM_URBAN_ALBEDO_IMPL_H

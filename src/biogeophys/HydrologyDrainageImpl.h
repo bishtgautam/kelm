@@ -1,8 +1,8 @@
-#ifndef ELMXX_HYDROLOGY_DRAINAGE_IMPL_H
-#define ELMXX_HYDROLOGY_DRAINAGE_IMPL_H
+#ifndef KELM_HYDROLOGY_DRAINAGE_IMPL_H
+#define KELM_HYDROLOGY_DRAINAGE_IMPL_H
 
 /// @file HydrologyDrainageImpl.h
-/// Multi-pass HydrologyDrainage kernel for ELMxx.
+/// Multi-pass HydrologyDrainage kernel for kELM.
 ///
 /// Translated from ELMpy hydrology_drainage.py / Fortran
 /// HydrologyDrainageMod.F90.
@@ -26,7 +26,7 @@
 #include <Kokkos_Core.hpp>
 #include <cmath>
 
-namespace ELMXX {
+namespace KELM {
 
 /// HydrologyDrainageCommon pass 1 (h2osoi_vol) for one filter column.
 KOKKOS_INLINE_FUNCTION
@@ -246,6 +246,6 @@ static void HydrologyDrainageUrban(HydrologyDrainageData &d) {
   HydrologyDrainageCommon(d, 1);
 }
 
-} // namespace ELMXX
+} // namespace KELM
 
-#endif // ELMXX_HYDROLOGY_DRAINAGE_IMPL_H
+#endif // KELM_HYDROLOGY_DRAINAGE_IMPL_H

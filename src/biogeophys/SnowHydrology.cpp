@@ -5,9 +5,9 @@
 
 #include <Kokkos_Core.hpp>
 
-namespace ELMXX {
+namespace KELM {
 // ELM: SnowHydrologyMod :: SnowWater (driver)
-void ComputeSnowWater(_p_ELMxx &elm, const Real dtime) {
+void ComputeSnowWater(_p_kELM &elm, const Real dtime) {
   const auto col = elm.naturalCol;
   const auto patch = elm.naturalPatch;
   const int nc = elm.numNaturalColumns;
@@ -57,7 +57,7 @@ void ComputeSnowWater(_p_ELMxx &elm, const Real dtime) {
 }
 
 // ELM: SnowHydrologyMod :: SnowCompaction (driver)
-void ComputeSnowCompaction(_p_ELMxx &elm, const Real dtime) {
+void ComputeSnowCompaction(_p_kELM &elm, const Real dtime) {
   const auto col = elm.naturalCol;
   Kokkos::parallel_for("SnowCompaction", elm.numNaturalColumns,
       KOKKOS_LAMBDA(const int c) { SnowCompactionColumn(c, col.snowsoil, dtime); });
@@ -65,7 +65,7 @@ void ComputeSnowCompaction(_p_ELMxx &elm, const Real dtime) {
 }
 
 // ELM: SnowHydrologyMod :: CombineSnowLayers + DivideSnowLayers (driver)
-void ComputeSnowLayers(_p_ELMxx &elm, const Real dtime) {
+void ComputeSnowLayers(_p_kELM &elm, const Real dtime) {
   const auto col = elm.naturalCol;
   Kokkos::parallel_for("SnowLayerCombineDivide", elm.numNaturalColumns,
       KOKKOS_LAMBDA(const int c) {
@@ -74,4 +74,4 @@ void ComputeSnowLayers(_p_ELMxx &elm, const Real dtime) {
       });
   Kokkos::fence();
 }
-} // namespace ELMXX
+} // namespace KELM

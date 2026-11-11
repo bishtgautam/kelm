@@ -1,6 +1,6 @@
 /// @file test_soilhydro_val.cpp
 /// Data-driven validation of the WaterTable and Drainage kernels — the two
-/// halves of ELM's SoilHydrologyMod that ELMxx ported on 2026-09-01.
+/// halves of ELM's SoilHydrologyMod that kELM ported on 2026-09-01.
 ///
 /// Until 2026-09-03 this port was graded end-to-end only, by the monthly h0
 /// diff, and the physics ledger said so. It could not be replayed because
@@ -41,12 +41,12 @@
 #include <string>
 #include <vector>
 
-#ifndef ELMXX_SOILHYDRO_DIAG_BINARY_PATH
-#define ELMXX_SOILHYDRO_DIAG_BINARY_PATH ""
+#ifndef KELM_SOILHYDRO_DIAG_BINARY_PATH
+#define KELM_SOILHYDRO_DIAG_BINARY_PATH ""
 #endif
 
-using namespace elmxx;
-using namespace ELMXX;
+using namespace kelm;
+using namespace KELM;
 
 namespace {
 
@@ -64,7 +64,7 @@ constexpr double RTOL = 1.0e-9;
 /// tolerance is wrong for offset or near-zero quantities".
 constexpr double ATOL = 1.0e-14;
 
-constexpr double SPVAL_SENTINEL = 1.0e+35;  // ELM's spval, not ELMXX::SPVAL
+constexpr double SPVAL_SENTINEL = 1.0e+35;  // ELM's spval, not KELM::SPVAL
 
 template <typename V> void set1d(V view, const std::vector<double> &src) {
   auto h = Kokkos::create_mirror_view(view);
@@ -135,7 +135,7 @@ protected:
   static inline std::unique_ptr<DiagnosticReader> reader_;
 
   static void SetUpTestSuite() {
-    std::string path = ELMXX_SOILHYDRO_DIAG_BINARY_PATH;
+    std::string path = KELM_SOILHYDRO_DIAG_BINARY_PATH;
     if (path.empty()) return;
     std::ifstream check(path);
     if (!check) return;
@@ -172,7 +172,7 @@ protected:
       std::string s = "worst rel " + std::to_string(rel) + " on " + field +
                       " at ts " + std::to_string(ts) + " col " + std::to_string(col);
       if (lyr >= 0) s += " layer " + std::to_string(lyr);
-      s += "  (ELM " + std::to_string(ref) + ", ELMxx " + std::to_string(got) + ")";
+      s += "  (ELM " + std::to_string(ref) + ", kELM " + std::to_string(got) + ")";
       return s;
     }
   };
@@ -298,7 +298,7 @@ TEST_F(SoilHydroValidation, WaterTableSweep) {
     ++steps;
 
     Kokkos::fence();
-    ELMXX::WaterTableColumn(d);
+    KELM::WaterTableColumn(d);
     Kokkos::fence();
 
     auto filt = veci(in, "filter_hydrologyc");
@@ -325,7 +325,7 @@ TEST_F(SoilHydroValidation, WaterTableSweep) {
         ++compared;
       }
       // ELM's WaterTable ends with a dew/sublimation renewal of soil layer 1
-      // (SoilHydrologyMod.F90:1136-1155), gated on snl == 0. ELMxx does NOT
+      // (SoilHydrologyMod.F90:1136-1155), gated on snl == 0. kELM does NOT
       // have it here, deliberately: the identical block already runs in
       // SurfaceRunoffInfiltration's SurfRun_DewSublimation pass, added to fix G9, and doing
       // both would double dew into the top soil layer every step (recorded in
@@ -377,7 +377,7 @@ TEST_F(SoilHydroValidation, DrainageSweep) {
     ++steps;
 
     Kokkos::fence();
-    ELMXX::DrainageColumn(d);
+    KELM::DrainageColumn(d);
     Kokkos::fence();
 
     auto filt = veci(in, "filter_hydrologyc");
@@ -452,7 +452,7 @@ TEST_F(SoilHydroValidation, DrainageNegativeControl) {
     const int c = filt[0] - 1;
 
     // Baseline
-    ELMXX::DrainageColumn(d);
+    KELM::DrainageColumn(d);
     Kokkos::fence();
     const double clean = get1d(d.zwt, c);
 
@@ -465,7 +465,7 @@ TEST_F(SoilHydroValidation, DrainageNegativeControl) {
       h(c) += 1.0e-3;
       Kokkos::deep_copy(p.zwt, h);
     }
-    ELMXX::DrainageColumn(p);
+    KELM::DrainageColumn(p);
     Kokkos::fence();
     const double dirty = get1d(p.zwt, c);
 
@@ -495,7 +495,7 @@ TEST_F(SoilHydroValidation, WaterTableNegativeControl) {
     if (nc == 0 || d.numFilterC == 0) continue;
     const int c = veci(in, "filter_hydrologyc")[0] - 1;
 
-    ELMXX::WaterTableColumn(d);
+    KELM::WaterTableColumn(d);
     Kokkos::fence();
     const double zwt_clean = get1d(d.zwt, c);
     const double wa_clean = get1d(d.wa, c);
@@ -508,7 +508,7 @@ TEST_F(SoilHydroValidation, WaterTableNegativeControl) {
       h(c) += 1.0e-6;   // mm/s, a millimetre of recharge over ~17 minutes
       Kokkos::deep_copy(p.qcharge, h);
     }
-    ELMXX::WaterTableColumn(p);
+    KELM::WaterTableColumn(p);
     Kokkos::fence();
 
     EXPECT_TRUE(get1d(p.zwt, c) != zwt_clean || get1d(p.wa, c) != wa_clean)

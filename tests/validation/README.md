@@ -1,12 +1,12 @@
 # Validation tests: ELM mapping
 
 Each `test_<label>_val` replays inputs recorded by an instrumented ELM run and
-compares the ELMxx kernel's outputs with ELM's. The `<label>` is the prefix of
+compares the kELM kernel's outputs with ELM's. The `<label>` is the prefix of
 that test's records in the diagnostic binary (`bgflux_in:*`, `canflx_out:*`, …),
 so the test names stay as they are even where the kernel was renamed to its ELM
 subroutine (development plan, Part 5, §5.6).
 
-| Test | ELM subroutine (module) | ELMxx kernel (`src/…`) |
+| Test | ELM subroutine (module) | kELM kernel (`src/…`) |
 |---|---|---|
 | `test_bgflux_val` | `BareGroundFluxes` (BareGroundFluxesMod) | `BareGroundFluxesPatch` — `biogeophys/BareGroundFluxesImpl.h` |
 | `test_canflx_val` | `CanopyFluxes` (CanopyFluxesMod) | `CanopyFluxesPatch` — `biogeophys/CanopyFluxesImpl.h` |
@@ -36,6 +36,6 @@ subroutine (development plan, Part 5, §5.6).
 | `test_urbanflux_val` | `UrbanFluxes` (UrbanFluxesMod) | `UrbanFluxesLandunit` — `biogeophys/UrbanFluxesImpl.h` |
 | `test_urbanrad_val` | `UrbanRadiation`, `net_longwave` (UrbanRadiationMod) | `UrbanShortwaveLandunit`, `UrbanLongwaveLandunit` — `biogeophys/UrbanRadiationImpl.h` |
 
-Every ELMxx kernel also carries its ELM origin in a comment above its
+Every kELM kernel also carries its ELM origin in a comment above its
 definition (`// ELM: SoilTemperatureMod :: Phasechange_beta`), so
 `grep -rn "ELM: .*:: <subroutine>" src/` finds the port of any ELM subroutine.

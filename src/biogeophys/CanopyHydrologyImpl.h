@@ -13,8 +13,8 @@
 /// Reference: components/elm/src/biogeophys/CanopyHydrologyMod.F90
 /// ELMpy:     elmpy/biogeophys/canopy_hydrology.py
 
-#ifndef ELMXX_CANOPY_HYDROLOGY_IMPL_H
-#define ELMXX_CANOPY_HYDROLOGY_IMPL_H
+#ifndef KELM_CANOPY_HYDROLOGY_IMPL_H
+#define KELM_CANOPY_HYDROLOGY_IMPL_H
 
 #include "main/Constants.h"
 #include "main/SnowIndexing.h"
@@ -25,7 +25,7 @@
 #include <Kokkos_Core.hpp>
 #include <cmath>
 
-namespace ELMXX {
+namespace KELM {
 
 // ========================================================================
 // 1. CanopyInterceptionPatch — per-patch canopy interception & throughfall
@@ -40,7 +40,7 @@ namespace ELMXX {
 /// @param dtime   Timestep length [s]
 ///
 /// All patches are assumed non-urban, non-lake, soil/crop (natural-vegetation
-/// columns in the ELMxx design exclude urban and lake).
+/// columns in the kELM design exclude urban and lake).
 // ELM: CanopyHydrologyMod :: CanopyHydrology (interception and throughfall block)
 KOKKOS_INLINE_FUNCTION
 void CanopyInterceptionPatch(
@@ -381,14 +381,14 @@ void CanopyHydrologyColumn(
   // -- ELM CanopyHydrologyMod.F90:705-708. Only the ice part of the snowfall
   // goes in here; SnowWater adds the liquid later.
   //
-  // ELMxx did not have this block at all, and the omission destroyed snow
+  // kELM did not have this block at all, and the omission destroyed snow
   // mass on every step after the first: bulk h2osno was incremented with
   // newsnow above, the per-layer arrays were not, and CombineSnowLayers then
   // RESUMS h2osno from those layers (SnowHydrologyImpl, the resum G12 traced
   // to that routine). So each snowfall event was added to the bulk and thrown
   // away again a few kernels later. The per-kernel water budget shows it
   // directly: -94 mm attributed to `snowlayers` over four 1x1_glc months,
-  // with no flux to match, against a snowpack ELM grows to 74 mm and ELMxx
+  // with no flux to match, against a snowpack ELM grows to 74 mm and kELM
   // to 28. 1x1_brazil never sees it -- snl is 0 there in every step, so
   // this branch is unreachable.
   if (snl < 0 && newnode == 0) {
@@ -480,6 +480,6 @@ void FracH2OSfcColumn(
   col.snowsoil.frac_sno_eff(c) = frac_sno_eff;
 }
 
-} // namespace ELMXX
+} // namespace KELM
 
-#endif // ELMXX_CANOPY_HYDROLOGY_IMPL_H
+#endif // KELM_CANOPY_HYDROLOGY_IMPL_H

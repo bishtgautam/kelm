@@ -2,7 +2,7 @@
 /// Data-driven validation of CanopyTemperature kernel against Fortran reference.
 ///
 /// Reads inputs/outputs from elm_diagnostics.bin (2x1_brazil case) and compares
-/// ELMxx results against Fortran at rtol = 1e-12 (non-iterative kernel).
+/// kELM results against Fortran at rtol = 1e-12 (non-iterative kernel).
 ///
 /// Note: Gridcell-level forcing (forc_hgt, forc_pbot, forc_q, forc_t, forc_th)
 /// is broadcast to column/patch level via the gridcell mapping from the binary.
@@ -15,15 +15,15 @@
 /// term), so layers 10-14 have to carry real values.
 
 #include "utils/DiagnosticReader.h"
-#include "ELMxx.h"
+#include "kELM.h"
 #include "ValidationFixture.h"
 #include "VarSpec.h"
 #include <Kokkos_Core.hpp>
 #include <gtest/gtest.h>
 
-using namespace elmxx;
+using namespace kelm;
 
-// C++ NLEVSOI from Constants.h (ELMXX::NLEVSOI = 10)
+// C++ NLEVSOI from Constants.h (KELM::NLEVSOI = 10)
 static constexpr int NLEVSOI = 10;
 
 // ─── Fixture ────────────────────────────────────────────────────────────
@@ -36,143 +36,143 @@ protected:
     auto inputs = reader().get_inputs("cantemp", ts);
     auto outputs = reader().get_outputs("cantemp", ts);
 
-    // Create ELMxx instance
-    ELMxxType elm = nullptr;
-    ELMxxErrorCode ierr;
-    ELMxxCreate(numNatCol_, numNatPatch_, 0, &elm, &ierr);
-    ASSERT_EQ(ierr, ELMXX_SUCCESS);
+    // Create kELM instance
+    kELMType elm = nullptr;
+    kELMErrorCode ierr;
+    kELMCreate(numNatCol_, numNatPatch_, 0, &elm, &ierr);
+    ASSERT_EQ(ierr, KELM_SUCCESS);
 
     // ── Set column-level inputs ──
 
-    set_col_int(elm, inputs, {{"snl", ELMxxSetSnl}});
+    set_col_int(elm, inputs, {{"snl", kELMSetSnl}});
 
     set_col_1d(elm, inputs,
-               {{"frac_sno", ELMxxSetFracSno},
-                {"frac_sno_eff", ELMxxSetFracSnoEff},
-                {"frac_h2osfc", ELMxxSetFracH2osfc},
-                {"h2osfc", ELMxxSetH2osfc},
-                {"h2osno", ELMxxSetH2osno},
-                {"t_h2osfc", ELMxxSetTH2osfc},
-                {"smpmin", ELMxxSetSmpmin},
-                {"soilbeta", ELMxxSetSoilbeta}});
+               {{"frac_sno", kELMSetFracSno},
+                {"frac_sno_eff", kELMSetFracSnoEff},
+                {"frac_h2osfc", kELMSetFracH2osfc},
+                {"h2osfc", kELMSetH2osfc},
+                {"h2osno", kELMSetH2osno},
+                {"t_h2osfc", kELMSetTH2osfc},
+                {"smpmin", kELMSetSmpmin},
+                {"soilbeta", kELMSetSoilbeta}});
 
     set_col_2d(elm, inputs,
-               {{"t_soisno", ELMxxSetTSoisno},
-                {"h2osoi_liq", ELMxxSetH2osoiLiq},
-                {"h2osoi_ice", ELMxxSetH2osoiIce},
-                {"dz", ELMxxSetDz}});
+               {{"t_soisno", kELMSetTSoisno},
+                {"h2osoi_liq", kELMSetH2osoiLiq},
+                {"h2osoi_ice", kELMSetH2osoiIce},
+                {"dz", kELMSetDz}});
 
     // Soil properties: truncate from nlevgrnd=15 to NLEVSOI=10
     set_col_2d(elm, inputs,
-                     {{"watsat", ELMxxSetWatsat},
-                      {"watfc", ELMxxSetWatfc},
-                      {"sucsat", ELMxxSetSucsat},
-                      {"bsw", ELMxxSetBsw}});
+                     {{"watsat", kELMSetWatsat},
+                      {"watfc", kELMSetWatfc},
+                      {"sucsat", kELMSetSucsat},
+                      {"bsw", kELMSetBsw}});
 
     // ── Gridcell-level forcing → broadcast to column/patch ──
 
     set_gc_to_col(elm, inputs,
-                  {{"forc_pbot", ELMxxSetForcPbotCol},
-                   {"forc_q", ELMxxSetForcQCol},
-                   {"forc_th", ELMxxSetForcThCol}});
+                  {{"forc_pbot", kELMSetForcPbotCol},
+                   {"forc_q", kELMSetForcQCol},
+                   {"forc_th", kELMSetForcThCol}});
 
     // forc_t → column AND patch (dual-set)
     {
       auto gc = get_1d(inputs, "forc_t");
       auto nat_col = broadcast_gc_to_col(gc);
-      ELMxxSetForcTCol(elm, nat_col.data(), numNatCol_, &ierr);
-      ASSERT_EQ(ierr, ELMXX_SUCCESS);
+      kELMSetForcTCol(elm, nat_col.data(), numNatCol_, &ierr);
+      ASSERT_EQ(ierr, KELM_SUCCESS);
       auto nat_patch = broadcast_gc_to_patch(gc);
-      ELMxxSetForcT(elm, nat_patch.data(), numNatPatch_, &ierr);
-      ASSERT_EQ(ierr, ELMXX_SUCCESS);
+      kELMSetForcT(elm, nat_patch.data(), numNatPatch_, &ierr);
+      ASSERT_EQ(ierr, KELM_SUCCESS);
     }
 
-    set_gc_to_patch(elm, inputs, {{"forc_hgt", ELMxxSetForcHgtPatch}});
+    set_gc_to_patch(elm, inputs, {{"forc_hgt", kELMSetForcHgtPatch}});
 
     // ── Set PFT parameters ──
 
     { // z0mr_pft (17,)
       auto data = get_1d(inputs, "z0mr_pft");
-      ELMxxSetZ0mrPft(elm, data.data(), static_cast<int>(data.size()), &ierr);
-      ASSERT_EQ(ierr, ELMXX_SUCCESS);
+      kELMSetZ0mrPft(elm, data.data(), static_cast<int>(data.size()), &ierr);
+      ASSERT_EQ(ierr, KELM_SUCCESS);
     }
     { // displar_pft (17,)
       auto data = get_1d(inputs, "displar_pft");
-      ELMxxSetDisplarPft(elm, data.data(), static_cast<int>(data.size()),
+      kELMSetDisplarPft(elm, data.data(), static_cast<int>(data.size()),
                          &ierr);
-      ASSERT_EQ(ierr, ELMXX_SUCCESS);
+      ASSERT_EQ(ierr, KELM_SUCCESS);
     }
 
     // ── Set patch-level inputs ──
 
-    ELMxxSetPatchColumn(elm, patch_column_natural_.data(), numNatPatch_,
+    kELMSetPatchColumn(elm, patch_column_natural_.data(), numNatPatch_,
                         &ierr);
-    ASSERT_EQ(ierr, ELMXX_SUCCESS);
+    ASSERT_EQ(ierr, KELM_SUCCESS);
 
     set_patch_int(elm, inputs,
-                  {{"patch_itype", ELMxxSetPatchItype},
-                   {"frac_veg_nosno", ELMxxSetFracVegNosno}});
+                  {{"patch_itype", kELMSetPatchItype},
+                   {"frac_veg_nosno", kELMSetFracVegNosno}});
 
     set_patch_1d(elm, inputs,
-                 {{"elai", ELMxxSetElai},
-                  {"esai", ELMxxSetEsai},
-                  {"htop", ELMxxSetHtop}});
+                 {{"elai", kELMSetElai},
+                  {"esai", kELMSetEsai},
+                  {"htop", kELMSetHtop}});
 
     // ── Compute ──
-    ELMxxComputeCanopyTemperature(elm, &ierr);
-    ASSERT_EQ(ierr, ELMXX_SUCCESS);
+    kELMComputeCanopyTemperature(elm, &ierr);
+    ASSERT_EQ(ierr, KELM_SUCCESS);
 
     // ── Compare column-level outputs ──
 
     compare_col_1d(elm, outputs,
-                   {{"t_grnd", ELMxxGetTGrnd},
-                    {"emg", ELMxxGetEmg},
-                    {"htvp", ELMxxGetHtvp},
-                    {"zii", ELMxxGetZii},
-                    {"z0mg", ELMxxGetZ0mg},
-                    {"z0hg", ELMxxGetZ0hg},
-                    {"z0qg", ELMxxGetZ0qg},
-                    {"qg", ELMxxGetQg},
-                    {"qg_snow", ELMxxGetQgSnow},
-                    {"qg_soil", ELMxxGetQgSoil},
-                    {"qg_h2osfc", ELMxxGetQgH2osfc},
-                    {"dqgdT", ELMxxGetDqgdT},
-                    {"soilalpha", ELMxxGetSoilalpha},
-                    {"soilbeta", ELMxxGetSoilbeta},
-                    {"thv", ELMxxGetThv},
-                    {"t_h2osfc_bef", ELMxxGetTH2osfcBef}},
+                   {{"t_grnd", kELMGetTGrnd},
+                    {"emg", kELMGetEmg},
+                    {"htvp", kELMGetHtvp},
+                    {"zii", kELMGetZii},
+                    {"z0mg", kELMGetZ0mg},
+                    {"z0hg", kELMGetZ0hg},
+                    {"z0qg", kELMGetZ0qg},
+                    {"qg", kELMGetQg},
+                    {"qg_snow", kELMGetQgSnow},
+                    {"qg_soil", kELMGetQgSoil},
+                    {"qg_h2osfc", kELMGetQgH2osfc},
+                    {"dqgdT", kELMGetDqgdT},
+                    {"soilalpha", kELMGetSoilalpha},
+                    {"soilbeta", kELMGetSoilbeta},
+                    {"thv", kELMGetThv},
+                    {"t_h2osfc_bef", kELMGetTH2osfcBef}},
                    RTOL);
 
-    compare_col_2d(elm, outputs, {{"t_ssbef", ELMxxGetTSsbef}}, RTOL);
+    compare_col_2d(elm, outputs, {{"t_ssbef", kELMGetTSsbef}}, RTOL);
 
     // ── Compare patch-level outputs ──
 
     compare_patch_1d(elm, outputs,
-                     {{"emv", ELMxxGetEmv},
-                      {"thm", ELMxxGetThm},
-                      {"z0m", ELMxxGetZ0m},
-                      {"z0mv", ELMxxGetZ0mv},
-                      {"z0hv", ELMxxGetZ0hv},
-                      {"z0qv", ELMxxGetZ0qv},
-                      {"displa", ELMxxGetDispla},
-                      {"forc_hgt_u_patch", ELMxxGetForcHgtUPatch},
-                      {"forc_hgt_t_patch", ELMxxGetForcHgtTPatch},
-                      {"forc_hgt_q_patch", ELMxxGetForcHgtQPatch},
-                      {"eflx_sh_tot", ELMxxGetEflxShTot},
-                      {"eflx_lh_tot", ELMxxGetEflxLhTot},
-                      {"eflx_sh_veg", ELMxxGetEflxShVeg},
-                      {"cgrnd", ELMxxGetCgrnd},
-                      {"cgrnds", ELMxxGetCgrnds},
-                      {"cgrndl", ELMxxGetCgrndl},
-                      {"qflx_evap_tot", ELMxxGetQflxEvapTot},
-                      {"qflx_evap_veg", ELMxxGetQflxEvapVeg},
-                      {"qflx_tran_veg", ELMxxGetQflxTranVeg}},
+                     {{"emv", kELMGetEmv},
+                      {"thm", kELMGetThm},
+                      {"z0m", kELMGetZ0m},
+                      {"z0mv", kELMGetZ0mv},
+                      {"z0hv", kELMGetZ0hv},
+                      {"z0qv", kELMGetZ0qv},
+                      {"displa", kELMGetDispla},
+                      {"forc_hgt_u_patch", kELMGetForcHgtUPatch},
+                      {"forc_hgt_t_patch", kELMGetForcHgtTPatch},
+                      {"forc_hgt_q_patch", kELMGetForcHgtQPatch},
+                      {"eflx_sh_tot", kELMGetEflxShTot},
+                      {"eflx_lh_tot", kELMGetEflxLhTot},
+                      {"eflx_sh_veg", kELMGetEflxShVeg},
+                      {"cgrnd", kELMGetCgrnd},
+                      {"cgrnds", kELMGetCgrnds},
+                      {"cgrndl", kELMGetCgrndl},
+                      {"qflx_evap_tot", kELMGetQflxEvapTot},
+                      {"qflx_evap_veg", kELMGetQflxEvapVeg},
+                      {"qflx_tran_veg", kELMGetQflxTranVeg}},
                      RTOL);
 
     // rootr_road_perv (32,10) — output but no getter (urban-related)
     // soilalpha_u — no getter
 
-    ELMxxDestroy(&elm, &ierr);
+    kELMDestroy(&elm, &ierr);
   }
 };
 

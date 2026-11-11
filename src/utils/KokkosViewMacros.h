@@ -1,7 +1,7 @@
-#ifndef ELMXX_KOKKOS_VIEW_MACROS_H
-#define ELMXX_KOKKOS_VIEW_MACROS_H
+#ifndef KELM_KOKKOS_VIEW_MACROS_H
+#define KELM_KOKKOS_VIEW_MACROS_H
 
-namespace ELMXX {
+namespace KELM {
 
 #define DECLARE_HOST_VIEW(suffix, name) HostArray##suffix name##H;
 #define DECLARE_DEVICE_VIEW(suffix, name) Array##suffix name;
@@ -49,6 +49,6 @@ namespace ELMXX {
   ALLOCATE_VIEW(viewname##H, HostArray##suffix, __VA_ARGS__)                   \
   ALLOCATE_VIEW(viewname, Array##suffix, __VA_ARGS__)
 
-} // namespace ELMXX
+} // namespace KELM
 
-#endif // ELMXX_KOKKOS_VIEW_MACROS_H
+#endif // KELM_KOKKOS_VIEW_MACROS_H

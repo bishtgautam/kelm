@@ -1,21 +1,21 @@
 /// @file UrbanAlbedo.cpp
 /// Kokkos launch for UrbanAlbedo.
 ///
-/// Invoked from the C API via ELMxxComputeUrbanAlbedo().
+/// Invoked from the C API via kELMComputeUrbanAlbedo().
 
 #include "main/ELMImpl.h"
 #include "biogeophys/UrbanAlbedoImpl.h"
 
 #include <Kokkos_Core.hpp>
 
-namespace ELMXX {
+namespace KELM {
 
 /// Launch UrbanAlbedo over all urban landunits.
 // ELM: UrbanAlbedoMod :: UrbanAlbedo (driver)
-/// U is the device copy of elm.urban (_p_ELMxx::urbanDevice): the kernels
+/// U is the device copy of elm.urban (_p_kELM::urbanDevice): the kernels
 /// read the record through it instead of capturing it, about a thousand
 /// views (utils/DeviceStructCopy.h).
-void ComputeUrbanAlbedo(_p_ELMxx &elm, const UrbanData *U) {
+void ComputeUrbanAlbedo(_p_kELM &elm, const UrbanData *U) {
   const int nLandunits = elm.urban.numLandunits;
   if (nLandunits == 0) return;
 
@@ -40,8 +40,8 @@ void ComputeUrbanAlbedo(_p_ELMxx &elm, const UrbanData *U) {
   Kokkos::fence();
 }
 
-void ComputeUrbanAlbedo(_p_ELMxx &elm) {
+void ComputeUrbanAlbedo(_p_kELM &elm) {
   ComputeUrbanAlbedo(elm, elm.urbanDevice.Sync(&elm.urban));
 }
 
-} // namespace ELMXX
+} // namespace KELM

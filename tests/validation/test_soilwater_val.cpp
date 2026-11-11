@@ -7,7 +7,7 @@
 /// to the solve rather than to its forcing.
 
 #include "utils/DiagnosticReader.h"
-#include "ELMxx.h"
+#include "kELM.h"
 #include "ValidationFixture.h"
 #include "VarSpec.h"
 #include "main/Constants.h"
@@ -18,7 +18,7 @@
 #include <cmath>
 #include <vector>
 
-using namespace elmxx;
+using namespace kelm;
 
 class SoilWaterValidation : public ValidationFixture {
 protected:
@@ -26,20 +26,20 @@ protected:
   static constexpr double RTOL = 1.0e-11;
 
   /// Set a soil-only (C, NLEVGRND) field from an ELM record of the same shape.
-  void set_soi(ELMxxType elm, const RecordMap &in, const char *name,
-               Setter2D setter, ELMxxErrorCode *ierr) {
+  void set_soi(kELMType elm, const RecordMap &in, const char *name,
+               Setter2D setter, kELMErrorCode *ierr) {
     int n1, n2;
     auto full = get_2d(in, name, n1, n2);
-    ASSERT_GE(n2, ELMXX::NLEVGRND) << name;
+    ASSERT_GE(n2, KELM::NLEVGRND) << name;
     auto nat = extract_natural_columns_2d(full, n1, n2);
-    std::vector<double> trimmed(numNatCol_ * ELMXX::NLEVGRND);
+    std::vector<double> trimmed(numNatCol_ * KELM::NLEVGRND);
     for (int c = 0; c < numNatCol_; ++c)
-      for (int j = 0; j < ELMXX::NLEVGRND; ++j)
-        trimmed[c * ELMXX::NLEVGRND + j] = nat[c * n2 + j];
-    auto cm = to_layout_left(trimmed, numNatCol_, ELMXX::NLEVGRND);
-    int size[2] = {numNatCol_, ELMXX::NLEVGRND};
+      for (int j = 0; j < KELM::NLEVGRND; ++j)
+        trimmed[c * KELM::NLEVGRND + j] = nat[c * n2 + j];
+    auto cm = to_layout_left(trimmed, numNatCol_, KELM::NLEVGRND);
+    int size[2] = {numNatCol_, KELM::NLEVGRND};
     setter(elm, cm.data(), size, ierr);
-    ASSERT_EQ(*ierr, ELMXX_SUCCESS) << name;
+    ASSERT_EQ(*ierr, KELM_SUCCESS) << name;
   }
 
   void validate_timestep(int ts) {
@@ -50,59 +50,59 @@ protected:
                    << " (ELM build predates the soilwater_in/out contract)";
     ASSERT_FALSE(out.empty());
 
-    ELMxxType elm = nullptr;
-    ELMxxErrorCode ierr;
-    ELMxxCreate(numNatCol_, numNatPatch_, 0, &elm, &ierr);
-    ASSERT_EQ(ierr, ELMXX_SUCCESS);
+    kELMType elm = nullptr;
+    kELMErrorCode ierr;
+    kELMCreate(numNatCol_, numNatPatch_, 0, &elm, &ierr);
+    ASSERT_EQ(ierr, KELM_SUCCESS);
 
     // ── Soil hydraulic properties and geometry ──
     // These come from cantemp_in/surfrun_in rather than soilwater_in: they are
     // time-constant, and ELM records them where they are first read.
     auto props = reader().get_inputs("cantemp", ts);
     auto srin = reader().get_inputs("surfrun", ts);
-    set_soi(elm, props, "watsat", ELMxxSetWatsatSoi, &ierr);
-    set_soi(elm, props, "bsw", ELMxxSetBsw, &ierr);
-    set_soi(elm, props, "sucsat", ELMxxSetSucsat, &ierr);
-    set_soi(elm, srin, "hksat", ELMxxSetHksat, &ierr);
+    set_soi(elm, props, "watsat", kELMSetWatsatSoi, &ierr);
+    set_soi(elm, props, "bsw", kELMSetBsw, &ierr);
+    set_soi(elm, props, "sucsat", kELMSetSucsat, &ierr);
+    set_soi(elm, srin, "hksat", kELMSetHksat, &ierr);
 
     // ── Vertical grid ──
-    set_soi(elm, in, "dz", ELMxxSetDzSoi, &ierr);
-    set_soi(elm, in, "zc", ELMxxSetZcSoi, &ierr);
-    set_soi(elm, in, "eff_porosity", ELMxxSetEffPorosity, &ierr);
+    set_soi(elm, in, "dz", kELMSetDzSoi, &ierr);
+    set_soi(elm, in, "zc", kELMSetZcSoi, &ierr);
+    set_soi(elm, in, "eff_porosity", kELMSetEffPorosity, &ierr);
     {
       int n1, n2;
       auto full = get_2d(in, "zi", n1, n2);
-      ASSERT_EQ(n2, ELMXX::NLEVGRND + 1);
+      ASSERT_EQ(n2, KELM::NLEVGRND + 1);
       auto nat = extract_natural_columns_2d(full, n1, n2);
-      auto cm = to_layout_left(nat, numNatCol_, ELMXX::NLEVGRND + 1);
-      int sz[2] = {numNatCol_, ELMXX::NLEVGRND + 1};
-      ELMxxSetZiSoi(elm, cm.data(), sz, &ierr);
-      ASSERT_EQ(ierr, ELMXX_SUCCESS) << "zi";
+      auto cm = to_layout_left(nat, numNatCol_, KELM::NLEVGRND + 1);
+      int sz[2] = {numNatCol_, KELM::NLEVGRND + 1};
+      kELMSetZiSoi(elm, cm.data(), sz, &ierr);
+      ASSERT_EQ(ierr, KELM_SUCCESS) << "zi";
     }
     {
       auto nb = get_int(in, "nlevbed");
       std::vector<int> nat(numNatCol_);
       for (int c = 0; c < numNatCol_; ++c) nat[c] = nb[natural_col_idx_[c]];
-      ELMxxSetNlevbed(elm, nat.data(), numNatCol_, &ierr);
-      ASSERT_EQ(ierr, ELMXX_SUCCESS) << "nlevbed";
+      kELMSetNlevbed(elm, nat.data(), numNatCol_, &ierr);
+      ASSERT_EQ(ierr, KELM_SUCCESS) << "nlevbed";
     }
 
     // ── State entering the solve ──
-    set_soi(elm, in, "h2osoi_liq", ELMxxSetH2osoiLiqSoi, &ierr);
-    set_soi(elm, in, "h2osoi_ice", ELMxxSetH2osoiIceSoi, &ierr);
-    set_soi(elm, in, "qflx_rootsoi", ELMxxSetQflxRootsoi, &ierr);
-    set_col_1d(elm, in, {{"qflx_infl", ELMxxSetQflxInfl},
-                         {"zwt", ELMxxSetZwt}});
+    set_soi(elm, in, "h2osoi_liq", kELMSetH2osoiLiqSoi, &ierr);
+    set_soi(elm, in, "h2osoi_ice", kELMSetH2osoiIceSoi, &ierr);
+    set_soi(elm, in, "qflx_rootsoi", kELMSetQflxRootsoi, &ierr);
+    set_col_1d(elm, in, {{"qflx_infl", kELMSetQflxInfl},
+                         {"zwt", kELMSetZwt}});
 
-    ELMxxComputeSoilWaterNatural(elm, DTIME, &ierr);
-    ASSERT_EQ(ierr, ELMXX_SUCCESS);
+    kELMComputeSoilWaterNatural(elm, DTIME, &ierr);
+    ASSERT_EQ(ierr, KELM_SUCCESS);
 
     // ── Compare the solved liquid profile ──
-    int size[2] = {numNatCol_, ELMXX::NLEVGRND};
-    std::vector<double> cm(numNatCol_ * ELMXX::NLEVGRND);
-    ELMxxGetH2osoiLiqSoi(elm, cm.data(), size, &ierr);
-    ASSERT_EQ(ierr, ELMXX_SUCCESS);
-    auto actual = to_row_major(cm, numNatCol_, ELMXX::NLEVGRND);
+    int size[2] = {numNatCol_, KELM::NLEVGRND};
+    std::vector<double> cm(numNatCol_ * KELM::NLEVGRND);
+    kELMGetH2osoiLiqSoi(elm, cm.data(), size, &ierr);
+    ASSERT_EQ(ierr, KELM_SUCCESS);
+    auto actual = to_row_major(cm, numNatCol_, KELM::NLEVGRND);
 
     int on1, on2;
     auto exp_full = get_2d(out, "h2osoi_liq", on1, on2);
@@ -113,16 +113,16 @@ protected:
     auto nlevbed = get_int(in, "nlevbed");
     for (int c = 0; c < numNatCol_; ++c) {
       const int nb = nlevbed.empty()
-                         ? ELMXX::NLEVGRND
-                         : std::min(nlevbed[natural_col_idx_[c]], ELMXX::NLEVGRND);
+                         ? KELM::NLEVGRND
+                         : std::min(nlevbed[natural_col_idx_[c]], KELM::NLEVGRND);
       for (int j = 0; j < nb; ++j) {
         const double e = expected[c * on2 + j];
-        const double a = actual[c * ELMXX::NLEVGRND + j];
+        const double a = actual[c * KELM::NLEVGRND + j];
         EXPECT_NEAR(a, e, RTOL * std::max(1.0, std::fabs(e)))
             << "ts=" << ts << " h2osoi_liq[" << c << "," << j << "]";
       }
     }
-    ELMxxDestroy(&elm, &ierr);
+    kELMDestroy(&elm, &ierr);
   }
 };
 

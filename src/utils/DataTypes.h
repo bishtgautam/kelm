@@ -1,9 +1,9 @@
-#ifndef ELMXX_DATA_TYPES_H
-#define ELMXX_DATA_TYPES_H
+#ifndef KELM_DATA_TYPES_H
+#define KELM_DATA_TYPES_H
 
 #include <Kokkos_Core.hpp>
 
-namespace ELMXX {
+namespace KELM {
 
 // Standard integer and floating point types
 using I4 = std::int32_t; ///< alias for 32-bit integer
@@ -54,32 +54,32 @@ using HostMemLayout    = MemLayout;
 using HostMemInvLayout = MemInvLayout;
 
 // ---- Kokkos::View type generators ----
-#define ELMXX_MAKE_VIEW_DIMS(N, V, T, ML, MS)                                 \
+#define KELM_MAKE_VIEW_DIMS(N, V, T, ML, MS)                                 \
   using N##1D##T = Kokkos::V<T *, ML, MS>;                                    \
   using N##2D##T = Kokkos::V<T **, ML, MS>;                                   \
   using N##3D##T = Kokkos::V<T ***, ML, MS>;                                  \
   using N##4D##T = Kokkos::V<T ****, ML, MS>;                                 \
   using N##5D##T = Kokkos::V<T *****, ML, MS>;
 
-#define ELMXX_MAKE_VIEW_TYPES(N, V, ML, MS)                                    \
-  ELMXX_MAKE_VIEW_DIMS(N, V, I4, ML, MS)                                      \
-  ELMXX_MAKE_VIEW_DIMS(N, V, I8, ML, MS)                                      \
-  ELMXX_MAKE_VIEW_DIMS(N, V, R4, ML, MS)                                      \
-  ELMXX_MAKE_VIEW_DIMS(N, V, R8, ML, MS)                                      \
-  ELMXX_MAKE_VIEW_DIMS(N, V, Real, ML, MS)
+#define KELM_MAKE_VIEW_TYPES(N, V, ML, MS)                                    \
+  KELM_MAKE_VIEW_DIMS(N, V, I4, ML, MS)                                      \
+  KELM_MAKE_VIEW_DIMS(N, V, I8, ML, MS)                                      \
+  KELM_MAKE_VIEW_DIMS(N, V, R4, ML, MS)                                      \
+  KELM_MAKE_VIEW_DIMS(N, V, R8, ML, MS)                                      \
+  KELM_MAKE_VIEW_DIMS(N, V, Real, ML, MS)
 
 // Device arrays: Array1DR8, Array2DI4, etc.
-ELMXX_MAKE_VIEW_TYPES(Array, View, MemLayout, Kokkos::DefaultExecutionSpace)
+KELM_MAKE_VIEW_TYPES(Array, View, MemLayout, Kokkos::DefaultExecutionSpace)
 
 // Host arrays: HostArray1DR8, HostArray2DI4, etc.
-ELMXX_MAKE_VIEW_TYPES(HostArray, View, HostMemLayout, HostMemSpace)
+KELM_MAKE_VIEW_TYPES(HostArray, View, HostMemLayout, HostMemSpace)
 
-#undef ELMXX_MAKE_VIEW_TYPES
-#undef ELMXX_MAKE_VIEW_DIMS
+#undef KELM_MAKE_VIEW_TYPES
+#undef KELM_MAKE_VIEW_DIMS
 
 template <class T>
 inline constexpr bool isKokkosArray = Kokkos::is_view<T>::value;
 
-} // namespace ELMXX
+} // namespace KELM
 
-#endif // ELMXX_DATA_TYPES_H
+#endif // KELM_DATA_TYPES_H

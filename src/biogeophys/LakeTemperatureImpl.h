@@ -1,5 +1,5 @@
-#ifndef ELMXX_LAKE_TEMPERATURE_IMPL_H
-#define ELMXX_LAKE_TEMPERATURE_IMPL_H
+#ifndef KELM_LAKE_TEMPERATURE_IMPL_H
+#define KELM_LAKE_TEMPERATURE_IMPL_H
 
 /// @file LakeTemperatureImpl.h
 /// Kokkos kernel for lake temperature solve (Crank–Nicolson diffusion,
@@ -18,7 +18,7 @@
 
 #include <Kokkos_Core.hpp>
 
-namespace ELMXX {
+namespace KELM {
 
 // ── Lake temperature constants ──────────────────────────────────────
 
@@ -1027,6 +1027,6 @@ void LakeTemperatureColumn(int c, int p, const LakeTemperatureData &d) {
   d.eflx_gnet_out(p)      = eflx_gnet;
 }
 
-} // namespace ELMXX
+} // namespace KELM
 
-#endif // ELMXX_LAKE_TEMPERATURE_IMPL_H
+#endif // KELM_LAKE_TEMPERATURE_IMPL_H

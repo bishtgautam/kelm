@@ -1,11 +1,11 @@
-#ifndef ELMXX_LAKE_TEMPERATURE_DATA_H
-#define ELMXX_LAKE_TEMPERATURE_DATA_H
+#ifndef KELM_LAKE_TEMPERATURE_DATA_H
+#define KELM_LAKE_TEMPERATURE_DATA_H
 
 #include "main/Constants.h"
 #include "utils/DataTypes.h"
 #include "utils/KokkosViewMacros.h"
 
-namespace ELMXX {
+namespace KELM {
 
 /// Data structure for the LakeTemperature kernel.
 ///
@@ -190,6 +190,6 @@ struct LakeTemperatureData {
   }
 };
 
-} // namespace ELMXX
+} // namespace KELM
 
-#endif // ELMXX_LAKE_TEMPERATURE_DATA_H
+#endif // KELM_LAKE_TEMPERATURE_DATA_H

@@ -6,8 +6,8 @@
 ///   B) Snow covered: emg blend, z0mg=ZSNO, soilbeta < 1, htvp=HSUB
 ///   C) Forcing heights: bare vs vegetated patch
 
-#include <ELMxx.h>
-#include <ELMxxMacros.h>
+#include <kELM.h>
+#include <kELMMacros.h>
 #include <Kokkos_Core.hpp>
 #include <gtest/gtest.h>
 
@@ -33,25 +33,25 @@ static constexpr int NUMPFT   = 16;
 
 class CanopyTemperatureTest : public ::testing::Test {
 protected:
-  ELMxxType elm = nullptr;
-  ELMxxErrorCode ierr;
+  kELMType elm = nullptr;
+  kELMErrorCode ierr;
   static constexpr int NC = 1;   // 1 natural column
   static constexpr int NP = 2;   // 2 patches (bare + veg)
   static constexpr int NU = 0;
 
   void SetUp() override {
-    ELMxxCreate(NC, NP, NU, &elm, &ierr);
-    ASSERT_EQ(ierr, ELMXX_SUCCESS);
+    kELMCreate(NC, NP, NU, &elm, &ierr);
+    ASSERT_EQ(ierr, KELM_SUCCESS);
 
     // Both patches belong to column 0
     int pc[2] = {0, 0};
-    ELMxxSetPatchColumn(elm, pc, NP, &ierr);
-    ASSERT_EQ(ierr, ELMXX_SUCCESS);
+    kELMSetPatchColumn(elm, pc, NP, &ierr);
+    ASSERT_EQ(ierr, KELM_SUCCESS);
 
     // PFT type 1 for both patches (broadleaf evergreen tropical tree)
     int itype[2] = {1, 1};
-    ELMxxSetPatchItype(elm, itype, NP, &ierr);
-    ASSERT_EQ(ierr, ELMXX_SUCCESS);
+    kELMSetPatchItype(elm, itype, NP, &ierr);
+    ASSERT_EQ(ierr, KELM_SUCCESS);
 
     // PFT parameters: z0mr_pft and displar_pft (17 values, index 0..16)
     double z0mr[NUMPFT + 1], displ[NUMPFT + 1];
@@ -59,15 +59,15 @@ protected:
       z0mr[i]  = 0.055;   // typical value
       displ[i] = 0.67;    // typical value
     }
-    ELMxxSetZ0mrPft(elm, z0mr, NUMPFT + 1, &ierr);
-    ASSERT_EQ(ierr, ELMXX_SUCCESS);
-    ELMxxSetDisplarPft(elm, displ, NUMPFT + 1, &ierr);
-    ASSERT_EQ(ierr, ELMXX_SUCCESS);
+    kELMSetZ0mrPft(elm, z0mr, NUMPFT + 1, &ierr);
+    ASSERT_EQ(ierr, KELM_SUCCESS);
+    kELMSetDisplarPft(elm, displ, NUMPFT + 1, &ierr);
+    ASSERT_EQ(ierr, KELM_SUCCESS);
   }
 
   void TearDown() override {
     if (elm) {
-      ELMxxDestroy(&elm, &ierr);
+      kELMDestroy(&elm, &ierr);
     }
   }
 
@@ -81,15 +81,15 @@ protected:
                        double forc_pbot, double forc_q, double forc_th) {
 
     // snl
-    ELMxxSetSnl(elm, &snl, NC, &ierr);
+    kELMSetSnl(elm, &snl, NC, &ierr);
 
     // frac_sno, frac_sno_eff, frac_h2osfc
-    ELMxxSetFracSno(elm, &frac_sno, NC, &ierr);
-    ELMxxSetFracSnoEff(elm, &frac_sno_eff, NC, &ierr);
-    ELMxxSetFracH2osfc(elm, &frac_h2osfc, NC, &ierr);
+    kELMSetFracSno(elm, &frac_sno, NC, &ierr);
+    kELMSetFracSnoEff(elm, &frac_sno_eff, NC, &ierr);
+    kELMSetFracH2osfc(elm, &frac_h2osfc, NC, &ierr);
 
     // t_h2osfc
-    ELMxxSetTH2osfc(elm, &t_h2osfc_K, NC, &ierr);
+    kELMSetTH2osfc(elm, &t_h2osfc_K, NC, &ierr);
 
     // t_soisno: 2D (1 column, 20 levels)
     double t_soisno[NLEVTOT];
@@ -104,7 +104,7 @@ protected:
       t_soisno[top_snow] = t_snow_K;
     }
     int sz20[2] = {NC, NLEVTOT};
-    ELMxxSetTSoisno(elm, t_soisno, sz20, &ierr);
+    kELMSetTSoisno(elm, t_soisno, sz20, &ierr);
 
     // h2osoi_liq, h2osoi_ice, dz: 2D (1 column, 20 levels)
     double h2oliq[NLEVTOT], h2oice[NLEVTOT], dz_arr[NLEVTOT];
@@ -125,13 +125,13 @@ protected:
       int top_snow = NLEVSNO + snl;
       h2oice[top_snow] = 10.0;  // some snow ice
     }
-    ELMxxSetH2osoiLiq(elm, h2oliq, sz20, &ierr);
-    ELMxxSetH2osoiIce(elm, h2oice, sz20, &ierr);
-    ELMxxSetDz(elm, dz_arr, sz20, &ierr);
+    kELMSetH2osoiLiq(elm, h2oliq, sz20, &ierr);
+    kELMSetH2osoiIce(elm, h2oice, sz20, &ierr);
+    kELMSetDz(elm, dz_arr, sz20, &ierr);
 
     // Soil property arrays: 2D (1 column, 10 levels)
-    // Soil property views are (C, NLEVGRND) -- see ELMxx.h. Sizing these
-    // NLEVSOI made every setter return ELMXX_ERR_SIZE_MISMATCH and silently
+    // Soil property views are (C, NLEVGRND) -- see kELM.h. Sizing these
+    // NLEVSOI made every setter return KELM_ERR_SIZE_MISMATCH and silently
     // leave the views zeroed, which drove soilbeta to 1 via wx >= watfc==0.
     double watsat[NLEVGRND], watfc[NLEVGRND], sucsat[NLEVGRND], bsw[NLEVGRND];
     for (int j = 0; j < NLEVGRND; ++j) {
@@ -141,18 +141,18 @@ protected:
       bsw[j]    = bsw0;
     }
     int sz10[2] = {NC, NLEVGRND};
-    ELMxxSetWatsat(elm, watsat, sz10, &ierr);
-    ELMxxSetWatfc(elm, watfc, sz10, &ierr);
-    ELMxxSetSucsat(elm, sucsat, sz10, &ierr);
-    ELMxxSetBsw(elm, bsw, sz10, &ierr);
+    kELMSetWatsat(elm, watsat, sz10, &ierr);
+    kELMSetWatfc(elm, watfc, sz10, &ierr);
+    kELMSetSucsat(elm, sucsat, sz10, &ierr);
+    kELMSetBsw(elm, bsw, sz10, &ierr);
 
     // smpmin
-    ELMxxSetSmpmin(elm, &smpmin, NC, &ierr);
+    kELMSetSmpmin(elm, &smpmin, NC, &ierr);
 
     // Atmospheric forcing (pre-scattered to column)
-    ELMxxSetForcPbotCol(elm, &forc_pbot, NC, &ierr);
-    ELMxxSetForcQCol(elm, &forc_q, NC, &ierr);
-    ELMxxSetForcThCol(elm, &forc_th, NC, &ierr);
+    kELMSetForcPbotCol(elm, &forc_pbot, NC, &ierr);
+    kELMSetForcQCol(elm, &forc_q, NC, &ierr);
+    kELMSetForcThCol(elm, &forc_th, NC, &ierr);
   }
 
   // Helper: set all patch-level inputs (NP patches).
@@ -162,12 +162,12 @@ protected:
                       const double esai[],
                       const int frac_veg_nosno[],
                       const double forc_t[]) {
-    ELMxxSetForcHgtPatch(elm, forc_hgt, NP, &ierr);
-    ELMxxSetHtop(elm, htop, NP, &ierr);
-    ELMxxSetElai(elm, elai, NP, &ierr);
-    ELMxxSetEsai(elm, esai, NP, &ierr);
-    ELMxxSetFracVegNosno(elm, frac_veg_nosno, NP, &ierr);
-    ELMxxSetForcT(elm, forc_t, NP, &ierr);
+    kELMSetForcHgtPatch(elm, forc_hgt, NP, &ierr);
+    kELMSetHtop(elm, htop, NP, &ierr);
+    kELMSetElai(elm, elai, NP, &ierr);
+    kELMSetEsai(elm, esai, NP, &ierr);
+    kELMSetFracVegNosno(elm, frac_veg_nosno, NP, &ierr);
+    kELMSetForcT(elm, forc_t, NP, &ierr);
   }
 };
 
@@ -206,32 +206,32 @@ TEST_F(CanopyTemperatureTest, WarmSoilNoSnow) {
   double forc_t[2]   = {299.0, 299.0};
   SetPatchInputs(forc_hgt, htop, elai, esai, fvn, forc_t);
 
-  ELMxxComputeCanopyTemperature(elm, &ierr);
-  ASSERT_EQ(ierr, ELMXX_SUCCESS);
+  kELMComputeCanopyTemperature(elm, &ierr);
+  ASSERT_EQ(ierr, KELM_SUCCESS);
 
   // ── Verify column outputs ────────────────────────
   double soilbeta_out, emg_out, z0mg_out, htvp_out, t_grnd_out;
   double zii_out, thv_out;
 
-  ELMxxGetSoilbeta(elm, &soilbeta_out, NC, &ierr);
+  kELMGetSoilbeta(elm, &soilbeta_out, NC, &ierr);
   EXPECT_DOUBLE_EQ(soilbeta_out, 1.0);   // wx > watfc → beta = 1
 
-  ELMxxGetEmg(elm, &emg_out, NC, &ierr);
+  kELMGetEmg(elm, &emg_out, NC, &ierr);
   EXPECT_DOUBLE_EQ(emg_out, 0.96);        // no snow → emg = 0.96
 
-  ELMxxGetZ0mg(elm, &z0mg_out, NC, &ierr);
+  kELMGetZ0mg(elm, &z0mg_out, NC, &ierr);
   EXPECT_DOUBLE_EQ(z0mg_out, ZLND);       // no snow → ZLND
 
-  ELMxxGetHtvp(elm, &htvp_out, NC, &ierr);
+  kELMGetHtvp(elm, &htvp_out, NC, &ierr);
   EXPECT_DOUBLE_EQ(htvp_out, HVAP);       // liquid in soil → HVAP
 
-  ELMxxGetTGrnd(elm, &t_grnd_out, NC, &ierr);
+  kELMGetTGrnd(elm, &t_grnd_out, NC, &ierr);
   EXPECT_DOUBLE_EQ(t_grnd_out, 300.0);    // no snow, no h2osfc → t_soil1
 
-  ELMxxGetZii(elm, &zii_out, NC, &ierr);
+  kELMGetZii(elm, &zii_out, NC, &ierr);
   EXPECT_DOUBLE_EQ(zii_out, 1000.0);
 
-  ELMxxGetThv(elm, &thv_out, NC, &ierr);
+  kELMGetThv(elm, &thv_out, NC, &ierr);
   EXPECT_NEAR(thv_out, forc_th * (1.0 + 0.61 * forc_q), 1.0e-12);
 
   // ── Verify patch outputs ─────────────────────────
@@ -239,25 +239,25 @@ TEST_F(CanopyTemperatureTest, WarmSoilNoSnow) {
   double hgt_u[2], hgt_t[2], hgt_q[2];
   double eflx_sh_tot_out[2];
 
-  ELMxxGetEmv(elm, emv_out, NP, &ierr);
+  kELMGetEmv(elm, emv_out, NP, &ierr);
   // Patch 0: bare, elai=0, esai=0 → emv = 1 - exp(0) = 0
   EXPECT_DOUBLE_EQ(emv_out[0], 0.0);
   // Patch 1: elai=4, esai=1 → emv = 1 - exp(-5) ≈ 0.99326
   EXPECT_NEAR(emv_out[1], 1.0 - std::exp(-5.0), 1.0e-12);
 
-  ELMxxGetZ0m(elm, z0m_out, NP, &ierr);
+  kELMGetZ0m(elm, z0m_out, NP, &ierr);
   // z0m = z0mr * htop   (z0mr=0.055)
   EXPECT_NEAR(z0m_out[0], 0.055 * 0.5,  1.0e-14);
   EXPECT_NEAR(z0m_out[1], 0.055 * 17.0, 1.0e-14);
 
-  ELMxxGetDispla(elm, displa_out, NP, &ierr);
+  kELMGetDispla(elm, displa_out, NP, &ierr);
   EXPECT_NEAR(displa_out[0], 0.67 * 0.5,  1.0e-14);
   EXPECT_NEAR(displa_out[1], 0.67 * 17.0, 1.0e-14);
 
   // Forcing heights — bare: forc_hgt + z0mg + displa
-  ELMxxGetForcHgtUPatch(elm, hgt_u, NP, &ierr);
-  ELMxxGetForcHgtTPatch(elm, hgt_t, NP, &ierr);
-  ELMxxGetForcHgtQPatch(elm, hgt_q, NP, &ierr);
+  kELMGetForcHgtUPatch(elm, hgt_u, NP, &ierr);
+  kELMGetForcHgtTPatch(elm, hgt_t, NP, &ierr);
+  kELMGetForcHgtQPatch(elm, hgt_q, NP, &ierr);
 
   double expect_bare = 30.0 + ZLND + 0.67 * 0.5;
   EXPECT_NEAR(hgt_u[0], expect_bare, 1.0e-12);
@@ -271,12 +271,12 @@ TEST_F(CanopyTemperatureTest, WarmSoilNoSnow) {
   EXPECT_NEAR(hgt_q[1], expect_veg, 1.0e-12);
 
   // thm = forc_t + 0.0098 * forc_hgt_t_patch
-  ELMxxGetThm(elm, thm_out, NP, &ierr);
+  kELMGetThm(elm, thm_out, NP, &ierr);
   EXPECT_NEAR(thm_out[0], 299.0 + 0.0098 * expect_bare, 1.0e-12);
   EXPECT_NEAR(thm_out[1], 299.0 + 0.0098 * expect_veg, 1.0e-12);
 
   // Flux init: all should be zero
-  ELMxxGetEflxShTot(elm, eflx_sh_tot_out, NP, &ierr);
+  kELMGetEflxShTot(elm, eflx_sh_tot_out, NP, &ierr);
   EXPECT_DOUBLE_EQ(eflx_sh_tot_out[0], 0.0);
   EXPECT_DOUBLE_EQ(eflx_sh_tot_out[1], 0.0);
 }
@@ -315,12 +315,12 @@ TEST_F(CanopyTemperatureTest, SnowCovered) {
   double forc_t[2]   = {269.0, 269.0};
   SetPatchInputs(forc_hgt, htop, elai, esai, fvn, forc_t);
 
-  ELMxxComputeCanopyTemperature(elm, &ierr);
-  ASSERT_EQ(ierr, ELMXX_SUCCESS);
+  kELMComputeCanopyTemperature(elm, &ierr);
+  ASSERT_EQ(ierr, KELM_SUCCESS);
 
   // ── Column checks ───────────────────────────
   double soilbeta_out;
-  ELMxxGetSoilbeta(elm, &soilbeta_out, NC, &ierr);
+  kELMGetSoilbeta(elm, &soilbeta_out, NC, &ierr);
   // wx < watfc → Lee-Pielke: (1-frac_sno-frac_h2osfc) * 0.25*(1 - cos(pi*fac))^2 + frac_sno + frac_h2osfc
   // fac = max(0.01, min(1, wx/watfc0)) = 0.10/0.25 = 0.4
   // cos_val = cos(pi * 0.4) = cos(0.4*pi) ≈ 0.30901699
@@ -334,22 +334,22 @@ TEST_F(CanopyTemperatureTest, SnowCovered) {
   EXPECT_LT(soilbeta_out, 1.0);  // Less than 1 for dry soil
 
   double emg_out;
-  ELMxxGetEmg(elm, &emg_out, NC, &ierr);
+  kELMGetEmg(elm, &emg_out, NC, &ierr);
   // emg = (1 - 0.8)*0.96 + 0.8*0.97 = 0.192 + 0.776 = 0.968
   EXPECT_NEAR(emg_out, (1.0 - 0.8) * 0.96 + 0.8 * 0.97, 1.0e-14);
 
   double z0mg_out;
-  ELMxxGetZ0mg(elm, &z0mg_out, NC, &ierr);
+  kELMGetZ0mg(elm, &z0mg_out, NC, &ierr);
   EXPECT_DOUBLE_EQ(z0mg_out, ZSNO);  // frac_sno > 0 → ZSNO
 
   double htvp_out;
-  ELMxxGetHtvp(elm, &htvp_out, NC, &ierr);
+  kELMGetHtvp(elm, &htvp_out, NC, &ierr);
   EXPECT_DOUBLE_EQ(htvp_out, HSUB);  // top snow layer: liq=0, ice>0 → HSUB
 
   // t_grnd = frac_sno_eff*t_snow + (1-frac_sno_eff-frac_h2osfc)*t_soil1 + frac_h2osfc*t_h2osfc
   // = 0.8*268 + 0.2*271 = 214.4 + 54.2 = 268.6
   double t_grnd_out;
-  ELMxxGetTGrnd(elm, &t_grnd_out, NC, &ierr);
+  kELMGetTGrnd(elm, &t_grnd_out, NC, &ierr);
   EXPECT_NEAR(t_grnd_out, 0.8 * 268.0 + 0.2 * 271.0, 1.0e-12);
 }
 
@@ -384,17 +384,17 @@ TEST_F(CanopyTemperatureTest, QSatSmokeTest) {
   double forc_t[2]   = {289.0, 289.0};
   SetPatchInputs(forc_hgt, htop, elai, esai, fvn, forc_t);
 
-  ELMxxComputeCanopyTemperature(elm, &ierr);
-  ASSERT_EQ(ierr, ELMXX_SUCCESS);
+  kELMComputeCanopyTemperature(elm, &ierr);
+  ASSERT_EQ(ierr, KELM_SUCCESS);
 
   double qg_out, qg_soil_out, qg_snow_out, qg_h2osfc_out, dqgdT_out;
   double soilalpha_out;
-  ELMxxGetQg(elm, &qg_out, NC, &ierr);
-  ELMxxGetQgSoil(elm, &qg_soil_out, NC, &ierr);
-  ELMxxGetQgSnow(elm, &qg_snow_out, NC, &ierr);
-  ELMxxGetQgH2osfc(elm, &qg_h2osfc_out, NC, &ierr);
-  ELMxxGetDqgdT(elm, &dqgdT_out, NC, &ierr);
-  ELMxxGetSoilalpha(elm, &soilalpha_out, NC, &ierr);
+  kELMGetQg(elm, &qg_out, NC, &ierr);
+  kELMGetQgSoil(elm, &qg_soil_out, NC, &ierr);
+  kELMGetQgSnow(elm, &qg_snow_out, NC, &ierr);
+  kELMGetQgH2osfc(elm, &qg_h2osfc_out, NC, &ierr);
+  kELMGetDqgdT(elm, &dqgdT_out, NC, &ierr);
+  kELMGetSoilalpha(elm, &soilalpha_out, NC, &ierr);
 
   // Physical bounds: qs should be in [0, 0.1] for earth-like conditions
   EXPECT_GT(qg_out, 0.0);
@@ -414,13 +414,13 @@ TEST_F(CanopyTemperatureTest, QSatSmokeTest) {
   // Check t_ssbef = t_soisno (verification of copy)
   double t_ssbef_out[NLEVTOT];
   int sz20[2] = {NC, NLEVTOT};
-  ELMxxGetTSsbef(elm, t_ssbef_out, sz20, &ierr);
-  EXPECT_EQ(ierr, ELMXX_SUCCESS);
+  kELMGetTSsbef(elm, t_ssbef_out, sz20, &ierr);
+  EXPECT_EQ(ierr, KELM_SUCCESS);
   EXPECT_DOUBLE_EQ(t_ssbef_out[NLEVSNO], t_soil1);
 
   // Check t_h2osfc_bef = t_h2osfc
   double t_h2osfc_bef_out;
-  ELMxxGetTH2osfcBef(elm, &t_h2osfc_bef_out, NC, &ierr);
+  kELMGetTH2osfcBef(elm, &t_h2osfc_bef_out, NC, &ierr);
   EXPECT_DOUBLE_EQ(t_h2osfc_bef_out, t_soil1);
 }
 

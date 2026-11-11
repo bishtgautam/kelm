@@ -1,5 +1,5 @@
-#ifndef ELMXX_SOIL_TEMPERATURE_DATA_H
-#define ELMXX_SOIL_TEMPERATURE_DATA_H
+#ifndef KELM_SOIL_TEMPERATURE_DATA_H
+#define KELM_SOIL_TEMPERATURE_DATA_H
 
 /// @file SoilTemperatureData.h
 /// Kokkos view struct for SoilTemperature kernel I/O.
@@ -17,7 +17,7 @@
 
 #include <Kokkos_Core.hpp>
 
-namespace ELMXX {
+namespace KELM {
 
 // NLEVTOT_P1 is defined in Constants.h
 
@@ -55,7 +55,7 @@ struct SoilTemperatureData {
   // dz_h2osfc and c_h2osfc are now OUTPUTS of this kernel, not inputs. ELM
   // recomputes both every step from the current h2osfc/frac_h2osfc inside
   // SoilTemperature (SoilTemperatureMod.F90:418-427) and keeps them as
-  // locals; ELMxx used to READ a dz_h2osfc that elmxx_soil_kernel_init seeds
+  // locals; kELM used to READ a dz_h2osfc that kelm_soil_kernel_init seeds
   // to 0.0 and nothing ever writes again, so c_h2osfc was identically zero
   // and the standing-water node of the solve was meaningless. See G20.
   DECLARE_DEVICE_VIEW(1DR8, dz_h2osfc);     // SSW thickness [m]  (output)
@@ -107,7 +107,7 @@ struct SoilTemperatureData {
   DECLARE_DEVICE_VIEW(1DR8, eflx_h2osfc_to_snow); // SSW→snow heat flux [W/m²]
   DECLARE_DEVICE_VIEW(1DR8, qflx_h2osfc_to_ice);  // SSW→snow ice flux [mm/s]
   // Snowmelt, ELM SoilTemperatureMod.F90:1563/1623. PhaseChange is the only
-  // place ELM produces these; ELMxx computed the melt but threw the mass away,
+  // place ELM produces these; kELM computed the melt but threw the mass away,
   // so SnowWater's `qflx_top_soil = qflx_rain_grnd + qflx_snomelt` lost the
   // whole meltwater term and CanopyHydrology read a qflx_snow_melt of zero.
   DECLARE_DEVICE_VIEW(1DR8, qflx_snomelt);      // snowmelt [mm/s]
@@ -140,7 +140,7 @@ struct SoilTemperatureData {
 
     // Snow
     ALLOCATE_DEVICE_VIEW_UNINIT(snl, Array1DI4, nc)
-    ALLOCATE_DEVICE_VIEW_UNINIT(imelt, Array2DI4, nc, ELMXX::NLEVTOT)
+    ALLOCATE_DEVICE_VIEW_UNINIT(imelt, Array2DI4, nc, KELM::NLEVTOT)
 
     // State
     ALLOCATE_DEVICE_VIEW_UNINIT(t_soisno, Array2DR8, nc, N)
@@ -214,6 +214,6 @@ struct SoilTemperatureData {
 };
 
 
-} // namespace ELMXX
+} // namespace KELM
 
-#endif // ELMXX_SOIL_TEMPERATURE_DATA_H
+#endif // KELM_SOIL_TEMPERATURE_DATA_H

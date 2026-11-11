@@ -1,4 +1,4 @@
-# Test configuration for ELMxx
+# Test configuration for kELM
 cmake_minimum_required(VERSION 3.16)
 
 # Google Test is included with Kokkos

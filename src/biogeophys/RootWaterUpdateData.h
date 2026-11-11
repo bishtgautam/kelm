@@ -1,5 +1,5 @@
-#ifndef ELMXX_ROOT_WATER_UPDATE_DATA_H
-#define ELMXX_ROOT_WATER_UPDATE_DATA_H
+#ifndef KELM_ROOT_WATER_UPDATE_DATA_H
+#define KELM_ROOT_WATER_UPDATE_DATA_H
 
 /// @file RootWaterUpdateData.h
 /// Kokkos view struct for the RootWaterUpdate kernel I/O.
@@ -18,7 +18,7 @@
 
 #include <Kokkos_Core.hpp>
 
-namespace ELMXX {
+namespace KELM {
 
 /// Data for the RootWaterUpdate kernel.
 struct RootWaterUpdateData {
@@ -95,6 +95,6 @@ struct RootWaterUpdateData {
   }
 };
 
-} // namespace ELMXX
+} // namespace KELM
 
-#endif // ELMXX_ROOT_WATER_UPDATE_DATA_H
+#endif // KELM_ROOT_WATER_UPDATE_DATA_H

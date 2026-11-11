@@ -2,7 +2,7 @@
 /// Data-driven validation of UrbanFluxes kernel against Fortran reference.
 ///
 /// Reads inputs/outputs from elm_diagnostics.bin (2x1_brazil case) and compares
-/// ELMxx results against Fortran at rtol = 1e-10 (3-iteration MO stability loop).
+/// kELM results against Fortran at rtol = 1e-10 (3-iteration MO stability loop).
 ///
 /// The binary stores the routine as "urbanflux" (46 inputs, 29 outputs):
 ///   - Gridcell-level forcings (size 2): forc_t, forc_th, forc_q, forc_pbot,
@@ -19,14 +19,14 @@
 /// h2osoi_liq1+h2osoi_ice1 using the Fortran formula.
 
 #include "utils/DiagnosticReader.h"
-#include "ELMxx.h"
+#include "kELM.h"
 #include "UrbanValidationFixture.h"
 #include <Kokkos_Core.hpp>
 #include <algorithm>
 #include <cmath>
 #include <gtest/gtest.h>
 
-using namespace elmxx;
+using namespace kelm;
 
 // ── Wet fraction computation (matches Fortran/ELMpy) ────────────────────
 
@@ -62,11 +62,11 @@ protected:
 
     const int nLU = numUrbanLU_;
 
-    // Create ELMxx instance: 1 dummy natural col/patch, nLU urban landunits
-    ELMxxType elm = nullptr;
-    ELMxxErrorCode ierr;
-    ELMxxCreate(1, 1, nLU, &elm, &ierr);
-    ASSERT_EQ(ierr, ELMXX_SUCCESS);
+    // Create kELM instance: 1 dummy natural col/patch, nLU urban landunits
+    kELMType elm = nullptr;
+    kELMErrorCode ierr;
+    kELMCreate(1, 1, nLU, &elm, &ierr);
+    ASSERT_EQ(ierr, KELM_SUCCESS);
 
     // ══════════════════════════════════════════════════════════════════
     //  Set inputs
@@ -76,38 +76,38 @@ protected:
 
     {
       auto v = extract_urban_lu(get_1d(inputs, "canyon_hwr"));
-      ELMxxSetUrbanCanyonHWR(elm, v.data(), nLU, &ierr);
-      ASSERT_EQ(ierr, ELMXX_SUCCESS);
+      kELMSetUrbanCanyonHWR(elm, v.data(), nLU, &ierr);
+      ASSERT_EQ(ierr, KELM_SUCCESS);
     }
     {
       auto v = extract_urban_lu(get_1d(inputs, "wtroad_perv"));
-      ELMxxSetUrbanWtRoadPerv(elm, v.data(), nLU, &ierr);
-      ASSERT_EQ(ierr, ELMXX_SUCCESS);
+      kELMSetUrbanWtRoadPerv(elm, v.data(), nLU, &ierr);
+      ASSERT_EQ(ierr, KELM_SUCCESS);
     }
     {
       auto v = extract_urban_lu(get_1d(inputs, "z_0_town"));
-      ELMxxSetUrbanZ0Town(elm, v.data(), nLU, &ierr);
-      ASSERT_EQ(ierr, ELMXX_SUCCESS);
+      kELMSetUrbanZ0Town(elm, v.data(), nLU, &ierr);
+      ASSERT_EQ(ierr, KELM_SUCCESS);
     }
     {
       auto v = extract_urban_lu(get_1d(inputs, "z_d_town"));
-      ELMxxSetUrbanZDTown(elm, v.data(), nLU, &ierr);
-      ASSERT_EQ(ierr, ELMXX_SUCCESS);
+      kELMSetUrbanZDTown(elm, v.data(), nLU, &ierr);
+      ASSERT_EQ(ierr, KELM_SUCCESS);
     }
     {
       auto v = extract_urban_lu(get_1d(inputs, "ht_roof"));
-      ELMxxSetUrbanHtRoof(elm, v.data(), nLU, &ierr);
-      ASSERT_EQ(ierr, ELMXX_SUCCESS);
+      kELMSetUrbanHtRoof(elm, v.data(), nLU, &ierr);
+      ASSERT_EQ(ierr, KELM_SUCCESS);
     }
     {
       auto v = extract_urban_lu(get_1d(inputs, "wtlunit_roof"));
-      ELMxxSetUrbanWtRoof(elm, v.data(), nLU, &ierr);
-      ASSERT_EQ(ierr, ELMXX_SUCCESS);
+      kELMSetUrbanWtRoof(elm, v.data(), nLU, &ierr);
+      ASSERT_EQ(ierr, KELM_SUCCESS);
     }
     {
       auto v = extract_urban_lu(get_1d(inputs, "wind_hgt_canyon"));
-      ELMxxSetUrbanWindHgtCanyon(elm, v.data(), nLU, &ierr);
-      ASSERT_EQ(ierr, ELMXX_SUCCESS);
+      kELMSetUrbanWindHgtCanyon(elm, v.data(), nLU, &ierr);
+      ASSERT_EQ(ierr, KELM_SUCCESS);
     }
 
     // ── Atmospheric forcing (gridcell-level → per-LU broadcast) ──
@@ -136,20 +136,20 @@ protected:
         v[i] = forc_v[gc_0based];
       }
 
-      ELMxxSetUrbanForcT(elm, t.data(), nLU, &ierr);
-      ASSERT_EQ(ierr, ELMXX_SUCCESS);
-      ELMxxSetUrbanForcTh(elm, th.data(), nLU, &ierr);
-      ASSERT_EQ(ierr, ELMXX_SUCCESS);
-      ELMxxSetUrbanForcQ(elm, q.data(), nLU, &ierr);
-      ASSERT_EQ(ierr, ELMXX_SUCCESS);
-      ELMxxSetUrbanForcPbot(elm, pbot.data(), nLU, &ierr);
-      ASSERT_EQ(ierr, ELMXX_SUCCESS);
-      ELMxxSetUrbanForcRho(elm, rho.data(), nLU, &ierr);
-      ASSERT_EQ(ierr, ELMXX_SUCCESS);
-      ELMxxSetUrbanForcU(elm, u.data(), nLU, &ierr);
-      ASSERT_EQ(ierr, ELMXX_SUCCESS);
-      ELMxxSetUrbanForcV(elm, v.data(), nLU, &ierr);
-      ASSERT_EQ(ierr, ELMXX_SUCCESS);
+      kELMSetUrbanForcT(elm, t.data(), nLU, &ierr);
+      ASSERT_EQ(ierr, KELM_SUCCESS);
+      kELMSetUrbanForcTh(elm, th.data(), nLU, &ierr);
+      ASSERT_EQ(ierr, KELM_SUCCESS);
+      kELMSetUrbanForcQ(elm, q.data(), nLU, &ierr);
+      ASSERT_EQ(ierr, KELM_SUCCESS);
+      kELMSetUrbanForcPbot(elm, pbot.data(), nLU, &ierr);
+      ASSERT_EQ(ierr, KELM_SUCCESS);
+      kELMSetUrbanForcRho(elm, rho.data(), nLU, &ierr);
+      ASSERT_EQ(ierr, KELM_SUCCESS);
+      kELMSetUrbanForcU(elm, u.data(), nLU, &ierr);
+      ASSERT_EQ(ierr, KELM_SUCCESS);
+      kELMSetUrbanForcV(elm, v.data(), nLU, &ierr);
+      ASSERT_EQ(ierr, KELM_SUCCESS);
     }
 
     // ── Height forcing (patch-level → per-LU via roof patch) ──
@@ -158,10 +158,10 @@ protected:
       auto full_hgt_t = get_1d(inputs, "forc_hgt_t_patch");
       auto hgt_u = extract_forcing_per_lu(full_hgt_u);
       auto hgt_t = extract_forcing_per_lu(full_hgt_t);
-      ELMxxSetUrbanForcHgtU(elm, hgt_u.data(), nLU, &ierr);
-      ASSERT_EQ(ierr, ELMXX_SUCCESS);
-      ELMxxSetUrbanForcHgtT(elm, hgt_t.data(), nLU, &ierr);
-      ASSERT_EQ(ierr, ELMXX_SUCCESS);
+      kELMSetUrbanForcHgtU(elm, hgt_u.data(), nLU, &ierr);
+      ASSERT_EQ(ierr, KELM_SUCCESS);
+      kELMSetUrbanForcHgtT(elm, hgt_t.data(), nLU, &ierr);
+      ASSERT_EQ(ierr, KELM_SUCCESS);
     }
 
     // ── Surface temperatures (column-level → per-surface) ──
@@ -169,41 +169,41 @@ protected:
       auto full_tgrnd = get_1d(inputs, "t_grnd");
       {
         auto v = extract_surface_col(full_tgrnd, roof_col_idx_);
-        ELMxxSetUrbanTempRoof(elm, v.data(), nLU, &ierr);
-        ASSERT_EQ(ierr, ELMXX_SUCCESS);
+        kELMSetUrbanTempRoof(elm, v.data(), nLU, &ierr);
+        ASSERT_EQ(ierr, KELM_SUCCESS);
       }
       {
         auto v = extract_surface_col(full_tgrnd, sunwall_col_idx_);
-        ELMxxSetUrbanTempSunWall(elm, v.data(), nLU, &ierr);
-        ASSERT_EQ(ierr, ELMXX_SUCCESS);
+        kELMSetUrbanTempSunWall(elm, v.data(), nLU, &ierr);
+        ASSERT_EQ(ierr, KELM_SUCCESS);
       }
       {
         auto v = extract_surface_col(full_tgrnd, shadewall_col_idx_);
-        ELMxxSetUrbanTempShadeWall(elm, v.data(), nLU, &ierr);
-        ASSERT_EQ(ierr, ELMXX_SUCCESS);
+        kELMSetUrbanTempShadeWall(elm, v.data(), nLU, &ierr);
+        ASSERT_EQ(ierr, KELM_SUCCESS);
       }
       {
         auto v = extract_surface_col(full_tgrnd, improad_col_idx_);
-        ELMxxSetUrbanTempImpRoad(elm, v.data(), nLU, &ierr);
-        ASSERT_EQ(ierr, ELMXX_SUCCESS);
+        kELMSetUrbanTempImpRoad(elm, v.data(), nLU, &ierr);
+        ASSERT_EQ(ierr, KELM_SUCCESS);
       }
       {
         auto v = extract_surface_col(full_tgrnd, perroad_col_idx_);
-        ELMxxSetUrbanTempPerRoad(elm, v.data(), nLU, &ierr);
-        ASSERT_EQ(ierr, ELMXX_SUCCESS);
+        kELMSetUrbanTempPerRoad(elm, v.data(), nLU, &ierr);
+        ASSERT_EQ(ierr, KELM_SUCCESS);
       }
     }
 
     // ── Canyon air state (landunit-level, in/out) ──
     {
       auto v = extract_urban_lu(get_1d(inputs, "taf"));
-      ELMxxSetUrbanTaf(elm, v.data(), nLU, &ierr);
-      ASSERT_EQ(ierr, ELMXX_SUCCESS);
+      kELMSetUrbanTaf(elm, v.data(), nLU, &ierr);
+      ASSERT_EQ(ierr, KELM_SUCCESS);
     }
     {
       auto v = extract_urban_lu(get_1d(inputs, "qaf"));
-      ELMxxSetUrbanQaf(elm, v.data(), nLU, &ierr);
-      ASSERT_EQ(ierr, ELMXX_SUCCESS);
+      kELMSetUrbanQaf(elm, v.data(), nLU, &ierr);
+      ASSERT_EQ(ierr, KELM_SUCCESS);
     }
 
     // ── Wet fractions (computed from column-level snow_depth, h2osoi) ──
@@ -218,8 +218,8 @@ protected:
         int c = roof_col_idx_[i];
         fwet_roof[i] = compute_urban_fwet(full_sd[c], full_liq[c], full_ice[c]);
       }
-      ELMxxSetUrbanFwetRoof(elm, fwet_roof.data(), nLU, &ierr);
-      ASSERT_EQ(ierr, ELMXX_SUCCESS);
+      kELMSetUrbanFwetRoof(elm, fwet_roof.data(), nLU, &ierr);
+      ASSERT_EQ(ierr, KELM_SUCCESS);
 
       // Impervious road wet fraction
       std::vector<double> fwet_improad(nLU);
@@ -228,8 +228,8 @@ protected:
         fwet_improad[i] =
             compute_urban_fwet(full_sd[c], full_liq[c], full_ice[c]);
       }
-      ELMxxSetUrbanFwetImproad(elm, fwet_improad.data(), nLU, &ierr);
-      ASSERT_EQ(ierr, ELMXX_SUCCESS);
+      kELMSetUrbanFwetImproad(elm, fwet_improad.data(), nLU, &ierr);
+      ASSERT_EQ(ierr, KELM_SUCCESS);
     }
 
     // ── Ground humidity (ELM's qg/dqgdT from CanopyTemperature) and the
@@ -243,25 +243,25 @@ protected:
       for (int s = 0; s < 5; ++s) {
         auto qg = extract_surface_col(full_qg, *colIdx[s]);
         auto dq = extract_surface_col(full_dqgdt, *colIdx[s]);
-        ELMxxSetUrbanQg(elm, s, qg.data(), nLU, &ierr);
-        ASSERT_EQ(ierr, ELMXX_SUCCESS);
-        ELMxxSetUrbanDqgdT(elm, s, dq.data(), nLU, &ierr);
-        ASSERT_EQ(ierr, ELMXX_SUCCESS);
+        kELMSetUrbanQg(elm, s, qg.data(), nLU, &ierr);
+        ASSERT_EQ(ierr, KELM_SUCCESS);
+        kELMSetUrbanDqgdT(elm, s, dq.data(), nLU, &ierr);
+        ASSERT_EQ(ierr, KELM_SUCCESS);
       }
       auto alpha = extract_surface_col(get_1d(inputs, "soilalpha_u"), perroad_col_idx_);
-      ELMxxSetUrbanSoilalphaU(elm, alpha.data(), nLU, &ierr);
-      ASSERT_EQ(ierr, ELMXX_SUCCESS);
+      kELMSetUrbanSoilalphaU(elm, alpha.data(), nLU, &ierr);
+      ASSERT_EQ(ierr, KELM_SUCCESS);
       auto fsno = extract_surface_col(get_1d(inputs, "frac_sno"), perroad_col_idx_);
-      ELMxxSetUrbanFracSnoPerRoad(elm, fsno.data(), nLU, &ierr);
-      ASSERT_EQ(ierr, ELMXX_SUCCESS);
+      kELMSetUrbanFracSnoPerRoad(elm, fsno.data(), nLU, &ierr);
+      ASSERT_EQ(ierr, KELM_SUCCESS);
     }
 
     // ══════════════════════════════════════════════════════════════════
     //  Run the kernel
     // ══════════════════════════════════════════════════════════════════
 
-    ELMxxComputeUrbanFluxes(elm, &ierr);
-    ASSERT_EQ(ierr, ELMXX_SUCCESS);
+    kELMComputeUrbanFluxes(elm, &ierr);
+    ASSERT_EQ(ierr, KELM_SUCCESS);
 
     // ══════════════════════════════════════════════════════════════════
     //  Compare outputs
@@ -275,15 +275,15 @@ protected:
     {
       std::vector<double> actual(nLU);
       auto expected = extract_urban_lu(get_1d(outputs, "taf"));
-      ELMxxGetUrbanTaf(elm, actual.data(), nLU, &ierr);
-      ASSERT_EQ(ierr, ELMXX_SUCCESS);
+      kELMGetUrbanTaf(elm, actual.data(), nLU, &ierr);
+      ASSERT_EQ(ierr, KELM_SUCCESS);
       expect_near_1d(actual.data(), expected, nLU, RTOL, "taf");
     }
     {
       std::vector<double> actual(nLU);
       auto expected = extract_urban_lu(get_1d(outputs, "qaf"));
-      ELMxxGetUrbanQaf(elm, actual.data(), nLU, &ierr);
-      ASSERT_EQ(ierr, ELMXX_SUCCESS);
+      kELMGetUrbanQaf(elm, actual.data(), nLU, &ierr);
+      ASSERT_EQ(ierr, KELM_SUCCESS);
       expect_near_1d(actual.data(), expected, nLU, RTOL, "qaf");
     }
 
@@ -292,36 +292,36 @@ protected:
     auto out_cgrnds = get_1d(outputs, "cgrnds");
     {
       std::vector<double> actual(nLU);
-      ELMxxGetUrbanCgrndsRoof(elm, actual.data(), nLU, &ierr);
-      ASSERT_EQ(ierr, ELMXX_SUCCESS);
+      kELMGetUrbanCgrndsRoof(elm, actual.data(), nLU, &ierr);
+      ASSERT_EQ(ierr, KELM_SUCCESS);
       auto expected = extract_surface_patch(out_cgrnds, roof_patch_idx_);
       expect_near_1d(actual.data(), expected, nLU, RTOL, "cgrnds.roof");
     }
     {
       std::vector<double> actual(nLU);
-      ELMxxGetUrbanCgrndsSunWall(elm, actual.data(), nLU, &ierr);
-      ASSERT_EQ(ierr, ELMXX_SUCCESS);
+      kELMGetUrbanCgrndsSunWall(elm, actual.data(), nLU, &ierr);
+      ASSERT_EQ(ierr, KELM_SUCCESS);
       auto expected = extract_surface_patch(out_cgrnds, sunwall_patch_idx_);
       expect_near_1d(actual.data(), expected, nLU, RTOL, "cgrnds.sunwall");
     }
     {
       std::vector<double> actual(nLU);
-      ELMxxGetUrbanCgrndsShadeWall(elm, actual.data(), nLU, &ierr);
-      ASSERT_EQ(ierr, ELMXX_SUCCESS);
+      kELMGetUrbanCgrndsShadeWall(elm, actual.data(), nLU, &ierr);
+      ASSERT_EQ(ierr, KELM_SUCCESS);
       auto expected = extract_surface_patch(out_cgrnds, shadewall_patch_idx_);
       expect_near_1d(actual.data(), expected, nLU, RTOL, "cgrnds.shadewall");
     }
     {
       std::vector<double> actual(nLU);
-      ELMxxGetUrbanCgrndsImpRoad(elm, actual.data(), nLU, &ierr);
-      ASSERT_EQ(ierr, ELMXX_SUCCESS);
+      kELMGetUrbanCgrndsImpRoad(elm, actual.data(), nLU, &ierr);
+      ASSERT_EQ(ierr, KELM_SUCCESS);
       auto expected = extract_surface_patch(out_cgrnds, improad_patch_idx_);
       expect_near_1d(actual.data(), expected, nLU, RTOL, "cgrnds.improad");
     }
     {
       std::vector<double> actual(nLU);
-      ELMxxGetUrbanCgrndsPerRoad(elm, actual.data(), nLU, &ierr);
-      ASSERT_EQ(ierr, ELMXX_SUCCESS);
+      kELMGetUrbanCgrndsPerRoad(elm, actual.data(), nLU, &ierr);
+      ASSERT_EQ(ierr, KELM_SUCCESS);
       auto expected = extract_surface_patch(out_cgrnds, perroad_patch_idx_);
       expect_near_1d(actual.data(), expected, nLU, RTOL, "cgrnds.perroad");
     }
@@ -331,8 +331,8 @@ protected:
     auto out_cgrndl = get_1d(outputs, "cgrndl");
     {
       std::vector<double> actual(nLU);
-      ELMxxGetUrbanCgrndlRoof(elm, actual.data(), nLU, &ierr);
-      ASSERT_EQ(ierr, ELMXX_SUCCESS);
+      kELMGetUrbanCgrndlRoof(elm, actual.data(), nLU, &ierr);
+      ASSERT_EQ(ierr, KELM_SUCCESS);
       auto expected = extract_surface_patch(out_cgrndl, roof_patch_idx_);
       expect_near_1d(actual.data(), expected, nLU, RTOL, "cgrndl.roof");
     }
@@ -342,39 +342,39 @@ protected:
     auto out_eflx_sh = get_1d(outputs, "eflx_sh_grnd");
     {
       std::vector<double> actual(nLU);
-      ELMxxGetUrbanEflxShGrndRoof(elm, actual.data(), nLU, &ierr);
-      ASSERT_EQ(ierr, ELMXX_SUCCESS);
+      kELMGetUrbanEflxShGrndRoof(elm, actual.data(), nLU, &ierr);
+      ASSERT_EQ(ierr, KELM_SUCCESS);
       auto expected = extract_surface_patch(out_eflx_sh, roof_patch_idx_);
       expect_near_1d(actual.data(), expected, nLU, RTOL, "eflx_sh_grnd.roof");
     }
     {
       std::vector<double> actual(nLU);
-      ELMxxGetUrbanEflxShGrndSunWall(elm, actual.data(), nLU, &ierr);
-      ASSERT_EQ(ierr, ELMXX_SUCCESS);
+      kELMGetUrbanEflxShGrndSunWall(elm, actual.data(), nLU, &ierr);
+      ASSERT_EQ(ierr, KELM_SUCCESS);
       auto expected = extract_surface_patch(out_eflx_sh, sunwall_patch_idx_);
       expect_near_1d(actual.data(), expected, nLU, RTOL,
                      "eflx_sh_grnd.sunwall");
     }
     {
       std::vector<double> actual(nLU);
-      ELMxxGetUrbanEflxShGrndShadeWall(elm, actual.data(), nLU, &ierr);
-      ASSERT_EQ(ierr, ELMXX_SUCCESS);
+      kELMGetUrbanEflxShGrndShadeWall(elm, actual.data(), nLU, &ierr);
+      ASSERT_EQ(ierr, KELM_SUCCESS);
       auto expected = extract_surface_patch(out_eflx_sh, shadewall_patch_idx_);
       expect_near_1d(actual.data(), expected, nLU, RTOL,
                      "eflx_sh_grnd.shadewall");
     }
     {
       std::vector<double> actual(nLU);
-      ELMxxGetUrbanEflxShGrndImpRoad(elm, actual.data(), nLU, &ierr);
-      ASSERT_EQ(ierr, ELMXX_SUCCESS);
+      kELMGetUrbanEflxShGrndImpRoad(elm, actual.data(), nLU, &ierr);
+      ASSERT_EQ(ierr, KELM_SUCCESS);
       auto expected = extract_surface_patch(out_eflx_sh, improad_patch_idx_);
       expect_near_1d(actual.data(), expected, nLU, RTOL,
                      "eflx_sh_grnd.improad");
     }
     {
       std::vector<double> actual(nLU);
-      ELMxxGetUrbanEflxShGrndPerRoad(elm, actual.data(), nLU, &ierr);
-      ASSERT_EQ(ierr, ELMXX_SUCCESS);
+      kELMGetUrbanEflxShGrndPerRoad(elm, actual.data(), nLU, &ierr);
+      ASSERT_EQ(ierr, KELM_SUCCESS);
       auto expected = extract_surface_patch(out_eflx_sh, perroad_patch_idx_);
       expect_near_1d(actual.data(), expected, nLU, RTOL,
                      "eflx_sh_grnd.perroad");
@@ -385,16 +385,16 @@ protected:
     auto out_qflx_evap = get_1d(outputs, "qflx_evap_soi");
     {
       std::vector<double> actual(nLU);
-      ELMxxGetUrbanQflxEvapSoilRoof(elm, actual.data(), nLU, &ierr);
-      ASSERT_EQ(ierr, ELMXX_SUCCESS);
+      kELMGetUrbanQflxEvapSoilRoof(elm, actual.data(), nLU, &ierr);
+      ASSERT_EQ(ierr, KELM_SUCCESS);
       auto expected = extract_surface_patch(out_qflx_evap, roof_patch_idx_);
       expect_near_1d(actual.data(), expected, nLU, RTOL,
                      "qflx_evap_soi.roof");
     }
     {
       std::vector<double> actual(nLU);
-      ELMxxGetUrbanQflxEvapSoilPerRoad(elm, actual.data(), nLU, &ierr);
-      ASSERT_EQ(ierr, ELMXX_SUCCESS);
+      kELMGetUrbanQflxEvapSoilPerRoad(elm, actual.data(), nLU, &ierr);
+      ASSERT_EQ(ierr, KELM_SUCCESS);
       auto expected = extract_surface_patch(out_qflx_evap, perroad_patch_idx_);
       expect_near_1d(actual.data(), expected, nLU, RTOL,
                      "qflx_evap_soi.perroad");
@@ -405,16 +405,16 @@ protected:
     auto out_qflx_tran = get_1d(outputs, "qflx_tran_veg");
     {
       std::vector<double> actual(nLU);
-      ELMxxGetUrbanQflxTranEvapPerRoad(elm, actual.data(), nLU, &ierr);
-      ASSERT_EQ(ierr, ELMXX_SUCCESS);
+      kELMGetUrbanQflxTranEvapPerRoad(elm, actual.data(), nLU, &ierr);
+      ASSERT_EQ(ierr, KELM_SUCCESS);
       auto expected = extract_surface_patch(out_qflx_tran, perroad_patch_idx_);
       expect_near_1d(actual.data(), expected, nLU, RTOL,
                      "qflx_tran_veg.perroad");
     }
 
     // Clean up
-    ELMxxDestroy(&elm, &ierr);
-    ASSERT_EQ(ierr, ELMXX_SUCCESS);
+    kELMDestroy(&elm, &ierr);
+    ASSERT_EQ(ierr, KELM_SUCCESS);
   }
 };
 
@@ -444,8 +444,8 @@ TEST_F(UrbanFluxValidation, AllTimesteps) {
 
 int main(int argc, char **argv) {
   ::testing::InitGoogleTest(&argc, argv);
-  ELMxxKokkosInitialize();
+  kELMKokkosInitialize();
   int result = RUN_ALL_TESTS();
-  ELMxxKokkosFinalize();
+  kELMKokkosFinalize();
   return result;
 }

@@ -4,20 +4,20 @@
 /// Carries both halves of ELM's BalanceCheckMod: `BeginColWaterBalance`, which
 /// takes the inventory at the top of the step, and `ColWaterBalanceCheck`,
 /// which differences it at the end. Porting the first also fixed an existing
-/// defect on its own: ELMxx's
+/// defect on its own: kELM's
 /// `endwb` (HydrologyDrainageImpl.h) reads `naturalCol.h2ocan_col`, which had
-/// no producer -- written only by an `ELMxxSet*` setter the Fortran side never
+/// no producer -- written only by an `kELMSet*` setter the Fortran side never
 /// calls -- so the water inventory was silently missing its canopy term while
 /// the real canopy water sat in `naturalPatch.h2ocan`. ELM fills that column
 /// view by p2c inside BeginColWaterBalance itself
 /// (BalanceCheckMod.F90:93-95), so porting this routine supplies it.
-#ifndef ELMXX_BALANCE_CHECK_DATA_H
-#define ELMXX_BALANCE_CHECK_DATA_H
+#ifndef KELM_BALANCE_CHECK_DATA_H
+#define KELM_BALANCE_CHECK_DATA_H
 
 #include "utils/DataTypes.h"
 #include "utils/KokkosViewMacros.h"
 
-namespace ELMXX {
+namespace KELM {
 
 struct BalanceCheckData {
   int numCols;
@@ -115,6 +115,6 @@ struct BalanceCheckData {
   DECLARE_DEVICE_VIEW(1DReal, netrad)
 };
 
-} // namespace ELMXX
+} // namespace KELM
 
-#endif // ELMXX_BALANCE_CHECK_DATA_H
+#endif // KELM_BALANCE_CHECK_DATA_H

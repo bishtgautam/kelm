@@ -1,7 +1,7 @@
 /// @file SoilTemperature_GroundHeatFluxData.h
 /// View-aliasing struct for the ground surface energy balance.
-#ifndef ELMXX_SOIL_TEMPERATURE_GROUND_HEAT_FLUX_DATA_H
-#define ELMXX_SOIL_TEMPERATURE_GROUND_HEAT_FLUX_DATA_H
+#ifndef KELM_SOIL_TEMPERATURE_GROUND_HEAT_FLUX_DATA_H
+#define KELM_SOIL_TEMPERATURE_GROUND_HEAT_FLUX_DATA_H
 
 #include "main/Constants.h"
 #include "utils/DataTypes.h"
@@ -9,7 +9,7 @@
 
 #include <Kokkos_Core.hpp>
 
-namespace ELMXX {
+namespace KELM {
 
 /// Inputs and outputs of ELM's ComputeGroundHeatFluxAndDeriv, non-urban branch.
 ///
@@ -62,6 +62,6 @@ struct GroundHeatFluxData {
   DECLARE_DEVICE_VIEW(1DReal, qflx_tran_veg_col);
 };
 
-} // namespace ELMXX
+} // namespace KELM
 
-#endif // ELMXX_SOIL_TEMPERATURE_GROUND_HEAT_FLUX_DATA_H
+#endif // KELM_SOIL_TEMPERATURE_GROUND_HEAT_FLUX_DATA_H

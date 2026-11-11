@@ -9,8 +9,8 @@
 ///
 /// All tests use the C API (create→set→compute→get→check).
 
-#include <ELMxx.h>
-#include <ELMxxMacros.h>
+#include <kELM.h>
+#include <kELMMacros.h>
 #include <Kokkos_Core.hpp>
 #include <gtest/gtest.h>
 
@@ -36,31 +36,31 @@ static constexpr int ITMAX     = 41;
 
 class CanopyFluxesTest : public ::testing::Test {
 protected:
-  ELMxxType elm = nullptr;
-  ELMxxErrorCode ierr;
+  kELMType elm = nullptr;
+  kELMErrorCode ierr;
   static constexpr int NC = 1;   // 1 natural column
   static constexpr int NP = 1;   // 1 vegetated patch
   static constexpr int NU = 0;
   static constexpr double DTIME = 1800.0;  // 30-min timestep
 
   void SetUp() override {
-    ELMxxCreate(NC, NP, NU, &elm, &ierr);
-    ASSERT_EQ(ierr, ELMXX_SUCCESS);
+    kELMCreate(NC, NP, NU, &elm, &ierr);
+    ASSERT_EQ(ierr, KELM_SUCCESS);
 
     // Patch belongs to column 0
     int pc[1] = {0};
-    ELMxxSetPatchColumn(elm, pc, NP, &ierr);
-    ASSERT_EQ(ierr, ELMXX_SUCCESS);
+    kELMSetPatchColumn(elm, pc, NP, &ierr);
+    ASSERT_EQ(ierr, KELM_SUCCESS);
 
     // PFT type 1 (needleleaf evergreen temperate tree)
     int itype[1] = {1};
-    ELMxxSetPatchItype(elm, itype, NP, &ierr);
-    ASSERT_EQ(ierr, ELMXX_SUCCESS);
+    kELMSetPatchItype(elm, itype, NP, &ierr);
+    ASSERT_EQ(ierr, KELM_SUCCESS);
 
     // frac_veg_nosno = 1 (vegetated)
     int fvn[1] = {1};
-    ELMxxSetFracVegNosno(elm, fvn, NP, &ierr);
-    ASSERT_EQ(ierr, ELMXX_SUCCESS);
+    kELMSetFracVegNosno(elm, fvn, NP, &ierr);
+    ASSERT_EQ(ierr, KELM_SUCCESS);
 
     // PFT parameters
     double z0mr[NUMPFT + 1], displ[NUMPFT + 1];
@@ -68,13 +68,13 @@ protected:
       z0mr[i]  = 0.055;
       displ[i] = 0.67;
     }
-    ELMxxSetZ0mrPft(elm, z0mr, NUMPFT + 1, &ierr);
-    ELMxxSetDisplarPft(elm, displ, NUMPFT + 1, &ierr);
+    kELMSetZ0mrPft(elm, z0mr, NUMPFT + 1, &ierr);
+    kELMSetDisplarPft(elm, displ, NUMPFT + 1, &ierr);
   }
 
   void TearDown() override {
     if (elm) {
-      ELMxxDestroy(&elm, &ierr);
+      kELMDestroy(&elm, &ierr);
     }
   }
 
@@ -93,22 +93,22 @@ protected:
 
     // ── Column-level CanopyTemperature inputs ──
     int snl[1] = {0};
-    ELMxxSetSnl(elm, snl, NC, &ierr);
+    kELMSetSnl(elm, snl, NC, &ierr);
 
     double frac_sno[1] = {0.0};
-    ELMxxSetFracSno(elm, frac_sno, NC, &ierr);
+    kELMSetFracSno(elm, frac_sno, NC, &ierr);
     double frac_sno_eff[1] = {0.0};
-    ELMxxSetFracSnoEff(elm, frac_sno_eff, NC, &ierr);
+    kELMSetFracSnoEff(elm, frac_sno_eff, NC, &ierr);
     double frac_h2osfc[1] = {0.0};
-    ELMxxSetFracH2osfc(elm, frac_h2osfc, NC, &ierr);
+    kELMSetFracH2osfc(elm, frac_h2osfc, NC, &ierr);
     double t_h2osfc[1] = {t_soil_K};
-    ELMxxSetTH2osfc(elm, t_h2osfc, NC, &ierr);
+    kELMSetTH2osfc(elm, t_h2osfc, NC, &ierr);
 
     // t_soisno: all levels at t_soil_K
     double t_soisno[NLEVTOT];
     for (int j = 0; j < NLEVTOT; ++j) t_soisno[j] = t_soil_K;
     int sz2d[2] = {NC, NLEVTOT};
-    ELMxxSetTSoisno(elm, t_soisno, sz2d, &ierr);
+    kELMSetTSoisno(elm, t_soisno, sz2d, &ierr);
 
     // Soil hydraulic properties
     double h2osoi_liq[NLEVTOT] = {};
@@ -119,9 +119,9 @@ protected:
       h2osoi_ice[j] = 0.0;
       dz[j] = 0.1;
     }
-    ELMxxSetH2osoiLiq(elm, h2osoi_liq, sz2d, &ierr);
-    ELMxxSetH2osoiIce(elm, h2osoi_ice, sz2d, &ierr);
-    ELMxxSetDz(elm, dz, sz2d, &ierr);
+    kELMSetH2osoiLiq(elm, h2osoi_liq, sz2d, &ierr);
+    kELMSetH2osoiIce(elm, h2osoi_ice, sz2d, &ierr);
+    kELMSetDz(elm, dz, sz2d, &ierr);
 
     double watsat[NLEVSOI], watfc[NLEVSOI];
     for (int j = 0; j < NLEVSOI; ++j) {
@@ -129,77 +129,77 @@ protected:
       watfc[j]  = 0.25;
     }
     int sz_soil[2] = {NC, NLEVSOI};
-    ELMxxSetWatsat(elm, watsat, sz_soil, &ierr);
-    ELMxxSetWatfc(elm, watfc, sz_soil, &ierr);
+    kELMSetWatsat(elm, watsat, sz_soil, &ierr);
+    kELMSetWatfc(elm, watfc, sz_soil, &ierr);
 
     double sucsat[NLEVSOI], bsw[NLEVSOI];
     for (int j = 0; j < NLEVSOI; ++j) {
       sucsat[j] = 100.0;
       bsw[j]    = 5.0;
     }
-    ELMxxSetSucsat(elm, sucsat, sz_soil, &ierr);
-    ELMxxSetBsw(elm, bsw, sz_soil, &ierr);
+    kELMSetSucsat(elm, sucsat, sz_soil, &ierr);
+    kELMSetBsw(elm, bsw, sz_soil, &ierr);
     double smpmin[1] = {-1.0e8};
-    ELMxxSetSmpmin(elm, smpmin, NC, &ierr);
+    kELMSetSmpmin(elm, smpmin, NC, &ierr);
 
     // Column-level forcing
-    ELMxxSetForcPbotCol(elm, &forc_pbot_Pa, NC, &ierr);
-    ELMxxSetForcQCol(elm, &forc_q_kgkg, NC, &ierr);
+    kELMSetForcPbotCol(elm, &forc_pbot_Pa, NC, &ierr);
+    kELMSetForcQCol(elm, &forc_q_kgkg, NC, &ierr);
     double forc_th = forc_t_K;
-    ELMxxSetForcThCol(elm, &forc_th, NC, &ierr);
-    ELMxxSetForcUCol(elm, &forc_u_ms, NC, &ierr);
-    ELMxxSetForcVCol(elm, &forc_v_ms, NC, &ierr);
-    ELMxxSetForcRhoCol(elm, &forc_rho_kgm3, NC, &ierr);
-    ELMxxSetForcLwradCol(elm, &forc_lwrad_Wm2, NC, &ierr);
+    kELMSetForcThCol(elm, &forc_th, NC, &ierr);
+    kELMSetForcUCol(elm, &forc_u_ms, NC, &ierr);
+    kELMSetForcVCol(elm, &forc_v_ms, NC, &ierr);
+    kELMSetForcRhoCol(elm, &forc_rho_kgm3, NC, &ierr);
+    kELMSetForcLwradCol(elm, &forc_lwrad_Wm2, NC, &ierr);
     double ugust[1] = {0.0};
-    ELMxxSetUgustCol(elm, ugust, NC, &ierr);
+    kELMSetUgustCol(elm, ugust, NC, &ierr);
 
     double h2osno[1] = {0.0};
-    ELMxxSetH2osno(elm, h2osno, NC, &ierr);
+    kELMSetH2osno(elm, h2osno, NC, &ierr);
 
     // Patch-level inputs
     double elai_arr[1] = {elai_val};
-    ELMxxSetElai(elm, elai_arr, NP, &ierr);
+    kELMSetElai(elm, elai_arr, NP, &ierr);
     double esai_arr[1] = {esai_val};
-    ELMxxSetEsai(elm, esai_arr, NP, &ierr);
+    kELMSetEsai(elm, esai_arr, NP, &ierr);
     double htop_arr[1] = {htop_val};
-    ELMxxSetHtop(elm, htop_arr, NP, &ierr);
+    kELMSetHtop(elm, htop_arr, NP, &ierr);
     double wtcol[1] = {1.0};
-    ELMxxSetWtcol(elm, wtcol, NP, &ierr);
+    kELMSetWtcol(elm, wtcol, NP, &ierr);
     double forc_hgt[1] = {30.0};
-    ELMxxSetForcHgtPatch(elm, forc_hgt, NP, &ierr);
+    kELMSetForcHgtPatch(elm, forc_hgt, NP, &ierr);
     double forc_t_patch[1] = {forc_t_K};
-    ELMxxSetForcT(elm, forc_t_patch, NP, &ierr);
+    kELMSetForcT(elm, forc_t_patch, NP, &ierr);
 
     // Run CanopyTemperature to compute thv, z0mg, qg, soilbeta, emg, etc.
-    ELMxxComputeCanopyTemperature(elm, &ierr);
-    ASSERT_EQ(ierr, ELMXX_SUCCESS);
+    kELMComputeCanopyTemperature(elm, &ierr);
+    ASSERT_EQ(ierr, KELM_SUCCESS);
 
     // ── CanopyFluxes-specific inputs ──
 
     // Canopy state
     double laisun_arr[1] = {laisun_val};
-    ELMxxSetLaisun(elm, laisun_arr, NP, &ierr);
+    kELMSetLaisun(elm, laisun_arr, NP, &ierr);
     double laisha_arr[1] = {laisha_val};
-    ELMxxSetLaisha(elm, laisha_arr, NP, &ierr);
+    kELMSetLaisha(elm, laisha_arr, NP, &ierr);
     double fwet_arr[1] = {fwet_val};
-    ELMxxSetFwet(elm, fwet_arr, NP, &ierr);
+    kELMSetFwet(elm, fwet_arr, NP, &ierr);
     double fdry_arr[1] = {fdry_val};
-    ELMxxSetFdry(elm, fdry_arr, NP, &ierr);
+    kELMSetFdry(elm, fdry_arr, NP, &ierr);
     double sabv_arr[1] = {sabv_val};
-    ELMxxSetSabv(elm, sabv_arr, NP, &ierr);
+    kELMSetSabv(elm, sabv_arr, NP, &ierr);
     double emv_arr[1] = {emv_val};
-    ELMxxSetEmv(elm, emv_arr, NP, &ierr);
+    kELMSetEmv(elm, emv_arr, NP, &ierr);
 
     // Leaf temperature, canopy water, transpiration factor
     double t_veg_arr[1] = {t_veg_init};
-    ELMxxSetTVeg(elm, t_veg_arr, NP, &ierr);
+    kELMSetTVeg(elm, t_veg_arr, NP, &ierr);
     double h2ocan_arr[1] = {h2ocan_val};
-    ELMxxSetH2ocan(elm, h2ocan_arr, NP, &ierr);
+    kELMSetH2ocan(elm, h2ocan_arr, NP, &ierr);
     double btran_arr[1] = {btran_val};
-    ELMxxSetBtran(elm, btran_arr, NP, &ierr);
+    kELMSetBtran(elm, btran_arr, NP, &ierr);
     double dleaf_arr[1] = {dleaf_val};
-    ELMxxSetDleaf(elm, dleaf_arr, NP, &ierr);
+    kELMSetDleaf(elm, dleaf_arr, NP, &ierr);
 
     // Per-iteration stomatal resistance (constant across iterations)
     double rssun_iter[ITMAX];
@@ -209,14 +209,14 @@ protected:
       rssha_iter[i] = rssha_const;
     }
     int sz_iter[2] = {NP, ITMAX};
-    ELMxxSetRssunIter(elm, rssun_iter, sz_iter, &ierr);
-    ASSERT_EQ(ierr, ELMXX_SUCCESS);
-    ELMxxSetRsshaIter(elm, rssha_iter, sz_iter, &ierr);
-    ASSERT_EQ(ierr, ELMXX_SUCCESS);
+    kELMSetRssunIter(elm, rssun_iter, sz_iter, &ierr);
+    ASSERT_EQ(ierr, KELM_SUCCESS);
+    kELMSetRsshaIter(elm, rssha_iter, sz_iter, &ierr);
+    ASSERT_EQ(ierr, KELM_SUCCESS);
 
     // ── Run CanopyFluxes ──
-    ELMxxComputeCanopyFluxes(elm, DTIME, &ierr);
-    ASSERT_EQ(ierr, ELMXX_SUCCESS);
+    kELMComputeCanopyFluxes(elm, DTIME, &ierr);
+    ASSERT_EQ(ierr, KELM_SUCCESS);
   }
 };
 
@@ -241,14 +241,14 @@ TEST_F(CanopyFluxesTest, NeutralVegetated) {
 
   // ── Leaf temperature should remain near initial T ──
   double t_veg_out[1];
-  ELMxxGetTVeg(elm, t_veg_out, NP, &ierr);
+  kELMGetTVeg(elm, t_veg_out, NP, &ierr);
   EXPECT_NEAR(t_veg_out[0], T, 5.0);  // within 5K
 
   // ── Aerodynamic resistance should be positive ──
   double ram1[1], rb1[1], ustar[1];
-  ELMxxGetRam1(elm, ram1, NP, &ierr);
-  ELMxxGetRb1(elm, rb1, NP, &ierr);
-  ELMxxGetUstar(elm, ustar, NP, &ierr);
+  kELMGetRam1(elm, ram1, NP, &ierr);
+  kELMGetRb1(elm, rb1, NP, &ierr);
+  kELMGetUstar(elm, ustar, NP, &ierr);
 
   EXPECT_GT(ram1[0], 0.0);
   EXPECT_GT(rb1[0], 0.0);
@@ -256,24 +256,24 @@ TEST_F(CanopyFluxesTest, NeutralVegetated) {
 
   // ── Momentum fluxes should be non-zero ──
   double taux[1], tauy[1];
-  ELMxxGetTaux(elm, taux, NP, &ierr);
-  ELMxxGetTauy(elm, tauy, NP, &ierr);
+  kELMGetTaux(elm, taux, NP, &ierr);
+  kELMGetTauy(elm, tauy, NP, &ierr);
   EXPECT_LT(taux[0], 0.0);  // opposing wind direction
   EXPECT_NEAR(tauy[0], 0.0, 1e-10);  // no meridional wind
 
   // ── Ground flux derivatives should be positive ──
   double cgrnds[1], cgrndl[1], cgrnd[1];
-  ELMxxGetCgrnds(elm, cgrnds, NP, &ierr);
-  ELMxxGetCgrndl(elm, cgrndl, NP, &ierr);
-  ELMxxGetCgrnd(elm, cgrnd, NP, &ierr);
+  kELMGetCgrnds(elm, cgrnds, NP, &ierr);
+  kELMGetCgrndl(elm, cgrndl, NP, &ierr);
+  kELMGetCgrnd(elm, cgrnd, NP, &ierr);
   EXPECT_GT(cgrnds[0], 0.0);
   EXPECT_GT(cgrnd[0], 0.0);
 
   // ── 2-m diagnostics should be reasonable ──
   double t_ref2m[1], q_ref2m[1], rh_ref2m[1];
-  ELMxxGetTRef2m(elm, t_ref2m, NP, &ierr);
-  ELMxxGetQRef2m(elm, q_ref2m, NP, &ierr);
-  ELMxxGetRhRef2m(elm, rh_ref2m, NP, &ierr);
+  kELMGetTRef2m(elm, t_ref2m, NP, &ierr);
+  kELMGetQRef2m(elm, q_ref2m, NP, &ierr);
+  kELMGetRhRef2m(elm, rh_ref2m, NP, &ierr);
 
   EXPECT_GT(t_ref2m[0], 250.0);
   EXPECT_LT(t_ref2m[0], 350.0);
@@ -283,8 +283,8 @@ TEST_F(CanopyFluxesTest, NeutralVegetated) {
 
   // ── DL/UL rad should be non-negative ──
   double dlrad[1], ulrad[1];
-  ELMxxGetDlrad(elm, dlrad, NP, &ierr);
-  ELMxxGetUlrad(elm, ulrad, NP, &ierr);
+  kELMGetDlrad(elm, dlrad, NP, &ierr);
+  kELMGetUlrad(elm, ulrad, NP, &ierr);
   EXPECT_GE(dlrad[0], 0.0);
   EXPECT_GT(ulrad[0], 0.0);
 }
@@ -310,45 +310,45 @@ TEST_F(CanopyFluxesTest, UnstableVegetated) {
 
   // ── Leaf temperature should warm (absorbed radiation + warm ground) ──
   double t_veg_out[1];
-  ELMxxGetTVeg(elm, t_veg_out, NP, &ierr);
+  kELMGetTVeg(elm, t_veg_out, NP, &ierr);
   EXPECT_GT(t_veg_out[0], 280.0);
   EXPECT_LT(t_veg_out[0], 330.0);
 
   // ── Vegetation sensible heat should be positive (leaf warmer than air) ──
   double eflx_sh_veg[1];
-  ELMxxGetEflxShVeg(elm, eflx_sh_veg, NP, &ierr);
+  kELMGetEflxShVeg(elm, eflx_sh_veg, NP, &ierr);
   // Could be positive or negative depending on convergence, but should be finite
   EXPECT_FALSE(std::isnan(eflx_sh_veg[0]));
   EXPECT_FALSE(std::isinf(eflx_sh_veg[0]));
 
   // ── Transpiration should be positive (btran > 0, efpot likely > 0) ──
   double qflx_tran_veg[1];
-  ELMxxGetQflxTranVeg(elm, qflx_tran_veg, NP, &ierr);
+  kELMGetQflxTranVeg(elm, qflx_tran_veg, NP, &ierr);
   EXPECT_GE(qflx_tran_veg[0], 0.0);
 
   // ── Ground fluxes ──
   double eflx_sh_grnd[1], qflx_evap_soi[1];
-  ELMxxGetEflxShGrnd(elm, eflx_sh_grnd, NP, &ierr);
-  ELMxxGetQflxEvapSoi(elm, qflx_evap_soi, NP, &ierr);
+  kELMGetEflxShGrnd(elm, eflx_sh_grnd, NP, &ierr);
+  kELMGetQflxEvapSoi(elm, qflx_evap_soi, NP, &ierr);
   // Ground warmer than canopy air → expect positive SH
   EXPECT_FALSE(std::isnan(eflx_sh_grnd[0]));
   EXPECT_FALSE(std::isnan(qflx_evap_soi[0]));
 
   // ── Obukhov length should be negative (unstable) or large positive ──
   double obu_out[1];
-  ELMxxGetObu(elm, obu_out, NP, &ierr);
+  kELMGetObu(elm, obu_out, NP, &ierr);
   EXPECT_FALSE(std::isnan(obu_out[0]));
   EXPECT_NE(obu_out[0], 0.0);
 
   // ── Canopy water should not go negative ──
   double h2ocan_out[1];
-  ELMxxGetH2ocan(elm, h2ocan_out, NP, &ierr);
+  kELMGetH2ocan(elm, h2ocan_out, NP, &ierr);
   EXPECT_GE(h2ocan_out[0], 0.0);
 
   // ── Stomatal resistance should match input ──
   double rssun_out[1], rssha_out[1];
-  ELMxxGetRssun(elm, rssun_out, NP, &ierr);
-  ELMxxGetRssha(elm, rssha_out, NP, &ierr);
+  kELMGetRssun(elm, rssun_out, NP, &ierr);
+  kELMGetRssha(elm, rssha_out, NP, &ierr);
   // Should be the value at the converged iteration
   EXPECT_NEAR(rssun_out[0], 150.0, 1.0);
   EXPECT_NEAR(rssha_out[0], 400.0, 1.0);

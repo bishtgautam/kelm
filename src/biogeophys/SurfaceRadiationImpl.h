@@ -11,8 +11,8 @@
 /// Reference: components/elm/src/biogeophys/SurfaceRadiationMod.F90
 /// ELMpy:     elmpy/biogeophys/surface_radiation.py
 
-#ifndef ELMXX_SURFACE_RADIATION_IMPL_H
-#define ELMXX_SURFACE_RADIATION_IMPL_H
+#ifndef KELM_SURFACE_RADIATION_IMPL_H
+#define KELM_SURFACE_RADIATION_IMPL_H
 
 #include "main/Constants.h"
 #include "main/SnowIndexing.h"
@@ -22,7 +22,7 @@
 
 #include <Kokkos_Core.hpp>
 
-namespace ELMXX {
+namespace KELM {
 
 /// Compute SurfaceRadiation for a single non-urban natural-vegetation patch.
 ///
@@ -229,6 +229,6 @@ void SurfaceRadiationPatch(
   patch.fsr_nir_i(p)  = patch.albi(p, 1) * patch.forc_solai(p, 1);
 }
 
-} // namespace ELMXX
+} // namespace KELM
 
-#endif // ELMXX_SURFACE_RADIATION_IMPL_H
+#endif // KELM_SURFACE_RADIATION_IMPL_H

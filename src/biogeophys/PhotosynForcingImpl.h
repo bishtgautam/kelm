@@ -2,18 +2,18 @@
 /// Photosynthesis forcing terms: the 10-day running mean reference temperature,
 /// the daylength factor, and the O2/CO2 partial pressures.
 ///
-/// Ported from elmxx_photosyn_update in elmxxPhotosynMod.F90, which this
+/// Ported from kelm_photosyn_update in kelmPhotosynMod.F90, which this
 /// replaces. vcmaxcint is NOT here -- SurfaceAlbedo produces it, and now does
 /// so on the device, which is what let this move.
-#ifndef ELMXX_PHOTOSYN_FORCING_IMPL_H
-#define ELMXX_PHOTOSYN_FORCING_IMPL_H
+#ifndef KELM_PHOTOSYN_FORCING_IMPL_H
+#define KELM_PHOTOSYN_FORCING_IMPL_H
 
 #include "main/Constants.h"
 #include "biogeophys/PhotosynForcingData.h"
 
 #include <Kokkos_Core.hpp>
 
-namespace ELMXX {
+namespace KELM {
 
 namespace PhotoForcCon {
   constexpr double SECS_PER_RADIAN = 13750.9871;  ///< ELM elm_varcon
@@ -35,7 +35,7 @@ double Daylength(double lat, double decl) {
   return 2.0 * SECS_PER_RADIAN * Kokkos::acos(temp);
 }
 
-// ELMxx-only: photosynthesis forcing terms (t10, daylength factor, O2/CO2 partial pressures) that ELM sets at several call sites
+// kELM-only: photosynthesis forcing terms (t10, daylength factor, O2/CO2 partial pressures) that ELM sets at several call sites
 inline void ComputePhotosynForcing(const PhotosynForcingData &d) {
   using namespace PhotoForcCon;
   const double decl = d.declin;
@@ -64,6 +64,6 @@ inline void ComputePhotosynForcing(const PhotosynForcingData &d) {
   Kokkos::fence();
 }
 
-} // namespace ELMXX
+} // namespace KELM
 
-#endif // ELMXX_PHOTOSYN_FORCING_IMPL_H
+#endif // KELM_PHOTOSYN_FORCING_IMPL_H

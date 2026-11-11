@@ -1,5 +1,5 @@
 /// @file UrbanValidationFixture.h
-/// Shared GoogleTest fixture for data-driven validation of ELMxx urban kernels
+/// Shared GoogleTest fixture for data-driven validation of kELM urban kernels
 /// against Fortran reference data from elm_diagnostics.bin.
 ///
 /// Handles:
@@ -10,13 +10,13 @@
 ///   - Per-surface extraction helpers (roof, sunwall, shadewall, improad, perroad)
 ///   - Comparison helpers with relative tolerance
 
-#ifndef ELMXX_URBAN_VALIDATION_FIXTURE_H
-#define ELMXX_URBAN_VALIDATION_FIXTURE_H
+#ifndef KELM_URBAN_VALIDATION_FIXTURE_H
+#define KELM_URBAN_VALIDATION_FIXTURE_H
 
 #include "utils/DiagnosticReader.h"
 #include "TestUtils.h"
 #include "main/Topology.h"
-#include "ELMxx.h"
+#include "kELM.h"
 #include <algorithm>
 #include <cmath>
 #include <gtest/gtest.h>
@@ -26,11 +26,11 @@
 #include <string>
 #include <vector>
 
-#ifndef ELMXX_DIAG_BINARY_PATH
-#define ELMXX_DIAG_BINARY_PATH ""
+#ifndef KELM_DIAG_BINARY_PATH
+#define KELM_DIAG_BINARY_PATH ""
 #endif
 
-namespace elmxx {
+namespace kelm {
 
 // Urban column type codes now come from Topology.h (CTYPE_ROOF, etc.)
 
@@ -78,9 +78,9 @@ protected:
   // ── SetUpTestSuite: load binary + parse urban topology ──
 
   static void SetUpTestSuite() {
-    std::string path = ELMXX_DIAG_BINARY_PATH;
+    std::string path = KELM_DIAG_BINARY_PATH;
     if (path.empty()) {
-      GTEST_SKIP() << "ELMXX_DIAG_BINARY_PATH not set";
+      GTEST_SKIP() << "KELM_DIAG_BINARY_PATH not set";
       return;
     }
     std::ifstream check(path);
@@ -207,6 +207,6 @@ protected:
   static const DiagnosticReader &reader() { return *reader_; }
 };
 
-} // namespace elmxx
+} // namespace kelm
 
-#endif // ELMXX_URBAN_VALIDATION_FIXTURE_H
+#endif // KELM_URBAN_VALIDATION_FIXTURE_H

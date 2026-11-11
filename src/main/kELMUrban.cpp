@@ -1,4 +1,4 @@
-/// @file ELMxxUrban.cpp
+/// @file kELMUrban.cpp
 /// The urban landunit on the coupled path
 /// (docs/data_structures.md §4).
 ///
@@ -15,20 +15,20 @@
 /// This file is the glue ELM's driver provides: each step it gathers the
 /// cell's forcing, runs the urban branch of every module in ELM's order, and
 /// moves values between a record's `rad` and its column fields at the points
-/// ELM's kernels exchange them. Where ELMxx has a validated kernel it runs it
+/// ELM's kernels exchange them. Where kELM has a validated kernel it runs it
 /// unchanged (U-D2 a), once per surface, over the active landunits: the
 /// surface's UrbanSurfaceRef (main/UrbanSurface.h, urban types only) feeds
 /// the urban view builders below, with column = patch = landunit. Walls skip the stages
 /// that cannot act on them (precipitation, snow, runoff, infiltration, the
 /// water balance); roof and impervious road skip the soil-water stages. The
-/// urban branches ELMxx did not have -- CanopyHydrology, CanopyTemperature,
+/// urban branches kELM did not have -- CanopyHydrology, CanopyTemperature,
 /// the ground heat flux, the building temperature and anthropogenic heat in
 /// UrbanFluxes, urban thermal properties -- are ported here from ELM
 /// (`// ELM:` on each).
 ///
 /// Inactive landunits (0%-weight density types) take no physics: every loop
 /// runs over the active filter, as ELM's do.
-#include "ELMxx.h"
+#include "kELM.h"
 #include "main/ELMImpl.h"
 #include "main/UrbanSurface.h"
 #include "main/SnowIndexing.h"
@@ -48,18 +48,18 @@
 #include "utils/Timers.h"
 #include <vector>
 
-struct _p_ELMxx : public ELMXX::_p_ELMxx {
-  using ELMXX::_p_ELMxx::_p_ELMxx;
+struct _p_kELM : public KELM::_p_kELM {
+  using KELM::_p_kELM::_p_kELM;
 };
 
-namespace ELMXX {
+namespace KELM {
 
-/// The C handle of a model object (every _p_ELMxx is created as one).
-inline ELMxxType Handle(_p_ELMxx &e) { return static_cast<::_p_ELMxx *>(&e); }
+/// The C handle of a model object (every _p_kELM is created as one).
+inline kELMType Handle(_p_kELM &e) { return static_cast<::_p_kELM *>(&e); }
 
-void ComputeUrbanRadiation(_p_ELMxx &elm, const UrbanData *U);
-void ComputeUrbanFluxes(_p_ELMxx &elm, const UrbanData *U);
-void ComputeUrbanAlbedo(_p_ELMxx &elm, const UrbanData *U);
+void ComputeUrbanRadiation(_p_kELM &elm, const UrbanData *U);
+void ComputeUrbanFluxes(_p_kELM &elm, const UrbanData *U);
+void ComputeUrbanAlbedo(_p_kELM &elm, const UrbanData *U);
 
 namespace {
 
@@ -108,7 +108,7 @@ const ThermalLayerData &Thermal(const UrbanData &u, int s) {
   }
 }
 /// The road soil surface s reads: the roads' own, the stand-in elsewhere.
-const UrbanRoadSoilData &RoadSoil(const _p_ELMxx &e, int s) {
+const UrbanRoadSoilData &RoadSoil(const _p_kELM &e, int s) {
   return (s == S_IMPR) ? e.urban.imperviousRoadSoil
        : (s == S_PERR) ? e.urban.perviousRoadSoil
        : e.urbanAux.noRoadSoil[s];
@@ -122,8 +122,8 @@ const UrbanSurfaceData &Wet(const UrbanData &u, int s) {
 
 /// Surface s's reference: its record's members (stand-ins in urbanAux for
 /// those it lacks), constant topology, landunit forcing, the active filter.
-// ELMxx-only: ELM's urban column kernels see urban columns through filters
-UrbanSurfaceRef MakeUrbanSurfaceRefImpl(_p_ELMxx &e, int s) {
+// kELM-only: ELM's urban column kernels see urban columns through filters
+UrbanSurfaceRef MakeUrbanSurfaceRefImpl(_p_kELM &e, int s) {
   const auto &a = e.urbanAux;
   const auto &u = e.urban;
   const int n = e.numUrbanLandunits;
@@ -180,7 +180,7 @@ UrbanSurfaceRef MakeUrbanSurfaceRefImpl(_p_ELMxx &e, int s) {
 
 } // namespace
 
-UrbanSurfaceRef MakeUrbanSurfaceRef(_p_ELMxx &e, int s) { return MakeUrbanSurfaceRefImpl(e, s); }
+UrbanSurfaceRef MakeUrbanSurfaceRef(_p_kELM &e, int s) { return MakeUrbanSurfaceRefImpl(e, s); }
 
 // ═══════════════════════════════════════════════════════════════════════
 // The urban records on the device
@@ -215,7 +215,7 @@ struct UrbanRefCache {
 /// What an urban driver's kernels read, by pointer, and its host views.
 struct UrbanDevice {
   const UrbanData *U = nullptr;               // device copy of e.urban
-  const _p_ELMxx::UrbanAux *A = nullptr;      // device copy of e.urbanAux
+  const _p_kELM::UrbanAux *A = nullptr;      // device copy of e.urbanAux
   const UrbanSurfaceRef *R = nullptr;         // device, the NSURF references
   const UrbanSurfaceRef *ref = nullptr;       // host, the same references
   int nl = 0;                                 // urban landunits
@@ -223,7 +223,7 @@ struct UrbanDevice {
   UrbanRefCache *cache = nullptr;
 };
 
-UrbanDevice Device(_p_ELMxx &e) {
+UrbanDevice Device(_p_kELM &e) {
   if (!e.urbanRefCache) e.urbanRefCache = std::make_shared<UrbanRefCache>();
   auto &c = *static_cast<UrbanRefCache *>(e.urbanRefCache.get());
   UrbanDevice d;
@@ -249,7 +249,7 @@ UrbanDevice Device(_p_ELMxx &e) {
 
 // ═══════════════════════════════════════════════════════════════════════
 // The column kernels' view builders for an urban surface record: the
-// natural builders' (ELMxx.cpp) assignments, each field taken from the
+// natural builders' (kELM.cpp) assignments, each field taken from the
 // record member that holds it (docs/data_structures.md §4.4). Kept in step
 // with the natural builders by construction: generated from them.
 // ═══════════════════════════════════════════════════════════════════════
@@ -288,7 +288,7 @@ void RefreshCombinedUrban(const UrbanDevice &dv) {
   Kokkos::fence();
 }
 
-SoilWaterData BuildSoilWaterViewUrban(ELMxxType elm, const UrbanSurfaceRef &s) {
+SoilWaterData BuildSoilWaterViewUrban(kELMType elm, const UrbanSurfaceRef &s) {
   (void)elm;
   SoilWaterData d;
 
@@ -331,7 +331,7 @@ SoilWaterData BuildSoilWaterViewUrban(ELMxxType elm, const UrbanSurfaceRef &s) {
   return d;
 }
 
-SoilTemperatureData BuildSoilTemperatureViewUrban(ELMxxType elm, const UrbanSurfaceRef &s) {
+SoilTemperatureData BuildSoilTemperatureViewUrban(kELMType elm, const UrbanSurfaceRef &s) {
   SoilTemperatureData d;
 
   d.numCols = s.nc;
@@ -353,7 +353,7 @@ SoilTemperatureData BuildSoilTemperatureViewUrban(ELMxxType elm, const UrbanSurf
   d.int_snow = s.snowsoil.int_snow;
   // dz_h2osfc/c_h2osfc are now written by the kernel, not read by it: ELM
   // recomputes both inside SoilTemperature every step. The dz_h2osfc view had
-  // no producer other than the 0.0 that elmxx_soil_kernel_init seeds, which
+  // no producer other than the 0.0 that kelm_soil_kernel_init seeds, which
   // is what made c_h2osfc zero and the standing-water solve meaningless (G20).
   d.dz_h2osfc = s.energy.dz_h2osfc;
   d.c_h2osfc = s.energy.c_h2osfc;
@@ -411,7 +411,7 @@ SoilTemperatureData BuildSoilTemperatureViewUrban(ELMxxType elm, const UrbanSurf
   return d;
 }
 
-SoilFluxesData BuildSoilFluxesViewUrban(ELMxxType elm, const UrbanSurfaceRef &s) {
+SoilFluxesData BuildSoilFluxesViewUrban(kELMType elm, const UrbanSurfaceRef &s) {
   SoilFluxesData d;
 
   d.numCols = s.nc;
@@ -446,8 +446,8 @@ SoilFluxesData BuildSoilFluxesViewUrban(ELMxxType elm, const UrbanSurfaceRef &s)
   d.h2osoi_liq = s.water.h2osoi_liq;
   // t_ssbef, NOT tssbef. Two arrays existed: t_ssbef is the one the model
   // maintains -- CanopyTemperature and ComputePreSoilTemperature both write
-  // it, and ELMxxGetTSsbef reads it -- while tssbef was written only by
-  // ELMxxSetTssbef, which nothing in the coupled path calls. SoilFluxes read
+  // it, and kELMGetTSsbef reads it -- while tssbef was written only by
+  // kELMSetTssbef, which nothing in the coupled path calls. SoilFluxes read
   // the unwritten one, so t_grnd0 came out 0 and tinc became t_grnd itself
   // (267.55 instead of -6.45). The correction tinc*cgrndl then ADDED
   // 1.35e-03 to a 5.9e-05 evaporation, which is the whole of G6.
@@ -529,7 +529,7 @@ SoilFluxesData BuildSoilFluxesViewUrban(ELMxxType elm, const UrbanSurfaceRef &s)
   return d;
 }
 
-SurfaceRunoffInfiltrationData BuildSurfaceRunoffInfiltrationViewUrban(ELMxxType elm, const UrbanSurfaceRef &s) {
+SurfaceRunoffInfiltrationData BuildSurfaceRunoffInfiltrationViewUrban(kELMType elm, const UrbanSurfaceRef &s) {
   SurfaceRunoffInfiltrationData d;
 
   d.numCols = s.nc;
@@ -598,7 +598,7 @@ SurfaceRunoffInfiltrationData BuildSurfaceRunoffInfiltrationViewUrban(ELMxxType 
   return d;
 }
 
-RootWaterUpdateData BuildRootWaterUpdateViewUrban(ELMxxType elm, const UrbanSurfaceRef &s) {
+RootWaterUpdateData BuildRootWaterUpdateViewUrban(kELMType elm, const UrbanSurfaceRef &s) {
   (void)elm;
   RootWaterUpdateData d;
 
@@ -624,7 +624,7 @@ RootWaterUpdateData BuildRootWaterUpdateViewUrban(ELMxxType elm, const UrbanSurf
   return d;
 }
 
-BalanceCheckData BuildBalanceCheckViewUrban(ELMxxType elm, const UrbanSurfaceRef &s) {
+BalanceCheckData BuildBalanceCheckViewUrban(kELMType elm, const UrbanSurfaceRef &s) {
   BalanceCheckData d;
 
   d.numCols = s.nc;
@@ -721,7 +721,7 @@ BalanceCheckData BuildBalanceCheckViewUrban(ELMxxType elm, const UrbanSurfaceRef
   return d;
 }
 
-SoilHydrologyData BuildSoilHydrologyViewUrban(ELMxxType elm, const UrbanSurfaceRef &s) {
+SoilHydrologyData BuildSoilHydrologyViewUrban(kELMType elm, const UrbanSurfaceRef &s) {
   SoilHydrologyData d;
 
   d.numCols = s.nc;
@@ -779,7 +779,7 @@ SoilHydrologyData BuildSoilHydrologyViewUrban(ELMxxType elm, const UrbanSurfaceR
   return d;
 }
 
-HydrologyDrainageData BuildHydrologyDrainageViewUrban(ELMxxType elm, const UrbanSurfaceRef &s) {
+HydrologyDrainageData BuildHydrologyDrainageViewUrban(kELMType elm, const UrbanSurfaceRef &s) {
   HydrologyDrainageData d;
 
   d.numCols = s.nc;
@@ -821,7 +821,7 @@ HydrologyDrainageData BuildHydrologyDrainageViewUrban(ELMxxType elm, const Urban
   d.h2osoi_ice_depth_intg = s.water.h2osoi_ice_depth_intg;
   // These aliased the *_in slots until 2026-09-01, which was correct only
   // while nothing on the coupled path produced them: the *_in slots are fed
-  // by ELMxxSet* setters that exist for the isolated replay harness and that
+  // by kELMSet* setters that exist for the isolated replay harness and that
   // the Fortran side never calls, so this kernel was computing qflx_runoff
   // from a set of identically-zero inputs. SurfaceRunoffInfiltration produces the first
   // three, and the WaterTable/Drainage port now produces the rest, so point
@@ -880,7 +880,7 @@ void ExpandSoilTemperatureColumnUrban(const UrbanSurfaceRef &r, const int c) {
   }
 
   // GEOMETRY (G2b, restored). dz_p1/z_p1/zi_p1 are otherwise written
-  // only by elmxx_soil_kernel_init, so a snow layer appearing mid-run
+  // only by kelm_soil_kernel_init, so a snow layer appearing mid-run
   // enters the solve with dz = 0.
   //
   // This was reverted once, because with G6 outstanding it turned an
@@ -972,7 +972,7 @@ void CollapseSoilTemperatureColumnUrban(const UrbanSurfaceRef &r, const int c) {
   // in _p1 and would be overwritten by the next step's expand.
   //
   // Safe with respect to SoilWater because SOILTEMP runs before
-  // SOILWATER in elmxx_kernels_run: SoilWater reads the phase-changed
+  // SOILWATER in kelm_kernels_run: SoilWater reads the phase-changed
   // _soi and solves on top of it, which is ELM's own sequence.
   for (int j = 0; j < nlev; ++j) {
     const int new_idx = nlevsno + 1 + j;
@@ -991,7 +991,7 @@ void CollapseSoilTemperatureColumnUrban(const UrbanSurfaceRef &r, const int c) {
 /// seeded it; the constant topology; the stand-ins for members a surface
 /// does not carry; per-call scratch.
 // ELM: filterMod :: setFilters (urban members)
-void UrbanBuildFilters(_p_ELMxx &e) {
+void UrbanBuildFilters(_p_kELM &e) {
   auto &a = e.urbanAux;
   const int nl = e.numUrbanLandunits;
   const int n = nl > 0 ? nl : 1;
@@ -1061,9 +1061,9 @@ void UrbanBuildFilters(_p_ELMxx &e) {
 /// The cell's static surface parameters (surfdata- and slope-derived; ELM
 /// sets them per column, identically for every column of a cell), from
 /// `cell`. Copied at the first urban step, because the driver pushes them
-/// only then (elmxx_soil_kernel_init), after urban init. hkdepth is ELM's
+/// only then (kelm_soil_kernel_init), after urban init. hkdepth is ELM's
 /// fdrain default, 0.4 m, which UrbanRoadSoilData carries from construction.
-void UrbanCopyCellStatics(_p_ELMxx &e) {
+void UrbanCopyCellStatics(_p_kELM &e) {
   const int nl = e.numUrbanLandunits;
   const auto cell = e.cell;
   const auto u = e.urban;
@@ -1122,7 +1122,7 @@ void UrbanCopyCellStatics(_p_ELMxx &e) {
 /// (`cell`). Forcing heights are ELM's urban ones, forc_hgt + z_0_town +
 /// z_d_town (CanopyTemperature, urbpoi branch).
 // ELM: CanopyTemperatureMod :: CanopyTemperature (forc_hgt_*_patch, urbpoi)
-void UrbanGatherForcing(_p_ELMxx &e) {
+void UrbanGatherForcing(_p_kELM &e) {
   if (!e.urbanPhysicsOn) UrbanCopyCellStatics(e);
   e.urbanPhysicsOn = true;
   const UrbanDevice dv = Device(e);
@@ -1177,7 +1177,7 @@ void UrbanGatherForcing(_p_ELMxx &e) {
 /// impervious road hold snow and their layers only, the roof over nlevurb
 /// -- were already ELM's. Walls hold no water.
 // ELM: BalanceCheckMod :: BeginColWaterBalance (urban branches)
-void UrbanBeginWaterBalance(_p_ELMxx &e) {
+void UrbanBeginWaterBalance(_p_kELM &e) {
   const UrbanDevice dv = Device(e);
   for (int s : WET) {
     auto d = BuildBalanceCheckViewUrban(Handle(e), dv.ref[s]);
@@ -1194,7 +1194,7 @@ void UrbanBeginWaterBalance(_p_ELMxx &e) {
 /// depth, frac_sno_eff = 1); surface water is never held on urban columns
 /// (FracH2OSfc's non-soil branch).
 // ELM: CanopyHydrologyMod :: CanopyHydrology (urbpoi), FracH2OSfc (non-soil)
-void UrbanCanopyHydrology(_p_ELMxx &e, double dtime) {
+void UrbanCanopyHydrology(_p_kELM &e, double dtime) {
   const UrbanDevice dv = Device(e);
   const UrbanSurfaceRef *R = dv.R;
   const int na = dv.na;
@@ -1238,7 +1238,7 @@ void UrbanCanopyHydrology(_p_ELMxx &e, double dtime) {
 /// solar SurfaceRadiation computes for urban patches from UrbanAlbedo's patch
 /// albedos.
 // ELM: UrbanRadiationMod :: UrbanRadiation; SurfaceRadiationMod :: SurfaceRadiation (urban fsr)
-void UrbanRadiationCoupled(_p_ELMxx &e) {
+void UrbanRadiationCoupled(_p_kELM &e) {
   const UrbanDevice dv = Device(e);
   const UrbanData *U = dv.U;
   const int nl = dv.nl;
@@ -1267,18 +1267,18 @@ void UrbanRadiationCoupled(_p_ELMxx &e) {
 // ═══════════════════════════════════════════════════════════════════════
 
 // ELM: CanopyTemperatureMod :: CanopyTemperature (urban columns and patches)
-void UrbanCanopyTemperature(_p_ELMxx &e) {
-  TimerStart("ELMxx::Urban::MakeRef", 2);
+void UrbanCanopyTemperature(_p_kELM &e) {
+  TimerStart("kELM::Urban::MakeRef", 2);
   const UrbanDevice dv = Device(e);
-  TimerStop("ELMxx::Urban::MakeRef", 2);
-  TimerStart("ELMxx::Urban::Refresh", 2);
+  TimerStop("kELM::Urban::MakeRef", 2);
+  TimerStart("kELM::Urban::Refresh", 2);
   RefreshCombinedUrban(dv);
-  TimerStop("ELMxx::Urban::Refresh", 2);
+  TimerStop("kELM::Urban::Refresh", 2);
   const UrbanData *U = dv.U;
   const UrbanSurfaceRef *R = dv.R;
   const int na = dv.na;
   {
-    ELMXX_TIMER("ELMxx::CanopyTemperature::UrbanKernel", 2);
+    KELM_TIMER("kELM::CanopyTemperature::UrbanKernel", 2);
     Kokkos::parallel_for("UrbanCanopyTemperature", NSURF * na,
         KOKKOS_LAMBDA(const int i) {
           const UrbanData &u = *U;
@@ -1397,7 +1397,7 @@ void UrbanCanopyTemperature(_p_ELMxx &e) {
 /// temperature, and the landunit anthropogenic heat (urban_hac = 'ON':
 /// air-conditioning heat, no waste heat; urban_traffic off).
 // ELM: UrbanFluxesMod :: UrbanFluxes
-void UrbanFluxesCoupled(_p_ELMxx &e) {
+void UrbanFluxesCoupled(_p_kELM &e) {
   const UrbanDevice dv = Device(e);
   const UrbanData *U = dv.U;
   const UrbanSurfaceRef *R = dv.R;
@@ -1502,7 +1502,7 @@ void UrbanFluxesCoupled(_p_ELMxx &e) {
 /// roof/wall branch, called for each wall on its own record, so a wall solver
 /// with more layers can replace it there alone.
 // ELM: SoilTemperatureMod :: SoilTemperature (urban), ComputeGroundHeatFluxAndDeriv (urbpoi), SoilThermProp (urban)
-void UrbanSoilTemperature(_p_ELMxx &e) {
+void UrbanSoilTemperature(_p_kELM &e) {
   const UrbanDevice dv = Device(e);
   const UrbanData *U = dv.U;
   const UrbanSurfaceRef *R = dv.R;
@@ -1655,24 +1655,24 @@ void UrbanSoilTemperature(_p_ELMxx &e) {
 // ═══════════════════════════════════════════════════════════════════════
 
 // ELM: SoilFluxesMod :: SoilFluxes (urbpoi branches)
-void UrbanSoilFluxes(_p_ELMxx &e) {
-  TimerStart("ELMxx::Urban::MakeRef", 2);
+void UrbanSoilFluxes(_p_kELM &e) {
+  TimerStart("kELM::Urban::MakeRef", 2);
   const UrbanDevice dv = Device(e);
-  TimerStop("ELMxx::Urban::MakeRef", 2);
-  TimerStart("ELMxx::Urban::Refresh", 2);
+  TimerStop("kELM::Urban::MakeRef", 2);
+  TimerStart("kELM::Urban::Refresh", 2);
   RefreshCombinedUrban(dv);
-  TimerStop("ELMxx::Urban::Refresh", 2);
+  TimerStop("kELM::Urban::Refresh", 2);
   const UrbanSurfaceRef *R = dv.R;
   const int na = dv.na;
   {
     // The surfaces' kernel data, made from the cached references and
     // copied to the device when they change: one launch for every surface.
-    TimerStart("ELMxx::SoilFluxes::UrbanBuild", 2);
+    TimerStart("kELM::SoilFluxes::UrbanBuild", 2);
     SoilFluxesData d[NSURF];
     for (int s = 0; s < NSURF; ++s) d[s] = BuildSoilFluxesViewUrban(Handle(e), dv.ref[s]);
     const SoilFluxesData *D = dv.cache->soilFluxesDevice.Sync(d, NSURF);
-    TimerStop("ELMxx::SoilFluxes::UrbanBuild", 2);
-    ELMXX_TIMER("ELMxx::SoilFluxes::UrbanKernel", 2);
+    TimerStop("kELM::SoilFluxes::UrbanBuild", 2);
+    KELM_TIMER("kELM::SoilFluxes::UrbanKernel", 2);
     SoilFluxesUrban(D, NSURF, dv.nl);
   }
   // Column transpiration, RootWaterUpdate's driver (one patch per column).
@@ -1692,7 +1692,7 @@ void UrbanSoilFluxes(_p_ELMxx &e) {
 
 /// Snow water and the water reaching the surface (qflx_top_soil).
 // ELM: SnowHydrologyMod :: SnowWater (urban columns), AerosolMod :: AerosolFluxes
-void UrbanSnowWater(_p_ELMxx &e, double dtime) {
+void UrbanSnowWater(_p_kELM &e, double dtime) {
   const UrbanDevice dv = Device(e);
   const UrbanSurfaceRef *R = dv.R;
   const int na = dv.na;
@@ -1716,7 +1716,7 @@ void UrbanSnowWater(_p_ELMxx &e, double dtime) {
 /// ponding to pondmx_urban and shedding on roof and impervious road;
 /// infiltration on the pervious road only.
 // ELM: SoilHydrologyMod :: SurfaceRunoff, Infiltration (urban columns)
-void UrbanSurfaceRunoffInfiltration(_p_ELMxx &e) {
+void UrbanSurfaceRunoffInfiltration(_p_kELM &e) {
   const UrbanDevice dv = Device(e);
   // ZeroSurfaceRunoffInfiltrationOutputs, SurfaceRunoff, SurfaceRunoffUrban,
   // Infiltration<RoadPerv> and InfiltrationUrbanNonPervious for every wet
@@ -1745,7 +1745,7 @@ void UrbanSurfaceRunoffInfiltration(_p_ELMxx &e) {
 
 /// Root extraction and the Richards solve, pervious road only.
 // ELM: SoilWaterMovementMod :: SoilWater (filter_hydrologyc, urban member)
-void UrbanSoilWater(_p_ELMxx &e, double dtime) {
+void UrbanSoilWater(_p_kELM &e, double dtime) {
   const UrbanSurfaceRef &s = Device(e).ref[S_PERR];
   if (s.numFilterHydrologyC == 0) return;
   auto r = BuildRootWaterUpdateViewUrban(Handle(e), s);
@@ -1763,7 +1763,7 @@ void UrbanSoilWater(_p_ELMxx &e, double dtime) {
 /// the top layer: pervious road and, separately, roof and impervious road,
 /// snow-free columns only.
 // ELM: SoilHydrologyMod :: WaterTable (urban members, condensation blocks)
-void UrbanWaterTable(_p_ELMxx &e) {
+void UrbanWaterTable(_p_kELM &e) {
   const UrbanDevice dv = Device(e);
   {
     const UrbanSurfaceRef &s = dv.ref[S_PERR];
@@ -1811,7 +1811,7 @@ void UrbanWaterTable(_p_ELMxx &e) {
 /// surface, walls included) and the volumetric water updated (roof over
 /// nlevurb); then ELM's driver-level Bonan snow fraction for urban columns.
 // ELM: SnowHydrologyMod :: SnowCompaction, CombineSnowLayers, DivideSnowLayers; HydrologyNoDrainage (t_grnd, h2osoi_vol); elm_driver (urban frac_sno)
-void UrbanSnowLayers(_p_ELMxx &e, double dtime) {
+void UrbanSnowLayers(_p_kELM &e, double dtime) {
   const UrbanDevice dv = Device(e);
   const UrbanSurfaceRef *R = dv.R;
   const int na = dv.na;
@@ -1864,7 +1864,7 @@ void UrbanSnowLayers(_p_ELMxx &e, double dtime) {
 /// capped snow liquid becomes qflx_qrgwl; then the common pass (endwb,
 /// runoff, the urban runoff split).
 // ELM: SoilHydrologyMod :: Drainage (urban members); HydrologyDrainageMod :: HydrologyDrainage
-void UrbanHydrologyDrainage(_p_ELMxx &e) {
+void UrbanHydrologyDrainage(_p_kELM &e) {
   const UrbanDevice dv = Device(e);
   {
     const UrbanSurfaceRef &s = dv.ref[S_PERR];
@@ -1907,7 +1907,7 @@ void UrbanHydrologyDrainage(_p_ELMxx &e) {
 /// urban surface balance (net longwave, anthropogenic heat); the solar and
 /// longwave checks are spval over urban, as in ELM.
 // ELM: BalanceCheckMod :: ColWaterBalanceCheck, BalanceCheck (urbpoi branches)
-void UrbanBalanceCheck(_p_ELMxx &e) {
+void UrbanBalanceCheck(_p_kELM &e) {
   const UrbanDevice dv = Device(e);
   const UrbanData *U = dv.U;
   const UrbanSurfaceRef *R = dv.R;
@@ -1958,7 +1958,7 @@ void UrbanBalanceCheck(_p_ELMxx &e) {
 /// from its record and writes there the patch and column albedos, which next
 /// step's radiation reads for the reflected solar.
 // ELM: UrbanAlbedoMod :: UrbanAlbedo
-void UrbanSurfaceAlbedo(_p_ELMxx &e) {
+void UrbanSurfaceAlbedo(_p_kELM &e) {
   const UrbanDevice dv = Device(e);
   const UrbanData *U = dv.U;
   const auto coszen = e.cell.coszen;
@@ -1973,7 +1973,7 @@ void UrbanSurfaceAlbedo(_p_ELMxx &e) {
   ComputeUrbanAlbedo(e, U);
 }
 
-} // namespace ELMXX
+} // namespace KELM
 
 // ═══════════════════════════════════════════════════════════════════════
 // C API
@@ -1981,16 +1981,16 @@ void UrbanSurfaceAlbedo(_p_ELMxx &e) {
 
 namespace {
 template <class F>
-void UrbanCall(ELMxxType elm, ELMxxErrorCode *status, F &&f) {
-  if (!ELMXX::ValidateInputs(elm, status)) return;
+void UrbanCall(kELMType elm, kELMErrorCode *status, F &&f) {
+  if (!KELM::ValidateInputs(elm, status)) return;
   try {
     if (elm->urbanSurfaceAllocated && elm->urbanAux.built &&
         elm->numUrbanLandunits > 0) {
       f(*elm);
     }
-    *status = ELMXX_SUCCESS;
+    *status = KELM_SUCCESS;
   } catch (...) {
-    *status = ELMXX_ERR_INTERNAL;
+    *status = KELM_ERR_INTERNAL;
   }
 }
 } // namespace
@@ -1998,93 +1998,93 @@ void UrbanCall(ELMxxType elm, ELMxxErrorCode *status, F &&f) {
 extern "C" {
 
 /// The urban surface records are allocated with the model (one per
-/// landunit, ELMxxCreate); this marks them coupled. numCols/numPatches are
+/// landunit, kELMCreate); this marks them coupled. numCols/numPatches are
 /// the driver's 5-per-landunit column and patch counts, checked against it.
-void ELMxxAllocateUrbanSurface(ELMxxType elm, int numCols, int numPatches,
-                               ELMxxErrorCode *status) {
-  if (!ELMXX::ValidateInputs(elm, status)) return;
+void kELMAllocateUrbanSurface(kELMType elm, int numCols, int numPatches,
+                               kELMErrorCode *status) {
+  if (!KELM::ValidateInputs(elm, status)) return;
   if (numCols != 5 * elm->numUrbanLandunits || numPatches != numCols) {
-    *status = ELMXX_ERR_INVALID_ARGUMENT;   // five columns per landunit, one patch each
+    *status = KELM_ERR_INVALID_ARGUMENT;   // five columns per landunit, one patch each
     return;
   }
   try {
     elm->AllocateUrbanSurface();
-    *status = ELMXX_SUCCESS;
-  } catch (...) { *status = ELMXX_ERR_INTERNAL; }
+    *status = KELM_SUCCESS;
+  } catch (...) { *status = KELM_ERR_INTERNAL; }
 }
 
-void ELMxxUrbanBuildFilters(ELMxxType elm, ELMxxErrorCode *status) {
-  if (!ELMXX::ValidateInputs(elm, status)) return;
-  if (!elm->urbanSurfaceAllocated) { *status = ELMXX_ERR_INVALID_ARGUMENT; return; }
+void kELMUrbanBuildFilters(kELMType elm, kELMErrorCode *status) {
+  if (!KELM::ValidateInputs(elm, status)) return;
+  if (!elm->urbanSurfaceAllocated) { *status = KELM_ERR_INVALID_ARGUMENT; return; }
   try {
-    ELMXX::UrbanBuildFilters(*elm);
-    *status = ELMXX_SUCCESS;
-  } catch (...) { *status = ELMXX_ERR_INTERNAL; }
+    KELM::UrbanBuildFilters(*elm);
+    *status = KELM_SUCCESS;
+  } catch (...) { *status = KELM_ERR_INTERNAL; }
 }
 
-void ELMxxUrbanGatherForcing(ELMxxType elm, ELMxxErrorCode *status) {
-  ELMXX_TIMER("ELMxx::GatherForcing::Urban", 1);
-  UrbanCall(elm, status, [](ELMXX::_p_ELMxx &e) { ELMXX::UrbanGatherForcing(e); });
+void kELMUrbanGatherForcing(kELMType elm, kELMErrorCode *status) {
+  KELM_TIMER("kELM::GatherForcing::Urban", 1);
+  UrbanCall(elm, status, [](KELM::_p_kELM &e) { KELM::UrbanGatherForcing(e); });
 }
-void ELMxxComputeBeginWaterBalanceUrban(ELMxxType elm, ELMxxErrorCode *status) {
-  ELMXX_TIMER("ELMxx::BeginWaterBalance::Urban", 1);
-  UrbanCall(elm, status, [](ELMXX::_p_ELMxx &e) { ELMXX::UrbanBeginWaterBalance(e); });
+void kELMComputeBeginWaterBalanceUrban(kELMType elm, kELMErrorCode *status) {
+  KELM_TIMER("kELM::BeginWaterBalance::Urban", 1);
+  UrbanCall(elm, status, [](KELM::_p_kELM &e) { KELM::UrbanBeginWaterBalance(e); });
 }
-void ELMxxComputeCanopyHydrologyUrban(ELMxxType elm, double dtime, ELMxxErrorCode *status) {
-  ELMXX_TIMER("ELMxx::CanopyHydrology::Urban", 1);
-  UrbanCall(elm, status, [dtime](ELMXX::_p_ELMxx &e) { ELMXX::UrbanCanopyHydrology(e, dtime); });
+void kELMComputeCanopyHydrologyUrban(kELMType elm, double dtime, kELMErrorCode *status) {
+  KELM_TIMER("kELM::CanopyHydrology::Urban", 1);
+  UrbanCall(elm, status, [dtime](KELM::_p_kELM &e) { KELM::UrbanCanopyHydrology(e, dtime); });
 }
-void ELMxxComputeUrbanRadiationUrban(ELMxxType elm, ELMxxErrorCode *status) {
-  ELMXX_TIMER("ELMxx::Radiation::Urban", 1);
-  UrbanCall(elm, status, [](ELMXX::_p_ELMxx &e) { ELMXX::UrbanRadiationCoupled(e); });
+void kELMComputeUrbanRadiationUrban(kELMType elm, kELMErrorCode *status) {
+  KELM_TIMER("kELM::Radiation::Urban", 1);
+  UrbanCall(elm, status, [](KELM::_p_kELM &e) { KELM::UrbanRadiationCoupled(e); });
 }
-void ELMxxComputeCanopyTemperatureUrban(ELMxxType elm, ELMxxErrorCode *status) {
-  ELMXX_TIMER("ELMxx::CanopyTemperature::Urban", 1);
-  UrbanCall(elm, status, [](ELMXX::_p_ELMxx &e) { ELMXX::UrbanCanopyTemperature(e); });
+void kELMComputeCanopyTemperatureUrban(kELMType elm, kELMErrorCode *status) {
+  KELM_TIMER("kELM::CanopyTemperature::Urban", 1);
+  UrbanCall(elm, status, [](KELM::_p_kELM &e) { KELM::UrbanCanopyTemperature(e); });
 }
-void ELMxxComputeUrbanFluxesUrban(ELMxxType elm, ELMxxErrorCode *status) {
-  ELMXX_TIMER("ELMxx::UrbanFluxes::Urban", 1);
-  UrbanCall(elm, status, [](ELMXX::_p_ELMxx &e) { ELMXX::UrbanFluxesCoupled(e); });
+void kELMComputeUrbanFluxesUrban(kELMType elm, kELMErrorCode *status) {
+  KELM_TIMER("kELM::UrbanFluxes::Urban", 1);
+  UrbanCall(elm, status, [](KELM::_p_kELM &e) { KELM::UrbanFluxesCoupled(e); });
 }
-void ELMxxComputeSoilTemperatureUrban(ELMxxType elm, ELMxxErrorCode *status) {
-  ELMXX_TIMER("ELMxx::SoilTemperature::Urban", 1);
-  UrbanCall(elm, status, [](ELMXX::_p_ELMxx &e) { ELMXX::UrbanSoilTemperature(e); });
+void kELMComputeSoilTemperatureUrban(kELMType elm, kELMErrorCode *status) {
+  KELM_TIMER("kELM::SoilTemperature::Urban", 1);
+  UrbanCall(elm, status, [](KELM::_p_kELM &e) { KELM::UrbanSoilTemperature(e); });
 }
-void ELMxxComputeSoilFluxesUrban(ELMxxType elm, ELMxxErrorCode *status) {
-  ELMXX_TIMER("ELMxx::SoilFluxes::Urban", 1);
-  UrbanCall(elm, status, [](ELMXX::_p_ELMxx &e) { ELMXX::UrbanSoilFluxes(e); });
+void kELMComputeSoilFluxesUrban(kELMType elm, kELMErrorCode *status) {
+  KELM_TIMER("kELM::SoilFluxes::Urban", 1);
+  UrbanCall(elm, status, [](KELM::_p_kELM &e) { KELM::UrbanSoilFluxes(e); });
 }
-void ELMxxComputeSnowWaterUrban(ELMxxType elm, double dtime, ELMxxErrorCode *status) {
-  ELMXX_TIMER("ELMxx::SnowWater::Urban", 1);
-  UrbanCall(elm, status, [dtime](ELMXX::_p_ELMxx &e) { ELMXX::UrbanSnowWater(e, dtime); });
+void kELMComputeSnowWaterUrban(kELMType elm, double dtime, kELMErrorCode *status) {
+  KELM_TIMER("kELM::SnowWater::Urban", 1);
+  UrbanCall(elm, status, [dtime](KELM::_p_kELM &e) { KELM::UrbanSnowWater(e, dtime); });
 }
-void ELMxxComputeSurfaceRunoffInfiltrationUrban(ELMxxType elm, ELMxxErrorCode *status) {
-  ELMXX_TIMER("ELMxx::SurfaceRunoff::Urban", 1);
-  UrbanCall(elm, status, [](ELMXX::_p_ELMxx &e) { ELMXX::UrbanSurfaceRunoffInfiltration(e); });
+void kELMComputeSurfaceRunoffInfiltrationUrban(kELMType elm, kELMErrorCode *status) {
+  KELM_TIMER("kELM::SurfaceRunoff::Urban", 1);
+  UrbanCall(elm, status, [](KELM::_p_kELM &e) { KELM::UrbanSurfaceRunoffInfiltration(e); });
 }
-void ELMxxComputeSoilWaterUrban(ELMxxType elm, double dtime, ELMxxErrorCode *status) {
-  ELMXX_TIMER("ELMxx::SoilWater::Urban", 1);
-  UrbanCall(elm, status, [dtime](ELMXX::_p_ELMxx &e) { ELMXX::UrbanSoilWater(e, dtime); });
+void kELMComputeSoilWaterUrban(kELMType elm, double dtime, kELMErrorCode *status) {
+  KELM_TIMER("kELM::SoilWater::Urban", 1);
+  UrbanCall(elm, status, [dtime](KELM::_p_kELM &e) { KELM::UrbanSoilWater(e, dtime); });
 }
-void ELMxxComputeWaterTableUrban(ELMxxType elm, ELMxxErrorCode *status) {
-  ELMXX_TIMER("ELMxx::WaterTable::Urban", 1);
-  UrbanCall(elm, status, [](ELMXX::_p_ELMxx &e) { ELMXX::UrbanWaterTable(e); });
+void kELMComputeWaterTableUrban(kELMType elm, kELMErrorCode *status) {
+  KELM_TIMER("kELM::WaterTable::Urban", 1);
+  UrbanCall(elm, status, [](KELM::_p_kELM &e) { KELM::UrbanWaterTable(e); });
 }
-void ELMxxComputeSnowLayersUrban(ELMxxType elm, double dtime, ELMxxErrorCode *status) {
-  ELMXX_TIMER("ELMxx::SnowLayers::Urban", 1);
-  UrbanCall(elm, status, [dtime](ELMXX::_p_ELMxx &e) { ELMXX::UrbanSnowLayers(e, dtime); });
+void kELMComputeSnowLayersUrban(kELMType elm, double dtime, kELMErrorCode *status) {
+  KELM_TIMER("kELM::SnowLayers::Urban", 1);
+  UrbanCall(elm, status, [dtime](KELM::_p_kELM &e) { KELM::UrbanSnowLayers(e, dtime); });
 }
-void ELMxxComputeHydrologyDrainageUrban(ELMxxType elm, ELMxxErrorCode *status) {
-  ELMXX_TIMER("ELMxx::HydrologyDrainage::Urban", 1);
-  UrbanCall(elm, status, [](ELMXX::_p_ELMxx &e) { ELMXX::UrbanHydrologyDrainage(e); });
+void kELMComputeHydrologyDrainageUrban(kELMType elm, kELMErrorCode *status) {
+  KELM_TIMER("kELM::HydrologyDrainage::Urban", 1);
+  UrbanCall(elm, status, [](KELM::_p_kELM &e) { KELM::UrbanHydrologyDrainage(e); });
 }
-void ELMxxComputeWaterBalanceCheckUrban(ELMxxType elm, ELMxxErrorCode *status) {
-  ELMXX_TIMER("ELMxx::BalanceCheck::Urban", 1);
-  UrbanCall(elm, status, [](ELMXX::_p_ELMxx &e) { ELMXX::UrbanBalanceCheck(e); });
+void kELMComputeWaterBalanceCheckUrban(kELMType elm, kELMErrorCode *status) {
+  KELM_TIMER("kELM::BalanceCheck::Urban", 1);
+  UrbanCall(elm, status, [](KELM::_p_kELM &e) { KELM::UrbanBalanceCheck(e); });
 }
-void ELMxxComputeSurfaceAlbedoUrban(ELMxxType elm, ELMxxErrorCode *status) {
-  ELMXX_TIMER("ELMxx::SurfaceAlbedo::Urban", 1);
-  UrbanCall(elm, status, [](ELMXX::_p_ELMxx &e) { ELMXX::UrbanSurfaceAlbedo(e); });
+void kELMComputeSurfaceAlbedoUrban(kELMType elm, kELMErrorCode *status) {
+  KELM_TIMER("kELM::SurfaceAlbedo::Urban", 1);
+  UrbanCall(elm, status, [](KELM::_p_kELM &e) { KELM::UrbanSurfaceAlbedo(e); });
 }
 
 } // extern "C"

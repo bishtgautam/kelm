@@ -1,18 +1,18 @@
-#ifndef ELMXX_LAKE_COLUMN_DATA_H
-#define ELMXX_LAKE_COLUMN_DATA_H
+#ifndef KELM_LAKE_COLUMN_DATA_H
+#define KELM_LAKE_COLUMN_DATA_H
 
 #include "main/Constants.h"
 #include "utils/DataTypes.h"
 #include "utils/KokkosViewMacros.h"
 
-namespace ELMXX {
+namespace KELM {
 
-/// Persistent per-column state of the lake surface: ELMxx's lake landunit,
+/// Persistent per-column state of the lake surface: kELM's lake landunit,
 /// a peer of the natural columns and the urban surface records (plan Stage
 /// 6.5, L-D1).
 ///
 /// One column per lake landunit, packed 0:numColumns-1 in ascending Fortran
-/// subgrid order. The coupled lake kernels (ELMxxCompute*Lake) build their
+/// subgrid order. The coupled lake kernels (kELMCompute*Lake) build their
 /// per-kernel *Data views from these, so every field LakeFluxes,
 /// LakeTemperature and LakeHydrology share -- the snow geometry above all --
 /// lives here exactly once.
@@ -23,7 +23,7 @@ namespace ELMXX {
 ///   zi (NLEVTOT+1)   slot i <-> ELM zi(i - NLEVSNO); zi(NLEVSNO) = 0 is the
 ///                    snow/ground interface (LakeHydrology's convention)
 /// LakeTemperature indexes zi as the BOTTOM interface of layer j, one slot
-/// earlier, so ELMxxComputeLakeTemperatureLake hands it the shifted copy
+/// earlier, so kELMComputeLakeTemperatureLake hands it the shifted copy
 /// `zi_lt` rather than `zi` itself.
 ///
 /// FORCING is indexed by lake column: the kernels' "topounit" and "gridcell"
@@ -86,7 +86,7 @@ struct LakeColumnData {
   DECLARE_DEVICE_VIEW(1DReal, flx_bc_dep)  // ELM: aerosol_vars%flx_bc_dep_col [kg/m2/s]
   DECLARE_DEVICE_VIEW(1DReal, flx_oc_dep)  // ELM: aerosol_vars%flx_oc_dep_col [kg/m2/s]
   DECLARE_DEVICE_VIEW(1DReal, flx_dst_dep) // ELM: aerosol_vars%flx_dst_dep_col [kg/m2/s]
-  DECLARE_DEVICE_VIEW(1DI4,   in_snow_filter) // ELMxx-only: LakeHydrology's snow-filter membership (scratch)
+  DECLARE_DEVICE_VIEW(1DI4,   in_snow_filter) // kELM-only: LakeHydrology's snow-filter membership (scratch)
 
   // ── Inter-kernel flows (column) ──────────────────────────────────────
   DECLARE_DEVICE_VIEW(1DReal, ks)             // ELM: lakestate_vars%ks_col
@@ -100,7 +100,7 @@ struct LakeColumnData {
   DECLARE_DEVICE_VIEW(1DReal, eflx_snomelt)   // ELM: col_ef%eflx_snomelt [W/m2]
   DECLARE_DEVICE_VIEW(1DReal, qflx_snofrz)    // ELM: col_wf%qflx_snofrz [mm/s]
   DECLARE_DEVICE_VIEW(2DReal, qflx_snofrz_lyr) // ELM: col_wf%qflx_snofrz_lyr (C, NLEVSNO) [kg/m2/s]
-  DECLARE_DEVICE_VIEW(2DReal, zi_lt)          // ELMxx-only: zi shifted to LakeTemperature's convention (C, NLEVTOT)
+  DECLARE_DEVICE_VIEW(2DReal, zi_lt)          // kELM-only: zi shifted to LakeTemperature's convention (C, NLEVTOT)
 
   // ── Diagnostics (column) ─────────────────────────────────────────────
   DECLARE_DEVICE_VIEW(1DReal, lake_icethick)  // ELM: lakestate_vars%lake_icethick_col [m]
@@ -287,6 +287,6 @@ struct LakeColumnData {
   }
 };
 
-} // namespace ELMXX
+} // namespace KELM
 
-#endif // ELMXX_LAKE_COLUMN_DATA_H
+#endif // KELM_LAKE_COLUMN_DATA_H

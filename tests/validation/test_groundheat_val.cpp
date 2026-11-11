@@ -3,7 +3,7 @@
 /// at every recorded timestep, broken down by snow-layer count.
 ///
 /// The ground heat flux sits on a convention boundary. Its patch input
-/// sabg_lyr is H7 in ELMxx (slot 0 soil-adjacent, NLEVSNO the soil surface)
+/// sabg_lyr is H7 in kELM (slot 0 soil-adjacent, NLEVSNO the soil surface)
 /// while t_soisno beside it is ELM-ordered over NLEVTOT, and the kernel indexes
 /// both with snl-dependent expressions. G25 and G26 were both in this file and
 /// both survived every test the suite had, because nothing replayed it: the
@@ -37,12 +37,12 @@
 #include <string>
 #include <vector>
 
-using namespace elmxx;
-using namespace ELMXX;
+using namespace kelm;
+using namespace KELM;
 
 namespace {
 
-/// shr_const_mod.F90:23, which elmxxMod passes to ELMxxSetGroundHeatFluxSb.
+/// shr_const_mod.F90:23, which kelmMod passes to kELMSetGroundHeatFluxSb.
 constexpr double kStebol = 5.670374419e-8;
 
 /// Absolute tolerance on the three heat fluxes [W/m2]. The Fortran kernel this

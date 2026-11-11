@@ -1,5 +1,5 @@
-#ifndef ELMXX_URBAN_FLUXES_IMPL_H
-#define ELMXX_URBAN_FLUXES_IMPL_H
+#ifndef KELM_URBAN_FLUXES_IMPL_H
+#define KELM_URBAN_FLUXES_IMPL_H
 
 /// @file UrbanFluxesImpl.h
 /// Per-landunit KOKKOS_INLINE_FUNCTION kernel for UrbanFluxes.
@@ -21,7 +21,7 @@
 
 #include <Kokkos_Core.hpp>
 
-namespace ELMXX {
+namespace KELM {
 
 // ── Canyon wind (Masson 2000, 3 H/W regimes) ───────────────────────────
 
@@ -341,6 +341,6 @@ void UrbanFluxesLandunit(int l, const UrbanData &urban) {
   urban.ramu(l) = ramu;
 }
 
-} // namespace ELMXX
+} // namespace KELM
 
-#endif // ELMXX_URBAN_FLUXES_IMPL_H
+#endif // KELM_URBAN_FLUXES_IMPL_H

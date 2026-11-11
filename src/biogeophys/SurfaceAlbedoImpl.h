@@ -1,21 +1,21 @@
 /// @file SurfaceAlbedoImpl.h
 /// SurfaceAlbedo: SoilAlbedo plus the Sellers two-stream canopy solution.
 ///
-/// Ported from elmxxSurfaceAlbedoKernelMod.F90, which this replaces. That
+/// Ported from kelmSurfaceAlbedoKernelMod.F90, which this replaces. That
 /// Fortran kernel replays against ELM restarts at 2.4e-15 over 68 restarts and
 /// a full diurnal cycle, so it is the reference.
 ///
 /// Snow albedo is held at the cold-start constant because SNICAR is not
 /// ported; see the deferred-track notes in plans/STATUS.md.
-#ifndef ELMXX_SURFACE_ALBEDO_IMPL_H
-#define ELMXX_SURFACE_ALBEDO_IMPL_H
+#ifndef KELM_SURFACE_ALBEDO_IMPL_H
+#define KELM_SURFACE_ALBEDO_IMPL_H
 
 #include "main/Constants.h"
 #include "biogeophys/SurfaceAlbedoData.h"
 
 #include <Kokkos_Core.hpp>
 
-namespace ELMXX {
+namespace KELM {
 
 namespace SurfAlbCon {
   constexpr int MXSOIL_COLOR = 20;
@@ -311,6 +311,6 @@ inline void ComputeSurfaceAlbedo(const SurfaceAlbedoData &d) {
   ComputeCanopyTwoStream(d);
 }
 
-} // namespace ELMXX
+} // namespace KELM
 
-#endif // ELMXX_SURFACE_ALBEDO_IMPL_H
+#endif // KELM_SURFACE_ALBEDO_IMPL_H

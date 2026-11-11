@@ -1,5 +1,5 @@
-#ifndef ELMXX_SET_VIEW_HELPERS_H
-#define ELMXX_SET_VIEW_HELPERS_H
+#ifndef KELM_SET_VIEW_HELPERS_H
+#define KELM_SET_VIEW_HELPERS_H
 
 /// @file SetViewHelpers.h
 /// Template helpers for copying raw host pointers into Kokkos::Views.
@@ -12,10 +12,10 @@
 /// The templates are parameterized on ViewType so they work with any scalar
 /// type (double, int, Real) and any memory space.
 
-#include "ELMxx.h"
+#include "kELM.h"
 #include <Kokkos_Core.hpp>
 
-namespace ELMXX {
+namespace KELM {
 
 // ── SetView (host → device) ─────────────────────────────────────────────
 
@@ -29,14 +29,14 @@ namespace ELMXX {
 template <typename ViewType>
 static void SetView1D(ViewType &view,
                       const typename ViewType::value_type *values, int length,
-                      ELMxxErrorCode *status) {
+                      kELMErrorCode *status) {
   if (values == nullptr || status == nullptr) {
-    if (status) *status = ELMXX_ERR_INVALID_ARGUMENT;
+    if (status) *status = KELM_ERR_INVALID_ARGUMENT;
     return;
   }
   try {
     if (length != static_cast<int>(view.extent(0))) {
-      *status = ELMXX_ERR_SIZE_MISMATCH;
+      *status = KELM_ERR_SIZE_MISMATCH;
       return;
     }
     using Scalar        = typename ViewType::value_type;
@@ -45,9 +45,9 @@ static void SetView1D(ViewType &view,
         Kokkos::View<const Scalar *, target_layout, Kokkos::HostSpace,
                      Kokkos::MemoryTraits<Kokkos::Unmanaged>>(values, length);
     Kokkos::deep_copy(view, host_view);
-    *status = ELMXX_SUCCESS;
+    *status = KELM_SUCCESS;
   } catch (...) {
-    *status = ELMXX_ERR_INTERNAL;
+    *status = KELM_ERR_INTERNAL;
   }
 }
 
@@ -61,15 +61,15 @@ static void SetView1D(ViewType &view,
 template <typename ViewType>
 static void SetView2D(ViewType &view,
                       const typename ViewType::value_type *values,
-                      const int size[2], ELMxxErrorCode *status) {
+                      const int size[2], kELMErrorCode *status) {
   if (values == nullptr || size == nullptr || status == nullptr) {
-    if (status) *status = ELMXX_ERR_INVALID_ARGUMENT;
+    if (status) *status = KELM_ERR_INVALID_ARGUMENT;
     return;
   }
   try {
     if (size[0] != static_cast<int>(view.extent(0)) ||
         size[1] != static_cast<int>(view.extent(1))) {
-      *status = ELMXX_ERR_SIZE_MISMATCH;
+      *status = KELM_ERR_SIZE_MISMATCH;
       return;
     }
     using Scalar        = typename ViewType::value_type;
@@ -79,12 +79,12 @@ static void SetView2D(ViewType &view,
                      Kokkos::MemoryTraits<Kokkos::Unmanaged>>(values, size[0],
                                                                size[1]);
     Kokkos::deep_copy(view, host_view);
-    *status = ELMXX_SUCCESS;
+    *status = KELM_SUCCESS;
   } catch (...) {
-    *status = ELMXX_ERR_INTERNAL;
+    *status = KELM_ERR_INTERNAL;
   }
 }
 
-} // namespace ELMXX
+} // namespace KELM
 
-#endif // ELMXX_SET_VIEW_HELPERS_H
+#endif // KELM_SET_VIEW_HELPERS_H

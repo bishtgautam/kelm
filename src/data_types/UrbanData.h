@@ -1,5 +1,5 @@
-#ifndef ELMXX_URBAN_DATA_H
-#define ELMXX_URBAN_DATA_H
+#ifndef KELM_URBAN_DATA_H
+#define KELM_URBAN_DATA_H
 
 #include "main/Constants.h"
 #include "utils/DataTypes.h"
@@ -7,7 +7,7 @@
 #include "data_types/ThermalLayerData.h"
 #include "data_types/SnowSoilColumnData.h"
 
-namespace ELMXX {
+namespace KELM {
 
 /// View factors describing the 2-D canyon geometry for radiation exchange.
 ///
@@ -24,7 +24,7 @@ namespace ELMXX {
 ///   skyFromWall + roadFromWall + otherWallFromWall = 1
 ///
 /// Fortran cross-reference (UrbanParamsType.F90):
-///   ELMxx field          → Fortran variable
+///   kELM field          → Fortran variable
 ///   skyFromRoad            urbanparams_vars%vf_sr
 ///   skyFromWall            urbanparams_vars%vf_sw
 ///   wallFromRoad           urbanparams_vars%vf_wr
@@ -125,7 +125,7 @@ struct UrbanSurfaceRadData {
 /// SoilTemperature (_p1) layouts, and the patch's radiative and turbulent
 /// fluxes. One record is one ELM urban column and its single patch (wtcol 1),
 /// indexed by urban landunit (docs/data_structures.md §4.2).
-// ELMxx-only: ELM keeps these in col_es/col_ef and veg_es/veg_ef for every column type
+// kELM-only: ELM keeps these in col_es/col_ef and veg_es/veg_ef for every column type
 struct UrbanSurfaceEnergyData {
 
   DECLARE_DEVICE_VIEW(1DReal, t_grnd)          // ELM: col_es%t_grnd — ground temperature [K]
@@ -158,8 +158,8 @@ struct UrbanSurfaceEnergyData {
   DECLARE_DEVICE_VIEW(2DReal, sabg_lyr_col)    // ELM: solarabs_vars%sabg_lyr_patch, p2c to column — (n, NLEVTOT) absorbed solar by layer [W/m²]
   DECLARE_DEVICE_VIEW(1DReal, eflx_bot)        // ELM: col_ef%eflx_bot — bottom heat flux [W/m²]
   DECLARE_DEVICE_VIEW(1DReal, t_building)      // ELM: lun_es%t_building — building internal temperature [K]
-  DECLARE_DEVICE_VIEW(2DReal, thk_urban)       // ELMxx-only: urban-layer thk from SoilThermProp; (n, NLEVURB) urban conductivity [W/m/K]
-  DECLARE_DEVICE_VIEW(2DReal, cv_urban)        // ELMxx-only: urban-layer cv from SoilThermProp; (n, NLEVURB) urban heat capacity [J/m²]
+  DECLARE_DEVICE_VIEW(2DReal, thk_urban)       // kELM-only: urban-layer thk from SoilThermProp; (n, NLEVURB) urban conductivity [W/m/K]
+  DECLARE_DEVICE_VIEW(2DReal, cv_urban)        // kELM-only: urban-layer cv from SoilThermProp; (n, NLEVURB) urban heat capacity [J/m²]
   DECLARE_DEVICE_VIEW(1DReal, xmf)             // ELM: col_ef%xmf — phase-change heat flux [W/m²]
   DECLARE_DEVICE_VIEW(1DReal, eflx_building_heat) // ELM: col_ef%eflx_building_heat — urban building heat [W/m²]
   DECLARE_DEVICE_VIEW(1DReal, eflx_urban_ac)    // ELM: col_ef%eflx_urban_ac — urban air conditioning flux [W/m²]
@@ -330,7 +330,7 @@ struct UrbanSurfaceEnergyData {
 /// The water state and budget of an urban surface that holds water: roof,
 /// impervious road, pervious road (not the walls, which never do). Column
 /// fields first, then the patch's water fluxes.
-// ELMxx-only: ELM keeps these in col_ws/col_wf and veg_ws/veg_wf for every column type
+// kELM-only: ELM keeps these in col_ws/col_wf and veg_ws/veg_wf for every column type
 struct UrbanSurfaceWaterData {
 
   DECLARE_DEVICE_VIEW(1DReal, h2osno_old)      // ELM: col_ws%h2osno_old — snow water at step start [mm]
@@ -347,7 +347,7 @@ struct UrbanSurfaceWaterData {
   DECLARE_DEVICE_VIEW(1DReal, endwb)           // ELM: col_ws%endwb — end-of-timestep water balance [mm]
   DECLARE_DEVICE_VIEW(1DReal, errh2o)          // ELM: col_ws%errh2o — water conservation error [mm]
   DECLARE_DEVICE_VIEW(1DReal, dwb)             // ELM: col_wf%dwb — net change in water mass [mm/s]
-  DECLARE_DEVICE_VIEW(1DReal, wbal_inv)        // ELMxx-only: scratch: per-kernel water budget
+  DECLARE_DEVICE_VIEW(1DReal, wbal_inv)        // kELM-only: scratch: per-kernel water budget
   DECLARE_DEVICE_VIEW(1DReal, errh2osno)       // ELM: col_ws%errh2osno — snow mass conservation error [mm]
   DECLARE_DEVICE_VIEW(1DReal, snow_sources)    // ELM: col_wf%snow_sources — snow mass sources [mm/s]
   DECLARE_DEVICE_VIEW(1DReal, snow_sinks)      // ELM: col_wf%snow_sinks — snow mass sinks [mm/s]
@@ -485,7 +485,7 @@ struct UrbanSurfaceWaterData {
 /// impervious layers, the pervious road's hydraulic properties, roots and
 /// humidity factor, and its water table and aquifer. The impervious road
 /// carries the hydraulic and water-table groups unused.
-// ELMxx-only: ELM keeps these in soilstate_vars/soilhydrology_vars for every column type
+// kELM-only: ELM keeps these in soilstate_vars/soilhydrology_vars for every column type
 struct UrbanRoadSoilData {
 
   DECLARE_DEVICE_VIEW(2DReal, watsat)          // ELM: soilstate_vars%watsat_col — saturated vol water content (n, NLEVSOI)
@@ -575,7 +575,7 @@ struct UrbanRoadSoilData {
 /// Roof, impervious road, pervious road: a surface that holds snow and water.
 /// The layer count is the surface's: NLEVURB building-material layers on the
 /// roof, the NLEVGRND soil grid on the roads (ELM initVerticalMod).
-// ELMxx-only: one ELM urban column (itype 71, 74, 75) and its patch
+// kELM-only: one ELM urban column (itype 71, 74, 75) and its patch
 struct UrbanSurfaceData {
   UrbanSurfaceRadData    rad;       // radiation and flux fields of the landunit kernels
   ThermalLayerData       thermal;   // layer temperatures and geometry
@@ -594,7 +594,7 @@ struct UrbanSurfaceData {
 /// Sunlit and shaded wall: no snow, no water. NLEVURB layers today; the
 /// layer count is the wall record's own, so a wall with more layers (and its
 /// own heat solve, called per wall surface) needs no other surface to change.
-// ELMxx-only: one ELM urban column (itype 72, 73) and its patch
+// kELM-only: one ELM urban column (itype 72, 73) and its patch
 struct UrbanWallData {
   UrbanSurfaceRadData    rad;       // radiation and flux fields of the landunit kernels
   ThermalLayerData       thermal;   // layer temperatures and geometry
@@ -619,7 +619,7 @@ struct UrbanWallData {
 /// structs or add additional fields.
 ///
 /// Fortran cross-reference (UrbanRadiationMod.F90):
-///   ELMxx field          → Fortran variable
+///   kELM field          → Fortran variable
 ///   canyonHWR              lun_pp%canyon_hwr
 ///   wtRoadPerv             lun_pp%wtroad_perv
 ///   forcLwDown             top_af%forc_lwrad (at landunit level)
@@ -818,6 +818,6 @@ struct UrbanData {
   }
 };
 
-} // namespace ELMXX
+} // namespace KELM
 
-#endif // ELMXX_URBAN_DATA_H
+#endif // KELM_URBAN_DATA_H

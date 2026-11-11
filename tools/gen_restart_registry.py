@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
 """Generate the restart registry's field list from the state-container headers.
 
-ELMxx restarts write ALL persistent state (Stage 6 design, 2026-10-04): every
+kELM restarts write ALL persistent state (Stage 6 design, 2026-10-04): every
 device view in the containers below. Writing that list by hand is how a new
 view gets silently left out of the restart, so it is generated instead, and
 `--check` (run as a CTest) fails when the checked-in list and the headers
@@ -15,7 +15,7 @@ name) lines become fields; a member whose type is another parsed struct
 
 Output, one line per view, consumed by src/main/Restart.cpp:
 
-    ELMXX_RESTART_FIELD("natcol:t_grnd", naturalCol.t_grnd, NATCOL)
+    KELM_RESTART_FIELD("natcol:t_grnd", naturalCol.t_grnd, NATCOL)
 
 The third argument is the view's ENTITY KIND -- what its leading index runs
 over -- taken from the first extent of its ALLOCATE_DEVICE_VIEW* call in the
@@ -38,7 +38,7 @@ ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 INC = os.path.join(ROOT, 'src', 'data_types')
 OUT = os.path.join(ROOT, 'src', 'main', 'RestartRegistry.inc')
 
-# (header, top-level struct, member of _p_ELMxx, tag used in field names).
+# (header, top-level struct, member of _p_kELM, tag used in field names).
 # Persistent state only: per-call scratch (SnicarData, SnowAgeData, the
 # per-kernel *Data structs) and tables re-read at init are deliberately absent.
 CONTAINERS = [
@@ -58,7 +58,7 @@ CONTAINERS = [
 # standalone replay tests, like the per-kernel *Data structs.
 
 # (tag, first allocation extent) -> entity kind. Kind names match
-# ELMxxRestartKind in ELMxx.h.
+# kELMRestartKind in kELM.h.
 KIND_OF_EXTENT = {
     ('natcol',   'numColumns'):            'NATCOL',
     ('natpatch', 'numPatches'):            'NATPATCH',
@@ -181,7 +181,7 @@ def generate():
         ext = {s: first_extents(b, s) for s, b in structs.items()}
         for path, owner in fields(structs, struct, ''):
             k = kind_of(header, tag, path, ext[owner])
-            lines.append(f'ELMXX_RESTART_FIELD("{tag}:{path}", {member}.{path}, {k})')
+            lines.append(f'KELM_RESTART_FIELD("{tag}:{path}", {member}.{path}, {k})')
     return '\n'.join(lines) + '\n'
 
 

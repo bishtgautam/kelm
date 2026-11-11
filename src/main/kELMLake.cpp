@@ -1,12 +1,12 @@
-/// @file ELMxxLake.cpp
+/// @file kELMLake.cpp
 /// The lake surface on the coupled path (plan Stage 6.5, L-D1).
 ///
 /// Lake state lives in lakeCol/lakePatch, a peer of the natural and urban
 /// containers. The three validated lake kernels are unchanged; what is new is
 /// how their per-kernel *Data views are BUILT: every one is a handle onto the
 /// lake surface, so a field one kernel writes is the field the next one reads.
-/// That is the point of the design -- the standalone path (ELMxxInitLF/LT/LH +
-/// ELMxxAllocateLakeState) gave each kernel its own copy of the snow geometry,
+/// That is the point of the design -- the standalone path (kELMInitLF/LT/LH +
+/// kELMAllocateLakeState) gave each kernel its own copy of the snow geometry,
 /// and LakeHydrology changes it in place.
 ///
 /// Two conventions the builders must respect (LakeColumnData.h):
@@ -16,15 +16,15 @@
 ///   - forcing is indexed by lake column ("topounit" = "gridcell" = column).
 ///
 /// Also here, because they act on the lake surface only:
-///   ELMxxLakeGatherForcing            forcing from the cell's natural column
-///   ELMxxComputeSurfaceAlbedoLake     ELM SurfaceAlbedoMod :: SoilAlbedo, lake
+///   kELMLakeGatherForcing            forcing from the cell's natural column
+///   kELMComputeSurfaceAlbedoLake     ELM SurfaceAlbedoMod :: SoilAlbedo, lake
 ///                                     branch, and the non-vegetated patch path
-///   ELMxxComputeSurfaceRadiationLake  ELM SurfaceRadiationMod :: SurfaceRadiation,
+///   kELMComputeSurfaceRadiationLake  ELM SurfaceRadiationMod :: SurfaceRadiation,
 ///                                     for lake patches (no canopy)
-///   ELMxxComputeBeginWaterBalanceLake / ...WaterBalanceCheckLake
+///   kELMComputeBeginWaterBalanceLake / ...WaterBalanceCheckLake
 ///                                     ELM BalanceCheckMod, lake columns
 
-#include "ELMxx.h"
+#include "kELM.h"
 #include "main/ELMImpl.h"
 #include "biogeophys/LakeFluxesImpl.h"
 #include "biogeophys/LakeTemperatureImpl.h"
@@ -35,39 +35,39 @@
 #include <Kokkos_Core.hpp>
 
 // The opaque C handle's concrete type, as every translation unit spells it.
-struct _p_ELMxx : public ELMXX::_p_ELMxx {
-  using ELMXX::_p_ELMxx::_p_ELMxx;
+struct _p_kELM : public KELM::_p_kELM {
+  using KELM::_p_kELM::_p_kELM;
 };
 
 namespace {
 
-using ELMXX::LakeData;
-using ELMXX::LakeTemperatureData;
-using ELMXX::LakeHydrologyData;
-using ELMXX::NUMRAD;
-using ELMXX::NLEVSNO;
-using ELMXX::NLEVTOT;
-using ELMXX::TFRZ;
+using KELM::LakeData;
+using KELM::LakeTemperatureData;
+using KELM::LakeHydrologyData;
+using KELM::NUMRAD;
+using KELM::NLEVSNO;
+using KELM::NLEVTOT;
+using KELM::TFRZ;
 
 // SurfaceAlbedoMod's ice-fraction coefficient (D. Mironov 2010). The lake
 // albedos (alblak, alblakwi) are local to the albedo kernel: CUDA device
 // code cannot index namespace-scope arrays.
 constexpr double CALB = 95.6;                     // ELM: SurfaceAlbedoMod calb
 
-bool Ready(::_p_ELMxx *elm, ELMxxErrorCode *status) {
+bool Ready(::_p_kELM *elm, kELMErrorCode *status) {
   if (elm == nullptr || status == nullptr) {
-    if (status) *status = ELMXX_ERR_INVALID_ARGUMENT;
+    if (status) *status = KELM_ERR_INVALID_ARGUMENT;
     return false;
   }
   if (!elm->lakeSurfaceAllocated) {
-    *status = ELMXX_ERR_INVALID_ARGUMENT;
+    *status = KELM_ERR_INVALID_ARGUMENT;
     return false;
   }
   return true;
 }
 
-// ELMxx-only: the per-kernel views as handles onto the lake surface.
-LakeData BuildLakeFluxesLakeView(::_p_ELMxx *e) {
+// kELM-only: the per-kernel views as handles onto the lake surface.
+LakeData BuildLakeFluxesLakeView(::_p_kELM *e) {
   auto &c = e->lakeCol;
   auto &p = e->lakePatch;
   LakeData d;
@@ -143,7 +143,7 @@ LakeData BuildLakeFluxesLakeView(::_p_ELMxx *e) {
   return d;
 }
 
-LakeTemperatureData BuildLakeTemperatureLakeView(::_p_ELMxx *e, double dtime) {
+LakeTemperatureData BuildLakeTemperatureLakeView(::_p_kELM *e, double dtime) {
   auto &c = e->lakeCol;
   auto &p = e->lakePatch;
   LakeTemperatureData d;
@@ -215,7 +215,7 @@ LakeTemperatureData BuildLakeTemperatureLakeView(::_p_ELMxx *e, double dtime) {
   return d;
 }
 
-LakeHydrologyData BuildLakeHydrologyLakeView(::_p_ELMxx *e, double dtime) {
+LakeHydrologyData BuildLakeHydrologyLakeView(::_p_kELM *e, double dtime) {
   auto &c = e->lakeCol;
   auto &p = e->lakePatch;
   LakeHydrologyData d;
@@ -310,16 +310,16 @@ LakeHydrologyData BuildLakeHydrologyLakeView(::_p_ELMxx *e, double dtime) {
 
 extern "C" {
 
-void ELMxxAllocateLakeSurface(ELMxxType elm, int numCols, int numPatches,
-                              ELMxxErrorCode *status) {
+void kELMAllocateLakeSurface(kELMType elm, int numCols, int numPatches,
+                              kELMErrorCode *status) {
   if (elm == nullptr || status == nullptr) {
-    if (status) *status = ELMXX_ERR_INVALID_ARGUMENT;
+    if (status) *status = KELM_ERR_INVALID_ARGUMENT;
     return;
   }
   // LakeHydrology indexes patch p = c (one patch per lake column, packed in
   // the same order); the driver guarantees it and this refuses anything else.
   if (numCols <= 0 || numPatches != numCols) {
-    *status = ELMXX_ERR_INVALID_ARGUMENT;
+    *status = KELM_ERR_INVALID_ARGUMENT;
     return;
   }
   try {
@@ -328,17 +328,17 @@ void ELMxxAllocateLakeSurface(ELMxxType elm, int numCols, int numPatches,
     Kokkos::parallel_for("LakeTopounitIdentity", numCols,
         KOKKOS_LAMBDA(const int c) { topo(c) = c; });
     Kokkos::fence();
-    *status = ELMXX_SUCCESS;
-  } catch (...) { *status = ELMXX_ERR_INTERNAL; }
+    *status = KELM_SUCCESS;
+  } catch (...) { *status = KELM_ERR_INTERNAL; }
 }
 
-// ELMxx-only: the lake's per-step forcing. Thermodynamic forcing and the
+// kELM-only: the lake's per-step forcing. Thermodynamic forcing and the
 // zenith angle and precipitation come from the lake column's cell (`cell`),
 // and the reference
 // height from lakePatch.forc_hgt, which the driver pushes. ELM
 // CanopyTemperature, istdlak branch: forc_hgt_{u,t,q}_patch = forc_hgt_*(t)
 // with nothing added -- LakeFluxes adds its own roughness.
-void ELMxxLakeGatherForcing(ELMxxType elm, ELMxxErrorCode *status) {
+void kELMLakeGatherForcing(kELMType elm, kELMErrorCode *status) {
   if (!Ready(elm, status)) return;
   try {
     auto lc = elm->lakeCol;
@@ -372,28 +372,28 @@ void ELMxxLakeGatherForcing(ELMxxType elm, ELMxxErrorCode *status) {
           lp.forc_hgt_q_patch(p) = lp.forc_hgt(p);
         });
     Kokkos::fence();
-    *status = have_precip ? ELMXX_SUCCESS : ELMXX_ERR_INVALID_ARGUMENT;
-  } catch (...) { *status = ELMXX_ERR_INTERNAL; }
+    *status = have_precip ? KELM_SUCCESS : KELM_ERR_INVALID_ARGUMENT;
+  } catch (...) { *status = KELM_ERR_INTERNAL; }
 }
 
-// ELMxx-only: SNICAR/SnowAge scratch for the lake columns, allocated once.
-static void EnsureLakeSnicarScratch(::_p_ELMxx *elm) {
+// kELM-only: SNICAR/SnowAge scratch for the lake columns, allocated once.
+static void EnsureLakeSnicarScratch(::_p_kELM *elm) {
   if (elm->lakeSnicarScratchAllocated) return;
   const int nc = elm->numLakeColumns;
-  elm->lakeSnicarDir = ELMXX::SnicarData(nc, ELMXX::FLG_SLR_DIRECT,
-                                         ELMXX::SNOW_SHAPE_HEXAGONAL_PLATE);
-  elm->lakeSnicarDif = ELMXX::SnicarData(nc, ELMXX::FLG_SLR_DIFFUSE,
-                                         ELMXX::SNOW_SHAPE_HEXAGONAL_PLATE);
-  elm->lakeSnowAge   = ELMXX::SnowAgeData(nc, elm->dtime);
+  elm->lakeSnicarDir = KELM::SnicarData(nc, KELM::FLG_SLR_DIRECT,
+                                         KELM::SNOW_SHAPE_HEXAGONAL_PLATE);
+  elm->lakeSnicarDif = KELM::SnicarData(nc, KELM::FLG_SLR_DIFFUSE,
+                                         KELM::SNOW_SHAPE_HEXAGONAL_PLATE);
+  elm->lakeSnowAge   = KELM::SnowAgeData(nc, elm->dtime);
   elm->lakeSnicarScratchAllocated = true;
 }
 
-// ELMxx-only: seed one SNICAR pass from the lake surface. Lake snow slots are
+// kELM-only: seed one SNICAR pass from the lake surface. Lake snow slots are
 // already ELM-ordered, so nothing is reflected (unlike the natural seeding).
 // albsfc is albsoi, as ELM passes for both flavours. The aerosol masses go in
 // as the pack holds them, in the shared species order; SnicarAdRt drops OC
 // from the radiation per DO_SNO_OC, as ELM does.
-static void SeedLakeSnicar(::_p_ELMxx *elm, ELMXX::SnicarData &sd) {
+static void SeedLakeSnicar(::_p_kELM *elm, KELM::SnicarData &sd) {
   auto lc = elm->lakeCol;
   auto cell = elm->cell;
   Kokkos::parallel_for("SeedLakeSnicar", elm->numLakeColumns,
@@ -429,7 +429,7 @@ static void SeedLakeSnicar(::_p_ELMxx *elm, ELMXX::SnicarData &sd) {
 // with frac_sno = 0 is (1 - albsod) * flx_abs_snw / (1 - albsnd): the snow's
 // profile, rescaled to what the ground albedo lets in. Not the natural path's
 // (1 - albsnd) weighting.
-void ELMxxComputeSurfaceAlbedoLake(ELMxxType elm, ELMxxErrorCode *status) {
+void kELMComputeSurfaceAlbedoLake(kELMType elm, kELMErrorCode *status) {
   if (!Ready(elm, status)) return;
   try {
     auto lc = elm->lakeCol;
@@ -504,8 +504,8 @@ void ELMxxComputeSurfaceAlbedoLake(ELMxxType elm, ELMxxErrorCode *status) {
       EnsureLakeSnicarScratch(elm);
       SeedLakeSnicar(elm, elm->lakeSnicarDir);
       SeedLakeSnicar(elm, elm->lakeSnicarDif);
-      ELMXX::SnicarAdRt(elm->lakeSnicarDir, elm->snicarOptics);
-      ELMXX::SnicarAdRt(elm->lakeSnicarDif, elm->snicarOptics);
+      KELM::SnicarAdRt(elm->lakeSnicarDir, elm->snicarOptics);
+      KELM::SnicarAdRt(elm->lakeSnicarDif, elm->snicarOptics);
       auto dir = elm->lakeSnicarDir;
       auto dif = elm->lakeSnicarDif;
       Kokkos::parallel_for("HarvestLakeSnicar", elm->numLakeColumns,
@@ -524,8 +524,8 @@ void ELMxxComputeSurfaceAlbedoLake(ELMxxType elm, ELMxxErrorCode *status) {
           });
       Kokkos::fence();
     }
-    *status = ELMXX_SUCCESS;
-  } catch (...) { *status = ELMXX_ERR_INTERNAL; }
+    *status = KELM_SUCCESS;
+  } catch (...) { *status = KELM_ERR_INTERNAL; }
 }
 
 // ELM: SurfaceRadiationMod :: SurfaceRadiation, for lake patches. No canopy
@@ -540,7 +540,7 @@ void ELMxxComputeSurfaceAlbedoLake(ELMxxType elm, ELMxxErrorCode *status) {
 // than 1e-5 W/m2 -- always, when no SNICAR tables were given -- it falls back
 // to the top two layers (0.6/0.4 or 0.75/0.25); then, over a lake, snow
 // shallower than 0.1 m takes all of it in the top one or two layers.
-void ELMxxComputeSurfaceRadiationLake(ELMxxType elm, ELMxxErrorCode *status) {
+void kELMComputeSurfaceRadiationLake(kELMType elm, kELMErrorCode *status) {
   if (!Ready(elm, status)) return;
   try {
     auto lc = elm->lakeCol;
@@ -604,8 +604,8 @@ void ELMxxComputeSurfaceRadiationLake(ELMxxType elm, ELMxxErrorCode *status) {
           }
         });
     Kokkos::fence();
-    *status = ELMXX_SUCCESS;
-  } catch (...) { *status = ELMXX_ERR_INTERNAL; }
+    *status = KELM_SUCCESS;
+  } catch (...) { *status = KELM_ERR_INTERNAL; }
 }
 
 // ELM: SnowSnicarMod :: SnowAge_grain on the lake filters (lakesnowc /
@@ -613,9 +613,9 @@ void ELMxxComputeSurfaceRadiationLake(ELMxxType elm, ELMxxErrorCode *status) {
 // after LakeHydrology. frac_sno is frac_sno_eff, as ELM's SnowAge_grain reads
 // (1 under lake snow). Lake slots are ELM-ordered: the slot past the pack,
 // NLEVSNO, is ground layer 1. A no-op without the aging tables.
-void ELMxxSnowAgeGrainLake(ELMxxType elm, ELMxxErrorCode *status) {
+void kELMSnowAgeGrainLake(kELMType elm, kELMErrorCode *status) {
   if (!Ready(elm, status)) return;
-  if (!elm->snicarReady()) { *status = ELMXX_SUCCESS; return; }
+  if (!elm->snicarReady()) { *status = KELM_SUCCESS; return; }
   try {
     EnsureLakeSnicarScratch(elm);
     auto sa = elm->lakeSnowAge;
@@ -644,7 +644,7 @@ void ELMxxSnowAgeGrainLake(ELMxxType elm, ELMxxErrorCode *status) {
           }
         });
     Kokkos::fence();
-    ELMXX::SnowAgeGrain(sa, elm->snowAgeTables);
+    KELM::SnowAgeGrain(sa, elm->snowAgeTables);
     Kokkos::parallel_for("HarvestLakeSnowAge", elm->numLakeColumns,
         KOKKOS_LAMBDA(const int c) {
           for (int e = 0; e < NLEVSNO; ++e) lc.snw_rds(c, e) = sa.snw_rds(c, e);
@@ -656,23 +656,23 @@ void ELMxxSnowAgeGrainLake(ELMxxType elm, ELMxxErrorCode *status) {
           }
         });
     Kokkos::fence();
-    *status = ELMXX_SUCCESS;
-  } catch (...) { *status = ELMXX_ERR_INTERNAL; }
+    *status = KELM_SUCCESS;
+  } catch (...) { *status = KELM_ERR_INTERNAL; }
 }
 
-void ELMxxComputeLakeFluxesLake(ELMxxType elm, ELMxxErrorCode *status) {
+void kELMComputeLakeFluxesLake(kELMType elm, kELMErrorCode *status) {
   if (!Ready(elm, status)) return;
   try {
     auto d = BuildLakeFluxesLakeView(elm);
     Kokkos::parallel_for("LakeFluxesLake", elm->numLakePatches,
-        KOKKOS_LAMBDA(const int p) { ELMXX::LakeFluxesPatch(p, d); });
+        KOKKOS_LAMBDA(const int p) { KELM::LakeFluxesPatch(p, d); });
     Kokkos::fence();
-    *status = ELMXX_SUCCESS;
-  } catch (...) { *status = ELMXX_ERR_INTERNAL; }
+    *status = KELM_SUCCESS;
+  } catch (...) { *status = KELM_ERR_INTERNAL; }
 }
 
-void ELMxxComputeLakeTemperatureLake(ELMxxType elm, double dtime,
-                                     ELMxxErrorCode *status) {
+void kELMComputeLakeTemperatureLake(kELMType elm, double dtime,
+                                     kELMErrorCode *status) {
   if (!Ready(elm, status)) return;
   try {
     // Refresh LakeTemperature's zi from the shared geometry: slot j is the
@@ -686,21 +686,21 @@ void ELMxxComputeLakeTemperatureLake(ELMxxType elm, double dtime,
     auto d = BuildLakeTemperatureLakeView(elm, dtime);
     Kokkos::parallel_for("LakeTemperatureLake", elm->numLakePatches,
         KOKKOS_LAMBDA(const int p) {
-          ELMXX::LakeTemperatureColumn(d.patchColumn(p), p, d);
+          KELM::LakeTemperatureColumn(d.patchColumn(p), p, d);
         });
     Kokkos::fence();
-    *status = ELMXX_SUCCESS;
-  } catch (...) { *status = ELMXX_ERR_INTERNAL; }
+    *status = KELM_SUCCESS;
+  } catch (...) { *status = KELM_ERR_INTERNAL; }
 }
 
-void ELMxxComputeLakeHydrologyLake(ELMxxType elm, double dtime,
-                                   ELMxxErrorCode *status) {
+void kELMComputeLakeHydrologyLake(kELMType elm, double dtime,
+                                   kELMErrorCode *status) {
   if (!Ready(elm, status)) return;
   try {
     auto d = BuildLakeHydrologyLakeView(elm, dtime);
-    ELMXX::LakeHydrology(d);
-    *status = ELMXX_SUCCESS;
-  } catch (...) { *status = ELMXX_ERR_INTERNAL; }
+    KELM::LakeHydrology(d);
+    *status = KELM_SUCCESS;
+  } catch (...) { *status = KELM_ERR_INTERNAL; }
 }
 
 // ELM: BalanceCheckMod :: BeginColWaterBalance, lake columns: begwb = h2osno.
@@ -708,7 +708,7 @@ void ELMxxComputeLakeHydrologyLake(ELMxxType elm, double dtime,
 // LakeHydrology accumulates are zeroed here; ELM never resets them on lake
 // columns (an unread diagnostic that grows without bound), and a persistent
 // view would do the same.
-void ELMxxComputeBeginWaterBalanceLake(ELMxxType elm, ELMxxErrorCode *status) {
+void kELMComputeBeginWaterBalanceLake(kELMType elm, kELMErrorCode *status) {
   if (!Ready(elm, status)) return;
   try {
     auto lc = elm->lakeCol;
@@ -719,8 +719,8 @@ void ELMxxComputeBeginWaterBalanceLake(ELMxxType elm, ELMxxErrorCode *status) {
           lc.h2osoi_ice_depth_intg(c) = 0.0;
         });
     Kokkos::fence();
-    *status = ELMXX_SUCCESS;
-  } catch (...) { *status = ELMXX_ERR_INTERNAL; }
+    *status = KELM_SUCCESS;
+  } catch (...) { *status = KELM_ERR_INTERNAL; }
 }
 
 // ELM: BalanceCheckMod :: ColWaterBalanceCheck, for lake columns. Terms that
@@ -730,8 +730,8 @@ void ELMxxComputeBeginWaterBalanceLake(ELMxxType elm, ELMxxErrorCode *status) {
 //   errsol = fsa + fsr - incoming shortwave
 //   errseb = sabg_chk + forc_lwrad - eflx_lwrad_out - eflx_sh_tot
 //            - eflx_lh_tot - eflx_soil_grnd
-void ELMxxComputeWaterBalanceCheckLake(ELMxxType elm, double dtime,
-                                       ELMxxErrorCode *status) {
+void kELMComputeWaterBalanceCheckLake(kELMType elm, double dtime,
+                                       kELMErrorCode *status) {
   if (!Ready(elm, status)) return;
   try {
     auto lc = elm->lakeCol;
@@ -751,8 +751,8 @@ void ELMxxComputeWaterBalanceCheckLake(ELMxxType elm, double dtime,
               - lp.eflx_sh_tot(p) - lp.eflx_lh_tot(p) - lp.eflx_soil_grnd(p);
         });
     Kokkos::fence();
-    *status = ELMXX_SUCCESS;
-  } catch (...) { *status = ELMXX_ERR_INTERNAL; }
+    *status = KELM_SUCCESS;
+  } catch (...) { *status = KELM_ERR_INTERNAL; }
 }
 
 } // extern "C"

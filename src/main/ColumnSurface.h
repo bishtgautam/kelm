@@ -1,25 +1,25 @@
 /// @file ColumnSurface.h
 /// The natural column surface as the column kernels' view builders see it.
 /// Natural only: an urban surface record has its own reference and builders
-/// (main/UrbanSurface.h, ELMxxUrban.cpp).
+/// (main/UrbanSurface.h, kELMUrban.cpp).
 ///
 /// ELM runs SoilTemperature, SoilFluxes, the snow kernels and the soil
 /// hydrology over every soil-like column, urban ones included, through
-/// filters. ELMxx keeps natural columns in naturalCol/naturalPatch and each
+/// filters. kELM keeps natural columns in naturalCol/naturalPatch and each
 /// urban surface in its own record (urban.roof, ...). The kernels'
 /// per-kernel data structs are shared; their builders are not: these build
 /// them from naturalCol/naturalPatch and the shared metadata, and the urban
 /// builders (Build*ViewUrban) from an UrbanSurfaceRef. Cell-level forcing
 /// (precipitation, flood) stays shared: both index it by cell.
-// ELMxx-only: no ELM counterpart (ELM has one column array for all types)
-#ifndef ELMXX_COLUMN_SURFACE_H
-#define ELMXX_COLUMN_SURFACE_H
+// kELM-only: no ELM counterpart (ELM has one column array for all types)
+#ifndef KELM_COLUMN_SURFACE_H
+#define KELM_COLUMN_SURFACE_H
 
 #include "main/ELMImpl.h"
 #include "biogeophys/BalanceCheckData.h"
 #include "biogeophys/SoilWaterMovementData.h"
 
-namespace ELMXX {
+namespace KELM {
 
 struct ColumnSurfaceRef {
   NaturalColumnData col;
@@ -35,24 +35,24 @@ struct ColumnSurfaceRef {
   Array2DR8 fact_out, fn_out;
 };
 
-} // namespace ELMXX
+} // namespace KELM
 
-ELMXX::ColumnSurfaceRef NaturalSurfaceRef(ELMxxType elm);
+KELM::ColumnSurfaceRef NaturalSurfaceRef(kELMType elm);
 
-ELMXX::SoilWaterData BuildSoilWaterView(ELMxxType elm, const ELMXX::ColumnSurfaceRef &s);
-ELMXX::SoilTemperatureData BuildSoilTemperatureView(ELMxxType elm, const ELMXX::ColumnSurfaceRef &s);
-ELMXX::SoilFluxesData BuildSoilFluxesView(ELMxxType elm, const ELMXX::ColumnSurfaceRef &s);
-ELMXX::SurfaceRunoffInfiltrationData BuildSurfaceRunoffInfiltrationView(ELMxxType elm, const ELMXX::ColumnSurfaceRef &s);
-ELMXX::BalanceCheckData BuildBalanceCheckView(ELMxxType elm, const ELMXX::ColumnSurfaceRef &s);
-ELMXX::SoilHydrologyData BuildSoilHydrologyView(ELMxxType elm, const ELMXX::ColumnSurfaceRef &s);
-ELMXX::RootWaterUpdateData BuildRootWaterUpdateView(ELMxxType elm, const ELMXX::ColumnSurfaceRef &s);
-ELMXX::HydrologyDrainageData BuildHydrologyDrainageView(ELMxxType elm, const ELMXX::ColumnSurfaceRef &s);
+KELM::SoilWaterData BuildSoilWaterView(kELMType elm, const KELM::ColumnSurfaceRef &s);
+KELM::SoilTemperatureData BuildSoilTemperatureView(kELMType elm, const KELM::ColumnSurfaceRef &s);
+KELM::SoilFluxesData BuildSoilFluxesView(kELMType elm, const KELM::ColumnSurfaceRef &s);
+KELM::SurfaceRunoffInfiltrationData BuildSurfaceRunoffInfiltrationView(kELMType elm, const KELM::ColumnSurfaceRef &s);
+KELM::BalanceCheckData BuildBalanceCheckView(kELMType elm, const KELM::ColumnSurfaceRef &s);
+KELM::SoilHydrologyData BuildSoilHydrologyView(kELMType elm, const KELM::ColumnSurfaceRef &s);
+KELM::RootWaterUpdateData BuildRootWaterUpdateView(kELMType elm, const KELM::ColumnSurfaceRef &s);
+KELM::HydrologyDrainageData BuildHydrologyDrainageView(kELMType elm, const KELM::ColumnSurfaceRef &s);
 
 /// The NLEVTOT (ELM-ordered) mirrors rebuilt from the split views, which are
-/// the master copy (see RefreshCombinedFromSplit in ELMxx.cpp).
-void RefreshCombinedFromSplitCol(const ELMXX::NaturalColumnData &col, int nc);
+/// the master copy (see RefreshCombinedFromSplit in kELM.cpp).
+void RefreshCombinedFromSplitCol(const KELM::NaturalColumnData &col, int nc);
 /// SoilTemperature's _p1 layout rebuilt from the split views, and back.
-void ExpandSoilTemperatureState(const ELMXX::ColumnSurfaceRef &s);
-void CollapseSoilTemperatureState(const ELMXX::ColumnSurfaceRef &s);
+void ExpandSoilTemperatureState(const KELM::ColumnSurfaceRef &s);
+void CollapseSoilTemperatureState(const KELM::ColumnSurfaceRef &s);
 
-#endif // ELMXX_COLUMN_SURFACE_H
+#endif // KELM_COLUMN_SURFACE_H

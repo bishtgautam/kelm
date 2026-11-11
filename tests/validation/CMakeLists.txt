@@ -1,18 +1,18 @@
-# Data-driven validation tests for ELMxx
+# Data-driven validation tests for kELM
 # These require elm_diagnostics.bin from a 2x1_brazil case run.
 # Lake tests require a separate binary from a brazil_with_lakes case.
 #
 # Usage:
-#   cmake .. -DELMXX_DIAG_BINARY_PATH=/path/to/elm_diagnostics.bin
-#            -DELMXX_LAKE_DIAG_BINARY_PATH=/path/to/lake/elm_diagnostics.bin
+#   cmake .. -DKELM_DIAG_BINARY_PATH=/path/to/elm_diagnostics.bin
+#            -DKELM_LAKE_DIAG_BINARY_PATH=/path/to/lake/elm_diagnostics.bin
 #
 # Tests skip gracefully (GTEST_SKIP) if the binary path is empty or
 # the file does not exist.
 
-set(ELMXX_DIAG_BINARY_PATH "" CACHE FILEPATH
+set(KELM_DIAG_BINARY_PATH "" CACHE FILEPATH
     "Path to elm_diagnostics.bin for data-driven validation tests")
 
-set(ELMXX_LAKE_DIAG_BINARY_PATH "" CACHE FILEPATH
+set(KELM_LAKE_DIAG_BINARY_PATH "" CACHE FILEPATH
     "Path to elm_diagnostics.bin with lake columns for lake validation tests")
 
 # SNICAR validation needs its own reference: a run with use_snicar_frc=.true.,
@@ -20,7 +20,7 @@ set(ELMXX_LAKE_DIAG_BINARY_PATH "" CACHE FILEPATH
 # clean-snow port is compared against. The ordinary reference has those fields
 # present but identically zero, so pointing this at it would silently compare
 # against nothing.
-set(ELMXX_SNICAR_DIAG_BINARY_PATH "" CACHE FILEPATH
+set(KELM_SNICAR_DIAG_BINARY_PATH "" CACHE FILEPATH
     "Path to elm_diagnostics.bin from a use_snicar_frc=.true. run")
 
 # WaterTable/Drainage validation needs its own reference too, for a practical
@@ -28,10 +28,10 @@ set(ELMXX_SNICAR_DIAG_BINARY_PATH "" CACHE FILEPATH
 # trace taken after 2026-09-03, and the full 4-month trace is 4 GB while
 # DiagnosticReader loads whole files into memory. Point this at the trimmed
 # subset (watertable_*/drainage_*/colmeta only), not at the full binary.
-set(ELMXX_SOILHYDRO_DIAG_BINARY_PATH "" CACHE FILEPATH
+set(KELM_SOILHYDRO_DIAG_BINARY_PATH "" CACHE FILEPATH
     "Path to an elm_diagnostics binary carrying watertable_*/drainage_* records")
 
-set(ELMXX_SNICAR_OPTICS_PATH
+set(KELM_SNICAR_OPTICS_PATH
     "${PROJECT_SOURCE_DIR}/tests/data/snicar_optics_snow_5bnd.bin"
     CACHE FILEPATH "Pure-snow SNICAR Mie table fixture")
 
@@ -40,29 +40,29 @@ set(ELMXX_SNICAR_OPTICS_PATH
 # 04-01 probe cut to the records the test reads (snicar_*, snowlayer_out:mss_*)
 # and to the one vegetated column (380 KB), so the test runs in every build.
 # Point this at any ordinary ELM binary with snow, sun and aerosol to widen it.
-set(ELMXX_SNICAR_AER_DIAG_BINARY_PATH
+set(KELM_SNICAR_AER_DIAG_BINARY_PATH
     "${PROJECT_SOURCE_DIR}/tests/data/snicar_aer_ref.bin" CACHE FILEPATH
     "Path to an elm_diagnostics binary with snicar_* and snowlayer_out:mss_* records")
-set(ELMXX_SNICAR_AEROSOL_OPTICS_PATH
+set(KELM_SNICAR_AEROSOL_OPTICS_PATH
     "${PROJECT_SOURCE_DIR}/tests/data/snicar_optics_aerosol_5bnd.bin"
     CACHE FILEPATH "SNICAR aerosol Mie table fixture")
 
-set(ELMXX_SNICAR_AGING_PATH
+set(KELM_SNICAR_AGING_PATH
     "${PROJECT_SOURCE_DIR}/tests/data/snicar_aging.bin"
     CACHE FILEPATH "Snow grain-aging best-fit table fixture")
 
-if(ELMXX_DIAG_BINARY_PATH)
-    message(STATUS "Validation tests enabled: ${ELMXX_DIAG_BINARY_PATH}")
+if(KELM_DIAG_BINARY_PATH)
+    message(STATUS "Validation tests enabled: ${KELM_DIAG_BINARY_PATH}")
 else()
     message(STATUS "Validation tests enabled with empty path (tests will skip at runtime)")
 endif()
 
-if(ELMXX_LAKE_DIAG_BINARY_PATH)
-    message(STATUS "Lake validation tests enabled: ${ELMXX_LAKE_DIAG_BINARY_PATH}")
+if(KELM_LAKE_DIAG_BINARY_PATH)
+    message(STATUS "Lake validation tests enabled: ${KELM_LAKE_DIAG_BINARY_PATH}")
 endif()
 
-if(ELMXX_SOILHYDRO_DIAG_BINARY_PATH)
-    message(STATUS "Soil-hydrology validation enabled: ${ELMXX_SOILHYDRO_DIAG_BINARY_PATH}")
+if(KELM_SOILHYDRO_DIAG_BINARY_PATH)
+    message(STATUS "Soil-hydrology validation enabled: ${KELM_SOILHYDRO_DIAG_BINARY_PATH}")
 endif()
 
 # Include paths
@@ -98,36 +98,36 @@ set(VAL_TESTS
 foreach(test ${VAL_TESTS})
     if(EXISTS "${CMAKE_CURRENT_SOURCE_DIR}/${test}.cpp")
         add_executable(${test} ${test}.cpp)
-        target_link_libraries(${test} PRIVATE elmxx kokkoscore gtest)
+        target_link_libraries(${test} PRIVATE kelm kokkoscore gtest)
         target_include_directories(${test} PRIVATE
             ${PROJECT_SOURCE_DIR}/include
             ${PROJECT_SOURCE_DIR}/src
             ${CMAKE_CURRENT_SOURCE_DIR}
         )
         target_compile_definitions(${test} PRIVATE
-            "ELMXX_DIAG_BINARY_PATH=\"${ELMXX_DIAG_BINARY_PATH}\""
+            "KELM_DIAG_BINARY_PATH=\"${KELM_DIAG_BINARY_PATH}\""
         )
         add_test(NAME ${test} COMMAND ${test})
     endif()
 endforeach()
 
 # ── Urban twin replays (plan Stage 6.7): the urban twin's own binary ──
-# ELMXX_URBAN_DIAG_BINARY_PATH: brazil_urban100 or nhcell_urban, recorded by
+# KELM_URBAN_DIAG_BINARY_PATH: brazil_urban100 or nhcell_urban, recorded by
 # the instrumented ELM (urbanalb_in/out). Unset -> the test skips.
-if(ELMXX_URBAN_DIAG_BINARY_PATH)
-    message(STATUS "Urban validation tests enabled: ${ELMXX_URBAN_DIAG_BINARY_PATH}")
+if(KELM_URBAN_DIAG_BINARY_PATH)
+    message(STATUS "Urban validation tests enabled: ${KELM_URBAN_DIAG_BINARY_PATH}")
 endif()
 foreach(test test_urbanalb_val)
     if(EXISTS "${CMAKE_CURRENT_SOURCE_DIR}/${test}.cpp")
         add_executable(${test} ${test}.cpp)
-        target_link_libraries(${test} PRIVATE elmxx kokkoscore gtest)
+        target_link_libraries(${test} PRIVATE kelm kokkoscore gtest)
         target_include_directories(${test} PRIVATE
             ${PROJECT_SOURCE_DIR}/include
             ${PROJECT_SOURCE_DIR}/src
             ${CMAKE_CURRENT_SOURCE_DIR}
         )
         target_compile_definitions(${test} PRIVATE
-            "ELMXX_URBAN_DIAG_BINARY_PATH=\"${ELMXX_URBAN_DIAG_BINARY_PATH}\""
+            "KELM_URBAN_DIAG_BINARY_PATH=\"${KELM_URBAN_DIAG_BINARY_PATH}\""
         )
         add_test(NAME ${test} COMMAND ${test})
     endif()
@@ -136,15 +136,15 @@ endforeach()
 # ── SNICAR validation (separate reference binary + optics fixture) ──
 if(EXISTS "${CMAKE_CURRENT_SOURCE_DIR}/test_snicar_val.cpp")
     add_executable(test_snicar_val test_snicar_val.cpp)
-    target_link_libraries(test_snicar_val PRIVATE elmxx kokkoscore gtest)
+    target_link_libraries(test_snicar_val PRIVATE kelm kokkoscore gtest)
     target_include_directories(test_snicar_val PRIVATE
         ${PROJECT_SOURCE_DIR}/include
         ${PROJECT_SOURCE_DIR}/src
         ${CMAKE_CURRENT_SOURCE_DIR}
     )
     target_compile_definitions(test_snicar_val PRIVATE
-        "ELMXX_SNICAR_DIAG_BINARY_PATH=\"${ELMXX_SNICAR_DIAG_BINARY_PATH}\""
-        "ELMXX_SNICAR_OPTICS_PATH=\"${ELMXX_SNICAR_OPTICS_PATH}\""
+        "KELM_SNICAR_DIAG_BINARY_PATH=\"${KELM_SNICAR_DIAG_BINARY_PATH}\""
+        "KELM_SNICAR_OPTICS_PATH=\"${KELM_SNICAR_OPTICS_PATH}\""
     )
     add_test(NAME test_snicar_val COMMAND test_snicar_val)
 endif()
@@ -152,16 +152,16 @@ endif()
 # ── SNICAR with aerosol (ordinary reference binary + both optics fixtures) ──
 if(EXISTS "${CMAKE_CURRENT_SOURCE_DIR}/test_snicar_aer_val.cpp")
     add_executable(test_snicar_aer_val test_snicar_aer_val.cpp)
-    target_link_libraries(test_snicar_aer_val PRIVATE elmxx kokkoscore gtest)
+    target_link_libraries(test_snicar_aer_val PRIVATE kelm kokkoscore gtest)
     target_include_directories(test_snicar_aer_val PRIVATE
         ${PROJECT_SOURCE_DIR}/include
         ${PROJECT_SOURCE_DIR}/src
         ${CMAKE_CURRENT_SOURCE_DIR}
     )
     target_compile_definitions(test_snicar_aer_val PRIVATE
-        "ELMXX_SNICAR_AER_DIAG_BINARY_PATH=\"${ELMXX_SNICAR_AER_DIAG_BINARY_PATH}\""
-        "ELMXX_SNICAR_OPTICS_PATH=\"${ELMXX_SNICAR_OPTICS_PATH}\""
-        "ELMXX_SNICAR_AEROSOL_OPTICS_PATH=\"${ELMXX_SNICAR_AEROSOL_OPTICS_PATH}\""
+        "KELM_SNICAR_AER_DIAG_BINARY_PATH=\"${KELM_SNICAR_AER_DIAG_BINARY_PATH}\""
+        "KELM_SNICAR_OPTICS_PATH=\"${KELM_SNICAR_OPTICS_PATH}\""
+        "KELM_SNICAR_AEROSOL_OPTICS_PATH=\"${KELM_SNICAR_AEROSOL_OPTICS_PATH}\""
     )
     add_test(NAME test_snicar_aer_val COMMAND test_snicar_aer_val)
     # Exit 77 = reference data missing: report Skipped, never Passed. (Not
@@ -173,15 +173,15 @@ endif()
 # ── Snow grain aging (ordinary reference binary + aging fixture) ──
 if(EXISTS "${CMAKE_CURRENT_SOURCE_DIR}/test_snowage_val.cpp")
     add_executable(test_snowage_val test_snowage_val.cpp)
-    target_link_libraries(test_snowage_val PRIVATE elmxx kokkoscore gtest)
+    target_link_libraries(test_snowage_val PRIVATE kelm kokkoscore gtest)
     target_include_directories(test_snowage_val PRIVATE
         ${PROJECT_SOURCE_DIR}/include
         ${PROJECT_SOURCE_DIR}/src
         ${CMAKE_CURRENT_SOURCE_DIR}
     )
     target_compile_definitions(test_snowage_val PRIVATE
-        "ELMXX_DIAG_BINARY_PATH=\"${ELMXX_DIAG_BINARY_PATH}\""
-        "ELMXX_SNICAR_AGING_PATH=\"${ELMXX_SNICAR_AGING_PATH}\""
+        "KELM_DIAG_BINARY_PATH=\"${KELM_DIAG_BINARY_PATH}\""
+        "KELM_SNICAR_AGING_PATH=\"${KELM_SNICAR_AGING_PATH}\""
     )
     add_test(NAME test_snowage_val COMMAND test_snowage_val)
 endif()
@@ -189,14 +189,14 @@ endif()
 # ── WaterTable / Drainage (needs the post-2026-09-03 soilhydro records) ──
 if(EXISTS "${CMAKE_CURRENT_SOURCE_DIR}/test_soilhydro_val.cpp")
     add_executable(test_soilhydro_val test_soilhydro_val.cpp)
-    target_link_libraries(test_soilhydro_val PRIVATE elmxx kokkoscore gtest)
+    target_link_libraries(test_soilhydro_val PRIVATE kelm kokkoscore gtest)
     target_include_directories(test_soilhydro_val PRIVATE
         ${PROJECT_SOURCE_DIR}/include
         ${PROJECT_SOURCE_DIR}/src
         ${CMAKE_CURRENT_SOURCE_DIR}
     )
     target_compile_definitions(test_soilhydro_val PRIVATE
-        "ELMXX_SOILHYDRO_DIAG_BINARY_PATH=\"${ELMXX_SOILHYDRO_DIAG_BINARY_PATH}\""
+        "KELM_SOILHYDRO_DIAG_BINARY_PATH=\"${KELM_SOILHYDRO_DIAG_BINARY_PATH}\""
     )
     add_test(NAME test_soilhydro_val COMMAND test_soilhydro_val)
 endif()
@@ -205,7 +205,7 @@ endif()
 add_executable(integration_driver integration_driver.cpp)
 target_link_libraries(integration_driver
     PRIVATE
-    elmxx
+    kelm
     Kokkos::kokkos
     MPI::MPI_C
     MPI::MPI_CXX
@@ -227,14 +227,14 @@ set(LAKE_VAL_TESTS
 foreach(test ${LAKE_VAL_TESTS})
     if(EXISTS "${CMAKE_CURRENT_SOURCE_DIR}/${test}.cpp")
         add_executable(${test} ${test}.cpp)
-        target_link_libraries(${test} PRIVATE elmxx kokkoscore gtest)
+        target_link_libraries(${test} PRIVATE kelm kokkoscore gtest)
         target_include_directories(${test} PRIVATE
             ${PROJECT_SOURCE_DIR}/include
             ${PROJECT_SOURCE_DIR}/src
             ${CMAKE_CURRENT_SOURCE_DIR}
         )
         target_compile_definitions(${test} PRIVATE
-            "ELMXX_LAKE_DIAG_BINARY_PATH=\"${ELMXX_LAKE_DIAG_BINARY_PATH}\""
+            "KELM_LAKE_DIAG_BINARY_PATH=\"${KELM_LAKE_DIAG_BINARY_PATH}\""
         )
         add_test(NAME ${test} COMMAND ${test})
     endif()

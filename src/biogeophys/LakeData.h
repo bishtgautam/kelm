@@ -1,11 +1,11 @@
-#ifndef ELMXX_LAKE_DATA_H
-#define ELMXX_LAKE_DATA_H
+#ifndef KELM_LAKE_DATA_H
+#define KELM_LAKE_DATA_H
 
 #include "main/Constants.h"
 #include "utils/DataTypes.h"
 #include "utils/KokkosViewMacros.h"
 
-namespace ELMXX {
+namespace KELM {
 
 /// Data structure holding all Kokkos views for the LakeFluxes kernel.
 ///
@@ -19,7 +19,7 @@ namespace ELMXX {
 ///   - Mapping arrays: patch→column, patch→topounit, column→gridcell
 ///
 /// Fortran cross-reference (LakeFluxesMod.F90):
-///   ELMxx field       → Fortran variable
+///   kELM field       → Fortran variable
 ///   snl                 col%snl(c)
 ///   t_grnd              ces%t_grnd(c)
 ///   lakedepth           cps%lakedepth(c)
@@ -212,6 +212,6 @@ struct LakeData {
   }
 };
 
-} // namespace ELMXX
+} // namespace KELM
 
-#endif // ELMXX_LAKE_DATA_H
+#endif // KELM_LAKE_DATA_H

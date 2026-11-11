@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# Build ELMxx in standalone mode (OpenMP + Serial backends).
+# Build kELM in standalone mode (OpenMP + Serial backends).
 # Usage:  ./config/build_standalone.sh [build_dir]
 #
 # Prerequisites: cmake >= 3.16, C++17 compiler, MPI, Fortran compiler
@@ -10,7 +10,7 @@ SCRIPT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
 SOURCE_DIR="$(cd "${SCRIPT_DIR}/.." && pwd)"
 BUILD_DIR="${1:-${SOURCE_DIR}/build}"
 
-echo "=== ELMxx standalone build ==="
+echo "=== kELM standalone build ==="
 echo "Source : ${SOURCE_DIR}"
 echo "Build  : ${BUILD_DIR}"
 

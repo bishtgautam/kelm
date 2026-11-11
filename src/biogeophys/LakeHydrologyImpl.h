@@ -1,5 +1,5 @@
-#ifndef ELMXX_LAKE_HYDROLOGY_IMPL_H
-#define ELMXX_LAKE_HYDROLOGY_IMPL_H
+#ifndef KELM_LAKE_HYDROLOGY_IMPL_H
+#define KELM_LAKE_HYDROLOGY_IMPL_H
 
 /// @file LakeHydrologyImpl.h
 /// Kokkos kernel for lake hydrology: snow dynamics, soil saturation,
@@ -23,7 +23,7 @@
 #include <Kokkos_Core.hpp>
 #include <Kokkos_MathematicalFunctions.hpp>
 
-namespace ELMXX {
+namespace KELM {
 
 // ── Snow hydrology constants ────────────────────────────────────────
 
@@ -60,7 +60,7 @@ void combo(double dz1, double wliq1, double wice1, double t1,
 
 
 
-// ELMxx-only: aerosol species q (bcphi, bcpho, ocphi, ocpho, dst1-4 -- the
+// kELM-only: aerosol species q (bcphi, bcpho, ocphi, ocpho, dst1-4 -- the
 // shared species order) of snow slot j. Lake snow carries them only on the
 // coupled path; laer(d) says whether this data does.
 KOKKOS_INLINE_FUNCTION bool laer(const LakeHydrologyData &d) {
@@ -1103,6 +1103,6 @@ static void LakeHydrology(LakeHydrologyData &d) {
   Kokkos::fence();
 }
 
-} // namespace ELMXX
+} // namespace KELM
 
-#endif // ELMXX_LAKE_HYDROLOGY_IMPL_H
+#endif // KELM_LAKE_HYDROLOGY_IMPL_H

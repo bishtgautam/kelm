@@ -6,21 +6,21 @@
 
 extern "C" {
 
-void ELMxxKokkosInitialize() {
+void kELMKokkosInitialize() {
   int argc = 0;
   char **argv = nullptr;
   Kokkos::initialize(argc, argv);
 }
 
-void ELMxxKokkosFinalize() { Kokkos::finalize(); }
+void kELMKokkosFinalize() { Kokkos::finalize(); }
 
-void ELMxxKokkosPrintConfiguration() {
+void kELMKokkosPrintConfiguration() {
   Kokkos::print_configuration(std::cout);
 }
 
-void ELMxxKokkosFence() { Kokkos::fence(); }
+void kELMKokkosFence() { Kokkos::fence(); }
 
-int ELMxxKokkosIsLayoutRight() {
+int kELMKokkosIsLayoutRight() {
 #ifdef LAYOUT_RIGHT
   return 1;
 #else
@@ -28,7 +28,7 @@ int ELMxxKokkosIsLayoutRight() {
 #endif
 }
 
-int ELMxxKokkosIsLayoutLeft() {
+int kELMKokkosIsLayoutLeft() {
 #ifdef LAYOUT_LEFT
   return 1;
 #else

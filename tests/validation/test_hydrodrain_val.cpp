@@ -29,12 +29,12 @@
 #include <string>
 #include <vector>
 
-#ifndef ELMXX_DIAG_BINARY_PATH
-#define ELMXX_DIAG_BINARY_PATH ""
+#ifndef KELM_DIAG_BINARY_PATH
+#define KELM_DIAG_BINARY_PATH ""
 #endif
 
-using namespace elmxx;
-using namespace ELMXX;
+using namespace kelm;
+using namespace KELM;
 
 // Relative tolerance for floating-point comparison.
 static constexpr double RTOL = 1.0e-7;
@@ -72,7 +72,7 @@ protected:
   static inline std::unique_ptr<DiagnosticReader> reader_;
 
   static void SetUpTestSuite() {
-    std::string path = ELMXX_DIAG_BINARY_PATH;
+    std::string path = KELM_DIAG_BINARY_PATH;
     if (path.empty()) return;
     std::ifstream check(path);
     if (!check) return;

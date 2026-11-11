@@ -1,11 +1,11 @@
-#ifndef ELMXX_SNOW_SOIL_COLUMN_DATA_H
-#define ELMXX_SNOW_SOIL_COLUMN_DATA_H
+#ifndef KELM_SNOW_SOIL_COLUMN_DATA_H
+#define KELM_SNOW_SOIL_COLUMN_DATA_H
 
 #include "main/Constants.h"
 #include "utils/DataTypes.h"
 #include "utils/KokkosViewMacros.h"
 
-namespace ELMXX {
+namespace KELM {
 
 /// Snow, layer water, and the water fluxes the snow and hydrology kernels
 /// move, for a surface that holds them (docs/data_structures.md §3).
@@ -17,12 +17,12 @@ namespace ELMXX {
 /// part) read only this struct.
 ///
 /// Indexed by the surface's entity (natural column, or urban landunit for an
-/// urban surface record). Snow layers use ELMxx's reversed index
+/// urban surface record). Snow layers use kELM's reversed index
 /// (SnowIndexing.h: slot 0 touches the ground); `frac_iceold`, `swe_old`,
 /// `imelt`, `z`, `zi` are ELM-ordered over snow + soil (NLEVTOT). The
 /// layer-water arrays have the surface's layer count, the same as its
 /// `thermal` member.
-// ELMxx-only: ELM keeps these in col_ws / col_wf / col_pp for every column type
+// kELM-only: ELM keeps these in col_ws / col_wf / col_pp for every column type
 struct SnowSoilColumnData {
 
   // ── Snow layers (reversed index) ─────────────────────────────────────
@@ -52,7 +52,7 @@ struct SnowSoilColumnData {
   DECLARE_DEVICE_VIEW(2DReal, mss_dst3)    // ELM: aerosol_vars%mss_dst3_col — dust species 3 mass
   DECLARE_DEVICE_VIEW(2DReal, mss_dst4)    // ELM: aerosol_vars%mss_dst4_col — dust species 4 mass
   // atm2lnd_vars%forc_aer_grc, pushed per column rather than per gridcell:
-  // ELMxx has no gridcell-level forcing store, and ELM's AerosolFluxes reads
+  // kELM has no gridcell-level forcing store, and ELM's AerosolFluxes reads
   // it as forc_aer(col_gridcell(c), :) anyway. Order is ELM's, 1-based there
   // and 0-based here:
   //   0-2  BC  phidry, phodry, phiwet
@@ -158,6 +158,6 @@ struct SnowSoilColumnData {
   }
 };
 
-} // namespace ELMXX
+} // namespace KELM
 
-#endif // ELMXX_SNOW_SOIL_COLUMN_DATA_H
+#endif // KELM_SNOW_SOIL_COLUMN_DATA_H

@@ -1,5 +1,5 @@
-#ifndef ELMXX_PHOTOSYNTHESIS_IMPL_H
-#define ELMXX_PHOTOSYNTHESIS_IMPL_H
+#ifndef KELM_PHOTOSYNTHESIS_IMPL_H
+#define KELM_PHOTOSYNTHESIS_IMPL_H
 
 /// @file PhotosynthesisImpl.h
 /// Leaf photosynthesis and stomatal conductance, Farquhar/Collatz with a
@@ -24,16 +24,16 @@
 /// below is what a caller checks before trusting the result.
 ///
 /// WHY THIS IS ARGUMENT-ONLY. Everything here takes scalars and returns
-/// scalars -- no ELMxx data struct, no views, no Kokkos parallel dispatch. It
+/// scalars -- no kELM data struct, no views, no Kokkos parallel dispatch. It
 /// is a leaf-level model and it is called once per patch per Newton iteration
 /// from CanopyFluxes, so it must be inlinable on device; and keeping it free
 /// of the data struct is what lets it be driven directly from a test with
 /// ELM's recorded inputs.
 ///
-/// nlevcan == 1 throughout ELMxx, so ELM's canopy-layer loop collapses to a
+/// nlevcan == 1 throughout kELM, so ELM's canopy-layer loop collapses to a
 /// single layer and the nitrogen scaling factor is vcmaxcint -- the
 /// leaf-to-canopy coefficient SurfaceAlbedo computes. That is the one input
-/// here that ELMxx had to grow before this port was possible.
+/// here that kELM had to grow before this port was possible.
 
 #include "main/Constants.h"
 
@@ -41,7 +41,7 @@
 
 #include <cmath>
 
-namespace ELMXX {
+namespace KELM {
 
 /// Photosynthesis constants that ELM hardcodes in the routine body.
 namespace PhotoCon {
@@ -56,7 +56,7 @@ namespace PhotoCon {
 constexpr double AVOGAD     = 6.02214e26;   ///< molecules/kmol, shr_const_mod
 constexpr double BOLTZ      = 1.38065e-23;  ///< J/K/molecule, shr_const_mod
 constexpr double RGAS       = AVOGAD * BOLTZ;
-/// TFRZ is NOT redefined here -- ELMXX::TFRZ already exists in Constants.h at
+/// TFRZ is NOT redefined here -- KELM::TFRZ already exists in Constants.h at
 /// the same 273.15, and a second copy of a physical constant is how a checker
 /// and its subject quietly disagree.
 constexpr double FNPS       = 0.15;       ///< fraction of light absorbed by non-PS II
@@ -158,8 +158,8 @@ void PhotoQuadratic(double a, double b, double c, double &r1, double &r2) {
 // ELM: PhotosynthesisMod :: ft
 KOKKOS_INLINE_FUNCTION
 double PhotoFt(double tl, double ha) {
-  return std::exp(ha / (PhotoCon::RGAS * 1.0e-3 * (ELMXX::TFRZ + 25.0)) *
-                  (1.0 - (ELMXX::TFRZ + 25.0) / tl));
+  return std::exp(ha / (PhotoCon::RGAS * 1.0e-3 * (KELM::TFRZ + 25.0)) *
+                  (1.0 - (KELM::TFRZ + 25.0) / tl));
 }
 
 /// High-temperature inhibition. ELM fth().
@@ -174,8 +174,8 @@ double PhotoFth(double tl, double hd, double se, double scaleFactor) {
 // ELM: PhotosynthesisMod :: fth25
 KOKKOS_INLINE_FUNCTION
 double PhotoFth25(double hd, double se) {
-  return 1.0 + std::exp((-hd + se * (ELMXX::TFRZ + 25.0)) /
-                        (PhotoCon::RGAS * 1.0e-3 * (ELMXX::TFRZ + 25.0)));
+  return 1.0 + std::exp((-hd + se * (KELM::TFRZ + 25.0)) /
+                        (PhotoCon::RGAS * 1.0e-3 * (KELM::TFRZ + 25.0)));
 }
 
 /// State that ci_func both reads and writes across a solve.
@@ -354,7 +354,7 @@ double PhotoHybrid(double x0, CiFuncState &s, double gb_mol, double je,
 KOKKOS_INLINE_FUNCTION
 void PhotosynthesisPatch(const PhotoInput &in, const PhotoPftParams &pft,
                          const PhotoUniform &u, PhotoOutput &out) {
-  // Explicit aliases rather than a using-directive: ELMXX::TFRZ and
+  // Explicit aliases rather than a using-directive: KELM::TFRZ and
   // PhotoCon::RGAS both exist and a using-directive makes them ambiguous.
   constexpr double RGAS       = PhotoCon::RGAS;
   constexpr double FNPS       = PhotoCon::FNPS;
@@ -513,6 +513,6 @@ void PhotosynthesisPatch(const PhotoInput &in, const PhotoPftParams &pft,
   out.ac = s.ac; out.aj = s.aj; out.ap = s.ap; out.ag = s.ag; out.an = s.an;
 }
 
-} // namespace ELMXX
+} // namespace KELM
 
-#endif // ELMXX_PHOTOSYNTHESIS_IMPL_H
+#endif // KELM_PHOTOSYNTHESIS_IMPL_H

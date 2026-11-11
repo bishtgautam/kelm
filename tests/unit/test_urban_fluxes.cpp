@@ -18,7 +18,7 @@
 ///   The narrow canyon should have lower canyon wind speed and thus smaller
 ///   friction velocity.
 
-#include "ELMxx.h"
+#include "kELM.h"
 #include "biogeophys/QSat.h"
 #include <Kokkos_Core.hpp>
 #include <cmath>
@@ -33,58 +33,58 @@ static constexpr double CPAIR = 1004.64;
 
 class UrbanFluxesTest : public ::testing::Test {
 protected:
-  ELMxxType elm_       = nullptr;
-  ELMxxErrorCode ierr_ = ELMXX_SUCCESS;
+  kELMType elm_       = nullptr;
+  kELMErrorCode ierr_ = KELM_SUCCESS;
   static constexpr int nLun_ = 1;
   double pbot_ = 101325.0;  // last SetAtmoForcing pressure, for qg
 
   void SetUp() override {
-    ELMxxCreate(1, 1, nLun_, &elm_, &ierr_);
-    ASSERT_EQ(ierr_, ELMXX_SUCCESS);
+    kELMCreate(1, 1, nLun_, &elm_, &ierr_);
+    ASSERT_EQ(ierr_, KELM_SUCCESS);
   }
 
   void TearDown() override {
-    ELMxxDestroy(&elm_, &ierr_);
+    kELMDestroy(&elm_, &ierr_);
   }
 
   /// Set all atmospheric forcing inputs for the flux calculation.
   void SetAtmoForcing(double T, double Th, double Q, double Pbot,
                       double rho, double U, double V,
                       double hgtU, double hgtT) {
-    ELMxxSetUrbanForcT(elm_,    &T,    nLun_, &ierr_); ASSERT_EQ(ierr_, ELMXX_SUCCESS);
-    ELMxxSetUrbanForcTh(elm_,   &Th,   nLun_, &ierr_); ASSERT_EQ(ierr_, ELMXX_SUCCESS);
-    ELMxxSetUrbanForcQ(elm_,    &Q,    nLun_, &ierr_); ASSERT_EQ(ierr_, ELMXX_SUCCESS);
-    ELMxxSetUrbanForcPbot(elm_, &Pbot, nLun_, &ierr_); ASSERT_EQ(ierr_, ELMXX_SUCCESS);
+    kELMSetUrbanForcT(elm_,    &T,    nLun_, &ierr_); ASSERT_EQ(ierr_, KELM_SUCCESS);
+    kELMSetUrbanForcTh(elm_,   &Th,   nLun_, &ierr_); ASSERT_EQ(ierr_, KELM_SUCCESS);
+    kELMSetUrbanForcQ(elm_,    &Q,    nLun_, &ierr_); ASSERT_EQ(ierr_, KELM_SUCCESS);
+    kELMSetUrbanForcPbot(elm_, &Pbot, nLun_, &ierr_); ASSERT_EQ(ierr_, KELM_SUCCESS);
     pbot_ = Pbot;
-    ELMxxSetUrbanForcRho(elm_,  &rho,  nLun_, &ierr_); ASSERT_EQ(ierr_, ELMXX_SUCCESS);
-    ELMxxSetUrbanForcU(elm_,    &U,    nLun_, &ierr_); ASSERT_EQ(ierr_, ELMXX_SUCCESS);
-    ELMxxSetUrbanForcV(elm_,    &V,    nLun_, &ierr_); ASSERT_EQ(ierr_, ELMXX_SUCCESS);
-    ELMxxSetUrbanForcHgtU(elm_, &hgtU, nLun_, &ierr_); ASSERT_EQ(ierr_, ELMXX_SUCCESS);
-    ELMxxSetUrbanForcHgtT(elm_, &hgtT, nLun_, &ierr_); ASSERT_EQ(ierr_, ELMXX_SUCCESS);
+    kELMSetUrbanForcRho(elm_,  &rho,  nLun_, &ierr_); ASSERT_EQ(ierr_, KELM_SUCCESS);
+    kELMSetUrbanForcU(elm_,    &U,    nLun_, &ierr_); ASSERT_EQ(ierr_, KELM_SUCCESS);
+    kELMSetUrbanForcV(elm_,    &V,    nLun_, &ierr_); ASSERT_EQ(ierr_, KELM_SUCCESS);
+    kELMSetUrbanForcHgtU(elm_, &hgtU, nLun_, &ierr_); ASSERT_EQ(ierr_, KELM_SUCCESS);
+    kELMSetUrbanForcHgtT(elm_, &hgtT, nLun_, &ierr_); ASSERT_EQ(ierr_, KELM_SUCCESS);
   }
 
   /// Set urban geometry parameters.
   void SetGeometry(double hwr, double wtRoadPerv, double z0Town,
                    double zDTown, double htRoof, double wtRoof,
                    double windHgtCanyon) {
-    ELMxxSetUrbanCanyonHWR(elm_,       &hwr,           nLun_, &ierr_); ASSERT_EQ(ierr_, ELMXX_SUCCESS);
-    ELMxxSetUrbanWtRoadPerv(elm_,      &wtRoadPerv,    nLun_, &ierr_); ASSERT_EQ(ierr_, ELMXX_SUCCESS);
-    ELMxxSetUrbanZ0Town(elm_,          &z0Town,        nLun_, &ierr_); ASSERT_EQ(ierr_, ELMXX_SUCCESS);
-    ELMxxSetUrbanZDTown(elm_,          &zDTown,        nLun_, &ierr_); ASSERT_EQ(ierr_, ELMXX_SUCCESS);
-    ELMxxSetUrbanHtRoof(elm_,          &htRoof,        nLun_, &ierr_); ASSERT_EQ(ierr_, ELMXX_SUCCESS);
-    ELMxxSetUrbanWtRoof(elm_,          &wtRoof,        nLun_, &ierr_); ASSERT_EQ(ierr_, ELMXX_SUCCESS);
-    ELMxxSetUrbanWindHgtCanyon(elm_,   &windHgtCanyon, nLun_, &ierr_); ASSERT_EQ(ierr_, ELMXX_SUCCESS);
+    kELMSetUrbanCanyonHWR(elm_,       &hwr,           nLun_, &ierr_); ASSERT_EQ(ierr_, KELM_SUCCESS);
+    kELMSetUrbanWtRoadPerv(elm_,      &wtRoadPerv,    nLun_, &ierr_); ASSERT_EQ(ierr_, KELM_SUCCESS);
+    kELMSetUrbanZ0Town(elm_,          &z0Town,        nLun_, &ierr_); ASSERT_EQ(ierr_, KELM_SUCCESS);
+    kELMSetUrbanZDTown(elm_,          &zDTown,        nLun_, &ierr_); ASSERT_EQ(ierr_, KELM_SUCCESS);
+    kELMSetUrbanHtRoof(elm_,          &htRoof,        nLun_, &ierr_); ASSERT_EQ(ierr_, KELM_SUCCESS);
+    kELMSetUrbanWtRoof(elm_,          &wtRoof,        nLun_, &ierr_); ASSERT_EQ(ierr_, KELM_SUCCESS);
+    kELMSetUrbanWindHgtCanyon(elm_,   &windHgtCanyon, nLun_, &ierr_); ASSERT_EQ(ierr_, KELM_SUCCESS);
   }
 
   /// Set surface temperatures for all 5 surfaces.
   void SetSurfaceTemperatures(double tRoof, double tSunwall,
                               double tShadewall, double tImproad,
                               double tPerroad) {
-    ELMxxSetUrbanTempRoof(elm_,      &tRoof,      nLun_, &ierr_); ASSERT_EQ(ierr_, ELMXX_SUCCESS);
-    ELMxxSetUrbanTempSunWall(elm_,   &tSunwall,   nLun_, &ierr_); ASSERT_EQ(ierr_, ELMXX_SUCCESS);
-    ELMxxSetUrbanTempShadeWall(elm_, &tShadewall, nLun_, &ierr_); ASSERT_EQ(ierr_, ELMXX_SUCCESS);
-    ELMxxSetUrbanTempImpRoad(elm_,   &tImproad,   nLun_, &ierr_); ASSERT_EQ(ierr_, ELMXX_SUCCESS);
-    ELMxxSetUrbanTempPerRoad(elm_,   &tPerroad,   nLun_, &ierr_); ASSERT_EQ(ierr_, ELMXX_SUCCESS);
+    kELMSetUrbanTempRoof(elm_,      &tRoof,      nLun_, &ierr_); ASSERT_EQ(ierr_, KELM_SUCCESS);
+    kELMSetUrbanTempSunWall(elm_,   &tSunwall,   nLun_, &ierr_); ASSERT_EQ(ierr_, KELM_SUCCESS);
+    kELMSetUrbanTempShadeWall(elm_, &tShadewall, nLun_, &ierr_); ASSERT_EQ(ierr_, KELM_SUCCESS);
+    kELMSetUrbanTempImpRoad(elm_,   &tImproad,   nLun_, &ierr_); ASSERT_EQ(ierr_, KELM_SUCCESS);
+    kELMSetUrbanTempPerRoad(elm_,   &tPerroad,   nLun_, &ierr_); ASSERT_EQ(ierr_, KELM_SUCCESS);
 
     // Ground humidity: saturated at each surface's temperature, snow-free
     // and with a wet pervious road. UrbanFluxes takes qg/dqgdT as inputs
@@ -93,21 +93,21 @@ protected:
     const double t[5] = {tRoof, tSunwall, tShadewall, tImproad, tPerroad};
     for (int s = 0; s < 5; ++s) {
       double es, esdT, qs, qsdT;
-      ELMXX::QSat(t[s], pbot_, es, esdT, qs, qsdT);
-      ELMxxSetUrbanQg(elm_, s, &qs, nLun_, &ierr_);      ASSERT_EQ(ierr_, ELMXX_SUCCESS);
-      ELMxxSetUrbanDqgdT(elm_, s, &qsdT, nLun_, &ierr_); ASSERT_EQ(ierr_, ELMXX_SUCCESS);
+      KELM::QSat(t[s], pbot_, es, esdT, qs, qsdT);
+      kELMSetUrbanQg(elm_, s, &qs, nLun_, &ierr_);      ASSERT_EQ(ierr_, KELM_SUCCESS);
+      kELMSetUrbanDqgdT(elm_, s, &qsdT, nLun_, &ierr_); ASSERT_EQ(ierr_, KELM_SUCCESS);
     }
     const double alpha = 1.0;
-    ELMxxSetUrbanSoilalphaU(elm_, &alpha, nLun_, &ierr_); ASSERT_EQ(ierr_, ELMXX_SUCCESS);
+    kELMSetUrbanSoilalphaU(elm_, &alpha, nLun_, &ierr_); ASSERT_EQ(ierr_, KELM_SUCCESS);
   }
 
   /// Set wet fractions and initial canyon air state.
   void SetWetAndCanyonState(double fwetRoof, double fwetImproad,
                             double taf0, double qaf0) {
-    ELMxxSetUrbanFwetRoof(elm_,    &fwetRoof,    nLun_, &ierr_); ASSERT_EQ(ierr_, ELMXX_SUCCESS);
-    ELMxxSetUrbanFwetImproad(elm_, &fwetImproad, nLun_, &ierr_); ASSERT_EQ(ierr_, ELMXX_SUCCESS);
-    ELMxxSetUrbanTaf(elm_,         &taf0,        nLun_, &ierr_); ASSERT_EQ(ierr_, ELMXX_SUCCESS);
-    ELMxxSetUrbanQaf(elm_,         &qaf0,        nLun_, &ierr_); ASSERT_EQ(ierr_, ELMXX_SUCCESS);
+    kELMSetUrbanFwetRoof(elm_,    &fwetRoof,    nLun_, &ierr_); ASSERT_EQ(ierr_, KELM_SUCCESS);
+    kELMSetUrbanFwetImproad(elm_, &fwetImproad, nLun_, &ierr_); ASSERT_EQ(ierr_, KELM_SUCCESS);
+    kELMSetUrbanTaf(elm_,         &taf0,        nLun_, &ierr_); ASSERT_EQ(ierr_, KELM_SUCCESS);
+    kELMSetUrbanQaf(elm_,         &qaf0,        nLun_, &ierr_); ASSERT_EQ(ierr_, KELM_SUCCESS);
   }
 };
 
@@ -137,8 +137,8 @@ TEST_F(UrbanFluxesTest, SummerDaytime_Unstable) {
   SetSurfaceTemperatures(tRoof, tSunwall, tShadewall, tImproad, tPerroad);
   SetWetAndCanyonState(0.0, 0.0, 305.0, 0.01);
 
-  ELMxxComputeUrbanFluxes(elm_, &ierr_);
-  ASSERT_EQ(ierr_, ELMXX_SUCCESS);
+  kELMComputeUrbanFluxes(elm_, &ierr_);
+  ASSERT_EQ(ierr_, KELM_SUCCESS);
 
   // ── Get outputs ──
   double taf, qaf, ustar;
@@ -146,22 +146,22 @@ TEST_F(UrbanFluxesTest, SummerDaytime_Unstable) {
   double shSunwall, shShadewall, shImproad, shPerroad;
   double evapRoof, evapPerroad, tranPerroad;
 
-  ELMxxGetUrbanTaf(elm_,   &taf,   nLun_, &ierr_); ASSERT_EQ(ierr_, ELMXX_SUCCESS);
-  ELMxxGetUrbanQaf(elm_,   &qaf,   nLun_, &ierr_); ASSERT_EQ(ierr_, ELMXX_SUCCESS);
-  ELMxxGetUrbanUstar(elm_, &ustar, nLun_, &ierr_); ASSERT_EQ(ierr_, ELMXX_SUCCESS);
+  kELMGetUrbanTaf(elm_,   &taf,   nLun_, &ierr_); ASSERT_EQ(ierr_, KELM_SUCCESS);
+  kELMGetUrbanQaf(elm_,   &qaf,   nLun_, &ierr_); ASSERT_EQ(ierr_, KELM_SUCCESS);
+  kELMGetUrbanUstar(elm_, &ustar, nLun_, &ierr_); ASSERT_EQ(ierr_, KELM_SUCCESS);
 
-  ELMxxGetUrbanCgrndsRoof(elm_, &cgrndsRoof, nLun_, &ierr_); ASSERT_EQ(ierr_, ELMXX_SUCCESS);
-  ELMxxGetUrbanCgrndlRoof(elm_, &cgrndlRoof, nLun_, &ierr_); ASSERT_EQ(ierr_, ELMXX_SUCCESS);
+  kELMGetUrbanCgrndsRoof(elm_, &cgrndsRoof, nLun_, &ierr_); ASSERT_EQ(ierr_, KELM_SUCCESS);
+  kELMGetUrbanCgrndlRoof(elm_, &cgrndlRoof, nLun_, &ierr_); ASSERT_EQ(ierr_, KELM_SUCCESS);
 
-  ELMxxGetUrbanEflxShGrndRoof(elm_,      &shRoof,      nLun_, &ierr_); ASSERT_EQ(ierr_, ELMXX_SUCCESS);
-  ELMxxGetUrbanEflxShGrndSunWall(elm_,   &shSunwall,   nLun_, &ierr_); ASSERT_EQ(ierr_, ELMXX_SUCCESS);
-  ELMxxGetUrbanEflxShGrndShadeWall(elm_, &shShadewall, nLun_, &ierr_); ASSERT_EQ(ierr_, ELMXX_SUCCESS);
-  ELMxxGetUrbanEflxShGrndImpRoad(elm_,   &shImproad,   nLun_, &ierr_); ASSERT_EQ(ierr_, ELMXX_SUCCESS);
-  ELMxxGetUrbanEflxShGrndPerRoad(elm_,   &shPerroad,   nLun_, &ierr_); ASSERT_EQ(ierr_, ELMXX_SUCCESS);
+  kELMGetUrbanEflxShGrndRoof(elm_,      &shRoof,      nLun_, &ierr_); ASSERT_EQ(ierr_, KELM_SUCCESS);
+  kELMGetUrbanEflxShGrndSunWall(elm_,   &shSunwall,   nLun_, &ierr_); ASSERT_EQ(ierr_, KELM_SUCCESS);
+  kELMGetUrbanEflxShGrndShadeWall(elm_, &shShadewall, nLun_, &ierr_); ASSERT_EQ(ierr_, KELM_SUCCESS);
+  kELMGetUrbanEflxShGrndImpRoad(elm_,   &shImproad,   nLun_, &ierr_); ASSERT_EQ(ierr_, KELM_SUCCESS);
+  kELMGetUrbanEflxShGrndPerRoad(elm_,   &shPerroad,   nLun_, &ierr_); ASSERT_EQ(ierr_, KELM_SUCCESS);
 
-  ELMxxGetUrbanQflxEvapSoilRoof(elm_,    &evapRoof,    nLun_, &ierr_); ASSERT_EQ(ierr_, ELMXX_SUCCESS);
-  ELMxxGetUrbanQflxEvapSoilPerRoad(elm_, &evapPerroad, nLun_, &ierr_); ASSERT_EQ(ierr_, ELMXX_SUCCESS);
-  ELMxxGetUrbanQflxTranEvapPerRoad(elm_, &tranPerroad, nLun_, &ierr_); ASSERT_EQ(ierr_, ELMXX_SUCCESS);
+  kELMGetUrbanQflxEvapSoilRoof(elm_,    &evapRoof,    nLun_, &ierr_); ASSERT_EQ(ierr_, KELM_SUCCESS);
+  kELMGetUrbanQflxEvapSoilPerRoad(elm_, &evapPerroad, nLun_, &ierr_); ASSERT_EQ(ierr_, KELM_SUCCESS);
+  kELMGetUrbanQflxTranEvapPerRoad(elm_, &tranPerroad, nLun_, &ierr_); ASSERT_EQ(ierr_, KELM_SUCCESS);
 
   // ── Verify ──
 
@@ -219,21 +219,21 @@ TEST_F(UrbanFluxesTest, WinterNight_Stable) {
   SetSurfaceTemperatures(tRoof, tSunwall, tShadewall, tImproad, tPerroad);
   SetWetAndCanyonState(0.0, 0.0, 265.0, 0.002);
 
-  ELMxxComputeUrbanFluxes(elm_, &ierr_);
-  ASSERT_EQ(ierr_, ELMXX_SUCCESS);
+  kELMComputeUrbanFluxes(elm_, &ierr_);
+  ASSERT_EQ(ierr_, KELM_SUCCESS);
 
   double taf, qaf, ustar;
   double shRoof, shSunwall, shShadewall, shImproad, shPerroad;
 
-  ELMxxGetUrbanTaf(elm_,   &taf,   nLun_, &ierr_); ASSERT_EQ(ierr_, ELMXX_SUCCESS);
-  ELMxxGetUrbanQaf(elm_,   &qaf,   nLun_, &ierr_); ASSERT_EQ(ierr_, ELMXX_SUCCESS);
-  ELMxxGetUrbanUstar(elm_, &ustar, nLun_, &ierr_); ASSERT_EQ(ierr_, ELMXX_SUCCESS);
+  kELMGetUrbanTaf(elm_,   &taf,   nLun_, &ierr_); ASSERT_EQ(ierr_, KELM_SUCCESS);
+  kELMGetUrbanQaf(elm_,   &qaf,   nLun_, &ierr_); ASSERT_EQ(ierr_, KELM_SUCCESS);
+  kELMGetUrbanUstar(elm_, &ustar, nLun_, &ierr_); ASSERT_EQ(ierr_, KELM_SUCCESS);
 
-  ELMxxGetUrbanEflxShGrndRoof(elm_,      &shRoof,      nLun_, &ierr_); ASSERT_EQ(ierr_, ELMXX_SUCCESS);
-  ELMxxGetUrbanEflxShGrndSunWall(elm_,   &shSunwall,   nLun_, &ierr_); ASSERT_EQ(ierr_, ELMXX_SUCCESS);
-  ELMxxGetUrbanEflxShGrndShadeWall(elm_, &shShadewall, nLun_, &ierr_); ASSERT_EQ(ierr_, ELMXX_SUCCESS);
-  ELMxxGetUrbanEflxShGrndImpRoad(elm_,   &shImproad,   nLun_, &ierr_); ASSERT_EQ(ierr_, ELMXX_SUCCESS);
-  ELMxxGetUrbanEflxShGrndPerRoad(elm_,   &shPerroad,   nLun_, &ierr_); ASSERT_EQ(ierr_, ELMXX_SUCCESS);
+  kELMGetUrbanEflxShGrndRoof(elm_,      &shRoof,      nLun_, &ierr_); ASSERT_EQ(ierr_, KELM_SUCCESS);
+  kELMGetUrbanEflxShGrndSunWall(elm_,   &shSunwall,   nLun_, &ierr_); ASSERT_EQ(ierr_, KELM_SUCCESS);
+  kELMGetUrbanEflxShGrndShadeWall(elm_, &shShadewall, nLun_, &ierr_); ASSERT_EQ(ierr_, KELM_SUCCESS);
+  kELMGetUrbanEflxShGrndImpRoad(elm_,   &shImproad,   nLun_, &ierr_); ASSERT_EQ(ierr_, KELM_SUCCESS);
+  kELMGetUrbanEflxShGrndPerRoad(elm_,   &shPerroad,   nLun_, &ierr_); ASSERT_EQ(ierr_, KELM_SUCCESS);
 
   // Canyon air T between surfaces and atmosphere
   EXPECT_LT(taf, T_atm) << "Taf should be below atmospheric T (cold surfaces)";
@@ -273,25 +273,25 @@ TEST_F(UrbanFluxesTest, CanyonAspectRatioSensitivity) {
   SetSurfaceTemperatures(tRoof, tSunwall, tShadewall, tImproad, tPerroad);
   SetWetAndCanyonState(0.0, 0.0, 297.0, 0.008);
 
-  ELMxxComputeUrbanFluxes(elm_, &ierr_);
-  ASSERT_EQ(ierr_, ELMXX_SUCCESS);
+  kELMComputeUrbanFluxes(elm_, &ierr_);
+  ASSERT_EQ(ierr_, KELM_SUCCESS);
 
   double ustar_wide, taf_wide, shRoof_wide;
-  ELMxxGetUrbanUstar(elm_, &ustar_wide, nLun_, &ierr_); ASSERT_EQ(ierr_, ELMXX_SUCCESS);
-  ELMxxGetUrbanTaf(elm_,   &taf_wide,   nLun_, &ierr_); ASSERT_EQ(ierr_, ELMXX_SUCCESS);
-  ELMxxGetUrbanEflxShGrndRoof(elm_, &shRoof_wide, nLun_, &ierr_); ASSERT_EQ(ierr_, ELMXX_SUCCESS);
+  kELMGetUrbanUstar(elm_, &ustar_wide, nLun_, &ierr_); ASSERT_EQ(ierr_, KELM_SUCCESS);
+  kELMGetUrbanTaf(elm_,   &taf_wide,   nLun_, &ierr_); ASSERT_EQ(ierr_, KELM_SUCCESS);
+  kELMGetUrbanEflxShGrndRoof(elm_, &shRoof_wide, nLun_, &ierr_); ASSERT_EQ(ierr_, KELM_SUCCESS);
 
   // ── Run narrow canyon (H/W = 3.0) ──
   SetGeometry(3.0, wtRoadPerv, z0, zD, htRoof, wtRoof, windHgtCanyon);
   SetWetAndCanyonState(0.0, 0.0, 297.0, 0.008);  // reset taf/qaf
 
-  ELMxxComputeUrbanFluxes(elm_, &ierr_);
-  ASSERT_EQ(ierr_, ELMXX_SUCCESS);
+  kELMComputeUrbanFluxes(elm_, &ierr_);
+  ASSERT_EQ(ierr_, KELM_SUCCESS);
 
   double ustar_narrow, taf_narrow, shRoof_narrow;
-  ELMxxGetUrbanUstar(elm_, &ustar_narrow, nLun_, &ierr_); ASSERT_EQ(ierr_, ELMXX_SUCCESS);
-  ELMxxGetUrbanTaf(elm_,   &taf_narrow,   nLun_, &ierr_); ASSERT_EQ(ierr_, ELMXX_SUCCESS);
-  ELMxxGetUrbanEflxShGrndRoof(elm_, &shRoof_narrow, nLun_, &ierr_); ASSERT_EQ(ierr_, ELMXX_SUCCESS);
+  kELMGetUrbanUstar(elm_, &ustar_narrow, nLun_, &ierr_); ASSERT_EQ(ierr_, KELM_SUCCESS);
+  kELMGetUrbanTaf(elm_,   &taf_narrow,   nLun_, &ierr_); ASSERT_EQ(ierr_, KELM_SUCCESS);
+  kELMGetUrbanEflxShGrndRoof(elm_, &shRoof_narrow, nLun_, &ierr_); ASSERT_EQ(ierr_, KELM_SUCCESS);
 
   // Both should be valid
   EXPECT_GT(ustar_wide, 0.0);

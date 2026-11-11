@@ -6,8 +6,8 @@
 ///   B) No canopy:     nrad=0, verify all outputs are zero
 ///   C) Zero LAI guard: nrad=1, elai=0, verify fsun=0
 
-#include <ELMxx.h>
-#include <ELMxxMacros.h>
+#include <kELM.h>
+#include <kELMMacros.h>
 #include <Kokkos_Core.hpp>
 #include <gtest/gtest.h>
 
@@ -18,25 +18,25 @@
 
 class CanopySunShadeFractionsTest : public ::testing::Test {
 protected:
-  ELMxxType elm = nullptr;
-  ELMxxErrorCode ierr;
+  kELMType elm = nullptr;
+  kELMErrorCode ierr;
   static constexpr int NC = 1;
   static constexpr int NP = 1;
   static constexpr int NU = 0;
 
   void SetUp() override {
-    ELMxxCreate(NC, NP, NU, &elm, &ierr);
-    ASSERT_EQ(ierr, ELMXX_SUCCESS);
+    kELMCreate(NC, NP, NU, &elm, &ierr);
+    ASSERT_EQ(ierr, KELM_SUCCESS);
 
     // patch_column mapping: patch 0 → column 0
     int pc[1] = {0};
-    ELMxxSetPatchColumn(elm, pc, NP, &ierr);
-    ASSERT_EQ(ierr, ELMXX_SUCCESS);
+    kELMSetPatchColumn(elm, pc, NP, &ierr);
+    ASSERT_EQ(ierr, KELM_SUCCESS);
   }
 
   void TearDown() override {
     if (elm) {
-      ELMxxDestroy(&elm, &ierr);
+      kELMDestroy(&elm, &ierr);
     }
   }
 };
@@ -59,20 +59,20 @@ TEST_F(CanopySunShadeFractionsTest, ActiveCanopy) {
   double forc_solai[2] = {100.0, 50.0};    // VIS=100, NIR=50
   int size2d[2] = {1, 2};
 
-  ELMxxSetTlaiZ(elm, tlai_z, NP, &ierr);
-  ELMxxSetFsunZ(elm, fsun_z, NP, &ierr);
-  ELMxxSetElai(elm, elai, NP, &ierr);
-  ELMxxSetFabdSunZ(elm, fabd_sun_z, NP, &ierr);
-  ELMxxSetFabdShaZ(elm, fabd_sha_z, NP, &ierr);
-  ELMxxSetFabiSunZ(elm, fabi_sun_z, NP, &ierr);
-  ELMxxSetFabiShaZ(elm, fabi_sha_z, NP, &ierr);
-  ELMxxSetNrad(elm, nrad, NP, &ierr);
-  ELMxxSetForcSolad(elm, forc_solad, size2d, &ierr);
-  ELMxxSetForcSolai(elm, forc_solai, size2d, &ierr);
+  kELMSetTlaiZ(elm, tlai_z, NP, &ierr);
+  kELMSetFsunZ(elm, fsun_z, NP, &ierr);
+  kELMSetElai(elm, elai, NP, &ierr);
+  kELMSetFabdSunZ(elm, fabd_sun_z, NP, &ierr);
+  kELMSetFabdShaZ(elm, fabd_sha_z, NP, &ierr);
+  kELMSetFabiSunZ(elm, fabi_sun_z, NP, &ierr);
+  kELMSetFabiShaZ(elm, fabi_sha_z, NP, &ierr);
+  kELMSetNrad(elm, nrad, NP, &ierr);
+  kELMSetForcSolad(elm, forc_solad, size2d, &ierr);
+  kELMSetForcSolai(elm, forc_solai, size2d, &ierr);
 
   // Compute
-  ELMxxComputeCanopySunShadeFractions(elm, &ierr);
-  ASSERT_EQ(ierr, ELMXX_SUCCESS);
+  kELMComputeCanopySunShadeFractions(elm, &ierr);
+  ASSERT_EQ(ierr, KELM_SUCCESS);
 
   // Expected:
   // laisun_z = tlai_z * fsun_z = 2.0 * 0.6 = 1.2
@@ -85,13 +85,13 @@ TEST_F(CanopySunShadeFractionsTest, ActiveCanopy) {
   double laisun_z_got[1], laisha_z_got[1], laisun_got[1], laisha_got[1];
   double fsun_got[1], parsun_z_got[1], parsha_z_got[1];
 
-  ELMxxGetLaisunZ(elm, laisun_z_got, NP, &ierr);
-  ELMxxGetLaishaZ(elm, laisha_z_got, NP, &ierr);
-  ELMxxGetLaisun(elm, laisun_got, NP, &ierr);
-  ELMxxGetLaisha(elm, laisha_got, NP, &ierr);
-  ELMxxGetFsun(elm, fsun_got, NP, &ierr);
-  ELMxxGetParsunZ(elm, parsun_z_got, NP, &ierr);
-  ELMxxGetParshaZ(elm, parsha_z_got, NP, &ierr);
+  kELMGetLaisunZ(elm, laisun_z_got, NP, &ierr);
+  kELMGetLaishaZ(elm, laisha_z_got, NP, &ierr);
+  kELMGetLaisun(elm, laisun_got, NP, &ierr);
+  kELMGetLaisha(elm, laisha_got, NP, &ierr);
+  kELMGetFsun(elm, fsun_got, NP, &ierr);
+  kELMGetParsunZ(elm, parsun_z_got, NP, &ierr);
+  kELMGetParshaZ(elm, parsha_z_got, NP, &ierr);
 
   const double tol = 1e-15;
   EXPECT_NEAR(laisun_z_got[0], 1.2, tol);
@@ -119,30 +119,30 @@ TEST_F(CanopySunShadeFractionsTest, NoCanopy) {
   double forc_solai[2] = {200.0, 100.0};
   int size2d[2] = {1, 2};
 
-  ELMxxSetTlaiZ(elm, tlai_z, NP, &ierr);
-  ELMxxSetFsunZ(elm, fsun_z, NP, &ierr);
-  ELMxxSetElai(elm, elai, NP, &ierr);
-  ELMxxSetFabdSunZ(elm, fabd_sun_z, NP, &ierr);
-  ELMxxSetFabdShaZ(elm, fabd_sha_z, NP, &ierr);
-  ELMxxSetFabiSunZ(elm, fabi_sun_z, NP, &ierr);
-  ELMxxSetFabiShaZ(elm, fabi_sha_z, NP, &ierr);
-  ELMxxSetNrad(elm, nrad, NP, &ierr);
-  ELMxxSetForcSolad(elm, forc_solad, size2d, &ierr);
-  ELMxxSetForcSolai(elm, forc_solai, size2d, &ierr);
+  kELMSetTlaiZ(elm, tlai_z, NP, &ierr);
+  kELMSetFsunZ(elm, fsun_z, NP, &ierr);
+  kELMSetElai(elm, elai, NP, &ierr);
+  kELMSetFabdSunZ(elm, fabd_sun_z, NP, &ierr);
+  kELMSetFabdShaZ(elm, fabd_sha_z, NP, &ierr);
+  kELMSetFabiSunZ(elm, fabi_sun_z, NP, &ierr);
+  kELMSetFabiShaZ(elm, fabi_sha_z, NP, &ierr);
+  kELMSetNrad(elm, nrad, NP, &ierr);
+  kELMSetForcSolad(elm, forc_solad, size2d, &ierr);
+  kELMSetForcSolai(elm, forc_solai, size2d, &ierr);
 
-  ELMxxComputeCanopySunShadeFractions(elm, &ierr);
-  ASSERT_EQ(ierr, ELMXX_SUCCESS);
+  kELMComputeCanopySunShadeFractions(elm, &ierr);
+  ASSERT_EQ(ierr, KELM_SUCCESS);
 
   double laisun_z_got[1], laisha_z_got[1], laisun_got[1], laisha_got[1];
   double fsun_got[1], parsun_z_got[1], parsha_z_got[1];
 
-  ELMxxGetLaisunZ(elm, laisun_z_got, NP, &ierr);
-  ELMxxGetLaishaZ(elm, laisha_z_got, NP, &ierr);
-  ELMxxGetLaisun(elm, laisun_got, NP, &ierr);
-  ELMxxGetLaisha(elm, laisha_got, NP, &ierr);
-  ELMxxGetFsun(elm, fsun_got, NP, &ierr);
-  ELMxxGetParsunZ(elm, parsun_z_got, NP, &ierr);
-  ELMxxGetParshaZ(elm, parsha_z_got, NP, &ierr);
+  kELMGetLaisunZ(elm, laisun_z_got, NP, &ierr);
+  kELMGetLaishaZ(elm, laisha_z_got, NP, &ierr);
+  kELMGetLaisun(elm, laisun_got, NP, &ierr);
+  kELMGetLaisha(elm, laisha_got, NP, &ierr);
+  kELMGetFsun(elm, fsun_got, NP, &ierr);
+  kELMGetParsunZ(elm, parsun_z_got, NP, &ierr);
+  kELMGetParshaZ(elm, parsha_z_got, NP, &ierr);
 
   EXPECT_DOUBLE_EQ(laisun_z_got[0], 0.0);
   EXPECT_DOUBLE_EQ(laisha_z_got[0], 0.0);
@@ -169,30 +169,30 @@ TEST_F(CanopySunShadeFractionsTest, ZeroLaiGuard) {
   double forc_solai[2] = {100.0, 50.0};
   int size2d[2] = {1, 2};
 
-  ELMxxSetTlaiZ(elm, tlai_z, NP, &ierr);
-  ELMxxSetFsunZ(elm, fsun_z, NP, &ierr);
-  ELMxxSetElai(elm, elai, NP, &ierr);
-  ELMxxSetFabdSunZ(elm, fabd_sun_z, NP, &ierr);
-  ELMxxSetFabdShaZ(elm, fabd_sha_z, NP, &ierr);
-  ELMxxSetFabiSunZ(elm, fabi_sun_z, NP, &ierr);
-  ELMxxSetFabiShaZ(elm, fabi_sha_z, NP, &ierr);
-  ELMxxSetNrad(elm, nrad, NP, &ierr);
-  ELMxxSetForcSolad(elm, forc_solad, size2d, &ierr);
-  ELMxxSetForcSolai(elm, forc_solai, size2d, &ierr);
+  kELMSetTlaiZ(elm, tlai_z, NP, &ierr);
+  kELMSetFsunZ(elm, fsun_z, NP, &ierr);
+  kELMSetElai(elm, elai, NP, &ierr);
+  kELMSetFabdSunZ(elm, fabd_sun_z, NP, &ierr);
+  kELMSetFabdShaZ(elm, fabd_sha_z, NP, &ierr);
+  kELMSetFabiSunZ(elm, fabi_sun_z, NP, &ierr);
+  kELMSetFabiShaZ(elm, fabi_sha_z, NP, &ierr);
+  kELMSetNrad(elm, nrad, NP, &ierr);
+  kELMSetForcSolad(elm, forc_solad, size2d, &ierr);
+  kELMSetForcSolai(elm, forc_solai, size2d, &ierr);
 
-  ELMxxComputeCanopySunShadeFractions(elm, &ierr);
-  ASSERT_EQ(ierr, ELMXX_SUCCESS);
+  kELMComputeCanopySunShadeFractions(elm, &ierr);
+  ASSERT_EQ(ierr, KELM_SUCCESS);
 
   double fsun_got[1];
-  ELMxxGetFsun(elm, fsun_got, NP, &ierr);
+  kELMGetFsun(elm, fsun_got, NP, &ierr);
 
   // fsun must be 0 when elai == 0 (division guard)
   EXPECT_DOUBLE_EQ(fsun_got[0], 0.0);
 
   // laisun_z/laisha_z should still be computed from tlai_z * fsun_z
   double laisun_z_got[1], laisha_z_got[1];
-  ELMxxGetLaisunZ(elm, laisun_z_got, NP, &ierr);
-  ELMxxGetLaishaZ(elm, laisha_z_got, NP, &ierr);
+  kELMGetLaisunZ(elm, laisun_z_got, NP, &ierr);
+  kELMGetLaishaZ(elm, laisha_z_got, NP, &ierr);
 
   const double tol = 1e-15;
   EXPECT_NEAR(laisun_z_got[0], 0.5 * 0.7, tol);     // 0.35
@@ -200,8 +200,8 @@ TEST_F(CanopySunShadeFractionsTest, ZeroLaiGuard) {
 
   // PAR should still be computed
   double parsun_z_got[1], parsha_z_got[1];
-  ELMxxGetParsunZ(elm, parsun_z_got, NP, &ierr);
-  ELMxxGetParshaZ(elm, parsha_z_got, NP, &ierr);
+  kELMGetParsunZ(elm, parsun_z_got, NP, &ierr);
+  kELMGetParshaZ(elm, parsha_z_got, NP, &ierr);
 
   // parsun_z = 400*0.30 + 100*0.20 = 140.0
   // parsha_z = 400*0.10 + 100*0.15 = 55.0
@@ -213,8 +213,8 @@ TEST_F(CanopySunShadeFractionsTest, ZeroLaiGuard) {
 
 int main(int argc, char **argv) {
   ::testing::InitGoogleTest(&argc, argv);
-  ELMxxKokkosInitialize();
+  kELMKokkosInitialize();
   int result = RUN_ALL_TESTS();
-  ELMxxKokkosFinalize();
+  kELMKokkosFinalize();
   return result;
 }

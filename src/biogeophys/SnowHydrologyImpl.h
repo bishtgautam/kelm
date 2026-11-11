@@ -1,5 +1,5 @@
-#ifndef ELMXX_SNOW_HYDROLOGY_IMPL_H
-#define ELMXX_SNOW_HYDROLOGY_IMPL_H
+#ifndef KELM_SNOW_HYDROLOGY_IMPL_H
+#define KELM_SNOW_HYDROLOGY_IMPL_H
 
 /// @file SnowHydrologyImpl.h
 /// Natural-column SnowWater kernel, translated from SnowHydrologyMod.F90.
@@ -11,7 +11,7 @@
 #include <Kokkos_Core.hpp>
 #include <Kokkos_MathematicalFunctions.hpp>
 
-namespace ELMXX {
+namespace KELM {
 
 // Snow layer index convention: see main/SnowIndexing.h.
 
@@ -111,7 +111,7 @@ void SnowWaterColumn(const int c, const SnowSoilColumnData &col,
     // arriving from above cannot drain further in the same step. Recomputing
     // here let it: on 1x1_glc at ts 4003, the first melt of the season, the
     // second layer's pre-inflow liquid was under its 1.40 kg holding capacity
-    // and ELM kept all 1.59 kg; ELMxx counted the inflow and passed 0.19 kg on.
+    // and ELM kept all 1.59 kg; kELM counted the inflow and passed 0.19 kg on.
     // That was the first snow-layer divergence of the year, and it grew into
     // April's 10-25% top-layer mass gap.
     const double dz = Kokkos::fmax(col.dz_sno(c, j), 1.0e-30);
@@ -280,7 +280,7 @@ void AerosolFluxesColumn(const int c, const SnowSoilColumnData &col,
                          const double dtime) {
   // ELM's AerosolMasses zeroes mss_* in every INACTIVE snow layer, every
   // step (AerosolMod.F90:154-171), which is what guarantees a slot is clean
-  // when it later becomes live. ELMxx has no AerosolMasses port, so without
+  // when it later becomes live. kELM has no AerosolMasses port, so without
   // this a slot keeps whatever aerosol it held when the pack last shrank past
   // it, and CanopyHydrology's new-layer branch -- which sets dz, t_soisno,
   // ice, liq, frac_iceold and snw_rds but NOT the aerosol -- then brings that
@@ -303,7 +303,7 @@ void AerosolFluxesColumn(const int c, const SnowSoilColumnData &col,
   // Total deposition fluxes: ELM sets these for EVERY column, snow or not
   // (AerosolMod.F90, the loop over bounds%begc:endc); only the addition to
   // the snow-layer masses below is limited to snow columns. They are
-  // diagnostics (history BCDEP/OCDEP/DSTDEP). ELMxx used to zero them on
+  // diagnostics (history BCDEP/OCDEP/DSTDEP). kELM used to zero them on
   // snow-free columns, which read as zero deposition all summer on 1x1_glc
   // and a 98% error in those fields.
   col.flx_bc_dep(c) = col.forc_aer(c, 0) + col.forc_aer(c, 1) + col.forc_aer(c, 2);
@@ -371,7 +371,7 @@ void CombineSnowLayersColumn(const int c, const SnowSoilColumnData &col,
   // ── Drop layers whose ice content has fallen below 0.01 kg/m2 ──
   const int msn_old = col.snl(c);
   for (int j = msn_old + 1; j <= 0; ++j) {
-    const int sj = -j;                       // ELM layer j -> ELMxx slot
+    const int sj = -j;                       // ELM layer j -> kELM slot
     if (col.h2osoi_ice_sno(c, sj) > 0.01) continue;
 
     // Soil and crop columns push the water into the layer below; for j == 0
@@ -596,7 +596,7 @@ void DivideSnowLayersColumn(const int c, const SnowSoilColumnData &col) {
     //   #ifdef MODAL_AER   rds(c,b) = mass-weighted blend of rds(b) and rds(a)
     //   #else              rds(c,b) = rds(c,a)          <- a straight assignment
     //
-    // ELMxx has no MODAL_AER symbol -- it cannot select, so it must hardcode
+    // kELM has no MODAL_AER symbol -- it cannot select, so it must hardcode
     // whichever branch the twin actually compiles. MODAL_AER is set only for
     // compsets matching `_ELM%[^_]*BC` (config_component.xml:21); the twin is
     // `1850_DATM%QIA_ELM%SP_...` with ELM_CONFIG_OPTS `-phys elm`, so it is the
@@ -606,7 +606,7 @@ void DivideSnowLayersColumn(const int c, const SnowSoilColumnData &col) {
     // The blend is not a small difference: the transferred sliver is ~1.5% of
     // the receiving layer's mass, so it barely moves rds(b) while ELM replaces
     // it outright. Interior grain radii ran 40-190 um coarse from the first
-    // cascade onward (ts 800 of the March probe: ELMxx [69, 226, 259, 236] vs
+    // cascade onward (ts 800 of the March probe: kELM [69, 226, 259, 236] vs
     // ELM [71, 74, 74, 74]) -> low albedo -> the March melt excess.
     //
     // If a modal build ever appears, this is the second place that needs the
@@ -678,6 +678,6 @@ void DivideSnowLayersColumn(const int c, const SnowSoilColumnData &col) {
   SnowResetDepths(c, col);
 }
 
-} // namespace ELMXX
+} // namespace KELM
 
 #endif

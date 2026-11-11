@@ -3,7 +3,7 @@
 ///
 /// Single kernel: CanopyFluxesPatch — per-patch with frac_veg_nosno guard.
 ///
-/// Invoked from the C API via ELMxxComputeCanopyFluxes().
+/// Invoked from the C API via kELMComputeCanopyFluxes().
 
 #include "main/ELMImpl.h"
 #include "biogeophys/CanopyFluxesImpl.h"
@@ -11,7 +11,7 @@
 
 #include <Kokkos_Core.hpp>
 
-namespace ELMXX {
+namespace KELM {
 
 /// Launch CanopyFluxes over all natural-vegetation patches.
 ///
@@ -19,7 +19,7 @@ namespace ELMXX {
 /// initialisation of shared fields).  Then computes the full kernel
 /// only for vegetated patches (frac_veg_nosno != 0).
 // ELM: CanopyFluxesMod :: CanopyFluxes (driver)
-void ComputeCanopyFluxes(_p_ELMxx &elm, const Real dtime) {
+void ComputeCanopyFluxes(_p_kELM &elm, const Real dtime) {
   const int nPatches = elm.numNaturalPatches;
   const auto col   = elm.naturalCol;
   const auto patch = elm.naturalPatch;
@@ -33,7 +33,7 @@ void ComputeCanopyFluxes(_p_ELMxx &elm, const Real dtime) {
   // iteration.  (CanopyFluxesMod.F90, "Modify aerodynamic parameters for
   // sparse/dense canopy".)
   {
-  ELMXX_TIMER("ELMxx::CanopyFluxes::AerodynamicAdjustment", 1);
+  KELM_TIMER("kELM::CanopyFluxes::AerodynamicAdjustment", 1);
   constexpr Real tlsai_crit = 2.0;
   constexpr Real alpha_aero = 1.0;
   const Real aero_denominator = 1.0 - alpha_aero * Kokkos::exp(-tlsai_crit);
@@ -54,7 +54,7 @@ void ComputeCanopyFluxes(_p_ELMxx &elm, const Real dtime) {
       });
   }
 
-  ELMXX_TIMER("ELMxx::CanopyFluxes::Patch", 1);
+  KELM_TIMER("kELM::CanopyFluxes::Patch", 1);
   // Zero and compute outputs only for vegetated patches.
   // Bare-ground patches are left untouched (BareGroundFluxes handles them).
   Kokkos::parallel_for(
@@ -99,7 +99,7 @@ void ComputeCanopyFluxes(_p_ELMxx &elm, const Real dtime) {
           // (CanopyFluxesMod.F90, the frac_veg_nosno == 0 branch): the canopy
           // is switched off and the leaf is pinned to the air temperature.
           //
-          // ELMxx skipped these patches entirely, so t_veg kept its 283 K
+          // kELM skipped these patches entirely, so t_veg kept its 283 K
           // InitCold value. t_veg sets qsatl, and saturation vapour pressure
           // roughly doubles per 10 K, so a leaf 30 K too warm inflates the
           // leaf-to-air humidity gradient enormously. On the 1x1_glc cold
@@ -109,7 +109,7 @@ void ComputeCanopyFluxes(_p_ELMxx &elm, const Real dtime) {
           // Invisible to test_canflx_val, which skips frac_veg_nosno == 0
           // patches -- the branch had no coverage at all.
           // Only t_veg. ELM's branch also zeroes btran and sets rssun/rssha,
-          // but in ELM btran is computed inside CanopyFluxes, whereas ELMxx
+          // but in ELM btran is computed inside CanopyFluxes, whereas kELM
           // has a separate RootStress kernel that owns it -- zeroing it here
           // clobbers that kernel's result and breaks test_rootstress_val.
           const int c = patch.patch_column(p);
@@ -119,4 +119,4 @@ void ComputeCanopyFluxes(_p_ELMxx &elm, const Real dtime) {
   Kokkos::fence();
 }
 
-} // namespace ELMXX
+} // namespace KELM

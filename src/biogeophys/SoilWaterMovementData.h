@@ -1,10 +1,10 @@
-#ifndef ELMXX_SOIL_WATER_MOVEMENT_DATA_H
-#define ELMXX_SOIL_WATER_MOVEMENT_DATA_H
+#ifndef KELM_SOIL_WATER_MOVEMENT_DATA_H
+#define KELM_SOIL_WATER_MOVEMENT_DATA_H
 
 /// @file SoilWaterMovementData.h
 /// View bundle for the Richards solve, following SoilTemperatureData's
 /// pattern: the struct holds references to naturalCol views, assembled by
-/// BuildSoilWaterNaturalView, so the kernel never sees the ELMxx object.
+/// BuildSoilWaterNaturalView, so the kernel never sees the kELM object.
 ///
 /// SOIL-ONLY INDEXING, (ncol, NLEVGRND). These are deliberately NOT the _p1
 /// views: those carry a standing-water slot between the snow and the soil, so
@@ -17,7 +17,7 @@
 
 #include <Kokkos_Core.hpp>
 
-namespace ELMXX {
+namespace KELM {
 
 struct SoilWaterData {
   int numCols;   ///< number of natural columns
@@ -66,6 +66,6 @@ struct SoilWaterData {
   DECLARE_DEVICE_VIEW(2DR8, dwat);
 };
 
-} // namespace ELMXX
+} // namespace KELM
 
-#endif // ELMXX_SOIL_WATER_MOVEMENT_DATA_H
+#endif // KELM_SOIL_WATER_MOVEMENT_DATA_H

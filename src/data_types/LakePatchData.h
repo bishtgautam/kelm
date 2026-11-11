@@ -1,11 +1,11 @@
-#ifndef ELMXX_LAKE_PATCH_DATA_H
-#define ELMXX_LAKE_PATCH_DATA_H
+#ifndef KELM_LAKE_PATCH_DATA_H
+#define KELM_LAKE_PATCH_DATA_H
 
 #include "main/Constants.h"
 #include "utils/DataTypes.h"
 #include "utils/KokkosViewMacros.h"
 
-namespace ELMXX {
+namespace KELM {
 
 /// Persistent per-patch state of the lake surface (plan Stage 6.5, L-D1).
 /// ELM puts exactly one patch on a lake column, so patch k sits on lake
@@ -64,7 +64,7 @@ struct LakePatchData {
   DECLARE_DEVICE_VIEW(1DReal, q_ref2m)        // ELM: veg_ws%q_ref2m [kg/kg]
   DECLARE_DEVICE_VIEW(1DReal, rh_ref2m)       // ELM: veg_ws%rh_ref2m [%]
   DECLARE_DEVICE_VIEW(1DReal, t_veg)          // ELM: veg_es%t_veg [K]
-  DECLARE_DEVICE_VIEW(1DReal, sabg_chk)       // ELMxx-only: LakeFluxes' sabg cross-check [W/m2]
+  DECLARE_DEVICE_VIEW(1DReal, sabg_chk)       // kELM-only: LakeFluxes' sabg cross-check [W/m2]
   DECLARE_DEVICE_VIEW(1DReal, errsol)         // ELM: veg_ef%errsol [W/m2]
   DECLARE_DEVICE_VIEW(1DReal, errseb)         // ELM: veg_ef%errseb [W/m2]
 
@@ -146,6 +146,6 @@ struct LakePatchData {
   }
 };
 
-} // namespace ELMXX
+} // namespace KELM
 
-#endif // ELMXX_LAKE_PATCH_DATA_H
+#endif // KELM_LAKE_PATCH_DATA_H

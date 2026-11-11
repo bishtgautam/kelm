@@ -11,14 +11,14 @@
 /// Clapp-Hornberger retention, Zhao ice impedance, equilibrium matric
 /// potential relative to the water table. None of it is urban-specific.
 
-#ifndef ELMXX_SOIL_WATER_MOVEMENT_FUNCTIONS_H
-#define ELMXX_SOIL_WATER_MOVEMENT_FUNCTIONS_H
+#ifndef KELM_SOIL_WATER_MOVEMENT_FUNCTIONS_H
+#define KELM_SOIL_WATER_MOVEMENT_FUNCTIONS_H
 
 #include "utils/DataTypes.h"
 #include "main/Constants.h"
 #include <Kokkos_Core.hpp>
 
-namespace ELMXX {
+namespace KELM {
 
 // Ice impedance constant (Zhao et al. 1997)
 constexpr double E_ICE = 6.0;
@@ -162,6 +162,6 @@ KOKKOS_INLINE_FUNCTION double ComputeEquilibriumMatricPotential(
   return Kokkos::fmax(smpmin, zq);
 }
 
-} // namespace ELMXX
+} // namespace KELM
 
-#endif // ELMXX_SOIL_WATER_MOVEMENT_FUNCTIONS_H
+#endif // KELM_SOIL_WATER_MOVEMENT_FUNCTIONS_H

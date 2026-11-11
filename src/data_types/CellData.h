@@ -1,11 +1,11 @@
-#ifndef ELMXX_CELL_DATA_H
-#define ELMXX_CELL_DATA_H
+#ifndef KELM_CELL_DATA_H
+#define KELM_CELL_DATA_H
 
 #include "main/Constants.h"
 #include "utils/DataTypes.h"
 #include "utils/KokkosViewMacros.h"
 
-namespace ELMXX {
+namespace KELM {
 
 /// Cell-level state: the atmospheric forcing, the quantities derived from it
 /// and from the cell's position, and the cell's static surface parameters.
@@ -15,7 +15,7 @@ namespace ELMXX {
 /// pushes it once per cell; the natural, lake and urban surfaces each take
 /// what they need from here by their own gridcell index, so no surface reads
 /// another's container (docs/data_structures.md §1).
-// ELMxx-only: ELM keeps these in atm2lnd_vars / top_as / top_af and grc_pp
+// kELM-only: ELM keeps these in atm2lnd_vars / top_as / top_af and grc_pp
 struct CellData {
 
   // ── Atmospheric forcing ─────────────────────────────────────────────
@@ -83,6 +83,6 @@ struct CellData {
   }
 };
 
-} // namespace ELMXX
+} // namespace KELM
 
-#endif // ELMXX_CELL_DATA_H
+#endif // KELM_CELL_DATA_H

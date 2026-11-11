@@ -1,5 +1,5 @@
-#ifndef ELMXX_NATURAL_COLUMN_DATA_H
-#define ELMXX_NATURAL_COLUMN_DATA_H
+#ifndef KELM_NATURAL_COLUMN_DATA_H
+#define KELM_NATURAL_COLUMN_DATA_H
 
 #include "main/Constants.h"
 #include "utils/DataTypes.h"
@@ -7,7 +7,7 @@
 #include "data_types/ThermalLayerData.h"
 #include "data_types/SnowSoilColumnData.h"
 
-namespace ELMXX {
+namespace KELM {
 
 /// Column-level Kokkos::View storage for natural-vegetation columns.
 ///
@@ -20,7 +20,7 @@ namespace ELMXX {
 /// Additional fields will be added as later physics modules are ported.
 ///
 /// Fortran cross-reference (ELM SurfaceRadiationMod.F90):
-///   ELMxx field        → Fortran access              → Declared in
+///   kELM field        → Fortran access              → Declared in
 ///   snl                  col_pp%snl                     ColumnType.F90
 ///   snow_depth           col_ws%snow_depth               ColumnDataType.F90
 ///   frac_sno             col_ws%frac_sno                 ColumnDataType.F90
@@ -74,7 +74,7 @@ struct NaturalColumnData {
 
   // col_ws%h2osno_old — h2osno at the top of the step, the reference the snow
   // mass balance differences against. ELM takes it in elm_drv_init
-  // (elm_driver.F90:1794); ELMxx takes it in BeginColWaterBalance, which is
+  // (elm_driver.F90:1794); kELM takes it in BeginColWaterBalance, which is
   // the same instant because nothing between ELM's :595 and :725 touches
   // h2osno -- CanopyHydrology is the first kernel that does.
   DECLARE_DEVICE_VIEW(1DReal, h2osno_old)      // ELM: col_ws%h2osno_old — snow water at step start [mm]
@@ -164,8 +164,8 @@ struct NaturalColumnData {
   // ── Column metadata (Shared across SoilTemp/SoilFluxes/SRI/HD) ──
 
   DECLARE_DEVICE_VIEW(1DI4, col_itype)         // ELM: col_pp%itype — column type code
-  DECLARE_DEVICE_VIEW(1DI4, col_is_soil)       // ELMxx-only: lun_pp%itype == istsoil, at column level; 0/1: soil column
-  DECLARE_DEVICE_VIEW(1DI4, col_is_crop)       // ELMxx-only: lun_pp%itype == istcrop, at column level; 0/1: crop column
+  DECLARE_DEVICE_VIEW(1DI4, col_is_soil)       // kELM-only: lun_pp%itype == istsoil, at column level; 0/1: soil column
+  DECLARE_DEVICE_VIEW(1DI4, col_is_crop)       // kELM-only: lun_pp%itype == istcrop, at column level; 0/1: crop column
   DECLARE_DEVICE_VIEW(1DI4, col_active)        // ELM: col_pp%active — 0/1: active column
   DECLARE_DEVICE_VIEW(1DI4, lun_itype)         // ELM: lun_pp%itype — landunit type at column level
   DECLARE_DEVICE_VIEW(1DI4, col_topounit)      // ELM: col_pp%topounit — column→topounit (0-based)
@@ -195,14 +195,14 @@ struct NaturalColumnData {
   // Topmodel drainage decay depth [m]. ELM sets hkdepth = 1/fdrain from the
   // surface dataset, falling back to fdrain = 2.5 when the file has no
   // fdrain variable (SoilHydrologyType.F90:553,602) -- which is the case for
-  // every surfdata in this project's validation matrix, so ELMxx seeds 0.4 m
+  // every surfdata in this project's validation matrix, so kELM seeds 0.4 m
   // at init. If a surfdata that *does* carry fdrain is ever used, this needs
   // to be pushed from Fortran instead of defaulted.
   DECLARE_DEVICE_VIEW(1DReal, hkdepth)         // ELM: soilhydrology_vars%hkdepth_col — drainage decay depth [m]
   // BalanceCheck outputs (ELM h0: ERRH2O, DWB, ERRH2OSNO)
   DECLARE_DEVICE_VIEW(1DReal, errh2o)          // ELM: col_ws%errh2o — water conservation error [mm]
   DECLARE_DEVICE_VIEW(1DReal, dwb)             // ELM: col_wf%dwb — net change in water mass [mm/s]
-  DECLARE_DEVICE_VIEW(1DReal, wbal_inv)        // ELMxx-only: scratch: per-kernel water budget
+  DECLARE_DEVICE_VIEW(1DReal, wbal_inv)        // kELM-only: scratch: per-kernel water budget
   DECLARE_DEVICE_VIEW(1DReal, errh2osno)       // ELM: col_ws%errh2osno — snow mass conservation error [mm]
   // ELM keeps these two as locals. They are kept as views because the whole
   // point of the snow balance is to say WHICH side of it is wrong: a nonzero
@@ -284,14 +284,14 @@ struct NaturalColumnData {
   DECLARE_DEVICE_VIEW(1DReal, total_plant_stored_h2o) // ELM: col_ws%total_plant_stored_h2o — plant stored water [mm]
   DECLARE_DEVICE_VIEW(1DReal, h2osoi_liq_depth_intg) // ELM: col_ws%h2osoi_liq_depth_intg — depth-integrated liquid [kg/m²]
   DECLARE_DEVICE_VIEW(1DReal, h2osoi_ice_depth_intg) // ELM: col_ws%h2osoi_ice_depth_intg — depth-integrated ice [kg/m²]
-  DECLARE_DEVICE_VIEW(1DReal, qflx_drain_in)   // ELMxx-only: drainage input [mm/s]
-  DECLARE_DEVICE_VIEW(1DReal, qflx_drain_perched_in) // ELMxx-only: perched drainage input [mm/s]
-  DECLARE_DEVICE_VIEW(1DReal, qflx_surf_in)    // ELMxx-only: surface runoff input [mm/s]
-  DECLARE_DEVICE_VIEW(1DReal, qflx_h2osfc_surf_in) // ELMxx-only: h2osfc runoff input [mm/s]
-  DECLARE_DEVICE_VIEW(1DReal, qflx_infl_in)    // ELMxx-only: infiltration input [mm/s]
-  DECLARE_DEVICE_VIEW(1DReal, qflx_rsub_sat_in) // ELMxx-only: sub-surface runoff input [mm/s]
-  DECLARE_DEVICE_VIEW(1DReal, qflx_lnd2ocn_in) // ELMxx-only: land-ocean flux input [mm/s]
-  DECLARE_DEVICE_VIEW(1DReal, qflx_qrgwl_in)   // ELMxx-only: groundwater recharge input [mm/s]
+  DECLARE_DEVICE_VIEW(1DReal, qflx_drain_in)   // kELM-only: drainage input [mm/s]
+  DECLARE_DEVICE_VIEW(1DReal, qflx_drain_perched_in) // kELM-only: perched drainage input [mm/s]
+  DECLARE_DEVICE_VIEW(1DReal, qflx_surf_in)    // kELM-only: surface runoff input [mm/s]
+  DECLARE_DEVICE_VIEW(1DReal, qflx_h2osfc_surf_in) // kELM-only: h2osfc runoff input [mm/s]
+  DECLARE_DEVICE_VIEW(1DReal, qflx_infl_in)    // kELM-only: infiltration input [mm/s]
+  DECLARE_DEVICE_VIEW(1DReal, qflx_rsub_sat_in) // kELM-only: sub-surface runoff input [mm/s]
+  DECLARE_DEVICE_VIEW(1DReal, qflx_lnd2ocn_in) // kELM-only: land-ocean flux input [mm/s]
+  DECLARE_DEVICE_VIEW(1DReal, qflx_qrgwl_in)   // kELM-only: groundwater recharge input [mm/s]
   DECLARE_DEVICE_VIEW(1DReal, qflx_evap_tot_col) // ELM: col_wf%qflx_evap_tot — total evaporation (column) [mm/s]
   DECLARE_DEVICE_VIEW(1DReal, qflx_snwcp_ice_col) // ELM: col_wf%qflx_snwcp_ice — snow capping ice (column) [mm/s]
   DECLARE_DEVICE_VIEW(1DReal, qflx_snwcp_liq_col) // ELM: col_wf%qflx_snwcp_liq — snow capping liquid (column) [mm/s]
@@ -534,6 +534,6 @@ struct NaturalColumnData {
   }
 };
 
-} // namespace ELMXX
+} // namespace KELM
 
-#endif // ELMXX_NATURAL_COLUMN_DATA_H
+#endif // KELM_NATURAL_COLUMN_DATA_H

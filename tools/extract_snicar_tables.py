@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Extract the SNICAR lookup tables ELMxx needs into compact binaries.
+"""Extract the SNICAR lookup tables kELM needs into compact binaries.
 
 TWO TABLES:
 

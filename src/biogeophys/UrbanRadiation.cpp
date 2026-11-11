@@ -1,21 +1,21 @@
 /// @file UrbanRadiation.cpp
 /// Kokkos parallel_for launch for UrbanRadiation (LW + SW).
 ///
-/// Invoked from the C API via ELMxxComputeUrbanRadiation().
+/// Invoked from the C API via kELMComputeUrbanRadiation().
 
 #include "main/ELMImpl.h"
 #include "biogeophys/UrbanRadiationImpl.h"
 
 #include <Kokkos_Core.hpp>
 
-namespace ELMXX {
+namespace KELM {
 
 /// Launch the UrbanRadiation kernels over all urban landunits.
 // ELM: UrbanRadiationMod :: UrbanRadiation (driver)
-/// U is the device copy of elm.urban (_p_ELMxx::urbanDevice): the kernels
+/// U is the device copy of elm.urban (_p_kELM::urbanDevice): the kernels
 /// read the record through it instead of capturing it, about a thousand
 /// views (utils/DeviceStructCopy.h).
-void ComputeUrbanRadiation(_p_ELMxx &elm, const UrbanData *U) {
+void ComputeUrbanRadiation(_p_kELM &elm, const UrbanData *U) {
   const int nLandunits = elm.urban.numLandunits;
   if (nLandunits == 0) return;
 
@@ -30,8 +30,8 @@ void ComputeUrbanRadiation(_p_ELMxx &elm, const UrbanData *U) {
   Kokkos::fence();
 }
 
-void ComputeUrbanRadiation(_p_ELMxx &elm) {
+void ComputeUrbanRadiation(_p_kELM &elm) {
   ComputeUrbanRadiation(elm, elm.urbanDevice.Sync(&elm.urban));
 }
 
-} // namespace ELMXX
+} // namespace KELM

@@ -1,5 +1,5 @@
-#ifndef ELMXX_BARE_GROUND_FLUXES_IMPL_H
-#define ELMXX_BARE_GROUND_FLUXES_IMPL_H
+#ifndef KELM_BARE_GROUND_FLUXES_IMPL_H
+#define KELM_BARE_GROUND_FLUXES_IMPL_H
 
 /// @file BareGroundFluxesImpl.h
 /// Per-patch KOKKOS_INLINE_FUNCTION kernel for BareGroundFluxes.
@@ -20,7 +20,7 @@
 
 #include <Kokkos_Core.hpp>
 
-namespace ELMXX {
+namespace KELM {
 
 /// Bare-ground flux kernel for a single patch.
 ///
@@ -213,6 +213,6 @@ void BareGroundFluxesPatch(int p,
 
 }
 
-} // namespace ELMXX
+} // namespace KELM
 
-#endif // ELMXX_BARE_GROUND_FLUXES_IMPL_H
+#endif // KELM_BARE_GROUND_FLUXES_IMPL_H

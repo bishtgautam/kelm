@@ -1,5 +1,5 @@
-#ifndef ELMXX_LAKE_PERSISTENT_DATA_H
-#define ELMXX_LAKE_PERSISTENT_DATA_H
+#ifndef KELM_LAKE_PERSISTENT_DATA_H
+#define KELM_LAKE_PERSISTENT_DATA_H
 
 /// @file LakePersistentData.h
 /// Persistent lake state owned by ELMImpl.
@@ -29,7 +29,7 @@
 
 #include <Kokkos_Core.hpp>
 
-namespace ELMXX {
+namespace KELM {
 
 struct LakePersistentData {
   int numCols    = 0;
@@ -114,6 +114,6 @@ struct LakePersistentData {
   }
 };
 
-} // namespace ELMXX
+} // namespace KELM
 
-#endif // ELMXX_LAKE_PERSISTENT_DATA_H
+#endif // KELM_LAKE_PERSISTENT_DATA_H

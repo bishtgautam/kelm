@@ -1,5 +1,5 @@
-#ifndef ELMXX_QSAT_H
-#define ELMXX_QSAT_H
+#ifndef KELM_QSAT_H
+#define KELM_QSAT_H
 
 /// @file QSat.h
 /// Saturation vapor pressure and specific humidity (Flatau et al. 1992).
@@ -10,7 +10,7 @@
 #include "main/Constants.h"
 #include <Kokkos_Core.hpp>
 
-namespace ELMXX {
+namespace KELM {
 
 // ── Horner polynomial evaluation (order 8) ──────────────────────────────
 
@@ -89,6 +89,6 @@ void QSat(double T, double p,
   qsdT = esdT * vp2 * p;  // 1/K
 }
 
-} // namespace ELMXX
+} // namespace KELM
 
-#endif // ELMXX_QSAT_H
+#endif // KELM_QSAT_H

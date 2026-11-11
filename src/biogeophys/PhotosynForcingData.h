@@ -1,7 +1,7 @@
 /// @file PhotosynForcingData.h
 /// View-aliasing struct for the photosynthesis forcing terms.
-#ifndef ELMXX_PHOTOSYN_FORCING_DATA_H
-#define ELMXX_PHOTOSYN_FORCING_DATA_H
+#ifndef KELM_PHOTOSYN_FORCING_DATA_H
+#define KELM_PHOTOSYN_FORCING_DATA_H
 
 #include "main/Constants.h"
 #include "utils/DataTypes.h"
@@ -9,7 +9,7 @@
 
 #include <Kokkos_Core.hpp>
 
-namespace ELMXX {
+namespace KELM {
 
 struct PhotosynForcingData {
   int numPatches = 0;
@@ -30,6 +30,6 @@ struct PhotosynForcingData {
   DECLARE_DEVICE_VIEW(1DReal, cair);
 };
 
-} // namespace ELMXX
+} // namespace KELM
 
-#endif // ELMXX_PHOTOSYN_FORCING_DATA_H
+#endif // KELM_PHOTOSYN_FORCING_DATA_H
