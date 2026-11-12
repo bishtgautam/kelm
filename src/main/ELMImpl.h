@@ -1,6 +1,7 @@
 #ifndef KELM_IMPL_H
 #define KELM_IMPL_H
 
+#include "kELM.h"
 #include "main/Constants.h"
 #include "utils/DataTypes.h"
 #include "main/HistData.h"
@@ -102,6 +103,15 @@ struct _p_kELM {
   SharedKernelMetadata shared;    // filters and cross-level forcing for common kernels
   HistoryData       hist;         // history-output masterlist and accumulation state
   Lnd2AtmData       lnd2atm;      // coupler export: lnd2atm cell means (Lnd2Atm.cpp)
+
+  // kELMRunStep (kELMDriver.cpp): the kernel switches (KELM_K_* - 1), the
+  // step hook, and the kernel the last failed step stopped at.
+  int  activeKernels[KELM_NKERNEL] = {0};
+  bool anyKernelActive = false;
+  int  activeKernelsError = 0;
+  kELMStepHook stepHook = nullptr;
+  void *stepHookCtx = nullptr;
+  int  stepFailedKernel = 0;
 
   // --- Config scalars for shared kernels ---
   double dtime            = 1800.0; // model timestep [s]

@@ -15,6 +15,33 @@ module kelm_mod
   integer(c_int), parameter :: KELM_ERR_INTERNAL         = 3
   integer(c_int), parameter :: KELM_ERR_SIZE_MISMATCH    = 4
 
+  ! One model step (kELM.h, "One model step"; must match it).
+  integer(c_int), parameter :: KELM_NKERNEL = 23, KELM_NTIMER = 17
+  integer(c_int), parameter :: KELM_STAGE_STATE_IN = 1, KELM_STAGE_URBAN_IN = 2, &
+       KELM_STAGE_SNOW_PRE = 3, KELM_STAGE_POST_CANHYDRO = 4, KELM_STAGE_SNOW_POST = 5, &
+       KELM_STAGE_POST_CANFLUX = 6, KELM_STAGE_URBAN_FLUX = 7, KELM_STAGE_PRE_SOILTEMP = 8, &
+       KELM_STAGE_PRE_SOILFLUX = 9, KELM_STAGE_PRE_INFIL = 10, KELM_STAGE_SOILWATER = 11, &
+       KELM_STAGE_URBAN_OUT = 12, KELM_STAGE_FLUXES_OUT = 13, KELM_STAGE_WBAL_BEGIN = 14, &
+       KELM_STAGE_WBAL_MARK = 100, KELM_STAGE_TIMER_START = 200, KELM_STAGE_TIMER_STOP = 300
+
+  !> kELMStepInputs (kELM.h): doubles first, then flags as 0/1.
+  type, bind(C) :: kELMStepInputs
+    real(c_double) :: dtime = 0.0_c_double
+    real(c_double) :: declinp1 = 0.0_c_double
+    real(c_double) :: co2_ppmv = 0.0_c_double
+    integer(c_int) :: nstep = 0
+    integer(c_int) :: month = 1, day = 1
+    integer(c_int) :: t10_period = 0
+    integer(c_int) :: doalb = 0
+    integer(c_int) :: do_albedo = 0
+    integer(c_int) :: do_photosynthesis = 0
+    integer(c_int) :: root_stress = 0
+    integer(c_int) :: soil_built = 0
+    integer(c_int) :: subgrid_built = 0
+    integer(c_int) :: lake_built = 0
+    integer(c_int) :: urban_built = 0
+  end type kELMStepInputs
+
   ! ----------------------------------------------------------------
   ! Low-level C interface declarations (private)
   ! ----------------------------------------------------------------
@@ -8966,6 +8993,43 @@ module kelm_mod
       integer(c_int)     :: status
     end subroutine kELMHistoryReset_C
 
+    ! --- One model step ---
+
+    subroutine kELMSetActiveKernels_C(elm, active, n, status) &
+        bind(C, name="kELMSetActiveKernels")
+      import :: c_ptr, c_int
+      type(c_ptr), value    :: elm
+      type(c_ptr), value    :: active
+      integer(c_int), value :: n
+      integer(c_int)        :: status
+    end subroutine kELMSetActiveKernels_C
+
+    function kELMActiveKernelsError_C(elm) result(r) bind(C, name="kELMActiveKernelsError")
+      import :: c_ptr, c_int
+      type(c_ptr), value :: elm
+      integer(c_int) :: r
+    end function kELMActiveKernelsError_C
+
+    subroutine kELMSetStepHook_C(elm, hook, ctx) bind(C, name="kELMSetStepHook")
+      import :: c_ptr, c_funptr
+      type(c_ptr), value    :: elm
+      type(c_funptr), value :: hook
+      type(c_ptr), value    :: ctx
+    end subroutine kELMSetStepHook_C
+
+    subroutine kELMRunStep_C(elm, inputs, status) bind(C, name="kELMRunStep")
+      import :: c_ptr, c_int
+      type(c_ptr), value :: elm
+      type(c_ptr), value :: inputs
+      integer(c_int)     :: status
+    end subroutine kELMRunStep_C
+
+    function kELMRunStepFailedKernel_C(elm) result(r) bind(C, name="kELMRunStepFailedKernel")
+      import :: c_ptr, c_int
+      type(c_ptr), value :: elm
+      integer(c_int) :: r
+    end function kELMRunStepFailedKernel_C
+
   end interface
 
   ! ----------------------------------------------------------------
@@ -16722,6 +16786,38 @@ contains
     integer(c_int), intent(out) :: status
     call kELMGetLnd2Atm_C(elm%ptr, c_loc(values), ncell, nfield, status)
   end subroutine kELMGetLnd2Atm
+
+  !> Switch kernels on: active(k) /= 0 for kernel k (KELM_NKERNEL of them).
+  subroutine kELMSetActiveKernels(elm, active, status)
+    type(kELMType), intent(in) :: elm
+    integer(c_int), target, intent(in) :: active(:)
+    integer(c_int), intent(out) :: status
+    call kELMSetActiveKernels_C(elm%ptr, c_loc(active), int(size(active), c_int), status)
+  end subroutine kELMSetActiveKernels
+
+  integer function kELMActiveKernelsError(elm)
+    type(kELMType), intent(in) :: elm
+    kELMActiveKernelsError = int(kELMActiveKernelsError_C(elm%ptr))
+  end function kELMActiveKernelsError
+
+  !> Register a bind(C) step hook (c_funloc of it), or c_null_funptr to remove.
+  subroutine kELMSetStepHook(elm, hook)
+    type(kELMType), intent(in) :: elm
+    type(c_funptr), intent(in) :: hook
+    call kELMSetStepHook_C(elm%ptr, hook, c_null_ptr)
+  end subroutine kELMSetStepHook
+
+  subroutine kELMRunStep(elm, inputs, status)
+    type(kELMType), intent(in) :: elm
+    type(kELMStepInputs), target, intent(in) :: inputs
+    integer(c_int), intent(out) :: status
+    call kELMRunStep_C(elm%ptr, c_loc(inputs), status)
+  end subroutine kELMRunStep
+
+  integer function kELMRunStepFailedKernel(elm)
+    type(kELMType), intent(in) :: elm
+    kELMRunStepFailedKernel = int(kELMRunStepFailedKernel_C(elm%ptr))
+  end function kELMRunStepFailedKernel
 
   subroutine kELMRestartFieldCount(elm, count, status)
     type(kELMType), intent(in) :: elm

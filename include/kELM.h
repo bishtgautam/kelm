@@ -31,6 +31,105 @@ typedef enum {
 } kELMErrorCode;
 
 /* ===================================================================
+ *  One model step (src/main/kELMDriver.cpp; plan Stage 6.9, R2)
+ * =================================================================== */
+
+/// Kernel indices: the Fortran driver's K_* (kelmKernelMod), 1-based, in
+/// the order its kernel_name list gives. KELM_K_NONE marks a call that is
+/// not one of the switchable kernels (root stress, photosynthesis forcing,
+/// ground heat flux, phenology, albedo).
+enum {
+  KELM_K_NONE = 0, KELM_K_CANHYDRO = 1, KELM_K_CANSUNSHADE = 2, KELM_K_SURFRAD = 3,
+  KELM_K_URBANRAD = 4, KELM_K_CANTEMP = 5, KELM_K_BAREGRND = 6, KELM_K_CANFLUX = 7,
+  KELM_K_URBANFLUX = 8, KELM_K_LAKEFLUX = 9, KELM_K_LAKETEMP = 10, KELM_K_SOILTEMP = 11,
+  KELM_K_SOILFLUX = 12, KELM_K_SURFRUNOFF = 13, KELM_K_ROOTWATER = 14, KELM_K_SOILWATER = 15,
+  KELM_K_LAKEHYDRO = 16, KELM_K_HYDRODRAIN = 17, KELM_K_SNOWWATER = 18, KELM_K_SNOWLAYERS = 19,
+  KELM_K_WATERTABLE = 20, KELM_K_SNOWAGE = 21, KELM_K_BEGWATERBAL = 22, KELM_K_BALANCECHK = 23,
+  KELM_NKERNEL = 23
+};
+
+/// Points in the step where kELMRunStep calls the step hook. The hook gets
+/// one of the stage values, KELM_STAGE_WBAL_MARK + k after kernel k's water
+/// budget mark, or KELM_STAGE_TIMER_START/STOP + t around timed phase t.
+enum {
+  KELM_STAGE_STATE_IN = 1,       ///< top of the kernels (ELM's canhydro_in)
+  KELM_STAGE_URBAN_IN = 2,
+  KELM_STAGE_SNOW_PRE = 3,
+  KELM_STAGE_POST_CANHYDRO = 4,
+  KELM_STAGE_SNOW_POST = 5,
+  KELM_STAGE_POST_CANFLUX = 6,
+  KELM_STAGE_URBAN_FLUX = 7,     ///< after the canopy and surface-flux kernels
+  KELM_STAGE_PRE_SOILTEMP = 8,
+  KELM_STAGE_PRE_SOILFLUX = 9,
+  KELM_STAGE_PRE_INFIL = 10,
+  KELM_STAGE_SOILWATER = 11,
+  KELM_STAGE_URBAN_OUT = 12,     ///< after hydrology
+  KELM_STAGE_FLUXES_OUT = 13,
+  KELM_STAGE_WBAL_BEGIN = 14,
+  KELM_STAGE_WBAL_MARK = 100,
+  KELM_STAGE_TIMER_START = 200,
+  KELM_STAGE_TIMER_STOP = 300
+};
+
+/// Timed phases, named as ELM's own timers (begwbal, canhydro, ...) so the
+/// two models' timing files line up; the caller owns the names.
+enum {
+  KELM_TIMER_BEGWBAL = 0, KELM_TIMER_CANHYDRO = 1, KELM_TIMER_SURFRAD = 2, KELM_TIMER_BGP1 = 3,
+  KELM_TIMER_BGFLUX = 4, KELM_TIMER_CANFLUX = 5, KELM_TIMER_UFLUX = 6, KELM_TIMER_BGPLAKE = 7,
+  KELM_TIMER_SOILTEMPERATURE = 8, KELM_TIMER_BGP2 = 9, KELM_TIMER_HYDRO_NODRAIN = 10,
+  KELM_TIMER_HYLAKE = 11, KELM_TIMER_HYDRO_DRAIN = 12, KELM_TIMER_BALCHK = 13,
+  KELM_TIMER_ECOSYSDYN = 14, KELM_TIMER_SURFALB = 15, KELM_TIMER_URBSURFALB = 16,
+  KELM_NTIMER = 17
+};
+
+/// What one step needs from its driver. Flags are 0/1. Doubles first, so
+/// the layout is the same as a Fortran bind(C) type with the same order.
+typedef struct {
+  double dtime;           ///< step length [s]
+  double declinp1;        ///< solar declination of the next radiation step [rad]
+  double co2_ppmv;        ///< atmospheric CO2 for photosynthesis [ppmv]
+  int nstep;              ///< step counter (photosynthesis t10 running mean)
+  int month, day;         ///< date the step's satellite phenology is for
+  int t10_period;         ///< steps in the 10-day running mean
+  int doalb;              ///< ELM's doalb: phenology this step
+  int do_albedo;          ///< doalb and albedo enabled: SurfaceAlbedo this step
+  int do_photosynthesis;  ///< photosynthesis forcing this step
+  int root_stress;        ///< root water stress (btran) is set up
+  int soil_built;         ///< soil kernels' surface is built (ground heat flux)
+  int subgrid_built;      ///< subgrid exists (phenology)
+  int lake_built;         ///< lake surface is built
+  int urban_built;        ///< urban surface is built
+} kELMStepInputs;
+
+/// The step hook: called at each KELM_STAGE_* point with the context the
+/// caller registered. NULL (the default) skips every hook point.
+typedef void (*kELMStepHook)(int stage, void *ctx);
+
+/// Switch kernels on (active[k-1] != 0 for kernel k, n == KELM_NKERNEL).
+/// Refuses a set that cannot run (KELM_ERR_INVALID_ARGUMENT; the reason from
+/// kELMActiveKernelsError): 1 lake kernels not all three, 2 lake without
+/// soiltemp, 3 urbanrad/urbanflux not both, 4 urban without soiltemp.
+KELM_EXTERN void kELMSetActiveKernels(kELMType elm, const int *active, int n,
+                                      kELMErrorCode *status);
+KELM_EXTERN int kELMActiveKernelsError(kELMType elm);
+
+/// Register (or, with NULL, remove) the step hook.
+KELM_EXTERN void kELMSetStepHook(kELMType elm, kELMStepHook hook, void *ctx);
+
+/// Run one model step: root stress, photosynthesis forcing, the kernels in
+/// ELM's driver order, ground heat flux between the two kernel blocks,
+/// then phenology and SurfaceAlbedo. On failure, kELMRunStepFailedKernel
+/// says which kernel (KELM_K_*; KELM_K_NONE for the calls outside the
+/// switchable set).
+KELM_EXTERN void kELMRunStep(kELMType elm, const kELMStepInputs *in, kELMErrorCode *status);
+KELM_EXTERN int kELMRunStepFailedKernel(kELMType elm);
+
+/// Satellite phenology's monthly weights for a date (0-based months), as
+/// kELMRunStep forms them. For checks and drivers that need them alone.
+KELM_EXTERN void kELMPhenologyWeights(int month, int day, int *m1, int *m2, double *w1,
+                                      double *w2);
+
+/* ===================================================================
  *  Lifecycle
  * =================================================================== */
 

@@ -1,0 +1,394 @@
+/// @file kELMDriver.cpp
+/// One model step in one call: kELMRunStep.
+///
+/// kELM-only (R7): the physics part of ELM's elm_driver.F90 :: elm_drv that
+/// kELM ports, in ELM's driver order. Every driver -- the coupled path
+/// (kelm_run), the perf driver (through kelm_run) and the standalone
+/// driver.cpp -- runs this sequence, so there is one ordering to keep right.
+///
+/// Each kernel runs through its own C API entry point, exactly as the
+/// Fortran driver called them before (plan Stage 6.9, R2), so a step is the
+/// same sequence of the same calls. What stays with the caller: forcing,
+/// the one-time pushes and lazy builds, restart, history and the coupler
+/// export.
+///
+/// Diagnostics between kernels (the KELM_DIAG trace, the KELM_WBAL budget
+/// marks) and the per-phase timers go through a callback the caller
+/// registers (kELMSetStepHook, owner decision D2). Without one, each hook
+/// point costs one null-pointer test.
+
+#include "kELM.h"
+#include "main/ELMImpl.h"
+#include "utils/Validation.h"
+
+// Complete the opaque handle type (same bridge as kELM.cpp / History.cpp).
+struct _p_kELM : public KELM::_p_kELM {
+  using KELM::_p_kELM::_p_kELM;
+};
+
+namespace KELM {
+
+namespace {
+
+/// Monthly LAI/SAI interpolation weights for the satellite phenology.
+/// month 1-12 and day 1-31 are the date the step's phenology is for; the
+/// month indices returned are 0-based. 365-day calendar, as ELM's.
+// ELM: SatellitePhenologyMod :: interpMonthlyVeg (time weights)
+void PhenologyWeights(int month, int day, int &m1, int &m2, double &w1, double &w2) {
+  static const int ndaypm[12] = {31, 28, 31, 30, 31, 30, 31, 31, 30, 31, 30, 31};
+  const double t = (static_cast<double>(day) - 0.5) / static_cast<double>(ndaypm[month - 1]);
+  const int it1 = static_cast<int>(t + 0.5);
+  m1 = month + it1 - 1;
+  m2 = m1 + 1;
+  if (m1 < 1) m1 = 12;
+  if (m2 > 12) m2 = 1;
+  w1 = (static_cast<double>(it1) + 0.5) - t;
+  w2 = 1.0 - w1;
+  m1 = m1 - 1;
+  m2 = m2 - 1;
+}
+
+/// One step's state: the hook, and the first failing kernel.
+struct Step {
+  _p_kELM &e;
+  kELMType h;
+  const kELMStepInputs &in;
+  kELMErrorCode st = KELM_SUCCESS;
+
+  bool active(int k) const { return e.activeKernels[k - 1] != 0; }
+  bool urbanOn() const {
+    return in.urban_built && active(KELM_K_URBANRAD) && active(KELM_K_URBANFLUX);
+  }
+  void hook(int stage) const {
+    if (e.stepHook) e.stepHook(stage, e.stepHookCtx);
+  }
+  void timerStart(int t) const { hook(KELM_STAGE_TIMER_START + t); }
+  void timerStop(int t) const { hook(KELM_STAGE_TIMER_STOP + t); }
+  void mark(int k) const { hook(KELM_STAGE_WBAL_MARK + k); }
+  /// Run one entry point; on failure remember which kernel (the K_ index
+  /// the Fortran driver's abort message names) and stop the step.
+  template <typename F> bool run(int k, F &&f) {
+    kELMErrorCode s = KELM_SUCCESS;
+    f(&s);
+    if (s != KELM_SUCCESS) {
+      st = s;
+      e.stepFailedKernel = k;
+      return false;
+    }
+    return true;
+  }
+};
+
+bool Phase1(Step &S) {
+  const double dt = S.in.dtime;
+  kELMType h = S.h;
+  S.hook(KELM_STAGE_WBAL_BEGIN);
+
+  // The lake's start of step: BeginColWaterBalance, its forcing gathered
+  // from the cell's natural column, then SurfaceRadiation over lake patches
+  // with the albedos from the end of the previous step.
+  if (S.active(KELM_K_LAKEFLUX) && S.in.lake_built) {
+    if (!S.run(KELM_K_LAKEFLUX, [&](kELMErrorCode *s) { kELMComputeBeginWaterBalanceLake(h, s); })) return false;
+    if (!S.run(KELM_K_LAKEFLUX, [&](kELMErrorCode *s) { kELMLakeGatherForcing(h, s); })) return false;
+    if (!S.run(KELM_K_LAKEFLUX, [&](kELMErrorCode *s) { kELMComputeSurfaceRadiationLake(h, s); })) return false;
+  }
+
+  S.timerStart(KELM_TIMER_BEGWBAL);
+  if (S.active(KELM_K_BEGWATERBAL))
+    if (!S.run(KELM_K_BEGWATERBAL, [&](kELMErrorCode *s) { kELMComputeBeginWaterBalanceNatural(h, s); })) return false;
+  if (S.urbanOn()) {
+    if (!S.run(KELM_K_URBANRAD, [&](kELMErrorCode *s) { kELMUrbanGatherForcing(h, s); })) return false;
+    if (!S.run(KELM_K_URBANRAD, [&](kELMErrorCode *s) { kELMComputeBeginWaterBalanceUrban(h, s); })) return false;
+  }
+  S.mark(KELM_K_BEGWATERBAL);
+  S.timerStop(KELM_TIMER_BEGWBAL);
+
+  S.hook(KELM_STAGE_SNOW_PRE);
+
+  S.timerStart(KELM_TIMER_CANHYDRO);
+  if (S.active(KELM_K_CANHYDRO)) {
+    if (!S.run(KELM_K_CANHYDRO, [&](kELMErrorCode *s) { kELMComputeCanopyHydrology(h, dt, s); })) return false;
+    if (S.urbanOn())
+      if (!S.run(KELM_K_URBANRAD, [&](kELMErrorCode *s) { kELMComputeCanopyHydrologyUrban(h, dt, s); })) return false;
+    S.hook(KELM_STAGE_POST_CANHYDRO);
+    S.hook(KELM_STAGE_SNOW_POST);
+  }
+  S.mark(KELM_K_CANHYDRO);
+  S.timerStop(KELM_TIMER_CANHYDRO);
+
+  S.timerStart(KELM_TIMER_SURFRAD);
+  if (S.active(KELM_K_CANSUNSHADE))
+    if (!S.run(KELM_K_CANSUNSHADE, [&](kELMErrorCode *s) { kELMComputeCanopySunShadeFractions(h, s); })) return false;
+  S.mark(KELM_K_CANSUNSHADE);
+  if (S.active(KELM_K_SURFRAD))
+    if (!S.run(KELM_K_SURFRAD, [&](kELMErrorCode *s) { kELMComputeSurfaceRadiation(h, s); })) return false;
+  S.mark(KELM_K_SURFRAD);
+  if (S.urbanOn())
+    if (!S.run(KELM_K_URBANRAD, [&](kELMErrorCode *s) { kELMComputeUrbanRadiationUrban(h, s); })) return false;
+  S.mark(KELM_K_URBANRAD);
+  S.timerStop(KELM_TIMER_SURFRAD);
+
+  S.timerStart(KELM_TIMER_BGP1);
+  if (S.active(KELM_K_CANTEMP))
+    if (!S.run(KELM_K_CANTEMP, [&](kELMErrorCode *s) { kELMComputeCanopyTemperature(h, s); })) return false;
+  if (S.urbanOn())
+    if (!S.run(KELM_K_URBANRAD, [&](kELMErrorCode *s) { kELMComputeCanopyTemperatureUrban(h, s); })) return false;
+  S.mark(KELM_K_CANTEMP);
+  S.timerStop(KELM_TIMER_BGP1);
+
+  S.timerStart(KELM_TIMER_BGFLUX);
+  if (S.active(KELM_K_BAREGRND))
+    if (!S.run(KELM_K_BAREGRND, [&](kELMErrorCode *s) { kELMComputeBareGroundFluxes(h, s); })) return false;
+  S.mark(KELM_K_BAREGRND);
+  S.timerStop(KELM_TIMER_BGFLUX);
+
+  S.timerStart(KELM_TIMER_CANFLUX);
+  if (S.active(KELM_K_CANFLUX)) {
+    if (!S.run(KELM_K_CANFLUX, [&](kELMErrorCode *s) { kELMComputeCanopyFluxes(h, dt, s); })) return false;
+    S.hook(KELM_STAGE_POST_CANFLUX);
+  }
+  S.mark(KELM_K_CANFLUX);
+  S.timerStop(KELM_TIMER_CANFLUX);
+
+  S.timerStart(KELM_TIMER_UFLUX);
+  if (S.urbanOn())
+    if (!S.run(KELM_K_URBANFLUX, [&](kELMErrorCode *s) { kELMComputeUrbanFluxesUrban(h, s); })) return false;
+  S.mark(KELM_K_URBANFLUX);
+  S.timerStop(KELM_TIMER_UFLUX);
+
+  S.timerStart(KELM_TIMER_BGPLAKE);
+  if (S.active(KELM_K_LAKEFLUX) && S.in.lake_built)
+    if (!S.run(KELM_K_LAKEFLUX, [&](kELMErrorCode *s) { kELMComputeLakeFluxesLake(h, s); })) return false;
+  S.mark(KELM_K_LAKEFLUX);
+  if (S.active(KELM_K_LAKETEMP) && S.in.lake_built)
+    if (!S.run(KELM_K_LAKETEMP, [&](kELMErrorCode *s) { kELMComputeLakeTemperatureLake(h, dt, s); })) return false;
+  S.mark(KELM_K_LAKETEMP);
+  S.timerStop(KELM_TIMER_BGPLAKE);
+  return true;
+}
+
+bool Phase2(Step &S) {
+  const double dt = S.in.dtime;
+  kELMType h = S.h;
+
+  S.hook(KELM_STAGE_PRE_SOILTEMP);
+  S.timerStart(KELM_TIMER_SOILTEMPERATURE);
+  if (S.active(KELM_K_SOILTEMP))
+    if (!S.run(KELM_K_SOILTEMP, [&](kELMErrorCode *s) { kELMComputeSoilTemperatureNatural(h, s); })) return false;
+  if (S.urbanOn())
+    if (!S.run(KELM_K_URBANRAD, [&](kELMErrorCode *s) { kELMComputeSoilTemperatureUrban(h, s); })) return false;
+  S.mark(KELM_K_SOILTEMP);
+  S.timerStop(KELM_TIMER_SOILTEMPERATURE);
+
+  S.hook(KELM_STAGE_PRE_SOILFLUX);
+  S.timerStart(KELM_TIMER_BGP2);
+  if (S.active(KELM_K_SOILFLUX))
+    if (!S.run(KELM_K_SOILFLUX, [&](kELMErrorCode *s) { kELMComputeSoilFluxesNatural(h, s); })) return false;
+  if (S.urbanOn())
+    if (!S.run(KELM_K_URBANRAD, [&](kELMErrorCode *s) { kELMComputeSoilFluxesUrban(h, s); })) return false;
+  S.mark(KELM_K_SOILFLUX);
+  S.timerStop(KELM_TIMER_BGP2);
+
+  S.timerStart(KELM_TIMER_HYDRO_NODRAIN);
+  if (S.active(KELM_K_SNOWWATER))
+    if (!S.run(KELM_K_SNOWWATER, [&](kELMErrorCode *s) { kELMComputeSnowWater(h, dt, s); })) return false;
+  if (S.urbanOn())
+    if (!S.run(KELM_K_URBANRAD, [&](kELMErrorCode *s) { kELMComputeSnowWaterUrban(h, dt, s); })) return false;
+  S.mark(KELM_K_SNOWWATER);
+
+  S.hook(KELM_STAGE_PRE_INFIL);
+  if (S.active(KELM_K_SURFRUNOFF))
+    if (!S.run(KELM_K_SURFRUNOFF, [&](kELMErrorCode *s) { kELMComputeSurfaceRunoffInfiltration(h, s); })) return false;
+  if (S.urbanOn())
+    if (!S.run(KELM_K_URBANRAD, [&](kELMErrorCode *s) { kELMComputeSurfaceRunoffInfiltrationUrban(h, s); })) return false;
+  S.mark(KELM_K_SURFRUNOFF);
+
+  if (S.active(KELM_K_ROOTWATER))
+    if (!S.run(KELM_K_ROOTWATER, [&](kELMErrorCode *s) { kELMComputeRootWaterUpdateNatural(h, s); })) return false;
+  S.mark(KELM_K_ROOTWATER);
+
+  if (S.active(KELM_K_SOILWATER))
+    if (!S.run(KELM_K_SOILWATER, [&](kELMErrorCode *s) { kELMComputeSoilWaterNatural(h, dt, s); })) return false;
+  if (S.urbanOn())
+    if (!S.run(KELM_K_URBANRAD, [&](kELMErrorCode *s) { kELMComputeSoilWaterUrban(h, dt, s); })) return false;
+  S.mark(KELM_K_SOILWATER);
+
+  if (S.active(KELM_K_WATERTABLE))
+    if (!S.run(KELM_K_WATERTABLE, [&](kELMErrorCode *s) { kELMComputeWaterTableNatural(h, s); })) return false;
+  if (S.urbanOn())
+    if (!S.run(KELM_K_URBANRAD, [&](kELMErrorCode *s) { kELMComputeWaterTableUrban(h, s); })) return false;
+  S.mark(KELM_K_WATERTABLE);
+
+  S.hook(KELM_STAGE_SOILWATER);
+
+  if (S.active(KELM_K_SNOWLAYERS)) {
+    if (!S.run(KELM_K_SNOWLAYERS, [&](kELMErrorCode *s) { kELMComputeSnowCompaction(h, dt, s); })) return false;
+    if (!S.run(KELM_K_SNOWLAYERS, [&](kELMErrorCode *s) { kELMComputeSnowLayers(h, dt, s); })) return false;
+  }
+  if (S.urbanOn())
+    if (!S.run(KELM_K_URBANRAD, [&](kELMErrorCode *s) { kELMComputeSnowLayersUrban(h, dt, s); })) return false;
+  S.mark(KELM_K_SNOWLAYERS);
+
+  // ELM re-weights t_grnd at the end of HydrologyNoDrainage from the
+  // post-hydrology snow top, soil top and standing water (the TG history
+  // samples).
+  if (S.active(KELM_K_SOILTEMP))
+    if (!S.run(KELM_K_SOILTEMP, [&](kELMErrorCode *s) { kELMUpdateGroundTemperatureNatural(h, s); })) return false;
+  S.timerStop(KELM_TIMER_HYDRO_NODRAIN);
+
+  S.timerStart(KELM_TIMER_HYLAKE);
+  if (S.active(KELM_K_LAKEHYDRO) && S.in.lake_built) {
+    if (!S.run(KELM_K_LAKEHYDRO, [&](kELMErrorCode *s) { kELMComputeLakeHydrologyLake(h, dt, s); })) return false;
+    if (!S.run(KELM_K_LAKEHYDRO, [&](kELMErrorCode *s) { kELMComputeWaterBalanceCheckLake(h, dt, s); })) return false;
+    // ELM ages lake snow right after LakeHydrology, on its filters.
+    if (S.active(KELM_K_SNOWAGE))
+      if (!S.run(KELM_K_SNOWAGE, [&](kELMErrorCode *s) { kELMSnowAgeGrainLake(h, s); })) return false;
+  }
+  S.mark(KELM_K_LAKEHYDRO);
+  S.timerStop(KELM_TIMER_HYLAKE);
+
+  S.timerStart(KELM_TIMER_HYDRO_DRAIN);
+  if (S.active(KELM_K_HYDRODRAIN))
+    if (!S.run(KELM_K_HYDRODRAIN, [&](kELMErrorCode *s) { kELMComputeHydrologyDrainageNatural(h, s); })) return false;
+  if (S.urbanOn())
+    if (!S.run(KELM_K_URBANRAD, [&](kELMErrorCode *s) { kELMComputeHydrologyDrainageUrban(h, s); })) return false;
+  S.mark(KELM_K_HYDRODRAIN);
+  // Grain aging last among the snow kernels: SurfaceAlbedo reads it.
+  if (S.active(KELM_K_SNOWAGE))
+    if (!S.run(KELM_K_SNOWAGE, [&](kELMErrorCode *s) { kELMSnowAgeGrainNatural(h, s); })) return false;
+  S.mark(KELM_K_SNOWAGE);
+  S.timerStop(KELM_TIMER_HYDRO_DRAIN);
+
+  // ELM checks the balance once hydrology has finished (elm_driver.F90).
+  S.timerStart(KELM_TIMER_BALCHK);
+  if (S.active(KELM_K_BALANCECHK))
+    if (!S.run(KELM_K_BALANCECHK, [&](kELMErrorCode *s) { kELMComputeWaterBalanceCheckNatural(h, s); })) return false;
+  if (S.urbanOn())
+    if (!S.run(KELM_K_URBANRAD, [&](kELMErrorCode *s) { kELMComputeWaterBalanceCheckUrban(h, s); })) return false;
+  S.mark(KELM_K_BALANCECHK);
+  S.timerStop(KELM_TIMER_BALCHK);
+  return true;
+}
+
+} // namespace
+
+/// The step. Order and gating are the coupled driver's (kelm_run, before
+/// Stage 6.9 R2) call for call.
+kELMErrorCode RunStep(_p_kELM &e, kELMType h, const kELMStepInputs &in) {
+  Step S{e, h, in};
+  e.stepFailedKernel = 0;
+
+  // Root water stress: btran from this step's soil state, before any kernel.
+  if (in.root_stress)
+    if (!S.run(KELM_K_NONE, [&](kELMErrorCode *s) { kELMComputeSoilMoistStressNatural(h, s); })) return S.st;
+
+  if (!e.anyKernelActive) return KELM_SUCCESS;
+
+  // Photosynthesis inputs before the first kernel block: CanopyFluxes, in
+  // it, consumes them.
+  if (in.do_photosynthesis)
+    if (!S.run(KELM_K_NONE, [&](kELMErrorCode *s) {
+          kELMComputePhotosynForcingNatural(h, in.nstep, in.t10_period, in.declinp1, in.co2_ppmv, s);
+        })) return S.st;
+
+  S.hook(KELM_STAGE_STATE_IN);
+  S.hook(KELM_STAGE_URBAN_IN);
+  if (!Phase1(S)) return S.st;
+  S.hook(KELM_STAGE_URBAN_FLUX);
+
+  // The ground surface energy balance: formed after the canopy and
+  // radiation kernels, consumed by SoilTemperature.
+  if (in.soil_built)
+    if (!S.run(KELM_K_NONE, [&](kELMErrorCode *s) { kELMComputeGroundHeatFluxAndDerivNatural(h, s); })) return S.st;
+
+  if (!Phase2(S)) return S.st;
+  S.hook(KELM_STAGE_URBAN_OUT);
+  S.hook(KELM_STAGE_FLUXES_OUT);
+
+  // Phenology then SurfaceAlbedo, at the end of the step and gated on doalb,
+  // where ELM runs them (elm_driver.F90, the non-CN non-FATES branch).
+  if (in.subgrid_built && in.doalb) {
+    S.timerStart(KELM_TIMER_ECOSYSDYN);
+    int m1, m2;
+    double w1, w2;
+    PhenologyWeights(in.month, in.day, m1, m2, w1, w2);
+    if (!S.run(KELM_K_NONE, [&](kELMErrorCode *s) {
+          kELMComputeSatellitePhenologyNatural(h, m1, m2, w1, w2, s);
+        })) return S.st;
+    S.timerStop(KELM_TIMER_ECOSYSDYN);
+  }
+  if (in.do_albedo) {
+    S.timerStart(KELM_TIMER_SURFALB);
+    if (!S.run(KELM_K_NONE, [&](kELMErrorCode *s) { kELMComputeSurfaceAlbedoNatural(h, s); })) return S.st;
+    if (in.lake_built)
+      if (!S.run(KELM_K_NONE, [&](kELMErrorCode *s) { kELMComputeSurfaceAlbedoLake(h, s); })) return S.st;
+    S.timerStop(KELM_TIMER_SURFALB);
+    if (in.urban_built) {
+      S.timerStart(KELM_TIMER_URBSURFALB);
+      if (!S.run(KELM_K_NONE, [&](kELMErrorCode *s) { kELMComputeSurfaceAlbedoUrban(h, s); })) return S.st;
+      S.timerStop(KELM_TIMER_URBSURFALB);
+    }
+  }
+  return KELM_SUCCESS;
+}
+
+} // namespace KELM
+
+extern "C" {
+
+void kELMSetActiveKernels(kELMType elm, const int *active, int n, kELMErrorCode *status) {
+  if (!KELM::ValidateInputsWithData(elm, active, status)) return;
+  if (n != KELM_NKERNEL) {
+    *status = KELM_ERR_SIZE_MISMATCH;
+    return;
+  }
+  auto on = [&](int k) { return active[k - 1] != 0; };
+  // The lake kernels share one state; stepping a subset would leave the rest
+  // at its cold start. They and the urban step read the per-cell
+  // precipitation the soil kernels' shared metadata carries.
+  const bool anyLake = on(KELM_K_LAKEFLUX) || on(KELM_K_LAKETEMP) || on(KELM_K_LAKEHYDRO);
+  const bool allLake = on(KELM_K_LAKEFLUX) && on(KELM_K_LAKETEMP) && on(KELM_K_LAKEHYDRO);
+  const bool anyUrb = on(KELM_K_URBANRAD) || on(KELM_K_URBANFLUX);
+  const bool allUrb = on(KELM_K_URBANRAD) && on(KELM_K_URBANFLUX);
+  elm->activeKernelsError = 0;
+  if (anyLake && !allLake) elm->activeKernelsError = 1;
+  else if (anyLake && !on(KELM_K_SOILTEMP)) elm->activeKernelsError = 2;
+  else if (anyUrb && !allUrb) elm->activeKernelsError = 3;
+  else if (anyUrb && !on(KELM_K_SOILTEMP)) elm->activeKernelsError = 4;
+  if (elm->activeKernelsError != 0) {
+    *status = KELM_ERR_INVALID_ARGUMENT;
+    return;
+  }
+  bool any = false;
+  for (int k = 0; k < n; ++k) {
+    elm->activeKernels[k] = active[k] != 0 ? 1 : 0;
+    any = any || active[k] != 0;
+  }
+  elm->anyKernelActive = any;
+  *status = KELM_SUCCESS;
+}
+
+int kELMActiveKernelsError(kELMType elm) { return elm ? elm->activeKernelsError : 0; }
+
+void kELMSetStepHook(kELMType elm, kELMStepHook hook, void *ctx) {
+  if (elm == nullptr) return;
+  elm->stepHook = hook;
+  elm->stepHookCtx = ctx;
+}
+
+void kELMRunStep(kELMType elm, const kELMStepInputs *in, kELMErrorCode *status) {
+  if (!KELM::ValidateInputsWithData(elm, in, status)) return;
+  try {
+    *status = KELM::RunStep(*elm, elm, *in);
+  } catch (...) {
+    *status = KELM_ERR_INTERNAL;
+  }
+}
+
+int kELMRunStepFailedKernel(kELMType elm) { return elm ? elm->stepFailedKernel : 0; }
+
+void kELMPhenologyWeights(int month, int day, int *m1, int *m2, double *w1, double *w2) {
+  KELM::PhenologyWeights(month, day, *m1, *m2, *w1, *w2);
+}
+
+} // extern "C"

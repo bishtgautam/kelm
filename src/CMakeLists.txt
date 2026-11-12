@@ -16,6 +16,7 @@ set(KELM_SOURCES
     biogeophys/UrbanFluxes.cpp
     main/History.cpp
     main/Lnd2Atm.cpp
+    main/kELMDriver.cpp
     main/Restart.cpp
     main/kELMLake.cpp
     main/kELMUrban.cpp
