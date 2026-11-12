@@ -8650,6 +8650,39 @@ module kelm_mod
       integer(c_int)        :: status
     end subroutine kELMHistoryGetField_C
 
+    function kELMLnd2AtmFieldCount_C() result(n) &
+        bind(C, name="kELMLnd2AtmFieldCount")
+      import :: c_int
+      integer(c_int) :: n
+    end function kELMLnd2AtmFieldCount_C
+
+    subroutine kELMLnd2AtmSetPatchMap_C(elm, col_npfts, col_pfti, ncol, wtcol, npatch, status) &
+        bind(C, name="kELMLnd2AtmSetPatchMap")
+      import :: c_ptr, c_int
+      type(c_ptr), value    :: elm
+      type(c_ptr), value    :: col_npfts, col_pfti
+      integer(c_int), value :: ncol
+      type(c_ptr), value    :: wtcol
+      integer(c_int), value :: npatch
+      integer(c_int)        :: status
+    end subroutine kELMLnd2AtmSetPatchMap_C
+
+    subroutine kELMComputeLnd2Atm_C(elm, status) &
+        bind(C, name="kELMComputeLnd2Atm")
+      import :: c_ptr, c_int
+      type(c_ptr), value :: elm
+      integer(c_int)     :: status
+    end subroutine kELMComputeLnd2Atm_C
+
+    subroutine kELMGetLnd2Atm_C(elm, values, ncell, nfield, status) &
+        bind(C, name="kELMGetLnd2Atm")
+      import :: c_ptr, c_int
+      type(c_ptr), value    :: elm
+      type(c_ptr), value    :: values
+      integer(c_int), value :: ncell, nfield
+      integer(c_int)        :: status
+    end subroutine kELMGetLnd2Atm_C
+
     subroutine kELMRestartFieldCount_C(elm, count, status) &
         bind(C, name="kELMRestartFieldCount")
       import :: c_ptr, c_int
@@ -16660,6 +16693,35 @@ contains
     integer(c_int), intent(out) :: status
     call kELMHistoryReset_C(elm%ptr, status)
   end subroutine kELMHistoryReset
+
+  function kELMLnd2AtmFieldCount() result(n)
+    integer :: n
+    n = int(kELMLnd2AtmFieldCount_C())
+  end function kELMLnd2AtmFieldCount
+
+  subroutine kELMLnd2AtmSetPatchMap(elm, col_npfts, col_pfti, ncol, wtcol, npatch, status)
+    type(kELMType), intent(in) :: elm
+    integer(c_int), target, intent(in) :: col_npfts(*), col_pfti(*)
+    integer(c_int), intent(in) :: ncol, npatch
+    real(c_double), target, intent(in) :: wtcol(*)
+    integer(c_int), intent(out) :: status
+    call kELMLnd2AtmSetPatchMap_C(elm%ptr, c_loc(col_npfts), c_loc(col_pfti), ncol, &
+         c_loc(wtcol), npatch, status)
+  end subroutine kELMLnd2AtmSetPatchMap
+
+  subroutine kELMComputeLnd2Atm(elm, status)
+    type(kELMType), intent(in) :: elm
+    integer(c_int), intent(out) :: status
+    call kELMComputeLnd2Atm_C(elm%ptr, status)
+  end subroutine kELMComputeLnd2Atm
+
+  subroutine kELMGetLnd2Atm(elm, values, ncell, nfield, status)
+    type(kELMType), intent(in) :: elm
+    real(c_double), target, intent(inout) :: values(*)
+    integer(c_int), intent(in) :: ncell, nfield
+    integer(c_int), intent(out) :: status
+    call kELMGetLnd2Atm_C(elm%ptr, c_loc(values), ncell, nfield, status)
+  end subroutine kELMGetLnd2Atm
 
   subroutine kELMRestartFieldCount(elm, count, status)
     type(kELMType), intent(in) :: elm

@@ -3198,6 +3198,28 @@ KELM_EXTERN void kELMHistoryGetField(kELMType elm, const char *name,
                                        double *values, int length,
                                        kELMErrorCode *status);
 
+/// Coupler export (ELM: lnd2atmMod :: lnd2atm). Number of fields in the
+/// table kELMGetLnd2Atm returns; the Fortran side checks it against its own.
+KELM_EXTERN int kELMLnd2AtmFieldCount(void);
+
+/// Give the export its own natural patch map: per natural column its patch
+/// count and first patch (0-based), per natural patch its weight on the
+/// column. Call once at init, before the first kELMComputeLnd2Atm.
+KELM_EXTERN void kELMLnd2AtmSetPatchMap(kELMType elm, const int *col_npfts,
+                                         const int *col_pfti, int ncol,
+                                         const double *wtcol, int npatch,
+                                         kELMErrorCode *status);
+
+/// Form the gridcell means of the coupler export on the device, from the
+/// current state: landunit-weighted over natural, lake and urban, in
+/// lnd2atm's sign (positive up for the turbulent and longwave fluxes).
+KELM_EXTERN void kELMComputeLnd2Atm(kELMType elm, kELMErrorCode *status);
+
+/// Copy the table to the host: values[f*ncell + c], a Fortran (ncell, nfield)
+/// array. ncell = number of natural columns (one per cell).
+KELM_EXTERN void kELMGetLnd2Atm(kELMType elm, double *values, int ncell, int nfield,
+                                kELMErrorCode *status);
+
 /// Zero every active field's hbuf and reset the step counter to 0. Call
 /// once at month-end, after kELMHistoryGetField has pulled every active
 /// field.

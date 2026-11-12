@@ -101,6 +101,7 @@ struct _p_kELM {
   bool lakeSurfaceAllocated = false;
   SharedKernelMetadata shared;    // filters and cross-level forcing for common kernels
   HistoryData       hist;         // history-output masterlist and accumulation state
+  Lnd2AtmData       lnd2atm;      // coupler export: lnd2atm cell means (Lnd2Atm.cpp)
 
   // --- Config scalars for shared kernels ---
   double dtime            = 1800.0; // model timestep [s]

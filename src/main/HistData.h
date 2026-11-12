@@ -216,6 +216,33 @@ struct HistoryData {
   Array1DReal dg_u_dst_col[5], dg_u_dst_top[5];
 };
 
+/// The coupler export's table: ELM's lnd2atm gridcell means, one INST value
+/// per field and cell (src/main/Lnd2Atm.cpp). Field order is shared with
+/// kelmLndExportMod.F90 (checked there through kELMLnd2AtmFieldCount).
+namespace L2A {
+enum : int {
+  FIRE = 0, H2OSNO, ALBD_VIS, ALBD_NIR, ALBI_VIS, ALBI_NIR, TREF, QREF, RAM1,
+  TAUX, TAUY, LH, SH, EVAP, FSA, QSUR, QSURP, QSUB, QSUBP, QGWL, QICE, COSZEN,
+  NFIELD
+};
+} // namespace L2A
+
+/// kELM-only. The export's own natural patch map (naturalCol's reaches the
+/// device only at the first step; the coupler takes an export at init), its
+/// output, the albedo band copies its kernel reads, and its kernel table.
+struct Lnd2AtmData {
+  bool mapped = false;   // patch map set (kELMLnd2AtmSetPatchMap)
+  bool built = false;    // table built for the current lake/urban state
+  bool lake = false, urb = false;
+  Array1DI4 col_npfts, col_pfti;
+  Array1DReal wtcol;
+  Array1DReal out;       // out(f*ncell + c), ncell = numNaturalColumns
+  // albd vis, albd nir, albi vis, albi nir: natural patches, lake patches,
+  // and each urban surface's patch (indexed by urban landunit).
+  Array1DReal nat_alb[4], lake_alb[4], urb_alb[4][5];
+  Kokkos::View<HistKernel1D *> k1d;
+};
+
 /// Combine one step's value into hbuf per avgflag — ELM's hist_update_hbuf
 /// per-field switch. `nacs` is the count of steps already accumulated
 /// (0 on the first step of a new interval), needed so the first MAX/MIN
@@ -238,6 +265,17 @@ void Combine(Real &hbuf, Real val, AvgFlag flag, int nacs) {
     break;
   }
 }
+
+struct _p_kELM;
+
+/// The 1-D field kernel shared by history and the coupler export: each
+/// field's cell value -- the natural column (or its patches summed by
+/// wtcol), the lake landunit and the urban landunits, by ELM's landunit
+/// weights -- combined into k.hbuf[c] by k.flag. One thread per (field,
+/// cell). The patch map is a parameter because the export carries its own.
+void RunHistKernel1D(_p_kELM &elm, const Kokkos::View<HistKernel1D *> &k1, int n1,
+                     int nacs, const Array1DI4 &col_npfts, const Array1DI4 &col_pfti,
+                     const Array1DReal &wtcol);
 
 } // namespace KELM
 

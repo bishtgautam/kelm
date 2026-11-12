@@ -1584,9 +1584,27 @@ void HistoryAccumulate(_p_kELM &elm) {
   }
 
   // Every other field: one thread per (field, column).
-  const int n1 = static_cast<int>(t1.size());
+  RunHistKernel1D(elm, elm.hist.k1d, static_cast<int>(t1.size()), nacs, col_npfts, col_pfti,
+                  wtcol);
+  elm.hist.nacs += 1;
+}
+
+void RunHistKernel1D(_p_kELM &elm, const Kokkos::View<HistKernel1D *> &k1, int n1,
+                     int nacs, const Array1DI4 &col_npfts, const Array1DI4 &col_pfti,
+                     const Array1DReal &wtcol) {
+  const bool weights = elm.hist.wt_nat.size() > 0;
+  const bool blend = elm.lakeSurfaceAllocated && weights;
+  Array1DI4 lake_of = elm.hist.lake_of_natcol;
+  Array1DReal wn = elm.hist.wt_nat;
+  Array1DReal wl = elm.hist.wt_lake;
+  const bool urb = weights && elm.hist.urb_lun_ptr.size() > 0;
+  Array1DI4 uptr = elm.hist.urb_lun_ptr;
+  Array1DI4 uidx = elm.hist.urb_lun_idx;
+  Array1DReal wu = elm.hist.wt_urb_lun;
+  Array1DReal ucw = elm.hist.urb_col_wt;
+  const int nc = elm.numNaturalColumns;
+  // Every other field: one thread per (field, column).
   if (n1 > 0 && nc > 0) {
-    const auto k1 = elm.hist.k1d;
     Kokkos::parallel_for(
         "HistoryAccumulate", static_cast<long>(n1) * nc, KOKKOS_LAMBDA(const long i) {
           const int c = static_cast<int>(i % nc);
@@ -1690,7 +1708,6 @@ void HistoryAccumulate(_p_kELM &elm) {
           Combine(k.hbuf[c], val, flag, nacs);
         });
   }
-  elm.hist.nacs += 1;
 }
 
 } // namespace KELM
