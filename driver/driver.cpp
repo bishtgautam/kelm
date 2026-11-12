@@ -6,14 +6,25 @@
 /// Natural surface only (owner, 2026-11-11). The lake and urban surfaces
 /// are stepped by kELMRunStep on the coupled path's containers, which this
 /// driver does not build; they are covered by the coupled twins, the
-/// kelm_perf driver (E3SM side) and the CTest suite. The step runs without
-/// photosynthesis forcing, ground heat flux, phenology or albedo: the binary
-/// seeds none of their inputs.
+/// kelm_perf driver (E3SM side) and the CTest suite.
+///
+/// Every natural kernel steps, with the ground heat flux between the canopy
+/// and soil blocks. What the driver does not compute it replays from the
+/// binary each step, as it does the atmospheric forcing: SurfaceAlbedo's and
+/// SNICAR's radiation state, the satellite phenology's leaf area and the
+/// stomatal resistances (setReplayedState).
+///
+/// It reports soil temperature against ELM's after the first step (the same
+/// starting state: a check of this setup, round-off when right) and after
+/// the last (drift of the free-running column).
 ///
 /// Architecture:
 ///   setupInitialState()     -- one-time properties, state, upstream data
-///   setAtmosphericForcing() -- per-timestep atmospheric forcing only
-///   main()                  -- timestep loop: forcing, then kELMRunStep
+///   initSharedKernels()     -- the soil and hydrology kernels' surface, as
+///                              kelm_soil_kernel_init builds it
+///   setAtmosphericForcing() -- per-timestep atmospheric forcing
+///   setReplayedState()      -- per-timestep radiation, leaf area, rs
+///   main()                  -- timestep loop: forcing, replay, kELMRunStep
 ///
 /// Usage:  mpirun -n 1 kelm_driver /path/to/elm_diagnostics.bin
 
@@ -26,6 +37,7 @@
 #include <cmath>
 #include <iostream>
 #include <map>
+#include <stdexcept>
 #include <memory>
 #include <mpi.h>
 #include <string>
@@ -147,6 +159,16 @@ struct NatIO {
   }
 };
 
+/// Entity count of a diagnostic record: the first extent of a 2-D record,
+/// the length of a 1-D (real or integer) one. The reader sets n1 for 2-D
+/// records only, so reading n1 of a 1-D record gives 0 -- which is how this
+/// driver's soil kernels came to see no columns.
+template <typename R> static int nrec(const R &r) {
+  if (r->ndims == 2) return r->n1;
+  if (r->ndims == -1) return static_cast<int>(r->idata.size());
+  return static_cast<int>(r->data1d.size());
+}
+
 // -- Driver context -------------------------------------------------------
 
 struct Ctx {
@@ -169,12 +191,7 @@ struct Ctx {
   std::vector<int> lunGC;       // nUL: urban lun -> gridcell (0-based)
 
   // Shared-kernel dimensions (discovered from binary)
-  int stNC = 0;                 // SoilTemp: non-urban column count
-  std::vector<int> stNonUrbanColIdx; // full-domain indices of non-urban cols
-  int sfNC = 0, sfNP = 0, sfNL = 0, sfNFC = 0, sfNFP = 0; // SoilFluxes
-  int sriNC = 0, sriNG = 0, sriNFH = 0, sriNFU = 0;       // SurfaceRunoffInfiltration
-  int rwuNC = 0, rwuNP = 0, rwuNFC = 0;                    // RootWaterUpdate
-  int hdNC = 0, hdNT = 0, hdNG = 0, hdNFC = 0;             // HydrologyDrainage
+  int stNC = 0;                 // soil and hydrology kernels: natural columns
 
   std::unique_ptr<NatIO> io;
   void initIO() {
@@ -183,16 +200,81 @@ struct Ctx {
 };
 
 // =================================================================
+//  REPLAYED STATE: what the driver does not compute
+// =================================================================
+
+/// SurfaceAlbedo's and SNICAR's outputs (albedos, absorbed fractions, the
+/// sun/shade canopy profile), the satellite phenology's leaf area and
+/// Photosynthesis's stomatal resistances (per CanopyFluxes iteration), from
+/// the binary at step ts. kELMRunStep runs phenology and SurfaceAlbedo only
+/// with the inputs this driver does not seed, so it replays ELM's, every
+/// step, as it does the atmospheric forcing. Holding the first step's values
+/// instead froze a night-time radiation state for the whole run.
+static void setReplayedState(Ctx &c, int ts) {
+  auto &io = *c.io;
+  auto ch = c.reader->get_inputs("canhydro", ts);
+  auto sr = c.reader->get_inputs("surfrad",  ts);
+  auto ss = c.reader->get_inputs("sunshade", ts);
+  io.setP1D (ch, "elai", kELMSetElai);
+  io.setP1D (ch, "esai", kELMSetEsai);
+
+  io.setC2D (sr, "albgrd",     NUMRAD, kELMSetAlbgrd);
+  io.setC2D (sr, "albgri",     NUMRAD, kELMSetAlbgri);
+  io.setC2D (sr, "albsod",     NUMRAD, kELMSetAlbsod);
+  io.setC2D (sr, "albsoi",     NUMRAD, kELMSetAlbsoi);
+  io.setC2D (sr, "albsnd_hst", NUMRAD, kELMSetAlbsndHst);
+  io.setC2D (sr, "albsni_hst", NUMRAD, kELMSetAlbsniHst);
+  io.setC2D (sr, "flx_absdv",  NLYR,   kELMSetFlxAbsdv);
+  io.setC2D (sr, "flx_absdn",  NLYR,   kELMSetFlxAbsdn);
+  io.setC2D (sr, "flx_absiv",  NLYR,   kELMSetFlxAbsiv);
+  io.setC2D (sr, "flx_absin",  NLYR,   kELMSetFlxAbsin);
+  io.setP2D (sr, "albd",  NUMRAD, kELMSetAlbd);
+  io.setP2D (sr, "albi",  NUMRAD, kELMSetAlbi);
+  io.setP2D (sr, "fabd",  NUMRAD, kELMSetFabd);
+  io.setP2D (sr, "fabi",  NUMRAD, kELMSetFabi);
+  io.setP2D (sr, "ftdd",  NUMRAD, kELMSetFtdd);
+  io.setP2D (sr, "ftid",  NUMRAD, kELMSetFtid);
+  io.setP2D (sr, "ftii",  NUMRAD, kELMSetFtii);
+  io.setP1D (sr, "fsun",  kELMSetFsun);
+
+  // -- Sun/shade fractions from unported SurfaceAlbedo --
+  io.setP1D (ss, "tlai_z",     kELMSetTlaiZ);
+  io.setP1DI(ss, "nrad",       kELMSetNrad);
+  io.setP1D (ss, "fsun_z",     kELMSetFsunZ);
+  io.setP1D (ss, "fabd_sun_z", kELMSetFabdSunZ);
+  io.setP1D (ss, "fabd_sha_z", kELMSetFabdShaZ);
+  io.setP1D (ss, "fabi_sun_z", kELMSetFabiSunZ);
+  io.setP1D (ss, "fabi_sha_z", kELMSetFabiShaZ);
+
+  // -- Stomatal resistance from unported Photosynthesis --
+  {
+    auto cfiter = c.reader->get_snapshots("canflx_iter", ts);
+    auto itRS = cfiter.find("rssun");
+    if (itRS != cfiter.end()) {
+      extract2D(itRS->second->data2d, c.patchIdx,
+                itRS->second->n1, ITMAX, io.b2);
+      int sz[2] = {c.nP, ITMAX};
+      kELMCall(kELMSetRssunIter(c.elm, io.b2.data(), sz, &c.ierr), &c.ierr);
+    }
+    auto itSH = cfiter.find("rssha");
+    if (itSH != cfiter.end()) {
+      extract2D(itSH->second->data2d, c.patchIdx,
+                itSH->second->n1, ITMAX, io.b2);
+      int sz[2] = {c.nP, ITMAX};
+      kELMCall(kELMSetRsshaIter(c.elm, io.b2.data(), sz, &c.ierr), &c.ierr);
+    }
+  }
+}
+
+// =================================================================
 //  INITIAL STATE
 // =================================================================
 
 static void setupInitialState(Ctx &c) {
   auto ts0 = c.reader->timesteps()[0];
-  auto sr  = c.reader->get_inputs("surfrad",   ts0);
   auto ch  = c.reader->get_inputs("canhydro",  ts0);
   auto ct  = c.reader->get_inputs("cantemp",   ts0);
   auto cf  = c.reader->get_inputs("canflx",    ts0);
-  auto ss  = c.reader->get_inputs("sunshade",  ts0);
   auto ur  = c.reader->get_inputs("urbanrad",  ts0);
   auto uf  = c.reader->get_inputs("urbanflux", ts0);
   auto &io = *c.io;
@@ -236,10 +318,10 @@ static void setupInitialState(Ctx &c) {
     auto it1 = ct.find("displar");
     if (it0 != ct.end())
       kELMCall(kELMSetZ0mrPft(c.elm, it0->second->data1d.data(),
-                it0->second->n1, &c.ierr), &c.ierr);
+                nrec(it0->second), &c.ierr), &c.ierr);
     if (it1 != ct.end())
       kELMCall(kELMSetDisplarPft(c.elm, it1->second->data1d.data(),
-                it1->second->n1, &c.ierr), &c.ierr);
+                nrec(it1->second), &c.ierr), &c.ierr);
   }
 
   // -- Soil properties --
@@ -277,60 +359,14 @@ static void setupInitialState(Ctx &c) {
   io.setP1D (cf, "btran",  kELMSetBtran);
 
   // -- Canopy state from unported phases (Phenology, SnowMelt) --
-  io.setP1D (ch, "elai",           kELMSetElai);
-  io.setP1D (ch, "esai",           kELMSetEsai);
   io.setP1DI(ch, "frac_veg_nosno", kELMSetFracVegNosno);
   io.setC1D (ch, "n_melt",         kELMSetNMelt);
   io.setC1D (ch, "qflx_snow_melt", kELMSetQflxSnowMelt);
   io.setC1DI(ch, "do_capsnow",     kELMSetDoCapsnow);
 
-  // -- Radiation state from unported phases (SNICAR, SurfaceAlbedo) --
-  io.setC2D (sr, "albgrd",     NUMRAD, kELMSetAlbgrd);
-  io.setC2D (sr, "albgri",     NUMRAD, kELMSetAlbgri);
-  io.setC2D (sr, "albsod",     NUMRAD, kELMSetAlbsod);
-  io.setC2D (sr, "albsoi",     NUMRAD, kELMSetAlbsoi);
-  io.setC2D (sr, "albsnd_hst", NUMRAD, kELMSetAlbsndHst);
-  io.setC2D (sr, "albsni_hst", NUMRAD, kELMSetAlbsniHst);
-  io.setC2D (sr, "flx_absdv",  NLYR,   kELMSetFlxAbsdv);
-  io.setC2D (sr, "flx_absdn",  NLYR,   kELMSetFlxAbsdn);
-  io.setC2D (sr, "flx_absiv",  NLYR,   kELMSetFlxAbsiv);
-  io.setC2D (sr, "flx_absin",  NLYR,   kELMSetFlxAbsin);
-  io.setP2D (sr, "albd",  NUMRAD, kELMSetAlbd);
-  io.setP2D (sr, "albi",  NUMRAD, kELMSetAlbi);
-  io.setP2D (sr, "fabd",  NUMRAD, kELMSetFabd);
-  io.setP2D (sr, "fabi",  NUMRAD, kELMSetFabi);
-  io.setP2D (sr, "ftdd",  NUMRAD, kELMSetFtdd);
-  io.setP2D (sr, "ftid",  NUMRAD, kELMSetFtid);
-  io.setP2D (sr, "ftii",  NUMRAD, kELMSetFtii);
-  io.setP1D (sr, "fsun",  kELMSetFsun);
+  // -- Radiation state and leaf area: replayed every step (setReplayedState) --
+  setReplayedState(c, ts0);
 
-  // -- Sun/shade fractions from unported SurfaceAlbedo --
-  io.setP1D (ss, "tlai_z",     kELMSetTlaiZ);
-  io.setP1DI(ss, "nrad",       kELMSetNrad);
-  io.setP1D (ss, "fsun_z",     kELMSetFsunZ);
-  io.setP1D (ss, "fabd_sun_z", kELMSetFabdSunZ);
-  io.setP1D (ss, "fabd_sha_z", kELMSetFabdShaZ);
-  io.setP1D (ss, "fabi_sun_z", kELMSetFabiSunZ);
-  io.setP1D (ss, "fabi_sha_z", kELMSetFabiShaZ);
-
-  // -- Stomatal resistance from unported Photosynthesis --
-  {
-    auto cfiter = c.reader->get_snapshots("canflx_iter", ts0);
-    auto itRS = cfiter.find("rssun");
-    if (itRS != cfiter.end()) {
-      extract2D(itRS->second->data2d, c.patchIdx,
-                itRS->second->n1, ITMAX, io.b2);
-      int sz[2] = {c.nP, ITMAX};
-      kELMCall(kELMSetRssunIter(c.elm, io.b2.data(), sz, &c.ierr), &c.ierr);
-    }
-    auto itSH = cfiter.find("rssha");
-    if (itSH != cfiter.end()) {
-      extract2D(itSH->second->data2d, c.patchIdx,
-                itSH->second->n1, ITMAX, io.b2);
-      int sz[2] = {c.nP, ITMAX};
-      kELMCall(kELMSetRsshaIter(c.elm, io.b2.data(), sz, &c.ierr), &c.ierr);
-    }
-  }
 
   // -- Urban geometry + initial state --
   if (c.nUL > 0) {
@@ -576,175 +612,179 @@ static void setAtmosphericForcing(Ctx &c, int ts) {
 // =================================================================
 
 static void initSharedKernels(Ctx &c) {
-  auto ts0 = c.reader->timesteps()[0];
+  // The soil and hydrology kernels' surface, as the coupled path builds it
+  // (kelmSoilKernelMod :: kelm_soil_kernel_init), over kELM's packed natural
+  // columns and patches; every value from the binary's first step, at the
+  // natural column's full-domain index. kELMRunStep runs the natural
+  // variants, which read naturalCol/naturalPatch and the shared metadata.
+  const int ts0 = c.reader->timesteps()[0];
+  const InputMap cm = c.reader->get_snapshots("colmeta", ts0);
+  const InputMap th = c.reader->get_snapshots("soiltemp_therm", ts0);
+  const InputMap st = c.reader->get_inputs("soiltemp", ts0);
+  const InputMap ct = c.reader->get_inputs("cantemp", ts0);
+  const InputMap sr = c.reader->get_inputs("surfrun", ts0);
+  const InputMap hd = c.reader->get_inputs("hydrodrain", ts0);
+  auto rec = [&](const InputMap &m, const char *what, const char *v) -> const kelm::DiagRecord & {
+    auto it = m.find(v);
+    if (it == m.end())
+      throw std::runtime_error(std::string("driver: binary has no ") + what + ":" + v);
+    return *it->second;
+  };
+  const int nC = c.nC, nP = c.nP;
+  // Column fields, by natural column (full-domain index colIdx[k]).
+  auto colI = [&](const kelm::DiagRecord &r) {
+    std::vector<int> o(nC);
+    for (int k = 0; k < nC; ++k) o[k] = r.idata[c.colIdx[k]];
+    return o;
+  };
+  auto colR = [&](const kelm::DiagRecord &r) {
+    std::vector<double> o(nC);
+    for (int k = 0; k < nC; ++k) o[k] = r.data1d[c.colIdx[k]];
+    return o;
+  };
+  // Layer j0 .. j0+n-1 of a (column, level) record, column-major (nC, n).
+  auto layers = [&](const kelm::DiagRecord &r, int j0, int n) {
+    std::vector<double> o(static_cast<size_t>(nC) * n);
+    for (int j = 0; j < n; ++j)
+      for (int k = 0; k < nC; ++k) o[j * nC + k] = r.data2d[c.colIdx[k] * r.n2 + j0 + j];
+    return o;
+  };
+  auto set2 = [&](auto fn, const std::vector<double> &v, int n2) {
+    int sz[2] = {nC, n2};
+    kELMCall(fn(c.elm, v.data(), sz, &c.ierr), &c.ierr);
+  };
+  auto setColR = [&](auto fn, const std::vector<double> &v) {
+    kELMCall(fn(c.elm, v.data(), nC, &c.ierr), &c.ierr);
+  };
+  auto setColI = [&](auto fn, const std::vector<int> &v) {
+    kELMCall(fn(c.elm, v.data(), nC, &c.ierr), &c.ierr);
+  };
 
-  // ── SoilTemperature: discover non-urban columns ──
+  // Gridcells: the natural columns' cells, numbered in order of appearance.
+  std::vector<int> gc(nC);
   {
-    auto snap = c.reader->get_snapshots("soiltemp_therm", ts0);
-    auto it = snap.find("lun_itype");
-    if (it != snap.end()) {
-      for (int i = 0; i < it->second->n1; ++i) {
-        int lt = it->second->idata[i];
-        if (lt == ISTSOIL || lt == ISTCROP || lt == ISTWET)
-          c.stNonUrbanColIdx.push_back(i);
-      }
+    const auto g = colI(rec(cm, "colmeta", "gridcell"));
+    std::map<int, int> num;
+    for (int k = 0; k < nC; ++k) {
+      auto it = num.find(g[k]);
+      if (it == num.end()) it = num.emplace(g[k], static_cast<int>(num.size())).first;
+      gc[k] = it->second;
     }
-    c.stNC = static_cast<int>(c.stNonUrbanColIdx.size());
   }
+  const int nG = 1 + *std::max_element(gc.begin(), gc.end());
 
-  // ── SoilFluxes: full-domain dimensions ──
+  kELMCall(kELMInitSharedMetadata(c.elm, nG, nG, nC, nP, nC, DTIME, &c.ierr), &c.ierr);
+  std::vector<int> filtC(nC), filtP(nP);
+  for (int k = 0; k < nC; ++k) filtC[k] = k;
+  for (int p = 0; p < nP; ++p) filtP[p] = p;
+  kELMCall(kELMSetSharedFilterNolakec(c.elm, filtC.data(), nC, &c.ierr), &c.ierr);
+  kELMCall(kELMSetSharedFilterHydrologyc(c.elm, filtC.data(), nC, &c.ierr), &c.ierr);
+  kELMCall(kELMSetSharedFilterNolakep(c.elm, filtP.data(), nP, &c.ierr), &c.ierr);
   {
-    auto inp = c.reader->get_inputs("soilflx", ts0);
-    if (!inp.empty()) {
-      auto it = inp.find("snl");
-      if (it != inp.end()) c.sfNC = it->second->n1;
-      auto it2 = inp.find("sabg");
-      if (it2 != inp.end()) c.sfNP = it2->second->n1;
-      auto it3 = inp.find("urbpoi");
-      if (it3 != inp.end()) c.sfNL = it3->second->n1;
-      auto it4 = inp.find("nolakec");
-      if (it4 != inp.end()) c.sfNFC = it4->second->n1;
-      auto it5 = inp.find("nolakep");
-      if (it5 != inp.end()) c.sfNFP = it5->second->n1;
-    }
+    const double fover = rec(sr, "surfrun", "fover").data1d.at(0);
+    std::vector<double> fv(nG, fover);
+    kELMCall(kELMSetSharedFover(c.elm, fv.data(), nG, &c.ierr), &c.ierr);
   }
 
-  // ── SurfaceRunoffInfiltration ──
+  // Column and patch metadata.
+  const auto lunType = colI(rec(cm, "colmeta", "lunit_itype"));
   {
-    auto inp = c.reader->get_inputs("surfrun", ts0);
-    if (!inp.empty()) {
-      auto it = inp.find("wtfact");
-      if (it != inp.end()) c.sriNC = it->second->n1;
-      auto it2 = inp.find("fover");
-      if (it2 != inp.end()) c.sriNG = it2->second->n1;
-      auto it3 = inp.find("filter_hydrologyc");
-      if (it3 != inp.end()) c.sriNFH = it3->second->n1;
-      auto it4 = inp.find("filter_urbanc");
-      if (it4 != inp.end()) c.sriNFU = it4->second->n1;
+    std::vector<int> v = colI(rec(cm, "colmeta", "itype"));
+    setColI(kELMSetColItype, v);
+    for (int k = 0; k < nC; ++k) v[k] = (lunType[k] == ISTSOIL) ? 1 : 0;
+    setColI(kELMSetColIsSoil, v);
+    for (int k = 0; k < nC; ++k) v[k] = (lunType[k] == ISTCROP) ? 1 : 0;
+    setColI(kELMSetColIsCrop, v);
+    std::fill(v.begin(), v.end(), 1);
+    setColI(kELMSetColActive, v);
+    setColI(kELMSetLunItype, lunType);
+    setColI(kELMSetColGridcell, gc);
+    setColI(kELMSetColTopounit, gc);
+    std::vector<int> npfts(nC, 0), pfti(nC, -1);
+    for (int p = 0; p < nP; ++p) {
+      const int k = c.patchCol[p];
+      if (pfti[k] < 0) pfti[k] = p;
+      ++npfts[k];
     }
+    setColI(kELMSetColNpfts, npfts);
+    setColI(kELMSetColPfti, pfti);
+    setColI(kELMSetNlevbed, colI(rec(th, "soiltemp_therm", "nlevbed")));
   }
-
-  // ── RootWaterUpdate ──
   {
-    auto inp = c.reader->get_inputs("rootwu", ts0);
-    if (!inp.empty()) {
-      auto it = inp.find("qflx_tran_veg_col");
-      if (it != inp.end()) c.rwuNC = it->second->n1;
-      auto it2 = inp.find("qflx_tran_veg_patch");
-      if (it2 != inp.end()) c.rwuNP = it2->second->n1;
-      auto sri0 = c.reader->get_inputs("surfrun", ts0);
-      auto it3 = sri0.find("filter_hydrologyc");
-      if (it3 != sri0.end()) c.rwuNFC = it3->second->n1;
-    }
+    std::vector<int> v(nP, 1);
+    kELMCall(kELMSetPatchActive(c.elm, v.data(), nP, &c.ierr), &c.ierr);
+    for (int p = 0; p < nP; ++p) v[p] = (lunType[c.patchCol[p]] == ISTSOIL) ? 1 : 0;
+    kELMCall(kELMSetIsOnSoilCol(c.elm, v.data(), nP, &c.ierr), &c.ierr);
+    for (int p = 0; p < nP; ++p) v[p] = (lunType[c.patchCol[p]] == ISTCROP) ? 1 : 0;
+    kELMCall(kELMSetIsOnCropCol(c.elm, v.data(), nP, &c.ierr), &c.ierr);
+    std::fill(v.begin(), v.end(), 0);
+    kELMCall(kELMSetPatchLandunit(c.elm, v.data(), nP, &c.ierr), &c.ierr);
   }
 
-  // ── HydrologyDrainage ──
+  // Soil geometry and state. The binary's z/dz/t/liq/ice are ELM's combined
+  // snow+soil layers (-4..15: soil layer j at index NLEVSNO-1+j), zi its
+  // interfaces (-5..15: zisoi(j) at NLEVSNO+j). The _p1 arrays get the soil
+  // half only, as the coupled init gives them: their snow half and standing
+  // water node are rebuilt from the split arrays every step.
+  const auto &z = rec(st, "soiltemp", "z"), &dz = rec(st, "soiltemp", "dz");
+  const auto &zi = rec(st, "soiltemp", "zi");
+  const auto &tss = rec(ct, "cantemp", "t_soisno"), &liq = rec(ct, "cantemp", "h2osoi_liq");
+  const auto &ice = rec(ct, "cantemp", "h2osoi_ice");
+  const auto zS = layers(z, NLEVSNO, NLEVGRND), dzS = layers(dz, NLEVSNO, NLEVGRND);
+  const auto ziS = layers(zi, NLEVSNO, NLEVGRND + 1);
+  const auto tS = layers(tss, NLEVSNO, NLEVGRND), liqS = layers(liq, NLEVSNO, NLEVGRND);
+  const auto iceS = layers(ice, NLEVSNO, NLEVGRND);
+  auto p1 = [&](const std::vector<double> &soil, int nsoil, int nP1, int off) {
+    std::vector<double> o(static_cast<size_t>(nC) * nP1, 0.0);
+    for (int j = 0; j < nsoil; ++j)
+      for (int k = 0; k < nC; ++k) o[(off + j) * nC + k] = soil[j * nC + k];
+    return o;
+  };
+  set2(kELMSetDzP1, p1(dzS, NLEVGRND, NLEVTOT_P1, NLEVSNO + 1), NLEVTOT_P1);
+  set2(kELMSetZP1, p1(zS, NLEVGRND, NLEVTOT_P1, NLEVSNO + 1), NLEVTOT_P1);
+  set2(kELMSetTSoisnoP1, p1(tS, NLEVGRND, NLEVTOT_P1, NLEVSNO + 1), NLEVTOT_P1);
+  set2(kELMSetH2osoiLiqP1, p1(liqS, NLEVGRND, NLEVTOT_P1, NLEVSNO + 1), NLEVTOT_P1);
+  set2(kELMSetH2osoiIceP1, p1(iceS, NLEVGRND, NLEVTOT_P1, NLEVSNO + 1), NLEVTOT_P1);
+  set2(kELMSetZiP1, p1(ziS, NLEVGRND + 1, NLEVTOT_P1 + 1, NLEVSNO + 1), NLEVTOT_P1 + 1);
+  set2(kELMSetDzSoi, dzS, NLEVGRND);
+  set2(kELMSetZcSoi, zS, NLEVGRND);
+  set2(kELMSetZiSoi, ziS, NLEVGRND + 1);
+  set2(kELMSetWatsatSoi, layers(rec(th, "soiltemp_therm", "watsat"), 0, NLEVGRND), NLEVGRND);
+  set2(kELMSetHksat, layers(rec(sr, "surfrun", "hksat"), 0, NLEVGRND), NLEVGRND);
+  set2(kELMSetTkmg, layers(rec(th, "soiltemp_therm", "tkmg"), 0, NLEVGRND), NLEVGRND);
+  set2(kELMSetTkdry, layers(rec(th, "soiltemp_therm", "tkdry"), 0, NLEVGRND), NLEVGRND);
+  set2(kELMSetTksatu, layers(rec(th, "soiltemp_therm", "tksatu"), 0, NLEVGRND), NLEVGRND);
+  set2(kELMSetCsol, layers(rec(th, "soiltemp_therm", "csol"), 0, NLEVGRND), NLEVGRND);
   {
-    auto inp = c.reader->get_inputs("hydrodrain", ts0);
-    if (!inp.empty()) {
-      auto it = inp.find("ctype");
-      if (it != inp.end()) c.hdNC = it->second->n1;
-      auto it2 = inp.find("forc_rain");
-      if (it2 != inp.end()) c.hdNT = it2->second->n1;
-      auto it3 = inp.find("qflx_floodg");
-      if (it3 != inp.end()) c.hdNG = it3->second->n1;
-      auto it4 = inp.find("filter_nolakec");
-      if (it4 != inp.end()) c.hdNFC = it4->second->n1;
-    }
+    // ELM's h2osoi_vol: liquid and ice volumes over the layer.
+    constexpr double DENH2O = 1000.0, DENICE = 917.0;
+    std::vector<double> vol(liqS.size());
+    for (size_t i = 0; i < vol.size(); ++i)
+      vol[i] = liqS[i] / (dzS[i] * DENH2O) + iceS[i] / (dzS[i] * DENICE);
+    set2(kELMSetH2osoiVol, vol, NLEVGRND);
   }
+  set2(kELMSetH2osoiLiqSoi, liqS, NLEVGRND);
+  set2(kELMSetH2osoiIceSoi, iceS, NLEVGRND);
 
-  // ── Allocate shared metadata (filters, forcing, temporaries) ──
-  {
-    int numTopos = c.hdNT;
-    int numGrid  = std::max(c.sriNG, c.hdNG);
-    int numNLC   = std::max(c.sfNFC, c.hdNFC);
-    int numNLP   = c.sfNFP;
-    int numHC    = std::max(c.sriNFH, c.rwuNFC);
-    kELMCall(kELMInitSharedMetadata(c.elm, numTopos, numGrid,
-                                       numNLC, numNLP, numHC,
-                                       DTIME, &c.ierr), &c.ierr);
-  }
-
-  // ── Static column metadata (set once from SRI colmeta + HD inputs) ──
-  if (c.sriNC > 0) {
-    auto cm = c.reader->get_snapshots("colmeta", ts0);
-    std::vector<int> bi;
-    auto itCT = cm.find("itype");
-    auto itGC = cm.find("gridcell");
-    auto itLT = cm.find("lunit_itype");
-    if (itCT != cm.end())
-      kELMCall(kELMSetColItype(c.elm, itCT->second->idata.data(), c.sriNC,
-                                 &c.ierr), &c.ierr);
-    if (itGC != cm.end()) {
-      bi = itGC->second->idata;
-      for (auto &x : bi) x -= 1;
-      kELMCall(kELMSetColGridcell(c.elm, bi.data(), c.sriNC, &c.ierr),
-                &c.ierr);
-    }
-    if (itLT != cm.end()) {
-      std::vector<int> isSoil(c.sriNC, 0), isCrop(c.sriNC, 0);
-      for (int i = 0; i < c.sriNC; ++i) {
-        int lt = itLT->second->idata[i];
-        if (lt == ISTSOIL) isSoil[i] = 1;
-        if (lt == ISTCROP) isCrop[i] = 1;
-      }
-      kELMCall(kELMSetColIsSoil(c.elm, isSoil.data(), c.sriNC, &c.ierr),
-          &c.ierr);
-      kELMCall(kELMSetColIsCrop(c.elm, isCrop.data(), c.sriNC, &c.ierr),
-          &c.ierr);
-    }
-  }
-
-  if (c.hdNC > 0) {
-    auto inp0 = c.reader->get_inputs("hydrodrain", ts0);
-    std::vector<int> bi;
-    auto set1DI = [&](const char *v, auto fn) {
-      auto jt = inp0.find(v); if (jt == inp0.end()) return;
-      kELMCall(fn(c.elm, jt->second->idata.data(), jt->second->n1, &c.ierr),
-                &c.ierr);
-    };
-    auto set1DI_0b = [&](const char *v, auto fn) {
-      auto jt = inp0.find(v); if (jt == inp0.end()) return;
-      bi = jt->second->idata;
-      for (auto &x : bi) x -= 1;
-      kELMCall(fn(c.elm, bi.data(), jt->second->n1, &c.ierr), &c.ierr);
-    };
-    auto set2D_soil = [&](const char *v, auto fn) {
-      auto jt = inp0.find(v); if (jt == inp0.end()) return;
-      int d2 = jt->second->n2;
-      if (d2 > NLEVGRND) {
-        int nsnow = d2 - NLEVGRND;
-        int sz[2] = {jt->second->n1, NLEVGRND};
-        auto cm = extractSoilColMajor(jt->second->data2d, jt->second->n1, d2,
-                                      nsnow, NLEVGRND);
-        kELMCall(fn(c.elm, cm.data(), sz, &c.ierr), &c.ierr);
-      } else {
-        int sz[2] = {jt->second->n1, d2};
-        auto cm = toColMajor(jt->second->data2d, jt->second->n1, d2);
-        kELMCall(fn(c.elm, cm.data(), sz, &c.ierr), &c.ierr);
-      }
-    };
-
-    set1DI("ctype",       kELMSetColItype);
-    set1DI("lun_itype",   kELMSetLunItype);
-    set1DI("col_is_soil", kELMSetColIsSoil);
-    set1DI("col_is_crop", kELMSetColIsCrop);
-    set1DI("col_active",  kELMSetColActive);
-    set1DI_0b("col_topounit", kELMSetColTopounit);
-    set1DI_0b("col_gridcell", kELMSetColGridcell);
-    set2D_soil("dz", kELMSetDzSoi);
-
-    // Static filter (1-based → 0-based)
-    {
-      auto jt = inp0.find("filter_nolakec");
-      if (jt != inp0.end()) {
-        bi = jt->second->idata;
-        for (auto &x : bi) x -= 1;
-        kELMCall(kELMSetSharedFilterNolakec(c.elm, bi.data(), c.hdNFC,
-                                                &c.ierr), &c.ierr);
-      }
-    }
-  }
+  // Hydrology statics and state (the coupled init's cold-start constants are
+  // the binary's values here: it starts mid-run).
+  setColR(kELMSetWtfact, colR(rec(sr, "surfrun", "wtfact")));
+  setColR(kELMSetTopoSlope, colR(rec(sr, "surfrun", "topo_slope")));
+  setColR(kELMSetWa, colR(rec(hd, "hydrodrain", "wa")));
+  setColR(kELMSetZwt, colR(rec(sr, "surfrun", "zwt")));
+  setColR(kELMSetZwtPerched, colR(rec(sr, "surfrun", "zwt_perched")));
+  setColR(kELMSetFrostTable, colR(rec(sr, "surfrun", "frost_table")));
+  setColR(kELMSetH2osfcThresh, colR(rec(sr, "surfrun", "h2osfc_thresh")));
+  setColR(kELMSetFracH2osfcAct, colR(rec(sr, "surfrun", "frac_h2osfc_act")));
+  const std::vector<double> zero(nC, 0.0);
+  setColR(kELMSetDzH2osfc, zero);
+  setColR(kELMSetEflxBot, zero);
+  setColR(kELMSetQflxIrrig, zero);
+  setColR(kELMSetQflxGlciceFrz, zero);
+  setColR(kELMSetTotalPlantStoredH2o, zero);
+  setColR(kELMSetQflxFloodc, zero);
+  setColR(kELMSetFSurfCol, zero);
+  c.stNC = nC;
 }
 // =================================================================
 //  MAIN
@@ -801,31 +841,60 @@ int main(int argc, char **argv) {
   initSharedKernels(c);
 
   if (mpi_rank == 0)
-    std::cout << "  Shared: ST=" << c.stNC << " SF=" << c.sfNC
-              << "/" << c.sfNP << " SRI=" << c.sriNC
-              << " RWU=" << c.rwuNC << "/" << c.rwuNP
-              << " HD=" << c.hdNC << "\n";
+    std::cout << "  Soil and hydrology kernels on " << c.stNC << " natural columns\n";
 
   // -- Kernels: the natural ones this binary seeds, in kELMRunStep's order --
   {
     int active[KELM_NKERNEL] = {0};
-    for (int k : {KELM_K_CANHYDRO, KELM_K_CANSUNSHADE, KELM_K_SURFRAD, KELM_K_CANTEMP,
-                  KELM_K_BAREGRND, KELM_K_CANFLUX, KELM_K_SOILTEMP, KELM_K_SOILFLUX,
-                  KELM_K_SURFRUNOFF, KELM_K_ROOTWATER, KELM_K_HYDRODRAIN})
+    for (int k : {KELM_K_BEGWATERBAL, KELM_K_CANHYDRO, KELM_K_CANSUNSHADE, KELM_K_SURFRAD,
+                  KELM_K_CANTEMP, KELM_K_BAREGRND, KELM_K_CANFLUX, KELM_K_SOILTEMP,
+                  KELM_K_SOILFLUX, KELM_K_SNOWWATER, KELM_K_SURFRUNOFF, KELM_K_ROOTWATER,
+                  KELM_K_SOILWATER, KELM_K_WATERTABLE, KELM_K_SNOWLAYERS,
+                  KELM_K_HYDRODRAIN, KELM_K_BALANCECHK})
       active[k - 1] = 1;
     kELMCall(kELMSetActiveKernels(c.elm, active, KELM_NKERNEL, &c.ierr), &c.ierr);
   }
+  // The ground surface energy balance between the canopy and soil blocks
+  // (Stefan-Boltzmann as E3SM's shr_const_mod has it).
+  kELMCall(kELMSetGroundHeatFluxSb(c.elm, 5.670374419e-8, &c.ierr), &c.ierr);
   kELMStepInputs in{};
   in.dtime = DTIME;
-  in.subgrid_built = 1;   // the other flags stay 0: no photosynthesis forcing,
-                          // ground heat flux, phenology, albedo, lake or urban
+  in.subgrid_built = 1;
+  in.soil_built = 1;      // the other flags stay 0: no photosynthesis forcing,
+                          // phenology, albedo, lake or urban
+
+  // Soil temperature against ELM's own after the same step (soiltemp_out in
+  // the binary): worst |dT| over the soil layers. After the first step both
+  // models left the same state, so it checks this driver's setup; at the
+  // last step it measures how far the free-running column has drifted.
+  auto soilTempVsElm = [&](int ts, const char *when) {
+    auto so = reader.get_outputs("soiltemp", ts);
+    auto it = so.find("t_soisno");
+    if (it == so.end()) return;
+    std::vector<double> t(static_cast<size_t>(c.nC) * NLEVTOT);
+    int sz[2] = {c.nC, NLEVTOT};
+    kELMCall(kELMGetTSoisno(c.elm, t.data(), sz, &c.ierr), &c.ierr);
+    double worst = 0.0, top = 0.0;
+    for (int j = NLEVSNO; j < NLEVTOT; ++j)
+      for (int k = 0; k < c.nC; ++k) {
+        const double d = std::fabs(t[j * c.nC + k] - it->second->data2d[c.colIdx[k] * NLEVTOT + j]);
+        worst = std::max(worst, d);
+        if (j == NLEVSNO) top = std::max(top, d);
+      }
+    if (mpi_rank == 0)
+      std::cout << "  " << when << " vs ELM: soil temperature |dT| max " << worst
+                << " K (top soil layer " << top << " K)\n";
+  };
 
   // -- Timestep loop --
   int nstep = 0;
   for (int ts : ts_all) {
     setAtmosphericForcing(c, ts);
+    setReplayedState(c, ts);
     in.nstep = ++nstep;
     kELMCall(kELMRunStep(c.elm, &in, &c.ierr), &c.ierr);
+    if (ts == ts_all.front()) soilTempVsElm(ts, "First step");
+    if (ts == ts_all.back()) soilTempVsElm(ts, "Last step");
 
     if (mpi_rank == 0 && (ts == ts_all.front() || ts == ts_all.back()))
       std::cout << "  Timestep " << ts << " complete\n";
