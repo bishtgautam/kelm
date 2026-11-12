@@ -141,10 +141,16 @@ void UrbanFluxesLandunit(int l, const UrbanData &urban) {
   double wtusShadewall = 0.0, wtuqShadewall = 0.0;
 
   double ustar_val = 0.0, rahu = 0.0, rawu = 0.0, ramu = 0.0;
+  // ELM: u10_elm from the last FrictionVelocity call (landunit_index form:
+  // one value for every patch of the landunit). No atmospheric gustiness on
+  // the urban path, so ugust_total is the last unstable convective velocity.
+  double u10_val = 0.0, ugust_total = 0.0;
 
   for (int iter = 0; iter < 3; ++iter) {
     // Friction velocity (URBANxx uses z0h == z0m for urban, forc_hgt_t == forc_hgt_u)
     ustar_val = ComputeUstar(um, zldis, z0TownVal, obu);
+    u10_val = RemoveGustiness(ComputeU10WithGusts(um, zldis, z0TownVal, obu, ustar_val), um,
+                              ugust_total);
     // ELM forms ramu here, from this iteration's ustar and the um the
     // stability update below has not yet changed (taux/tauy read it).
     ramu = 1.0 / (ustar_val * ustar_val / um);
@@ -245,6 +251,7 @@ void UrbanFluxesLandunit(int l, const UrbanData &urban) {
       const double wc = BETA *
           Kokkos::pow(-GRAV * ustar_val * thvstar * ZII / thv, 0.333);
       um = Kokkos::sqrt(ur * ur + wc * wc);
+      ugust_total = wc;
     }
     obu = zldis / zeta;
   }
@@ -338,6 +345,8 @@ void UrbanFluxesLandunit(int l, const UrbanData &urban) {
   urban.taf(l) = taf;
   urban.qaf(l) = qaf;
   urban.ustarUrban(l) = ustar_val;
+  urban.fvdiag.u10_elm(l) = u10_val;
+  urban.fvdiag.fv(l) = ustar_val;
   urban.ramu(l) = ramu;
 }
 

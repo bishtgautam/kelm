@@ -172,6 +172,12 @@ void Lnd2AtmBuildTable(_p_kELM &e) {
   // which kELM does not port (0). Lake: its patch copy (p == c).
   src[L2A::QICE] = colField(C.qflx_snwcp_ice_col, R::PATCH, LP.qflx_snwcp_ice, S::URBANF,
                             [](UrbanSurfaceRef &u) { return u.water.qflx_snwcp_ice_col; });
+  // FrictionVelocity's fv and u10_elm, p2g unity. Urban: one value per
+  // landunit, on every surface's patch (ELM's landunit_index form).
+  src[L2A::FV] = patchField(P.fvdiag.fv, LP.fvdiag.fv, S::UNITY,
+                            [&](UrbanSurfaceRef &) { return e.urban.fvdiag.fv; });
+  src[L2A::U10] = patchField(P.fvdiag.u10_elm, LP.fvdiag.u10_elm, S::UNITY,
+                             [&](UrbanSurfaceRef &) { return e.urban.fvdiag.u10_elm; });
   // coszen_col: urban columns all carry their landunit's.
   {
     Array1DReal ucz = urb ? e.urban.coszen : Array1DReal();

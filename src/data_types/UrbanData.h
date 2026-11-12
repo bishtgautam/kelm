@@ -4,6 +4,7 @@
 #include "main/Constants.h"
 #include "utils/DataTypes.h"
 #include "utils/KokkosViewMacros.h"
+#include "biogeophys/FrictionVelocityData.h"
 #include "data_types/ThermalLayerData.h"
 #include "data_types/SnowSoilColumnData.h"
 
@@ -713,6 +714,7 @@ struct UrbanData {
   // ── Landunit-level flux outputs ────────────────────────────────────
 
   DECLARE_DEVICE_VIEW(1DReal, ustarUrban)  // ELM: UrbanFluxes local ustar — friction velocity [m/s]
+  FrictionVelocityDiagData fvdiag;         // u10_elm, fv per landunit for the coupler export; not restarted
   DECLARE_DEVICE_VIEW(1DReal, ramu)        // ELM: UrbanFluxes local ramu — aerodynamic resistance for momentum [s/m]
 
   // ── Coupled path (Stage 6.7): maps, flags and landunit state ──────
@@ -797,6 +799,7 @@ struct UrbanData {
 
     // Flux outputs
     ALLOCATE_DEVICE_VIEW(ustarUrban, Array1DReal, nLandunits)
+    fvdiag.Allocate(nLandunits);
     ALLOCATE_DEVICE_VIEW(ramu,       Array1DReal, nLandunits)
 
     // Coupled path

@@ -110,6 +110,8 @@ struct LakeData {
   DECLARE_DEVICE_VIEW(1DReal, qflx_prec_grnd) // ground precipitation [mm/s]
   DECLARE_DEVICE_VIEW(1DReal, ram1)           // aerodynamic resistance [s/m]
   DECLARE_DEVICE_VIEW(1DReal, ram1_lake)      // lake-specific aero resist [s/m]
+  DECLARE_DEVICE_VIEW(1DReal, u10_elm)        // ELM: frictionvel_vars%u10_elm_patch [m/s]
+  DECLARE_DEVICE_VIEW(1DReal, fv)             // ELM: frictionvel_vars%fv_patch [m/s]
   DECLARE_DEVICE_VIEW(1DReal, t_ref2m)        // 2-m reference temperature [K]
   DECLARE_DEVICE_VIEW(1DReal, q_ref2m)        // 2-m reference humidity [kg/kg]
   DECLARE_DEVICE_VIEW(1DReal, rh_ref2m)       // 2-m relative humidity [%]
@@ -204,6 +206,8 @@ struct LakeData {
     ALLOCATE_DEVICE_VIEW(qflx_prec_grnd, Array1DReal, nPatches)
     ALLOCATE_DEVICE_VIEW(ram1,           Array1DReal, nPatches)
     ALLOCATE_DEVICE_VIEW(ram1_lake,      Array1DReal, nPatches)
+    ALLOCATE_DEVICE_VIEW(u10_elm,        Array1DReal, nPatches)
+    ALLOCATE_DEVICE_VIEW(fv,             Array1DReal, nPatches)
     ALLOCATE_DEVICE_VIEW(t_ref2m,        Array1DReal, nPatches)
     ALLOCATE_DEVICE_VIEW(q_ref2m,        Array1DReal, nPatches)
     ALLOCATE_DEVICE_VIEW(rh_ref2m,       Array1DReal, nPatches)

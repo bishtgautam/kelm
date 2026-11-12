@@ -4,6 +4,7 @@
 #include "main/Constants.h"
 #include "utils/DataTypes.h"
 #include "utils/KokkosViewMacros.h"
+#include "biogeophys/FrictionVelocityData.h"
 
 namespace KELM {
 
@@ -60,6 +61,7 @@ struct LakePatchData {
   DECLARE_DEVICE_VIEW(1DReal, tauy)           // ELM: veg_ef%tauy [kg/m/s2]
   DECLARE_DEVICE_VIEW(1DReal, ram1)           // ELM: frictionvel_vars%ram1_patch [s/m]
   DECLARE_DEVICE_VIEW(1DReal, ram1_lake)      // ELM: lakestate_vars%ram1_lake_patch [s/m]
+  FrictionVelocityDiagData fvdiag;            // u10_elm, fv for the coupler export; not restarted
   DECLARE_DEVICE_VIEW(1DReal, t_ref2m)        // ELM: veg_es%t_ref2m [K]
   DECLARE_DEVICE_VIEW(1DReal, q_ref2m)        // ELM: veg_ws%q_ref2m [kg/kg]
   DECLARE_DEVICE_VIEW(1DReal, rh_ref2m)       // ELM: veg_ws%rh_ref2m [%]
@@ -124,6 +126,7 @@ struct LakePatchData {
     ALLOCATE_DEVICE_VIEW(tauy,           Array1DReal, np)
     ALLOCATE_DEVICE_VIEW(ram1,           Array1DReal, np)
     ALLOCATE_DEVICE_VIEW(ram1_lake,      Array1DReal, np)
+    fvdiag.Allocate(np);
     ALLOCATE_DEVICE_VIEW(t_ref2m,        Array1DReal, np)
     ALLOCATE_DEVICE_VIEW(q_ref2m,        Array1DReal, np)
     ALLOCATE_DEVICE_VIEW(rh_ref2m,       Array1DReal, np)

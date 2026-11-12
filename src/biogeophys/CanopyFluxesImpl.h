@@ -172,6 +172,9 @@ void CanopyFluxesPatch(int p,
   double sv_eflx_sh_veg = 0.0;
   double sv_qflx_evap_veg = 0.0, sv_qflx_tran_veg = 0.0;
   double sv_ustar = 0.0, sv_temp1 = 0.0, sv_temp2 = 0.0;
+  // ELM's u10 comes from the last FrictionVelocity call; ugust_total is the
+  // gustiness that call was given (CanopyFluxesMod ugust_total).
+  double u10_val = 0.0, ugust_total = ugust;
   double sv_temp12m = 0.0, sv_temp22m = 0.0;
   double sv_ram1 = 0.0;
   double sv_rssun = 0.0, sv_rssha = 0.0;
@@ -201,6 +204,8 @@ void CanopyFluxesPatch(int p,
                      obu_val, ur, um,
                      ustar_val, temp1_val, temp2_val,
                      temp12m_val, temp22m_val);
+    u10_val = RemoveGustiness(ComputeU10WithGusts(um, zldis, z0mv_val, obu_val, ustar_val),
+                              um, ugust_total);
 
     // ── Aerodynamic resistances ─────────────────────────────────────
     tlbef = t_veg;
@@ -426,6 +431,7 @@ void CanopyFluxesPatch(int p,
       const double arg = fmax(-GRAV * ustar_val * thvstar * ZII_CF / thv, 0.0);
       const double wc  = BETA_CF * Kokkos::pow(arg, 0.333);
       um = Kokkos::sqrt(ur * ur + wc * wc);
+      ugust_total = Kokkos::sqrt(ugust * ugust + wc * wc);
     }
     obu_val = zldis / zeta;
 
@@ -610,6 +616,8 @@ void CanopyFluxesPatch(int p,
   patch.ustar(p)    = ustar_val;
   patch.obu(p)      = obu_val;
   patch.um_patch(p) = um;
+  patch.fvdiag.u10_elm(p) = u10_val;
+  patch.fvdiag.fv(p)      = ustar_val;
 
   // ── Stomatal resistance outputs ───────────────────────────────────
   patch.rssun(p) = rssun_val;

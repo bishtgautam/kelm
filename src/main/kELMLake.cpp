@@ -135,6 +135,8 @@ LakeData BuildLakeFluxesLakeView(::_p_kELM *e) {
   d.qflx_prec_grnd = p.qflx_prec_grnd;
   d.ram1 = p.ram1;
   d.ram1_lake = p.ram1_lake;
+  d.u10_elm = p.fvdiag.u10_elm;
+  d.fv = p.fvdiag.fv;
   d.t_ref2m = p.t_ref2m;
   d.q_ref2m = p.q_ref2m;
   d.rh_ref2m = p.rh_ref2m;

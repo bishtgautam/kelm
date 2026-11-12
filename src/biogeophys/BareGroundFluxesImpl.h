@@ -102,6 +102,7 @@ void BareGroundFluxesPatch(int p,
   constexpr double BETA = 1.0;
 
   double ustar = 0.0, temp1 = 0.0, temp2 = 0.0;
+  double u10_val = 0.0;  // ELM: u10_elm from the last FrictionVelocity call
   double temp12m = 0.0, temp22m = 0.0;
 
   for (int iter = 0; iter < N_ITERS; ++iter) {
@@ -110,6 +111,8 @@ void BareGroundFluxesPatch(int p,
                      displa, z0mg, z0hg, z0qg,
                      obu, ur, um,
                      ustar, temp1, temp2, temp12m, temp22m);
+    u10_val = RemoveGustiness(ComputeU10WithGusts(um, zldis, z0mg, obu, ustar), um,
+                              ugust_total);
 
     // Zilitinkevich roughness update
     const double tstar = temp1 * dth;
@@ -153,6 +156,8 @@ void BareGroundFluxesPatch(int p,
 
   // ── Store aerodynamic resistance ──────────────────────────────────
   patch.ram1(p) = ram;
+  patch.fvdiag.u10_elm(p) = u10_val;
+  patch.fvdiag.fv(p) = ustar;
 
   // ── Flux derivatives w.r.t. ground temperature ────────────────────
   const double cgrnds_val = raih;

@@ -189,6 +189,47 @@ double ComputeScalarTransferCoeff(double zldis, double z0h, double obu) {
   return temp;
 }
 
+// ── 10-m wind ────────────────────────────────────────────────────────────
+
+/// 10-m wind including gustiness (10 m + z0m + d), four stability regimes.
+/// The wind at 10 m is um itself when the forcing height is at or below it.
+/// @param um     Effective wind speed [m/s]
+/// @param zldis  Wind reference height above displacement [m]
+/// @param z0m    Roughness length for momentum [m]
+/// @param obu    Obukhov length [m], the one this call's ustar used
+/// @param ustar  Friction velocity [m/s]
+// ELM: FrictionVelocityMod :: FrictionVelocity (10-m wind block, u10_with_gusts_elm)
+KOKKOS_INLINE_FUNCTION
+double ComputeU10WithGusts(double um, double zldis, double z0m, double obu, double ustar) {
+  if (zldis - z0m <= 10.0) return um;
+  const double zeta = zldis / obu;
+  const double z10 = 10.0 + z0m;
+  if (zeta < -ZETAM) {
+    return um - (ustar / VKC * (Kokkos::log(-ZETAM * obu / z10)
+                                - StabilityFunc1(-ZETAM)
+                                + StabilityFunc1(z10 / obu)
+                                + 1.14 * (Kokkos::pow(-zeta, 0.333) - Kokkos::pow(ZETAM, 0.333))));
+  } else if (zeta < 0.0) {
+    return um - (ustar / VKC * (Kokkos::log(zldis / z10)
+                                - StabilityFunc1(zeta)
+                                + StabilityFunc1(z10 / obu)));
+  } else if (zeta <= 1.0) {
+    return um - (ustar / VKC * (Kokkos::log(zldis / z10)
+                                + 5.0 * zeta - 5.0 * z10 / obu));
+  }
+  return um - (ustar / VKC * (Kokkos::log(obu / z10)
+                              + 5.0 - 5.0 * z10 / obu
+                              + (5.0 * Kokkos::log(zeta) + zeta - 1.0)));
+}
+
+/// 10-m wind with gustiness removed: ugust_total is the atmosphere's
+/// gustiness plus the convective velocity of the last unstable iteration.
+// ELM: FrictionVelocityMod :: FrictionVelocity (u10_elm)
+KOKKOS_INLINE_FUNCTION
+double RemoveGustiness(double u10_with_gusts, double um, double ugust_total) {
+  return u10_with_gusts * Kokkos::sqrt(Kokkos::fmax(0.0, um * um - ugust_total * ugust_total)) / um;
+}
+
 // ── Full friction-velocity driver ───────────────────────────────────────
 
 /// Compute friction velocity and profile coefficients.

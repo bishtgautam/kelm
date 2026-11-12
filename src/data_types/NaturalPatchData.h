@@ -4,6 +4,7 @@
 #include "main/Constants.h"
 #include "utils/DataTypes.h"
 #include "utils/KokkosViewMacros.h"
+#include "biogeophys/FrictionVelocityData.h"
 
 namespace KELM {
 
@@ -218,6 +219,7 @@ struct NaturalPatchData {
 
   // ── BareGroundFluxes outputs (patch-level) ─────────────────────────────
 
+  FrictionVelocityDiagData fvdiag;  // u10_elm, fv for the coupler export; not restarted
   DECLARE_DEVICE_VIEW(1DReal, ram1)              // ELM: frictionvel_vars%ram1_patch — aero resistance [s/m]
   DECLARE_DEVICE_VIEW(1DReal, taux)              // ELM: energyflux_vars%taux_patch — zonal wind stress [kg/m/s²]
   DECLARE_DEVICE_VIEW(1DReal, tauy)              // ELM: energyflux_vars%tauy_patch — merid. wind stress [kg/m/s²]
@@ -403,6 +405,7 @@ struct NaturalPatchData {
 
     // BareGroundFluxes outputs
     ALLOCATE_DEVICE_VIEW(ram1,             Array1DReal, numPatches)
+    fvdiag.Allocate(numPatches);
 
     // CanopyFluxes inputs
     ALLOCATE_DEVICE_VIEW(t_veg,            Array1DReal, numPatches)

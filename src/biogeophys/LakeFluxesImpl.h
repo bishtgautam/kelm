@@ -190,6 +190,10 @@ void LakeFluxesPatch(int p, const LakeData &lake) {
 
   // Iteration state
   double ustar = 0.0, temp1 = 0.0, temp2 = 0.0;
+  // ELM: u10_elm from the last FrictionVelocity call. kELM's lake forcing
+  // carries no atmospheric gustiness (ur above has none), so ugust_total is
+  // only the convective velocity of the last unstable iteration.
+  double u10_val = 0.0, ugust_total = 0.0;
   double temp12m = 0.0, temp22m = 0.0;
   double ram_val = 0.0, rah = 0.0, raw = 0.0;
   double eflx_sh = 0.0, qflx_ev = 0.0;
@@ -205,6 +209,8 @@ void LakeFluxesPatch(int p, const LakeData &lake) {
     FrictionVelocity(forc_hgt_u, forc_hgt_t, forc_hgt_q,
                      displa, z0mg, z0hg, z0qg, obu, ur, um,
                      ustar, temp1, temp2, temp12m, temp22m);
+    u10_val = RemoveGustiness(ComputeU10WithGusts(um, forc_hgt_u - displa, z0mg, obu, ustar),
+                              um, ugust_total);
 
     // ── tksur / tsur — three cases ──
     double tksur, tsur;
@@ -288,6 +294,7 @@ void LakeFluxesPatch(int p, const LakeData &lake) {
       double wc = BETA1 * Kokkos::pow(Kokkos::fmax(wc_arg, 0.0), 0.333);
       zeta = Kokkos::fmax(-100.0, Kokkos::fmin(zeta, -0.01));
       um = Kokkos::sqrt(Kokkos::fmax(ur * ur + wc * wc, 0.0));
+      ugust_total = wc;
     }
 
     obu = forc_hgt_u / zeta;
@@ -459,6 +466,8 @@ void LakeFluxesPatch(int p, const LakeData &lake) {
   lake.qflx_evap_tot(p)  = qflx_evap_tot_val;
   lake.qflx_prec_grnd(p) = qflx_prec_grnd_val;
   lake.ram1(p)           = ram_val;
+  lake.u10_elm(p)        = u10_val;
+  lake.fv(p)             = ustar;
   lake.ram1_lake(p)      = ram_val;
   lake.t_ref2m(p)        = t_ref2m_val;
   lake.q_ref2m(p)        = q_ref2m_val;
