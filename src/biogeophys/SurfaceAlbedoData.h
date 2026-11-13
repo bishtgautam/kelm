@@ -81,6 +81,22 @@ struct SurfaceAlbedoData {
   DECLARE_DEVICE_VIEW(1DReal, fabi_sha_z);
   DECLARE_DEVICE_VIEW(1DReal, vcmaxcintsun);
   DECLARE_DEVICE_VIEW(1DReal, vcmaxcintsha);
+
+  // -- TOP sub-grid topographic solar radiation (ELM: use_top_solar_rad) --
+  // Read only when use_top is true. jday and declin are the next radiation
+  // step's (ELM: nextsw_cday, declinp1); the cell views are indexed through
+  // col_gridcell.
+  bool use_top = false;
+  double jday = 0.0;
+  double declin = 0.0;
+  DECLARE_DEVICE_VIEW(1DI4,   col_gridcell);
+  DECLARE_DEVICE_VIEW(1DReal, lat_rad);
+  DECLARE_DEVICE_VIEW(1DReal, lon_rad);
+  DECLARE_DEVICE_VIEW(1DReal, stdev_elev);
+  DECLARE_DEVICE_VIEW(1DReal, sky_view);
+  DECLARE_DEVICE_VIEW(1DReal, terrain_config);
+  DECLARE_DEVICE_VIEW(1DReal, sinsl_cosas);
+  DECLARE_DEVICE_VIEW(1DReal, sinsl_sinas);
 };
 
 } // namespace KELM

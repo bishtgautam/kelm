@@ -51,6 +51,169 @@ namespace SurfAlbCon {
   }
 } // namespace SurfAlbCon
 
+// ─────────────────────────────────────────────────────────────────────────
+// TOP: sub-grid topographic effect on surface solar radiation
+// (ELM: use_top_solar_rad; Hao et al. 2021, GMD). A regression on the cell's
+// sky view factor, terrain configuration factor, elevation std. dev. and
+// slope/aspect gives four adjustment factors; the patch albedo and
+// transmission are then rescaled so that albedo + absorbed + transmitted
+// still sums to one (energy is conserved by construction).
+// ─────────────────────────────────────────────────────────────────────────
+
+/// The four TOP factors for one patch, band-independent. All zero -- the
+/// identity adjustment -- where ELM's regression does not apply.
+struct AlbedoTopFactorSet {
+  double f_dir  = 0.0;  // ELM: surfalb_vars%f_dir    direct
+  double f_rdir = 0.0;  // ELM: surfalb_vars%f_rdir   reflected-direct
+  double f_dif  = 0.0;  // ELM: surfalb_vars%f_dif    diffuse
+  double f_rdif = 0.0;  // ELM: surfalb_vars%f_rdif   reflected-diffuse
+};
+
+namespace SurfAlbTop {
+  // ELM's coefficient tables, (coefficient, izen) with izen 0..7 and
+  // column 0 a copy of column 1 (Albedo_TOP_Adjustment's DATA statements).
+  // Stored [izen][coefficient].
+  KOKKOS_INLINE_FUNCTION double coeffDir(int k, int iz) {
+    constexpr double t[8][3] = {
+        {2.045E+1, 6.792E-1, -2.103E+1}, {2.045E+1, 6.792E-1, -2.103E+1},
+        {1.993E+0, 9.284E-1, -2.911E+0}, {5.900E-2, 9.863E-1, -1.045E+0},
+        {5.270E-3, 9.942E-1, -9.995E-1}, {2.977E-3, 9.959E-1, -9.990E-1},
+        {2.977E-3, 9.959E-1, -9.990E-1}, {8.347E-3, 0.0,      -8.393E-3}};
+    return t[iz][k];
+  }
+  KOKKOS_INLINE_FUNCTION double coeffRdir(int k, int iz) {
+    constexpr double t[8][3] = {
+        { 2.351E-1, 1.590E-1, -2.332E-1}, { 2.351E-1, 1.590E-1, -2.332E-1},
+        { 1.368E-1, 1.642E-1, -1.358E-1}, { 1.254E-1, 1.653E-1, -1.247E-1},
+        { 1.274E-1, 1.635E-1, -1.267E-1}, { 1.314E-1, 1.623E-1, -1.307E-1},
+        { 1.359E-1, 1.620E-1, -1.352E-1}, {-4.463E-6, 1.556E-1,  1.287E-3}};
+    return t[iz][k];
+  }
+  KOKKOS_INLINE_FUNCTION double coeffDif(int k, int iz) {
+    constexpr double t[8][4] = {
+        {3.146E-7, 4.385E+0, 6.723E-3, -4.382E+0}, {3.146E-7, 4.385E+0, 6.723E-3, -4.382E+0},
+        {6.001E-7, 4.068E+0, 2.456E-2, -4.085E+0}, {7.436E-7, 3.911E+0, 5.606E-2, -3.960E+0},
+        {7.806E-7, 3.763E+0, 1.049E-1, -3.863E+0}, {7.581E-7, 3.559E+0, 1.734E-1, -3.727E+0},
+        {7.015E-7, 3.298E+0, 2.543E-1, -3.547E+0}, {6.359E-7, 2.984E+0, 0.0,      -2.984E+0}};
+    return t[iz][k];
+  }
+  KOKKOS_INLINE_FUNCTION double coeffRdif(int k, int iz) {
+    constexpr double t[8][3] = {
+        { 1.493E-1, 1.621E-1, -1.483E-1}, { 1.493E-1, 1.621E-1, -1.483E-1},
+        { 1.462E-1, 1.654E-1, -1.454E-1}, { 1.454E-1, 1.673E-1, -1.446E-1},
+        { 1.465E-1, 1.683E-1, -1.457E-1}, { 1.443E-1, 1.682E-1, -1.435E-1},
+        { 1.446E-1, 1.686E-1, -1.439E-1}, {-3.427E-6, 1.576E-1,  1.199E-3}};
+    return t[iz][k];
+  }
+} // namespace SurfAlbTop
+
+/// The TOP factors for a patch whose cell is at (lat, lon) [radians], for the
+/// next radiation step (jday = ELM's nextsw_cday, decl = declinp1). Returns
+/// false, leaving the factors zero, where ELM's regression does not apply:
+/// night, |lat| >= 1.047 rad (60 deg), or a flat cell (stdev_elev <= 0).
+// ELM: SurfaceAlbedoMod :: Albedo_TOP_Adjustment (factor computation)
+KOKKOS_INLINE_FUNCTION
+bool AlbedoTopFactors(double cosz, double lat, double lon, double decl,
+                      double jday, double stdev_elev, double sky_view,
+                      double terrain_config, double sinsl_cosas,
+                      double sinsl_sinas, AlbedoTopFactorSet &f) {
+  using namespace SurfAlbTop;
+  constexpr double pi = 3.14159265358979323846;   // ELM's local literal
+  f = AlbedoTopFactorSet{};
+  if (!(cosz > 0.0 && Kokkos::fabs(lat) < 1.047 && stdev_elev > 0.0)) return false;
+
+  const double next_tod = 86400.0 * (jday - static_cast<double>(static_cast<int>(jday)));
+  double lon_180 = lon;
+  if (lon_180 > pi) lon_180 = lon_180 - 2.0 * pi;
+
+  double local_timeofday = next_tod + lon_180 / pi * 180.0 * 240.0;
+  if (local_timeofday >= 86400.0) local_timeofday = local_timeofday - 86400.0;
+  if (local_timeofday < 0.0)      local_timeofday = local_timeofday + 86400.0;
+
+  double solar_inc;
+  if (cosz == 1.0) {
+    solar_inc = 1.0;
+  } else {
+    const double sinz = Kokkos::sqrt(1.0 - cosz * cosz);
+    double azi = (Kokkos::sin(lat) * cosz - Kokkos::sin(decl)) / (Kokkos::cos(lat) * sinz);
+    azi = Kokkos::fmax(-1.0, Kokkos::fmin(1.0, azi));
+    azi = Kokkos::acos(-azi);
+    if (local_timeofday >= 43200.0) azi = 2.0 * pi - azi;
+    azi = pi / 2.0 - azi;
+    solar_inc = 1.0 + (sinz / cosz) * (Kokkos::cos(azi) * sinsl_cosas
+                                     + Kokkos::sin(azi) * sinsl_sinas);
+  }
+
+  const int izen = static_cast<int>((cosz + 0.05) / 0.15);
+  // kELM-only guard: at cosz == 1 exactly, izen is 7 and ELM reads column 8,
+  // one past its tables. That column's weight dzen1 is ~0 there, so clamping
+  // to 7 keeps ELM's answer wherever ELM's is defined.
+  const int iz1 = (izen + 1 > 7) ? 7 : izen + 1;
+  const double dzen1 = (cosz - (izen * 0.15 - 0.05)) / 0.15;
+  const double dzen2 = 1.0 - dzen1;
+
+  double t1, t2;
+  t1 = coeffDir(0, izen) * sky_view + coeffDir(1, izen) * solar_inc + coeffDir(2, izen);
+  t2 = coeffDir(0, iz1)  * sky_view + coeffDir(1, iz1)  * solar_inc + coeffDir(2, iz1);
+  f.f_dir = Kokkos::fmax(-1.0, t2 * dzen1 + t1 * dzen2);
+
+  t1 = coeffRdir(0, izen) * sky_view + coeffRdir(1, izen) * terrain_config + coeffRdir(2, izen);
+  t2 = coeffRdir(0, iz1)  * sky_view + coeffRdir(1, iz1)  * terrain_config + coeffRdir(2, iz1);
+  f.f_rdir = t2 * dzen1 + t1 * dzen2;
+
+  t1 = coeffDif(0, izen) * stdev_elev + coeffDif(1, izen) * sky_view
+     + coeffDif(2, izen) * solar_inc  + coeffDif(3, izen);
+  t2 = coeffDif(0, iz1)  * stdev_elev + coeffDif(1, iz1)  * sky_view
+     + coeffDif(2, iz1)  * solar_inc  + coeffDif(3, iz1);
+  f.f_dif = Kokkos::fmax(-1.0, t2 * dzen1 + t1 * dzen2);
+
+  t1 = coeffRdif(0, izen) * sky_view + coeffRdif(1, izen) * terrain_config + coeffRdif(2, izen);
+  t2 = coeffRdif(0, iz1)  * sky_view + coeffRdif(1, iz1)  * terrain_config + coeffRdif(2, iz1);
+  f.f_rdif = t2 * dzen1 + t1 * dzen2;
+  return true;
+}
+
+/// Rescale one band's albedo and fluxes by a TOP factor pair (f_x, f_rx):
+/// alb' = fp*alb - (fp - 1), fp = 1 + f_x + f_rx*alb/0.1, floored at alb' = 0.
+/// Returns fp, by which the caller also scales its absorbed/transmitted
+/// fluxes. With f_x = f_rx = 0 it is the identity (fp = 1).
+// ELM: SurfaceAlbedoMod :: TwoStream (use_top_solar_rad blocks) and
+//      Albedo_TOP_Adjustment (non-vegetated branch)
+KOKKOS_INLINE_FUNCTION
+double AlbedoTopAdjust(double f_x, double f_rx, double &alb) {
+  const double f_r = f_rx * (alb / 0.1);
+  double fp = 1.0 + f_x + f_r;
+  double adj = fp * alb - (fp - 1.0);
+  if (adj <= 0.0) {
+    adj = 0.0;
+    fp = 1.0 / (1.0 - alb);
+  }
+  alb = adj;
+  return fp;
+}
+
+/// The non-vegetated adjustment (bare ground, lake), for one patch and band,
+/// applied to what SurfaceAlbedo's non-vegetated path left.
+// ELM: SurfaceAlbedoMod :: Albedo_TOP_Adjustment (is_veg = .false.)
+template <class V2>
+KOKKOS_INLINE_FUNCTION
+void AlbedoTopAdjustNonVeg(const AlbedoTopFactorSet &f, int p, int ib,
+                           const V2 &albd, const V2 &albi, const V2 &fabd,
+                           const V2 &fabi, const V2 &ftdd, const V2 &ftid,
+                           const V2 &ftii) {
+  double a = albd(p, ib);
+  const double fd = AlbedoTopAdjust(f.f_dir, f.f_rdir, a);
+  albd(p, ib) = a;
+  fabd(p, ib) *= fd;
+  ftdd(p, ib) *= fd;
+  ftid(p, ib) *= fd;
+  a = albi(p, ib);
+  const double fi = AlbedoTopAdjust(f.f_dif, f.f_rdif, a);
+  albi(p, ib) = a;
+  fabi(p, ib) *= fi;
+  ftii(p, ib) *= fi;
+}
+
 /// Soil albedo only. Split out from the ground combine because SNICAR needs
 /// the underlying soil albedo as an INPUT -- ELM passes albsfc = albsoi -- so
 /// the two cannot happen in one pass once SNICAR is in the loop.
@@ -152,6 +315,18 @@ inline void ComputeCanopyTwoStream(const SurfaceAlbedoData &d) {
         if (c < 0) return;
         if (d.coszen(c) <= 0.0) return;      // night: ELM computes nothing
 
+        // TOP factors, computed before either branch as ELM does (its
+        // Albedo_TOP_Adjustment call precedes TwoStream). All zero -- an
+        // exact identity below -- with TOP off or where it does not apply.
+        AlbedoTopFactorSet tf;
+        if (d.use_top) {
+          const int g = d.col_gridcell(c);
+          AlbedoTopFactors(d.coszen(c), d.lat_rad(g), d.lon_rad(g), d.declin,
+                           d.jday, d.stdev_elev(g), d.sky_view(g),
+                           d.terrain_config(g), d.sinsl_cosas(g),
+                           d.sinsl_sinas(g), tf);
+        }
+
         double esai_p = d.esai(p); if (esai_p < 0.05) esai_p = 0.0;
         if (elai_p + esai_p <= 0.0) {
           for (int ib = 0; ib < NUMRAD; ++ib) {
@@ -160,6 +335,9 @@ inline void ComputeCanopyTwoStream(const SurfaceAlbedoData &d) {
             d.ftdd(p, ib) = 1.0;
             d.ftid(p, ib) = 0.0;
             d.ftii(p, ib) = 1.0;
+            if (d.use_top)
+              AlbedoTopAdjustNonVeg(tf, p, ib, d.albd, d.albi, d.fabd, d.fabi,
+                                    d.ftdd, d.ftid, d.ftii);
           }
           return;
         }
@@ -240,13 +418,25 @@ inline void ComputeCanopyTwoStream(const SurfaceAlbedoData &d) {
                         - (1.0 - d.albgrd(c, ib)) * d.ftdd(p, ib)
                         - (1.0 - d.albgri(c, ib)) * d.ftid(p, ib);
 
+          // ELM: TwoStream, use_top_solar_rad block (direct). fd = 1 with
+          // TOP off, so the products below are exact identities then.
+          double fd = 1.0;
+          if (d.use_top) {
+            double a = d.albd(p, ib);
+            fd = AlbedoTopAdjust(tf.f_dir, tf.f_rdir, a);
+            d.albd(p, ib) = a;
+            d.fabd(p, ib) *= fd;
+            d.ftdd(p, ib) *= fd;
+            d.ftid(p, ib) *= fd;
+          }
+
           double a1 = h1 / sigma * (1.0 - s2 * s2) / (2.0 * twostext)
                     + h2 * (1.0 - s2 * s1) / (twostext + h)
                     + h3 * (1.0 - s2 / s1) / (twostext - h);
           double a2 = h4 / sigma * (1.0 - s2 * s2) / (2.0 * twostext)
                     + h5 * (1.0 - s2 * s1) / (twostext + h)
                     + h6 * (1.0 - s2 / s1) / (twostext - h);
-          const double fabd_sun = (1.0 - om) * (1.0 - s2 + 1.0 / avmu * (a1 + a2));
+          const double fabd_sun = (1.0 - om) * (1.0 - s2 + 1.0 / avmu * (a1 + a2)) * fd;
           const double fabd_sha = d.fabd(p, ib) - fabd_sun;
 
           // ---- diffuse ----
@@ -267,9 +457,19 @@ inline void ComputeCanopyTwoStream(const SurfaceAlbedoData &d) {
           d.ftii(p, ib) = h9 * s1 + h10 / s1;
           d.fabi(p, ib) = 1.0 - d.albi(p, ib) - (1.0 - d.albgri(c, ib)) * d.ftii(p, ib);
 
+          // ELM: TwoStream, use_top_solar_rad block (diffuse).
+          double fi = 1.0;
+          if (d.use_top) {
+            double a = d.albi(p, ib);
+            fi = AlbedoTopAdjust(tf.f_dif, tf.f_rdif, a);
+            d.albi(p, ib) = a;
+            d.fabi(p, ib) *= fi;
+            d.ftii(p, ib) *= fi;
+          }
+
           a1 = h7 * (1.0 - s2 * s1) / (twostext + h) + h8 * (1.0 - s2 / s1) / (twostext - h);
           a2 = h9 * (1.0 - s2 * s1) / (twostext + h) + h10 * (1.0 - s2 / s1) / (twostext - h);
-          const double fabi_sun = (1.0 - om) / avmu * (a1 + a2);
+          const double fabi_sun = (1.0 - om) / avmu * (a1 + a2) * fi;
           const double fabi_sha = d.fabi(p, ib) - fabi_sun;
 
           if (ib == 0) {

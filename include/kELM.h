@@ -2334,6 +2334,11 @@ KELM_EXTERN void kELMSetXl(kELMType elm, const double *values, int length, kELME
 KELM_EXTERN void kELMComputeGroundHeatFluxAndDerivNatural(kELMType elm, kELMErrorCode *status);
 /// Stefan-Boltzmann constant [W/m2/K4].
 KELM_EXTERN void kELMSetGroundHeatFluxSb(kELMType elm, double value, kELMErrorCode *status);
+/// TOP sub-grid topographic solar radiation (ELM: use_top_solar_rad), 0 or 1.
+/// Off by default. With it on, SurfaceAlbedo adjusts natural and lake patch
+/// albedo and transmission from the cell's stdev_elev, sky_view,
+/// terrain_config and sinsl_cosas/sinsl_sinas, which must be set first.
+KELM_EXTERN void kELMSetUseTopSolarRad(kELMType elm, int on, kELMErrorCode *status);
 
 /// Root water stress: btran and rootr, replacing the Fortran kelmRootMod path.
 KELM_EXTERN void kELMComputeSoilMoistStressNatural(kELMType elm, kELMErrorCode *status);

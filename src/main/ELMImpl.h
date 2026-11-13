@@ -117,6 +117,21 @@ struct _p_kELM {
   double dtime            = 1800.0; // model timestep [s]
   int    numLandunits     = 0;      // number of landunits (for urbpoi)
 
+  // --- Solar geometry of the NEXT radiation step ---
+  // kELMComputeForcingDerived records what it was called with (ELM's
+  // nextsw_cday and declinp1), so the end-of-step SurfaceAlbedo sees the same
+  // values ELM's SurfaceAlbedo is called with. Only TOP reads them; coszen
+  // itself is already on the cell.
+  double orbJday   = 0.0;   // ELM: nextsw_cday [calendar day]
+  double orbDeclin = 0.0;   // ELM: declinp1 [radians]
+
+  // --- TOP sub-grid topographic solar radiation (ELM: use_top_solar_rad) ---
+  // OFF by default. When on, SurfaceAlbedo adjusts the natural and lake
+  // patches' albedo and transmission (ELM: SurfaceAlbedoMod ::
+  // Albedo_TOP_Adjustment and the TOP blocks of TwoStream). Urban is excluded,
+  // as in ELM. Needs cell.stdev_elev/sky_view/terrain_config/sinsl_* set.
+  bool useTopSolarRad = false;
+
   // --- Photosynthesis ---
   // The fourteen PFT parameters that are uniform across every PFT on
   // clm_params; the nine that vary are per-patch views on naturalPatch. The

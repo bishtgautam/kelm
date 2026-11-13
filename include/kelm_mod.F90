@@ -3242,6 +3242,14 @@ module kelm_mod
       integer(c_int)        :: status
     end subroutine kELMSetGroundHeatFluxSb_C
 
+    subroutine kELMSetUseTopSolarRad_C(elm, on, status) &
+        bind(C, name="kELMSetUseTopSolarRad")
+      import :: c_ptr, c_int
+      type(c_ptr), value    :: elm
+      integer(c_int), value :: on
+      integer(c_int)        :: status
+    end subroutine kELMSetUseTopSolarRad_C
+
     subroutine kELMComputeSoilMoistStressNatural_C(elm, status) &
         bind(C, name="kELMComputeSoilMoistStressNatural")
       import :: c_ptr, c_int
@@ -11887,6 +11895,17 @@ contains
     integer(c_int), intent(out) :: status
     call kELMSetGroundHeatFluxSb_C(elm%ptr, value, status)
   end subroutine kELMSetGroundHeatFluxSb
+
+  ! TOP sub-grid topographic solar radiation (ELM: use_top_solar_rad).
+  subroutine kELMSetUseTopSolarRad(elm, on, status)
+    type(kELMType), intent(in) :: elm
+    logical, intent(in) :: on
+    integer(c_int), intent(out) :: status
+    integer(c_int) :: ion
+    ion = 0
+    if (on) ion = 1
+    call kELMSetUseTopSolarRad_C(elm%ptr, ion, status)
+  end subroutine kELMSetUseTopSolarRad
 
   subroutine kELMComputeSoilMoistStressNatural(elm, status)
     type(kELMType), intent(in) :: elm

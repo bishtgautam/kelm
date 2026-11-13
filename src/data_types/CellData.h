@@ -51,6 +51,15 @@ struct CellData {
   DECLARE_DEVICE_VIEW(1DReal, smpmin)      // ELM: soilstate_vars%smpmin [mm]
   DECLARE_DEVICE_VIEW(1DR8,   fover)       // ELM: soilhydrology_vars%fover — runoff decay factor [1/m]
 
+  // ── TOP sub-grid topographic solar radiation (use_top_solar_rad) ─────
+  // Read from surfdata only when TOP is on; zero otherwise, which makes
+  // AlbedoTopFactors inactive (it requires stdev_elev > 0).
+  DECLARE_DEVICE_VIEW(1DReal, stdev_elev)     // ELM: grc_pp%stdev_elev — std. dev. of elevation [m]
+  DECLARE_DEVICE_VIEW(1DReal, sky_view)       // ELM: grc_pp%sky_view — sky view factor [-]
+  DECLARE_DEVICE_VIEW(1DReal, terrain_config) // ELM: grc_pp%terrain_config — terrain configuration factor [-]
+  DECLARE_DEVICE_VIEW(1DReal, sinsl_cosas)    // ELM: grc_pp%sinsl_cosas — sin(slope)*cos(aspect) [-]
+  DECLARE_DEVICE_VIEW(1DReal, sinsl_sinas)    // ELM: grc_pp%sinsl_sinas — sin(slope)*sin(aspect) [-]
+
   int numCells = 0;
 
   CellData() = default;
@@ -80,6 +89,11 @@ struct CellData {
     ALLOCATE_DEVICE_VIEW(micro_sigma, Array1DReal, n)
     ALLOCATE_DEVICE_VIEW(smpmin,      Array1DReal, n)
     ALLOCATE_DEVICE_VIEW(fover,       Array1DR8,   n)
+    ALLOCATE_DEVICE_VIEW(stdev_elev,     Array1DReal, n)
+    ALLOCATE_DEVICE_VIEW(sky_view,       Array1DReal, n)
+    ALLOCATE_DEVICE_VIEW(terrain_config, Array1DReal, n)
+    ALLOCATE_DEVICE_VIEW(sinsl_cosas,    Array1DReal, n)
+    ALLOCATE_DEVICE_VIEW(sinsl_sinas,    Array1DReal, n)
   }
 };
 

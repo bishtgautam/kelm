@@ -31,6 +31,7 @@
 #include "biogeophys/LakeHydrologyImpl.h"
 #include "biogeophys/SnowSnicarRTImpl.h"
 #include "biogeophys/SnowSnicarAgeImpl.h"
+#include "biogeophys/SurfaceAlbedoImpl.h"
 
 #include <Kokkos_Core.hpp>
 
@@ -437,6 +438,8 @@ void kELMComputeSurfaceAlbedoLake(kELMType elm, kELMErrorCode *status) {
     auto lc = elm->lakeCol;
     auto lp = elm->lakePatch;
     auto cell = elm->cell;
+    const bool use_top = elm->useTopSolarRad;
+    const double jday = elm->orbJday, declin = elm->orbDeclin;
     Kokkos::parallel_for("SurfaceAlbedoLake", elm->numLakePatches,
         KOKKOS_LAMBDA(const int p) {
           const int c = lp.patch_column(p);
@@ -495,6 +498,28 @@ void kELMComputeSurfaceAlbedoLake(kELMType elm, kELMErrorCode *status) {
             lp.ftdd(p, ib) = 1.0;
             lp.ftid(p, ib) = 0.0;
             lp.ftii(p, ib) = 1.0;
+          }
+          // TOP: lake patches are in ELM's non-vegetated filter, so
+          // Albedo_TOP_Adjustment (is_veg = .false.) rescales them too. No
+          // canopy here: fabd = fabi = 0 and stay so.
+          if (use_top) {
+            const int g = lc.col_gridcell(c);
+            KELM::AlbedoTopFactorSet tf;
+            KELM::AlbedoTopFactors(cz, cell.lat_rad(g), cell.lon_rad(g), declin, jday,
+                             cell.stdev_elev(g), cell.sky_view(g),
+                             cell.terrain_config(g), cell.sinsl_cosas(g),
+                             cell.sinsl_sinas(g), tf);
+            for (int ib = 0; ib < NUMRAD; ++ib) {
+              double a = lp.albd(p, ib);
+              const double fd = KELM::AlbedoTopAdjust(tf.f_dir, tf.f_rdir, a);
+              lp.albd(p, ib) = a;
+              lp.ftdd(p, ib) *= fd;
+              lp.ftid(p, ib) *= fd;
+              a = lp.albi(p, ib);
+              const double fi = KELM::AlbedoTopAdjust(tf.f_dif, tf.f_rdif, a);
+              lp.albi(p, ib) = a;
+              lp.ftii(p, ib) *= fi;
+            }
           }
         });
     Kokkos::fence();

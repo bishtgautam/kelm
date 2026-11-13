@@ -174,6 +174,20 @@ target_link_libraries(test_snow_conventions
 
 add_test(NAME SnowConventionTests COMMAND test_snow_conventions)
 
+# TOP sub-grid topographic solar radiation: factors vs ELM, energy
+# conservation, identity when off
+add_executable(test_surface_albedo_top
+    test_surface_albedo_top.cpp
+)
+
+target_link_libraries(test_surface_albedo_top
+    kelm
+    kokkoscore
+    gtest
+)
+
+add_test(NAME SurfaceAlbedoTopTests COMMAND test_surface_albedo_top)
+
 # Test executable for the history-output registry
 add_executable(test_history
     test_history.cpp

@@ -4020,6 +4020,9 @@ void kELMComputeForcingDerived(kELMType elm, double jday, double declin,
     return;
   }
   try {
+    // The albedo pass at the end of this step uses the same solar geometry.
+    elm->orbJday   = jday;
+    elm->orbDeclin = declin;
     const auto &cell = elm->cell;
     KELM::ForcingDerivedData d;
     d.numColumns  = cell.numCells;
@@ -4163,6 +4166,20 @@ static KELM::SurfaceAlbedoData BuildSurfaceAlbedoNaturalView(kELMType elm) {
   d.fabi_sha_z = elm->naturalPatch.fabi_sha_z;
   d.vcmaxcintsun = elm->naturalPatch.vcmaxcintsun;
   d.vcmaxcintsha = elm->naturalPatch.vcmaxcintsha;
+
+  // TOP (ELM: use_top_solar_rad): the cell's terrain and the next radiation
+  // step's solar geometry, recorded by kELMComputeForcingDerived.
+  d.use_top        = elm->useTopSolarRad;
+  d.jday           = elm->orbJday;
+  d.declin         = elm->orbDeclin;
+  d.col_gridcell   = elm->naturalCol.col_gridcell;
+  d.lat_rad        = elm->cell.lat_rad;
+  d.lon_rad        = elm->cell.lon_rad;
+  d.stdev_elev     = elm->cell.stdev_elev;
+  d.sky_view       = elm->cell.sky_view;
+  d.terrain_config = elm->cell.terrain_config;
+  d.sinsl_cosas    = elm->cell.sinsl_cosas;
+  d.sinsl_sinas    = elm->cell.sinsl_sinas;
   return d;
 }
 
@@ -4450,6 +4467,11 @@ void kELMComputeGroundHeatFluxAndDerivNatural(kELMType elm, kELMErrorCode *statu
 void kELMSetGroundHeatFluxSb(kELMType elm, double v, kELMErrorCode *status) {
   if (!elm || !status) { if (status) *status = KELM_ERR_INVALID_ARGUMENT; return; }
   elm->groundHeatFluxSb = v; *status = KELM_SUCCESS;
+}
+
+void kELMSetUseTopSolarRad(kELMType elm, int on, kELMErrorCode *status) {
+  if (!elm || !status) { if (status) *status = KELM_ERR_INVALID_ARGUMENT; return; }
+  elm->useTopSolarRad = (on != 0); *status = KELM_SUCCESS;
 }
 
 void kELMComputeSoilMoistStressNatural(kELMType elm, kELMErrorCode *status) {
