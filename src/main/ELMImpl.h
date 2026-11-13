@@ -132,6 +132,14 @@ struct _p_kELM {
   // as in ELM. Needs cell.stdev_elev/sky_view/terrain_config/sinsl_* set.
   bool useTopSolarRad = false;
 
+  // --- fineTOP grid-scale topographic radiation (ELM: use_finetop_rad) ---
+  // OFF by default; exclusive with TOP. When on: the cell's radiation forcing
+  // is adjusted each step (TopographicEffectsOnRadiation), albedo uses the
+  // incidence angle on the slope, longwave emission is per unit slope area,
+  // and the export carries the apparent albedo. Set by kELMSetUseFinetopRad,
+  // after the cell's terrain (slope_deg, ...) is set.
+  bool useFinetopRad = false;
+
   // --- Photosynthesis ---
   // The fourteen PFT parameters that are uniform across every PFT on
   // clm_params; the nine that vary are per-patch views on naturalPatch. The

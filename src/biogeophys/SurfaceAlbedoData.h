@@ -97,6 +97,15 @@ struct SurfaceAlbedoData {
   DECLARE_DEVICE_VIEW(1DReal, terrain_config);
   DECLARE_DEVICE_VIEW(1DReal, sinsl_cosas);
   DECLARE_DEVICE_VIEW(1DReal, sinsl_sinas);
+
+  // -- fineTOP (ELM: use_finetop_rad) --
+  // cosinc is the cos(incidence) SoilAlbedo, SNICAR and TwoStream use in
+  // place of coszen (ELM passes cosinc_col/cosinc_patch); with fineTOP off
+  // the builder points it at coszen itself. cos_slope scales the canopy's
+  // leaf and stem area to the slope (ELM: elaislope/esaislope).
+  bool use_finetop = false;
+  DECLARE_DEVICE_VIEW(1DReal, cosinc);      // (C)
+  DECLARE_DEVICE_VIEW(1DReal, cos_slope);   // (C), read only when use_finetop
 };
 
 } // namespace KELM

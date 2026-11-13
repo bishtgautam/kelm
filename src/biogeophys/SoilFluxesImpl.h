@@ -585,6 +585,17 @@ static void SoilFluxesNatural(SoilFluxesData &d) {
                   + fh2o * t_h2osfc_b * t_h2osfc_b * t_h2osfc_b * t_h2osfc_b;
         }
 
+        if (d.use_finetop) {
+          // ELM: SoilFluxesMod :: SoilFluxes (use_finetop_rad, non-urban)
+          const double cs = d.cos_slope(c);
+          d.eflx_soil_grnd(p) =
+              (1.0 - fse) * d.sabg_soil(p) + fse * d.sabg_snow(p)
+              + d.dlrad(p)
+              + (1 - d.frac_veg_nosno(p)) * emg_c * forc_lw
+              - emg_c * SB * lw_grnd / cs
+              - emg_c * SB * t_grnd0_c * t_grnd0_c * t_grnd0_c * (4.0 * tinc_c) / cs
+              - (d.eflx_sh_grnd(p) + d.qflx_evap_soi(p) * htvp_c);
+        } else {
         d.eflx_soil_grnd(p) =
             (1.0 - fse) * d.sabg_soil(p) + fse * d.sabg_snow(p)
             + d.dlrad(p)
@@ -592,6 +603,7 @@ static void SoilFluxesNatural(SoilFluxesData &d) {
             - emg_c * SB * lw_grnd
             - emg_c * SB * t_grnd0_c * t_grnd0_c * t_grnd0_c * (4.0 * tinc_c)
             - (d.eflx_sh_grnd(p) + d.qflx_evap_soi(p) * htvp_c);
+        }
 
 
         // ── Total fluxes ──
@@ -667,10 +679,19 @@ static void SoilFluxesNatural(SoilFluxesData &d) {
                     + fh2o * t_h2osfc_b * t_h2osfc_b * t_h2osfc_b * t_h2osfc_b;
           }
 
+          if (d.use_finetop) {
+            // ELM: SoilFluxesMod :: SoilFluxes (use_finetop_rad, non-urban)
+            const double cs = d.cos_slope(c);
+            d.eflx_lwrad_out(p) = d.ulrad(p)
+                + (1 - d.frac_veg_nosno(p)) * (1.0 - emg_c) * forc_lw
+                + (1 - d.frac_veg_nosno(p)) * emg_c * SB * lw_grnd2 / cs
+                + 4.0 * emg_c * SB * t_grnd0_c * t_grnd0_c * t_grnd0_c * tinc_c / cs;
+          } else {
           d.eflx_lwrad_out(p) = d.ulrad(p)
               + (1 - d.frac_veg_nosno(p)) * (1.0 - emg_c) * forc_lw
               + (1 - d.frac_veg_nosno(p)) * emg_c * SB * lw_grnd2
               + 4.0 * emg_c * SB * t_grnd0_c * t_grnd0_c * t_grnd0_c * tinc_c;
+          }
 
           d.eflx_lwrad_net(p) = d.eflx_lwrad_out(p) - forc_lw;
         }

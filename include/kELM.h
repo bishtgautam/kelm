@@ -2314,6 +2314,21 @@ KELM_EXTERN void kELMSetCellLonRad(kELMType elm, const double *values, int lengt
 /// skips air density, for the init-albedo call that runs before forcing.
 KELM_EXTERN void kELMComputeForcingDerived(kELMType elm, double jday, double declin,
                                              int compute_rho, kELMErrorCode *status);
+/// fineTOP grid-scale topographic radiation (ELM: use_finetop_rad), 0 or 1.
+/// Off by default. Call once, after the cell's terrain (cell:slope_deg,
+/// aspect_deg, sky_view_factor, terrain_config_factor, horizon_angle_deg) is set.
+KELM_EXTERN void kELMSetUseFinetopRad(kELMType elm, int on, kELMErrorCode *status);
+/// Cold start: every patch's outgoing longwave = sb * t_grnd^4, as ELM's
+/// veg_ef_init sets it, so the first lnd2atm (the init export, and fineTOP's
+/// first terrain longwave) sees ELM's value. Call before that export on a
+/// startup; a restart carries the real value.
+KELM_EXTERN void kELMSeedEflxLwradOutColdStart(kELMType elm, double sb, kELMErrorCode *status);
+/// fineTOP: adjust each cell's radiation forcing for its terrain, keeping the
+/// plane-parallel values. Every step, after the forcing push and before the
+/// surfaces gather it (jday, declin: ELM's nextsw_cday, declinp1). A no-op
+/// with fineTOP off.
+KELM_EXTERN void kELMTopographicEffectsOnRadiation(kELMType elm, double jday, double declin,
+                                                   kELMErrorCode *status);
 /// The cell-level container (forcing, derived quantities, statics), one entry
 /// per rank-local gridcell; call once after kELMCreate.
 KELM_EXTERN void kELMAllocateCells(kELMType elm, int numCells, kELMErrorCode *status);

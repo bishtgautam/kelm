@@ -128,8 +128,16 @@ void CanopyFluxesPatch(int p,
 
   // ── LW radiation coefficients ─────────────────────────────────────
   const double air = emv * (1.0 + (1.0 - emv) * (1.0 - emg)) * forc_lwrad;
-  const double bir = -(2.0 - emv * (1.0 - emg)) * emv * SB;
-  const double cir = emv * emg * SB;
+  double bir = -(2.0 - emv * (1.0 - emg)) * emv * SB;
+  double cir = emv * emg * SB;
+  // fineTOP: emission per unit horizontal area of a sloped surface.
+  // ELM: CanopyFluxesMod :: CanopyFluxes (use_finetop_rad)
+  const bool finetop = col.use_finetop;
+  const double cos_slope = finetop ? col.cos_slope(c) : 1.0;
+  if (finetop) {
+    bir = bir / cos_slope;
+    cir = cir / cos_slope;
+  }
 
   // ── QSat at initial leaf temperature ──────────────────────────────
   double es_l, esdT_l, qsatl, qsatldT;
@@ -595,6 +603,16 @@ void CanopyFluxesPatch(int p,
   patch.rh_ref2m(p)   = rh_ref2m_val;
 
   // ── Downward / upward longwave radiation ──────────────────────────
+  if (finetop) {
+    // ELM: CanopyFluxesMod :: CanopyFluxes (use_finetop_rad dlrad/ulrad)
+    patch.dlrad(p) = (1.0 - emv) * emg * forc_lwrad
+        + emv * emg * SB * Kokkos::pow(tlbef, 3.0) * (tlbef + 4.0 * dt_veg_val) / cos_slope;
+
+    patch.ulrad(p) = ((1.0 - emg) * (1.0 - emv) * (1.0 - emv) * forc_lwrad
+        + emv * (1.0 + (1.0 - emg) * (1.0 - emv))
+          * SB * Kokkos::pow(tlbef, 3.0) * (tlbef + 4.0 * dt_veg_val) / cos_slope
+        + emg * (1.0 - emv) * SB * lw_grnd_post / cos_slope);
+  } else {
   patch.dlrad(p) = (1.0 - emv) * emg * forc_lwrad
       + emv * emg * SB * Kokkos::pow(tlbef, 3.0) * (tlbef + 4.0 * dt_veg_val);
 
@@ -602,6 +620,7 @@ void CanopyFluxesPatch(int p,
       + emv * (1.0 + (1.0 - emg) * (1.0 - emv))
         * SB * Kokkos::pow(tlbef, 3.0) * (tlbef + 4.0 * dt_veg_val)
       + emg * (1.0 - emv) * SB * lw_grnd_post;
+  }
 
   // ── Ground flux derivatives (for soil temperature solver) ─────────
   const double cgrnds_val = CPAIR * forc_rho * wtg * wtal;

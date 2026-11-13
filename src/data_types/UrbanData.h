@@ -647,6 +647,13 @@ struct UrbanData {
   DECLARE_DEVICE_VIEW(1DReal, forcLwDown)   // ELM: top_af%lwrad (UrbanRadiation forc_lwrad) — downwelling longwave [W/m²] (L)
   DECLARE_DEVICE_VIEW(2DReal, forcSolad)    // ELM: top_af%solad (UrbanRadiation forc_solad) — direct beam [W/m²] (L, NUMRAD)
   DECLARE_DEVICE_VIEW(2DReal, forcSolai)    // ELM: top_af%solai (UrbanRadiation forc_solai) — diffuse [W/m²] (L, NUMRAD)
+  // The plane-parallel forcing UrbanRadiation and urban fsr read (ELM:
+  // top_af%lwrad_pp, solad_pp, solai_pp). Equal to the three above unless
+  // fineTOP is on, when those carry the terrain-adjusted forcing that
+  // urban SoilFluxes and BalanceCheck read.
+  DECLARE_DEVICE_VIEW(1DReal, forcLwDownPP)
+  DECLARE_DEVICE_VIEW(2DReal, forcSoladPP)
+  DECLARE_DEVICE_VIEW(2DReal, forcSolaiPP)
 
   // ── Per-surface radiation data (5 surface types) ───────────────────
 
@@ -755,6 +762,9 @@ struct UrbanData {
     ALLOCATE_DEVICE_VIEW(forcLwDown, Array1DReal, nLandunits)
     ALLOCATE_DEVICE_VIEW(forcSolad,  Array2DReal, nLandunits, nBands)
     ALLOCATE_DEVICE_VIEW(forcSolai,  Array2DReal, nLandunits, nBands)
+    ALLOCATE_DEVICE_VIEW(forcLwDownPP, Array1DReal, nLandunits)
+    ALLOCATE_DEVICE_VIEW(forcSoladPP,  Array2DReal, nLandunits, nBands)
+    ALLOCATE_DEVICE_VIEW(forcSolaiPP,  Array2DReal, nLandunits, nBands)
 
     // Snow fractions
 

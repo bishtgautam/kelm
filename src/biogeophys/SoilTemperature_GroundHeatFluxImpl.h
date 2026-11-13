@@ -55,13 +55,22 @@ inline void ComputeGroundHeatFluxAndDeriv(const GroundHeatFluxData &d) {
         const int p_lyr_top = (d.snl(c) < 0) ? (-d.snl(c) - 1) : NLEVSNO;
 
         const double emg = d.emg(c);
-        const double dle = 4.0 * emg * sb * d.t_grnd(c) * d.t_grnd(c) * d.t_grnd(c);
+        double dle = 4.0 * emg * sb * d.t_grnd(c) * d.t_grnd(c) * d.t_grnd(c);
         const double ts = d.t_soisno(c, j_soil1);
         const double tn = d.t_soisno(c, lyr_top);
         const double th = d.t_h2osfc(c);
-        const double le_soil   = emg * sb * ts * ts * ts * ts;
-        const double le_snow   = emg * sb * tn * tn * tn * tn;
-        const double le_h2osfc = emg * sb * th * th * th * th;
+        double le_soil   = emg * sb * ts * ts * ts * ts;
+        double le_snow   = emg * sb * tn * tn * tn * tn;
+        double le_h2osfc = emg * sb * th * th * th * th;
+        if (d.use_finetop) {
+          // ELM: SoilTemperatureMod :: ComputeGroundHeatFluxAndDeriv
+          //      (use_finetop_rad, non-urban)
+          const double cs = d.cos_slope(c);
+          dle       = dle / cs;
+          le_snow   = le_snow / cs;
+          le_soil   = le_soil / cs;
+          le_h2osfc = le_h2osfc / cs;
+        }
 
         const int np = d.npfts(c);
         const int p0 = d.pfti(c);

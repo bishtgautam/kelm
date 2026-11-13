@@ -185,6 +185,23 @@ void SnicarAdRtColumn(const int c, const SnicarData &d,
     }
   }
 
+  // fineTOP: the snow seen by the sun is the mass per unit slope area.
+  // A pack with no layers scales only the invented layer, a layered pack
+  // every slot, as ELM does.
+  // ELM: SnowSnicarMod :: SNICAR_AD_RT (use_finetop_rad block)
+  if (d.use_finetop) {
+    const double cs = d.cos_slope(c);
+    if (flg_nosnl == 1) {
+      h2o_liq[snl_btm] = h2o_liq[snl_btm] * cs;
+      h2o_ice[snl_btm] = h2o_ice[snl_btm] * cs;
+    } else {
+      for (int i = 0; i < NLEVSNO; ++i) {
+        h2o_liq[i] = h2o_liq[i] * cs;
+        h2o_ice[i] = h2o_ice[i] * cs;
+      }
+    }
+  }
+
   const double exp_min = Kokkos::exp(-argmax);
   const double mu_not  = Kokkos::fmax(coszen, cp01);
 

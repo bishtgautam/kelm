@@ -17,6 +17,10 @@ namespace KELM {
 struct GroundHeatFluxData {
   int numCols = 0;
   double sb = 0.0;   ///< Stefan-Boltzmann, from shr_const_mod
+  /// fineTOP (ELM: use_finetop_rad): emission per unit horizontal area of
+  /// the slope. Natural (non-urban) columns; cos_slope (C) read only then.
+  bool use_finetop = false;
+  DECLARE_DEVICE_VIEW(1DReal, cos_slope);
 
   // -- column topology and state --
   DECLARE_DEVICE_VIEW(1DI4,   npfts);

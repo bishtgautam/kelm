@@ -188,6 +188,19 @@ target_link_libraries(test_surface_albedo_top
 
 add_test(NAME SurfaceAlbedoTopTests COMMAND test_surface_albedo_top)
 
+# fineTOP forcing adjustment, cosinc and solar azimuth vs ELM
+add_executable(test_topographic_radiation
+    test_topographic_radiation.cpp
+)
+
+target_link_libraries(test_topographic_radiation
+    kelm
+    kokkoscore
+    gtest
+)
+
+add_test(NAME TopographicRadiationTests COMMAND test_topographic_radiation)
+
 # Test executable for the history-output registry
 add_executable(test_history
     test_history.cpp

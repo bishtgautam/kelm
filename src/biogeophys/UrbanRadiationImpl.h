@@ -111,7 +111,7 @@ WallDistrib DistributeFromWall(const Real radiation,
 ///   3. Iterate until max absorbed flux < 0.001 W/m² or 50 iterations
 ///
 /// Reads from UrbanData:
-///   forcLwDown, canyonHWR, wtRoadPerv, viewFactors,
+///   forcLwDownPP, canyonHWR, wtRoadPerv, viewFactors,
 ///   {roof,sunlitWall,shadedWall,imperviousRoad,perviousRoad}.{emissivity,temperature}
 ///
 /// Stores to UrbanData:
@@ -121,7 +121,7 @@ KOKKOS_INLINE_FUNCTION
 void UrbanLongwaveLandunit(const int l, const UrbanData& urban) {
 
   // ── Read scalar inputs for this landunit ──────────────────────────
-  const Real lwdown    = urban.forcLwDown(l);
+  const Real lwdown    = urban.forcLwDownPP(l);   // ELM: top_af%lwrad_pp
   const Real hwr       = urban.canyonHWR(l);
   const Real wt_perv   = urban.wtRoadPerv(l);
   const Real wt_imperv = 1.0 - wt_perv;
@@ -315,7 +315,7 @@ void UrbanShortwaveSurface(
 /// Compute absorbed shortwave for all 5 urban surfaces of one landunit.
 ///
 /// Reads from UrbanData:
-///   forcSolad, forcSolai  (atmospheric forcing, per landunit × band)
+///   forcSoladPP, forcSolaiPP  (plane-parallel forcing, per landunit × band)
 ///   {roof,sunlitWall,shadedWall,imperviousRoad,perviousRoad}.{sabsDir,sabsDif}
 ///
 /// Stores to UrbanData:
@@ -323,11 +323,11 @@ void UrbanShortwaveSurface(
 // ELM: UrbanRadiationMod :: UrbanRadiation (absorbed shortwave block)
 KOKKOS_INLINE_FUNCTION
 void UrbanShortwaveLandunit(const int l, const UrbanData& urban) {
-  UrbanShortwaveSurface(l, urban.roof.rad, urban.roof.energy,           urban.forcSolad, urban.forcSolai);
-  UrbanShortwaveSurface(l, urban.sunlitWall.rad, urban.sunlitWall.energy,     urban.forcSolad, urban.forcSolai);
-  UrbanShortwaveSurface(l, urban.shadedWall.rad, urban.shadedWall.energy,     urban.forcSolad, urban.forcSolai);
-  UrbanShortwaveSurface(l, urban.imperviousRoad.rad, urban.imperviousRoad.energy, urban.forcSolad, urban.forcSolai);
-  UrbanShortwaveSurface(l, urban.perviousRoad.rad, urban.perviousRoad.energy,   urban.forcSolad, urban.forcSolai);
+  UrbanShortwaveSurface(l, urban.roof.rad, urban.roof.energy,           urban.forcSoladPP, urban.forcSolaiPP);
+  UrbanShortwaveSurface(l, urban.sunlitWall.rad, urban.sunlitWall.energy,     urban.forcSoladPP, urban.forcSolaiPP);
+  UrbanShortwaveSurface(l, urban.shadedWall.rad, urban.shadedWall.energy,     urban.forcSoladPP, urban.forcSolaiPP);
+  UrbanShortwaveSurface(l, urban.imperviousRoad.rad, urban.imperviousRoad.energy, urban.forcSoladPP, urban.forcSolaiPP);
+  UrbanShortwaveSurface(l, urban.perviousRoad.rad, urban.perviousRoad.energy,   urban.forcSoladPP, urban.forcSolaiPP);
 }
 
 } // namespace KELM

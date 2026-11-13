@@ -241,6 +241,11 @@ struct Lnd2AtmData {
   // and each urban surface's patch (indexed by urban landunit).
   Array1DReal nat_alb[4], lake_alb[4], urb_alb[4][5];
   Kokkos::View<HistKernel1D *> k1d;
+  // fineTOP only: the four reflected-solar cell means the apparent albedo
+  // needs (ELM: lnd2atm_vars%fsr_{vis,nir}_{d,i}_grc), and their table.
+  Array1DReal fsr_out;   // fsr_out(f*ncell + c), f = vis_d, vis_i, nir_d, nir_i
+  Kokkos::View<HistKernel1D *> k1d_fsr;
+  bool fsr_built = false;
 };
 
 /// Combine one step's value into hbuf per avgflag — ELM's hist_update_hbuf

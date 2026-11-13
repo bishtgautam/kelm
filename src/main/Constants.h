@@ -70,6 +70,7 @@ constexpr int ISTURB_MD   = 9;
 // ---------- Grid dimensions ----------
 
 constexpr int NUMRAD   = 2;    // Number of radiation bands (VIS, NIR)
+constexpr int NDIR_HORIZON_ANGLE = 8; // ELM: elm_varpar ndir_horizon_angle (fineTOP horizon directions)
 constexpr int NLEVSNO  = 5;    // Maximum snow layers
 constexpr int NLEVSOI  = 10;   // Number of hydrologically active soil layers
 constexpr int NLEVGRND = 15;   // Total soil + bedrock layers

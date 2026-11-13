@@ -226,7 +226,8 @@ inline void ComputeSoilAlbedo(const SurfaceAlbedoData &d) {
           d.albsod(c, ib) = 0.0; d.albsoi(c, ib) = 0.0;
           d.albgrd(c, ib) = 0.0; d.albgri(c, ib) = 0.0;
         }
-        if (d.coszen(c) <= 0.0) return;
+        // ELM passes cosinc_col here (= coszen_col without fineTOP).
+        if (d.cosinc(c) <= 0.0) return;
         const int isc = d.soil_color(c);
         if (isc < 1 || isc > MXSOIL_COLOR) return;   // colour 0 = no soil albedo
         const double inc = Kokkos::fmax(0.11 - 0.40 * d.h2osoi_vol(c, 0), 0.0);
@@ -342,7 +343,13 @@ inline void ComputeCanopyTwoStream(const SurfaceAlbedoData &d) {
           return;
         }
 
-        const double cosz = Kokkos::fmax(0.001, d.coszen(c));
+        // ELM's TwoStream gets cosinc_patch (= coszen without fineTOP).
+        const double cosz = Kokkos::fmax(0.001, d.cosinc(c));
+        // fineTOP: leaf and stem area projected onto the slope (ELM:
+        // elaislope/esaislope). The unscaled elai_p/esai_p still weight the
+        // leaf and stem optics, as ELM's wl/ws do.
+        const double elai_s = d.use_finetop ? elai_p * d.cos_slope(c) : elai_p;
+        const double esai_s = d.use_finetop ? esai_p * d.cos_slope(c) : esai_p;
         double chil = Kokkos::fmin(Kokkos::fmax(d.xl(p), -0.4), 0.6);
         if (Kokkos::fabs(chil) <= 0.01) chil = 0.01;
         const double phi1 = 0.5 - 0.633 * chil - 0.330 * chil * chil;
@@ -387,8 +394,8 @@ inline void ComputeCanopyTwoStream(const SurfaceAlbedoData &d) {
           const double p2 = b - avmu * h;
           const double p3 = b + tmp0;
           const double p4 = b - tmp0;
-          const double s1 = Kokkos::exp(-Kokkos::fmin(h * (elai_p + esai_p), 40.0));
-          const double s2 = Kokkos::exp(-Kokkos::fmin(twostext * (elai_p + esai_p), 40.0));
+          const double s1 = Kokkos::exp(-Kokkos::fmin(h * (elai_s + esai_s), 40.0));
+          const double s2 = Kokkos::exp(-Kokkos::fmin(twostext * (elai_s + esai_s), 40.0));
 
           // ---- direct beam ----
           double u1 = b - c1 / Kokkos::fmax(d.albgrd(c, ib), MPE);
@@ -473,10 +480,10 @@ inline void ComputeCanopyTwoStream(const SurfaceAlbedoData &d) {
           const double fabi_sha = d.fabi(p, ib) - fabi_sun;
 
           if (ib == 0) {
-            const double t1 = Kokkos::fmin(twostext * (elai_p + esai_p), 40.0);
+            const double t1 = Kokkos::fmin(twostext * (elai_s + esai_s), 40.0);
             const double fsunz = (1.0 - s2) / Kokkos::fmax(t1, MPE);
             d.fsun_z(p) = fsunz;
-            const double laisum = elai_p + esai_p;
+            const double laisum = elai_s + esai_s;
             if (fsunz > 0.0 && laisum > 0.0) {
               d.fabd_sun_z(p) = fabd_sun / (fsunz * laisum);
               d.fabi_sun_z(p) = fabi_sun / (fsunz * laisum);
@@ -486,11 +493,11 @@ inline void ComputeCanopyTwoStream(const SurfaceAlbedoData &d) {
               d.fabi_sha_z(p) = fabi_sha / ((1.0 - fsunz) * laisum);
             }
             const double extkb = twostext;
-            double vsun = (1.0 - Kokkos::exp(-(EXTKN + extkb) * elai_p)) / (EXTKN + extkb);
-            double vsha = (1.0 - Kokkos::exp(-EXTKN * elai_p)) / EXTKN - vsun;
-            if (elai_p > 0.0) {
-              vsun /= (fsunz * elai_p);
-              vsha /= ((1.0 - fsunz) * elai_p);
+            double vsun = (1.0 - Kokkos::exp(-(EXTKN + extkb) * elai_s)) / (EXTKN + extkb);
+            double vsha = (1.0 - Kokkos::exp(-EXTKN * elai_s)) / EXTKN - vsun;
+            if (elai_s > 0.0) {
+              vsun /= (fsunz * elai_s);
+              vsha /= ((1.0 - fsunz) * elai_s);
             } else {
               vsun = 0.0; vsha = 0.0;
             }

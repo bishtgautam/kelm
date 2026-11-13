@@ -368,11 +368,22 @@ void kELMLakeGatherForcing(kELMType elm, kELMErrorCode *status) {
           lc.forc_snow(c) = have_precip ? snow(g) : 0.0;
           lc.qflx_floodg(c) = 0.0;
         });
+    // fineTOP: the driver pushes the coupler's shortwave per lake patch, but
+    // the lake must see the terrain-adjusted forcing on its cell (ELM's lake
+    // SurfaceRadiation reads top_af%solad/solai after the adjustment).
+    const bool finetop = elm->useFinetopRad;
     Kokkos::parallel_for("LakeForcingHeight", elm->numLakePatches,
         KOKKOS_LAMBDA(const int p) {
           lp.forc_hgt_u_patch(p) = lp.forc_hgt(p);
           lp.forc_hgt_t_patch(p) = lp.forc_hgt(p);
           lp.forc_hgt_q_patch(p) = lp.forc_hgt(p);
+          if (finetop) {
+            const int g = lc.col_gridcell(lp.patch_column(p));
+            for (int ib = 0; ib < NUMRAD; ++ib) {
+              lp.forc_solad(p, ib) = cell.forc_solad(g, ib);
+              lp.forc_solai(p, ib) = cell.forc_solai(g, ib);
+            }
+          }
         });
     Kokkos::fence();
     *status = have_precip ? KELM_SUCCESS : KELM_ERR_INVALID_ARGUMENT;
@@ -399,10 +410,18 @@ static void EnsureLakeSnicarScratch(::_p_kELM *elm) {
 static void SeedLakeSnicar(::_p_kELM *elm, KELM::SnicarData &sd) {
   auto lc = elm->lakeCol;
   auto cell = elm->cell;
+  const bool finetop = elm->useFinetopRad;
+  sd.use_finetop = finetop;
+  if (finetop && static_cast<int>(sd.cos_slope.extent(0)) != elm->numLakeColumns)
+    sd.cos_slope = KELM::Array1DReal("lake_snicar_cos_slope", elm->numLakeColumns);
+  auto cs = sd.cos_slope;
   Kokkos::parallel_for("SeedLakeSnicar", elm->numLakeColumns,
       KOKKOS_LAMBDA(const int c) {
         sd.snl(c)    = lc.snl(c);
-        sd.coszen(c) = cell.coszen(lc.col_gridcell(c));
+        if (finetop) cs(c) = cell.cos_slope(lc.col_gridcell(c));
+        // fineTOP: ELM passes cosinc_col to SNICAR.
+        sd.coszen(c) = finetop ? cell.cosinc(lc.col_gridcell(c))
+                               : cell.coszen(lc.col_gridcell(c));
         sd.h2osno(c) = lc.h2osno(c);
         for (int e = 0; e < NLEVSNO; ++e) {
           sd.h2osno_liq(c, e) = lc.h2osoi_liq(c, e);
@@ -439,6 +458,7 @@ void kELMComputeSurfaceAlbedoLake(kELMType elm, kELMErrorCode *status) {
     auto lp = elm->lakePatch;
     auto cell = elm->cell;
     const bool use_top = elm->useTopSolarRad;
+    const bool finetop = elm->useFinetopRad;
     const double jday = elm->orbJday, declin = elm->orbDeclin;
     Kokkos::parallel_for("SurfaceAlbedoLake", elm->numLakePatches,
         KOKKOS_LAMBDA(const int p) {
@@ -466,7 +486,10 @@ void kELMComputeSurfaceAlbedoLake(kELMType elm, kELMErrorCode *status) {
             lc.flx_absiv(c, i) = 0.0;
             lc.flx_absin(c, i) = 0.0;
           }
-          if (cz <= 0.0) return;
+          // fineTOP: SoilAlbedo gets cosinc (floored at 0.1, so it runs at
+          // night too); the ground combine and the patch path keep coszen.
+          const double ci = finetop ? cell.cosinc(lc.col_gridcell(c)) : cz;
+          if (ci <= 0.0) return;
           const double tg = lc.t_grnd(c);
           // ELM SurfaceAlbedoType. Band 0 visible, band 1 near-IR.
           constexpr double ALBLAK[NUMRAD]   = {0.60, 0.40}; // ELM: alblak (frozen lake)
@@ -477,13 +500,13 @@ void kELMComputeSurfaceAlbedoLake(kELMType elm, kELMErrorCode *status) {
             // clause of the unfrozen test never fires.
             if (tg > TFRZ) {
               // ELM: "unfrozen lake, wetland" -- BATS open water.
-              sod = 0.05 / (Kokkos::fmax(0.001, cz) + 0.15);
+              sod = 0.05 / (Kokkos::fmax(0.001, ci) + 0.15);
               soi = 0.10;
             } else if (lc.snl(c) == 0) {
               // ELM: frozen lake, crude surface frozen fraction (Mironov 2010).
               const double sicefr = 1.0 - Kokkos::exp(-CALB * (TFRZ - tg) / TFRZ);
               sod = sicefr * ALBLAK[ib] + (1.0 - sicefr) *
-                    Kokkos::fmax(ALBLAKWI[ib], 0.05 / (Kokkos::fmax(0.001, cz) + 0.15));
+                    Kokkos::fmax(ALBLAKWI[ib], 0.05 / (Kokkos::fmax(0.001, ci) + 0.15));
               soi = sicefr * ALBLAK[ib] + (1.0 - sicefr) * Kokkos::fmax(ALBLAKWI[ib], 0.10);
             } else {
               sod = ALBLAK[ib];
@@ -491,6 +514,7 @@ void kELMComputeSurfaceAlbedoLake(kELMType elm, kELMErrorCode *status) {
             }
             lc.albsod(c, ib) = sod;
             lc.albsoi(c, ib) = soi;
+            if (cz <= 0.0) continue;   // fineTOP night: soil albedo only
             lc.albgrd(c, ib) = sod; // frac_sno = 0 over lake, as ELM's
             lc.albgri(c, ib) = soi;
             lp.albd(p, ib) = lc.albgrd(c, ib); // non-vegetated: ftdd 1, ftid 0, ftii 1

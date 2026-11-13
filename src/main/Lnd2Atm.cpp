@@ -185,7 +185,50 @@ void Lnd2AtmBuildTable(_p_kELM &e) {
                                 [&](UrbanSurfaceRef &) { return ucz; });
   }
 
-  // The kernel table.
+  // fineTOP: reflected solar, for the apparent albedo (ELM's p2g urbanf).
+  std::vector<Source> fsrc;
+  if (e.useFinetopRad) {
+    fsrc.push_back(patchField(P.fsr_vis_d, LP.fsr_vis_d, S::URBANF,
+                              [](UrbanSurfaceRef &u) { return u.energy.fsr_vis_d; }));
+    fsrc.push_back(patchField(P.fsr_vis_i, LP.fsr_vis_i, S::URBANF,
+                              [](UrbanSurfaceRef &u) { return u.energy.fsr_vis_i; }));
+    fsrc.push_back(patchField(P.fsr_nir_d, LP.fsr_nir_d, S::URBANF,
+                              [](UrbanSurfaceRef &u) { return u.energy.fsr_nir_d; }));
+    fsrc.push_back(patchField(P.fsr_nir_i, LP.fsr_nir_i, S::URBANF,
+                              [](UrbanSurfaceRef &u) { return u.energy.fsr_nir_i; }));
+    d.fsr_out = Array1DReal("lnd2atm_fsr_out", static_cast<size_t>(4) * nc);
+  }
+
+  // The kernel tables.
+  auto makeKernel = [&](const Source &s, double *hbuf) {
+    HistKernel1D k;
+    std::memset(&k, 0, sizeof(k));
+    k.hbuf = hbuf;
+    k.src = s.nat.data();
+    k.flag = static_cast<int>(AvgFlag::INST);
+    k.patch_level = s.patch;
+    k.rule = static_cast<int>(lake ? s.lake_rule : LakeRule::NATURAL_ONLY);
+    if (lake && (s.lake_rule == R::COL || s.lake_rule == R::PATCH)) k.lsrc = s.lake.data();
+    k.urule = static_cast<int>(s.urban_rule);
+    if (urb)
+      for (int i = 0; i < 5; ++i) k.usrc[i] = s.urb[i].data();
+    k.uscale = (s.scale == S::URBANF) ? e.hist.urb_col_sf.data()
+             : (s.scale == S::URBANS) ? e.hist.urb_col_ss.data()
+             : nullptr;
+    k.scaled = (k.uscale != nullptr);
+    return k;
+  };
+  if (!fsrc.empty()) {
+    std::vector<HistKernel1D> tf;
+    for (size_t f = 0; f < fsrc.size(); ++f)
+      tf.push_back(makeKernel(fsrc[f], d.fsr_out.data() + f * nc));
+    d.k1d_fsr = Kokkos::View<HistKernel1D *>("lnd2atm_k1d_fsr", tf.size());
+    Kokkos::View<HistKernel1D *, Kokkos::HostSpace, Kokkos::MemoryTraits<Kokkos::Unmanaged>>
+        hf(tf.data(), tf.size());
+    Kokkos::deep_copy(d.k1d_fsr, hf);
+    d.fsr_built = true;
+  }
+
   std::vector<HistKernel1D> t(L2A::NFIELD);
   for (int f = 0; f < L2A::NFIELD; ++f) {
     const Source &s = src[f];
@@ -214,6 +257,53 @@ void Lnd2AtmBuildTable(_p_kELM &e) {
   d.built = true;
 }
 
+/// fineTOP's part of lnd2atm: the outgoing longwave scaled by the sky view
+/// factor (what the atmosphere sees of a cell in a valley), and the apparent
+/// albedo -- reflected solar over the plane-parallel incident, x sky view --
+/// in place of the albedo the coupler gets. Before the albedo is replaced,
+/// it and the scaled longwave are kept on the cell for the next step's
+/// forcing adjustment, which reads lnd2atm's albd_grc and eflx_lwrad_out_grc.
+// ELM: lnd2atmMod :: lnd2atm_minimal (use_finetop_rad blocks)
+void Lnd2AtmFinetop(_p_kELM &e) {
+  Lnd2AtmData &d = e.lnd2atm;
+  const int nc = e.numNaturalColumns;
+  if (d.fsr_built)
+    RunHistKernel1D(e, d.k1d_fsr, 4, 0, d.col_npfts, d.col_pfti, d.wtcol);
+  const auto out = d.out;
+  const auto fsr = d.fsr_out;
+  const auto cell = e.cell;
+  const auto col_gridcell = e.naturalCol.col_gridcell;
+  const bool have_fsr = d.fsr_built;
+  Kokkos::parallel_for("Lnd2AtmFinetop", nc, KOKKOS_LAMBDA(const int c) {
+    const int g = col_gridcell(c);
+    const double svf = cell.sky_view_factor(g);
+    auto o = [&](int f) -> double & { return out(static_cast<size_t>(f) * nc + c); };
+    o(L2A::FIRE) = o(L2A::FIRE) * svf;
+    // Last step's gridcell albedo and longwave, for the forcing adjustment.
+    for (int b = 0; b < NUMRAD; ++b) {
+      cell.l2a_albd(g, b) = o(L2A::ALBD_VIS + b);
+      cell.l2a_albi(g, b) = o(L2A::ALBI_VIS + b);
+    }
+    cell.l2a_lwup(g) = o(L2A::FIRE);
+    // Apparent albedo; 1 where there is no incident radiation.
+    double fv[4] = {0.0, 0.0, 0.0, 0.0};   // vis_d, vis_i, nir_d, nir_i
+    if (have_fsr)
+      for (int f = 0; f < 4; ++f) fv[f] = fsr(static_cast<size_t>(f) * nc + c);
+    double ad[NUMRAD] = {1.0, 1.0}, ai[NUMRAD] = {1.0, 1.0};
+    if (cell.forc_solad_pp(g, 0) > 0.0) ad[0] = fv[0] / cell.forc_solad_pp(g, 0) * svf;
+    if (cell.forc_solad_pp(g, 1) > 0.0) ad[1] = fv[2] / cell.forc_solad_pp(g, 1) * svf;
+    if (cell.forc_solai_pp(g, 0) > 0.0) ai[0] = fv[1] / cell.forc_solai_pp(g, 0) * svf;
+    if (cell.forc_solai_pp(g, 1) > 0.0) ai[1] = fv[3] / cell.forc_solai_pp(g, 1) * svf;
+    for (int b = 0; b < NUMRAD; ++b) {
+      if (ad[b] > 1.0) ad[b] = 1.0;
+      if (ai[b] > 1.0) ai[b] = 1.0;
+      o(L2A::ALBD_VIS + b) = ad[b];
+      o(L2A::ALBI_VIS + b) = ai[b];
+    }
+  });
+  Kokkos::fence();
+}
+
 void ComputeLnd2Atm(_p_kELM &e) {
   KELM_TIMER("kELM::Lnd2Atm", 1);
   Lnd2AtmData &d = e.lnd2atm;
@@ -221,7 +311,8 @@ void ComputeLnd2Atm(_p_kELM &e) {
   const bool lake = e.lakeSurfaceAllocated && e.hist.wt_nat.size() > 0;
   const bool urb = e.urbanSurfaceAllocated && e.hist.wt_nat.size() > 0 &&
                    e.hist.urb_lun_ptr.size() > 0;
-  if (!d.built || d.lake != lake || d.urb != urb) Lnd2AtmBuildTable(e);
+  if (!d.built || d.lake != lake || d.urb != urb || (e.useFinetopRad && !d.fsr_built))
+    Lnd2AtmBuildTable(e);
 
   // The albedo bands, this step's.
   for (int b = 0; b < 2; ++b) {
@@ -239,6 +330,7 @@ void ComputeLnd2Atm(_p_kELM &e) {
       }
   }
   RunHistKernel1D(e, d.k1d, L2A::NFIELD, 0, d.col_npfts, d.col_pfti, d.wtcol);
+  if (e.useFinetopRad) Lnd2AtmFinetop(e);
 }
 
 } // namespace KELM
@@ -271,6 +363,46 @@ void kELMLnd2AtmSetPatchMap(kELMType elm, const int *col_npfts, const int *col_p
     Kokkos::deep_copy(d.wtcol, hw);
     d.mapped = true;
     d.built = false;
+    *status = KELM_SUCCESS;
+  } catch (...) {
+    *status = KELM_ERR_INTERNAL;
+  }
+}
+
+// ELM: VegetationDataType :: veg_ef_init (eflx_lwrad_out = sb * t_grnd**4)
+void kELMSeedEflxLwradOutColdStart(kELMType elm, double sb, kELMErrorCode *status) {
+  if (!KELM::ValidateInputs(elm, status)) return;
+  try {
+    // The first lnd2atm of a startup -- the coupler's export at init, and
+    // under fineTOP the terrain longwave of the first step -- reads every
+    // patch's outgoing longwave before any step has computed it. ELM's cold
+    // start sets it to the ground's black-body emission; kELM's views start
+    // at zero.
+    const auto np = elm->naturalPatch;
+    const auto nc = elm->naturalCol;
+    Kokkos::parallel_for("ColdLwradNatural", elm->numNaturalPatches, KOKKOS_LAMBDA(const int p) {
+      const double tg = nc.t_grnd(np.patch_column(p));
+      np.eflx_lwrad_out(p) = sb * tg * tg * tg * tg;
+    });
+    if (elm->lakeSurfaceAllocated) {
+      const auto lp = elm->lakePatch;
+      const auto lc = elm->lakeCol;
+      Kokkos::parallel_for("ColdLwradLake", elm->numLakePatches, KOKKOS_LAMBDA(const int p) {
+        const double tg = lc.t_grnd(lp.patch_column(p));
+        lp.eflx_lwrad_out(p) = sb * tg * tg * tg * tg;
+      });
+    }
+    if (elm->urbanSurfaceAllocated) {
+      for (int sf = 0; sf < 5; ++sf) {
+        const KELM::UrbanSurfaceRef r = KELM::MakeUrbanSurfaceRef(*elm, sf);
+        const auto en = r.energy;
+        Kokkos::parallel_for("ColdLwradUrban", elm->numUrbanLandunits, KOKKOS_LAMBDA(const int k) {
+          const double tg = en.t_grnd(k);
+          en.eflx_lwrad_out(k) = sb * tg * tg * tg * tg;
+        });
+      }
+    }
+    Kokkos::fence();
     *status = KELM_SUCCESS;
   } catch (...) {
     *status = KELM_ERR_INTERNAL;

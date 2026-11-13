@@ -135,6 +135,10 @@ struct SnicarData {
   /// Aerosol mass per layer, (ncol, NLEVSNO, NAER_SNW) [kg/m2]. This is
   /// ELM's L_aer directly -- see the MASS, NOT CONCENTRATION note above.
   DECLARE_DEVICE_VIEW(3DR8, mss_aer);
+  /// fineTOP (ELM: use_finetop_rad): scale the snow mass by cos(slope)
+  /// before the radiative transfer. cos_slope (ncol) is read only then.
+  bool use_finetop = false;
+  DECLARE_DEVICE_VIEW(1DReal, cos_slope);
 
   // ── Outputs ──────────────────────────────────────────────────────
   DECLARE_DEVICE_VIEW(2DR8, albout);       // (ncol, NUMRAD) snow albedo

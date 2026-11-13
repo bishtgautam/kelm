@@ -22,6 +22,7 @@
 #include "biogeophys/SoilTemperature_GroundHeatFluxImpl.h"
 #include "biogeophys/SurfaceAlbedoImpl.h"
 #include "main/ForcingDerivedImpl.h"
+#include "main/Atm2LndImpl.h"
 #include "main/SnowIndexing.h"
 #include "biogeophys/PhotosynForcingImpl.h"
 #include "biogeochem/SatellitePhenologyImpl.h"
@@ -632,18 +633,23 @@ void kELMSetUrbanForcLwDown(kELMType elm, const double *values, int length,
                              kELMErrorCode *status) {
   if (!KELM::ValidateInputsWithData(elm, values, status)) return;
   KELM::SetView1D(elm->urban.forcLwDown, values, length, status);
+  // Forcing set from outside is plane-parallel: UrbanRadiation reads the PP
+  // copy (fineTOP keeps them apart only through UrbanGatherForcing).
+  if (*status == KELM_SUCCESS) KELM::SetView1D(elm->urban.forcLwDownPP, values, length, status);
 }
 
 void kELMSetUrbanForcSolad(kELMType elm, const double *values,
                             const int size[2], kELMErrorCode *status) {
   if (!KELM::ValidateInputsWithSize(elm, values, size, status)) return;
   KELM::SetView2D(elm->urban.forcSolad, values, size, status);
+  if (*status == KELM_SUCCESS) KELM::SetView2D(elm->urban.forcSoladPP, values, size, status);
 }
 
 void kELMSetUrbanForcSolai(kELMType elm, const double *values,
                             const int size[2], kELMErrorCode *status) {
   if (!KELM::ValidateInputsWithSize(elm, values, size, status)) return;
   KELM::SetView2D(elm->urban.forcSolai, values, size, status);
+  if (*status == KELM_SUCCESS) KELM::SetView2D(elm->urban.forcSolaiPP, values, size, status);
 }
 
 // --- SW absorption: roof ---
@@ -3873,6 +3879,8 @@ void kELMComputeSoilFluxesNatural(kELMType elm, kELMErrorCode *status) {
     elm->shared.EnsureKernelTemporaries(elm->numNaturalColumns);
     RefreshCombinedFromSplit(elm);
     auto d = BuildSoilFluxesView(elm, NaturalSurfaceRef(elm));
+    d.use_finetop = elm->useFinetopRad;      // fineTOP: natural (non-urban) only
+    d.cos_slope   = elm->naturalCol.cos_slope;
     KELM::SoilFluxesNatural(d);
     *status = KELM_SUCCESS;
   } catch (...) { *status = KELM_ERR_INTERNAL; }
@@ -4041,15 +4049,80 @@ void kELMComputeForcingDerived(kELMType elm, double jday, double declin,
           KELM::ForcingDerived(g, d);
         });
 
+    // fineTOP: the incidence angle on the slope, for this step's albedo.
+    const bool finetop = elm->useFinetopRad;
+    if (finetop) {
+      Kokkos::parallel_for("ForcingDerivedCosinc", cell.numCells,
+          KOKKOS_LAMBDA(const int g) {
+            cell.cosinc(g) = KELM::SurfaceAlbedoCosinc(jday, cell.lat_rad(g), cell.lon_rad(g),
+                                                       declin, cell.slope_deg(g),
+                                                       cell.aspect_deg(g));
+          });
+    }
+
     const auto nat = elm->naturalCol;
     const bool rho = (compute_rho != 0);
     Kokkos::parallel_for("ForcingDerivedToNatural", elm->numNaturalColumns,
         KOKKOS_LAMBDA(const int c) {
           const int g = nat.col_gridcell(c);
           nat.coszen(c) = cell.coszen(g);
+          if (finetop) {
+            nat.cosinc(c)    = cell.cosinc(g);
+            nat.cos_slope(c) = cell.cos_slope(g);
+          }
           if (rho) nat.forc_rho_col(c) = cell.forc_rho(g);
         });
     Kokkos::fence();
+    *status = KELM_SUCCESS;
+  } catch (...) { *status = KELM_ERR_INTERNAL; }
+}
+
+/// fineTOP on or off. Called once at init, after the cell's terrain
+/// (slope_deg, aspect_deg, sky_view_factor, terrain_config_factor,
+/// horizon_angle_deg) is set: derives cos(slope) on the cell. The natural
+/// columns' copy is refreshed with cosinc in kELMComputeForcingDerived,
+/// because their cell map (col_gridcell) arrives only with the first forcing
+/// push -- copying it here gave every column cell 0's slope.
+// kELM-only: ELM reads use_finetop_rad from elm_varctl
+void kELMSetUseFinetopRad(kELMType elm, int on, kELMErrorCode *status) {
+  if (elm == nullptr || status == nullptr) {
+    if (status) *status = KELM_ERR_INVALID_ARGUMENT;
+    return;
+  }
+  try {
+    elm->useFinetopRad = (on != 0);
+    elm->naturalCol.use_finetop = (on != 0);
+    if (on != 0) {
+      const auto cell = elm->cell;
+      Kokkos::parallel_for("FinetopCosSlope", cell.numCells,
+          KOKKOS_LAMBDA(const int g) {
+            cell.cos_slope(g) = Kokkos::cos(cell.slope_deg(g) * (KELM::RPI / 180.0));
+          });
+      Kokkos::fence();
+    }
+    *status = KELM_SUCCESS;
+  } catch (...) { *status = KELM_ERR_INTERNAL; }
+}
+
+/// fineTOP: adjust every cell's radiation forcing for its terrain (keeping
+/// the plane-parallel values in *_pp). Called each step after the forcing
+/// push and before any surface gathers it; a no-op with fineTOP off.
+// ELM: atm2lndMod :: topographic_effects_on_radiation
+void kELMTopographicEffectsOnRadiation(kELMType elm, double jday, double declin,
+                                       kELMErrorCode *status) {
+  if (elm == nullptr || status == nullptr) {
+    if (status) *status = KELM_ERR_INVALID_ARGUMENT;
+    return;
+  }
+  try {
+    if (elm->useFinetopRad) {
+      const auto cell = elm->cell;
+      Kokkos::parallel_for("TopographicEffectsOnRadiation", cell.numCells,
+          KOKKOS_LAMBDA(const int g) {
+            KELM::TopographicEffectsOnRadiation(g, cell, jday, declin);
+          });
+      Kokkos::fence();
+    }
     *status = KELM_SUCCESS;
   } catch (...) { *status = KELM_ERR_INTERNAL; }
 }
@@ -4124,6 +4197,10 @@ static KELM::SurfaceAlbedoData BuildSurfaceAlbedoNaturalView(kELMType elm) {
   d.numPatches = elm->numNaturalPatches;
 
   d.coszen     = elm->naturalCol.coszen;
+  // fineTOP: SoilAlbedo, SNICAR and TwoStream see the incidence on the slope.
+  d.use_finetop = elm->useFinetopRad;
+  d.cosinc      = elm->useFinetopRad ? elm->naturalCol.cosinc : elm->naturalCol.coszen;
+  d.cos_slope   = elm->naturalCol.cos_slope;
   d.soil_color = elm->naturalCol.soil_color;
   d.h2osoi_vol = elm->naturalCol.h2osoi_vol;
   d.frac_sno   = elm->naturalCol.snowsoil.frac_sno;
@@ -4238,9 +4315,13 @@ void EnsureSnicarScratch(kELMType elm) {
 void SeedSnicar(kELMType elm, KELM::SnicarData &sd) {
   auto &col = elm->naturalCol;
   const int nc = elm->numNaturalColumns;
+  // fineTOP: ELM passes cosinc_col, and scales the snow mass to the slope.
+  const bool finetop = elm->useFinetopRad;
+  sd.use_finetop = finetop;
+  sd.cos_slope   = col.cos_slope;
   Kokkos::parallel_for("SeedSnicar", nc, KOKKOS_LAMBDA(const int c) {
     sd.snl(c)    = col.snowsoil.snl(c);
-    sd.coszen(c) = col.coszen(c);
+    sd.coszen(c) = finetop ? col.cosinc(c) : col.coszen(c);
     sd.h2osno(c) = col.snowsoil.h2osno(c);
     for (int j = 0; j < KELM::NLEVSNO; ++j) {
       const int e = KELM::ElmSnowSlot(j);
@@ -4406,6 +4487,8 @@ static KELM::GroundHeatFluxData BuildGroundHeatFluxNaturalView(kELMType elm) {
   KELM::GroundHeatFluxData d;
   d.numCols = elm->numNaturalColumns;
   d.sb      = elm->groundHeatFluxSb;
+  d.use_finetop = elm->useFinetopRad;   // fineTOP: natural (non-urban) only
+  d.cos_slope   = elm->naturalCol.cos_slope;
 
   d.npfts      = elm->naturalCol.col_npfts;
   d.pfti       = elm->naturalCol.col_pfti;

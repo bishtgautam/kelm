@@ -1129,6 +1129,7 @@ void UrbanGatherForcing(_p_kELM &e) {
   const UrbanData *U = dv.U;
   const CellData *Cl = e.cellDevice.Sync(&e.cell);
   const int nl = dv.nl;
+  const bool finetop = e.useFinetopRad;
   Kokkos::parallel_for("UrbanGatherForcing", nl,
       KOKKOS_LAMBDA(const int k) {
         const UrbanData &u = *U;
@@ -1150,6 +1151,14 @@ void UrbanGatherForcing(_p_kELM &e) {
         for (int b = 0; b < NUMRAD; ++b) {
           u.forcSolad(k, b) = cell.forc_solad(g, b);
           u.forcSolai(k, b) = cell.forc_solai(g, b);
+        }
+        // Plane-parallel: UrbanRadiation's and urban fsr's forcing. With
+        // fineTOP off the cell's *_pp views are not kept, and PP is the
+        // forcing itself (ELM's UrbanRadiation copies top_af into *_pp).
+        u.forcLwDownPP(k) = finetop ? cell.forc_lwrad_pp(g) : cell.forc_lwrad(g);
+        for (int b = 0; b < NUMRAD; ++b) {
+          u.forcSoladPP(k, b) = finetop ? cell.forc_solad_pp(g, b) : cell.forc_solad(g, b);
+          u.forcSolaiPP(k, b) = finetop ? cell.forc_solai_pp(g, b) : cell.forc_solai(g, b);
         }
       });
   {
@@ -1252,10 +1261,10 @@ void UrbanRadiationCoupled(_p_kELM &e) {
       if (u.active(k) == 0) return;
       en.sabv(k)  = 0.0;
       en.fsa(k)   = en.sabv(k) + en.sabg(k);
-      en.fsr_vis_d(k) = en.albd(k, 0) * u.forcSolad(k, 0);
-      en.fsr_nir_d(k) = en.albd(k, 1) * u.forcSolad(k, 1);
-      en.fsr_vis_i(k) = en.albi(k, 0) * u.forcSolai(k, 0);
-      en.fsr_nir_i(k) = en.albi(k, 1) * u.forcSolai(k, 1);
+      en.fsr_vis_d(k) = en.albd(k, 0) * u.forcSoladPP(k, 0);
+      en.fsr_nir_d(k) = en.albd(k, 1) * u.forcSoladPP(k, 1);
+      en.fsr_vis_i(k) = en.albi(k, 0) * u.forcSolaiPP(k, 0);
+      en.fsr_nir_i(k) = en.albi(k, 1) * u.forcSolaiPP(k, 1);
       en.fsr(k) = en.fsr_vis_d(k) + en.fsr_nir_d(k) + en.fsr_vis_i(k) + en.fsr_nir_i(k);
     });
   }

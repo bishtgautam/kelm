@@ -3151,6 +3151,30 @@ module kelm_mod
       integer(c_int)        :: status
     end subroutine kELMComputeForcingDerived_C
 
+    subroutine kELMSetUseFinetopRad_C(elm, on, status) &
+        bind(C, name="kELMSetUseFinetopRad")
+      import :: c_ptr, c_int
+      type(c_ptr), value    :: elm
+      integer(c_int), value :: on
+      integer(c_int)        :: status
+    end subroutine kELMSetUseFinetopRad_C
+
+    subroutine kELMSeedEflxLwradOutColdStart_C(elm, sb, status) &
+        bind(C, name="kELMSeedEflxLwradOutColdStart")
+      import :: c_ptr, c_int, c_double
+      type(c_ptr), value    :: elm
+      real(c_double), value :: sb
+      integer(c_int)        :: status
+    end subroutine kELMSeedEflxLwradOutColdStart_C
+
+    subroutine kELMTopographicEffectsOnRadiation_C(elm, jday, declin, status) &
+        bind(C, name="kELMTopographicEffectsOnRadiation")
+      import :: c_ptr, c_int, c_double
+      type(c_ptr), value    :: elm
+      real(c_double), value :: jday, declin
+      integer(c_int)        :: status
+    end subroutine kELMTopographicEffectsOnRadiation_C
+
     subroutine kELMAllocateCells_C(elm, numCells, status) &
         bind(C, name="kELMAllocateCells")
       import :: c_ptr, c_int
@@ -11815,6 +11839,31 @@ contains
     integer(c_int), intent(out) :: status
     call kELMComputeForcingDerived_C(elm%ptr, jday, declin, compute_rho, status)
   end subroutine kELMComputeForcingDerived
+
+  ! fineTOP grid-scale topographic radiation (ELM: use_finetop_rad).
+  subroutine kELMSetUseFinetopRad(elm, on, status)
+    type(kELMType), intent(in) :: elm
+    logical, intent(in) :: on
+    integer(c_int), intent(out) :: status
+    integer(c_int) :: ion
+    ion = 0
+    if (on) ion = 1
+    call kELMSetUseFinetopRad_C(elm%ptr, ion, status)
+  end subroutine kELMSetUseFinetopRad
+
+  subroutine kELMSeedEflxLwradOutColdStart(elm, sb, status)
+    type(kELMType), intent(in) :: elm
+    real(c_double), intent(in) :: sb
+    integer(c_int), intent(out) :: status
+    call kELMSeedEflxLwradOutColdStart_C(elm%ptr, sb, status)
+  end subroutine kELMSeedEflxLwradOutColdStart
+
+  subroutine kELMTopographicEffectsOnRadiation(elm, jday, declin, status)
+    type(kELMType), intent(in) :: elm
+    real(c_double), intent(in) :: jday, declin
+    integer(c_int), intent(out) :: status
+    call kELMTopographicEffectsOnRadiation_C(elm%ptr, jday, declin, status)
+  end subroutine kELMTopographicEffectsOnRadiation
 
   subroutine kELMAllocateCells(elm, numCells, status)
     type(kELMType), intent(in) :: elm

@@ -31,6 +31,10 @@ struct SoilFluxesData {
   int numLandunits; ///< number of landunits (for urbpoi)
   int numFilterC;   ///< length of nolakec filter
   int numFilterP;   ///< length of nolakep filter
+  /// fineTOP (ELM: use_finetop_rad): ground emission per unit horizontal
+  /// area of the slope. Natural columns only; cos_slope (C) read only then.
+  bool use_finetop = false;
+  DECLARE_DEVICE_VIEW(1DReal, cos_slope);
   double dtime;     ///< time step [s]
 
   // ══════════════════════════════════════════════════════════════════

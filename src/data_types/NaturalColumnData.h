@@ -312,6 +312,14 @@ struct NaturalColumnData {
   DECLARE_DEVICE_VIEW(1DReal, qflx_glcice_frz) // ELM: col_wf%qflx_glcice_frz — glacier ice [mm/s]
   DECLARE_DEVICE_VIEW(1DReal, qflx_irr_demand) // ELM: col_wf%qflx_irr_demand — irrigation demand [mm/s]
 
+  // ── fineTOP (ELM: use_finetop_rad) ───────────────────────────────────
+  // From the column's cell (kELMSetUseFinetopRad and ForcingDerived).
+  // Read only when use_finetop is set.
+  DECLARE_DEVICE_VIEW(1DReal, cosinc)          // ELM: surfalb_vars%cosinc_col — cos incidence on the slope, next radiation step
+  DECLARE_DEVICE_VIEW(1DReal, cos_slope)       // kELM-only: cos(grc_pp%slope_deg) of the column's cell
+  /// fineTOP on (ELM: use_finetop_rad). Set once, before any kernel runs.
+  bool use_finetop = false;
+
   // ── Constructor ──────────────────────────────────────────────────────
 
   NaturalColumnData() = default;
@@ -449,6 +457,8 @@ struct NaturalColumnData {
     ALLOCATE_DEVICE_VIEW(frost_table,     Array1DReal, numColumns)
     ALLOCATE_DEVICE_VIEW(h2osfc_thresh,   Array1DReal, numColumns)
     ALLOCATE_DEVICE_VIEW(topo_slope,      Array1DReal, numColumns)
+    ALLOCATE_DEVICE_VIEW(cosinc,          Array1DReal, numColumns)
+    ALLOCATE_DEVICE_VIEW(cos_slope,       Array1DReal, numColumns)
     ALLOCATE_DEVICE_VIEW(frac_h2osfc_act, Array1DReal, numColumns)
 
     // ── Surface boundary conditions ──

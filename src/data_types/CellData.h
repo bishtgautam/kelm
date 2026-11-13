@@ -60,6 +60,32 @@ struct CellData {
   DECLARE_DEVICE_VIEW(1DReal, sinsl_cosas)    // ELM: grc_pp%sinsl_cosas — sin(slope)*cos(aspect) [-]
   DECLARE_DEVICE_VIEW(1DReal, sinsl_sinas)    // ELM: grc_pp%sinsl_sinas — sin(slope)*sin(aspect) [-]
 
+  // ── fineTOP grid-scale topographic radiation (use_finetop_rad) ───────
+  // Terrain, read from surfdata only when fineTOP is on (zero otherwise).
+  DECLARE_DEVICE_VIEW(1DReal, slope_deg)             // ELM: grc_pp%slope_deg — slope [degrees]
+  DECLARE_DEVICE_VIEW(1DReal, aspect_deg)            // ELM: grc_pp%aspect_deg — aspect [degrees]
+  DECLARE_DEVICE_VIEW(1DReal, sky_view_factor)       // ELM: grc_pp%sky_view_factor [-]
+  DECLARE_DEVICE_VIEW(1DReal, terrain_config_factor) // ELM: grc_pp%terrain_config_factor [-]
+  DECLARE_DEVICE_VIEW(2DReal, horizon_angle_deg)     // ELM: grc_pp%horizon_angle_deg — (n, NDIR_HORIZON_ANGLE) [degrees]
+  // kELM-only: cos(slope_deg * pi/180), the factor every fineTOP site uses.
+  DECLARE_DEVICE_VIEW(1DReal, cos_slope)
+  // The plane-parallel (unadjusted) radiation, kept beside the adjusted
+  // forc_solad/forc_solai/forc_lwrad (ELM: atm2lnd_vars%forc_sol?d_pp_grc,
+  // forc_lwrad_not_downscaled_pp_grc). Urban radiation and the apparent
+  // albedo read these. Equal to the adjusted ones with fineTOP off.
+  DECLARE_DEVICE_VIEW(2DReal, forc_solad_pp)
+  DECLARE_DEVICE_VIEW(2DReal, forc_solai_pp)
+  DECLARE_DEVICE_VIEW(1DReal, forc_lwrad_pp)
+  // Cosine of the solar incidence angle on the local slope, next radiation
+  // step, floored at 0.1 (ELM: SurfaceAlbedoMod cosinc_gcell / surfalb%cosinc_col).
+  DECLARE_DEVICE_VIEW(1DReal, cosinc)
+  // Last step's gridcell albedo and outgoing longwave (already x sky view
+  // factor), from Lnd2Atm. The next step's forcing adjustment reads them
+  // (ELM: lnd2atm_vars%albd_grc, albi_grc, eflx_lwrad_out_grc).
+  DECLARE_DEVICE_VIEW(2DReal, l2a_albd)
+  DECLARE_DEVICE_VIEW(2DReal, l2a_albi)
+  DECLARE_DEVICE_VIEW(1DReal, l2a_lwup)
+
   int numCells = 0;
 
   CellData() = default;
@@ -94,6 +120,19 @@ struct CellData {
     ALLOCATE_DEVICE_VIEW(terrain_config, Array1DReal, n)
     ALLOCATE_DEVICE_VIEW(sinsl_cosas,    Array1DReal, n)
     ALLOCATE_DEVICE_VIEW(sinsl_sinas,    Array1DReal, n)
+    ALLOCATE_DEVICE_VIEW(slope_deg,             Array1DReal, n)
+    ALLOCATE_DEVICE_VIEW(aspect_deg,            Array1DReal, n)
+    ALLOCATE_DEVICE_VIEW(sky_view_factor,       Array1DReal, n)
+    ALLOCATE_DEVICE_VIEW(terrain_config_factor, Array1DReal, n)
+    ALLOCATE_DEVICE_VIEW(horizon_angle_deg,     Array2DReal, n, NDIR_HORIZON_ANGLE)
+    ALLOCATE_DEVICE_VIEW(cos_slope,             Array1DReal, n)
+    ALLOCATE_DEVICE_VIEW(forc_solad_pp,         Array2DReal, n, NUMRAD)
+    ALLOCATE_DEVICE_VIEW(forc_solai_pp,         Array2DReal, n, NUMRAD)
+    ALLOCATE_DEVICE_VIEW(forc_lwrad_pp,         Array1DReal, n)
+    ALLOCATE_DEVICE_VIEW(cosinc,                Array1DReal, n)
+    ALLOCATE_DEVICE_VIEW(l2a_albd,              Array2DReal, n, NUMRAD)
+    ALLOCATE_DEVICE_VIEW(l2a_albi,              Array2DReal, n, NUMRAD)
+    ALLOCATE_DEVICE_VIEW(l2a_lwup,              Array1DReal, n)
   }
 };
 

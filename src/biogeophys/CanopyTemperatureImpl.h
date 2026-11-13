@@ -196,7 +196,14 @@ void CanopyTemperaturePatch(int p,
 
   // ── (10) Vegetation emissivity ──────────────────────────────────────
   const double avmuir = 1.0;
-  patch.emv(p) = 1.0 - Kokkos::exp(-(patch.elai(p) + patch.esai(p)) / avmuir);
+  if (col.use_finetop) {
+    // fineTOP: leaf and stem area projected onto the slope.
+    // ELM: CanopyTemperatureMod :: CanopyTemperature (use_finetop_rad, non-urban)
+    patch.emv(p) = 1.0 - Kokkos::exp(-(patch.elai(p) + patch.esai(p))
+                                     * col.cos_slope(patch.patch_column(p)) / avmuir);
+  } else {
+    patch.emv(p) = 1.0 - Kokkos::exp(-(patch.elai(p) + patch.esai(p)) / avmuir);
+  }
 
   // ── (11) Vegetation roughness lengths ───────────────────────────────
   patch.z0mv(p) = z0m_val;
