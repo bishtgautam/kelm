@@ -2320,6 +2320,11 @@ KELM_EXTERN void kELMComputeForcingDerived(kELMType elm, double jday, double dec
 /// Off by default. Call once, after the cell's terrain (cell:slope_deg,
 /// aspect_deg, sky_view_factor, terrain_config_factor, horizon_angle_deg) is set.
 KELM_EXTERN void kELMSetUseFinetopRad(kELMType elm, int on, kELMErrorCode *status);
+/// Modified infiltration (ELM: use_modified_infil), 0 or 1. Off by default.
+/// Infiltration capacity is not scaled by (1 - fsat), and the infiltration
+/// excess assumes surface water sits on the saturated fraction. Call before
+/// the first step.
+KELM_EXTERN void kELMSetUseModifiedInfil(kELMType elm, int on, kELMErrorCode *status);
 /// Cold start: every patch's outgoing longwave = sb * t_grnd^4, as ELM's
 /// veg_ef_init sets it, so the first lnd2atm (the init export, and fineTOP's
 /// first terrain longwave) sees ELM's value. Call before that export on a

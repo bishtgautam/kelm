@@ -3159,6 +3159,14 @@ module kelm_mod
       integer(c_int)        :: status
     end subroutine kELMSetUseFinetopRad_C
 
+    subroutine kELMSetUseModifiedInfil_C(elm, on, status) &
+        bind(C, name="kELMSetUseModifiedInfil")
+      import :: c_ptr, c_int
+      type(c_ptr), value    :: elm
+      integer(c_int), value :: on
+      integer(c_int)        :: status
+    end subroutine kELMSetUseModifiedInfil_C
+
     subroutine kELMSeedEflxLwradOutColdStart_C(elm, sb, status) &
         bind(C, name="kELMSeedEflxLwradOutColdStart")
       import :: c_ptr, c_int, c_double
@@ -11876,6 +11884,17 @@ contains
     if (on) ion = 1
     call kELMSetUseFinetopRad_C(elm%ptr, ion, status)
   end subroutine kELMSetUseFinetopRad
+
+  ! Modified infiltration (ELM: use_modified_infil).
+  subroutine kELMSetUseModifiedInfil(elm, on, status)
+    type(kELMType), intent(in) :: elm
+    logical, intent(in) :: on
+    integer(c_int), intent(out) :: status
+    integer(c_int) :: ion
+    ion = 0
+    if (on) ion = 1
+    call kELMSetUseModifiedInfil_C(elm%ptr, ion, status)
+  end subroutine kELMSetUseModifiedInfil
 
   subroutine kELMSeedEflxLwradOutColdStart(elm, sb, status)
     type(kELMType), intent(in) :: elm

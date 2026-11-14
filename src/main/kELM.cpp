@@ -4104,6 +4104,16 @@ void kELMSetUseFinetopRad(kELMType elm, int on, kELMErrorCode *status) {
   } catch (...) { *status = KELM_ERR_INTERNAL; }
 }
 
+// ELM: elm_varctl :: use_modified_infil (SoilHydrologyMod :: Infiltration)
+void kELMSetUseModifiedInfil(kELMType elm, int on, kELMErrorCode *status) {
+  if (elm == nullptr || status == nullptr) {
+    if (status) *status = KELM_ERR_INVALID_ARGUMENT;
+    return;
+  }
+  elm->use_modified_infil = (on != 0) ? 1 : 0;
+  *status = KELM_SUCCESS;
+}
+
 /// fineTOP: adjust every cell's radiation forcing for its terrain (keeping
 /// the plane-parallel values in *_pp). Called each step after the forcing
 /// push and before any surface gathers it; a no-op with fineTOP off.
