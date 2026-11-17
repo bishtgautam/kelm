@@ -93,7 +93,14 @@ grep -c 'SUCCESSFUL TERMINATION' cpl.log.*     # expect 1
 
 ## Using the binary in kELM's tests
 
-Point the matching CMake variable at the file when configuring kELM (see the
+kELM ships a 22 MB subset of a 2x1 Brazil recording,
+`tests/data/elm_diag_2x1_brazil.bin`, and `KELM_DIAG_BINARY_PATH` points to
+it by default. After a new recording, regenerate the subset with
+`tests/data/make_reference_subset.py`; [tests/data/README.md](../tests/data/README.md)
+gives the command and the timesteps to keep.
+
+To test against a full recording instead, or to point another test group at
+its reference, set the matching CMake variable when configuring kELM (see the
 README) and rebuild:
 
 ```bash
@@ -107,7 +114,7 @@ cmake --build build -j8 && (cd build && ctest --output-on-failure)
 | `KELM_LAKE_DIAG_BINARY_PATH` | a grid with lake columns (the same recipe with a lake surface dataset) |
 | `KELM_URBAN_DIAG_BINARY_PATH` | an urban-dominated grid (records `urbanalb_*`) |
 | `KELM_SNICAR_DIAG_BINARY_PATH` | a snowy case run with `use_snicar_frc = .true.` in `user_nl_elm` |
-| `KELM_SOILHYDRO_DIAG_BINARY_PATH` | any case; trim the file to the `watertable_*`, `drainage_*` and `colmeta` records |
+| `KELM_SOILHYDRO_DIAG_BINARY_PATH` | any case, trimmed with `make_reference_subset.py --steps all --labels watertable_,drainage_,colmeta` |
 
 Only the 2x1 Brazil recipe has been run on the new branch so far. The others
 use the same steps with a different grid, surface dataset or namelist; their
@@ -115,8 +122,9 @@ exact settings have not been written down yet.
 
 ## Known gaps with a fresh 2x1 Brazil binary
 
-Against a binary made with the recipe above (November 2026), 48 of 52 tests
-pass. The four failures are kELM-side test issues, not recording problems:
+Against a binary made with the recipe above (November 2026), or the subset
+shipped in `tests/data`, 48 of 52 tests pass. The four failures are kELM-side
+test issues, not recording problems:
 
 - `HistoryTests`: expects 43 default history fields and finds 156. Fails with
   or without a binary.
@@ -126,6 +134,10 @@ pass. The four failures are kELM-side test issues, not recording problems:
   `6dbaf6c`), kELM reports zero there, while ELM's urban columns do not.
 - `test_groundheat_val`: needs at least two snow-covered timesteps, and 2x1
   Brazil has none. It needs a snowy reference.
+
+One test passes only because it skips: `test_rootwu_val` needs
+`rootwu_in:nlevbed`, which the instrumented ELM does not record. Adding that
+record on `elm-binaries-for-kelm` would let it run.
 
 ## Adding recording for a new routine
 

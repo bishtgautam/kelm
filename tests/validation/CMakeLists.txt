@@ -6,11 +6,9 @@
 #   cmake .. -DKELM_DIAG_BINARY_PATH=/path/to/elm_diagnostics.bin
 #            -DKELM_LAKE_DIAG_BINARY_PATH=/path/to/lake/elm_diagnostics.bin
 #
-# Tests skip gracefully (GTEST_SKIP) if the binary path is empty or
-# the file does not exist.
-
-set(KELM_DIAG_BINARY_PATH "" CACHE FILEPATH
-    "Path to elm_diagnostics.bin for data-driven validation tests")
+# KELM_DIAG_BINARY_PATH defaults to the subset shipped in tests/data and is
+# set, with an existence check for all the paths below, in tests/CMakeLists.txt.
+# Tests skip (GTEST_SKIP) when their binary path is empty.
 
 set(KELM_LAKE_DIAG_BINARY_PATH "" CACHE FILEPATH
     "Path to elm_diagnostics.bin with lake columns for lake validation tests")
@@ -54,7 +52,7 @@ set(KELM_SNICAR_AGING_PATH
 if(KELM_DIAG_BINARY_PATH)
     message(STATUS "Validation tests enabled: ${KELM_DIAG_BINARY_PATH}")
 else()
-    message(STATUS "Validation tests enabled with empty path (tests will skip at runtime)")
+    message(STATUS "KELM_DIAG_BINARY_PATH is empty: validation tests will skip at runtime")
 endif()
 
 if(KELM_LAKE_DIAG_BINARY_PATH)

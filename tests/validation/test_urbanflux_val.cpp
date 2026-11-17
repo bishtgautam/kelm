@@ -431,10 +431,13 @@ TEST_F(UrbanFluxValidation, Timestep050) { validate_timestep(50); }
 TEST_F(UrbanFluxValidation, Timestep100) { validate_timestep(100); }
 TEST_F(UrbanFluxValidation, Timestep200) { validate_timestep(200); }
 
-// ─── Exhaustive test: all 240 timesteps (skip cold-start 1-9) ───────────
+// ─── Exhaustive test: every recorded timestep from 10 on (skip cold start) ──
+// Uses whatever timesteps the binary holds: all of them with a full
+// recording, a few with the subset shipped in tests/data.
 
 TEST_F(UrbanFluxValidation, AllTimesteps) {
-  for (int ts = 10; ts <= 240; ++ts) {
+  for (int ts : reader().timesteps()) {
+    if (ts < 10) continue;
     SCOPED_TRACE("timestep " + std::to_string(ts));
     validate_timestep(ts);
   }

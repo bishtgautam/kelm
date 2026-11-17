@@ -34,7 +34,8 @@ driver/             Example drivers: kelm_driver (C++) and kelm_driver_f (Fortra
 tests/unit/         googletest unit tests (no external data)
 tests/validation/   Replay tests against instrumented-ELM reference binaries
 tests/integration/  End-to-end tests chaining all kernels
-tests/data/         Small reference fixtures shipped with the repo (SNICAR)
+tests/data/         Reference files shipped with the repo, and the script that
+                    makes the 2x1 Brazil subset (see tests/data/README.md)
 tools/              Code generators and data-extraction scripts
 config/             Convenience build script
 docs/               Design notes (data_structures.md)
@@ -155,12 +156,18 @@ headers; if it fails, regenerate it with `python3 tools/gen_restart_registry.py`
 replays inputs recorded by an instrumented Fortran ELM run and compares the
 kELM kernel's outputs with ELM's.
 [tests/validation/README.md](tests/validation/README.md) maps each test to its
-ELM subroutine and kELM kernel. `test_snicar_aer_val` uses a reference shipped in `tests/data` and always
-runs. The others need reference binaries, given at configure time:
+ELM subroutine and kELM kernel.
+
+Most of them run out of the box against
+`tests/data/elm_diag_2x1_brazil.bin`, a 22 MB subset of a 2x1 Brazil
+recording that keeps only the timesteps the tests read.
+[tests/data/README.md](tests/data/README.md) says how it was made and how to
+regenerate it. `test_snicar_aer_val` also uses a shipped reference. The
+remaining tests need their own reference binaries, given at configure time:
 
 | CMake variable | Reference binary | Tests that use it |
 |---|---|---|
-| `KELM_DIAG_BINARY_PATH` | `elm_diagnostics.bin` from a natural/urban case (e.g. 2x1 Brazil) | most `*_val`, `test_integration`, `test_integration_f` |
+| `KELM_DIAG_BINARY_PATH` | natural/urban case; defaults to the shipped 2x1 Brazil subset | most `*_val`, `test_integration`, `test_integration_f` |
 | `KELM_LAKE_DIAG_BINARY_PATH` | from a case with lake columns | `test_lake*_val`, lake integration |
 | `KELM_URBAN_DIAG_BINARY_PATH` | from an urban case (`urbanalb_*` records) | `test_urbanalb_val` |
 | `KELM_SNICAR_DIAG_BINARY_PATH` | from a `use_snicar_frc=.true.` run | `test_snicar_val` |
@@ -172,9 +179,16 @@ cmake -B build -S . \
   -DKELM_LAKE_DIAG_BINARY_PATH=/path/to/lake/elm_diagnostics.bin
 ```
 
-Without a binary, most of these tests skip at runtime, and **CTest reports a
-skipped googletest as Passed**. A green run without the binaries therefore
-says nothing about agreement with ELM; read the test output for `SKIPPED`.
+A path that is set but does not exist stops the configure step. A path set to
+`""` makes the tests that use it skip, and **CTest reports a skipped
+googletest as Passed**, so read the test output for `SKIPPED` before taking a
+green run as agreement with ELM. With the default settings the lake, snow,
+urban-dominated and soil-hydrology tests skip, because their references are
+not shipped.
+
+Against the shipped subset, 48 of 52 tests pass. The 4 known failures are
+listed in
+[docs/generating_reference_binaries.md](docs/generating_reference_binaries.md#known-gaps-with-a-fresh-2x1-brazil-binary).
 
 **Integration tests** (`tests/integration`). `test_integration` (C++) chains
 all kernels in ELM's driver order against the reference binaries.
@@ -193,6 +207,9 @@ for every recorded timestep.
 mpirun -n 1 build/driver/kelm_driver   /path/to/elm_diagnostics.bin
 mpirun -n 1 build/driver/kelm_driver_f /path/to/elm_diagnostics.bin
 ```
+
+To try them without making a recording, pass the shipped subset,
+`tests/data/elm_diag_2x1_brazil.bin`.
 
 The C++ driver prints the problem size, one line per timestep, and
 `Done (N timesteps)`. The Fortran driver prints the same, preceded by
