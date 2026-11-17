@@ -203,9 +203,11 @@ explicitly: `mpirun --mca pml ob1 --mca btl self,sm -n 1 ...`.
 
 ### Producing a diagnostic binary
 
-Reference binaries come from an ELM build instrumented with
-`ElmDiagnostics.F90`, which writes `elm_diagnostics.bin` into the case's run
-directory. A standard (uninstrumented) ELM run does not produce one.
+Reference binaries come from an instrumented ELM on the E3SM branch
+`bishtgautam/lnd/elm-binaries-for-kelm`, run with the `ELM_DIAG` environment
+variable set. A standard ELM run does not produce one.
+[docs/generating_reference_binaries.md](docs/generating_reference_binaries.md)
+gives the full recipe.
 
 ## Using the C API
 
@@ -237,6 +239,7 @@ defines `kELMCallA(...)`, which calls a routine and aborts on a non-zero
 ## Further reading
 
 - [tests/validation/README.md](tests/validation/README.md): validation test → ELM subroutine → kELM kernel map
+- [docs/generating_reference_binaries.md](docs/generating_reference_binaries.md): how to make the ELM reference binaries the tests read
 - [docs/data_structures.md](docs/data_structures.md): how model state is laid out in Kokkos views
 - Every kernel names its ELM origin in a comment (`// ELM: SoilTemperatureMod :: Phasechange_beta`);
   `grep -rn "ELM: .*:: <subroutine>" src/` finds the port of any ELM subroutine.
