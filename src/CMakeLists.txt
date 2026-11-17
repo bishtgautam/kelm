@@ -29,7 +29,9 @@ set(KELM_FORTRAN_SOURCES
 
 # --- C++ library ---
 add_library(kelm STATIC ${KELM_SOURCES})
-target_link_libraries(kelm PUBLIC Kokkos::kokkos)
+# utils/Timers.h includes <mpi.h>, so every consumer of kELM's headers needs
+# MPI's include path -- not only builds that pass MPI compiler wrappers.
+target_link_libraries(kelm PUBLIC Kokkos::kokkos MPI::MPI_CXX)
 target_include_directories(kelm
     PUBLIC
     $<BUILD_INTERFACE:${PROJECT_SOURCE_DIR}/include>
@@ -55,7 +57,6 @@ if (KELM_PACER_DIR)
     # (MPI_Comm is an int) but not with OpenMPI (MPI_Comm is a pointer).
     target_compile_definitions(kelm PRIVATE KELM_HAVE_PACER PACER_HAVE_KOKKOS HAVE_MPI)
     target_include_directories(kelm PRIVATE "${KELM_PACER_DIR}" ${KELM_GPTL_INCLUDE_DIRS})
-    target_link_libraries(kelm PRIVATE MPI::MPI_CXX)
 else()
     message(STATUS "kELM: no KELM_PACER_DIR, the C++ timers are no-ops")
 endif()

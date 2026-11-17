@@ -43,6 +43,9 @@ add_test(NAME test_integration COMMAND test_integration)
 # Validates nat/urban and lake physics in Fortran against the diagnostic binary.
 # Supports both KELM_DIAG_BINARY_PATH (nat/urban) and KELM_LAKE_DIAG_BINARY_PATH (lake).
 add_executable(test_integration_f test_integration_f.F90)
+# Some macro-expanded lines exceed gfortran's 132-column free-form limit.
+target_compile_options(test_integration_f PRIVATE
+    $<$<Fortran_COMPILER_ID:GNU>:-ffree-line-length-none>)
 target_link_libraries(test_integration_f
     PRIVATE
     kelm_diagreader_c

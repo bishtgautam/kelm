@@ -33,6 +33,9 @@ set_source_files_properties(DiagReaderC.cpp PROPERTIES LANGUAGE CXX)
 
 # --- Fortran driver ---
 add_executable(kelm_driver_f driver_f.F90)
+# Some macro-expanded lines exceed gfortran's 132-column free-form limit.
+target_compile_options(kelm_driver_f PRIVATE
+    $<$<Fortran_COMPILER_ID:GNU>:-ffree-line-length-none>)
 target_link_libraries(kelm_driver_f
     PRIVATE
     kelm_diagreader_c
