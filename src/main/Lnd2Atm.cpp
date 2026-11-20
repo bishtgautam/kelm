@@ -96,17 +96,17 @@ void Lnd2AtmBuildTable(_p_kELM &e) {
 
   auto &P = e.naturalPatch;
   auto &C = e.naturalCol;
-  auto &LP = e.lakePatch;
   auto &LC = e.lakeCol;
   using R = LakeRule;
   using U = UrbanRule;
   using S = UrbanScale;
 
-  // A patch-level field: natural patches, lake patch, urban surface patches.
+  // A patch-level field: natural patches, the lake column (its one patch),
+  // urban surface patches.
   auto patchField = [&](Array1DReal nat, Array1DReal lk, S sc, auto urbOf) {
     Source s;
     s.nat = nat; s.patch = true;
-    s.lake_rule = R::PATCH; s.lake = lk;
+    s.lake_rule = R::COL; s.lake = lk;
     s.urban_rule = U::PATCH; s.scale = sc;
     if (urb) for (int i = 0; i < 5; ++i) s.urb[i] = urbOf(r[i]);
     return s;
@@ -123,7 +123,7 @@ void Lnd2AtmBuildTable(_p_kELM &e) {
 
   std::vector<Source> src(L2A::NFIELD);
   // lnd2atm_minimal
-  src[L2A::FIRE] = patchField(P.eflx_lwrad_out, LP.eflx_lwrad_out, S::URBANF,
+  src[L2A::FIRE] = patchField(P.eflx_lwrad_out, LC.eflx_lwrad_out, S::URBANF,
                               [](UrbanSurfaceRef &u) { return u.energy.eflx_lwrad_out; });
   src[L2A::H2OSNO] = colField(C.snowsoil.h2osno, R::COL, LC.h2osno, S::URBANF,
                               [](UrbanSurfaceRef &u) { return u.snowsoil.h2osno; });
@@ -133,28 +133,28 @@ void Lnd2AtmBuildTable(_p_kELM &e) {
                         [&](UrbanSurfaceRef &u) { return d.urb_alb[k][u.surface]; });
   }
   // lnd2atm
-  src[L2A::TREF] = patchField(P.t_ref2m, LP.t_ref2m, S::UNITY,
+  src[L2A::TREF] = patchField(P.t_ref2m, LC.t_ref2m, S::UNITY,
                               [](UrbanSurfaceRef &u) { return u.energy.t_ref2m; });
-  src[L2A::QREF] = patchField(P.q_ref2m, LP.q_ref2m, S::UNITY,
+  src[L2A::QREF] = patchField(P.q_ref2m, LC.q_ref2m, S::UNITY,
                               [](UrbanSurfaceRef &u) { return u.energy.q_ref2m; });
-  src[L2A::RAM1] = patchField(P.ram1, LP.ram1, S::UNITY,
+  src[L2A::RAM1] = patchField(P.ram1, LC.ram1, S::UNITY,
                               [](UrbanSurfaceRef &u) { return u.energy.ram1; });
-  src[L2A::TAUX] = patchField(P.taux, LP.taux, S::UNITY,
+  src[L2A::TAUX] = patchField(P.taux, LC.taux, S::UNITY,
                               [](UrbanSurfaceRef &u) { return u.energy.taux; });
-  src[L2A::TAUY] = patchField(P.tauy, LP.tauy, S::UNITY,
+  src[L2A::TAUY] = patchField(P.tauy, LC.tauy, S::UNITY,
                               [](UrbanSurfaceRef &u) { return u.energy.tauy; });
-  src[L2A::LH] = patchField(P.eflx_lh_tot, LP.eflx_lh_tot, S::URBANF,
+  src[L2A::LH] = patchField(P.eflx_lh_tot, LC.eflx_lh_tot, S::URBANF,
                             [](UrbanSurfaceRef &u) { return u.energy.eflx_lh_tot; });
   // eflx_dynbal is 0 without dynamic land use.
-  src[L2A::SH] = patchField(P.eflx_sh_tot, LP.eflx_sh_tot, S::URBANF,
+  src[L2A::SH] = patchField(P.eflx_sh_tot, LC.eflx_sh_tot, S::URBANF,
                             [](UrbanSurfaceRef &u) { return u.energy.eflx_sh_tot; });
   // ELM's p2g of the patch qflx_evap_tot; kELM's column total is that sum.
   {
-    Source s = colField(C.qflx_evap_tot_col, R::PATCH, LP.qflx_evap_tot, S::URBANF,
+    Source s = colField(C.qflx_evap_tot_col, R::COL, LC.qflx_evap_tot, S::URBANF,
                         [](UrbanSurfaceRef &u) { return u.water.qflx_evap_tot_col; });
     src[L2A::EVAP] = s;
   }
-  src[L2A::FSA] = patchField(P.fsa, LP.fsa, S::URBANF,
+  src[L2A::FSA] = patchField(P.fsa, LC.fsa, S::URBANF,
                              [](UrbanSurfaceRef &u) { return u.energy.fsa; });
   // Runoff to ROF, c2g urbanf. Lake columns have no h2osfc and no perched
   // drainage (0 in ELM).
@@ -170,13 +170,13 @@ void Lnd2AtmBuildTable(_p_kELM &e) {
                             [](UrbanSurfaceRef &u) { return u.water.qflx_qrgwl; });
   // qflx_snwcp_ice + qflx_ice_runoff_xs; the second is SnowCapping's,
   // which kELM does not port (0). Lake: its patch copy (p == c).
-  src[L2A::QICE] = colField(C.qflx_snwcp_ice_col, R::PATCH, LP.qflx_snwcp_ice, S::URBANF,
+  src[L2A::QICE] = colField(C.qflx_snwcp_ice_col, R::COL, LC.qflx_snwcp_ice, S::URBANF,
                             [](UrbanSurfaceRef &u) { return u.water.qflx_snwcp_ice_col; });
   // FrictionVelocity's fv and u10_elm, p2g unity. Urban: one value per
   // landunit, on every surface's patch (ELM's landunit_index form).
-  src[L2A::FV] = patchField(P.fvdiag.fv, LP.fvdiag.fv, S::UNITY,
+  src[L2A::FV] = patchField(P.fvdiag.fv, LC.fvdiag.fv, S::UNITY,
                             [&](UrbanSurfaceRef &) { return e.urban.fvdiag.fv; });
-  src[L2A::U10] = patchField(P.fvdiag.u10_elm, LP.fvdiag.u10_elm, S::UNITY,
+  src[L2A::U10] = patchField(P.fvdiag.u10_elm, LC.fvdiag.u10_elm, S::UNITY,
                              [&](UrbanSurfaceRef &) { return e.urban.fvdiag.u10_elm; });
   // coszen_col: urban columns all carry their landunit's.
   {
@@ -188,13 +188,13 @@ void Lnd2AtmBuildTable(_p_kELM &e) {
   // fineTOP: reflected solar, for the apparent albedo (ELM's p2g urbanf).
   std::vector<Source> fsrc;
   if (e.useFinetopRad) {
-    fsrc.push_back(patchField(P.fsr_vis_d, LP.fsr_vis_d, S::URBANF,
+    fsrc.push_back(patchField(P.fsr_vis_d, LC.fsr_vis_d, S::URBANF,
                               [](UrbanSurfaceRef &u) { return u.energy.fsr_vis_d; }));
-    fsrc.push_back(patchField(P.fsr_vis_i, LP.fsr_vis_i, S::URBANF,
+    fsrc.push_back(patchField(P.fsr_vis_i, LC.fsr_vis_i, S::URBANF,
                               [](UrbanSurfaceRef &u) { return u.energy.fsr_vis_i; }));
-    fsrc.push_back(patchField(P.fsr_nir_d, LP.fsr_nir_d, S::URBANF,
+    fsrc.push_back(patchField(P.fsr_nir_d, LC.fsr_nir_d, S::URBANF,
                               [](UrbanSurfaceRef &u) { return u.energy.fsr_nir_d; }));
-    fsrc.push_back(patchField(P.fsr_nir_i, LP.fsr_nir_i, S::URBANF,
+    fsrc.push_back(patchField(P.fsr_nir_i, LC.fsr_nir_i, S::URBANF,
                               [](UrbanSurfaceRef &u) { return u.energy.fsr_nir_i; }));
     d.fsr_out = Array1DReal("lnd2atm_fsr_out", static_cast<size_t>(4) * nc);
   }
@@ -208,7 +208,7 @@ void Lnd2AtmBuildTable(_p_kELM &e) {
     k.flag = static_cast<int>(AvgFlag::INST);
     k.patch_level = s.patch;
     k.rule = static_cast<int>(lake ? s.lake_rule : LakeRule::NATURAL_ONLY);
-    if (lake && (s.lake_rule == R::COL || s.lake_rule == R::PATCH)) k.lsrc = s.lake.data();
+    if (lake && s.lake_rule == R::COL) k.lsrc = s.lake.data();
     k.urule = static_cast<int>(s.urban_rule);
     if (urb)
       for (int i = 0; i < 5; ++i) k.usrc[i] = s.urb[i].data();
@@ -239,7 +239,7 @@ void Lnd2AtmBuildTable(_p_kELM &e) {
     k.flag = static_cast<int>(AvgFlag::INST);
     k.patch_level = s.patch;
     k.rule = static_cast<int>(lake ? s.lake_rule : LakeRule::NATURAL_ONLY);
-    if (lake && (s.lake_rule == R::COL || s.lake_rule == R::PATCH)) k.lsrc = s.lake.data();
+    if (lake && s.lake_rule == R::COL) k.lsrc = s.lake.data();
     k.urule = static_cast<int>(s.urban_rule);
     if (urb)
       for (int i = 0; i < 5; ++i) k.usrc[i] = s.urb[i].data();
@@ -319,8 +319,8 @@ void ComputeLnd2Atm(_p_kELM &e) {
     CopyBand(e.naturalPatch.albd, d.nat_alb[b], b);
     CopyBand(e.naturalPatch.albi, d.nat_alb[2 + b], b);
     if (d.lake) {
-      CopyBand(e.lakePatch.albd, d.lake_alb[b], b);
-      CopyBand(e.lakePatch.albi, d.lake_alb[2 + b], b);
+      CopyBand(e.lakeCol.albd, d.lake_alb[b], b);
+      CopyBand(e.lakeCol.albi, d.lake_alb[2 + b], b);
     }
     if (d.urb)
       for (int s = 0; s < 5; ++s) {
@@ -385,11 +385,10 @@ void kELMSeedEflxLwradOutColdStart(kELMType elm, double sb, kELMErrorCode *statu
       np.eflx_lwrad_out(p) = sb * tg * tg * tg * tg;
     });
     if (elm->lakeSurfaceAllocated) {
-      const auto lp = elm->lakePatch;
       const auto lc = elm->lakeCol;
-      Kokkos::parallel_for("ColdLwradLake", elm->numLakePatches, KOKKOS_LAMBDA(const int p) {
-        const double tg = lc.t_grnd(lp.patch_column(p));
-        lp.eflx_lwrad_out(p) = sb * tg * tg * tg * tg;
+      Kokkos::parallel_for("ColdLwradLake", elm->numLakeColumns, KOKKOS_LAMBDA(const int c) {
+        const double tg = lc.t_grnd(c);
+        lc.eflx_lwrad_out(c) = sb * tg * tg * tg * tg;
       });
     }
     if (elm->urbanSurfaceAllocated) {

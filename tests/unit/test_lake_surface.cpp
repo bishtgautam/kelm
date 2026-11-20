@@ -1,6 +1,6 @@
 /// @file test_lake_surface.cpp
-/// The lake surface on the coupled path (plan Stage 6.5, L2): lakeCol /
-/// lakePatch, seeded by name through the registry, stepped through the full
+/// The lake surface on the coupled path (plan Stage 6.5, L2): lakeCol,
+/// seeded by name through the registry, stepped through the full
 /// lake sequence -- begin balance, forcing gather, albedo, radiation,
 /// LakeFluxes, LakeTemperature, LakeHydrology, balance check -- on persistent
 /// state, the way the driver steps it.
@@ -40,7 +40,7 @@ protected:
     ASSERT_EQ(ierr, KELM_SUCCESS);
     kELMInitSharedMetadata(elm, 1, 1, 1, 1, 1, DT, &ierr);
     ASSERT_EQ(ierr, KELM_SUCCESS);
-    kELMAllocateLakeSurface(elm, 1, 1, &ierr);
+    kELMAllocateLakeSurface(elm, 1, &ierr);
     ASSERT_EQ(ierr, KELM_SUCCESS);
     SeedColdStart();
   }
@@ -121,7 +121,7 @@ protected:
     Set("lakecol:h2osoi_liq", liq);
     Set("lakecol:h2osoi_ice", ice);
     Set("lakecol:snw_rds", std::vector<double>(NLEVSNO, 0.0));
-    Set("lakepatch:forc_hgt", {30.0});
+    Set("lakecol:forc_hgt", {30.0});
   }
 
   /// Forcing as the driver leaves it: the cell's (`cell`), which
@@ -139,8 +139,8 @@ protected:
     Set("cell:coszen", {sw > 0.0 ? 0.5 : -0.1});
     Set("cell:forc_rain", {rain});
     Set("cell:forc_snow", {snow});
-    Set("lakepatch:forc_solad", {0.6 * sw, 0.6 * sw});
-    Set("lakepatch:forc_solai", {0.4 * sw, 0.4 * sw});
+    Set("lakecol:forc_solad", {0.6 * sw, 0.6 * sw});
+    Set("lakecol:forc_solai", {0.4 * sw, 0.4 * sw});
   }
 
   void Step() {
@@ -171,9 +171,9 @@ TEST_F(LakeSurfaceTest, WarmLakeConservesWater) {
     }
   }
   std::printf("  warm: worst |errh2o| %.3e mm, t_lake(1) %.4f K, eflx_lh_tot %.2f W/m2\n",
-              worst, Get("lakecol:t_lake")[0], Get("lakepatch:eflx_lh_tot")[0]);
+              worst, Get("lakecol:t_lake")[0], Get("lakecol:eflx_lh_tot")[0]);
   EXPECT_LT(worst, 1.0e-9) << "lake water balance, mm";
-  EXPECT_GT(Get("lakepatch:eflx_lh_tot")[0], -500.0);
+  EXPECT_GT(Get("lakecol:eflx_lh_tot")[0], -500.0);
 }
 
 /// Snowfall on a freezing lake: snow layers form on the persistent state,
@@ -244,14 +244,41 @@ TEST_F(LakeSurfaceTest, HistoryBlendsLakeByLandunitWeight) {
   EXPECT_DOUBLE_EQ(Get("hist:BTRAN")[0], 0.7);
 }
 
-/// One patch per lake column, packed alike: anything else is refused, since
-/// LakeHydrology indexes the patch by its column.
-TEST(LakeSurfaceAlloc, RefusesPatchCountUnlikeColumns) {
+/// A lake surface needs at least one column.
+TEST(LakeSurfaceAlloc, RefusesNoColumns) {
   kELMType elm = nullptr;
   kELMErrorCode ierr;
   kELMCreate(1, 1, 0, &elm, &ierr);
-  kELMAllocateLakeSurface(elm, 2, 3, &ierr);
+  kELMAllocateLakeSurface(elm, 0, &ierr);
   EXPECT_EQ(ierr, KELM_ERR_INVALID_ARGUMENT);
+  kELMDestroy(&elm, &ierr);
+}
+
+/// ELM's one lake patch per column lives in lakeCol: its fields are lakecol
+/// kind, sized by the lake column count, and no lakepatch field remains.
+TEST(LakeSurfaceAlloc, PatchFieldsAreLakeColumnFields) {
+  kELMType elm = nullptr;
+  kELMErrorCode ierr;
+  kELMCreate(1, 1, 0, &elm, &ierr);
+  kELMAllocateLakeSurface(elm, 3, &ierr);
+  ASSERT_EQ(ierr, KELM_SUCCESS);
+  for (const char *nm : {"lakecol:albd", "lakecol:sabg_lyr", "lakecol:eflx_lh_tot",
+                         "lakecol:forc_hgt", "lakecol:qflx_snow_grnd_patch"}) {
+    int i = -1, n1 = 0, n2 = 0, kind = -1;
+    char buf[128];
+    kELMRestartFieldFind(elm, nm, &i, &ierr);
+    ASSERT_EQ(ierr, KELM_SUCCESS) << nm;
+    kELMRestartFieldInfo(elm, i, buf, sizeof(buf), &n1, &n2, &kind, &ierr);
+    ASSERT_EQ(ierr, KELM_SUCCESS) << nm;
+    EXPECT_EQ(n1, 3) << nm;
+    EXPECT_EQ(kind, KELM_RESTART_KIND_LAKECOL) << nm;
+  }
+  for (const char *nm : {"lakepatch:albd", "lakepatch:patch_column"}) {
+    int i = 0;
+    kELMRestartFieldFind(elm, nm, &i, &ierr);
+    EXPECT_EQ(ierr, KELM_ERR_INVALID_ARGUMENT) << nm;
+    EXPECT_EQ(i, -1) << nm;
+  }
   kELMDestroy(&elm, &ierr);
 }
 

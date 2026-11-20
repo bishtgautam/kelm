@@ -29,13 +29,13 @@ enum class HistLevel { COL, PATCH_TO_COL };
 ///   ZERO          ELM's lake value is zero (set_lake=0, or never set).
 ///   CONST         ELM's lake value is a constant (its cold start, never
 ///                 updated over lake): lake_const.
-///   COL / PATCH   the lake surface's own field, lakeCol.<lake_name> /
-///                 lakePatch.<lake_name>, resolved at accumulate time (the
-///                 lake surface is allocated after registration).
-///   LAKE_ONLY_COL / LAKE_ONLY_PATCH   a lake-only field (ELM set_nolake=
-///                 spval): the cell value IS the lake's, spval without lake.
-enum class LakeRule { NATURAL_ONLY, ZERO, CONST, COL, PATCH,
-                      LAKE_ONLY_COL, LAKE_ONLY_PATCH };
+///   COL           the lake surface's own field, lakeCol.<lake_name>,
+///                 resolved at accumulate time (the lake surface is allocated
+///                 after registration). Fields ELM keeps on the lake patch
+///                 are COL too: one patch, of weight 1, per lake column.
+///   LAKE_ONLY_COL a lake-only field (ELM set_nolake=spval): the cell value
+///                 IS the lake's, spval without lake.
+enum class LakeRule { NATURAL_ONLY, ZERO, CONST, COL, LAKE_ONLY_COL };
 
 /// What a field is over the URBAN landunits (plan Stage 6.7, U6), so a
 /// cell's value is ELM's landunit-weighted mean over natural + lake + urban.
@@ -111,7 +111,7 @@ struct HistFieldDef {
   // forcing): the natural column's copy in every cell, no blending.
   bool cell_value = false;
   LakeRule lake_rule = LakeRule::NATURAL_ONLY;
-  std::string lake_name;  // COL/PATCH: lakeCol/lakePatch field
+  std::string lake_name;  // COL / LAKE_ONLY_COL: lakeCol field
   std::string lake_name2; // optional second factor, as source2
   double lake_const = 0.0;
   UrbanRule urban_rule = UrbanRule::UNSET;

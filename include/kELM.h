@@ -2828,24 +2828,23 @@ KELM_EXTERN void kELMAllocateLakeState(kELMType elm,
 /* ===================================================================
  *  Lake surface (coupled path, plan Stage 6.5)
  *
- *  lakeCol/lakePatch: the lake landunit's own containers, peers of the
- *  natural and urban ones. Fields are seeded and read by name through the
- *  restart registry ("lakecol:<field>", "lakepatch:<field>";
- *  kELMRestartFieldFind + Get/Set). One patch per lake column, packed in
- *  the same order: numPatches must equal numCols.
+ *  lakeCol: the lake landunit's own container, a peer of the natural and
+ *  urban ones. ELM puts one patch, of weight 1, on each lake column, so the
+ *  patch-level lake fields are lakeCol's, indexed by lake column. Fields are
+ *  seeded and read by name through the restart registry ("lakecol:<field>";
+ *  kELMRestartFieldFind + Get/Set).
  * =================================================================== */
 KELM_EXTERN void kELMAllocateLakeSurface(kELMType elm, int numCols,
-                                           int numPatches,
                                            kELMErrorCode *status);
 /// Per-step forcing for lake columns, gathered from the natural column of the
 /// same cell (lakecol:col_natcol) and the shared per-cell precipitation; the
-/// driver pushes lakepatch:forc_hgt, forc_solad and forc_solai itself.
+/// driver pushes lakecol:forc_hgt, forc_solad and forc_solai itself.
 /// KELM_ERR_INVALID_ARGUMENT if the shared precipitation is not allocated.
 KELM_EXTERN void kELMLakeGatherForcing(kELMType elm, kELMErrorCode *status);
-/// Lake ground and patch albedo, and SNICAR's per-layer absorption factors
+/// Lake ground and surface albedo, and SNICAR's per-layer absorption factors
 /// for lake snow (frac_sno = 0 over lake, as ELM's).
 KELM_EXTERN void kELMComputeSurfaceAlbedoLake(kELMType elm, kELMErrorCode *status);
-/// Absorbed and reflected shortwave on lake patches.
+/// Absorbed and reflected shortwave on lake columns.
 KELM_EXTERN void kELMComputeSurfaceRadiationLake(kELMType elm, kELMErrorCode *status);
 /// Snow grain aging on lake snow (ELM SnowAge_grain on the lake filters);
 /// a no-op without the SNICAR aging tables.
@@ -3253,7 +3252,8 @@ enum kELMRestartKind {
   KELM_RESTART_KIND_URBCOL = 5,
   KELM_RESTART_KIND_URBPATCH = 6,
   KELM_RESTART_KIND_LAKECOL = 7,
-  KELM_RESTART_KIND_LAKEPATCH = 8,
+  /* 8 was KELM_RESTART_KIND_LAKEPATCH, merged into LAKECOL; kept unused
+     so the later kinds keep their numbers. */
   KELM_RESTART_KIND_LANDUNIT = 9
 };
 KELM_EXTERN void kELMRestartFieldInfo(kELMType elm, int i, char *name,

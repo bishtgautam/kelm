@@ -1,7 +1,7 @@
 /// @file kELMLake.cpp
 /// The lake surface on the coupled path (plan Stage 6.5, L-D1).
 ///
-/// Lake state lives in lakeCol/lakePatch, a peer of the natural and urban
+/// Lake state lives in lakeCol, a peer of the natural and urban
 /// containers. The three validated lake kernels are unchanged; what is new is
 /// how their per-kernel *Data views are BUILT: every one is a handle onto the
 /// lake surface, so a field one kernel writes is the field the next one reads.
@@ -70,14 +70,16 @@ bool Ready(::_p_kELM *elm, kELMErrorCode *status) {
 // kELM-only: the per-kernel views as handles onto the lake surface.
 LakeData BuildLakeFluxesLakeView(::_p_kELM *e) {
   auto &c = e->lakeCol;
-  auto &p = e->lakePatch;
   LakeData d;
   d.numCols = e->numLakeColumns;
-  d.numPatches = e->numLakePatches;
+  d.numPatches = e->numLakeColumns; // one patch per lake column
   d.numTopounits = e->numLakeColumns;
   d.numGridcells = e->numLakeColumns;
-  d.patchColumn = p.patch_column;
-  d.patchTopounit = p.patch_column;
+  // The kernels address patch-level fields through patch -> column. On the
+  // lake surface patch k is column k, so col_topounit (the identity, set at
+  // allocation) serves as that map.
+  d.patchColumn = c.col_topounit;
+  d.patchTopounit = c.col_topounit;
   d.colGridcell = c.col_topounit;
   d.snl = c.snl;
   d.t_grnd_in = c.t_grnd;
@@ -95,15 +97,15 @@ LakeData BuildLakeFluxesLakeView(::_p_kELM *e) {
   d.t_soisno = c.t_soisno;
   d.h2osoi_liq = c.h2osoi_liq;
   d.h2osoi_ice = c.h2osoi_ice;
-  d.sabg = p.sabg;
-  d.forc_hgt_u_patch = p.forc_hgt_u_patch;
-  d.forc_hgt_t_patch = p.forc_hgt_t_patch;
-  d.forc_hgt_q_patch = p.forc_hgt_q_patch;
-  d.fsds_nir_d = p.fsds_nir_d;
-  d.fsds_nir_i = p.fsds_nir_i;
-  d.fsr_nir_d = p.fsr_nir_d;
-  d.fsr_nir_i = p.fsr_nir_i;
-  d.sabg_lyr = p.sabg_lyr;
+  d.sabg = c.sabg;
+  d.forc_hgt_u_patch = c.forc_hgt_u_patch;
+  d.forc_hgt_t_patch = c.forc_hgt_t_patch;
+  d.forc_hgt_q_patch = c.forc_hgt_q_patch;
+  d.fsds_nir_d = c.fsds_nir_d;
+  d.fsds_nir_i = c.fsds_nir_i;
+  d.fsr_nir_d = c.fsr_nir_d;
+  d.fsr_nir_i = c.fsr_nir_i;
+  d.sabg_lyr = c.sabg_lyr;
   d.forc_t = c.forc_t;
   d.forc_th = c.forc_th;
   d.forc_q = c.forc_q;
@@ -121,39 +123,41 @@ LakeData BuildLakeFluxesLakeView(::_p_kELM *e) {
   d.ks = c.ks;
   d.ws = c.ws;
   d.lake_raw = c.lake_raw;
-  d.eflx_sh_grnd = p.eflx_sh_grnd;
-  d.eflx_sh_tot = p.eflx_sh_tot;
-  d.eflx_lh_grnd = p.eflx_lh_grnd;
-  d.eflx_lh_tot = p.eflx_lh_tot;
-  d.eflx_lwrad_out = p.eflx_lwrad_out;
-  d.eflx_lwrad_net = p.eflx_lwrad_net;
-  d.eflx_gnet = p.eflx_gnet;
-  d.eflx_soil_grnd = p.eflx_soil_grnd;
-  d.taux = p.taux;
-  d.tauy = p.tauy;
-  d.qflx_evap_soi = p.qflx_evap_soi;
-  d.qflx_evap_tot = p.qflx_evap_tot;
-  d.qflx_prec_grnd = p.qflx_prec_grnd;
-  d.ram1 = p.ram1;
-  d.ram1_lake = p.ram1_lake;
-  d.u10_elm = p.fvdiag.u10_elm;
-  d.fv = p.fvdiag.fv;
-  d.t_ref2m = p.t_ref2m;
-  d.q_ref2m = p.q_ref2m;
-  d.rh_ref2m = p.rh_ref2m;
-  d.t_veg = p.t_veg;
-  d.sabg_chk = p.sabg_chk;
+  d.eflx_sh_grnd = c.eflx_sh_grnd;
+  d.eflx_sh_tot = c.eflx_sh_tot;
+  d.eflx_lh_grnd = c.eflx_lh_grnd;
+  d.eflx_lh_tot = c.eflx_lh_tot;
+  d.eflx_lwrad_out = c.eflx_lwrad_out;
+  d.eflx_lwrad_net = c.eflx_lwrad_net;
+  d.eflx_gnet = c.eflx_gnet;
+  d.eflx_soil_grnd = c.eflx_soil_grnd;
+  d.taux = c.taux;
+  d.tauy = c.tauy;
+  d.qflx_evap_soi = c.qflx_evap_soi;
+  d.qflx_evap_tot = c.qflx_evap_tot;
+  d.qflx_prec_grnd = c.qflx_prec_grnd;
+  d.ram1 = c.ram1;
+  d.ram1_lake = c.ram1_lake;
+  d.u10_elm = c.fvdiag.u10_elm;
+  d.fv = c.fvdiag.fv;
+  d.t_ref2m = c.t_ref2m;
+  d.q_ref2m = c.q_ref2m;
+  d.rh_ref2m = c.rh_ref2m;
+  d.t_veg = c.t_veg;
+  d.sabg_chk = c.sabg_chk;
   return d;
 }
 
 LakeTemperatureData BuildLakeTemperatureLakeView(::_p_kELM *e, double dtime) {
   auto &c = e->lakeCol;
-  auto &p = e->lakePatch;
   LakeTemperatureData d;
   d.numCols = e->numLakeColumns;
-  d.numPatches = e->numLakePatches;
+  d.numPatches = e->numLakeColumns; // one patch per lake column
   d.dtime = dtime;
-  d.patchColumn = p.patch_column;
+  // The kernels address patch-level fields through patch -> column. On the
+  // lake surface patch k is column k, so col_topounit (the identity, set at
+  // allocation) serves as that map.
+  d.patchColumn = c.col_topounit;
   d.snl = c.snl;
   d.lakedepth = c.lakedepth;
   d.etal = c.etal;
@@ -178,16 +182,16 @@ LakeTemperatureData BuildLakeTemperatureLakeView(::_p_kELM *e, double dtime) {
   d.tkmg = c.tkmg;
   d.tkdry = c.tkdry;
   d.csol = c.csol;
-  d.sabg = p.sabg;
-  d.fsds_nir_d = p.fsds_nir_d;
-  d.fsds_nir_i = p.fsds_nir_i;
-  d.fsr_nir_d = p.fsr_nir_d;
-  d.fsr_nir_i = p.fsr_nir_i;
-  d.eflx_gnet_in = p.eflx_gnet;
-  d.eflx_sh_tot_in = p.eflx_sh_tot;
-  d.eflx_sh_grnd_in = p.eflx_sh_grnd;
-  d.eflx_soil_grnd_in = p.eflx_soil_grnd;
-  d.sabg_lyr = p.sabg_lyr;
+  d.sabg = c.sabg;
+  d.fsds_nir_d = c.fsds_nir_d;
+  d.fsds_nir_i = c.fsds_nir_i;
+  d.fsr_nir_d = c.fsr_nir_d;
+  d.fsr_nir_i = c.fsr_nir_i;
+  d.eflx_gnet_in = c.eflx_gnet;
+  d.eflx_sh_tot_in = c.eflx_sh_tot;
+  d.eflx_sh_grnd_in = c.eflx_sh_grnd;
+  d.eflx_soil_grnd_in = c.eflx_soil_grnd;
+  d.sabg_lyr = c.sabg_lyr;
   d.lake_icethick = c.lake_icethick;
   d.savedtke1 = c.savedtke1;
   d.betaprime = c.betaprime;
@@ -211,24 +215,26 @@ LakeTemperatureData BuildLakeTemperatureLakeView(::_p_kELM *e, double dtime) {
   d.frac_iceold = c.frac_iceold;
   d.imelt = c.imelt;
   d.qflx_snofrz_lyr = c.qflx_snofrz_lyr;
-  d.eflx_sh_tot_out = p.eflx_sh_tot;
-  d.eflx_sh_grnd_out = p.eflx_sh_grnd;
-  d.eflx_soil_grnd_out = p.eflx_soil_grnd;
-  d.eflx_gnet_out = p.eflx_gnet;
+  d.eflx_sh_tot_out = c.eflx_sh_tot;
+  d.eflx_sh_grnd_out = c.eflx_sh_grnd;
+  d.eflx_soil_grnd_out = c.eflx_soil_grnd;
+  d.eflx_gnet_out = c.eflx_gnet;
   return d;
 }
 
 LakeHydrologyData BuildLakeHydrologyLakeView(::_p_kELM *e, double dtime) {
   auto &c = e->lakeCol;
-  auto &p = e->lakePatch;
   LakeHydrologyData d;
   d.numCols = e->numLakeColumns;
-  d.numPatches = e->numLakePatches;
+  d.numPatches = e->numLakeColumns; // one patch per lake column
   d.numTopounits = e->numLakeColumns;
   d.numGridcells = e->numLakeColumns;
   d.dtime = dtime;
-  d.patchColumn = p.patch_column;
-  d.patchTopounit = p.patch_column;
+  // The kernels address patch-level fields through patch -> column. On the
+  // lake surface patch k is column k, so col_topounit (the identity, set at
+  // allocation) serves as that map.
+  d.patchColumn = c.col_topounit;
+  d.patchTopounit = c.col_topounit;
   d.colTopounit = c.col_topounit;
   d.colGridcell = c.col_topounit;
   d.forc_rain = c.forc_rain;
@@ -272,12 +278,12 @@ LakeHydrologyData BuildLakeHydrologyLakeView(::_p_kELM *e, double dtime) {
   d.flx_bc_dep = c.flx_bc_dep;
   d.flx_oc_dep = c.flx_oc_dep;
   d.flx_dst_dep = c.flx_dst_dep;
-  d.qflx_evap_soi = p.qflx_evap_soi;
-  d.qflx_evap_tot = p.qflx_evap_tot;
-  d.eflx_sh_tot = p.eflx_sh_tot;
-  d.eflx_sh_grnd = p.eflx_sh_grnd;
-  d.eflx_soil_grnd = p.eflx_soil_grnd;
-  d.eflx_gnet = p.eflx_gnet;
+  d.qflx_evap_soi = c.qflx_evap_soi;
+  d.qflx_evap_tot = c.qflx_evap_tot;
+  d.eflx_sh_tot = c.eflx_sh_tot;
+  d.eflx_sh_grnd = c.eflx_sh_grnd;
+  d.eflx_soil_grnd = c.eflx_soil_grnd;
+  d.eflx_gnet = c.eflx_gnet;
   d.endwb = c.endwb;
   d.qflx_qrgwl = c.qflx_qrgwl;
   d.qflx_runoff = c.qflx_runoff;
@@ -296,16 +302,16 @@ LakeHydrologyData BuildLakeHydrologyLakeView(::_p_kELM *e, double dtime) {
   d.snw_rds_top = c.snw_rds_top;
   d.sno_liq_top = c.sno_liq_top;
   d.h2osoi_vol = c.h2osoi_vol;
-  d.qflx_prec_grnd = p.qflx_prec_grnd;
-  d.qflx_snow_grnd_patch = p.qflx_snow_grnd_patch;
-  d.qflx_rain_grnd = p.qflx_rain_grnd;
-  d.qflx_evap_grnd = p.qflx_evap_grnd;
-  d.qflx_sub_snow = p.qflx_sub_snow;
-  d.qflx_dew_snow = p.qflx_dew_snow;
-  d.qflx_dew_grnd = p.qflx_dew_grnd;
-  d.qflx_snwcp_ice = p.qflx_snwcp_ice;
-  d.qflx_snwcp_liq = p.qflx_snwcp_liq;
-  d.eflx_grnd_lake = p.eflx_grnd_lake;
+  d.qflx_prec_grnd = c.qflx_prec_grnd;
+  d.qflx_snow_grnd_patch = c.qflx_snow_grnd_patch;
+  d.qflx_rain_grnd = c.qflx_rain_grnd;
+  d.qflx_evap_grnd = c.qflx_evap_grnd;
+  d.qflx_sub_snow = c.qflx_sub_snow;
+  d.qflx_dew_snow = c.qflx_dew_snow;
+  d.qflx_dew_grnd = c.qflx_dew_grnd;
+  d.qflx_snwcp_ice = c.qflx_snwcp_ice;
+  d.qflx_snwcp_liq = c.qflx_snwcp_liq;
+  d.eflx_grnd_lake = c.eflx_grnd_lake;
   return d;
 }
 
@@ -313,20 +319,19 @@ LakeHydrologyData BuildLakeHydrologyLakeView(::_p_kELM *e, double dtime) {
 
 extern "C" {
 
-void kELMAllocateLakeSurface(kELMType elm, int numCols, int numPatches,
-                              kELMErrorCode *status) {
+void kELMAllocateLakeSurface(kELMType elm, int numCols, kELMErrorCode *status) {
   if (elm == nullptr || status == nullptr) {
     if (status) *status = KELM_ERR_INVALID_ARGUMENT;
     return;
   }
-  // LakeHydrology indexes patch p = c (one patch per lake column, packed in
-  // the same order); the driver guarantees it and this refuses anything else.
-  if (numCols <= 0 || numPatches != numCols) {
+  // One patch per lake column (ELM's lake landunit), so the patch-level
+  // fields are lakeCol's, indexed by lake column.
+  if (numCols <= 0) {
     *status = KELM_ERR_INVALID_ARGUMENT;
     return;
   }
   try {
-    elm->AllocateLakeSurface(numCols, numPatches);
+    elm->AllocateLakeSurface(numCols);
     auto topo = elm->lakeCol.col_topounit;
     Kokkos::parallel_for("LakeTopounitIdentity", numCols,
         KOKKOS_LAMBDA(const int c) { topo(c) = c; });
@@ -338,14 +343,13 @@ void kELMAllocateLakeSurface(kELMType elm, int numCols, int numPatches,
 // kELM-only: the lake's per-step forcing. Thermodynamic forcing and the
 // zenith angle and precipitation come from the lake column's cell (`cell`),
 // and the reference
-// height from lakePatch.forc_hgt, which the driver pushes. ELM
+// height from lakeCol.forc_hgt, which the driver pushes. ELM
 // CanopyTemperature, istdlak branch: forc_hgt_{u,t,q}_patch = forc_hgt_*(t)
 // with nothing added -- LakeFluxes adds its own roughness.
 void kELMLakeGatherForcing(kELMType elm, kELMErrorCode *status) {
   if (!Ready(elm, status)) return;
   try {
     auto lc = elm->lakeCol;
-    auto lp = elm->lakePatch;
     auto cell = elm->cell;
     auto rain = elm->cell.forc_rain;
     auto snow = elm->cell.forc_snow;
@@ -368,20 +372,20 @@ void kELMLakeGatherForcing(kELMType elm, kELMErrorCode *status) {
           lc.forc_snow(c) = have_precip ? snow(g) : 0.0;
           lc.qflx_floodg(c) = 0.0;
         });
-    // fineTOP: the driver pushes the coupler's shortwave per lake patch, but
+    // fineTOP: the driver pushes the coupler's shortwave per lake column, but
     // the lake must see the terrain-adjusted forcing on its cell (ELM's lake
     // SurfaceRadiation reads top_af%solad/solai after the adjustment).
     const bool finetop = elm->useFinetopRad;
-    Kokkos::parallel_for("LakeForcingHeight", elm->numLakePatches,
-        KOKKOS_LAMBDA(const int p) {
-          lp.forc_hgt_u_patch(p) = lp.forc_hgt(p);
-          lp.forc_hgt_t_patch(p) = lp.forc_hgt(p);
-          lp.forc_hgt_q_patch(p) = lp.forc_hgt(p);
+    Kokkos::parallel_for("LakeForcingHeight", elm->numLakeColumns,
+        KOKKOS_LAMBDA(const int c) {
+          lc.forc_hgt_u_patch(c) = lc.forc_hgt(c);
+          lc.forc_hgt_t_patch(c) = lc.forc_hgt(c);
+          lc.forc_hgt_q_patch(c) = lc.forc_hgt(c);
           if (finetop) {
-            const int g = lc.col_gridcell(lp.patch_column(p));
+            const int g = lc.col_gridcell(c);
             for (int ib = 0; ib < NUMRAD; ++ib) {
-              lp.forc_solad(p, ib) = cell.forc_solad(g, ib);
-              lp.forc_solai(p, ib) = cell.forc_solai(g, ib);
+              lc.forc_solad(c, ib) = cell.forc_solad(g, ib);
+              lc.forc_solai(c, ib) = cell.forc_solai(g, ib);
             }
           }
         });
@@ -455,14 +459,12 @@ void kELMComputeSurfaceAlbedoLake(kELMType elm, kELMErrorCode *status) {
   if (!Ready(elm, status)) return;
   try {
     auto lc = elm->lakeCol;
-    auto lp = elm->lakePatch;
     auto cell = elm->cell;
     const bool use_top = elm->useTopSolarRad;
     const bool finetop = elm->useFinetopRad;
     const double jday = elm->orbJday, declin = elm->orbDeclin;
-    Kokkos::parallel_for("SurfaceAlbedoLake", elm->numLakePatches,
-        KOKKOS_LAMBDA(const int p) {
-          const int c = lp.patch_column(p);
+    Kokkos::parallel_for("SurfaceAlbedoLake", elm->numLakeColumns,
+        KOKKOS_LAMBDA(const int c) {
           // Straight from the cell, not the gathered copy: the albedo pass
           // also runs at init, before any forcing gather.
           const double cz = cell.coszen(lc.col_gridcell(c));
@@ -474,11 +476,11 @@ void kELMComputeSurfaceAlbedoLake(kELMType elm, kELMErrorCode *status) {
             lc.albgri(c, ib) = 0.0;
             lc.albsnd(c, ib) = 0.0;
             lc.albsni(c, ib) = 0.0;
-            lp.albd(p, ib) = 1.0;
-            lp.albi(p, ib) = 1.0;
-            lp.ftdd(p, ib) = 0.0;
-            lp.ftid(p, ib) = 0.0;
-            lp.ftii(p, ib) = 0.0;
+            lc.albd(c, ib) = 1.0;
+            lc.albi(c, ib) = 1.0;
+            lc.ftdd(c, ib) = 0.0;
+            lc.ftid(c, ib) = 0.0;
+            lc.ftii(c, ib) = 0.0;
           }
           for (int i = 0; i <= NLEVSNO; ++i) {
             lc.flx_absdv(c, i) = 0.0;
@@ -517,11 +519,11 @@ void kELMComputeSurfaceAlbedoLake(kELMType elm, kELMErrorCode *status) {
             if (cz <= 0.0) continue;   // fineTOP night: soil albedo only
             lc.albgrd(c, ib) = sod; // frac_sno = 0 over lake, as ELM's
             lc.albgri(c, ib) = soi;
-            lp.albd(p, ib) = lc.albgrd(c, ib); // non-vegetated: ftdd 1, ftid 0, ftii 1
-            lp.albi(p, ib) = lc.albgri(c, ib);
-            lp.ftdd(p, ib) = 1.0;
-            lp.ftid(p, ib) = 0.0;
-            lp.ftii(p, ib) = 1.0;
+            lc.albd(c, ib) = lc.albgrd(c, ib); // non-vegetated: ftdd 1, ftid 0, ftii 1
+            lc.albi(c, ib) = lc.albgri(c, ib);
+            lc.ftdd(c, ib) = 1.0;
+            lc.ftid(c, ib) = 0.0;
+            lc.ftii(c, ib) = 1.0;
           }
           // TOP: lake patches are in ELM's non-vegetated filter, so
           // Albedo_TOP_Adjustment (is_veg = .false.) rescales them too. No
@@ -534,15 +536,15 @@ void kELMComputeSurfaceAlbedoLake(kELMType elm, kELMErrorCode *status) {
                              cell.terrain_config(g), cell.sinsl_cosas(g),
                              cell.sinsl_sinas(g), tf);
             for (int ib = 0; ib < NUMRAD; ++ib) {
-              double a = lp.albd(p, ib);
+              double a = lc.albd(c, ib);
               const double fd = KELM::AlbedoTopAdjust(tf.f_dir, tf.f_rdir, a);
-              lp.albd(p, ib) = a;
-              lp.ftdd(p, ib) *= fd;
-              lp.ftid(p, ib) *= fd;
-              a = lp.albi(p, ib);
+              lc.albd(c, ib) = a;
+              lc.ftdd(c, ib) *= fd;
+              lc.ftid(c, ib) *= fd;
+              a = lc.albi(c, ib);
               const double fi = KELM::AlbedoTopAdjust(tf.f_dif, tf.f_rdif, a);
-              lp.albi(p, ib) = a;
-              lp.ftii(p, ib) *= fi;
+              lc.albi(c, ib) = a;
+              lc.ftii(c, ib) *= fi;
             }
           }
         });
@@ -595,62 +597,60 @@ void kELMComputeSurfaceRadiationLake(kELMType elm, kELMErrorCode *status) {
   if (!Ready(elm, status)) return;
   try {
     auto lc = elm->lakeCol;
-    auto lp = elm->lakePatch;
-    Kokkos::parallel_for("SurfaceRadiationLake", elm->numLakePatches,
-        KOKKOS_LAMBDA(const int p) {
-          const int c = lp.patch_column(p);
+    Kokkos::parallel_for("SurfaceRadiationLake", elm->numLakeColumns,
+        KOKKOS_LAMBDA(const int c) {
           double sabg = 0.0, fsr = 0.0;
           double trd[NUMRAD], tri[NUMRAD];
           for (int ib = 0; ib < NUMRAD; ++ib) {
-            trd[ib] = lp.forc_solad(p, ib) * lp.ftdd(p, ib);
-            tri[ib] = lp.forc_solad(p, ib) * lp.ftid(p, ib)
-                    + lp.forc_solai(p, ib) * lp.ftii(p, ib);
+            trd[ib] = lc.forc_solad(c, ib) * lc.ftdd(c, ib);
+            tri[ib] = lc.forc_solad(c, ib) * lc.ftid(c, ib)
+                    + lc.forc_solai(c, ib) * lc.ftii(c, ib);
             sabg += trd[ib] * (1.0 - lc.albgrd(c, ib)) + tri[ib] * (1.0 - lc.albgri(c, ib));
-            fsr  += lp.albd(p, ib) * lp.forc_solad(p, ib) + lp.albi(p, ib) * lp.forc_solai(p, ib);
+            fsr  += lc.albd(c, ib) * lc.forc_solad(c, ib) + lc.albi(c, ib) * lc.forc_solai(c, ib);
           }
-          lp.sabg(p) = sabg;
-          lp.fsa(p) = sabg;
-          lp.fsr(p) = fsr;
-          lp.fsds_nir_d(p) = lp.forc_solad(p, 1);
-          lp.fsds_nir_i(p) = lp.forc_solai(p, 1);
-          lp.fsr_nir_d(p) = lp.albd(p, 1) * lp.forc_solad(p, 1);
-          lp.fsr_nir_i(p) = lp.albi(p, 1) * lp.forc_solai(p, 1);
-          lp.fsr_vis_d(p) = lp.albd(p, 0) * lp.forc_solad(p, 0);
-          lp.fsr_vis_i(p) = lp.albi(p, 0) * lp.forc_solai(p, 0);
+          lc.sabg(c) = sabg;
+          lc.fsa(c) = sabg;
+          lc.fsr(c) = fsr;
+          lc.fsds_nir_d(c) = lc.forc_solad(c, 1);
+          lc.fsds_nir_i(c) = lc.forc_solai(c, 1);
+          lc.fsr_nir_d(c) = lc.albd(c, 1) * lc.forc_solad(c, 1);
+          lc.fsr_nir_i(c) = lc.albi(c, 1) * lc.forc_solai(c, 1);
+          lc.fsr_vis_d(c) = lc.albd(c, 0) * lc.forc_solad(c, 0);
+          lc.fsr_vis_i(c) = lc.albi(c, 0) * lc.forc_solai(c, 0);
 
           // sabg_lyr slot i <-> ELM layer i - NLEVSNO + 1; ELM layer 1 is
           // slot NLEVSNO, ELM layer 0 is slot NLEVSNO - 1, the top snow
           // layer (ELM snl+1) is slot snl + NLEVSNO.
-          for (int i = 0; i <= NLEVSNO; ++i) lp.sabg_lyr(p, i) = 0.0;
+          for (int i = 0; i <= NLEVSNO; ++i) lc.sabg_lyr(c, i) = 0.0;
           const int snl = lc.snl(c);
           if (snl == 0) {
-            lp.sabg_lyr(p, NLEVSNO) = sabg;
+            lc.sabg_lyr(c, NLEVSNO) = sabg;
             return;
           }
           double sum = 0.0;
           for (int i = 0; i <= NLEVSNO; ++i) {
-            lp.sabg_lyr(p, i) = lc.flx_absdv(c, i) * trd[0] + lc.flx_absdn(c, i) * trd[1]
+            lc.sabg_lyr(c, i) = lc.flx_absdv(c, i) * trd[0] + lc.flx_absdn(c, i) * trd[1]
                               + lc.flx_absiv(c, i) * tri[0] + lc.flx_absin(c, i) * tri[1];
-            if (i >= snl + NLEVSNO) sum += lp.sabg_lyr(p, i);
+            if (i >= snl + NLEVSNO) sum += lc.sabg_lyr(c, i);
           }
           if (Kokkos::fabs(sum - sabg) > 0.00001) {
-            for (int i = 0; i <= NLEVSNO; ++i) lp.sabg_lyr(p, i) = 0.0;
+            for (int i = 0; i <= NLEVSNO; ++i) lc.sabg_lyr(c, i) = 0.0;
             if (snl == -1) {
-              lp.sabg_lyr(p, NLEVSNO - 1) = sabg * 0.6;
-              lp.sabg_lyr(p, NLEVSNO)     = sabg * 0.4;
+              lc.sabg_lyr(c, NLEVSNO - 1) = sabg * 0.6;
+              lc.sabg_lyr(c, NLEVSNO)     = sabg * 0.4;
             } else {
-              lp.sabg_lyr(p, snl + NLEVSNO)     = sabg * 0.75;
-              lp.sabg_lyr(p, snl + NLEVSNO + 1) = sabg * 0.25;
+              lc.sabg_lyr(c, snl + NLEVSNO)     = sabg * 0.75;
+              lc.sabg_lyr(c, snl + NLEVSNO + 1) = sabg * 0.25;
             }
           }
           // ELM: shallow snow on a lake -- all of it in the top one or two layers.
           if (lc.snow_depth(c) < 0.10) {
-            for (int i = 0; i <= NLEVSNO; ++i) lp.sabg_lyr(p, i) = 0.0;
+            for (int i = 0; i <= NLEVSNO; ++i) lc.sabg_lyr(c, i) = 0.0;
             if (snl == -1) {
-              lp.sabg_lyr(p, NLEVSNO - 1) = sabg;
+              lc.sabg_lyr(c, NLEVSNO - 1) = sabg;
             } else {
-              lp.sabg_lyr(p, snl + NLEVSNO)     = sabg * 0.75;
-              lp.sabg_lyr(p, snl + NLEVSNO + 1) = sabg * 0.25;
+              lc.sabg_lyr(c, snl + NLEVSNO)     = sabg * 0.75;
+              lc.sabg_lyr(c, snl + NLEVSNO + 1) = sabg * 0.25;
             }
           }
         });
@@ -671,18 +671,16 @@ void kELMSnowAgeGrainLake(kELMType elm, kELMErrorCode *status) {
     EnsureLakeSnicarScratch(elm);
     auto sa = elm->lakeSnowAge;
     auto lc = elm->lakeCol;
-    auto lp = elm->lakePatch;
     sa.dtime = elm->dtime;
     Kokkos::parallel_for("SeedLakeSnowAge", elm->numLakeColumns,
         KOKKOS_LAMBDA(const int c) {
-          const int p = c; // one patch per lake column, packed alike
           sa.snl(c)            = lc.snl(c);
           sa.filt_flag(c)      = (lc.snl(c) < 0) ? 1 : 2;
           sa.do_capsnow(c)     = lc.do_capsnow(c);
           sa.frac_sno(c)       = lc.frac_sno_eff(c);
           sa.h2osno(c)         = lc.h2osno(c);
-          sa.qflx_snow_grnd(c) = lp.qflx_snow_grnd_patch(p);
-          sa.qflx_snwcp_ice(c) = lp.qflx_snwcp_ice(p);
+          sa.qflx_snow_grnd(c) = lc.qflx_snow_grnd_patch(c);
+          sa.qflx_snwcp_ice(c) = lc.qflx_snwcp_ice(c);
           for (int e = 0; e <= NLEVSNO; ++e) {
             sa.dz(c, e)       = lc.dz(c, e);
             sa.t_soisno(c, e) = lc.t_soisno(c, e);
@@ -715,8 +713,9 @@ void kELMComputeLakeFluxesLake(kELMType elm, kELMErrorCode *status) {
   if (!Ready(elm, status)) return;
   try {
     auto d = BuildLakeFluxesLakeView(elm);
-    Kokkos::parallel_for("LakeFluxesLake", elm->numLakePatches,
-        KOKKOS_LAMBDA(const int p) { KELM::LakeFluxesPatch(p, d); });
+    // LakeFluxesPatch takes a patch index; lake patch c is lake column c.
+    Kokkos::parallel_for("LakeFluxesLake", elm->numLakeColumns,
+        KOKKOS_LAMBDA(const int c) { KELM::LakeFluxesPatch(c, d); });
     Kokkos::fence();
     *status = KELM_SUCCESS;
   } catch (...) { *status = KELM_ERR_INTERNAL; }
@@ -735,9 +734,9 @@ void kELMComputeLakeTemperatureLake(kELMType elm, double dtime,
         });
     Kokkos::fence();
     auto d = BuildLakeTemperatureLakeView(elm, dtime);
-    Kokkos::parallel_for("LakeTemperatureLake", elm->numLakePatches,
-        KOKKOS_LAMBDA(const int p) {
-          KELM::LakeTemperatureColumn(d.patchColumn(p), p, d);
+    Kokkos::parallel_for("LakeTemperatureLake", elm->numLakeColumns,
+        KOKKOS_LAMBDA(const int c) {
+          KELM::LakeTemperatureColumn(c, c, d); // column c, its patch c
         });
     Kokkos::fence();
     *status = KELM_SUCCESS;
@@ -786,20 +785,18 @@ void kELMComputeWaterBalanceCheckLake(kELMType elm, double dtime,
   if (!Ready(elm, status)) return;
   try {
     auto lc = elm->lakeCol;
-    auto lp = elm->lakePatch;
-    Kokkos::parallel_for("WaterBalanceCheckLake", elm->numLakePatches,
-        KOKKOS_LAMBDA(const int p) {
-          const int c = lp.patch_column(p);
+    Kokkos::parallel_for("WaterBalanceCheckLake", elm->numLakeColumns,
+        KOKKOS_LAMBDA(const int c) {
           lc.errh2o(c) = lc.endwb(c) - lc.begwb(c)
               - (lc.forc_rain(c) + lc.forc_snow(c) + lc.qflx_floodc(c)
-                 - lp.qflx_evap_tot(p) - lc.qflx_surf(c) - lc.qflx_qrgwl(c)
-                 - lc.qflx_drain(c) - lp.qflx_snwcp_ice(p)) * dtime;
+                 - lc.qflx_evap_tot(c) - lc.qflx_surf(c) - lc.qflx_qrgwl(c)
+                 - lc.qflx_drain(c) - lc.qflx_snwcp_ice(c)) * dtime;
           lc.dwb(c) = (lc.endwb(c) - lc.begwb(c)) / dtime;
-          lp.errsol(p) = lp.fsa(p) + lp.fsr(p)
-              - (lp.forc_solad(p, 0) + lp.forc_solad(p, 1)
-                 + lp.forc_solai(p, 0) + lp.forc_solai(p, 1));
-          lp.errseb(p) = lp.sabg_chk(p) + lc.forc_lwrad(c) - lp.eflx_lwrad_out(p)
-              - lp.eflx_sh_tot(p) - lp.eflx_lh_tot(p) - lp.eflx_soil_grnd(p);
+          lc.errsol(c) = lc.fsa(c) + lc.fsr(c)
+              - (lc.forc_solad(c, 0) + lc.forc_solad(c, 1)
+                 + lc.forc_solai(c, 0) + lc.forc_solai(c, 1));
+          lc.errseb(c) = lc.sabg_chk(c) + lc.forc_lwrad(c) - lc.eflx_lwrad_out(c)
+              - lc.eflx_sh_tot(c) - lc.eflx_lh_tot(c) - lc.eflx_soil_grnd(c);
         });
     Kokkos::fence();
     *status = KELM_SUCCESS;

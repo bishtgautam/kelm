@@ -8919,11 +8919,11 @@ module kelm_mod
       integer(c_int)        :: status
     end subroutine kELMAllocateUrbanSurface_C
 
-    subroutine kELMAllocateLakeSurface_C(elm, numCols, numPatches, status) &
+    subroutine kELMAllocateLakeSurface_C(elm, numCols, status) &
         bind(C, name="kELMAllocateLakeSurface")
       import :: c_ptr, c_int
       type(c_ptr), value    :: elm
-      integer(c_int), value :: numCols, numPatches
+      integer(c_int), value :: numCols
       integer(c_int)        :: status
     end subroutine kELMAllocateLakeSurface_C
 
@@ -17076,11 +17076,11 @@ contains
     call kELMAllocateUrbanSurface_C(elm%ptr, numCols, numPatches, status)
   end subroutine kELMAllocateUrbanSurface
 
-  subroutine kELMAllocateLakeSurface(elm, numCols, numPatches, status)
+  subroutine kELMAllocateLakeSurface(elm, numCols, status)
     type(kELMType), intent(in) :: elm
-    integer(c_int), intent(in) :: numCols, numPatches
+    integer(c_int), intent(in) :: numCols
     integer(c_int), intent(out) :: status
-    call kELMAllocateLakeSurface_C(elm%ptr, numCols, numPatches, status)
+    call kELMAllocateLakeSurface_C(elm%ptr, numCols, status)
   end subroutine kELMAllocateLakeSurface
 
   !> 0-based index of the registry field `name`, or -1.

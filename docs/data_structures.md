@@ -21,7 +21,7 @@ Everything lives on `_p_kELM` (`src/main/ELMImpl.h`):
 | `cell` | `CellData` | rank-local gridcell | the atmospheric forcing, air density and zenith angle derived from it, lat/lon, the cell's static surface parameters; the only data the surfaces share |
 | `naturalCol` | `NaturalColumnData` | natural column (one per cell) | soil/snow column state of the vegetated landunit |
 | `naturalPatch` | `NaturalPatchData` | natural patch (17 PFTs per column) | canopy, fluxes, radiation per PFT |
-| `lakeCol`, `lakePatch` | `LakeColumnData`, `LakePatchData` | lake column (one patch each) | lake + sediment column state |
+| `lakeCol` | `LakeColumnData` | lake column (its one patch, weight 1, merged in) | lake + sediment column state, and the lake patch's fluxes and radiation |
 | `urban` | `UrbanData` | packed urban landunit | canyon geometry, landunit forcing, canyon air, building state; and one record per surface (`roof`, `sunlitWall`, `shadedWall`, `imperviousRoad`, `perviousRoad`), each one ELM urban column and its patch; the roads' soil (`imperviousRoadSoil`, `perviousRoadSoil`) |
 | `shared` | `SharedKernelMetadata` | natural filters | the natural surface's filters and kernel scratch |
 | `urbanAux` | struct in `ELMImpl.h` | urban landunit | the active-landunit filter, constant topology, stand-ins for members a surface lacks, per-call scratch (never restarted) |
@@ -40,7 +40,7 @@ holds state, and no physics runs on it.
 
 ```
 cell g ── natural landunit ── 1 column (naturalCol c)  ── 17 patches (naturalPatch, pfti..pfti+16)
-       ├─ lake landunit    ── 1 column (lakeCol k)     ── 1 patch (lakePatch k)          [if any]
+       ├─ lake landunit    ── 1 column (lakeCol k), its one patch merged in              [if any]
        └─ urban TBD/HD/MD  ── 1 landunit each (urban k) ── 5 surface records (urban.roof .. urban.perviousRoad), each indexed by k
 ```
 
@@ -294,12 +294,12 @@ path:
 |---|---|---|
 | `cell:` | `cell` | `cell:forc_t` |
 | `natcol:`, `natpatch:` | `naturalCol`, `naturalPatch` | `natcol:thermal.t_soisno_soi` |
-| `lakecol:`, `lakepatch:` | `lakeCol`, `lakePatch` | |
+| `lakecol:` | `lakeCol` | `lakecol:t_lake`, `lakecol:eflx_lh_tot` |
 | `urban:` | `urban` (landunit fields and records) | `urban:roof.thermal.t_soisno_soi`, `urban:perviousRoadSoil.zwt` |
 | `shared:` | `shared` | |
 
 Each field has an entity kind, from the extent its declaring struct
-allocates it with: `CELL`, `NATCOL`, `NATPATCH`, `LAKECOL`, `LAKEPATCH`,
+allocates it with: `CELL`, `NATCOL`, `NATPATCH`, `LAKECOL`,
 `URBLUN`, or `TOPO`. The Fortran writer uses the kind to give
 every entity a global index, so a restart does not depend on the PE layout.
 `TOPO` views hold rank-local topology (maps, filters); they are rebuilt at

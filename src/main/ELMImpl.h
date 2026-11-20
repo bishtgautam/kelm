@@ -16,7 +16,6 @@
 #include "data_types/CellData.h"
 #include "data_types/UrbanData.h"
 #include "data_types/LakeColumnData.h"
-#include "data_types/LakePatchData.h"
 
 // Standalone kernel data structs kept for legacy standalone validation tests.
 // Shared kernels now operate on persistent surface-specific storage via
@@ -50,7 +49,6 @@ struct _p_kELM {
   int numNaturalPatches;
   int numUrbanLandunits;
   int numLakeColumns   = 0;
-  int numLakePatches   = 0;
   int numTopounits     = 0;
   int numGridcells     = 0;
 
@@ -97,8 +95,7 @@ struct _p_kELM {
   DeviceStructCopy<UrbanAux> urbanAuxDevice{"urbanAux_device"};
   DeviceStructCopy<CellData> cellDevice{"cell_device"};
   std::shared_ptr<void> urbanRefCache;
-  LakeColumnData    lakeCol;      // lake surface: column state (Stage 6.5)
-  LakePatchData     lakePatch;    // lake surface: patch state (Stage 6.5)
+  LakeColumnData    lakeCol;      // lake surface: column state, one patch each (Stage 6.5)
   bool lakeSurfaceAllocated = false;
   SharedKernelMetadata shared;    // filters and cross-level forcing for common kernels
   HistoryData       hist;         // history-output masterlist and accumulation state
@@ -287,14 +284,13 @@ struct _p_kELM {
   /// the driver seeds them next and then builds urbanAux.
   void AllocateUrbanSurface() { urbanSurfaceAllocated = true; }
 
-  /// Allocate the lake surface: lakeCol/lakePatch, the coupled path's lake
-  /// state (plan Stage 6.5, L-D1). Distinct from AllocateLakeState below,
-  /// which serves the standalone replay tests only.
-  void AllocateLakeSurface(int nCols, int nPatches) {
+  /// Allocate the lake surface: lakeCol, the coupled path's lake state
+  /// (plan Stage 6.5, L-D1). ELM's one patch per lake column lives in it.
+  /// Distinct from AllocateLakeState below, which serves the standalone
+  /// replay tests only.
+  void AllocateLakeSurface(int nCols) {
     numLakeColumns = nCols;
-    numLakePatches = nPatches;
-    lakeCol   = LakeColumnData(nCols);
-    lakePatch = LakePatchData(nPatches);
+    lakeCol = LakeColumnData(nCols);
     lakeSurfaceAllocated = true;
   }
 
@@ -303,7 +299,6 @@ struct _p_kELM {
   /// kELMSetupLakeInitialState (Step 3 of the persistent-state refactor).
   void AllocateLakeState(int nCols, int nPatches) {
     numLakeColumns = nCols;
-    numLakePatches = nPatches;
     lakeState = LakePersistentData(nCols, nPatches);
   }
 };

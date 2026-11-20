@@ -200,8 +200,9 @@ void SetLakeRule(_p_kELM &elm, const std::string &name, LakeRule rule,
   f.lake_const = lake_const;
 }
 
-/// lakeCol / lakePatch field by name. Resolved per accumulate call, never
-/// stored: the lake surface is allocated after the fields are registered.
+/// lakeCol field by name. Resolved per accumulate call, never stored: the
+/// lake surface is allocated after the fields are registered. A field ELM
+/// keeps on the lake patch is lakeCol's too (one patch, weight 1, per column).
 Array1DReal LakeView(_p_kELM &e, LakeRule rule, const std::string &n) {
   if (rule == LakeRule::COL || rule == LakeRule::LAKE_ONLY_COL) {
     auto &c = e.lakeCol;
@@ -233,32 +234,30 @@ Array1DReal LakeView(_p_kELM &e, LakeRule rule, const std::string &n) {
     if (n == "dg_oc_top") return h.dg_lk_oc_top;
     if (n == "dg_dst_col") return h.dg_lk_dst_col;
     if (n == "dg_dst_top") return h.dg_lk_dst_top;
-  } else {
-    auto &p = e.lakePatch;
-    if (n == "t_veg") return p.t_veg;
-    if (n == "t_ref2m") return p.t_ref2m;
-    if (n == "q_ref2m") return p.q_ref2m;
-    if (n == "fsa") return p.fsa;
-    if (n == "fsr") return p.fsr;
-    if (n == "sabg") return p.sabg;
-    if (n == "eflx_lwrad_net") return p.eflx_lwrad_net;
-    if (n == "eflx_lwrad_out") return p.eflx_lwrad_out;
-    if (n == "eflx_sh_tot") return p.eflx_sh_tot;
-    if (n == "eflx_lh_tot") return p.eflx_lh_tot;
-    if (n == "taux") return p.taux;
-    if (n == "tauy") return p.tauy;
-    if (n == "qflx_evap_soi") return p.qflx_evap_soi;
-    if (n == "qflx_evap_tot") return p.qflx_evap_tot;
-    if (n == "errsol") return p.errsol;
-    if (n == "errseb") return p.errseb;
-    if (n == "eflx_grnd_lake") return p.eflx_grnd_lake;
-    if (n == "eflx_soil_grnd") return p.eflx_soil_grnd;
-    if (n == "rh_ref2m") return p.rh_ref2m;
-    if (n == "qflx_prec_grnd") return p.qflx_prec_grnd;
-    if (n == "fsr_nir_d") return p.fsr_nir_d;
-    if (n == "fsr_nir_i") return p.fsr_nir_i;
-    if (n == "fsr_vis_d") return p.fsr_vis_d;
-    if (n == "fsr_vis_i") return p.fsr_vis_i;
+    if (n == "t_veg") return c.t_veg;
+    if (n == "t_ref2m") return c.t_ref2m;
+    if (n == "q_ref2m") return c.q_ref2m;
+    if (n == "fsa") return c.fsa;
+    if (n == "fsr") return c.fsr;
+    if (n == "sabg") return c.sabg;
+    if (n == "eflx_lwrad_net") return c.eflx_lwrad_net;
+    if (n == "eflx_lwrad_out") return c.eflx_lwrad_out;
+    if (n == "eflx_sh_tot") return c.eflx_sh_tot;
+    if (n == "eflx_lh_tot") return c.eflx_lh_tot;
+    if (n == "taux") return c.taux;
+    if (n == "tauy") return c.tauy;
+    if (n == "qflx_evap_soi") return c.qflx_evap_soi;
+    if (n == "qflx_evap_tot") return c.qflx_evap_tot;
+    if (n == "errsol") return c.errsol;
+    if (n == "errseb") return c.errseb;
+    if (n == "eflx_grnd_lake") return c.eflx_grnd_lake;
+    if (n == "eflx_soil_grnd") return c.eflx_soil_grnd;
+    if (n == "rh_ref2m") return c.rh_ref2m;
+    if (n == "qflx_prec_grnd") return c.qflx_prec_grnd;
+    if (n == "fsr_nir_d") return c.fsr_nir_d;
+    if (n == "fsr_nir_i") return c.fsr_nir_i;
+    if (n == "fsr_vis_d") return c.fsr_vis_d;
+    if (n == "fsr_vis_i") return c.fsr_vis_i;
   }
   throw std::logic_error("LakeView: no lake field " + n);
 }
@@ -454,22 +453,22 @@ void RegisterLakeRules(_p_kELM &elm) {
   SetLakeRule(elm, "QFLX_SL_TOP_SOIL", R::COL, "qflx_sl_top_soil");
   SetLakeRule(elm, "RAIN", R::COL, "forc_rain");
   SetLakeRule(elm, "SNOW", R::COL, "forc_snow");
-  SetLakeRule(elm, "TV", R::PATCH, "t_veg");
-  SetLakeRule(elm, "TSA", R::PATCH, "t_ref2m");
-  SetLakeRule(elm, "Q2M", R::PATCH, "q_ref2m");
-  SetLakeRule(elm, "FSA", R::PATCH, "fsa");
-  SetLakeRule(elm, "FSR", R::PATCH, "fsr");
-  SetLakeRule(elm, "SABG", R::PATCH, "sabg");
-  SetLakeRule(elm, "FIRA", R::PATCH, "eflx_lwrad_net");
-  SetLakeRule(elm, "FIRE", R::PATCH, "eflx_lwrad_out");
-  SetLakeRule(elm, "FSH", R::PATCH, "eflx_sh_tot");
-  SetLakeRule(elm, "EFLX_LH_TOT", R::PATCH, "eflx_lh_tot");
-  SetLakeRule(elm, "TAUX", R::PATCH, "taux");
-  SetLakeRule(elm, "TAUY", R::PATCH, "tauy");
-  SetLakeRule(elm, "QSOIL", R::PATCH, "qflx_evap_soi");
-  SetLakeRule(elm, "QFLX_EVAP_TOT", R::PATCH, "qflx_evap_tot");
-  SetLakeRule(elm, "ERRSEB", R::PATCH, "errseb");
-  SetLakeRule(elm, "ERRSOL", R::PATCH, "errsol");
+  SetLakeRule(elm, "TV", R::COL, "t_veg");
+  SetLakeRule(elm, "TSA", R::COL, "t_ref2m");
+  SetLakeRule(elm, "Q2M", R::COL, "q_ref2m");
+  SetLakeRule(elm, "FSA", R::COL, "fsa");
+  SetLakeRule(elm, "FSR", R::COL, "fsr");
+  SetLakeRule(elm, "SABG", R::COL, "sabg");
+  SetLakeRule(elm, "FIRA", R::COL, "eflx_lwrad_net");
+  SetLakeRule(elm, "FIRE", R::COL, "eflx_lwrad_out");
+  SetLakeRule(elm, "FSH", R::COL, "eflx_sh_tot");
+  SetLakeRule(elm, "EFLX_LH_TOT", R::COL, "eflx_lh_tot");
+  SetLakeRule(elm, "TAUX", R::COL, "taux");
+  SetLakeRule(elm, "TAUY", R::COL, "tauy");
+  SetLakeRule(elm, "QSOIL", R::COL, "qflx_evap_soi");
+  SetLakeRule(elm, "QFLX_EVAP_TOT", R::COL, "qflx_evap_tot");
+  SetLakeRule(elm, "ERRSEB", R::COL, "errseb");
+  SetLakeRule(elm, "ERRSOL", R::COL, "errsol");
   // ELM over lake: 0 (set_lake=0, no vegetation, no h2osfc, or no snow
   // balance terms).
   for (const char *n : {"H2OCAN", "H2OCAN_COL", "QVEGE", "QVEGT", "SABV",
@@ -485,7 +484,7 @@ void RegisterLakeRules(_p_kELM &elm) {
   SetLakeRule(elm, "TH2OSFC", R::CONST, "", "", 274.0);
   SetLakeRule(elm, "LAKEICETHICK", R::LAKE_ONLY_COL, "lake_icethick");
   SetLakeRule(elm, "TKE1", R::LAKE_ONLY_COL, "savedtke1");
-  SetLakeRule(elm, "EFLX_GRND_LAKE", R::LAKE_ONLY_PATCH, "eflx_grnd_lake");
+  SetLakeRule(elm, "EFLX_GRND_LAKE", R::LAKE_ONLY_COL, "eflx_grnd_lake");
   // NATURAL_ONLY (spval over lake): INT_SNOW, FSAT, FCOV, ZWT, SoilAlpha,
   // BTRAN, SABG_PEN; and the deposition forcing, identical on every column.
 }
@@ -518,15 +517,15 @@ void RegisterLakeRulesLate(_p_kELM &elm) {
   SetLakeRule(elm, "SNOOCMSL", R::COL, "dg_oc_top");
   SetLakeRule(elm, "SNODSTMCL", R::COL, "dg_dst_col");
   SetLakeRule(elm, "SNODSTMSL", R::COL, "dg_dst_top");
-  SetLakeRule(elm, "FSH_G", R::PATCH, "eflx_sh_tot");
-  SetLakeRule(elm, "FGEV", R::PATCH, "eflx_lh_tot");
-  SetLakeRule(elm, "FGR", R::PATCH, "eflx_soil_grnd");
-  SetLakeRule(elm, "RH2M", R::PATCH, "rh_ref2m");
-  SetLakeRule(elm, "QDRIP", R::PATCH, "qflx_prec_grnd");
-  SetLakeRule(elm, "FSRND", R::PATCH, "fsr_nir_d");
-  SetLakeRule(elm, "FSRNI", R::PATCH, "fsr_nir_i");
-  SetLakeRule(elm, "FSRVD", R::PATCH, "fsr_vis_d");
-  SetLakeRule(elm, "FSRVI", R::PATCH, "fsr_vis_i");
+  SetLakeRule(elm, "FSH_G", R::COL, "eflx_sh_tot");
+  SetLakeRule(elm, "FGEV", R::COL, "eflx_lh_tot");
+  SetLakeRule(elm, "FGR", R::COL, "eflx_soil_grnd");
+  SetLakeRule(elm, "RH2M", R::COL, "rh_ref2m");
+  SetLakeRule(elm, "QDRIP", R::COL, "qflx_prec_grnd");
+  SetLakeRule(elm, "FSRND", R::COL, "fsr_nir_d");
+  SetLakeRule(elm, "FSRNI", R::COL, "fsr_nir_i");
+  SetLakeRule(elm, "FSRVD", R::COL, "fsr_vis_d");
+  SetLakeRule(elm, "FSRVI", R::COL, "fsr_vis_i");
   // The atmospheric forcing: the cell's value on every landunit.
   for (const char *n : {"FSDS", "FSDSND", "FSDSNI", "FSDSVD", "FSDSVI", "FLDS", "PBOT",
                         "PCO2", "QBOT", "TBOT", "THBOT", "WIND", "ZBOT", "BCDEP", "OCDEP",
@@ -788,7 +787,7 @@ void RegisterElmDefaultFields(_p_kELM &elm) {
   RegisterHistoryField(elm, "FSH_NODYNLNDUSE", HistLevel::PATCH_TO_COL, npch.eflx_sh_tot,
                        "W/m^2", "sensible heat not including correction for land use change",
                        true);
-  SetLakeRule(elm, "FSH_NODYNLNDUSE", L::PATCH, "eflx_sh_tot");
+  SetLakeRule(elm, "FSH_NODYNLNDUSE", L::COL, "eflx_sh_tot");
   SetUrbanRule(elm, "FSH_NODYNLNDUSE", U::PATCH, S::URBANF, "eflx_sh_tot");
   RegisterHistoryField(elm, "QRUNOFF_NODYNLNDUSE", HistLevel::COL, nc.qflx_runoff, "mm/s",
                        "total liquid runoff (does not include QSNWCPICE) not including "
@@ -1459,8 +1458,7 @@ void HistoryAccumulate(_p_kELM &elm) {
     k.natural_zero = f.natural_zero;
     k.cell_value = f.cell_value;
 
-    k.lake_only = (f.lake_rule == LakeRule::LAKE_ONLY_COL ||
-                   f.lake_rule == LakeRule::LAKE_ONLY_PATCH);
+    k.lake_only = (f.lake_rule == LakeRule::LAKE_ONLY_COL);
     const LakeRule rule = (blend || k.lake_only) ? f.lake_rule : LakeRule::NATURAL_ONLY;
     k.rule = static_cast<int>(rule);
     if (blend && rule != LakeRule::NATURAL_ONLY && rule != LakeRule::ZERO &&

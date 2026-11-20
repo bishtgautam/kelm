@@ -4,6 +4,7 @@
 #include "main/Constants.h"
 #include "utils/DataTypes.h"
 #include "utils/KokkosViewMacros.h"
+#include "biogeophys/FrictionVelocityData.h"
 
 namespace KELM {
 
@@ -164,6 +165,76 @@ struct LakeColumnData {
   DECLARE_DEVICE_VIEW(2DReal, flx_absiv) // ELM: surfalb_vars%flx_absiv_col
   DECLARE_DEVICE_VIEW(2DReal, flx_absin) // ELM: surfalb_vars%flx_absin_col
 
+  // ── Formerly the lake patch (merged 2026-11-19) ──────────────────────
+  // ELM puts exactly one patch, of weight 1, on each lake column, so its
+  // patch-level fields live here, indexed by lake column. The ELM names
+  // below still say _patch where ELM keeps the variable on the patch.
+  //
+  // sabg_lyr follows the lake kernels' convention: (C, NLEVSNO+1), slot i
+  // <-> ELM layer i - NLEVSNO + 1, so slot NLEVSNO is the top ground layer.
+  // ── Radiation in (forcing pushed per step, albedo from the albedo pass) ─
+  DECLARE_DEVICE_VIEW(2DReal, forc_solad) // ELM: top_af%solad (C, NUMRAD) [W/m2]
+  DECLARE_DEVICE_VIEW(2DReal, forc_solai) // ELM: top_af%solai (C, NUMRAD) [W/m2]
+  DECLARE_DEVICE_VIEW(1DReal, forc_hgt)   // ELM: atm2lnd_vars%forc_hgt_grc — reference height [m]
+  DECLARE_DEVICE_VIEW(2DReal, albd)       // ELM: surfalb_vars%albd_patch (C, NUMRAD)
+  DECLARE_DEVICE_VIEW(2DReal, albi)       // ELM: surfalb_vars%albi_patch (C, NUMRAD)
+  DECLARE_DEVICE_VIEW(2DReal, ftdd)       // ELM: surfalb_vars%ftdd_patch (C, NUMRAD)
+  DECLARE_DEVICE_VIEW(2DReal, ftid)       // ELM: surfalb_vars%ftid_patch (C, NUMRAD)
+  DECLARE_DEVICE_VIEW(2DReal, ftii)       // ELM: surfalb_vars%ftii_patch (C, NUMRAD)
+
+  // ── SurfaceRadiation outputs ─────────────────────────────────────────
+  DECLARE_DEVICE_VIEW(1DReal, sabg)       // ELM: solarabs_vars%sabg_patch [W/m2]
+  DECLARE_DEVICE_VIEW(2DReal, sabg_lyr)   // ELM: solarabs_vars%sabg_lyr_patch (C, NLEVSNO+1) [W/m2]
+  DECLARE_DEVICE_VIEW(1DReal, fsa)        // ELM: solarabs_vars%fsa_patch [W/m2]
+  DECLARE_DEVICE_VIEW(1DReal, fsr)        // ELM: surfalb_vars%fsr_patch [W/m2]
+  DECLARE_DEVICE_VIEW(1DReal, fsds_nir_d) // ELM: solarabs_vars%fsds_nir_d_patch [W/m2]
+  DECLARE_DEVICE_VIEW(1DReal, fsds_nir_i) // ELM: solarabs_vars%fsds_nir_i_patch [W/m2]
+  DECLARE_DEVICE_VIEW(1DReal, fsr_nir_d)  // ELM: solarabs_vars%fsr_nir_d_patch [W/m2]
+  DECLARE_DEVICE_VIEW(1DReal, fsr_nir_i)  // ELM: solarabs_vars%fsr_nir_i_patch [W/m2]
+  DECLARE_DEVICE_VIEW(1DReal, fsr_vis_d)  // ELM: solarabs_vars%fsr_vis_d_patch [W/m2]
+  DECLARE_DEVICE_VIEW(1DReal, fsr_vis_i)  // ELM: solarabs_vars%fsr_vis_i_patch [W/m2]
+
+  // ── Reference heights (ELM CanopyTemperature, istdlak branch) ────────
+  DECLARE_DEVICE_VIEW(1DReal, forc_hgt_u_patch) // ELM: frictionvel_vars%forc_hgt_u_patch [m]
+  DECLARE_DEVICE_VIEW(1DReal, forc_hgt_t_patch) // ELM: frictionvel_vars%forc_hgt_t_patch [m]
+  DECLARE_DEVICE_VIEW(1DReal, forc_hgt_q_patch) // ELM: frictionvel_vars%forc_hgt_q_patch [m]
+
+  // ── LakeFluxes / LakeTemperature energy fluxes ───────────────────────
+  DECLARE_DEVICE_VIEW(1DReal, eflx_sh_grnd)   // ELM: veg_ef%eflx_sh_grnd [W/m2]
+  DECLARE_DEVICE_VIEW(1DReal, eflx_sh_tot)    // ELM: veg_ef%eflx_sh_tot [W/m2]
+  DECLARE_DEVICE_VIEW(1DReal, eflx_lh_grnd)   // ELM: veg_ef%eflx_lh_grnd [W/m2]
+  DECLARE_DEVICE_VIEW(1DReal, eflx_lh_tot)    // ELM: veg_ef%eflx_lh_tot [W/m2]
+  DECLARE_DEVICE_VIEW(1DReal, eflx_lwrad_out) // ELM: veg_ef%eflx_lwrad_out [W/m2]
+  DECLARE_DEVICE_VIEW(1DReal, eflx_lwrad_net) // ELM: veg_ef%eflx_lwrad_net [W/m2]
+  DECLARE_DEVICE_VIEW(1DReal, eflx_gnet)      // ELM: veg_ef%eflx_gnet [W/m2]
+  DECLARE_DEVICE_VIEW(1DReal, eflx_soil_grnd) // ELM: veg_ef%eflx_soil_grnd [W/m2]
+  DECLARE_DEVICE_VIEW(1DReal, eflx_grnd_lake) // ELM: veg_ef%eflx_grnd_lake [W/m2]
+  DECLARE_DEVICE_VIEW(1DReal, taux)           // ELM: veg_ef%taux [kg/m/s2]
+  DECLARE_DEVICE_VIEW(1DReal, tauy)           // ELM: veg_ef%tauy [kg/m/s2]
+  DECLARE_DEVICE_VIEW(1DReal, ram1)           // ELM: frictionvel_vars%ram1_patch [s/m]
+  DECLARE_DEVICE_VIEW(1DReal, ram1_lake)      // ELM: lakestate_vars%ram1_lake_patch [s/m]
+  FrictionVelocityDiagData fvdiag;            // u10_elm, fv for the coupler export; not restarted
+  DECLARE_DEVICE_VIEW(1DReal, t_ref2m)        // ELM: veg_es%t_ref2m [K]
+  DECLARE_DEVICE_VIEW(1DReal, q_ref2m)        // ELM: veg_ws%q_ref2m [kg/kg]
+  DECLARE_DEVICE_VIEW(1DReal, rh_ref2m)       // ELM: veg_ws%rh_ref2m [%]
+  DECLARE_DEVICE_VIEW(1DReal, t_veg)          // ELM: veg_es%t_veg [K]
+  DECLARE_DEVICE_VIEW(1DReal, sabg_chk)       // kELM-only: LakeFluxes' sabg cross-check [W/m2]
+  DECLARE_DEVICE_VIEW(1DReal, errsol)         // ELM: veg_ef%errsol [W/m2]
+  DECLARE_DEVICE_VIEW(1DReal, errseb)         // ELM: veg_ef%errseb [W/m2]
+
+  // ── Water fluxes ─────────────────────────────────────────────────────
+  DECLARE_DEVICE_VIEW(1DReal, qflx_evap_soi)        // ELM: veg_wf%qflx_evap_soi [mm/s]
+  DECLARE_DEVICE_VIEW(1DReal, qflx_evap_tot)        // ELM: veg_wf%qflx_evap_tot [mm/s]
+  DECLARE_DEVICE_VIEW(1DReal, qflx_prec_grnd)       // ELM: veg_wf%qflx_prec_grnd [mm/s]
+  DECLARE_DEVICE_VIEW(1DReal, qflx_snow_grnd_patch) // ELM: veg_wf%qflx_snow_grnd [mm/s]
+  DECLARE_DEVICE_VIEW(1DReal, qflx_rain_grnd)       // ELM: veg_wf%qflx_rain_grnd [mm/s]
+  DECLARE_DEVICE_VIEW(1DReal, qflx_evap_grnd)       // ELM: veg_wf%qflx_evap_grnd [mm/s]
+  DECLARE_DEVICE_VIEW(1DReal, qflx_sub_snow)        // ELM: veg_wf%qflx_sub_snow [mm/s]
+  DECLARE_DEVICE_VIEW(1DReal, qflx_dew_snow)        // ELM: veg_wf%qflx_dew_snow [mm/s]
+  DECLARE_DEVICE_VIEW(1DReal, qflx_dew_grnd)        // ELM: veg_wf%qflx_dew_grnd [mm/s]
+  DECLARE_DEVICE_VIEW(1DReal, qflx_snwcp_ice)       // ELM: veg_wf%qflx_snwcp_ice [mm/s]
+  DECLARE_DEVICE_VIEW(1DReal, qflx_snwcp_liq)       // ELM: veg_wf%qflx_snwcp_liq [mm/s]
+
   LakeColumnData() = default;
 
   explicit LakeColumnData(int numColumns) : numColumns(numColumns) {
@@ -284,6 +355,66 @@ struct LakeColumnData {
     ALLOCATE_DEVICE_VIEW(flx_absdn, Array2DReal, nc, NLEVSNO + 1)
     ALLOCATE_DEVICE_VIEW(flx_absiv, Array2DReal, nc, NLEVSNO + 1)
     ALLOCATE_DEVICE_VIEW(flx_absin, Array2DReal, nc, NLEVSNO + 1)
+
+    // Formerly the lake patch: one per lake column.
+
+    ALLOCATE_DEVICE_VIEW(forc_solad, Array2DReal, nc, NUMRAD)
+    ALLOCATE_DEVICE_VIEW(forc_solai, Array2DReal, nc, NUMRAD)
+    ALLOCATE_DEVICE_VIEW(forc_hgt,   Array1DReal, nc)
+    ALLOCATE_DEVICE_VIEW(albd,       Array2DReal, nc, NUMRAD)
+    ALLOCATE_DEVICE_VIEW(albi,       Array2DReal, nc, NUMRAD)
+    ALLOCATE_DEVICE_VIEW(ftdd,       Array2DReal, nc, NUMRAD)
+    ALLOCATE_DEVICE_VIEW(ftid,       Array2DReal, nc, NUMRAD)
+    ALLOCATE_DEVICE_VIEW(ftii,       Array2DReal, nc, NUMRAD)
+
+    ALLOCATE_DEVICE_VIEW(sabg,       Array1DReal, nc)
+    ALLOCATE_DEVICE_VIEW(sabg_lyr,   Array2DReal, nc, NLEVSNO + 1)
+    ALLOCATE_DEVICE_VIEW(fsa,        Array1DReal, nc)
+    ALLOCATE_DEVICE_VIEW(fsr,        Array1DReal, nc)
+    ALLOCATE_DEVICE_VIEW(fsds_nir_d, Array1DReal, nc)
+    ALLOCATE_DEVICE_VIEW(fsds_nir_i, Array1DReal, nc)
+    ALLOCATE_DEVICE_VIEW(fsr_nir_d,  Array1DReal, nc)
+    ALLOCATE_DEVICE_VIEW(fsr_nir_i,  Array1DReal, nc)
+    ALLOCATE_DEVICE_VIEW(fsr_vis_d,  Array1DReal, nc)
+    ALLOCATE_DEVICE_VIEW(fsr_vis_i,  Array1DReal, nc)
+
+    ALLOCATE_DEVICE_VIEW(forc_hgt_u_patch, Array1DReal, nc)
+    ALLOCATE_DEVICE_VIEW(forc_hgt_t_patch, Array1DReal, nc)
+    ALLOCATE_DEVICE_VIEW(forc_hgt_q_patch, Array1DReal, nc)
+
+    ALLOCATE_DEVICE_VIEW(eflx_sh_grnd,   Array1DReal, nc)
+    ALLOCATE_DEVICE_VIEW(eflx_sh_tot,    Array1DReal, nc)
+    ALLOCATE_DEVICE_VIEW(eflx_lh_grnd,   Array1DReal, nc)
+    ALLOCATE_DEVICE_VIEW(eflx_lh_tot,    Array1DReal, nc)
+    ALLOCATE_DEVICE_VIEW(eflx_lwrad_out, Array1DReal, nc)
+    ALLOCATE_DEVICE_VIEW(eflx_lwrad_net, Array1DReal, nc)
+    ALLOCATE_DEVICE_VIEW(eflx_gnet,      Array1DReal, nc)
+    ALLOCATE_DEVICE_VIEW(eflx_soil_grnd, Array1DReal, nc)
+    ALLOCATE_DEVICE_VIEW(eflx_grnd_lake, Array1DReal, nc)
+    ALLOCATE_DEVICE_VIEW(taux,           Array1DReal, nc)
+    ALLOCATE_DEVICE_VIEW(tauy,           Array1DReal, nc)
+    ALLOCATE_DEVICE_VIEW(ram1,           Array1DReal, nc)
+    ALLOCATE_DEVICE_VIEW(ram1_lake,      Array1DReal, nc)
+    fvdiag.Allocate(nc);
+    ALLOCATE_DEVICE_VIEW(t_ref2m,        Array1DReal, nc)
+    ALLOCATE_DEVICE_VIEW(q_ref2m,        Array1DReal, nc)
+    ALLOCATE_DEVICE_VIEW(rh_ref2m,       Array1DReal, nc)
+    ALLOCATE_DEVICE_VIEW(t_veg,          Array1DReal, nc)
+    ALLOCATE_DEVICE_VIEW(sabg_chk,       Array1DReal, nc)
+    ALLOCATE_DEVICE_VIEW(errsol,         Array1DReal, nc)
+    ALLOCATE_DEVICE_VIEW(errseb,         Array1DReal, nc)
+
+    ALLOCATE_DEVICE_VIEW(qflx_evap_soi,        Array1DReal, nc)
+    ALLOCATE_DEVICE_VIEW(qflx_evap_tot,        Array1DReal, nc)
+    ALLOCATE_DEVICE_VIEW(qflx_prec_grnd,       Array1DReal, nc)
+    ALLOCATE_DEVICE_VIEW(qflx_snow_grnd_patch, Array1DReal, nc)
+    ALLOCATE_DEVICE_VIEW(qflx_rain_grnd,       Array1DReal, nc)
+    ALLOCATE_DEVICE_VIEW(qflx_evap_grnd,       Array1DReal, nc)
+    ALLOCATE_DEVICE_VIEW(qflx_sub_snow,        Array1DReal, nc)
+    ALLOCATE_DEVICE_VIEW(qflx_dew_snow,        Array1DReal, nc)
+    ALLOCATE_DEVICE_VIEW(qflx_dew_grnd,        Array1DReal, nc)
+    ALLOCATE_DEVICE_VIEW(qflx_snwcp_ice,       Array1DReal, nc)
+    ALLOCATE_DEVICE_VIEW(qflx_snwcp_liq,       Array1DReal, nc)
   }
 };
 
