@@ -158,7 +158,12 @@ protected:
     if (std::fabs(expected) >= 1.0e+35) return; // skip sentinel
     const double diff = std::fabs(actual - expected);
     worst_errsoi_ = std::max(worst_errsoi_, diff);
-    EXPECT_LT(diff, ERRSOI_ATOL)
+    // errsoi is a residual of fluxes in the hundreds of W/m2; its round-off
+    // follows those, not errsoi itself: 1-3e-12 W/m2 on natural patches of
+    // the glacier twins (glc_gla20), against 1e-12 on the 2x1 Brazil subset.
+    // 1e-11 W/m2 is still 1e-13 of the fluxes it closes.
+    const double tol = std::max(ERRSOI_ATOL, 1.0e-11);
+    EXPECT_LT(diff, tol)
         << name << ": actual=" << actual << " expected=" << expected
         << " absdiff=" << diff;
   }

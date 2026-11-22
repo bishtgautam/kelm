@@ -951,12 +951,15 @@ void RegisterElmDefaultFields(_p_kELM &elm) {
   RegisterConstField(elm, "QIRRIG_WM", 0.0, "mm/s",
                      "Surface water irrigation demand sent to MOSART/WM");
   RegisterConstField(elm, "SUPPLY", 0.0, "mm/s", "runoff supply for land use");
-  RegisterConstField(elm, "QICE", SPVAL, "mm/s",
-                     "diagnostic ice growth/melt (no active GLC/MECs)");
-  RegisterConstField(elm, "QICE_FRZ", SPVAL, "mm/s",
-                     "diagnostic ice growth (no active GLC/MECs)");
-  RegisterConstField(elm, "QICE_MELT", SPVAL, "mm/s",
-                     "diagnostic ice melt (no active GLC/MECs)");
+  // Glacier-only (ELM l2g_scale_type 'ice'): no natural source; the glacier
+  // rule takes the glacier's value, spval where a cell has no glacier
+  // (RegisterGlacierRules). Constant spval until kELM had glacier.
+  RegisterHistoryField(elm, "QICE", HistLevel::COL, Array1DReal(), "mm/s",
+                       "diagnostic ice growth/melt (no active GLC/MECs)", true);
+  RegisterHistoryField(elm, "QICE_FRZ", HistLevel::COL, Array1DReal(), "mm/s",
+                       "diagnostic ice growth (no active GLC/MECs)", true);
+  RegisterHistoryField(elm, "QICE_MELT", HistLevel::COL, Array1DReal(), "mm/s",
+                       "diagnostic ice melt (no active GLC/MECs)", true);
   for (auto nm : {std::make_pair("TSOI_ICE", "K"), std::make_pair("SOILLIQ_ICE", "kg/m2"),
                   std::make_pair("SOILICE_ICE", "kg/m2")}) {
     const std::string n = nm.first;

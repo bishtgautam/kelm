@@ -23,12 +23,10 @@
 /// masses and skips the concentration array entirely -- one fewer state to
 /// keep in step.
 ///
-/// NOT PORTED: AerosolMasses' snow-capping correction, which rescales the top
-/// layer's aerosol mass by snowmass/(snowmass + qflx_snwcp_ice*dtime) to hold
-/// concentration fixed when snow is capped. do_capsnow is never raised in
-/// this configuration (peak h2osno ~136 mm against a 1000 mm cap), so it
-/// would be code nothing runs. It belongs in an AerosolMasses port, not here,
-/// because it mutates state rather than reading it.
+/// AerosolMasses' snow-capping correction, which rescales the top layer's
+/// aerosol mass by snowmass/(snowmass + qflx_snwcp_ice*dtime) when snow is
+/// capped, mutates state and so is not here: AerosolMassesCappingColumn
+/// (SnowHydrologyImpl.h), run after the snow layers are rebuilt.
 ///
 /// LAYER INDEXING. SNICAR is defined on snow layers only. ELM addresses them
 /// -nlevsno+1..0 with 0 soil-adjacent; this struct uses ELM-ordered slots

@@ -93,6 +93,19 @@ protected:
     return reader_->count(ts, label) > 0 && !reader_->get(ts, label).data2d.empty();
   }
 
+  /// The step's capping flag and column capped ice (after hydrology).
+  bool capped(int ts, int c) const {
+    if (!has1(ts, "canhydro_in:do_capsnow")) return false;
+    return reader_->get(ts, "canhydro_in:do_capsnow").idata[c] != 0;
+  }
+  double snwcp_ice(int ts, int c) const {
+    if (!has1(ts, "snowage_in:qflx_snwcp_ice")) return 0.0;
+    return reader_->get(ts, "snowage_in:qflx_snwcp_ice").data1d[c];
+  }
+  bool has1(int ts, const char *label) const {
+    return reader_->count(ts, label) > 0;
+  }
+
   /// One incident-flux flavour at one timestep; fills albedo (ncol, NUMRAD)
   /// and absorbed flux (ncol, NLEVSNO+1, NUMRAD), both ELM-ordered.
   void run(int ts, int flg, int ncol, std::vector<double> &alb,
@@ -133,6 +146,16 @@ protected:
         }
       }
       for (int b = 0; b < NUMRAD; ++b) h_asfc(c, b) = asfc.data2d[c * asfc.n2 + b];
+      // snowlayer_out is recorded before AerosolMasses, which on a capped
+      // column scales the top layer's aerosol by snowmass/(snowmass +
+      // qflx_snwcp_ice*dtime) before SNICAR sees it (a glacier cold-starts
+      // at h2osno_max, so it is capped for months). Apply the same here.
+      if (capped(ts, c) && h_snl(c) < 0) {
+        const int jt = NLEVSNO + h_snl(c);   // ELM layer snl+1, ELM-ordered slot
+        const double mass = h_ice(c, jt) + h_liq(c, jt);
+        const double scl = mass / (mass + snwcp_ice(ts, c) * 1800.0);
+        for (int a = 0; a < NAER_SNW; ++a) h_aer(c, jt, a) *= scl;
+      }
     }
     Kokkos::deep_copy(d.snl, h_snl);
     Kokkos::deep_copy(d.coszen, h_cos);

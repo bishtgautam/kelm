@@ -75,6 +75,7 @@ void ComputeSnowLayers(_p_kELM &elm, const Real dtime) {
         CombineSnowLayersColumn(c, col.snowsoil, dtime,
                                 /*glacier=*/col.lun_itype(c) == ISTICE);
         DivideSnowLayersColumn(c, col.snowsoil);
+        AerosolMassesCappingColumn(c, col.snowsoil, col.qflx_snwcp_ice_col(c), dtime);
       });
   Kokkos::fence();
 }

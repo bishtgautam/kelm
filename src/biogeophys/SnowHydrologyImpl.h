@@ -254,6 +254,31 @@ void SnowResetDepths(const int c, const SnowSoilColumnData &col) {
   }
 }
 
+/// The snow-capping correction of AerosolMasses: on a capped column the top
+/// layer's aerosol is scaled by snowmass / (snowmass + qflx_snwcp_ice*dt),
+/// so the aerosol leaves with the capped snow and the layer's concentration
+/// is held. ELM runs it after the snow layers are rebuilt (AerosolMasses
+/// follows HydrologyNoDrainage). A no-op unless do_capsnow: in this project
+/// only glacier columns are capped (they cold-start at h2osno_max).
+// ELM: AerosolMod :: AerosolMasses (do_capsnow block, use_firn_... off)
+KOKKOS_INLINE_FUNCTION
+void AerosolMassesCappingColumn(const int c, const SnowSoilColumnData &col,
+                                const double qflx_snwcp_ice, const double dtime) {
+  const int snl = col.snl(c);
+  if (col.do_capsnow(c) == 0 || snl >= 0) return;
+  const int top = -snl - 1;   // kELM slot of ELM layer snl+1
+  const double snowmass = col.h2osoi_ice_sno(c, top) + col.h2osoi_liq_sno(c, top);
+  const double scl = snowmass / (snowmass + qflx_snwcp_ice * dtime);
+  col.mss_bcpho(c, top) *= scl;
+  col.mss_bcphi(c, top) *= scl;
+  col.mss_ocpho(c, top) *= scl;
+  col.mss_ocphi(c, top) *= scl;
+  col.mss_dst1(c, top)  *= scl;
+  col.mss_dst2(c, top)  *= scl;
+  col.mss_dst3(c, top)  *= scl;
+  col.mss_dst4(c, top)  *= scl;
+}
+
 /// AerosolFluxes — ELM AerosolMod.F90:228.
 ///
 /// Deposition of black carbon, organic carbon and four dust bins from the

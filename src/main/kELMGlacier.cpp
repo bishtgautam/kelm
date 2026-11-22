@@ -709,6 +709,12 @@ void kELMComputeBeginWaterBalanceGlacier(kELMType elm, kELMErrorCode *status) {
     Kokkos::parallel_for("GlacierStepInit", elm->numGlacierColumns,
         KOKKOS_LAMBDA(const int c) {
           g.qflx_glcice_diag(c) = 0.0;   // ELM: elm_driver.F90, elm_drv_init
+          // ELM elm_drv_init: the snow layers' ice fraction at the start of
+          // the step, which compaction's non-soil melt branch reads.
+          for (int s = 0; s < -g.snowsoil.snl(c); ++s)
+            g.snowsoil.frac_iceold(c, KELM::ElmSnowSlot(s)) =
+                g.snowsoil.h2osoi_ice_sno(c, s) /
+                (g.snowsoil.h2osoi_liq_sno(c, s) + g.snowsoil.h2osoi_ice_sno(c, s));
         });
     Kokkos::fence();
   });
@@ -839,6 +845,7 @@ void kELMComputeSnowLayersGlacier(kELMType elm, double dtime, kELMErrorCode *sta
           KELM::SnowCompactionColumn(c, g.snowsoil, dtime, /*soil=*/false);
           KELM::CombineSnowLayersColumn(c, g.snowsoil, dtime, /*glacier=*/true);
           KELM::DivideSnowLayersColumn(c, g.snowsoil);
+          KELM::AerosolMassesCappingColumn(c, g.snowsoil, g.qflx_snwcp_ice_col(c), dtime);
           const int snl = g.snowsoil.snl(c);
           const double t_ice1 = g.thermal.t_soisno_soi(c, 0);
           if (snl < 0) {
