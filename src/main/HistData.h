@@ -229,6 +229,11 @@ struct HistoryData {
   // Lake columns' counterparts, sized by the lake surface on first use:
   // snow aerosol mass over the pack and in its top layer.
   Array1DReal dg_lk_bc_col, dg_lk_bc_top, dg_lk_oc_col, dg_lk_oc_top;
+  // The glacier columns' counterparts of the snow diagnostics above (and
+  // TSOI_10CM), sized by the glacier surface on first use.
+  Array1DReal dg_glc_snowliq, dg_glc_snowice, dg_glc_h2osno_top, dg_glc_qsnofrz,
+      dg_glc_bc_col, dg_glc_bc_top, dg_glc_oc_col, dg_glc_oc_top, dg_glc_dst_col,
+      dg_glc_dst_top, dg_glc_tsoi10;
   Array1DReal dg_lk_dst_col, dg_lk_dst_top;
   // Urban surfaces' counterparts, per surface s (roof, sunlit wall, shaded
   // wall, impervious road, pervious road) and urban landunit, sized on first

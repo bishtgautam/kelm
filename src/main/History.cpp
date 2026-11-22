@@ -329,6 +329,18 @@ Array1DReal GlacierView(_p_kELM &e, const std::string &n) {
   if (n == "qflx_glcice_diag") return g.qflx_glcice_diag;
   if (n == "qflx_glcice_frz_diag") return g.qflx_glcice_frz_diag;
   if (n == "qflx_glcice_melt_diag") return g.qflx_glcice_melt_diag;
+  auto &h = e.hist;
+  if (n == "dg_snowliq") return h.dg_glc_snowliq;
+  if (n == "dg_snowice") return h.dg_glc_snowice;
+  if (n == "dg_h2osno_top") return h.dg_glc_h2osno_top;
+  if (n == "dg_qsnofrz") return h.dg_glc_qsnofrz;
+  if (n == "dg_bc_col") return h.dg_glc_bc_col;
+  if (n == "dg_bc_top") return h.dg_glc_bc_top;
+  if (n == "dg_oc_col") return h.dg_glc_oc_col;
+  if (n == "dg_oc_top") return h.dg_glc_oc_top;
+  if (n == "dg_dst_col") return h.dg_glc_dst_col;
+  if (n == "dg_dst_top") return h.dg_glc_dst_top;
+  if (n == "dg_tsoi10") return h.dg_glc_tsoi10;
   throw std::logic_error("GlacierView: no glacier field " + n);
 }
 
@@ -612,7 +624,8 @@ void RegisterLakeRulesLate(_p_kELM &elm) {
 /// (INT_SNOW, FSAT, FCOV, ZWT, ZWT_PERCH, WA, QCHARGE, FROST_TABLE,
 /// SoilAlpha, SABG_PEN, BTRAN_DAILY_MIN, SOILWATER_10CM, HCSOI, QDRAI_XS);
 /// those the table below does not name are not yet mapped and also stay
-/// NATURAL_ONLY (TSOI_10CM, TWS, SNOWICE/SNOWLIQ, the multi-level fields).
+/// NATURAL_ONLY (TWS: ELM's glacier value carries a 4000 mm aquifer; the
+/// multi-level fields).
 /// Runs after RegisterElmDefaultFields, which registers some of them.
 void RegisterGlacierRules(_p_kELM &elm) {
   using R = GlacierRule;
@@ -639,6 +652,17 @@ void RegisterGlacierRules(_p_kELM &elm) {
       {"ERRSEB", "errseb"}, {"ERRSOL", "errsol"}, {"ERRSOI", "errsoi"}, {"U10", "u10"}};
   for (const auto &m : col) SetGlacierRule(elm, m.first, R::COL, m.second);
   SetGlacierRule(elm, "SNOWDP", R::COL, "snow_depth", "frac_sno_eff");
+  // The snow diagnostics and TSOI_10CM, from the glacier's own
+  // (HistoryDiagnosticsGlacier). Allocated on first diagnostics pass, so the
+  // views exist before the first accumulate resolves them.
+  for (const auto &m : std::initializer_list<std::pair<const char *, const char *>>{
+           {"SNOWLIQ", "dg_snowliq"}, {"SNOWICE", "dg_snowice"},
+           {"H2OSNO_TOP", "dg_h2osno_top"}, {"QSNOFRZ", "dg_qsnofrz"},
+           {"SNOBCMCL", "dg_bc_col"}, {"SNOBCMSL", "dg_bc_top"},
+           {"SNOOCMCL", "dg_oc_col"}, {"SNOOCMSL", "dg_oc_top"},
+           {"SNODSTMCL", "dg_dst_col"}, {"SNODSTMSL", "dg_dst_top"},
+           {"TSOI_10CM", "dg_tsoi10"}})
+    SetGlacierRule(elm, m.first, R::COL, m.second);
   // ELM over glacier: 0 (no canopy, standing water, infiltration, drainage,
   // irrigation or photosynthesis).
   for (const char *n : {"H2OCAN", "H2OCAN_COL", "QVEGE", "QVEGT", "SABV", "ELAI", "ESAI",
@@ -757,6 +781,63 @@ void HistoryDiagnosticsUrban(_p_kELM &elm) {
 /// start of every HistoryAccumulate, so an aliased dg_* view always holds
 /// this step's value. Snow slots: 0 is soil-adjacent, active slots are
 /// 0..-snl-1 and the top layer is slot -snl-1.
+/// The natural column's snow diagnostics and TSOI_10CM (HistoryDiagnostics)
+/// on the glacier columns: snow layers in the same reversed slots, ice
+/// layers on the ground grid to nlevgrnd.
+void HistoryDiagnosticsGlacier(_p_kELM &elm) {
+  HistoryData &h = elm.hist;
+  const int ng = elm.glacierSurfaceAllocated ? elm.numGlacierColumns : 0;
+  if (ng <= 0) return;
+  if (static_cast<int>(h.dg_glc_snowliq.extent(0)) != ng) {
+    for (Array1DReal *v : {&h.dg_glc_snowliq, &h.dg_glc_snowice, &h.dg_glc_h2osno_top,
+                           &h.dg_glc_qsnofrz, &h.dg_glc_bc_col, &h.dg_glc_bc_top,
+                           &h.dg_glc_oc_col, &h.dg_glc_oc_top, &h.dg_glc_dst_col,
+                           &h.dg_glc_dst_top, &h.dg_glc_tsoi10})
+      *v = Array1DReal("hist_dg_glc", ng);
+  }
+  const auto g = elm.glacier;
+  auto o_sl = h.dg_glc_snowliq, o_si = h.dg_glc_snowice, o_top = h.dg_glc_h2osno_top;
+  auto o_frz = h.dg_glc_qsnofrz, o_bcc = h.dg_glc_bc_col, o_bct = h.dg_glc_bc_top;
+  auto o_occ = h.dg_glc_oc_col, o_oct = h.dg_glc_oc_top, o_dc = h.dg_glc_dst_col;
+  auto o_dt = h.dg_glc_dst_top, o_t10 = h.dg_glc_tsoi10;
+  Kokkos::parallel_for("HistDiagGlacier", ng, KOKKOS_LAMBDA(const int c) {
+    const auto &ss = g.snowsoil;
+    const int nsno = -ss.snl(c);
+    Real sl = 0.0, si = 0.0, bc = 0.0, oc = 0.0, ds = 0.0, fz = 0.0;
+    for (int j = 0; j < NLEVSNO; ++j) fz += g.qflx_snofrz_lyr(c, j);
+    for (int j = 0; j < nsno; ++j) {
+      sl += ss.h2osoi_liq_sno(c, j);
+      si += ss.h2osoi_ice_sno(c, j);
+      bc += ss.mss_bcphi(c, j) + ss.mss_bcpho(c, j);
+      oc += ss.mss_ocphi(c, j) + ss.mss_ocpho(c, j);
+      ds += ss.mss_dst1(c, j) + ss.mss_dst2(c, j) + ss.mss_dst3(c, j) + ss.mss_dst4(c, j);
+    }
+    o_sl(c) = sl; o_si(c) = si; o_frz(c) = fz;
+    o_bcc(c) = bc; o_occ(c) = oc; o_dc(c) = ds;
+    if (nsno > 0) {
+      const int t = nsno - 1;
+      o_top(c) = ss.h2osoi_liq_sno(c, t) + ss.h2osoi_ice_sno(c, t);
+      o_bct(c) = ss.mss_bcphi(c, t) + ss.mss_bcpho(c, t);
+      o_oct(c) = ss.mss_ocphi(c, t) + ss.mss_ocpho(c, t);
+      o_dt(c) = ss.mss_dst1(c, t) + ss.mss_dst2(c, t) + ss.mss_dst3(c, t) + ss.mss_dst4(c, t);
+    } else {
+      o_top(c) = 0.0; o_bct(c) = 0.0; o_oct(c) = 0.0; o_dt(c) = 0.0;
+    }
+    const auto &th = g.thermal;
+    Real t10 = 0.0;
+    for (int j = 1; j <= NLEVGRND; ++j) {
+      Real fracl = -1.0;
+      if (th.zi_soi(c, j) <= 0.1) {
+        fracl = 1.0;
+      } else if (th.zi_soi(c, j - 1) < 0.1) {
+        fracl = (0.1 - th.zi_soi(c, j - 1)) / th.dz_soi(c, j - 1);
+      }
+      if (fracl >= 0.0) t10 += th.t_soisno_soi(c, j - 1) * th.dz_soi(c, j - 1) * fracl;
+    }
+    o_t10(c) = t10 / 0.1;
+  });
+}
+
 void HistoryDiagnostics(_p_kELM &elm) {
   HistoryData &h = elm.hist;
   if (h.dg_wind.data() == nullptr) return;
@@ -837,6 +918,7 @@ void HistoryDiagnostics(_p_kELM &elm) {
   // Lake columns. Snow slot j holds ELM layer j - NLEVSNO + 1, so the pack
   // is slots snl + NLEVSNO .. NLEVSNO - 1 and its top is slot snl + NLEVSNO.
   HistoryDiagnosticsUrban(elm);
+  HistoryDiagnosticsGlacier(elm);
   const int nl = elm.lakeSurfaceAllocated ? elm.numLakeColumns : 0;
   if (nl <= 0) return;
   if (static_cast<int>(h.dg_lk_bc_col.extent(0)) != nl) {
