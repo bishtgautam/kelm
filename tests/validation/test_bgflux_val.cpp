@@ -4,6 +4,7 @@
 /// BareGroundFluxes only runs for patches where frac_veg_nosno == 0; output
 /// comparisons are restricted to bare-ground patches.
 
+#include <iostream>
 #include "ValidationFixture.h"
 #include <Kokkos_Core.hpp>
 #include <gtest/gtest.h>
@@ -141,4 +142,18 @@ int main(int argc, char **argv) {
   int result = RUN_ALL_TESTS();
   Kokkos::finalize();
   return result;
+}
+
+// Every recorded step, so a short or glacier binary (whose steps need not
+// include the fixed ones above) is graded on all of them.
+TEST_F(BgFluxValidation, SweepAllTimesteps) {
+  int n = 0;
+  for (int ts : reader().timesteps()) {
+    if (reader().get_inputs("bgflux", ts).empty()) continue;
+    validate_timestep(ts);
+    if (HasFailure()) { ADD_FAILURE() << "first failing step " << ts; return; }
+    ++n;
+  }
+  std::cout << "  swept " << n << " steps" << std::endl;
+  if (n == 0) GTEST_SKIP() << "no bgflux records";
 }

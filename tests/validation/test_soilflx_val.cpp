@@ -481,3 +481,17 @@ int main(int argc, char **argv) {
   Kokkos::finalize();
   return result;
 }
+
+// Every recorded step, so a short or glacier binary (whose steps need not
+// include the fixed ones above) is graded on all of them.
+TEST_F(SoilFlxValidation, SweepAllTimesteps) {
+  int n = 0;
+  for (int ts : (*reader_).timesteps()) {
+    if ((*reader_).get_inputs("soilflx", ts).empty()) continue;
+    validate_timestep(ts);
+    if (HasFailure()) { ADD_FAILURE() << "first failing step " << ts; return; }
+    ++n;
+  }
+  std::cout << "  swept " << n << " steps" << std::endl;
+  if (n == 0) GTEST_SKIP() << "no soilflx records";
+}

@@ -5,6 +5,7 @@
 /// kELM results against Fortran at rtol = 1e-12 (non-iterative kernel).
 /// dtime = 1800.0 s (standard ELM half-hour timestep).
 
+#include <iostream>
 #include "utils/DiagnosticReader.h"
 #include "kELM.h"
 #include "ValidationFixture.h"
@@ -159,4 +160,18 @@ int main(int argc, char **argv) {
   int result = RUN_ALL_TESTS();
   Kokkos::finalize();
   return result;
+}
+
+// Every recorded step, so a short or glacier binary (whose steps need not
+// include the fixed ones above) is graded on all of them.
+TEST_F(CanHydroValidation, SweepAllTimesteps) {
+  int n = 0;
+  for (int ts : reader().timesteps()) {
+    if (reader().get_inputs("canhydro", ts).empty()) continue;
+    validate_timestep(ts);
+    if (HasFailure()) { ADD_FAILURE() << "first failing step " << ts; return; }
+    ++n;
+  }
+  std::cout << "  swept " << n << " steps" << std::endl;
+  if (n == 0) GTEST_SKIP() << "no canhydro records";
 }

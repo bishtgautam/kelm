@@ -7,6 +7,7 @@
 /// Layout note: DiagnosticReader stores 2D data row-major; Kokkos LayoutLeft
 /// views expect column-major. Convert via to_layout_left() / to_row_major().
 
+#include <iostream>
 #include "utils/DiagnosticReader.h"
 #include "kELM.h"
 #include "ValidationFixture.h"
@@ -165,4 +166,18 @@ int main(int argc, char **argv) {
   int result = RUN_ALL_TESTS();
   Kokkos::finalize();
   return result;
+}
+
+// Every recorded step, so a short or glacier binary (whose steps need not
+// include the fixed ones above) is graded on all of them.
+TEST_F(SurfRadValidation, SweepAllTimesteps) {
+  int n = 0;
+  for (int ts : reader().timesteps()) {
+    if (reader().get_inputs("surfrad", ts).empty()) continue;
+    validate_timestep(ts);
+    if (HasFailure()) { ADD_FAILURE() << "first failing step " << ts; return; }
+    ++n;
+  }
+  std::cout << "  swept " << n << " steps" << std::endl;
+  if (n == 0) GTEST_SKIP() << "no surfrad records";
 }

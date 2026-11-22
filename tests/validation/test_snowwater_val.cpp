@@ -1,6 +1,7 @@
 /// @file test_snowwater_val.cpp
 /// Replay SnowWater against the ELM diagnostic contract.
 
+#include <iostream>
 #include "utils/DiagnosticReader.h"
 #include "kELM.h"
 #include "ValidationFixture.h"
@@ -154,4 +155,19 @@ int main(int argc, char **argv) {
   const int result = RUN_ALL_TESTS();
   Kokkos::finalize();
   return result;
+}
+
+// Every recorded step that has snow-water records (short or glacier binaries
+// need not contain the fixed steps above).
+TEST_F(SnowWaterValidation, SweepAllTimesteps) {
+  int n = 0;
+  for (int ts : reader().timesteps()) {
+    if (reader().get_inputs("snowhydro", ts).empty() ||
+        reader().get_outputs("snowwater", ts).empty()) continue;
+    validate_timestep(ts);
+    if (HasFailure()) { ADD_FAILURE() << "first failing step " << ts; return; }
+    ++n;
+  }
+  std::cout << "  swept " << n << " steps" << std::endl;
+  if (n == 0) GTEST_SKIP() << "no snowwater records";
 }
