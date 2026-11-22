@@ -53,7 +53,7 @@ struct Fixture {
   KELM::Array1DReal h2ocan, h2ocan_col, h2osno, h2osno_old, h2osfc, wa, tps,
       begwb, wtcol;
   KELM::Array2DReal liq, ice;
-  KELM::Array1DI4 filter, ctype, npfts, pfti;
+  KELM::Array1DI4 filter, ctype, npfts, pfti, capsnow;
 
   Fixture() {
     h2ocan = KELM::Array1DReal("h2ocan", NP);
@@ -71,6 +71,7 @@ struct Fixture {
     ctype = KELM::Array1DI4("ctype", NC);
     npfts = KELM::Array1DI4("npfts", NC);
     pfti = KELM::Array1DI4("pfti", NC);
+    capsnow = KELM::Array1DI4("do_capsnow", NC);
 
     auto h_h2ocan = Kokkos::create_mirror_view(h2ocan);
     auto h_wtcol = Kokkos::create_mirror_view(wtcol);
@@ -131,6 +132,7 @@ struct Fixture {
     d.h2osoi_ice = ice;
     d.total_plant_stored_h2o = tps;
     d.begwb = begwb;
+    d.do_capsnow = capsnow;
   }
 
   static void SetLayer(KELM::Array2DReal v, int j, double val) {
@@ -162,6 +164,21 @@ TEST(BalancePrereq, H2osnoOldIsCapturedAtTheSameInstantAsBegwb) {
   // check itself -- by then CanopyHydrology has already added the snowfall.
   EXPECT_DOUBLE_EQ(got[0], kH2osno);
   EXPECT_DOUBLE_EQ(got[1], kH2osno);
+}
+
+// ELM's elm_drv_init decides the step's snow capping at the same instant:
+// capped only when the pack is over h2osno_max (1000 mm).
+TEST(BalancePrereq, CappingIsDecidedFromTheStepStartSnow) {
+  Fixture f;
+  auto h = Kokkos::create_mirror_view(f.h2osno);
+  h(0) = 1000.0;      // at the cap: not capped (ELM tests >)
+  h(1) = 1000.0021;   // over it
+  Kokkos::deep_copy(f.h2osno, h);
+  KELM::BeginColWaterBalanceColumn(f.d);
+  auto cap = Kokkos::create_mirror_view(f.capsnow);
+  Kokkos::deep_copy(cap, f.capsnow);
+  EXPECT_EQ(cap(0), 0);
+  EXPECT_EQ(cap(1), 1);
 }
 
 TEST(BalancePrereq, H2ocanColIsWtcolWeightedAndDropsZeroWeightPatches) {

@@ -107,9 +107,10 @@ protected:
     Set("cell:n_melt", {2.0});
   }
 
-  /// A 1 m snow pack in one layer at 260 K, h2osno = 1000 mm: capped.
+  /// A 4 m snow pack in one layer at 260 K, just over h2osno_max: capped
+  /// (BeginColWaterBalance decides it each step, h2osno > 1000 mm).
   void SeedCappedSnow() {
-    const double dzs = 4.0, h2osno = 1000.0;
+    const double dzs = 4.0, h2osno = 1000.5;
     std::vector<double> dz(NLEVSNO, 0.0), ice(NLEVSNO, 0.0), t(NLEVSNO, 0.0);
     dz[0] = dzs; ice[0] = h2osno; t[0] = 260.0;   // slot 0 = the layer on the ice
     Set("glccol:snowsoil.dz_sno", dz);
@@ -163,22 +164,29 @@ protected:
   }
 };
 
-/// Capped from the start, snowing: snowfall becomes capped ice (the
-/// diagnostic ice growth), the pack does not grow, water closes.
+/// Capped from the start, snowing: while capped, snowfall becomes capped ice
+/// (the diagnostic ice growth) and the pack does not grow; water closes.
 TEST_F(GlacierSurfaceTest, CappedSnowfallBecomesIceRunoff) {
   SeedCappedSnow();
   const double snow = 1.0e-4;   // 0.36 mm/h
+  int n_capped = 0;
   for (int n = 0; n < 48; ++n) {
     Force(255.0, 0.0, snow, n % 48 < 24 ? 300.0 : 0.0);
     ASSERT_NO_FATAL_FAILURE(Step());
     EXPECT_LT(std::fabs(Get1("glccol:errh2o")), 1.0e-9) << "step " << n;
     EXPECT_LT(std::fabs(Get1("glccol:errh2osno")), 1.0e-9) << "step " << n;
     EXPECT_LT(std::fabs(Get1("glccol:errsoi_col")), 1.0e-8) << "step " << n;
-    EXPECT_NEAR(Get1("glccol:qflx_snwcp_ice"), snow + Get1("glccol:qflx_dew_snow"), 1e-15)
+    // Capped while the pack is over h2osno_max: snowfall and frost leave as
+    // capped ice; once sublimation takes it under, snow reaches the pack.
+    const bool capped = Get1("glccol:snowsoil.do_capsnow") != 0.0;
+    n_capped += capped ? 1 : 0;
+    EXPECT_NEAR(Get1("glccol:qflx_snwcp_ice"),
+                capped ? snow + Get1("glccol:qflx_dew_snow") : 0.0, 1e-15)
         << "step " << n;
     EXPECT_EQ(Get1("glccol:qflx_glcice_frz_diag"), Get1("glccol:qflx_snwcp_ice_col"));
   }
-  EXPECT_LT(Get1("glccol:snowsoil.h2osno"), 1000.0 + 1.0e-6);
+  EXPECT_LT(Get1("glccol:snowsoil.h2osno"), 1000.5 + 1.0e-6);
+  EXPECT_GT(n_capped, 0);
   EXPECT_GT(Get1("glccol:qflx_snwcp_ice_col"), 0.0);
 }
 
@@ -187,7 +195,6 @@ TEST_F(GlacierSurfaceTest, CappedSnowfallBecomesIceRunoff) {
 /// (it leaves through the qflx_qrgwl residual, not the drainage).
 TEST_F(GlacierSurfaceTest, BareIceMeltsIntoDiagnostic) {
   SeedIce(273.0);
-  Set("glccol:snowsoil.do_capsnow", {0.0});
   double melt_seen = 0.0;
   for (int n = 0; n < 48; ++n) {
     Force(283.0, 0.0, 0.0, 600.0);

@@ -91,6 +91,12 @@ inline void BeginColWaterBalanceColumn(const BalanceCheckData &d) {
         // kernel list that runs the balance check without its prerequisite
         // fails the same way for both.
         d.h2osno_old(c) = d.h2osno(c);
+        // ELM decides here (elm_drv_init) whether to cap the snow this step:
+        // a pack over h2osno_max sends the step's precipitation, dew and
+        // frost to the capping fluxes instead (use_firn_percolation... off).
+        // It was never ported; no natural column reaches 1000 mm, but a
+        // glacier cold-starts at h2osno_max.
+        d.do_capsnow(c) = (d.h2osno(c) > H2OSNO_MAX) ? 1 : 0;
       });
   Kokkos::fence();
 }

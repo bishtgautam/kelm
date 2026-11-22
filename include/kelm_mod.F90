@@ -8927,6 +8927,32 @@ module kelm_mod
       integer(c_int)        :: status
     end subroutine kELMAllocateLakeSurface_C
 
+    ! ---- Glacier surface (glacier plan) ----
+    subroutine kELMAllocateGlacierSurface_C(elm, numCols, status) &
+        bind(C, name="kELMAllocateGlacierSurface")
+      import :: c_ptr, c_int
+      type(c_ptr), value    :: elm
+      integer(c_int), value :: numCols
+      integer(c_int)        :: status
+    end subroutine kELMAllocateGlacierSurface_C
+
+    subroutine kELMSetAlbice_C(elm, vis, nir, status) bind(C, name="kELMSetAlbice")
+      import :: c_ptr, c_int, c_double
+      type(c_ptr), value    :: elm
+      real(c_double), value :: vis, nir
+      integer(c_int)        :: status
+    end subroutine kELMSetAlbice_C
+
+    subroutine kELMHistorySetGlacierWeights_C(elm, glc_of_natcol, wt_glc, length, status) &
+        bind(C, name="kELMHistorySetGlacierWeights")
+      import :: c_ptr, c_int, c_double
+      type(c_ptr), value    :: elm
+      integer(c_int)        :: glc_of_natcol(*)
+      real(c_double)        :: wt_glc(*)
+      integer(c_int), value :: length
+      integer(c_int)        :: status
+    end subroutine kELMHistorySetGlacierWeights_C
+
     subroutine kELMRestartFieldFind_C(elm, name, index, status) &
         bind(C, name="kELMRestartFieldFind")
       import :: c_ptr, c_int, c_char
@@ -17082,6 +17108,30 @@ contains
     integer(c_int), intent(out) :: status
     call kELMAllocateLakeSurface_C(elm%ptr, numCols, status)
   end subroutine kELMAllocateLakeSurface
+
+  ! ---- Glacier surface (glacier plan) ----
+  subroutine kELMAllocateGlacierSurface(elm, numCols, status)
+    type(kELMType), intent(in) :: elm
+    integer(c_int), intent(in) :: numCols
+    integer(c_int), intent(out) :: status
+    call kELMAllocateGlacierSurface_C(elm%ptr, numCols, status)
+  end subroutine kELMAllocateGlacierSurface
+
+  !> ELM: SurfaceAlbedoType albice, the bare land-ice albedo (VIS, NIR).
+  subroutine kELMSetAlbice(elm, vis, nir, status)
+    type(kELMType), intent(in) :: elm
+    real(c_double), intent(in) :: vis, nir
+    integer(c_int), intent(out) :: status
+    call kELMSetAlbice_C(elm%ptr, vis, nir, status)
+  end subroutine kELMSetAlbice
+
+  subroutine kELMHistorySetGlacierWeights(elm, glc_of_natcol, wt_glc, length, status)
+    type(kELMType), intent(in) :: elm
+    integer(c_int), intent(in) :: glc_of_natcol(*), length
+    real(c_double), intent(in) :: wt_glc(*)
+    integer(c_int), intent(out) :: status
+    call kELMHistorySetGlacierWeights_C(elm%ptr, glc_of_natcol, wt_glc, length, status)
+  end subroutine kELMHistorySetGlacierWeights
 
   !> 0-based index of the registry field `name`, or -1.
   subroutine kELMRestartFieldFind(elm, name, index, status)

@@ -28,6 +28,7 @@ constexpr double SB      = 5.670374419e-8;    // Stefan–Boltzmann constant [W/
 constexpr double CNFAC   = 0.5;              // Crank-Nicolson factor [-]
 constexpr double CAPR    = 0.34;              // Tuning factor for soil surface temperature [-]
 constexpr double SPVAL   = 1.0e36;            // Special/missing value flag
+constexpr double H2OSNO_MAX = 1000.0;         // ELM: elm_varcon h2osno_max -- snow cap [mm]
 constexpr double RPI     = 3.14159265358979323846; // Pi (used in frac_sno, FracH2OSfc)
 
 // Gas constants
