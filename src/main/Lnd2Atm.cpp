@@ -67,6 +67,10 @@ struct Source {
   UrbanRule urban_rule = UrbanRule::ZERO;
   UrbanScale scale = UrbanScale::UNITY;
   Array1DReal urb[5];
+  // Glacier: COL reads `glc` (one bare-ice patch per glacier column, p == c),
+  // ZERO is 0. lnd2atm averages over every landunit, glacier included.
+  GlacierRule glc_rule = GlacierRule::ZERO;
+  Array1DReal glc;
 };
 
 } // namespace
@@ -80,13 +84,17 @@ void Lnd2AtmBuildTable(_p_kELM &e) {
   const bool lake = e.lakeSurfaceAllocated && e.hist.wt_nat.size() > 0;
   const bool urb = e.urbanSurfaceAllocated && e.hist.wt_nat.size() > 0 &&
                    e.hist.urb_lun_ptr.size() > 0;
+  const bool glc = e.glacierSurfaceAllocated && e.hist.wt_nat.size() > 0 &&
+                   e.hist.wt_glc.size() > 0;
   const int nl = lake ? e.numLakeColumns : 0;
   const int nu = urb ? e.numUrbanLandunits : 0;
+  const int ng = glc ? e.numGlacierColumns : 0;
 
   d.out = Array1DReal("lnd2atm_out", static_cast<size_t>(L2A::NFIELD) * nc);
   for (int k = 0; k < 4; ++k) {
     d.nat_alb[k] = Alloc("lnd2atm_nat_alb", np);
     d.lake_alb[k] = Alloc("lnd2atm_lake_alb", nl);
+    d.glc_alb[k] = Alloc("lnd2atm_glc_alb", ng);
     for (int s = 0; s < 5; ++s) d.urb_alb[k][s] = Alloc("lnd2atm_urb_alb", nu);
   }
 
@@ -186,6 +194,31 @@ void Lnd2AtmBuildTable(_p_kELM &e) {
   }
 
   // fineTOP: reflected solar, for the apparent albedo (ELM's p2g urbanf).
+  // The glacier column's (and its patch's) value for each field, from
+  // lnd2atmMod's p2g/c2g over the glacier landunit. Its surface runoff,
+  // drainage and pond runoff are zero: the glacier's runoff is qflx_qrgwl.
+  if (glc) {
+    auto &G = e.glacier;
+    auto set = [&](int f, Array1DReal v) { src[f].glc_rule = GlacierRule::COL; src[f].glc = v; };
+    set(L2A::FIRE, G.eflx_lwrad_out);
+    set(L2A::H2OSNO, G.snowsoil.h2osno);
+    for (int k = 0; k < 4; ++k) set(L2A::ALBD_VIS + k, d.glc_alb[k]);
+    set(L2A::TREF, G.t_ref2m);
+    set(L2A::QREF, G.q_ref2m);
+    set(L2A::RAM1, G.ram1);
+    set(L2A::TAUX, G.taux);
+    set(L2A::TAUY, G.tauy);
+    set(L2A::LH, G.eflx_lh_tot);
+    set(L2A::SH, G.eflx_sh_tot);
+    set(L2A::EVAP, G.qflx_evap_tot_col);
+    set(L2A::FSA, G.fsa);
+    set(L2A::QGWL, G.qflx_qrgwl);
+    set(L2A::QICE, G.qflx_snwcp_ice_col);
+    set(L2A::FV, G.fvdiag.fv);
+    set(L2A::U10, G.fvdiag.u10_elm);
+    set(L2A::COSZEN, G.coszen);
+  }
+
   std::vector<Source> fsrc;
   if (e.useFinetopRad) {
     fsrc.push_back(patchField(P.fsr_vis_d, LC.fsr_vis_d, S::URBANF,
@@ -209,6 +242,8 @@ void Lnd2AtmBuildTable(_p_kELM &e) {
     k.patch_level = s.patch;
     k.rule = static_cast<int>(lake ? s.lake_rule : LakeRule::NATURAL_ONLY);
     if (lake && s.lake_rule == R::COL) k.lsrc = s.lake.data();
+    k.grule = static_cast<int>(glc ? s.glc_rule : GlacierRule::NATURAL_ONLY);
+    if (glc && s.glc_rule == GlacierRule::COL) k.gsrc = s.glc.data();
     k.urule = static_cast<int>(s.urban_rule);
     if (urb)
       for (int i = 0; i < 5; ++i) k.usrc[i] = s.urb[i].data();
@@ -240,6 +275,8 @@ void Lnd2AtmBuildTable(_p_kELM &e) {
     k.patch_level = s.patch;
     k.rule = static_cast<int>(lake ? s.lake_rule : LakeRule::NATURAL_ONLY);
     if (lake && s.lake_rule == R::COL) k.lsrc = s.lake.data();
+    k.grule = static_cast<int>(glc ? s.glc_rule : GlacierRule::NATURAL_ONLY);
+    if (glc && s.glc_rule == GlacierRule::COL) k.gsrc = s.glc.data();
     k.urule = static_cast<int>(s.urban_rule);
     if (urb)
       for (int i = 0; i < 5; ++i) k.usrc[i] = s.urb[i].data();
@@ -254,6 +291,7 @@ void Lnd2AtmBuildTable(_p_kELM &e) {
   Kokkos::deep_copy(d.k1d, h);
   d.lake = lake;
   d.urb = urb;
+  d.glc = glc;
   d.built = true;
 }
 
@@ -311,7 +349,10 @@ void ComputeLnd2Atm(_p_kELM &e) {
   const bool lake = e.lakeSurfaceAllocated && e.hist.wt_nat.size() > 0;
   const bool urb = e.urbanSurfaceAllocated && e.hist.wt_nat.size() > 0 &&
                    e.hist.urb_lun_ptr.size() > 0;
-  if (!d.built || d.lake != lake || d.urb != urb || (e.useFinetopRad && !d.fsr_built))
+  const bool glc = e.glacierSurfaceAllocated && e.hist.wt_nat.size() > 0 &&
+                   e.hist.wt_glc.size() > 0;
+  if (!d.built || d.lake != lake || d.urb != urb || d.glc != glc ||
+      (e.useFinetopRad && !d.fsr_built))
     Lnd2AtmBuildTable(e);
 
   // The albedo bands, this step's.
@@ -321,6 +362,10 @@ void ComputeLnd2Atm(_p_kELM &e) {
     if (d.lake) {
       CopyBand(e.lakeCol.albd, d.lake_alb[b], b);
       CopyBand(e.lakeCol.albi, d.lake_alb[2 + b], b);
+    }
+    if (d.glc) {
+      CopyBand(e.glacier.albd, d.glc_alb[b], b);
+      CopyBand(e.glacier.albi, d.glc_alb[2 + b], b);
     }
     if (d.urb)
       for (int s = 0; s < 5; ++s) {
@@ -389,6 +434,13 @@ void kELMSeedEflxLwradOutColdStart(kELMType elm, double sb, kELMErrorCode *statu
       Kokkos::parallel_for("ColdLwradLake", elm->numLakeColumns, KOKKOS_LAMBDA(const int c) {
         const double tg = lc.t_grnd(c);
         lc.eflx_lwrad_out(c) = sb * tg * tg * tg * tg;
+      });
+    }
+    if (elm->glacierSurfaceAllocated) {
+      const auto g = elm->glacier;
+      Kokkos::parallel_for("ColdLwradGlacier", elm->numGlacierColumns, KOKKOS_LAMBDA(const int c) {
+        const double tg = g.t_grnd(c);
+        g.eflx_lwrad_out(c) = sb * tg * tg * tg * tg;
       });
     }
     if (elm->urbanSurfaceAllocated) {

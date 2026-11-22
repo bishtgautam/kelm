@@ -37,6 +37,18 @@ enum class HistLevel { COL, PATCH_TO_COL };
 ///                 IS the lake's, spval without lake.
 enum class LakeRule { NATURAL_ONLY, ZERO, CONST, COL, LAKE_ONLY_COL };
 
+/// How a history field takes the glacier landunit into the cell mean (glacier
+/// plan, G5), read off ELM's own h0 over a 100% glacier cell (glc_gla100
+/// twin, 2026-11-22). The same cases as LakeRule:
+///   NATURAL_ONLY     spval over glacier in ELM: the glacier is left out.
+///   ZERO             ELM's glacier value is zero.
+///   CONST            a constant glacier value: glc_const.
+///   COL              the glacier surface's own field, glacier.<glc_name>.
+///   GLACIER_ONLY_COL a glacier-only field (ELM l2g_scale_type 'ice': QICE,
+///                    QICE_FRZ, QICE_MELT): the cell value IS the glacier's,
+///                    spval without glacier.
+enum class GlacierRule { NATURAL_ONLY, ZERO, CONST, COL, GLACIER_ONLY_COL };
+
 /// What a field is over the URBAN landunits (plan Stage 6.7, U6), so a
 /// cell's value is ELM's landunit-weighted mean over natural + lake + urban.
 /// The rules mirror LakeRule and are read off ELM's own h0 over a 100% urban
@@ -114,6 +126,10 @@ struct HistFieldDef {
   std::string lake_name;  // COL / LAKE_ONLY_COL: lakeCol field
   std::string lake_name2; // optional second factor, as source2
   double lake_const = 0.0;
+  GlacierRule glc_rule = GlacierRule::NATURAL_ONLY;
+  std::string glc_name;   // COL / GLACIER_ONLY_COL: glacier field
+  std::string glc_name2;  // optional second factor
+  double glc_const = 0.0;
   UrbanRule urban_rule = UrbanRule::UNSET;
   UrbanScale urban_scale = UrbanScale::UNITY;
   std::string urban_name;  // COL/PATCH: the urban surface records' field
@@ -129,6 +145,8 @@ struct HistFieldDef {
   // keep: every view they resolve to is allocated once and never resized.
   int lake_cache_rule = -1;
   Array1DReal lake_cache, lake_cache2;
+  int glc_cache_rule = -1;
+  Array1DReal glc_cache, glc_cache2;
   int urban_cache_rule = -1;
   Array1DReal urban_cache[5], urban_cache2[5];
 };
@@ -143,12 +161,12 @@ struct HistFieldDef {
 /// whole table compares by memcmp.
 struct HistKernel1D {
   Real *hbuf;
-  const Real *src, *src2, *lsrc, *lsrc2, *uscale;
+  const Real *src, *src2, *lsrc, *lsrc2, *gsrc, *gsrc2, *uscale;
   const Real *usrc[5], *usrc2[5];
-  double lconst, uconst;
-  int flag, rule, urule;
+  double lconst, gconst, uconst;
+  int flag, rule, grule, urule;
   bool no_natural, is_product, patch_level, natural_zero, cell_value;
-  bool lake_only, urban_none, urban_only, urban_product, scaled;
+  bool lake_only, glc_only, urban_none, urban_only, urban_product, scaled;
 };
 struct HistKernel2D {
   Real *hbuf;
@@ -184,6 +202,11 @@ struct HistoryData {
   // none) and the two landunit weights on the cell. Unset -> natural only.
   Array1DI4 lake_of_natcol;
   Array1DReal wt_nat, wt_lake;
+  // Per natural column (= per cell): the cell's glacier column (packed, -1
+  // for none) and the glacier landunit's weight on the cell. Unset -> no
+  // glacier in the mean (kELMHistorySetGlacierWeights).
+  Array1DI4 glc_of_natcol;
+  Array1DReal wt_glc;
   // Per natural column (= per cell), the cell's packed urban landunits as a
   // CSR list: urb_lun_idx(urb_lun_ptr(c) .. urb_lun_ptr(c+1)-1). Packed urban
   // landunit k owns urban columns 5k..5k+4 (roof, sunlit wall, shaded wall,
@@ -233,13 +256,14 @@ enum : int {
 struct Lnd2AtmData {
   bool mapped = false;   // patch map set (kELMLnd2AtmSetPatchMap)
   bool built = false;    // table built for the current lake/urban state
-  bool lake = false, urb = false;
+  bool lake = false, urb = false, glc = false;
   Array1DI4 col_npfts, col_pfti;
   Array1DReal wtcol;
   Array1DReal out;       // out(f*ncell + c), ncell = numNaturalColumns
   // albd vis, albd nir, albi vis, albi nir: natural patches, lake patches,
   // and each urban surface's patch (indexed by urban landunit).
   Array1DReal nat_alb[4], lake_alb[4], urb_alb[4][5];
+  Array1DReal glc_alb[4];  // the glacier patches' (= columns')
   Kokkos::View<HistKernel1D *> k1d;
   // fineTOP only: the four reflected-solar cell means the apparent albedo
   // needs (ELM: lnd2atm_vars%fsr_{vis,nir}_{d,i}_grc), and their table.

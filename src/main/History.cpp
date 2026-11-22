@@ -262,6 +262,76 @@ Array1DReal LakeView(_p_kELM &e, LakeRule rule, const std::string &n) {
   throw std::logic_error("LakeView: no lake field " + n);
 }
 
+/// The glacier counterpart of SetLakeRule. Fields kELM does not register are
+/// skipped: the rule table follows ELM's h0 list, which is longer.
+void SetGlacierRule(_p_kELM &elm, const std::string &name, GlacierRule rule,
+                    const std::string &glc_name = "",
+                    const std::string &glc_name2 = "", double glc_const = 0.0) {
+  const auto it = elm.hist.by_name.find(name);
+  if (it == elm.hist.by_name.end()) return;
+  HistFieldDef &f = elm.hist.masterlist[it->second];
+  f.glc_rule = rule;
+  f.glc_name = glc_name;
+  f.glc_name2 = glc_name2;
+  f.glc_const = glc_const;
+}
+
+/// glacier field by name (the patch is merged into the column).
+Array1DReal GlacierView(_p_kELM &e, const std::string &n) {
+  auto &g = e.glacier;
+  if (n == "t_grnd") return g.t_grnd;
+  if (n == "t_h2osfc") return g.t_h2osfc;
+  if (n == "h2osno") return g.snowsoil.h2osno;
+  if (n == "snow_depth") return g.snowsoil.snow_depth;
+  if (n == "frac_sno") return g.snowsoil.frac_sno;
+  if (n == "frac_sno_eff") return g.snowsoil.frac_sno_eff;
+  if (n == "qflx_snow_melt") return g.snowsoil.qflx_snow_melt;
+  if (n == "errh2o") return g.errh2o;
+  if (n == "errh2osno") return g.errh2osno;
+  if (n == "snow_sources") return g.snow_sources;
+  if (n == "snow_sinks") return g.snow_sinks;
+  if (n == "dwb") return g.dwb;
+  if (n == "begwb") return g.begwb;
+  if (n == "endwb") return g.endwb;
+  if (n == "qflx_qrgwl") return g.qflx_qrgwl;
+  if (n == "qflx_runoff") return g.qflx_runoff;
+  if (n == "qflx_sl_top_soil") return g.snowsoil.qflx_sl_top_soil;
+  if (n == "qflx_snwcp_ice") return g.qflx_snwcp_ice_col;
+  if (n == "qflx_prec_grnd") return g.qflx_prec_grnd;
+  if (n == "forc_rain") return g.forc_rain;
+  if (n == "forc_snow") return g.forc_snow;
+  if (n == "forc_t") return g.forc_t_col;
+  if (n == "t_ref2m") return g.t_ref2m;
+  if (n == "q_ref2m") return g.q_ref2m;
+  if (n == "rh_ref2m") return g.rh_ref2m;
+  if (n == "fsa") return g.fsa;
+  if (n == "fsr") return g.fsr;
+  if (n == "sabg") return g.sabg;
+  if (n == "fsr_nir_d") return g.fsr_nir_d;
+  if (n == "fsr_nir_i") return g.fsr_nir_i;
+  if (n == "fsr_vis_d") return g.fsr_vis_d;
+  if (n == "fsr_vis_i") return g.fsr_vis_i;
+  if (n == "eflx_lwrad_net") return g.eflx_lwrad_net;
+  if (n == "eflx_lwrad_out") return g.eflx_lwrad_out;
+  if (n == "eflx_sh_tot") return g.eflx_sh_tot;
+  if (n == "eflx_sh_grnd") return g.eflx_sh_grnd;
+  if (n == "eflx_lh_tot") return g.eflx_lh_tot;
+  if (n == "eflx_lh_grnd") return g.eflx_lh_grnd;
+  if (n == "eflx_soil_grnd") return g.eflx_soil_grnd;
+  if (n == "taux") return g.taux;
+  if (n == "tauy") return g.tauy;
+  if (n == "qflx_evap_soi") return g.qflx_evap_soi;
+  if (n == "qflx_evap_tot") return g.qflx_evap_tot;
+  if (n == "errseb") return g.errseb;
+  if (n == "errsol") return g.errsol;
+  if (n == "errsoi") return g.errsoi_col;
+  if (n == "u10") return g.fvdiag.u10_elm;
+  if (n == "qflx_glcice_diag") return g.qflx_glcice_diag;
+  if (n == "qflx_glcice_frz_diag") return g.qflx_glcice_frz_diag;
+  if (n == "qflx_glcice_melt_diag") return g.qflx_glcice_melt_diag;
+  throw std::logic_error("GlacierView: no glacier field " + n);
+}
+
 void SetUrbanRule(_p_kELM &elm, const std::string &name, UrbanRule rule,
                   UrbanScale scale = UrbanScale::UNITY,
                   const std::string &urban_name = "", double urban_const = 0.0,
@@ -534,6 +604,54 @@ void RegisterLakeRulesLate(_p_kELM &elm) {
   // Irrigation: spval over lake.
   for (const char *n : {"QIRRIG_GRND", "QIRRIG_SURF"})
     elm.hist.masterlist[elm.hist.by_name.at(n)].const_natural_only = true;
+}
+
+/// Glacier rules (glacier plan, G5), read off ELM's h0 over the 100% glacier
+/// cell of the glc_gla100 twin (January capped, July melting), 2026-11-22.
+/// Fields ELM reports as missing over glacier keep the default NATURAL_ONLY
+/// (INT_SNOW, FSAT, FCOV, ZWT, ZWT_PERCH, WA, QCHARGE, FROST_TABLE,
+/// SoilAlpha, SABG_PEN, BTRAN_DAILY_MIN, SOILWATER_10CM, HCSOI, QDRAI_XS);
+/// those the table below does not name are not yet mapped and also stay
+/// NATURAL_ONLY (TSOI_10CM, TWS, SNOWICE/SNOWLIQ, the multi-level fields).
+/// Runs after RegisterElmDefaultFields, which registers some of them.
+void RegisterGlacierRules(_p_kELM &elm) {
+  using R = GlacierRule;
+  // The glacier column's (and its bare-ice patch's) own value.
+  const std::pair<const char *, const char *> col[] = {
+      {"TG", "t_grnd"}, {"TH2OSFC", "t_h2osfc"}, {"H2OSNO", "h2osno"},
+      {"SNOW_DEPTH", "snow_depth"}, {"FSNO", "frac_sno"}, {"FSNO_EFF", "frac_sno_eff"},
+      {"QSNOMELT", "qflx_snow_melt"}, {"ERRH2O", "errh2o"}, {"ERRH2O_MAX", "errh2o"},
+      {"ERRH2O_MIN", "errh2o"}, {"ERRH2OSNO", "errh2osno"}, {"ERRH2OSNO_MAX", "errh2osno"},
+      {"ERRH2OSNO_MIN", "errh2osno"}, {"SNOW_SOURCES", "snow_sources"},
+      {"SNOW_SINKS", "snow_sinks"}, {"DWB", "dwb"}, {"BEGWB", "begwb"}, {"ENDWB", "endwb"},
+      {"QFLX_QRGWL", "qflx_qrgwl"}, {"QRGWL", "qflx_qrgwl"}, {"QRUNOFF", "qflx_runoff"},
+      {"QRUNOFF_NODYNLNDUSE", "qflx_runoff"}, {"QFLX_SL_TOP_SOIL", "qflx_sl_top_soil"},
+      {"QSNWCPICE", "qflx_snwcp_ice"}, {"QSNWCPICE_NODYNLNDUSE", "qflx_snwcp_ice"},
+      {"QFLX_SNWCP_ICE_COL", "qflx_snwcp_ice"}, {"QDRIP", "qflx_prec_grnd"},
+      {"RAIN", "forc_rain"}, {"SNOW", "forc_snow"}, {"TV", "forc_t"}, {"TSA", "t_ref2m"},
+      {"Q2M", "q_ref2m"}, {"RH2M", "rh_ref2m"}, {"FSA", "fsa"}, {"FSR", "fsr"},
+      {"SABG", "sabg"}, {"FSRND", "fsr_nir_d"}, {"FSRNI", "fsr_nir_i"},
+      {"FSRVD", "fsr_vis_d"}, {"FSRVI", "fsr_vis_i"}, {"FIRA", "eflx_lwrad_net"},
+      {"FIRE", "eflx_lwrad_out"}, {"FSH", "eflx_sh_tot"}, {"FSH_NODYNLNDUSE", "eflx_sh_tot"},
+      {"FSH_G", "eflx_sh_grnd"}, {"EFLX_LH_TOT", "eflx_lh_tot"}, {"FGEV", "eflx_lh_grnd"},
+      {"FGR", "eflx_soil_grnd"}, {"TAUX", "taux"}, {"TAUY", "tauy"},
+      {"QSOIL", "qflx_evap_soi"}, {"QFLX_EVAP_TOT", "qflx_evap_tot"},
+      {"ERRSEB", "errseb"}, {"ERRSOL", "errsol"}, {"ERRSOI", "errsoi"}, {"U10", "u10"}};
+  for (const auto &m : col) SetGlacierRule(elm, m.first, R::COL, m.second);
+  SetGlacierRule(elm, "SNOWDP", R::COL, "snow_depth", "frac_sno_eff");
+  // ELM over glacier: 0 (no canopy, standing water, infiltration, drainage,
+  // irrigation or photosynthesis).
+  for (const char *n : {"H2OCAN", "H2OCAN_COL", "QVEGE", "QVEGT", "SABV", "ELAI", "ESAI",
+                        "TLAI", "TSAI", "LAISUN", "LAISHA", "BTRAN", "QDRAI", "QDRAI_PERCH",
+                        "QOVER", "H2OSFC", "FH2OSFC", "QH2OSFC", "QFLX_H2OSFC_SURF",
+                        "QFLX_H2OSFC_TO_ICE", "QINTR", "QINFL", "FCEV", "FCTR", "FSH_V",
+                        "DEFICIT", "QFLOOD", "FPSN", "PARVEGLN", "H2OSNO_OLD", "SABG_CHK"})
+    SetGlacierRule(elm, n, R::ZERO);
+  // Glacier-only (ELM l2g_scale_type 'ice'): the glacier's value, spval
+  // without glacier.
+  SetGlacierRule(elm, "QICE", R::GLACIER_ONLY_COL, "qflx_glcice_diag");
+  SetGlacierRule(elm, "QICE_FRZ", R::GLACIER_ONLY_COL, "qflx_glcice_frz_diag");
+  SetGlacierRule(elm, "QICE_MELT", R::GLACIER_ONLY_COL, "qflx_glcice_melt_diag");
 }
 
 /// Urban rules for the fields RegisterUrbanRules missed, from ELM's h0 over
@@ -1361,6 +1479,7 @@ void RegisterAllHistoryFields(_p_kELM &elm) {
   RegisterElmDefaultFields(elm);
   RegisterLakeRulesLate(elm);
   RegisterUrbanRulesLate(elm);
+  RegisterGlacierRules(elm);
 }
 
 /// One call per step: three device kernels (multi-level, constant and all
@@ -1392,6 +1511,8 @@ void HistoryAccumulate(_p_kELM &elm) {
   Array1DI4 uidx = elm.hist.urb_lun_idx;
   Array1DReal wu = elm.hist.wt_urb_lun;
   Array1DReal ucw = elm.hist.urb_col_wt;
+  const bool gblend = weights && elm.glacierSurfaceAllocated && elm.hist.wt_glc.size() > 0;
+  Array1DReal wg = elm.hist.wt_glc;
 
   // Level 2: the host work that builds the field tables (views resolved by
   // name, cached per field), apart from the kernels they feed.
@@ -1473,6 +1594,20 @@ void HistoryAccumulate(_p_kELM &elm) {
       k.lsrc2 = f.lake_cache2.data();
     }
     k.lconst = f.lake_const;
+
+    k.glc_only = (f.glc_rule == GlacierRule::GLACIER_ONLY_COL);
+    const GlacierRule grule = (gblend || k.glc_only) ? f.glc_rule : GlacierRule::NATURAL_ONLY;
+    k.grule = static_cast<int>(grule);
+    if (gblend && (grule == GlacierRule::COL || grule == GlacierRule::GLACIER_ONLY_COL)) {
+      if (f.glc_cache_rule != static_cast<int>(grule)) {
+        f.glc_cache = GlacierView(elm, f.glc_name);
+        f.glc_cache2 = f.glc_name2.empty() ? Array1DReal() : GlacierView(elm, f.glc_name2);
+        f.glc_cache_rule = static_cast<int>(grule);
+      }
+      k.gsrc = f.glc_cache.data();
+      k.gsrc2 = f.glc_cache2.data();
+    }
+    k.gconst = f.glc_const;
 
     // Until the urban step runs, an urban landunit holds only its cold start:
     // every rule that would read it is UNSET (spval), never a stale value.
@@ -1573,7 +1708,7 @@ void HistoryAccumulate(_p_kELM &elm) {
         "HistoryAccumulateConst", static_cast<long>(ncf) * nc, KOKKOS_LAMBDA(const long i) {
           const int c = static_cast<int>(i % nc);
           const HistKernelConst &k = kcv(static_cast<int>(i / nc));
-          bool held = !k.nat_only || (wn(c) > 0.0);
+          bool held = !k.nat_only || (wn(c) > 0.0) || (gblend && wg(c) > 0.0);
           if (!held && urb)
             for (int j = uptr(c); j < uptr(c + 1); ++j)
               if (wu(uidx(j)) > 0.0) held = true;
@@ -1600,6 +1735,9 @@ void RunHistKernel1D(_p_kELM &elm, const Kokkos::View<HistKernel1D *> &k1, int n
   Array1DI4 uidx = elm.hist.urb_lun_idx;
   Array1DReal wu = elm.hist.wt_urb_lun;
   Array1DReal ucw = elm.hist.urb_col_wt;
+  const bool gblend = weights && elm.glacierSurfaceAllocated && elm.hist.wt_glc.size() > 0;
+  Array1DI4 glc_of = elm.hist.glc_of_natcol;
+  Array1DReal wg = elm.hist.wt_glc;
   const int nc = elm.numNaturalColumns;
   // Every other field: one thread per (field, column).
   if (n1 > 0 && nc > 0) {
@@ -1667,10 +1805,15 @@ void RunHistKernel1D(_p_kELM &elm, const Kokkos::View<HistKernel1D *> &k1, int n
             }
           }
 
+          const GlacierRule grule = static_cast<GlacierRule>(k.grule);
           if (k.lake_only) {
             // The cell value is the lake's, or missing without a lake.
             const int lk = blend ? lake_of(c) : -1;
             val = (lk >= 0) ? k.lsrc[lk] : SPVAL;
+          } else if (k.glc_only) {
+            // The cell value is the glacier's, or missing without one.
+            const int gk = gblend ? glc_of(c) : -1;
+            val = (gk >= 0 && wg(c) > 0.0) ? k.gsrc[gk] : SPVAL;
           } else if (k.urban_only) {
             val = (uden > 0.0) ? unum / uden : SPVAL;
           } else if (unset) {
@@ -1681,13 +1824,25 @@ void RunHistKernel1D(_p_kELM &elm, const Kokkos::View<HistKernel1D *> &k1, int n
             // only when another landunit contributes, so a natural-only cell
             // keeps its natural value bit for bit.
             const int lk = (rule != LakeRule::NATURAL_ONLY) ? lake_of(c) : -1;
-            if (weights && lk < 0 && !(uden > 0.0) && !(wn(c) > 0.0)) {
+            const int gk = (gblend && grule != GlacierRule::NATURAL_ONLY && wg(c) > 0.0)
+                               ? glc_of(c) : -1;
+            if (weights && lk < 0 && gk < 0 && !(uden > 0.0) && !(wn(c) > 0.0)) {
               // No landunit of the cell holds a value (ELM: spval), e.g. a
               // natural-only field over a cell with no natural landunit.
               val = SPVAL;
-            } else if (lk >= 0 || uden > 0.0) {
+            } else if (lk >= 0 || gk >= 0 || uden > 0.0) {
               Real num = 0.0, den = 0.0;
               if (wn(c) > 0.0) { num = wn(c) * val; den = wn(c); }
+              if (gk >= 0) {
+                Real gval = 0.0;
+                if (grule == GlacierRule::CONST) {
+                  gval = k.gconst;
+                } else if (grule != GlacierRule::ZERO) {
+                  gval = (k.gsrc2 != nullptr) ? k.gsrc[gk] * k.gsrc2[gk] : k.gsrc[gk];
+                }
+                num += wg(c) * gval;
+                den += wg(c);
+              }
               if (lk >= 0) {
                 Real lval = 0.0;
                 if (rule == LakeRule::CONST) {
@@ -1769,6 +1924,30 @@ void kELMHistorySetLandunitWeights(kELMType elm, const int *lake_of_natcol,
     Kokkos::deep_copy(h.lake_of_natcol, lo);
     Kokkos::deep_copy(h.wt_nat, wn);
     Kokkos::deep_copy(h.wt_lake, wl);
+    *status = KELM_SUCCESS;
+  } catch (...) { *status = KELM_ERR_INTERNAL; }
+}
+
+void kELMHistorySetGlacierWeights(kELMType elm, const int *glc_of_natcol,
+                                   const double *wt_glc, int length,
+                                   kELMErrorCode *status) {
+  if (!KELM::ValidateInputsWithData(elm, glc_of_natcol, status)) return;
+  if (wt_glc == nullptr || length != elm->numNaturalColumns) {
+    *status = KELM_ERR_INVALID_ARGUMENT;
+    return;
+  }
+  try {
+    auto &h = elm->hist;
+    h.glc_of_natcol = KELM::Array1DI4("hist_glc_of_natcol", length);
+    h.wt_glc = KELM::Array1DReal("hist_wt_glc", length);
+    auto go = Kokkos::create_mirror_view(h.glc_of_natcol);
+    auto wg = Kokkos::create_mirror_view(h.wt_glc);
+    for (int c = 0; c < length; ++c) {
+      go(c) = glc_of_natcol[c];
+      wg(c) = wt_glc[c];
+    }
+    Kokkos::deep_copy(h.glc_of_natcol, go);
+    Kokkos::deep_copy(h.wt_glc, wg);
     *status = KELM_SUCCESS;
   } catch (...) { *status = KELM_ERR_INTERNAL; }
 }

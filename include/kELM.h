@@ -3195,6 +3195,13 @@ KELM_EXTERN void kELMHistoryActivate(kELMType elm, const char *name,
 /// natural and lake landunit weights on the cell. Each field's lake value
 /// follows its LakeRule (HistData.h); without this call a cell's value is its
 /// natural column's.
+/// Per natural column (= per cell): the cell's packed glacier column (-1 for
+/// none) and the glacier landunit's weight on the cell. The glacier joins
+/// the h0 cell mean by its GlacierRule (HistData.h). Call after
+/// kELMHistorySetLandunitWeights.
+KELM_EXTERN void kELMHistorySetGlacierWeights(kELMType elm, const int *glc_of_natcol,
+                                                const double *wt_glc, int length,
+                                                kELMErrorCode *status);
 KELM_EXTERN void kELMHistorySetLandunitWeights(kELMType elm,
                                                  const int *lake_of_natcol,
                                                  const double *wt_nat,
