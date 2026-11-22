@@ -34,10 +34,13 @@ namespace KELM {
 /// @param col   Column-level data
 /// @param patch Patch-level data
 // ELM: BareGroundFluxesMod :: BareGroundFluxes
+// Templated on the containers: the natural surface passes naturalCol and
+// naturalPatch, the glacier surface its merged column for both.
+template <class Col, class Patch>
 KOKKOS_INLINE_FUNCTION
 void BareGroundFluxesPatch(int p,
-                           const NaturalColumnData &col,
-                           const NaturalPatchData &patch) {
+                           const Col &col,
+                           const Patch &patch) {
   using Kokkos::fmax;
   using Kokkos::fmin;
 

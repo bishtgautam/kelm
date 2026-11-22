@@ -16,6 +16,7 @@
 #include "data_types/CellData.h"
 #include "data_types/UrbanData.h"
 #include "data_types/LakeColumnData.h"
+#include "data_types/GlacierColumnData.h"
 
 // Standalone kernel data structs kept for legacy standalone validation tests.
 // Shared kernels now operate on persistent surface-specific storage via
@@ -49,6 +50,7 @@ struct _p_kELM {
   int numNaturalPatches;
   int numUrbanLandunits;
   int numLakeColumns   = 0;
+  int numGlacierColumns = 0;
   int numTopounits     = 0;
   int numGridcells     = 0;
 
@@ -97,6 +99,31 @@ struct _p_kELM {
   std::shared_ptr<void> urbanRefCache;
   LakeColumnData    lakeCol;      // lake surface: column state, one patch each (Stage 6.5)
   bool lakeSurfaceAllocated = false;
+  // The glacier surface (glacier plan, G-D1): ELM's plain istice landunit,
+  // one column and its bare-ice patch per glacier landunit, packed by column.
+  GlacierColumnData glacier;
+  bool glacierSurfaceAllocated = false;
+  /// What the glacier column kernels' builders read that a glacier column
+  /// does not have -- ELM's spval soil properties, zero plant water, aquifer
+  /// and irrigation -- and per-call scratch. Allocated with the surface,
+  /// never restarted (not a registry container).
+  struct GlacierAux {
+    Array2DReal soilSpval;     // ELM soilstate_vars%watsat_col ... on istice: spval, (nc, NLEVGRND)
+    Array2DReal soilSpval10;   // the same, (nc, NLEVSOI) for the views natural sizes so
+    Array1DReal zeroR;         // constant 0 per column (wa, plant water, irrigation, ...)
+    Array1DI4   zeroI;         // constant 0 per column (col_is_soil, col_is_crop, ...)
+    Array1DI4   filter;        // every glacier column, 0..nc-1 (ELM filter_nolakec over glacier)
+    Array1DR8   t_grnd0, tinc, egsmax, topsoil_evap_tot, egirat;
+    Array2DR8   fact_out, fn_out;
+  } glacierAux;
+  SnicarData  glacierSnicarDir;   // SNICAR/SnowAge scratch for glacier columns
+  SnicarData  glacierSnicarDif;
+  SnowAgeData glacierSnowAge;
+  bool glacierSnicarScratchAllocated = false;
+  /// ELM: SurfaceAlbedoType albice -- bare land-ice albedo (VIS, NIR). The
+  /// namelist default, which every ELM case in this project runs with; the
+  /// driver pushes lnd_in's value (kELMSetAlbice).
+  double albice[2] = {0.60, 0.40};
   SharedKernelMetadata shared;    // filters and cross-level forcing for common kernels
   HistoryData       hist;         // history-output masterlist and accumulation state
   Lnd2AtmData       lnd2atm;      // coupler export: lnd2atm cell means (Lnd2Atm.cpp)
@@ -292,6 +319,31 @@ struct _p_kELM {
     numLakeColumns = nCols;
     lakeCol = LakeColumnData(nCols);
     lakeSurfaceAllocated = true;
+  }
+
+  /// Allocate the glacier surface and its never-restarted aux views.
+  void AllocateGlacierSurface(int nCols) {
+    numGlacierColumns = nCols;
+    glacier = GlacierColumnData(nCols);
+    auto &a = glacierAux;
+    a.soilSpval   = Array2DReal("glacier_soil_spval", nCols, NLEVGRND);
+    a.soilSpval10 = Array2DReal("glacier_soil_spval10", nCols, NLEVSOI);
+    a.zeroR  = Array1DReal("glacier_zeroR", nCols);
+    a.zeroI  = Array1DI4("glacier_zeroI", nCols);
+    a.filter = Array1DI4("glacier_filter", nCols);
+    a.t_grnd0 = Array1DR8("glacier_t_grnd0", nCols);
+    a.tinc    = Array1DR8("glacier_tinc", nCols);
+    a.egsmax  = Array1DR8("glacier_egsmax", nCols);
+    a.topsoil_evap_tot = Array1DR8("glacier_topsoil_evap_tot", nCols);
+    a.egirat  = Array1DR8("glacier_egirat", nCols);
+    a.fact_out = Array2DR8("glacier_fact_out", nCols, NLEVTOT_P1);
+    a.fn_out   = Array2DR8("glacier_fn_out", nCols, NLEVTOT_P1);
+    Kokkos::deep_copy(a.soilSpval, SPVAL);
+    Kokkos::deep_copy(a.soilSpval10, SPVAL);
+    auto filt = a.filter;
+    Kokkos::parallel_for("GlacierFilter", nCols, KOKKOS_LAMBDA(const int c) { filt(c) = c; });
+    Kokkos::fence();
+    glacierSurfaceAllocated = true;
   }
 
   /// Allocate persistent lake column/patch state.

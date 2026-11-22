@@ -150,6 +150,32 @@ void CanopyInterceptionPatch(
 ///
 /// Fortran ref: CanopyHydrologyMod::FracWet
 // ELM: CanopyHydrologyMod :: FracWet
+/// The glacier patch's part of CanopyHydrology: no canopy (h2ocan and the
+/// interception fluxes 0, ELM's istice branch), all precipitation reaches
+/// the ice, and a capped column sends it to the capping fluxes. Also the
+/// p2c onto the column (one patch of weight 1) and FracWet (0, 0).
+/// `g` is the merged glacier container (patch p = column p).
+// ELM: CanopyHydrologyMod :: CanopyHydrology (patch loop, istice)
+template <class Glc>
+KOKKOS_INLINE_FUNCTION
+void CanopyHydrologyPatchGlacier(const int p, const Glc &g) {
+  const Real snow = g.forc_snow(p);
+  const Real rain = g.forc_rain(p);
+  const bool capped = g.snowsoil.do_capsnow(p) != 0;
+  g.h2ocan(p)               = 0.0;
+  g.qflx_prec_intr(p)       = 0.0;
+  g.qflx_prec_grnd(p)       = snow + rain;
+  g.qflx_snow_grnd_patch(p) = capped ? 0.0 : snow;
+  g.qflx_rain_grnd_patch(p) = capped ? 0.0 : rain;
+  g.qflx_snwcp_liq(p)       = capped ? rain : 0.0;
+  g.qflx_snwcp_ice(p)       = capped ? snow : 0.0;
+  g.snowsoil.qflx_snow_grnd(p) = g.qflx_snow_grnd_patch(p);
+  g.snowsoil.qflx_rain_grnd(p) = g.qflx_rain_grnd_patch(p);
+  g.qflx_prec_grnd_col(p)      = g.qflx_prec_grnd(p);
+  g.fwet(p) = 0.0;
+  g.fdry(p) = 0.0;
+}
+
 KOKKOS_INLINE_FUNCTION
 void FracWetPatch(
     const int p,

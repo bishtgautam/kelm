@@ -59,6 +59,13 @@ struct Step {
   bool urbanOn() const {
     return in.urban_built && active(KELM_K_URBANRAD) && active(KELM_K_URBANFLUX);
   }
+  /// The glacier surface runs a stage whenever the natural kernel at the same
+  /// ELM driver position is active: ELM runs those kernels over its glacier
+  /// columns in the same filter (filter_nolakec). Built when the driver
+  /// allocated it (there are glacier columns).
+  bool glacier(int k) const {
+    return e.glacierSurfaceAllocated && e.numGlacierColumns > 0 && active(k);
+  }
   void hook(int stage) const {
     if (e.stepHook) e.stepHook(stage, e.stepHookCtx);
   }
@@ -96,6 +103,10 @@ bool Phase1(Step &S) {
   S.timerStart(KELM_TIMER_BEGWBAL);
   if (S.active(KELM_K_BEGWATERBAL))
     if (!S.run(KELM_K_BEGWATERBAL, [&](kELMErrorCode *s) { kELMComputeBeginWaterBalanceNatural(h, s); })) return false;
+  if (S.glacier(KELM_K_BEGWATERBAL)) {
+    if (!S.run(KELM_K_BEGWATERBAL, [&](kELMErrorCode *s) { kELMGlacierGatherForcing(h, s); })) return false;
+    if (!S.run(KELM_K_BEGWATERBAL, [&](kELMErrorCode *s) { kELMComputeBeginWaterBalanceGlacier(h, s); })) return false;
+  }
   if (S.urbanOn()) {
     if (!S.run(KELM_K_URBANRAD, [&](kELMErrorCode *s) { kELMUrbanGatherForcing(h, s); })) return false;
     if (!S.run(KELM_K_URBANRAD, [&](kELMErrorCode *s) { kELMComputeBeginWaterBalanceUrban(h, s); })) return false;
@@ -108,6 +119,8 @@ bool Phase1(Step &S) {
   S.timerStart(KELM_TIMER_CANHYDRO);
   if (S.active(KELM_K_CANHYDRO)) {
     if (!S.run(KELM_K_CANHYDRO, [&](kELMErrorCode *s) { kELMComputeCanopyHydrology(h, dt, s); })) return false;
+    if (S.glacier(KELM_K_CANHYDRO))
+      if (!S.run(KELM_K_CANHYDRO, [&](kELMErrorCode *s) { kELMComputeCanopyHydrologyGlacier(h, dt, s); })) return false;
     if (S.urbanOn())
       if (!S.run(KELM_K_URBANRAD, [&](kELMErrorCode *s) { kELMComputeCanopyHydrologyUrban(h, dt, s); })) return false;
     S.hook(KELM_STAGE_POST_CANHYDRO);
@@ -122,6 +135,8 @@ bool Phase1(Step &S) {
   S.mark(KELM_K_CANSUNSHADE);
   if (S.active(KELM_K_SURFRAD))
     if (!S.run(KELM_K_SURFRAD, [&](kELMErrorCode *s) { kELMComputeSurfaceRadiation(h, s); })) return false;
+  if (S.glacier(KELM_K_SURFRAD))
+    if (!S.run(KELM_K_SURFRAD, [&](kELMErrorCode *s) { kELMComputeSurfaceRadiationGlacier(h, s); })) return false;
   S.mark(KELM_K_SURFRAD);
   if (S.urbanOn())
     if (!S.run(KELM_K_URBANRAD, [&](kELMErrorCode *s) { kELMComputeUrbanRadiationUrban(h, s); })) return false;
@@ -131,6 +146,8 @@ bool Phase1(Step &S) {
   S.timerStart(KELM_TIMER_BGP1);
   if (S.active(KELM_K_CANTEMP))
     if (!S.run(KELM_K_CANTEMP, [&](kELMErrorCode *s) { kELMComputeCanopyTemperature(h, s); })) return false;
+  if (S.glacier(KELM_K_CANTEMP))
+    if (!S.run(KELM_K_CANTEMP, [&](kELMErrorCode *s) { kELMComputeCanopyTemperatureGlacier(h, s); })) return false;
   if (S.urbanOn())
     if (!S.run(KELM_K_URBANRAD, [&](kELMErrorCode *s) { kELMComputeCanopyTemperatureUrban(h, s); })) return false;
   S.mark(KELM_K_CANTEMP);
@@ -139,6 +156,8 @@ bool Phase1(Step &S) {
   S.timerStart(KELM_TIMER_BGFLUX);
   if (S.active(KELM_K_BAREGRND))
     if (!S.run(KELM_K_BAREGRND, [&](kELMErrorCode *s) { kELMComputeBareGroundFluxes(h, s); })) return false;
+  if (S.glacier(KELM_K_BAREGRND))
+    if (!S.run(KELM_K_BAREGRND, [&](kELMErrorCode *s) { kELMComputeBareGroundFluxesGlacier(h, s); })) return false;
   S.mark(KELM_K_BAREGRND);
   S.timerStop(KELM_TIMER_BGFLUX);
 
@@ -175,6 +194,8 @@ bool Phase2(Step &S) {
   S.timerStart(KELM_TIMER_SOILTEMPERATURE);
   if (S.active(KELM_K_SOILTEMP))
     if (!S.run(KELM_K_SOILTEMP, [&](kELMErrorCode *s) { kELMComputeSoilTemperatureNatural(h, s); })) return false;
+  if (S.glacier(KELM_K_SOILTEMP))
+    if (!S.run(KELM_K_SOILTEMP, [&](kELMErrorCode *s) { kELMComputeSoilTemperatureGlacier(h, s); })) return false;
   if (S.urbanOn())
     if (!S.run(KELM_K_URBANRAD, [&](kELMErrorCode *s) { kELMComputeSoilTemperatureUrban(h, s); })) return false;
   S.mark(KELM_K_SOILTEMP);
@@ -184,6 +205,8 @@ bool Phase2(Step &S) {
   S.timerStart(KELM_TIMER_BGP2);
   if (S.active(KELM_K_SOILFLUX))
     if (!S.run(KELM_K_SOILFLUX, [&](kELMErrorCode *s) { kELMComputeSoilFluxesNatural(h, s); })) return false;
+  if (S.glacier(KELM_K_SOILFLUX))
+    if (!S.run(KELM_K_SOILFLUX, [&](kELMErrorCode *s) { kELMComputeSoilFluxesGlacier(h, s); })) return false;
   if (S.urbanOn())
     if (!S.run(KELM_K_URBANRAD, [&](kELMErrorCode *s) { kELMComputeSoilFluxesUrban(h, s); })) return false;
   S.mark(KELM_K_SOILFLUX);
@@ -192,6 +215,8 @@ bool Phase2(Step &S) {
   S.timerStart(KELM_TIMER_HYDRO_NODRAIN);
   if (S.active(KELM_K_SNOWWATER))
     if (!S.run(KELM_K_SNOWWATER, [&](kELMErrorCode *s) { kELMComputeSnowWater(h, dt, s); })) return false;
+  if (S.glacier(KELM_K_SNOWWATER))
+    if (!S.run(KELM_K_SNOWWATER, [&](kELMErrorCode *s) { kELMComputeSnowWaterGlacier(h, dt, s); })) return false;
   if (S.urbanOn())
     if (!S.run(KELM_K_URBANRAD, [&](kELMErrorCode *s) { kELMComputeSnowWaterUrban(h, dt, s); })) return false;
   S.mark(KELM_K_SNOWWATER);
@@ -225,6 +250,8 @@ bool Phase2(Step &S) {
     if (!S.run(KELM_K_SNOWLAYERS, [&](kELMErrorCode *s) { kELMComputeSnowCompaction(h, dt, s); })) return false;
     if (!S.run(KELM_K_SNOWLAYERS, [&](kELMErrorCode *s) { kELMComputeSnowLayers(h, dt, s); })) return false;
   }
+  if (S.glacier(KELM_K_SNOWLAYERS))
+    if (!S.run(KELM_K_SNOWLAYERS, [&](kELMErrorCode *s) { kELMComputeSnowLayersGlacier(h, dt, s); })) return false;
   if (S.urbanOn())
     if (!S.run(KELM_K_URBANRAD, [&](kELMErrorCode *s) { kELMComputeSnowLayersUrban(h, dt, s); })) return false;
   S.mark(KELM_K_SNOWLAYERS);
@@ -250,12 +277,16 @@ bool Phase2(Step &S) {
   S.timerStart(KELM_TIMER_HYDRO_DRAIN);
   if (S.active(KELM_K_HYDRODRAIN))
     if (!S.run(KELM_K_HYDRODRAIN, [&](kELMErrorCode *s) { kELMComputeHydrologyDrainageNatural(h, s); })) return false;
+  if (S.glacier(KELM_K_HYDRODRAIN))
+    if (!S.run(KELM_K_HYDRODRAIN, [&](kELMErrorCode *s) { kELMComputeHydrologyDrainageGlacier(h, s); })) return false;
   if (S.urbanOn())
     if (!S.run(KELM_K_URBANRAD, [&](kELMErrorCode *s) { kELMComputeHydrologyDrainageUrban(h, s); })) return false;
   S.mark(KELM_K_HYDRODRAIN);
   // Grain aging last among the snow kernels: SurfaceAlbedo reads it.
   if (S.active(KELM_K_SNOWAGE))
     if (!S.run(KELM_K_SNOWAGE, [&](kELMErrorCode *s) { kELMSnowAgeGrainNatural(h, s); })) return false;
+  if (S.glacier(KELM_K_SNOWAGE))
+    if (!S.run(KELM_K_SNOWAGE, [&](kELMErrorCode *s) { kELMSnowAgeGrainGlacier(h, s); })) return false;
   S.mark(KELM_K_SNOWAGE);
   S.timerStop(KELM_TIMER_HYDRO_DRAIN);
 
@@ -263,6 +294,8 @@ bool Phase2(Step &S) {
   S.timerStart(KELM_TIMER_BALCHK);
   if (S.active(KELM_K_BALANCECHK))
     if (!S.run(KELM_K_BALANCECHK, [&](kELMErrorCode *s) { kELMComputeWaterBalanceCheckNatural(h, s); })) return false;
+  if (S.glacier(KELM_K_BALANCECHK))
+    if (!S.run(KELM_K_BALANCECHK, [&](kELMErrorCode *s) { kELMComputeWaterBalanceCheckGlacier(h, s); })) return false;
   if (S.urbanOn())
     if (!S.run(KELM_K_URBANRAD, [&](kELMErrorCode *s) { kELMComputeWaterBalanceCheckUrban(h, s); })) return false;
   S.mark(KELM_K_BALANCECHK);
@@ -300,6 +333,8 @@ kELMErrorCode RunStep(_p_kELM &e, kELMType h, const kELMStepInputs &in) {
   // radiation kernels, consumed by SoilTemperature.
   if (in.soil_built)
     if (!S.run(KELM_K_NONE, [&](kELMErrorCode *s) { kELMComputeGroundHeatFluxAndDerivNatural(h, s); })) return S.st;
+  if (S.glacier(KELM_K_SOILTEMP))
+    if (!S.run(KELM_K_SOILTEMP, [&](kELMErrorCode *s) { kELMComputeGroundHeatFluxGlacier(h, s); })) return S.st;
 
   if (!Phase2(S)) return S.st;
   S.hook(KELM_STAGE_URBAN_OUT);
@@ -322,6 +357,8 @@ kELMErrorCode RunStep(_p_kELM &e, kELMType h, const kELMStepInputs &in) {
     if (!S.run(KELM_K_NONE, [&](kELMErrorCode *s) { kELMComputeSurfaceAlbedoNatural(h, s); })) return S.st;
     if (in.lake_built)
       if (!S.run(KELM_K_NONE, [&](kELMErrorCode *s) { kELMComputeSurfaceAlbedoLake(h, s); })) return S.st;
+    if (e.glacierSurfaceAllocated && e.numGlacierColumns > 0)
+      if (!S.run(KELM_K_NONE, [&](kELMErrorCode *s) { kELMComputeSurfaceAlbedoGlacier(h, s); })) return S.st;
     S.timerStop(KELM_TIMER_SURFALB);
     if (in.urban_built) {
       S.timerStart(KELM_TIMER_URBSURFALB);

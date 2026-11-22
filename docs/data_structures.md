@@ -22,6 +22,7 @@ Everything lives on `_p_kELM` (`src/main/ELMImpl.h`):
 | `naturalCol` | `NaturalColumnData` | natural column (one per cell) | soil/snow column state of the vegetated landunit |
 | `naturalPatch` | `NaturalPatchData` | natural patch (17 PFTs per column) | canopy, fluxes, radiation per PFT |
 | `lakeCol` | `LakeColumnData` | lake column (its one patch, weight 1, merged in) | lake + sediment column state, and the lake patch's fluxes and radiation |
+| `glacier` | `GlacierColumnData` | glacier column (its one bare-ice patch, weight 1, merged in) | snow over `NLEVGRND` ice layers, and the patch's fluxes and radiation (§4.5) |
 | `urban` | `UrbanData` | packed urban landunit | canyon geometry, landunit forcing, canyon air, building state; and one record per surface (`roof`, `sunlitWall`, `shadedWall`, `imperviousRoad`, `perviousRoad`), each one ELM urban column and its patch; the roads' soil (`imperviousRoadSoil`, `perviousRoadSoil`) |
 | `shared` | `SharedKernelMetadata` | natural filters | the natural surface's filters and kernel scratch |
 | `urbanAux` | struct in `ELMImpl.h` | urban landunit | the active-landunit filter, constant topology, stand-ins for members a surface lacks, per-call scratch (never restarted) |
@@ -226,6 +227,36 @@ and never written. The wall heat solve is `SoilTemperatureUrban`'s
 roof/wall branch, called per wall record; its work arrays are
 `NLEVURB`-sized.
 
+### 4.5 The glacier surface
+
+ELM's plain `istice` landunit (no glacier MEC, no firn model): one column
+and one bare-ice patch per glacier landunit. kELM keeps both in one
+container, `glacier` (`GlacierColumnData`, `src/data_types/`), indexed by
+packed glacier column, the patch merged in as on the lake surface.
+
+- It embeds `thermal` and `snowsoil` with `NLEVGRND` layers and keeps the
+  natural column's layouts: reversed snow slots, the combined `NLEVTOT`
+  mirrors and the `_p1` SoilTemperature layout (§3).
+- Field names match the natural containers', so the templated kernels
+  (`BareGroundFluxesPatch`, `SurfaceRadiationPatch`,
+  `CanopyTemperatureColumnGlacier`) run on it as both column and patch.
+- No soil hydrology: ELM keeps glacier columns out of `filter_hydrologyc`.
+  The builders (`Build*GlacierView`, `kELMGlacier.cpp`) take ELM's `spval`
+  soil properties and zero aquifer, plant water and irrigation from
+  `glacierAux` (never restarted).
+- Glacier branches in the shared kernels are keyed on `lun_itype ==
+  ISTICE` (column type 3): `SoilThermProp` (ice/water conductivity and heat
+  capacity), CanopyTemperature (`soilbeta` 1, `qg` from `t_grnd`, `emg`
+  0.97), `frac_sno_eff` 1, no standing water, non-soil compaction and
+  layer removal, the snow balance's default branch.
+- Runoff is `qflx_qrgwl`, the water-balance residual; capped snow is
+  `qflx_snwcp_ice`. The diagnostics ELM writes to h0 without MEC
+  (`QICE_FRZ`, `QICE_MELT`, `QICE`) are `qflx_glcice_{frz,melt}_diag` and
+  `qflx_glcice_diag`.
+- Each glacier stage runs when the natural kernel at the same ELM driver
+  position is active (`kELMDriver.cpp`), and only when the driver
+  allocated the surface. Registry tag `glccol:`, kind `GLCCOL`.
+
 ---
 
 ## 5. The coupled step
@@ -295,6 +326,7 @@ path:
 | `cell:` | `cell` | `cell:forc_t` |
 | `natcol:`, `natpatch:` | `naturalCol`, `naturalPatch` | `natcol:thermal.t_soisno_soi` |
 | `lakecol:` | `lakeCol` | `lakecol:t_lake`, `lakecol:eflx_lh_tot` |
+| `glccol:` | `glacier` | `glccol:thermal.t_soisno_soi`, `glccol:qflx_qrgwl` |
 | `urban:` | `urban` (landunit fields and records) | `urban:roof.thermal.t_soisno_soi`, `urban:perviousRoadSoil.zwt` |
 | `shared:` | `shared` | |
 

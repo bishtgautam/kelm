@@ -228,6 +228,30 @@ void CanopyTemperatureColumn(int c, const Col &col) {
   col.thv(c) = forc_th * (1.0 + 0.61 * forc_q);
 }
 
+/// The glacier patch's part of CanopyTemperature's patch loops: bare ice,
+/// pft 0, so z0m = displa = 0 and emv = 0; forcing heights over the ice
+/// roughness (ELM's istice branch: forc_hgt + z0mg); fluxes zeroed.
+/// `g` is the merged glacier container (patch p = column p).
+// ELM: CanopyTemperatureMod :: CanopyTemperature (patch loops, istice)
+template <class Glc>
+KOKKOS_INLINE_FUNCTION
+void CanopyTemperaturePatchGlacier(int p, const Glc &g) {
+  g.eflx_sh_tot(p)   = 0.0;
+  g.eflx_lh_tot(p)   = 0.0;
+  g.eflx_sh_veg(p)   = 0.0;
+  g.cgrnd(p)         = 0.0;
+  g.cgrnds(p)        = 0.0;
+  g.cgrndl(p)        = 0.0;
+  g.qflx_evap_tot(p) = 0.0;
+  g.qflx_evap_veg(p) = 0.0;
+  g.qflx_tran_veg(p) = 0.0;
+  const double h = g.forc_hgt(p) + g.z0mg(p);
+  g.forc_hgt_u_patch(p) = h;
+  g.forc_hgt_t_patch(p) = h;
+  g.forc_hgt_q_patch(p) = h;
+  g.thm(p) = g.forc_t_col(p) + 0.0098 * h;
+}
+
 /// Patch-level CanopyTemperature kernel (sections 8–13 from ELMpy).
 ///
 /// Computes: z0m/displa from PFT params, zero flux arrays, emv,

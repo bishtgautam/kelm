@@ -51,6 +51,9 @@ CONTAINERS = [
     # walls, roads), every view indexed by urban landunit (plan B, §7.6).
     ('UrbanData.h',            'UrbanData',            'urban',        'urban'),
     ('LakeColumnData.h',       'LakeColumnData',       'lakeCol',      'lakecol'),
+    # The glacier surface: one column and its bare-ice patch per glacier
+    # landunit (glacier plan, G1).
+    ('GlacierColumnData.h',    'GlacierColumnData',    'glacier',      'glccol'),
 ]
 # LakePersistentData (lakeState) is NOT here: since Stage 6.5 the coupled path
 # holds lake state in lakeCol, and lakeState serves only the
@@ -77,6 +80,8 @@ KIND_OF_EXTENT = {
     ('cell',     'n'):                     'CELL',
     ('urban',    'n'):                     'URBLUN',
     ('lakecol',  'nc'):                    'LAKECOL',
+    ('glccol',   'nc'):                    'GLCCOL',
+    ('glccol',   'n'):                     'GLCCOL',
 }
 
 # Views holding rank-local subgrid indices, whatever their extent.

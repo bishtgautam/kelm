@@ -274,3 +274,17 @@ target_link_libraries(test_lake_surface
 )
 
 add_test(NAME LakeSurfaceTests COMMAND test_lake_surface)
+
+# Glacier surface on the coupled path (glacier plan, G1/G3): the glacier
+# stages stepped on persistent glacier state, seeded through the registry
+add_executable(test_glacier_surface
+    test_glacier_surface.cpp
+)
+
+target_link_libraries(test_glacier_surface
+    kelm
+    kokkoscore
+    gtest
+)
+
+add_test(NAME GlacierSurfaceTests COMMAND test_glacier_surface)

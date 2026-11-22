@@ -20,6 +20,7 @@ set(KELM_SOURCES
     main/Restart.cpp
     main/kELMLake.cpp
     main/kELMUrban.cpp
+    main/kELMGlacier.cpp
 )
 
 set(KELM_FORTRAN_SOURCES

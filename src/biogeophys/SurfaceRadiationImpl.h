@@ -31,13 +31,17 @@ namespace KELM {
 /// @param patch   Patch-level data (views for both inputs and outputs)
 ///
 /// All patches are assumed non-urban and soil/crop (Phase 1 pilot).
-/// Urban, lake, and glacier patches are not yet handled.
+/// Urban and lake patches have their own radiation; the glacier patch runs
+/// this kernel on the glacier container (kELMGlacier.cpp).
 // ELM: SurfaceRadiationMod :: SurfaceRadiation
+// Templated on the containers: the natural surface passes naturalCol and
+// naturalPatch, the glacier surface its merged column for both.
+template <class Col, class Patch>
 KOKKOS_INLINE_FUNCTION
 void SurfaceRadiationPatch(
     const int p,
-    const NaturalColumnData &col,
-    const NaturalPatchData &patch) {
+    const Col &col,
+    const Patch &patch) {
 
   constexpr int NLYR = NLEVSNO + 1; // 6
 

@@ -2861,6 +2861,32 @@ KELM_EXTERN void kELMComputeBeginWaterBalanceLake(kELMType elm, kELMErrorCode *s
 KELM_EXTERN void kELMComputeWaterBalanceCheckLake(kELMType elm, double dtime,
                                                     kELMErrorCode *status);
 
+/* ── The glacier surface (glacier plan; kELMGlacier.cpp) ──────────────
+ * ELM's plain istice landunit: one column and its bare-ice patch per
+ * glacier landunit, packed by column. Allocate once the glacier column
+ * count is known, then seed by name through the restart registry
+ * ("glccol:..."). The step entry points run in ELM's driver order from
+ * kELMRunStep when the surface is built. */
+KELM_EXTERN void kELMAllocateGlacierSurface(kELMType elm, int numCols, kELMErrorCode *status);
+KELM_EXTERN int  kELMNumGlacierColumns(kELMType elm);
+/* ELM: SurfaceAlbedoType albice, the bare land-ice albedo (lnd_in albice). */
+KELM_EXTERN void kELMSetAlbice(kELMType elm, double vis, double nir, kELMErrorCode *status);
+KELM_EXTERN void kELMGlacierGatherForcing(kELMType elm, kELMErrorCode *status);
+KELM_EXTERN void kELMComputeBeginWaterBalanceGlacier(kELMType elm, kELMErrorCode *status);
+KELM_EXTERN void kELMComputeCanopyHydrologyGlacier(kELMType elm, double dtime, kELMErrorCode *status);
+KELM_EXTERN void kELMComputeSurfaceRadiationGlacier(kELMType elm, kELMErrorCode *status);
+KELM_EXTERN void kELMComputeCanopyTemperatureGlacier(kELMType elm, kELMErrorCode *status);
+KELM_EXTERN void kELMComputeBareGroundFluxesGlacier(kELMType elm, kELMErrorCode *status);
+KELM_EXTERN void kELMComputeGroundHeatFluxGlacier(kELMType elm, kELMErrorCode *status);
+KELM_EXTERN void kELMComputeSoilTemperatureGlacier(kELMType elm, kELMErrorCode *status);
+KELM_EXTERN void kELMComputeSoilFluxesGlacier(kELMType elm, kELMErrorCode *status);
+KELM_EXTERN void kELMComputeSnowWaterGlacier(kELMType elm, double dtime, kELMErrorCode *status);
+KELM_EXTERN void kELMComputeSnowLayersGlacier(kELMType elm, double dtime, kELMErrorCode *status);
+KELM_EXTERN void kELMComputeHydrologyDrainageGlacier(kELMType elm, kELMErrorCode *status);
+KELM_EXTERN void kELMComputeWaterBalanceCheckGlacier(kELMType elm, kELMErrorCode *status);
+KELM_EXTERN void kELMSnowAgeGrainGlacier(kELMType elm, kELMErrorCode *status);
+KELM_EXTERN void kELMComputeSurfaceAlbedoGlacier(kELMType elm, kELMErrorCode *status);
+
 /* ===================================================================
  *  LakeFluxes (LF)
  * =================================================================== */
@@ -3256,7 +3282,8 @@ enum kELMRestartKind {
   KELM_RESTART_KIND_LAKECOL = 7,
   /* 8 was KELM_RESTART_KIND_LAKEPATCH, merged into LAKECOL; kept unused
      so the later kinds keep their numbers. */
-  KELM_RESTART_KIND_LANDUNIT = 9
+  KELM_RESTART_KIND_LANDUNIT = 9,
+  KELM_RESTART_KIND_GLCCOL = 10     /* glacier column (its one patch merged in) */
 };
 KELM_EXTERN void kELMRestartFieldInfo(kELMType elm, int i, char *name,
                                         int namelen, int *n1, int *n2, int *kind,

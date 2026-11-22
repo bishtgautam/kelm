@@ -184,7 +184,13 @@ inline void ColWaterBalanceCheckColumn(const BalanceCheckData &d) {
         const double fse = d.frac_sno_eff(c);
         double sources, sinks;
 
-        if (d.do_capsnow(c) != 0) {
+        if (d.ctype(c) == ISTICE) {
+          // The glacier (istice) column takes ELM's default: no
+          // snow-covered-fraction scaling, no standing water.
+          sources = d.qflx_prec_grnd(c) + d.qflx_dew_snow(c) + d.qflx_dew_grnd(c);
+          sinks = d.qflx_sub_snow(c) + d.qflx_evap_grnd(c) + d.qflx_snow_melt(c) +
+                  d.qflx_snwcp_ice(c) + d.qflx_snwcp_liq(c) + d.qflx_sl_top_soil(c);
+        } else if (d.do_capsnow(c) != 0) {
           // Capping: precipitation is routed straight to runoff by
           // CanopyHydrology, so the pack gains only dew and pond ice, and
           // the capped mass leaves as qflx_snwcp_*.
