@@ -2254,6 +2254,8 @@ KELM_EXTERN void kELMSetEflxLwradOut(kELMType elm, const double *values, int len
 KELM_EXTERN void kELMSetEflxLwradNet(kELMType elm, const double *values, int length, kELMErrorCode *status);
 KELM_EXTERN void kELMSetQflxSnwcpLiq(kELMType elm, const double *values, int length, kELMErrorCode *status);
 KELM_EXTERN void kELMSetQflxSnwcpIce(kELMType elm, const double *values, int length, kELMErrorCode *status);
+KELM_EXTERN void kELMGetQflxSnwcpLiq(kELMType elm, double *values, int length, kELMErrorCode *status);
+KELM_EXTERN void kELMGetQflxSnwcpIce(kELMType elm, double *values, int length, kELMErrorCode *status);
 /// Root fraction by layer (P, NLEVGRND). Static after init.
 KELM_EXTERN void kELMSetRootfr(kELMType elm, const double *values, const int size[2], kELMErrorCode *status);
 /// Per-patch pftcon smpsc / smpso [mm], resolved from the PFT type.

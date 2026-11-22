@@ -131,6 +131,11 @@ void CanopyInterceptionPatch(
   patch.qflx_prec_grnd(p)     = grnd_total;
   patch.qflx_snow_grnd_patch(p) = snow_onto_ground;
   patch.qflx_rain_grnd_patch(p) = rain_onto_ground;
+  // ELM: a capped column sends what reaches the ground to the capping
+  // fluxes (ice runoff), not to the pack; SoilFluxes adds dew and frost to
+  // them. Without this the capped precipitation left the water balance.
+  patch.qflx_snwcp_liq(p) = (do_capsnow_c != 0) ? grnd_rain : 0.0;
+  patch.qflx_snwcp_ice(p) = (do_capsnow_c != 0) ? grnd_snow : 0.0;
 }
 
 // ========================================================================

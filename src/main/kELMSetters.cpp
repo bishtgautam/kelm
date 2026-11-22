@@ -8,6 +8,7 @@
 #include "main/SnowIndexing.h"
 #include "main/ELMImpl.h"
 #include "utils/SetViewHelpers.h"
+#include "utils/GetViewHelpers.h"
 
 // Complete the opaque handle type (same bridge as kELM.cpp).
 struct _p_kELM : public KELM::_p_kELM {
@@ -566,6 +567,12 @@ void kELMSetQflxSnwcpLiq(kELMType elm, const double *v, int n, kELMErrorCode *s)
 
 void kELMSetQflxSnwcpIce(kELMType elm, const double *v, int n, kELMErrorCode *s)
 { KELM::SetView1D(elm->naturalPatch.qflx_snwcp_ice, v, n, s); }
+
+void kELMGetQflxSnwcpLiq(kELMType elm, double *v, int n, kELMErrorCode *s)
+{ KELM::GetView1D(elm->naturalPatch.qflx_snwcp_liq, v, n, s); }
+
+void kELMGetQflxSnwcpIce(kELMType elm, double *v, int n, kELMErrorCode *s)
+{ KELM::GetView1D(elm->naturalPatch.qflx_snwcp_ice, v, n, s); }
 
 void kELMSetCoszen(kELMType elm, const double *v, int n, kELMErrorCode *s)
 { KELM::SetView1D(elm->naturalCol.coszen, v, n, s); }

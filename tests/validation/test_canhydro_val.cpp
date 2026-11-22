@@ -104,6 +104,19 @@ protected:
                       {"fdry", kELMGetFdry}},
                      RTOL);
 
+    // The capping fluxes CanopyHydrology sets on a capped column (ELM:
+    // qflx_snwcp_liq/ice = rain/snow reaching the ground). canhydro_out does
+    // not record them, so grade against ELM's values entering SoilFluxes,
+    // which nothing between the two routines changes.
+    {
+      auto sf = reader().get_inputs("soilflx", ts);
+      if (!sf.empty())
+        compare_patch_1d(elm, sf,
+                         {{"qflx_snwcp_liq", kELMGetQflxSnwcpLiq},
+                          {"qflx_snwcp_ice", kELMGetQflxSnwcpIce}},
+                         RTOL);
+    }
+
     // ── Compare column-level outputs ──
     // NOTE: qflx_rain_grnd col-level skipped — Fortran diagnostic snapshot
     // captures a stale value (p2c happens later in elm_driver, not in
