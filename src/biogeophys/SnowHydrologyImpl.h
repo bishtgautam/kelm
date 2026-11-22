@@ -356,7 +356,8 @@ void AerosolFluxesColumn(const int c, const SnowSoilColumnData &col,
 // ELM: SnowHydrologyMod :: CombineSnowLayers
 KOKKOS_INLINE_FUNCTION
 void CombineSnowLayersColumn(const int c, const SnowSoilColumnData &col,
-                            const double dtime) {
+                            const double dtime,
+                            const bool glacier = false) {  // ELM: lun_pp%itype == istice
   constexpr double dzmin[5] = {0.010, 0.015, 0.025, 0.055, 0.115};
   // ELM zeroes this over filter_snowc (SnowHydrologyMod.F90:874), i.e. only
   // for columns that have snow layers. Zeroing it for every column is the
@@ -381,7 +382,11 @@ void CombineSnowLayersColumn(const int c, const SnowSoilColumnData &col,
     // whole point of the split; in the old combined layout this was slot
     // NLEVSNO and a single index arithmetic slip crossed the boundary silently.
     const bool into_soil = (j == 0);
-    if (into_soil) {
+    if (into_soil && glacier) {
+      // ELM's non-soil branch moves nothing into the column below the snow:
+      // the layer's mass leaves the pack here, recorded as qflx_sl_top_soil
+      // only by the shift below when layers sit above it.
+    } else if (into_soil) {
       // The mass leaving the snowpack for the soil. It is a sink in the snow
       // balance and has no other bookkeeping: h2osno is resummed below over
       // the surviving layers, so without this term the eliminated layer just
@@ -413,6 +418,10 @@ void CombineSnowLayersColumn(const int c, const SnowSoilColumnData &col,
     if (j > col.snl(c) + 1 && col.snl(c) < -1) {
       for (int i = j; i >= col.snl(c) + 2; --i) {
         const int si = -i;
+        // ELM: a non-soil column records the bottom layer it overwrites.
+        if (glacier && i == 0)
+          col.qflx_sl_top_soil(c) =
+              (col.h2osoi_liq_sno(c, 0) + col.h2osoi_ice_sno(c, 0)) / dtime;
         col.t_soisno_sno(c, si)   = col.t_soisno_sno(c, si + 1);
         col.h2osoi_liq_sno(c, si) = col.h2osoi_liq_sno(c, si + 1);
         col.h2osoi_ice_sno(c, si) = col.h2osoi_ice_sno(c, si + 1);
@@ -460,7 +469,10 @@ void CombineSnowLayersColumn(const int c, const SnowSoilColumnData &col,
       for (int q = 0; q < NLEVSNO; ++q) col.mss_dst3(c, q) = 0.0;
       for (int q = 0; q < NLEVSNO; ++q) col.mss_dst4(c, q) = 0.0;
       col.h2osoi_liq_sno(c, 0) = 0.0;
-      col.h2osoi_liq_soi(c, 0) += zwliq;
+      // Soil, crop and urban columns take the liquid into soil layer 1; ELM's
+      // glacier column discards it (it leaves through qflx_qrgwl, the
+      // glacier's water-balance residual).
+      if (!glacier) col.h2osoi_liq_soi(c, 0) += zwliq;
     }
   }
   if (col.h2osno(c) <= 0.0) {

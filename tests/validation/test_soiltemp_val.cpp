@@ -72,8 +72,9 @@ protected:
     const auto &lun_rec = reader_->get(1, "soiltemp_therm:lun_itype");
     for (int c = 0; c < static_cast<int>(lun_rec.idata.size()); ++c) {
       const int lt = lun_rec.idata[c];
-      // Non-urban, non-lake: ISTSOIL(1) or ISTCROP(2) or ISTWET(6)
-      if (lt == ISTSOIL || lt == ISTCROP || lt == ISTWET) {
+      // Non-urban, non-lake: ISTSOIL(1), ISTCROP(2), ISTWET(6), and the
+      // glacier ISTICE(3), whose thermal properties take ELM's istice branch.
+      if (lt == ISTSOIL || lt == ISTCROP || lt == ISTWET || lt == ISTICE) {
         nourban_col_indices_.push_back(c);
       }
     }
@@ -254,7 +255,11 @@ protected:
 
       // Column type and flags: derive from lun_itype
       const int lun_itype_val = snap_int(ts, "soiltemp_therm:lun_itype", ci);
-      set_1d(d.col_itype, 0, (lun_itype_val == ISTSOIL) ? 1 : 0); // generic soil
+      // ELM's col_pp%itype is 1 on a soil column and the landunit type (3) on
+      // a glacier column.
+      set_1d(d.col_itype, 0, (lun_itype_val == ISTSOIL) ? 1
+                             : (lun_itype_val == ISTICE) ? ISTICE : 0);
+      set_1d(d.lun_itype, 0, lun_itype_val);
       set_1d(d.col_is_soil, 0, (lun_itype_val == ISTSOIL) ? 1 : 0);
       set_1d(d.col_is_crop, 0, (lun_itype_val == ISTCROP) ? 1 : 0);
 

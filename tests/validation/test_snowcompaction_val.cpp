@@ -1,6 +1,7 @@
 /// @file test_snowcompaction_val.cpp
 /// Replay natural SnowCompaction against the ELM diagnostic contract.
 
+#include <iostream>
 #include "utils/DiagnosticReader.h"
 #include "kELM.h"
 #include "ValidationFixture.h"
@@ -50,6 +51,13 @@ protected:
     kELMErrorCode ierr;
     kELMCreate(numNatCol_, numNatPatch_, 0, &elm, &ierr);
     ASSERT_EQ(ierr, KELM_SUCCESS);
+    {
+      // Landunit type per column: a glacier column (istice) is non-soil in
+      // compaction and keeps the vanished pack's water out of its ice.
+      auto lun = natural_col_lun_itype(ts);
+      kELMSetLunItype(elm, lun.data(), numNatCol_, &ierr);
+      ASSERT_EQ(ierr, KELM_SUCCESS);
+    }
     set_col_int(elm, inputs, {{"snl", kELMSetSnl}});
     set_col_1d(elm, inputs, {{"frac_sno_eff", kELMSetFracSnoEff}});
     set_col_1d(elm, inputs, {{"int_snow", kELMSetIntSnow},
@@ -105,4 +113,18 @@ int main(int argc, char **argv) {
   int result = RUN_ALL_TESTS();
   Kokkos::finalize();
   return result;
+}
+
+// Every recorded step (the fixed steps above belong to the 1x1_glc year and
+// are absent from short or glacier binaries).
+TEST_F(SnowCompactionValidation, SweepAllTimesteps) {
+  int n = 0;
+  for (int ts : reader().timesteps()) {
+    if (reader().get_inputs("snowcompact", ts).empty()) continue;
+    validate_timestep(ts);
+    if (HasFailure()) { ADD_FAILURE() << "first failing step " << ts; return; }
+    ++n;
+  }
+  std::cout << "  swept " << n << " steps" << std::endl;
+  if (n == 0) GTEST_SKIP() << "no snowcompact records";
 }

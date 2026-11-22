@@ -207,7 +207,8 @@ void CanopyHydrologyColumn(
     const int c,
     const SnowSoilColumnData &col,
     const Real dtime,
-    const bool urbpoi = false) {   // ELM: lun_pp%urbpoi (urban surface, Stage 6.7)
+    const bool urbpoi = false,     // ELM: lun_pp%urbpoi (urban surface, Stage 6.7)
+    const bool glacier = false) {  // ELM: lun_pp%itype == istice (glacier surface)
 
   // --- Read column inputs ---
   const int  do_capsnow    = col.do_capsnow(c);
@@ -349,8 +350,9 @@ void CanopyHydrologyColumn(
   // TODO: wetland warm override (ltype == ISTWET && t_grnd > TFRZ → zero snow)
   // Skipped for Phase 3.1 pilot (no wetland columns in 2×1 Brazil)
 
-  // -- frac_sno_eff: for soil/crop = frac_sno; for others (urban) = 1.0 --
-  frac_sno_eff = urbpoi ? 1.0 : frac_sno;
+  // -- frac_sno_eff: for soil/crop = frac_sno; for others (urban, glacier)
+  //    = 1.0 (ELM tests col_pp%is_soil .or. is_crop) --
+  frac_sno_eff = (urbpoi || glacier) ? 1.0 : frac_sno;
 
   // -- new snow layer initialisation --
   // ELM CanopyHydrologyMod: the condition alone is not the whole block. ELM
@@ -427,10 +429,18 @@ void CanopyHydrologyColumn(
 ///
 /// Assumes all natural columns are soil/crop (Phase 3.1 pilot).
 // ELM: CanopyHydrologyMod :: FracH2OSfc
+template <class Col>
 KOKKOS_INLINE_FUNCTION
 void FracH2OSfcColumn(
     const int c,
-    const NaturalColumnData &col) {
+    const Col &col) {
+
+  // ELM computes standing water only on soil/crop columns; any other
+  // (the glacier) gets frac_h2osfc = 0 and keeps its snow fractions.
+  if (col.lun_itype(c) == ISTICE) {
+    col.frac_h2osfc(c) = 0.0;
+    return;
+  }
 
   constexpr Real min_h2osfc = 1.0e-8;
   constexpr Real sqrt2      = 1.4142135623730951;  // sqrt(2)

@@ -98,6 +98,16 @@ protected:
     kELMSetPatchColumn(elm, patch_column_natural_.data(), numNatPatch_, &ierr);
     ASSERT_EQ(ierr, KELM_SUCCESS);
     const auto canhydro = reader().get_inputs("canhydro", ts);
+    {
+      // The step's capping flag (set before CanopyHydrology, unchanged until
+      // SnowWater). Capped columns renew the top layer without dew or rain:
+      // a glacier cold-starts at h2osno_max, so it is capped from step 1.
+      const auto &cap = canhydro.at("do_capsnow")->idata;
+      std::vector<int> v(numNatCol_);
+      for (int c = 0; c < numNatCol_; ++c) v[c] = cap[natural_col_idx_[c]];
+      kELMSetDoCapsnow(elm, v.data(), numNatCol_, &ierr);
+      ASSERT_EQ(ierr, KELM_SUCCESS);
+    }
     auto wtcol = extract_natural_patches(get_1d(canhydro, "wtcol"));
     kELMSetWtcol(elm, wtcol.data(), numNatPatch_, &ierr);
     ASSERT_EQ(ierr, KELM_SUCCESS);

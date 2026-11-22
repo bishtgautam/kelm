@@ -20,15 +20,78 @@
 
 namespace KELM {
 
+/// The glacier (istice) column's part of CanopyTemperature's column loop,
+/// after t_ssbef is saved. ELM takes its non-soil branches here: soilbeta 1
+/// (calc_soilevap_stress), no humidity reduction (qred = 1) with qg from
+/// t_grnd, soilalpha spval, emissivity 0.97. A glacier column has no
+/// standing water, so frac_h2osfc is 0 and t_grnd is the snow/ice blend.
+// ELM: CanopyTemperatureMod :: CanopyTemperature (column loop, istice)
+// ELM: SurfaceResistanceMod :: calc_beta_leepielke1992 (istice: soilbeta = 1)
+template <class Col>
+KOKKOS_INLINE_FUNCTION
+void CanopyTemperatureColumnGlacier(int c, const Col &col) {
+  col.soilbeta(c) = 1.0;
+
+  const int snl = col.snowsoil.snl(c);
+  const int top_snow_idx = (snl < 0) ? (NLEVSNO + snl) : NLEVSNO;
+  const double frac_sno_c     = col.snowsoil.frac_sno(c);
+  const double frac_sno_eff_c = col.snowsoil.frac_sno_eff(c);
+  const double frac_h2osfc_c  = col.frac_h2osfc(c);
+  const double t_soil1        = col.t_soisno(c, NLEVSNO);
+  double t_grnd_c;
+  if (snl < 0) {
+    t_grnd_c = frac_sno_eff_c * col.t_soisno(c, top_snow_idx)
+             + (1.0 - frac_sno_eff_c - frac_h2osfc_c) * t_soil1
+             + frac_h2osfc_c * col.t_h2osfc(c);
+  } else {
+    t_grnd_c = (1.0 - frac_h2osfc_c) * t_soil1 + frac_h2osfc_c * col.t_h2osfc(c);
+  }
+  col.t_grnd(c) = t_grnd_c;
+
+  col.soilalpha(c) = SPVAL;
+
+  const double forc_q = col.forc_q_col(c);
+  double es, esdT, qsatg, qsatgdT;
+  QSat(t_grnd_c, col.forc_pbot_col(c), es, esdT, qsatg, qsatgdT);
+  double qg_val = qsatg;          // qred = 1
+  double dqgdT_val = qsatgdT;
+  if (qsatg > forc_q && forc_q > qsatg) {   // ELM's limiter, inert for qred = 1
+    qg_val = forc_q;
+    dqgdT_val = 0.0;
+  }
+  col.qg(c)        = qg_val;
+  col.dqgdT(c)     = dqgdT_val;
+  col.qg_snow(c)   = qg_val;
+  col.qg_soil(c)   = qg_val;
+  col.qg_h2osfc(c) = qg_val;
+
+  col.emg(c) = 0.97;
+
+  const double liq_top = col.h2osoi_liq(c, top_snow_idx);
+  const double ice_top = col.h2osoi_ice(c, top_snow_idx);
+  col.htvp(c) = (liq_top <= 0.0 && ice_top > 0.0) ? HSUB : HVAP;
+
+  const double z0mg_val = (frac_sno_c > 0.0) ? ZSNO : ZLND;
+  col.z0mg(c) = z0mg_val;
+  col.z0hg(c) = z0mg_val;
+  col.z0qg(c) = z0mg_val;
+
+  col.zii(c) = 1000.0;
+  col.thv(c) = col.forc_th_col(c) * (1.0 + 0.61 * forc_q);
+}
+
 /// Column-level CanopyTemperature kernel (sections 1–7 from ELMpy).
 ///
 /// Computes: t_ssbef, soilbeta, t_grnd, surface humidity (QSat),
 ///           emg, htvp, z0mg, thv, zii.
 ///
-/// Natural soil/crop columns only — no urban/wetland/ice/lake branches.
+/// Soil/crop columns and the glacier (istice) column; no urban, wetland or
+/// lake branches. Templated on the column container so the glacier surface
+/// (GlacierColumnData) runs the same source as the natural one.
 // ELM: CanopyTemperatureMod :: CanopyTemperature (column loop)
+template <class Col>
 KOKKOS_INLINE_FUNCTION
-void CanopyTemperatureColumn(int c, const NaturalColumnData &col) {
+void CanopyTemperatureColumn(int c, const Col &col) {
   using Kokkos::fmax;
   using Kokkos::fmin;
 
@@ -36,6 +99,11 @@ void CanopyTemperatureColumn(int c, const NaturalColumnData &col) {
   for (int j = 0; j < NLEVTOT; ++j)
     col.t_ssbef(c, j) = col.t_soisno(c, j);
   col.t_h2osfc_bef(c) = col.t_h2osfc(c);
+
+  if (col.lun_itype(c) == ISTICE) {
+    CanopyTemperatureColumnGlacier(c, col);
+    return;
+  }
 
   // ── (2) Soilbeta (Lee-Pielke 1992) ─────────────────────────────────
   // For natural soil/crop columns: always in is_soil_crop branch.

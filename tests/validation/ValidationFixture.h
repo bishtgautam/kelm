@@ -131,6 +131,16 @@ protected:
     }
   }
 
+  /// Landunit type of each "natural" column (the fixture's natural set is
+  /// every non-lake, non-urban column, which includes a glacier column on a
+  /// glacier twin), from colmeta. Kernels branch on it (ISTICE).
+  static std::vector<int> natural_col_lun_itype(int ts) {
+    const auto &lt = reader_->get(ts, "colmeta:lunit_itype").idata;
+    std::vector<int> lun(numNatCol_);
+    for (int c = 0; c < numNatCol_; ++c) lun[c] = lt[natural_col_idx_[c]];
+    return lun;
+  }
+
   // ── Index extraction helpers ──
 
   /// Extract natural patch elements from a 1D patch-level array (size 64).

@@ -71,6 +71,10 @@ void SoilThermProp(
   for (int i = 0; i < N21; ++i) { thk[i] = 0.0; tk[i] = 0.0; cv[i] = 0.0; }
   tk_h2osfc = 0.0;
 
+  // ELM's istice branch: a glacier column's layers are ice and water, with no
+  // soil solids and no bedrock (its soil properties are spval).
+  const bool glacier = d.lun_itype(c) == ISTICE;
+
   // ── Soil layers: j_abs = FIRST_SOIL..FIRST_SOIL+NLEVGRND-1 ─────
   for (int js = 0; js < NLEVGRND; ++js) {
     const int j = FIRST_SOIL + js;
@@ -78,6 +82,14 @@ void SoilThermProp(
     const double ice_j = d.h2osoi_ice(c, j);
     const double dz_j  = d.dz(c, j);
     const double t_j   = d.t_soisno(c, j);
+
+    if (glacier) {
+      // ELM: SoilTemperatureMod :: SoilThermProp (istice: thk, cv)
+      thk[j] = (t_j < TFRZ) ? TKICE : TKWAT;
+      cv[j]  = ice_j * CPICE + liq_j * CPLIQ;
+      continue;
+    }
+
     const double ws    = d.watsat(c, js);
 
     // Bedrock: below nlevbed

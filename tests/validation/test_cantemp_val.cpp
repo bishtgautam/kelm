@@ -46,6 +46,14 @@ protected:
 
     set_col_int(elm, inputs, {{"snl", kELMSetSnl}});
 
+    // Landunit type per column, from colmeta: a glacier column (istice)
+    // takes CanopyTemperature's non-soil branch.
+    {
+      auto lun = natural_col_lun_itype(ts);
+      kELMSetLunItype(elm, lun.data(), numNatCol_, &ierr);
+      ASSERT_EQ(ierr, KELM_SUCCESS);
+    }
+
     set_col_1d(elm, inputs,
                {{"frac_sno", kELMSetFracSno},
                 {"frac_sno_eff", kELMSetFracSnoEff},

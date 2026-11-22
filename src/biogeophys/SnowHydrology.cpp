@@ -60,7 +60,10 @@ void ComputeSnowWater(_p_kELM &elm, const Real dtime) {
 void ComputeSnowCompaction(_p_kELM &elm, const Real dtime) {
   const auto col = elm.naturalCol;
   Kokkos::parallel_for("SnowCompaction", elm.numNaturalColumns,
-      KOKKOS_LAMBDA(const int c) { SnowCompactionColumn(c, col.snowsoil, dtime); });
+      KOKKOS_LAMBDA(const int c) {
+        SnowCompactionColumn(c, col.snowsoil, dtime,
+                             /*soil=*/col.lun_itype(c) != ISTICE);
+      });
   Kokkos::fence();
 }
 
@@ -69,7 +72,8 @@ void ComputeSnowLayers(_p_kELM &elm, const Real dtime) {
   const auto col = elm.naturalCol;
   Kokkos::parallel_for("SnowLayerCombineDivide", elm.numNaturalColumns,
       KOKKOS_LAMBDA(const int c) {
-        CombineSnowLayersColumn(c, col.snowsoil, dtime);
+        CombineSnowLayersColumn(c, col.snowsoil, dtime,
+                                /*glacier=*/col.lun_itype(c) == ISTICE);
         DivideSnowLayersColumn(c, col.snowsoil);
       });
   Kokkos::fence();

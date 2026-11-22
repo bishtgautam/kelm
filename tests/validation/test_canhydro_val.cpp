@@ -29,6 +29,13 @@ protected:
     kELMType elm = nullptr;
     kELMErrorCode ierr;
     kELMCreate(numNatCol_, numNatPatch_, 0, &elm, &ierr);
+    {
+      // Landunit type per column: the glacier column takes ELM's istice
+      // branches (frac_sno_eff = 1, no standing water).
+      auto lun = natural_col_lun_itype(ts);
+      kELMErrorCode e2;
+      kELMSetLunItype(elm, lun.data(), numNatCol_, &e2);
+    }
     ASSERT_EQ(ierr, KELM_SUCCESS);
 
     // ── Set column-level inputs ──

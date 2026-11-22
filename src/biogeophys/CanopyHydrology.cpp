@@ -78,7 +78,8 @@ void ComputeCanopyHydrology(_p_kELM &elm, const Real dtime) {
   Kokkos::parallel_for(
       "CanopyHydrologyColumn", nColumns,
       KOKKOS_LAMBDA(const int c) {
-        CanopyHydrologyColumn(c, col.snowsoil, dtime);
+        CanopyHydrologyColumn(c, col.snowsoil, dtime, /*urbpoi=*/false,
+                              /*glacier=*/col.lun_itype(c) == ISTICE);
       });
   Kokkos::fence();
 
