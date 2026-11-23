@@ -229,10 +229,15 @@ inline void ComputeSoilAlbedo(const SurfaceAlbedoData &d) {
         // ELM passes cosinc_col here (= coszen_col without fineTOP).
         if (d.cosinc(c) <= 0.0) return;
         const int isc = d.soil_color(c);
-        if (isc < 1 || isc > MXSOIL_COLOR) return;   // colour 0 = no soil albedo
+        // use_surfdata_soil_albedo: the column's own albedos, for every soil
+        // column (ELM: albsat_col/albdry_col). Otherwise colour 0 = no soil albedo.
+        const bool own = d.use_surfdata_soil_albedo;
+        if (!own && (isc < 1 || isc > MXSOIL_COLOR)) return;
         const double inc = Kokkos::fmax(0.11 - 0.40 * d.h2osoi_vol(c, 0), 0.0);
         for (int ib = 0; ib < NUMRAD; ++ib) {
-          d.albsod(c, ib) = Kokkos::fmin(albsat(isc, ib) + inc, albdry(isc, ib));
+          const double asat = own ? d.albsat_col(c, ib) : albsat(isc, ib);
+          const double adry = own ? d.albdry_col(c, ib) : albdry(isc, ib);
+          d.albsod(c, ib) = Kokkos::fmin(asat + inc, adry);
           d.albsoi(c, ib) = d.albsod(c, ib);
         }
       });
@@ -275,7 +280,7 @@ inline void ComputeGroundAlbedo(const SurfaceAlbedoData &d) {
       "GroundAlbedo", d.numCols, KOKKOS_LAMBDA(const int c) {
         if (d.coszen(c) <= 0.0) return;
         const int isc = d.soil_color(c);
-        if (isc < 1 || isc > MXSOIL_COLOR) return;
+        if (!d.use_surfdata_soil_albedo && (isc < 1 || isc > MXSOIL_COLOR)) return;
         const double fsno = d.frac_sno(c);
         for (int ib = 0; ib < NUMRAD; ++ib) {
           const double asnd = use_snicar ? d.albsnd(c, ib) : ALBSND_CONST;

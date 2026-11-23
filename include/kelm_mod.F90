@@ -3223,6 +3223,16 @@ module kelm_mod
       integer(c_int)        :: status
     end subroutine kELMSetXl_C
 
+    subroutine kELMSetSoilAlbedo_C(elm, albsat, albdry, sz, status) &
+        bind(C, name="kELMSetSoilAlbedo")
+      import :: c_ptr, c_int
+      type(c_ptr), value    :: elm
+      type(c_ptr), value    :: albsat
+      type(c_ptr), value    :: albdry
+      integer(c_int)        :: sz(2)
+      integer(c_int)        :: status
+    end subroutine kELMSetSoilAlbedo_C
+
     subroutine kELMSetRhol_C(elm, values, sz, status) &
         bind(C, name="kELMSetRhol")
       import :: c_ptr, c_int
@@ -11944,6 +11954,15 @@ contains
     integer(c_int), intent(out) :: status
     call kELMSetXl_C(elm%ptr, c_loc(values), length, status)
   end subroutine kELMSetXl
+
+  ! Soil albedos from the surface dataset (ELM: use_surfdata_soil_albedo).
+  subroutine kELMSetSoilAlbedo(elm, albsat, albdry, sz, status)
+    type(kELMType), intent(in) :: elm
+    real(c_double), target, intent(in) :: albsat(*), albdry(*)
+    integer(c_int), intent(in) :: sz(2)
+    integer(c_int), intent(out) :: status
+    call kELMSetSoilAlbedo_C(elm%ptr, c_loc(albsat), c_loc(albdry), sz, status)
+  end subroutine kELMSetSoilAlbedo
 
   subroutine kELMSetRhol(elm, values, sz, status)
     type(kELMType), intent(in) :: elm

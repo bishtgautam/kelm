@@ -21,6 +21,13 @@ struct SurfaceAlbedoData {
   // -- column inputs --
   DECLARE_DEVICE_VIEW(1DReal, coszen);
   DECLARE_DEVICE_VIEW(1DI4,   soil_color);     // ELM colour class, 1..20
+  /// use_surfdata_soil_albedo: SoilAlbedo takes each column's own saturated
+  /// and dry albedo (C, NUMRAD) in place of the colour-class table, and the
+  /// colour no longer gates the soil and ground albedo (ELM: albsat_col,
+  /// albdry_col, which SoilAlbedo uses for every soil column).
+  bool use_surfdata_soil_albedo = false;
+  DECLARE_DEVICE_VIEW(2DReal, albsat_col);
+  DECLARE_DEVICE_VIEW(2DReal, albdry_col);
   DECLARE_DEVICE_VIEW(2DReal, h2osoi_vol);     // (C, NLEVGRND); layer 1 used
   DECLARE_DEVICE_VIEW(1DReal, frac_sno);
   /// Bulk snow water equivalent [mm]. Only ELM's albsnd_hst/albsni_hst rule

@@ -163,6 +163,9 @@ struct _p_kELM {
   // and the export carries the apparent albedo. Set by kELMSetUseFinetopRad,
   // after the cell's terrain (slope_deg, ...) is set.
   bool useFinetopRad = false;
+  // Soil albedo from the surface dataset (ELM: use_surfdata_soil_albedo).
+  // Set by kELMSetSoilAlbedo, which also fills naturalCol.albsat_col/albdry_col.
+  bool useSurfdataSoilAlbedo = false;
 
   // --- Photosynthesis ---
   // The fourteen PFT parameters that are uniform across every PFT on

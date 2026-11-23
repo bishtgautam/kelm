@@ -4104,6 +4104,20 @@ void kELMSetUseFinetopRad(kELMType elm, int on, kELMErrorCode *status) {
   } catch (...) { *status = KELM_ERR_INTERNAL; }
 }
 
+// ELM: elm_varctl :: use_surfdata_soil_albedo (SurfaceAlbedoType :: ReadSoilAlbedo)
+void kELMSetSoilAlbedo(kELMType elm, const double *albsat, const double *albdry,
+                       const int size[2], kELMErrorCode *status) {
+  if (elm == nullptr || status == nullptr) {
+    if (status) *status = KELM_ERR_INVALID_ARGUMENT;
+    return;
+  }
+  KELM::SetView2D(elm->naturalCol.albsat_col, albsat, size, status);
+  if (*status != KELM_SUCCESS) return;
+  KELM::SetView2D(elm->naturalCol.albdry_col, albdry, size, status);
+  if (*status != KELM_SUCCESS) return;
+  elm->useSurfdataSoilAlbedo = true;
+}
+
 // ELM: elm_varctl :: use_modified_infil (SoilHydrologyMod :: Infiltration)
 void kELMSetUseModifiedInfil(kELMType elm, int on, kELMErrorCode *status) {
   if (elm == nullptr || status == nullptr) {
@@ -4212,6 +4226,9 @@ static KELM::SurfaceAlbedoData BuildSurfaceAlbedoNaturalView(kELMType elm) {
   d.cosinc      = elm->useFinetopRad ? elm->naturalCol.cosinc : elm->naturalCol.coszen;
   d.cos_slope   = elm->naturalCol.cos_slope;
   d.soil_color = elm->naturalCol.soil_color;
+  d.use_surfdata_soil_albedo = elm->useSurfdataSoilAlbedo;
+  d.albsat_col = elm->naturalCol.albsat_col;
+  d.albdry_col = elm->naturalCol.albdry_col;
   d.h2osoi_vol = elm->naturalCol.h2osoi_vol;
   d.frac_sno   = elm->naturalCol.snowsoil.frac_sno;
   d.h2osno     = elm->naturalCol.snowsoil.h2osno;

@@ -2344,6 +2344,11 @@ KELM_EXTERN void kELMGatherNaturalForcing(kELMType elm, kELMErrorCode *status);
 KELM_EXTERN void kELMGatherNaturalStatics(kELMType elm, kELMErrorCode *status);
 /// ELM soil colour class (1..20), per column.
 KELM_EXTERN void kELMSetSoilColor(kELMType elm, const int *values, int length, kELMErrorCode *status);
+/// Per-column saturated and dry soil albedo (C, NUMRAD), ELM's
+/// use_surfdata_soil_albedo. Switches SoilAlbedo from the colour-class table
+/// to these values for the rest of the run. Call after the subgrid is built.
+KELM_EXTERN void kELMSetSoilAlbedo(kELMType elm, const double *albsat, const double *albdry,
+                                   const int size[2], kELMErrorCode *status);
 /// Leaf/stem optics per patch (P, NUMRAD), resolved from the PFT.
 KELM_EXTERN void kELMSetRhol(kELMType elm, const double *values, const int size[2], kELMErrorCode *status);
 KELM_EXTERN void kELMSetRhos(kELMType elm, const double *values, const int size[2], kELMErrorCode *status);

@@ -47,6 +47,10 @@ struct NaturalColumnData {
 
   DECLARE_DEVICE_VIEW(1DReal, coszen)       // ELM: surfalb_vars%coszen_col — cos solar zenith angle
   DECLARE_DEVICE_VIEW(1DI4,   soil_color)   // ELM: SurfaceAlbedoMod isoicol — soil colour class, 1..20
+  // Column saturated/dry soil albedo (C, 2), filled only with
+  // use_surfdata_soil_albedo (kELMSetSoilAlbedo); otherwise the colour table is used.
+  DECLARE_DEVICE_VIEW(2DReal, albsat_col)   // ELM: SurfaceAlbedoType albsat_col
+  DECLARE_DEVICE_VIEW(2DReal, albdry_col)   // ELM: SurfaceAlbedoType albdry_col
 
   // Ground albedo (2 bands: VIS, NIR)  [surfalb_type]
   DECLARE_DEVICE_VIEW(2DReal, albgrd)       // ELM: surfalb_vars%albgrd_col — direct (C, 2)
@@ -332,6 +336,8 @@ struct NaturalColumnData {
     // Snow state
     ALLOCATE_DEVICE_VIEW(coszen,     Array1DReal, numColumns)
     ALLOCATE_DEVICE_VIEW_INT(soil_color, Array1DI4, numColumns)
+    ALLOCATE_DEVICE_VIEW(albsat_col, Array2DReal, numColumns, nBands)
+    ALLOCATE_DEVICE_VIEW(albdry_col, Array2DReal, numColumns, nBands)
 
     // Ground albedo
     ALLOCATE_DEVICE_VIEW(albgrd, Array2DReal, numColumns, nBands)
