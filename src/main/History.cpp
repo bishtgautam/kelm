@@ -612,7 +612,7 @@ void RegisterLakeRulesLate(_p_kELM &elm) {
   SetLakeRule(elm, "FSRVD", R::COL, "fsr_vis_d");
   SetLakeRule(elm, "FSRVI", R::COL, "fsr_vis_i");
   // The atmospheric forcing: the cell's value on every landunit.
-  for (const char *n : {"FSDS", "FSDSND", "FSDSNI", "FSDSVD", "FSDSVI", "FLDS", "PBOT",
+  for (const char *n : {"FSDS", "FSDS_PP", "FSDSND", "FSDSNI", "FSDSVD", "FSDSVI", "FLDS", "PBOT",
                         "PCO2", "QBOT", "TBOT", "THBOT", "WIND", "ZBOT", "BCDEP", "OCDEP",
                         "DSTDEP"})
     elm.hist.masterlist[elm.hist.by_name.at(n)].cell_value = true;
@@ -857,6 +857,24 @@ void HistoryDiagnostics(_p_kELM &elm) {
       out(p) = vd(p) + nd(p) + vi(p) + ni(p);
     });
   }
+  {
+    // The forcing as the atmosphere delivered it, before fineTOP's terrain
+    // adjustment (kELM-only; ELM keeps it in forc_sol?d_pp_grc, unwritten).
+    // With fineTOP off the forcing is never adjusted and the _pp copies are
+    // never filled, so it is the forcing itself.
+    auto out = h.dg_fsds_pp;
+    auto cgc = elm.naturalCol.col_gridcell;
+    const auto cell = elm.cell;
+    const bool pp = elm.useFinetopRad;
+    Kokkos::parallel_for("HistDiagFSDSPP", elm.numNaturalColumns, KOKKOS_LAMBDA(const int c) {
+      const int g = cgc(c);
+      Real s = 0.0;
+      for (int b = 0; b < NUMRAD; ++b)
+        s += pp ? cell.forc_solad_pp(g, b) + cell.forc_solai_pp(g, b)
+                : cell.forc_solad(g, b) + cell.forc_solai(g, b);
+      out(c) = s;
+    });
+  }
   auto wind = h.dg_wind;
   auto fu = elm.naturalCol.forc_u_col, fv = elm.naturalCol.forc_v_col;
   auto snl = elm.naturalCol.snowsoil.snl;
@@ -1062,6 +1080,9 @@ void RegisterElmDefaultFields(_p_kELM &elm) {
   // History-only diagnostics (HistoryDiagnostics).
   RegisterHistoryField(elm, "FSDS", HistLevel::PATCH_TO_COL, h.dg_fsds, "W/m^2",
                        "atmospheric incident solar radiation", true);
+  RegisterHistoryField(elm, "FSDS_PP", HistLevel::COL, h.dg_fsds_pp, "W/m^2",
+                       "atmospheric incident solar radiation before the fineTOP "
+                       "terrain adjustment (plane-parallel)", false);
   RegisterHistoryField(elm, "WIND", HistLevel::COL, h.dg_wind, "m/s",
                        "atmospheric wind velocity magnitude", true);
   RegisterHistoryField(elm, "SNOWLIQ", HistLevel::COL, h.dg_snowliq, "kg/m2",
@@ -1150,6 +1171,7 @@ void RegisterAllHistoryFields(_p_kELM &elm) {
     const int nc = static_cast<int>(elm.naturalCol.t_grnd.extent(0));
     const int np = static_cast<int>(elm.naturalPatch.elai.extent(0));
     h.dg_fsds = Array1DReal("hist_dg_fsds", np);
+    h.dg_fsds_pp = Array1DReal("hist_dg_fsds_pp", nc);
     for (Array1DReal *v : {&h.dg_wind, &h.dg_snowliq, &h.dg_snowice, &h.dg_h2osno_top,
                            &h.dg_qsnofrz, &h.dg_bc_col, &h.dg_bc_top, &h.dg_oc_col,
                            &h.dg_oc_top, &h.dg_dst_col, &h.dg_dst_top, &h.dg_tsoi10,

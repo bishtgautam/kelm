@@ -225,6 +225,7 @@ struct HistoryData {
   // state kELM already holds (HistoryDiagnostics in History.cpp). ELM
   // computes each of these in its physics for history output only.
   Array1DReal dg_fsds;       // patch: incident solar, sum of the 4 bands
+  Array1DReal dg_fsds_pp;    // col: the cell's plane-parallel (pre-fineTOP) incident solar
   Array1DReal dg_wind;       // col: sqrt(forc_u^2 + forc_v^2)
   Array1DReal dg_snowliq, dg_snowice, dg_h2osno_top, dg_qsnofrz;   // col
   Array1DReal dg_bc_col, dg_bc_top, dg_oc_col, dg_oc_top, dg_dst_col, dg_dst_top;
