@@ -217,6 +217,54 @@ TEST_F(GlacierSurfaceTest, BareIceMeltsIntoDiagnostic) {
   EXPECT_NEAR(albd[1], 0.40, 1e-15);
 }
 
+/// ELM's *_ICE profiles (set_nonice=spval) are the cell's glacier column on
+/// levgrnd; a cell without glacier is spval.
+TEST_F(GlacierSurfaceTest, IceProfilesAreGlacierColumnProfiles) {
+  const int lake_of[1] = {-1};
+  const double wn[1] = {0.0}, wl[1] = {0.0};
+  kELMHistorySetLandunitWeights(elm, lake_of, wn, wl, 1, &ierr);
+  ASSERT_EQ(ierr, KELM_SUCCESS);
+  const int glc_of[1] = {0};
+  const double wg[1] = {1.0};
+  kELMHistorySetGlacierWeights(elm, glc_of, wg, 1, &ierr);
+  ASSERT_EQ(ierr, KELM_SUCCESS);
+  for (const char *n : {"TSOI_ICE", "SOILLIQ_ICE", "SOILICE_ICE"}) {
+    kELMHistoryActivate(elm, n, &ierr);
+    ASSERT_EQ(ierr, KELM_SUCCESS) << n;
+  }
+  kELMHistoryAccumulate(elm, &ierr);  ASSERT_EQ(ierr, KELM_SUCCESS);
+  kELMHistoryAccumulate(elm, &ierr);  ASSERT_EQ(ierr, KELM_SUCCESS);
+  kELMHistoryNormalize(elm, &ierr);   ASSERT_EQ(ierr, KELM_SUCCESS);
+
+  const auto ice = Get("glccol:snowsoil.h2osoi_ice_soi");
+  std::vector<double> t(NLEVGRND), liq(NLEVGRND), sice(NLEVGRND);
+  kELMHistoryGetField(elm, "TSOI_ICE", t.data(), NLEVGRND, &ierr);
+  ASSERT_EQ(ierr, KELM_SUCCESS);
+  kELMHistoryGetField(elm, "SOILLIQ_ICE", liq.data(), NLEVGRND, &ierr);
+  ASSERT_EQ(ierr, KELM_SUCCESS);
+  kELMHistoryGetField(elm, "SOILICE_ICE", sice.data(), NLEVGRND, &ierr);
+  ASSERT_EQ(ierr, KELM_SUCCESS);
+  for (int j = 0; j < NLEVGRND; ++j) {
+    EXPECT_DOUBLE_EQ(t[j], 250.0) << j;
+    EXPECT_DOUBLE_EQ(liq[j], 0.0) << j;
+    EXPECT_DOUBLE_EQ(sice[j], ice[j]) << j;
+  }
+
+  // No glacier on the cell: spval, never the glacier column's profile.
+  kELMHistoryReset(elm, &ierr);       ASSERT_EQ(ierr, KELM_SUCCESS);
+  const int none[1] = {-1};
+  const double w0[1] = {0.0}, w1[1] = {1.0};
+  kELMHistorySetLandunitWeights(elm, lake_of, w1, wl, 1, &ierr);
+  ASSERT_EQ(ierr, KELM_SUCCESS);
+  kELMHistorySetGlacierWeights(elm, none, w0, 1, &ierr);
+  ASSERT_EQ(ierr, KELM_SUCCESS);
+  kELMHistoryAccumulate(elm, &ierr);  ASSERT_EQ(ierr, KELM_SUCCESS);
+  kELMHistoryNormalize(elm, &ierr);   ASSERT_EQ(ierr, KELM_SUCCESS);
+  kELMHistoryGetField(elm, "TSOI_ICE", t.data(), NLEVGRND, &ierr);
+  ASSERT_EQ(ierr, KELM_SUCCESS);
+  for (int j = 0; j < NLEVGRND; ++j) EXPECT_GT(t[j], 1.0e35) << j;
+}
+
 TEST(GlacierSurfaceAlloc, RefusesNoColumns) {
   kELMType elm = nullptr;
   kELMErrorCode ierr;

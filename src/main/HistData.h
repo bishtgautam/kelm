@@ -110,10 +110,14 @@ struct HistFieldDef {
   // cell's lake column profile, spval where the cell has no lake. Resolved
   // per accumulate call, like LakeView (the lake surface is allocated later).
   int lake2d = 0;
+  // Glacier-only multi-level field (1: t_soisno, 2: h2osoi_liq, 3: h2osoi_ice
+  // on levgrnd; ELM's *_ICE, set_nonice=spval): the cell's glacier column
+  // profile, spval where the cell has no glacier.
+  int glc2d = 0;
   // A field whose value kELM knows structurally rather than computes: zero
   // for a process it does not model and ELM reports as zero without it
-  // (dynamic land use, irrigation), spval for a landunit it never has
-  // (glacier). Every cell takes const_val; no lake/urban blending.
+  // (dynamic land use, irrigation). Every cell takes const_val; no
+  // lake/urban blending.
   bool is_const = false;
   double const_val = 0.0;
   // A constant ELM reports as missing over lake: spval in a cell with
@@ -170,11 +174,11 @@ struct HistKernel1D {
 };
 struct HistKernel2D {
   Real *hbuf;
-  const Real *src, *lsrc;
-  long hs0, hs1, ss0, ss1, ls0, ls1; // element strides (column, level)
+  const Real *src, *lsrc, *gsrc;
+  long hs0, hs1, ss0, ss1, ls0, ls1, gs0, gs1; // element strides (column, level)
   double cval;
   int nlev, flag;
-  bool cst, lk2, have_lake;
+  bool cst, lk2, have_lake, gk2, have_glc;
 };
 struct HistKernelConst {
   Real *hbuf;

@@ -151,11 +151,13 @@ kELMErrorCode ActivateIndex(_p_kELM &elm, size_t idx) {
     return KELM_ERR_INTERNAL;
   }
 
-  if (f.lake2d > 0 || f.source2d.data() != nullptr) {
+  if (f.lake2d > 0 || f.glc2d > 0 || f.source2d.data() != nullptr) {
     // Multi-level: the source's level extent is only known once allocated;
-    // a lake-only field is on levlak.
+    // a lake-only field is on levlak, a glacier-only one on levgrnd.
     if (f.lake2d > 0) {
       f.nlev = NLEVLAK;
+    } else if (f.glc2d > 0) {
+      f.nlev = NLEVGRND;
     } else {
       if (static_cast<int>(f.source2d.extent(0)) < elm.numNaturalColumns ||
           f.source2d.extent(1) == 0) {
@@ -1022,8 +1024,7 @@ void RegisterElmDefaultFields(_p_kELM &elm) {
   }
 
   // Structural: zero for processes kELM does not model and ELM reports as
-  // zero without them (dynamic land use, irrigation); spval for the glacier
-  // landunit, which kELM never has.
+  // zero without them (dynamic land use, irrigation).
   RegisterConstField(elm, "EFLX_DYNBAL", 0.0, "W/m^2",
                      "dynamic land cover change conversion energy flux");
   RegisterConstField(elm, "QFLX_ICE_DYNBAL", 0.0, "mm/s",
@@ -1046,16 +1047,17 @@ void RegisterElmDefaultFields(_p_kELM &elm) {
                        "diagnostic ice growth (no active GLC/MECs)", true);
   RegisterHistoryField(elm, "QICE_MELT", HistLevel::COL, Array1DReal(), "mm/s",
                        "diagnostic ice melt (no active GLC/MECs)", true);
-  for (auto nm : {std::make_pair("TSOI_ICE", "K"), std::make_pair("SOILLIQ_ICE", "kg/m2"),
-                  std::make_pair("SOILICE_ICE", "kg/m2")}) {
-    const std::string n = nm.first;
-    const std::string what = (n == "TSOI_ICE") ? "soil temperature"
-                           : (n == "SOILLIQ_ICE") ? "soil liquid water" : "soil ice";
-    RegisterHistoryField2D(elm, n, nc.thermal.t_soisno_soi, nm.second,
-                           what + " (ice landunits only)", true);
-    field(nm.first).is_const = true;
-    field(nm.first).const_val = SPVAL;
-  }
+  // Glacier-only profiles (ELM set_nonice=spval): the cell's glacier
+  // column, spval where the cell has no glacier (glc2d).
+  RegisterHistoryField2D(elm, "TSOI_ICE", Array2DReal(), "K",
+                         "soil temperature (ice landunits only)", true, "levgrnd");
+  field("TSOI_ICE").glc2d = 1;
+  RegisterHistoryField2D(elm, "SOILLIQ_ICE", Array2DReal(), "kg/m2",
+                         "soil liquid water (ice landunits only)", true, "levgrnd");
+  field("SOILLIQ_ICE").glc2d = 2;
+  RegisterHistoryField2D(elm, "SOILICE_ICE", Array2DReal(), "kg/m2",
+                         "soil ice (ice landunits only)", true, "levgrnd");
+  field("SOILICE_ICE").glc2d = 3;
 
   // History-only diagnostics (HistoryDiagnostics).
   RegisterHistoryField(elm, "FSDS", HistLevel::PATCH_TO_COL, h.dg_fsds, "W/m^2",
@@ -1602,6 +1604,7 @@ void HistoryAccumulate(_p_kELM &elm) {
   Array1DReal ucw = elm.hist.urb_col_wt;
   const bool gblend = weights && elm.glacierSurfaceAllocated && elm.hist.wt_glc.size() > 0;
   Array1DReal wg = elm.hist.wt_glc;
+  Array1DI4 glc_of2 = elm.hist.glc_of_natcol;
 
   // Level 2: the host work that builds the field tables (views resolved by
   // name, cached per field), apart from the kernels they feed.
@@ -1638,6 +1641,17 @@ void HistoryAccumulate(_p_kELM &elm) {
         k.lsrc = l.data();
         k.ls0 = static_cast<long>(l.stride_0());
         k.ls1 = static_cast<long>(l.stride_1());
+      }
+      // Glacier-only profile: the cell's glacier column, spval without one.
+      k.gk2 = (f.glc2d > 0);
+      k.have_glc = k.gk2 && gblend;
+      if (k.have_glc) {
+        Array2DReal g = (f.glc2d == 1) ? elm.glacier.thermal.t_soisno_soi
+                      : (f.glc2d == 2) ? elm.glacier.snowsoil.h2osoi_liq_soi
+                                       : elm.glacier.snowsoil.h2osoi_ice_soi;
+        k.gsrc = g.data();
+        k.gs0 = static_cast<long>(g.stride_0());
+        k.gs1 = static_cast<long>(g.stride_1());
       }
       if (f.nlev > maxlev) maxlev = f.nlev;
       t2.push_back(k);
@@ -1781,6 +1795,9 @@ void HistoryAccumulate(_p_kELM &elm) {
           } else if (k.lk2) {
             const int lk = k.have_lake ? lake_of(c) : -1;
             v = (lk >= 0) ? k.lsrc[lk * k.ls0 + l * k.ls1] : SPVAL;
+          } else if (k.gk2) {
+            const int gk = k.have_glc ? glc_of2(c) : -1;
+            v = (gk >= 0) ? k.gsrc[gk * k.gs0 + l * k.gs1] : SPVAL;
           } else {
             const bool no_nat = weights && !(wn(c) > 0.0);
             v = no_nat ? SPVAL : k.src[c * k.ss0 + l * k.ss1];
