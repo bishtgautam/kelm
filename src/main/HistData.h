@@ -233,7 +233,7 @@ struct HistoryData {
   // TSOI_10CM), sized by the glacier surface on first use.
   Array1DReal dg_glc_snowliq, dg_glc_snowice, dg_glc_h2osno_top, dg_glc_qsnofrz,
       dg_glc_bc_col, dg_glc_bc_top, dg_glc_oc_col, dg_glc_oc_top, dg_glc_dst_col,
-      dg_glc_dst_top, dg_glc_tsoi10;
+      dg_glc_dst_top, dg_glc_tsoi10, dg_glc_tws;
   Array1DReal dg_lk_dst_col, dg_lk_dst_top;
   // Urban surfaces' counterparts, per surface s (roof, sunlit wall, shaded
   // wall, impervious road, pervious road) and urban landunit, sized on first

@@ -341,6 +341,7 @@ Array1DReal GlacierView(_p_kELM &e, const std::string &n) {
   if (n == "dg_dst_col") return h.dg_glc_dst_col;
   if (n == "dg_dst_top") return h.dg_glc_dst_top;
   if (n == "dg_tsoi10") return h.dg_glc_tsoi10;
+  if (n == "dg_tws") return h.dg_glc_tws;
   throw std::logic_error("GlacierView: no glacier field " + n);
 }
 
@@ -624,8 +625,7 @@ void RegisterLakeRulesLate(_p_kELM &elm) {
 /// (INT_SNOW, FSAT, FCOV, ZWT, ZWT_PERCH, WA, QCHARGE, FROST_TABLE,
 /// SoilAlpha, SABG_PEN, BTRAN_DAILY_MIN, SOILWATER_10CM, HCSOI, QDRAI_XS);
 /// those the table below does not name are not yet mapped and also stay
-/// NATURAL_ONLY (TWS: ELM's glacier value carries a 4000 mm aquifer; the
-/// multi-level fields).
+/// NATURAL_ONLY (the multi-level fields).
 /// Runs after RegisterElmDefaultFields, which registers some of them.
 void RegisterGlacierRules(_p_kELM &elm) {
   using R = GlacierRule;
@@ -661,7 +661,7 @@ void RegisterGlacierRules(_p_kELM &elm) {
            {"SNOBCMCL", "dg_bc_col"}, {"SNOBCMSL", "dg_bc_top"},
            {"SNOOCMCL", "dg_oc_col"}, {"SNOOCMSL", "dg_oc_top"},
            {"SNODSTMCL", "dg_dst_col"}, {"SNODSTMSL", "dg_dst_top"},
-           {"TSOI_10CM", "dg_tsoi10"}})
+           {"TSOI_10CM", "dg_tsoi10"}, {"TWS", "dg_tws"}})
     SetGlacierRule(elm, m.first, R::COL, m.second);
   // ELM over glacier: 0 (no canopy, standing water, infiltration, drainage,
   // irrigation or photosynthesis).
@@ -792,14 +792,14 @@ void HistoryDiagnosticsGlacier(_p_kELM &elm) {
     for (Array1DReal *v : {&h.dg_glc_snowliq, &h.dg_glc_snowice, &h.dg_glc_h2osno_top,
                            &h.dg_glc_qsnofrz, &h.dg_glc_bc_col, &h.dg_glc_bc_top,
                            &h.dg_glc_oc_col, &h.dg_glc_oc_top, &h.dg_glc_dst_col,
-                           &h.dg_glc_dst_top, &h.dg_glc_tsoi10})
+                           &h.dg_glc_dst_top, &h.dg_glc_tsoi10, &h.dg_glc_tws})
       *v = Array1DReal("hist_dg_glc", ng);
   }
   const auto g = elm.glacier;
   auto o_sl = h.dg_glc_snowliq, o_si = h.dg_glc_snowice, o_top = h.dg_glc_h2osno_top;
   auto o_frz = h.dg_glc_qsnofrz, o_bcc = h.dg_glc_bc_col, o_bct = h.dg_glc_bc_top;
   auto o_occ = h.dg_glc_oc_col, o_oct = h.dg_glc_oc_top, o_dc = h.dg_glc_dst_col;
-  auto o_dt = h.dg_glc_dst_top, o_t10 = h.dg_glc_tsoi10;
+  auto o_dt = h.dg_glc_dst_top, o_t10 = h.dg_glc_tsoi10, o_tws = h.dg_glc_tws;
   Kokkos::parallel_for("HistDiagGlacier", ng, KOKKOS_LAMBDA(const int c) {
     const auto &ss = g.snowsoil;
     const int nsno = -ss.snl(c);
@@ -835,6 +835,10 @@ void HistoryDiagnosticsGlacier(_p_kELM &elm) {
       if (fracl >= 0.0) t10 += th.t_soisno_soi(c, j - 1) * th.dz_soi(c, j - 1) * fracl;
     }
     o_t10(c) = t10 / 0.1;
+    // ELM's TWS adds the column's aquifer water wa, which a glacier column
+    // never changes from its cold start (no soil hydrology): 4000 mm. Read
+    // off ELM's glc_gla100 h0 (TWS = snow + ice + 4000).
+    o_tws(c) = g.endwb(c) + 4000.0;
   });
 }
 
