@@ -59,12 +59,30 @@ void SnowWaterColumn(const int c, const SnowSoilColumnData &col,
                                        - col.qflx_evap_grnd_col(c)) * dtime;
   }
 
-  // A negative liquid mass borrows from the layer below, successively.
+  // A negative liquid mass borrows from the layer below, successively, and
+  // past the bottom snow layer into the soil. ELM's loop runs
+  // j = snl+1 .. 1, adding each deficit to h2osoi_liq(c,j+1): the bottom snow
+  // layer's goes to soil layer 1, and soil layer 1, if that leaves it
+  // negative, is zeroed and passes it to soil layer 2.
+  //
+  // The soil now lives in its own array, so the bottom snow layer (j == 0)
+  // must not index h2osoi_liq_sno(c, -1). It did, writing one slot before
+  // the view: heap corruption on CPU (found with Kokkos bounds checking on
+  // urban columns, region05, February) and run-to-run differences on GPU.
   for (int j = jtop; j >= 0; --j) {
-    if (col.h2osoi_liq_sno(c, j) >= 0.0) break;
     const double deficit = col.h2osoi_liq_sno(c, j);
+    if (deficit >= 0.0) break;
     col.h2osoi_liq_sno(c, j) = 0.0;
-    col.h2osoi_liq_sno(c, j - 1) += deficit;
+    if (j > 0) {
+      col.h2osoi_liq_sno(c, j - 1) += deficit;
+    } else {
+      col.h2osoi_liq_soi(c, 0) += deficit;
+      const double soil_deficit = col.h2osoi_liq_soi(c, 0);
+      if (soil_deficit < 0.0) {
+        col.h2osoi_liq_soi(c, 0) = 0.0;
+        col.h2osoi_liq_soi(c, 1) += soil_deficit;
+      }
+    }
   }
 
   double vol_ice[NLEVSNO] = {};
