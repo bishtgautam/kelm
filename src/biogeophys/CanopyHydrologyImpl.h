@@ -452,8 +452,9 @@ void CanopyHydrologyColumn(
 ///
 /// @param c   0-based column index
 /// @param col Column-level data (reads h2osfc/micro_sigma/h2osno/frac_sno/
-///            frac_sno_eff, writes frac_h2osfc and may adjust frac_sno/
-///            frac_sno_eff)
+///            frac_sno_eff, writes frac_h2osfc and frac_h2osfc_act, moves a
+///            vanishing pond into the top soil layer and may adjust
+///            frac_sno/frac_sno_eff)
 ///
 /// Fortran ref: CanopyHydrologyMod::FracH2OSfc (lines 802-920)
 /// ELMpy ref:   canopy_hydrology.py _frac_h2osfc (lines 140-215)
@@ -470,6 +471,7 @@ void FracH2OSfcColumn(
   // (the glacier) gets frac_h2osfc = 0 and keeps its snow fractions.
   if (col.lun_itype(c) == ISTICE) {
     col.frac_h2osfc(c) = 0.0;
+    col.frac_h2osfc_act(c) = 0.0;
     return;
   }
 
@@ -503,8 +505,17 @@ void FracH2OSfcColumn(
     }
 
     frac_h2osfc = 0.5 * (1.0 + Kokkos::erf(d / (sigma_safe * sqrt2)));
+  } else {
+    // ELM moves a vanishing pond into the top soil layer
+    // (CanopyHydrologyMod.F90:882-885). Its flux, qflx_h2osfc2topsoi,
+    // only feeds BeTR/EMI, so it is not kept.
+    col.snowsoil.h2osoi_liq_soi(c, 0) += h2osfc;
+    col.h2osfc(c) = 0.0;
   }
-  // else: frac_h2osfc = 0 (no surface water or non-soil/crop)
+
+  // Fraction before the snow adjustment; use_modified_infil's ponded
+  // runoff reads it (SoilHydrologyMod.F90:566, CanopyHydrologyMod.F90:888).
+  col.frac_h2osfc_act(c) = frac_h2osfc;
 
   // --- Adjust frac_sno vs frac_h2osfc when they conflict ---
   if (frac_sno > (1.0 - frac_h2osfc) && h2osno > 0.0) {

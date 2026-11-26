@@ -185,12 +185,10 @@ inline void WaterTableColumn(const SoilHydrologyData &d) {
         }
 
         // ELM's WaterTable ends with a dew/sublimation renewal of layer-1
-        // liquid and ice (SoilHydrologyMod.F90:1039-1058). It is deliberately
-        // NOT repeated here: kELM already applies exactly that block, with
-        // the same frac_h2osfc weighting and the same no-snow-layers guard,
-        // in SurfaceRunoffInfiltration's "SurfRun_DewSublimation" pass, where it was added
-        // to fix G9. Doing it in both places would double the dew reaching
-        // the top soil layer on every step.
+        // liquid and ice (SoilHydrologyMod.F90:1140-1155). It is not in this
+        // kernel because the urban pervious road shares it and renews in
+        // UrbanWaterTable; natural columns call RenewTopSoilCondensation
+        // right after this (kELMComputeWaterTableNatural).
       });
   Kokkos::fence();
 }
@@ -893,9 +891,14 @@ static void InfiltrationUrbanNonPervious(SurfaceRunoffInfiltrationData &d) {
   }
 }
 
-/// Dew and sublimation renew the top soil layer, no-snow columns.
+/// Dew and sublimation renew the top soil layer, no-snow columns. Run it
+/// after the water table (the natural driver calls it there), not with the
+/// infiltration: ELM does it at the end of WaterTable, after the Richards
+/// solve, so the solver sees the top layer before the renewal. Run before the
+/// solve, it changed the solver's top-layer water and ice (effective porosity)
+/// and kELM's soil liquid left ELM's after the first step.
 // ELM: SoilHydrologyMod :: WaterTable (condensation renewal block)
-static void RenewTopSoilCondensation(SurfaceRunoffInfiltrationData &d) {
+inline void RenewTopSoilCondensation(SurfaceRunoffInfiltrationData &d) {
   const int nfc_h   = d.numFilterHydro;
   const int nfc_u   = d.numFilterUrban;
   const double dt   = d.dtime;
@@ -939,13 +942,13 @@ static void RenewTopSoilCondensation(SurfaceRunoffInfiltrationData &d) {
   Kokkos::fence();
 }
 
-/// Natural columns (coupled path).
+/// Natural columns (coupled path). The condensation renewal is not here: it
+/// follows the water table (RenewTopSoilCondensation), as in ELM.
 // ELM: SoilHydrologyMod :: SurfaceRunoff + Infiltration (natural columns)
 static void SurfaceRunoffInfiltration(SurfaceRunoffInfiltrationData &d) {
   ZeroSurfaceRunoffInfiltrationOutputs(d);
   SurfaceRunoff(d);
   Infiltration<InfilMode::AllSoil>(d);
-  RenewTopSoilCondensation(d);
 }
 
 /// Urban columns: urbanc filter for runoff and the infiltration zeroing,

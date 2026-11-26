@@ -4664,6 +4664,10 @@ void kELMComputeWaterTableNatural(kELMType elm, kELMErrorCode *status) {
   try {
     auto d = BuildSoilHydrologyView(elm, NaturalSurfaceRef(elm));
     KELM::WaterTableColumn(d);
+    // ELM ends WaterTable with the condensation renewal of the top soil
+    // layer (SoilHydrologyMod.F90:1140), after the Richards solve.
+    auto r = BuildSurfaceRunoffInfiltrationView(elm, NaturalSurfaceRef(elm));
+    KELM::RenewTopSoilCondensation(r);
     *status = KELM_SUCCESS;
   } catch (...) { *status = KELM_ERR_INTERNAL; }
 }
