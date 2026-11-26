@@ -238,9 +238,9 @@ SCRATCH urban:*.energy.*
 STATE   urban:*.water.h2osfc urban:*.water.frac_h2osfc
 INIT    urban:*.water.h2osfc_thresh
 INIT    urban:*.water.f_surf_col urban:*.water.qflx_snow_h2osfc urban:*.water.wbal_inv
-# Urban soil fluxes add to these when snow is capped, and no step zeroes
-# them, so they carry over; canopy water is read by the column balance.
-STATE   urban:*.water.qflx_snwcp_ice urban:*.water.qflx_snwcp_liq urban:*.water.h2ocan
+# Canopy water is read by the column balance before canopy hydrology
+# zeroes it.
+STATE   urban:*.water.h2ocan
 SCRATCH urban:*.water.*
 INIT    urban:*Soil.watsat urban:*Soil.watsat_soi urban:*Soil.bsw
 INIT    urban:*Soil.sucsat urban:*Soil.hksat urban:*Soil.watfc urban:*Soil.tkmg

@@ -1221,6 +1221,11 @@ void UrbanCanopyHydrology(_p_kELM &e, double dtime) {
           r.water.qflx_prec_grnd(p) = rain + snow;
           r.water.qflx_snow_grnd_patch(p) = cap ? 0.0 : snow;
           r.water.qflx_rain_grnd_patch(p) = cap ? 0.0 : rain;
+          // Capped precipitation leaves as snow-capping runoff; set every
+          // step as ELM does (CanopyHydrologyMod.F90:439-447), so the dew
+          // SoilFluxes adds under capping does not carry over.
+          r.water.qflx_snwcp_liq(p) = cap ? rain : 0.0;
+          r.water.qflx_snwcp_ice(p) = cap ? snow : 0.0;
           r.water.fwet(p) = 0.0;
           r.water.fdry(p) = 0.0;
           // p2c, one patch of weight 1 per column
