@@ -169,6 +169,38 @@ TEST_F(RestartRegistryTest, KindMatchesLeadingExtent) {
   EXPECT_EQ(kind, KELM_RESTART_KIND_TOPO);
 }
 
+/// Restart classes: master state is STATE, statics INIT, per-step work
+/// SCRATCH, TOPO views INIT; every field has one of the three.
+TEST_F(RestartRegistryTest, ClassesFollowTheClassList) {
+  auto cls = [&](const std::string &nm) {
+    int c = 0;
+    kELMRestartFieldClass(elm, find(nm), &c, &ierr);
+    EXPECT_EQ(ierr, KELM_SUCCESS) << nm;
+    return c;
+  };
+  EXPECT_EQ(cls("natcol:thermal.t_soisno_soi"), KELM_RESTART_CLASS_STATE);
+  EXPECT_EQ(cls("natcol:snowsoil.h2osno"), KELM_RESTART_CLASS_STATE);
+  EXPECT_EQ(cls("natpatch:t_veg"), KELM_RESTART_CLASS_STATE);
+  EXPECT_EQ(cls("natcol:watsat"), KELM_RESTART_CLASS_INIT);
+  EXPECT_EQ(cls("natcol:albsat_col"), KELM_RESTART_CLASS_INIT);
+  EXPECT_EQ(cls("natpatch:rb1"), KELM_RESTART_CLASS_SCRATCH);
+  EXPECT_EQ(cls("natcol:t_soisno_p1"), KELM_RESTART_CLASS_SCRATCH);
+  EXPECT_EQ(cls("natcol:col_gridcell"), KELM_RESTART_CLASS_INIT);
+  int nstate = 0;
+  for (int i = 0, n = count(); i < n; ++i) {
+    int c = 0;
+    kELMRestartFieldClass(elm, i, &c, &ierr);
+    ASSERT_EQ(ierr, KELM_SUCCESS);
+    EXPECT_TRUE(c == KELM_RESTART_CLASS_STATE || c == KELM_RESTART_CLASS_INIT ||
+                c == KELM_RESTART_CLASS_SCRATCH);
+    nstate += c == KELM_RESTART_CLASS_STATE;
+  }
+  EXPECT_GE(nstate, 100);
+  int c = 0;
+  kELMRestartFieldClass(elm, count(), &c, &ierr);
+  EXPECT_EQ(ierr, KELM_ERR_INVALID_ARGUMENT);
+}
+
 TEST_F(RestartRegistryTest, RejectsBadIndexAndLength) {
   int n1, n2, kind;
   char buf[64];

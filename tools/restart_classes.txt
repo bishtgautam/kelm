@@ -1,0 +1,264 @@
+# Restart class of every state-container view, read by gen_restart_registry.py.
+#
+#   STATE    carried from one step to the next: written to and read from the
+#            restart file.
+#   INIT     set at initialisation (surface data, parameters, subgrid) on
+#            every run, restart or not: not written.
+#   SCRATCH  recomputed every step before it is read: not written.
+#
+# Checking the list (env vars in the case's env_mach_specific.xml; see
+# components/kelm/src/main/kelmRestMod.F90 in E3SM):
+#   KELM_RESTART_POISON=trap    fills SCRATCH views with signaling NaN after a
+#                               restart read and names the first kernel that
+#                               reads one (KELM_RESTART_STATE_EXTRA promotes
+#                               suspects to STATE without a rebuild).
+#   KELM_RESTART_POISON=report  lists SCRATCH views no step stores to: those
+#                               are set at init only and belong in INIT.
+# Then compare the restart run with a straight run (history and restart);
+# KELM_RESTART_WRITE_ALL=1 on the straight run gives a file every view can
+# be read from. The list below passed this on region05 subsets of 100 cells
+# (natural, urban, lake) and 100 glacier cells, and region05 restarted after
+# a month is BFB with a straight 2-month run (restart 211 GB -> 41.6 GB).
+#
+# Each line is a class followed by one or more fnmatch patterns on
+# "<tag>:<path>" (the names in RestartRegistry.inc). The first matching line
+# wins. A view no line matches fails generation -- classify it, never guess.
+# A pattern that matches nothing also fails, so the list cannot go stale.
+# TOPO views (rank-local indices) are rebuilt at init and need no line.
+#
+# The reference is ELM's restart file: kELM keeps what ELM keeps, mapped to
+# kELM's layout. Where kELM holds one quantity in several layouts, only the
+# master copy is STATE: the split views (thermal.*_soi, snowsoil.*_sno/_soi)
+# for natural, glacier and urban columns; the combined NLEVTOT and _p1
+# layouts are mirrors rebuilt from them.
+
+# ---------------------------------------------------------------------------
+# Shared surface structs (natural, glacier and urban columns)
+# ---------------------------------------------------------------------------
+STATE   *thermal.t_soisno_soi
+INIT    *thermal.dz_soi *thermal.zc_soi *thermal.zi_soi
+# Bottom heat flux, total plant water and the _p1 geometry (*z_p1 also
+# matches dz_p1) are set at init only; the snow half of _p1 is refreshed
+# from the split views each step before it is read.
+INIT    *eflx_bot *total_plant_stored_h2o *z_p1 *zi_p1
+STATE   *snowsoil.snl *snowsoil.dz_sno *snowsoil.t_soisno_sno
+STATE   *snowsoil.h2osoi_liq_sno *snowsoil.h2osoi_ice_sno *snowsoil.snw_rds
+STATE   *snowsoil.mss_bcphi *snowsoil.mss_bcpho *snowsoil.mss_ocphi
+STATE   *snowsoil.mss_ocpho *snowsoil.mss_dst1 *snowsoil.mss_dst2
+STATE   *snowsoil.mss_dst3 *snowsoil.mss_dst4
+STATE   *snowsoil.h2osno *snowsoil.snow_depth *snowsoil.int_snow
+STATE   *snowsoil.frac_sno *snowsoil.frac_sno_eff
+STATE   *snowsoil.z *snowsoil.zi
+STATE   *snowsoil.h2osoi_liq_soi *snowsoil.h2osoi_ice_soi
+INIT    *snowsoil.n_melt
+# Set at init and never stored to by a step (KELM_RESTART_POISON=report).
+INIT    *snowsoil.dz_snowf_top urban:*.snowsoil.frac_iceold
+# Snow melt of the last step feeds this step's canopy hydrology (ELM restarts it).
+STATE   *snowsoil.qflx_snow_melt
+SCRATCH *snowsoil.frac_iceold *snowsoil.swe_old *snowsoil.imelt
+SCRATCH *snowsoil.forc_aer *snowsoil.flx_*_dep
+SCRATCH *snowsoil.do_capsnow *snowsoil.qflx_* *snowsoil.forc_t_col
+
+# ---------------------------------------------------------------------------
+# Cell
+# ---------------------------------------------------------------------------
+INIT    cell:lat_rad cell:lon_rad cell:topo_slope cell:wtfact cell:n_melt
+INIT    cell:micro_sigma cell:smpmin cell:fover cell:stdev_elev cell:sky_view
+INIT    cell:terrain_config cell:sinsl_cosas cell:sinsl_sinas cell:slope_deg
+INIT    cell:aspect_deg cell:sky_view_factor cell:terrain_config_factor
+INIT    cell:horizon_angle_deg cell:cos_slope
+# Forcing and what is derived from it are pushed every step; the coupler
+# export is restarted on the Fortran side (rst:lnd2atm).
+# The last step's export (albedo, longwave up) drives terrain reflection in
+# the next step's radiation.
+STATE   cell:l2a_*
+INIT    cell:qflx_floodg
+SCRATCH cell:forc_* cell:coszen cell:cosinc
+
+# ---------------------------------------------------------------------------
+# Shared kernel scratch
+# ---------------------------------------------------------------------------
+SCRATCH shared:*
+
+# ---------------------------------------------------------------------------
+# Natural columns
+# ---------------------------------------------------------------------------
+# Surface albedo and SNICAR absorption are computed at the end of a step for
+# the next one (ELM restarts them too).
+STATE   natcol:albgrd natcol:albgri natcol:albsod natcol:albsoi
+STATE   natcol:albsnd_hst natcol:albsni_hst natcol:flx_abs*
+STATE   natcol:t_grnd natcol:t_h2osfc natcol:h2osfc natcol:frac_h2osfc
+STATE   natcol:qflx_snofrz_lyr natcol:z0mg
+STATE   natcol:wa natcol:zwt natcol:zwt_perched natcol:frost_table
+INIT    natcol:soil_color natcol:albsat_col natcol:albdry_col natcol:micro_sigma
+INIT    natcol:watsat natcol:watsat_soi natcol:watfc natcol:sucsat natcol:bsw
+INIT    natcol:smpmin natcol:tkmg natcol:tkdry natcol:tksatu natcol:csol
+INIT    natcol:hksat natcol:wtfact natcol:hkdepth natcol:h2osfc_thresh
+INIT    natcol:topo_slope natcol:cos_slope
+INIT    natcol:col_itype natcol:col_is_soil natcol:col_is_crop natcol:col_active
+INIT    natcol:lun_itype natcol:col_npfts natcol:nlevbed
+# Set at init and never stored to by a step (KELM_RESTART_POISON=report).
+INIT    natcol:ugust_col natcol:frac_h2osfc_act natcol:f_surf_col
+INIT    natcol:qflx_floodc natcol:qflx_irrig natcol:qflx_snow_h2osfc
+INIT    natcol:qflx_*_in natcol:qflx_snwcp_ice_out natcol:tssbef natcol:wbal_inv
+SCRATCH natcol:coszen natcol:cosinc natcol:sub_surf_abs_SW natcol:h2osno_old
+SCRATCH natcol:t_soisno natcol:h2osoi_liq natcol:h2osoi_ice natcol:dz
+SCRATCH natcol:hk natcol:smp natcol:jwt natcol:qcharge natcol:qflx_*
+SCRATCH natcol:sw_* natcol:forc_*_col
+SCRATCH natcol:emg natcol:htvp natcol:zii natcol:z0hg natcol:z0qg
+SCRATCH natcol:qg natcol:qg_* natcol:dqgdT natcol:soilalpha natcol:soilbeta
+SCRATCH natcol:t_ssbef natcol:t_h2osfc_bef natcol:thv
+SCRATCH natcol:dz_h2osfc
+SCRATCH natcol:errh2o natcol:dwb natcol:errh2osno
+SCRATCH natcol:snow_sources natcol:snow_sinks
+SCRATCH natcol:hs_* natcol:dhsdT natcol:sabg_lyr_col natcol:eflx_*
+SCRATCH natcol:xmf natcol:xmf_h2osfc natcol:fact natcol:c_h2osfc
+SCRATCH natcol:t_soisno_p1 natcol:h2osoi_liq_p1 natcol:h2osoi_ice_p1
+SCRATCH natcol:errsoi_col natcol:fsat natcol:fcov
+SCRATCH natcol:fracice natcol:icefrac natcol:eff_porosity natcol:rootr_col
+SCRATCH natcol:h2ocan_col natcol:begwb natcol:endwb
+SCRATCH natcol:h2osoi_*_depth_intg
+SCRATCH natcol:h2osoi_vol
+
+# ---------------------------------------------------------------------------
+# Natural patches
+# ---------------------------------------------------------------------------
+STATE   natpatch:albd natpatch:albi natpatch:fabd natpatch:fabi
+STATE   natpatch:ftdd natpatch:ftid natpatch:ftii
+STATE   natpatch:tlai_z natpatch:fsun_z natpatch:fabd_sun_z natpatch:fabd_sha_z
+STATE   natpatch:fabi_sun_z natpatch:fabi_sha_z natpatch:nrad
+STATE   natpatch:elai natpatch:esai natpatch:tlai natpatch:tsai natpatch:htop
+STATE   natpatch:frac_veg_nosno natpatch:h2ocan natpatch:fwet natpatch:fsun
+STATE   natpatch:t_veg natpatch:t10 natpatch:vcmaxcintsun natpatch:vcmaxcintsha
+# t_ref2m feeds the t10 running mean at the start of the next step.
+STATE   natpatch:t_ref2m
+INIT    natpatch:rssun_iter natpatch:rssha_iter
+INIT    natpatch:rootfr natpatch:rhol natpatch:rhos natpatch:taul natpatch:taus
+INIT    natpatch:xl natpatch:lat_rad natpatch:max_dayl natpatch:monthly_*
+INIT    natpatch:phen_active natpatch:smpsc natpatch:smpso natpatch:dewmx
+INIT    natpatch:wtcol natpatch:patch_itype natpatch:dleaf natpatch:woody
+INIT    natpatch:ps_* natpatch:patch_active natpatch:is_on_soil_col
+INIT    natpatch:is_on_crop_col
+SCRATCH natpatch:forc_* natpatch:qflx_* natpatch:fdry
+SCRATCH natpatch:parsun_z natpatch:parsha_z natpatch:laisun_z natpatch:laisha_z
+SCRATCH natpatch:laisun natpatch:laisha natpatch:emv natpatch:thm
+SCRATCH natpatch:z0m natpatch:z0mv natpatch:z0hv natpatch:z0qv natpatch:displa
+SCRATCH natpatch:eflx_* natpatch:cgrnd natpatch:cgrnds natpatch:cgrndl
+SCRATCH natpatch:btran natpatch:dayl_factor natpatch:oair natpatch:cair
+SCRATCH natpatch:rb1 natpatch:ustar
+SCRATCH natpatch:obu natpatch:um_patch natpatch:rssun natpatch:rssha
+SCRATCH natpatch:ram1 natpatch:taux natpatch:tauy natpatch:dlrad natpatch:ulrad
+SCRATCH natpatch:q_ref2m natpatch:rh_ref2m
+SCRATCH natpatch:fsa natpatch:fsr natpatch:sabv natpatch:sabg natpatch:sabg_*
+SCRATCH natpatch:errsol natpatch:errlon natpatch:errseb natpatch:netrad
+SCRATCH natpatch:parveg natpatch:fsr_* natpatch:fsds_* natpatch:errsoi_patch
+SCRATCH natpatch:rootr_patch
+
+# ---------------------------------------------------------------------------
+# Lake columns (the combined layout is the lake's master copy)
+# ---------------------------------------------------------------------------
+INIT    lakecol:lakedepth lakecol:lakefetch lakecol:etal lakecol:dz_lake
+INIT    lakecol:z_lake lakecol:watsat lakecol:tksatu lakecol:tkmg lakecol:tkdry
+INIT    lakecol:csol lakecol:lat
+STATE   lakecol:t_lake lakecol:lake_icefrac lakecol:savedtke1 lakecol:ust_lake
+STATE   lakecol:z0mg lakecol:t_grnd lakecol:snl lakecol:h2osno
+STATE   lakecol:snow_depth lakecol:dz lakecol:z lakecol:zi lakecol:t_soisno
+STATE   lakecol:h2osoi_liq lakecol:h2osoi_ice lakecol:snw_rds lakecol:mss_*
+STATE   lakecol:qflx_snofrz_lyr lakecol:frac_sno_eff
+STATE   lakecol:albgrd lakecol:albgri lakecol:albsod lakecol:albsoi
+STATE   lakecol:albsnd lakecol:albsni lakecol:flx_abs* lakecol:albd lakecol:albi
+STATE   lakecol:ftdd lakecol:ftid lakecol:ftii
+# Written only on some paths of lake hydrology.
+STATE   lakecol:qflx_sl_top_soil
+SCRATCH lakecol:frac_iceold lakecol:imelt lakecol:do_capsnow lakecol:forc_*
+SCRATCH lakecol:flx_*_dep lakecol:in_snow_filter lakecol:ks lakecol:ws
+SCRATCH lakecol:lake_raw lakecol:betaprime lakecol:z0hg lakecol:z0qg
+SCRATCH lakecol:qflx_* lakecol:eflx_* lakecol:zi_lt lakecol:lake_icethick
+SCRATCH lakecol:lakeresist lakecol:hc_soi lakecol:hc_soisno lakecol:errsoi
+SCRATCH lakecol:h2osoi_vol lakecol:begwb lakecol:endwb lakecol:errh2o
+SCRATCH lakecol:dwb lakecol:h2osoi_*_depth_intg lakecol:snowice
+SCRATCH lakecol:snowliq lakecol:h2osno_top lakecol:snot_top lakecol:dTdz_top
+SCRATCH lakecol:snw_rds_top lakecol:sno_liq_top lakecol:coszen
+SCRATCH lakecol:sabg lakecol:sabg_* lakecol:fsa lakecol:fsr lakecol:fsds_*
+SCRATCH lakecol:fsr_* lakecol:taux lakecol:tauy lakecol:ram1 lakecol:ram1_lake
+SCRATCH lakecol:t_ref2m lakecol:q_ref2m lakecol:rh_ref2m lakecol:t_veg
+SCRATCH lakecol:errsol lakecol:errseb
+
+# ---------------------------------------------------------------------------
+# Glacier columns (one bare-ice patch each)
+# ---------------------------------------------------------------------------
+INIT    glccol:col_active glccol:patch_active glccol:col_itype glccol:lun_itype
+INIT    glccol:col_npfts glccol:nlevbed glccol:wtcol
+STATE   glccol:t_grnd glccol:t_h2osfc glccol:z0mg glccol:h2osfc
+STATE   glccol:frac_h2osfc glccol:qflx_snofrz_lyr
+STATE   glccol:albgrd glccol:albgri glccol:albsod glccol:albsoi
+STATE   glccol:albsnd_hst glccol:albsni_hst glccol:flx_abs*
+STATE   glccol:albd glccol:albi glccol:fabd glccol:fabi
+STATE   glccol:ftdd glccol:ftid glccol:ftii
+INIT    glccol:ugust_col glccol:wbal_inv
+# The column water balance reads canopy water before canopy hydrology zeroes it.
+STATE   glccol:h2ocan
+SCRATCH glccol:frac_veg_nosno glccol:forc_* glccol:coszen
+SCRATCH glccol:t_soisno glccol:h2osoi_liq glccol:h2osoi_ice glccol:dz
+SCRATCH glccol:t_ssbef glccol:t_soisno_p1 glccol:h2osoi_liq_p1
+SCRATCH glccol:h2osoi_ice_p1
+SCRATCH glccol:t_h2osfc_bef glccol:emg glccol:htvp glccol:zii glccol:thv
+SCRATCH glccol:z0hg glccol:z0qg glccol:qg glccol:qg_* glccol:dqgdT
+SCRATCH glccol:soilbeta glccol:soilalpha glccol:thm glccol:ram1
+SCRATCH glccol:taux glccol:tauy glccol:eflx_* glccol:qflx_*
+SCRATCH glccol:dlrad glccol:ulrad glccol:cgrnd glccol:cgrnds glccol:cgrndl
+SCRATCH glccol:t_ref2m glccol:q_ref2m glccol:rh_ref2m glccol:errsoi_patch
+SCRATCH glccol:h2ocan_col glccol:sabg glccol:sabg_* glccol:sabv
+SCRATCH glccol:fsa glccol:fsr glccol:parveg glccol:fsds_* glccol:fsr_*
+SCRATCH glccol:sub_surf_abs_SW glccol:hs_* glccol:dhsdT glccol:xmf
+SCRATCH glccol:fact glccol:dz_h2osfc glccol:c_h2osfc glccol:xmf_h2osfc
+SCRATCH glccol:h2osno_old glccol:fwet glccol:fdry glccol:errsoi_col
+SCRATCH glccol:begwb glccol:endwb glccol:errh2o glccol:dwb
+SCRATCH glccol:errh2osno glccol:snow_sources glccol:snow_sinks
+SCRATCH glccol:h2osoi_vol glccol:h2osoi_*_depth_intg glccol:errsol
+SCRATCH glccol:errlon glccol:errseb glccol:netrad
+
+# ---------------------------------------------------------------------------
+# Urban landunits: per-surface records (roof, walls, roads) and landunit fields
+# ---------------------------------------------------------------------------
+STATE   urban:*.rad.sabsDir urban:*.rad.sabsDif
+INIT    urban:*.rad.baseAlbedoDir urban:*.rad.baseAlbedoDif
+INIT    urban:*.rad.tkLayer urban:*.rad.cvLayer
+STATE   urban:*.energy.t_grnd urban:*.energy.t_h2osfc urban:*.energy.z0mg
+STATE   urban:*.energy.albd urban:*.energy.albi urban:*.energy.albgrd
+STATE   urban:*.energy.albgri urban:*.energy.qflx_snofrz_lyr
+STATE   urban:*.energy.eflx_urban_ac urban:*.energy.eflx_urban_heat
+INIT    urban:*.energy.thk_urban urban:*.energy.cv_urban
+# Set at init only: surface emissivity, ground absorbed solar (urban takes
+# sabs* instead), the h2osfc layer, and the dead layers of the combined dz.
+INIT    urban:*.energy.emg urban:*.energy.sabg urban:*.energy.sabg_soil
+INIT    urban:*.energy.sabg_snow urban:*.energy.c_h2osfc urban:*.energy.dz_h2osfc
+INIT    urban:*.energy.dz
+SCRATCH urban:*.energy.*
+STATE   urban:*.water.h2osfc urban:*.water.frac_h2osfc
+INIT    urban:*.water.h2osfc_thresh
+INIT    urban:*.water.f_surf_col urban:*.water.qflx_snow_h2osfc urban:*.water.wbal_inv
+# Urban soil fluxes add to these when snow is capped, and no step zeroes
+# them, so they carry over; canopy water is read by the column balance.
+STATE   urban:*.water.qflx_snwcp_ice urban:*.water.qflx_snwcp_liq urban:*.water.h2ocan
+SCRATCH urban:*.water.*
+INIT    urban:*Soil.watsat urban:*Soil.watsat_soi urban:*Soil.bsw
+INIT    urban:*Soil.sucsat urban:*Soil.hksat urban:*Soil.watfc urban:*Soil.tkmg
+INIT    urban:*Soil.tkdry urban:*Soil.tksatu urban:*Soil.csol urban:*Soil.watdry
+INIT    urban:*Soil.watopt urban:*Soil.smpmin urban:*Soil.hkdepth
+INIT    urban:*Soil.wtfact urban:*Soil.topo_slope urban:*Soil.rootfr_road_perv
+STATE   urban:*Soil.wa urban:*Soil.zwt urban:*Soil.zwt_perched
+STATE   urban:*Soil.frost_table
+# The impervious road's soil-water arrays are never used.
+INIT    urban:imperviousRoadSoil.*
+SCRATCH urban:*Soil.*
+INIT    urban:viewFactors.*
+INIT    urban:canyonHWR urban:wtRoadPerv urban:z0Town urban:zDTown urban:htRoof
+INIT    urban:wtRoof urban:windHgtCanyon urban:thickRoof urban:thickWall
+INIT    urban:nlevImproad urban:tBuildingMin urban:tBuildingMax
+INIT    urban:eflxTrafficFactor urban:urbpoi urban:active urban:itype
+INIT    urban:nlevbed
+STATE   urban:taf urban:qaf
+SCRATCH urban:forc* urban:coszen urban:fwetRoof urban:fwetImproad
+SCRATCH urban:ustarUrban urban:ramu urban:tBuilding urban:coolOn urban:heatOn
+SCRATCH urban:eflxWasteheat urban:eflxHeatFromAc urban:eflxTraffic

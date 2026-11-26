@@ -2,13 +2,17 @@
 /// Restart field registry: every piece of persistent state, by name, with a
 /// copy-in/copy-out C API the Fortran restart writer iterates generically.
 ///
-/// Design (plan, Stage 6, 2026-10-04): write ALL persistent state, not a
-/// curated list, and let the 10-day vs 5+5-day bit-for-bit test prove
-/// nothing is missing. The static part of the list -- every device view in
-/// the state containers -- is generated from their headers by
-/// tools/gen_restart_registry.py into RestartRegistry.inc, and a CTest fails
-/// if the two drift. The active history accumulators are appended at query
-/// time, so a mid-month restart reproduces that month's h0.
+/// The static part of the list -- every device view in the state containers
+/// -- is generated from their headers by tools/gen_restart_registry.py into
+/// RestartRegistry.inc, and a CTest fails if the two drift. The active
+/// history accumulators are appended at query time, so a mid-month restart
+/// reproduces that month's h0.
+///
+/// Only STATE views go to the restart file (2026-11-25). Writing every view
+/// (the Stage 6 design) made the region05 restart 211 GB, most of it
+/// per-step scratch and statics re-read at init. Each view carries its class
+/// from tools/restart_classes.txt; the Fortran writer and reader skip INIT
+/// and SCRATCH views. kELMRestartPoisonScratch is the check on that list.
 ///
 /// Every accessor resolves the view through the model at CALL time, never a
 /// stored handle: some containers (shared, lakeState, lakeCol) are
@@ -25,8 +29,15 @@
 
 #include <Kokkos_Core.hpp>
 
+#include <cfenv>
+#include <csignal>
+#include <cstdio>
+#include <cstdlib>
 #include <cstring>
+#include <fnmatch.h>
 #include <functional>
+#include <limits>
+#include <unistd.h>
 #include <string>
 #include <type_traits>
 #include <vector>
@@ -44,10 +55,14 @@ using KELM::Real;
 struct RestartField {
   std::string name;
   int kind = KELM_RESTART_KIND_TOPO; // kELMRestartKind: what the leading index runs over
+  int cls = KELM_RESTART_CLASS_STATE; // kELMRestartClass: whether it is restarted
   // n1, n2 (n2 = 0 for rank 1); both 0 when the view is not allocated.
   std::function<void(_p_kELM &, int &, int &)> extents;
   std::function<void(_p_kELM &, double *)> get;
   std::function<void(_p_kELM &, const double *)> set;
+  std::function<bool(_p_kELM &)> poison;   // SNaN-fill; false if not real/allocated
+  // Elements still holding the poison bits, and the total (testing aid).
+  std::function<long(_p_kELM &, long &)> untouched;
 };
 
 template <class V> void Extents(const V &v, int &n1, int &n2) {
@@ -83,13 +98,51 @@ template <class V> void CopyIn(const V &v, const double *buf) {
 }
 
 /// One field from an accessor `f(elm) -> View&`.
-template <class F> RestartField Make(const char *name, int kind, F f) {
+/// Fill a real view with signaling NaN; integer views are left alone (a bad
+/// index would corrupt memory rather than show up).
+template <class V> bool Poison(const V &v) {
+  using T = typename V::non_const_value_type;
+  if constexpr (!std::is_floating_point_v<T>) {
+    return false;
+  } else {
+    if (v.data() == nullptr || v.size() == 0) return false;
+    auto h = Kokkos::create_mirror_view(Kokkos::HostSpace(), v);
+    const T snan = std::numeric_limits<T>::signaling_NaN();
+    T *d = h.data();
+    for (size_t i = 0; i < h.span(); ++i) std::memcpy(&d[i], &snan, sizeof(T));
+    Kokkos::deep_copy(v, h);
+    return true;
+  }
+}
+/// Count elements of a real view still holding the exact SNaN bits Poison
+/// wrote: nothing has stored to them since.
+template <class V> long Untouched(const V &v, long &total) {
+  using T = typename V::non_const_value_type;
+  total = 0;
+  if constexpr (!std::is_floating_point_v<T>) {
+    return 0;
+  } else {
+    if (v.data() == nullptr || v.size() == 0) return 0;
+    auto h = Kokkos::create_mirror_view_and_copy(Kokkos::HostSpace(), v);
+    const T snan = std::numeric_limits<T>::signaling_NaN();
+    const T *d = h.data();
+    long n = 0;
+    for (size_t i = 0; i < h.span(); ++i)
+      if (std::memcmp(&d[i], &snan, sizeof(T)) == 0) ++n;
+    total = static_cast<long>(h.span());
+    return n;
+  }
+}
+template <class F> RestartField Make(const char *name, int kind, int cls, F f) {
   using V = std::decay_t<decltype(f(std::declval<_p_kELM &>()))>;
   static_assert(V::rank == 1 || V::rank == 2,
                 "restart registry handles rank-1 and rank-2 views only");
   RestartField r;
   r.name = name;
   r.kind = kind;
+  r.cls = cls;
+  r.poison = [f](_p_kELM &e) { return Poison(f(e)); };
+  r.untouched = [f](_p_kELM &e, long &t) { return Untouched(f(e), t); };
   r.extents = [f](_p_kELM &e, int &n1, int &n2) { Extents(f(e), n1, n2); };
   r.get = [f](_p_kELM &e, double *buf) { CopyOut(f(e), buf); };
   r.set = [f](_p_kELM &e, const double *buf) { CopyIn(f(e), buf); };
@@ -99,14 +152,55 @@ template <class F> RestartField Make(const char *name, int kind, F f) {
 const std::vector<RestartField> &StaticFields() {
   static const std::vector<RestartField> fields = [] {
     std::vector<RestartField> v;
-#define KELM_RESTART_FIELD(NAME, PATH, KIND)                                  \
-  v.push_back(Make(NAME, KELM_RESTART_KIND_##KIND,                            \
+#define KELM_RESTART_FIELD(NAME, PATH, KIND, CLASS)                           \
+  v.push_back(Make(NAME, KELM_RESTART_KIND_##KIND, KELM_RESTART_CLASS_##CLASS, \
                    [](_p_kELM &e) -> auto & { return e.PATH; }));
 #include "RestartRegistry.inc"
 #undef KELM_RESTART_FIELD
     return v;
   }();
   return fields;
+}
+
+/// KELM_RESTART_STATE_EXTRA: comma-separated fnmatch patterns of views to
+/// treat as STATE whatever their class. A testing aid for narrowing the class
+/// list without a rebuild; production runs leave it unset.
+bool ExtraState(const std::string &name) {
+  static const std::vector<std::string> pats = [] {
+    std::vector<std::string> v;
+    const char *env = std::getenv("KELM_RESTART_STATE_EXTRA");
+    if (env == nullptr) return v;
+    std::string s(env), item;
+    for (char ch : s + ",") {
+      if (ch == ',') { if (!item.empty()) v.push_back(item); item.clear(); }
+      else if (ch != ' ') item += ch;
+    }
+    return v;
+  }();
+  for (const auto &p : pats)
+    if (fnmatch(p.c_str(), name.c_str(), 0) == 0) return true;
+  return false;
+}
+int ClassOf(const RestartField &f) {
+  if (f.cls != KELM_RESTART_CLASS_STATE && f.kind != KELM_RESTART_KIND_TOPO &&
+      ExtraState(f.name))
+    return KELM_RESTART_CLASS_STATE;
+  return f.cls;
+}
+
+/// Name of the Kokkos kernel running now, for the poison test's FPE trap.
+/// Written by the Kokkos Tools begin callbacks; read by the signal handler.
+char g_kernel[160] = "(none)";
+void RecordKernel(const char *name, const uint32_t, uint64_t *) {
+  std::strncpy(g_kernel, name, sizeof(g_kernel) - 1);
+  g_kernel[sizeof(g_kernel) - 1] = '\0';
+}
+void OnFpe(int) {
+  const char pre[] = "kELM restart poison: floating-point trap in kernel ";
+  (void)!write(2, pre, sizeof(pre) - 1);
+  (void)!write(2, g_kernel, std::strlen(g_kernel));
+  (void)!write(2, "\n", 1);
+  std::_Exit(86);
 }
 
 /// The full list for this model right now is the static containers, then one
@@ -239,6 +333,56 @@ void kELMRestartFieldSet(kELMType elm, int i, const double *buf, int length,
     f->extents(*elm, n1, n2);
     if (length != n1 * (n2 > 0 ? n2 : 1)) { *status = KELM_ERR_INVALID_ARGUMENT; return; }
     f->set(*elm, buf);
+    *status = KELM_SUCCESS;
+  } catch (...) { *status = KELM_ERR_INTERNAL; }
+}
+
+void kELMRestartFieldClass(kELMType elm, int i, int *cls, kELMErrorCode *status) {
+  if (!KELM::ValidateInputsWithData(elm, cls, status)) return;
+  try {
+    RestartField scratch;
+    const RestartField *f = FieldAt(*elm, i, scratch);
+    if (f == nullptr) { *status = KELM_ERR_INVALID_ARGUMENT; return; }
+    *cls = ClassOf(*f);
+    *status = KELM_SUCCESS;
+  } catch (...) { *status = KELM_ERR_INTERNAL; }
+}
+
+void kELMRestartPoisonScratch(kELMType elm, int trap, int *count,
+                               kELMErrorCode *status) {
+  if (!KELM::ValidateInputsWithData(elm, count, status)) return;
+  try {
+    int n = 0;
+    if (trap == 2) {
+      // Report: SCRATCH fields some element of which no kernel has stored
+      // to since the poisoning. Those are set only at init (class INIT).
+      for (const auto &f : StaticFields()) {
+        if (ClassOf(f) != KELM_RESTART_CLASS_SCRATCH) continue;
+        long total = 0;
+        const long u = f.untouched(*elm, total);
+        if (u > 0) {
+          ++n;
+          std::printf("kELM restart poison: untouched %s %ld/%ld\n",
+                      f.name.c_str(), u, total);
+        }
+      }
+      std::fflush(stdout);
+      *count = n;
+      *status = KELM_SUCCESS;
+      return;
+    }
+    for (const auto &f : StaticFields())
+      if (ClassOf(f) == KELM_RESTART_CLASS_SCRATCH && f.poison(*elm)) ++n;
+    Kokkos::fence();
+    *count = n;
+    if (trap) {
+      Kokkos::Tools::Experimental::set_begin_parallel_for_callback(RecordKernel);
+      Kokkos::Tools::Experimental::set_begin_parallel_reduce_callback(RecordKernel);
+      Kokkos::Tools::Experimental::set_begin_parallel_scan_callback(RecordKernel);
+      std::signal(SIGFPE, OnFpe);
+      feclearexcept(FE_ALL_EXCEPT);
+      feenableexcept(FE_INVALID);
+    }
     *status = KELM_SUCCESS;
   } catch (...) { *status = KELM_ERR_INTERNAL; }
 }

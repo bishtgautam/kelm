@@ -13,6 +13,11 @@ module kelm_mod
   integer(c_int), parameter :: KELM_ERR_INVALID_ARGUMENT = 1
   integer(c_int), parameter :: KELM_ERR_NOT_INITIALIZED  = 2
   integer(c_int), parameter :: KELM_ERR_INTERNAL         = 3
+
+  ! Restart classes (must match kELMRestartClass in kELM.h)
+  integer(c_int), parameter :: KELM_RESTART_CLASS_STATE   = 1
+  integer(c_int), parameter :: KELM_RESTART_CLASS_INIT    = 2
+  integer(c_int), parameter :: KELM_RESTART_CLASS_SCRATCH = 3
   integer(c_int), parameter :: KELM_ERR_SIZE_MISMATCH    = 4
 
   ! One model step (kELM.h, "One model step"; must match it).
@@ -8799,6 +8804,24 @@ module kelm_mod
       integer(c_int)        :: status
     end subroutine kELMRestartFieldSet_C
 
+    subroutine kELMRestartFieldClass_C(elm, i, cls, status) &
+        bind(C, name="kELMRestartFieldClass")
+      import :: c_ptr, c_int
+      type(c_ptr), value    :: elm
+      integer(c_int), value :: i
+      integer(c_int)        :: cls
+      integer(c_int)        :: status
+    end subroutine kELMRestartFieldClass_C
+
+    subroutine kELMRestartPoisonScratch_C(elm, trap, count, status) &
+        bind(C, name="kELMRestartPoisonScratch")
+      import :: c_ptr, c_int
+      type(c_ptr), value    :: elm
+      integer(c_int), value :: trap
+      integer(c_int)        :: count
+      integer(c_int)        :: status
+    end subroutine kELMRestartPoisonScratch_C
+
     ! ---- Lake surface (Stage 6.5) ----
     subroutine kELMHistorySetLandunitWeights_C(elm, lake_of_natcol, wt_nat, &
         wt_lake, length, status) bind(C, name="kELMHistorySetLandunitWeights")
@@ -16956,6 +16979,22 @@ contains
     integer(c_int), intent(out) :: count, status
     call kELMRestartFieldCount_C(elm%ptr, count, status)
   end subroutine kELMRestartFieldCount
+
+  !> Restart class of field i (0-based): KELM_RESTART_CLASS_*.
+  subroutine kELMRestartFieldClass(elm, i, cls, status)
+    type(kELMType), intent(in) :: elm
+    integer(c_int), intent(in) :: i
+    integer(c_int), intent(out) :: cls, status
+    call kELMRestartFieldClass_C(elm%ptr, i, cls, status)
+  end subroutine kELMRestartFieldClass
+
+  !> Testing aid: SNaN-fill every SCRATCH field; trap /= 0 also traps FPEs.
+  subroutine kELMRestartPoisonScratch(elm, trap, count, status)
+    type(kELMType), intent(in) :: elm
+    integer(c_int), intent(in) :: trap
+    integer(c_int), intent(out) :: count, status
+    call kELMRestartPoisonScratch_C(elm%ptr, trap, count, status)
+  end subroutine kELMRestartPoisonScratch
 
   !> i is 0-based, as in the C API.
   subroutine kELMRestartFieldInfo(elm, i, name, n1, n2, kind, status)

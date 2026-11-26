@@ -3314,6 +3314,27 @@ KELM_EXTERN void kELMRestartFieldGet(kELMType elm, int i, double *buf,
                                        int length, kELMErrorCode *status);
 KELM_EXTERN void kELMRestartFieldSet(kELMType elm, int i, const double *buf,
                                        int length, kELMErrorCode *status);
+/// Whether a field is restarted (tools/restart_classes.txt). Only STATE
+/// fields are written and read; INIT fields are set at initialisation on
+/// every run and SCRATCH fields are recomputed every step. History
+/// accumulators are STATE. KELM_RESTART_STATE_EXTRA (comma-separated fnmatch
+/// patterns) promotes fields to STATE, as a testing aid.
+enum kELMRestartClass {
+  KELM_RESTART_CLASS_STATE = 1,
+  KELM_RESTART_CLASS_INIT = 2,
+  KELM_RESTART_CLASS_SCRATCH = 3
+};
+KELM_EXTERN void kELMRestartFieldClass(kELMType elm, int i, int *cls,
+                                         kELMErrorCode *status);
+/// Testing aid for the class list: fill every SCRATCH real field with
+/// signaling NaN (count = fields filled). With trap == 1, also trap invalid
+/// floating-point operations and report the Kokkos kernel that raised one,
+/// so a SCRATCH field that is really read before it is written is named.
+/// Call right after a restart read; never in production. With trap == 2,
+/// poison nothing: print each SCRATCH field that still holds the poison
+/// bits somewhere (count = such fields), i.e. one no kernel has stored to.
+KELM_EXTERN void kELMRestartPoisonScratch(kELMType elm, int trap, int *count,
+                                            kELMErrorCode *status);
 /// History steps accumulated since the last month-end reset (restart carries it).
 KELM_EXTERN int kELMHistoryGetNacs(kELMType elm, kELMErrorCode *status);
 KELM_EXTERN void kELMHistorySetNacs(kELMType elm, int nacs,
