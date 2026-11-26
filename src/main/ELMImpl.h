@@ -98,6 +98,11 @@ struct _p_kELM {
   DeviceStructCopy<CellData> cellDevice{"cell_device"};
   std::shared_ptr<void> urbanRefCache;
   LakeColumnData    lakeCol;      // lake surface: column state, one patch each (Stage 6.5)
+  /// Lake SNOWDP as ELM samples it: snow_depth * frac_sno_eff after
+  /// LakeTemperature and before LakeHydrology (ELM computes snowdp in
+  /// HydrologyNoDrainage, between the two). History only; never restarted
+  /// (not a registry container), since it is rewritten every step.
+  Array1DReal lakeSnowdp;
   bool lakeSurfaceAllocated = false;
   // The glacier surface (glacier plan, G-D1): ELM's plain istice landunit,
   // one column and its bare-ice patch per glacier landunit, packed by column.
@@ -115,6 +120,7 @@ struct _p_kELM {
     Array1DI4   filter;        // every glacier column, 0..nc-1 (ELM filter_nolakec over glacier)
     Array1DR8   t_grnd0, tinc, egsmax, topsoil_evap_tot, egirat;
     Array2DR8   fact_out, fn_out;
+    Array1DReal cos_slope;     // fineTOP: cos(slope) of the column's cell (1 when off)
   } glacierAux;
   SnicarData  glacierSnicarDir;   // SNICAR/SnowAge scratch for glacier columns
   SnicarData  glacierSnicarDif;
@@ -321,6 +327,7 @@ struct _p_kELM {
   void AllocateLakeSurface(int nCols) {
     numLakeColumns = nCols;
     lakeCol = LakeColumnData(nCols);
+    lakeSnowdp = Array1DReal("lake_snowdp", nCols);
     lakeSurfaceAllocated = true;
   }
 
@@ -341,6 +348,8 @@ struct _p_kELM {
     a.egirat  = Array1DR8("glacier_egirat", nCols);
     a.fact_out = Array2DR8("glacier_fact_out", nCols, NLEVTOT_P1);
     a.fn_out   = Array2DR8("glacier_fn_out", nCols, NLEVTOT_P1);
+    a.cos_slope = Array1DReal("glacier_cos_slope", nCols);
+    Kokkos::deep_copy(a.cos_slope, 1.0);
     Kokkos::deep_copy(a.soilSpval, SPVAL);
     Kokkos::deep_copy(a.soilSpval10, SPVAL);
     auto filt = a.filter;

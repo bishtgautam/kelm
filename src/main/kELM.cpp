@@ -4072,6 +4072,17 @@ void kELMComputeForcingDerived(kELMType elm, double jday, double declin,
           }
           if (rho) nat.forc_rho_col(c) = cell.forc_rho(g);
         });
+    // The glacier columns' cos(slope), refreshed with the natural copy (their
+    // cell map also arrives with the forcing push). They read cosinc from the
+    // cell directly.
+    if (finetop && elm->glacierSurfaceAllocated) {
+      const auto glc = elm->glacier;
+      const auto cs = elm->glacierAux.cos_slope;
+      Kokkos::parallel_for("ForcingDerivedToGlacier", elm->numGlacierColumns,
+          KOKKOS_LAMBDA(const int c) {
+            cs(c) = cell.cos_slope(glc.col_gridcell(c));
+          });
+    }
     Kokkos::fence();
     *status = KELM_SUCCESS;
   } catch (...) { *status = KELM_ERR_INTERNAL; }

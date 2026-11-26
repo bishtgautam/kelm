@@ -212,6 +212,7 @@ Array1DReal LakeView(_p_kELM &e, LakeRule rule, const std::string &n) {
     if (n == "h2osno") return c.h2osno;
     if (n == "snow_depth") return c.snow_depth;
     if (n == "frac_sno_eff") return c.frac_sno_eff;
+    if (n == "snowdp") return e.lakeSnowdp;
     if (n == "qflx_surf") return c.qflx_surf;
     if (n == "errh2o") return c.errh2o;
     if (n == "dwb") return c.dwb;
@@ -526,7 +527,8 @@ void RegisterLakeRules(_p_kELM &elm) {
   for (const char *n : {"TG"}) SetLakeRule(elm, n, R::COL, "t_grnd");
   SetLakeRule(elm, "H2OSNO", R::COL, "h2osno");
   SetLakeRule(elm, "SNOW_DEPTH", R::COL, "snow_depth");
-  SetLakeRule(elm, "SNOWDP", R::COL, "snow_depth", "frac_sno_eff");
+  // ELM's mid-step snowdp, not end-of-step snow_depth*frac_sno_eff.
+  SetLakeRule(elm, "SNOWDP", R::COL, "snowdp");
   SetLakeRule(elm, "QOVER", R::COL, "qflx_surf");
   SetLakeRule(elm, "ERRH2O", R::COL, "errh2o");
   SetLakeRule(elm, "ERRH2O_MAX", R::COL, "errh2o");

@@ -729,6 +729,9 @@ static void LakeHydrology(LakeHydrologyData &d) {
   // Pass 1: begwb + depth integrals (column loop)
   // ================================================================
   Kokkos::parallel_for("LakeHydro_begwb", nc, KOKKOS_LAMBDA(const int c) {
+    // ELM snowdp (HydrologyNoDrainage): sampled after LakeTemperature has
+    // melted thin snow and before this routine adds the step's snowfall.
+    d.snowdp(c) = d.snow_depth(c) * d.frac_sno_eff(c);
     for (int j = NLEVSNO; j < NLEVTOT; ++j) {
       d.begwb(c) += d.h2osoi_ice(c, j) + d.h2osoi_liq(c, j);
       d.h2osoi_liq_depth_intg(c) += d.h2osoi_liq(c, j);

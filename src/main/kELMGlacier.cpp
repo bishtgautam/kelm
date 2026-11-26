@@ -211,8 +211,10 @@ KELM::GroundHeatFluxData BuildGroundHeatFluxGlacierView(::_p_kELM *e) {
   KELM::GroundHeatFluxData d;
   d.numCols = e->numGlacierColumns;
   d.sb      = e->groundHeatFluxSb;
-  d.use_finetop = false;   // fineTOP is not applied to glacier columns yet
-  d.cos_slope   = g.wtcol;  // unread with use_finetop false
+  // fineTOP: ELM applies the cos(slope) emission terms to every non-urban
+  // column, glacier included (SoilTemperatureMod ground heat flux).
+  d.use_finetop = e->useFinetopRad;
+  d.cos_slope   = e->glacierAux.cos_slope;
 
   d.npfts      = g.col_npfts;
   d.pfti       = g.col_pfti;
@@ -421,7 +423,10 @@ KELM::SoilFluxesData BuildSoilFluxesGlacierView(::_p_kELM *e) {
   d.egsmax = a.egsmax;
   d.topsoil_evap_tot = a.topsoil_evap_tot;
   d.egirat = a.egirat;
-  d.use_finetop = false;
+  // fineTOP: ELM SoilFluxes divides the ground emission by cos(slope) on
+  // every non-urban column, glacier included.
+  d.use_finetop = e->useFinetopRad;
+  d.cos_slope   = a.cos_slope;
   return d;
 }
 
@@ -591,11 +596,16 @@ void EnsureGlacierSnicarScratch(::_p_kELM *e) {
 void SeedGlacierSnicar(::_p_kELM *e, KELM::SnicarData &sd) {
   const auto g = e->glacier;
   const auto cell = e->cell;
-  sd.use_finetop = false;
+  // fineTOP: ELM passes cosinc_col to SNICAR and scales the snow mass by
+  // cos(slope) on every non-urban column, glacier included.
+  const bool finetop = e->useFinetopRad;
+  sd.use_finetop = finetop;
+  sd.cos_slope   = e->glacierAux.cos_slope;
   Kokkos::parallel_for("SeedGlacierSnicar", e->numGlacierColumns,
       KOKKOS_LAMBDA(const int c) {
         sd.snl(c)    = g.snowsoil.snl(c);
-        sd.coszen(c) = cell.coszen(g.col_gridcell(c));
+        sd.coszen(c) = finetop ? cell.cosinc(g.col_gridcell(c))
+                               : cell.coszen(g.col_gridcell(c));
         sd.h2osno(c) = g.snowsoil.h2osno(c);
         for (int j = 0; j < NLEVSNO; ++j) {
           const int el = KELM::ElmSnowSlot(j);
@@ -943,8 +953,12 @@ void kELMComputeSurfaceAlbedoGlacier(kELMType elm, kELMErrorCode *status) {
     const auto cell = elm->cell;
     const int nc = elm->numGlacierColumns;
     const double ai0 = elm->albice[0], ai1 = elm->albice[1];
+    // ELM SoilAlbedo tests the cosinc_col it is passed (= coszen without
+    // fineTOP); the ground and patch albedos below test coszen, as ELM.
+    const bool finetop = elm->useFinetopRad;
     Kokkos::parallel_for("GlacierSoilAlbedo", nc, KOKKOS_LAMBDA(const int c) {
-      const bool lit = cell.coszen(g.col_gridcell(c)) > 0.0;
+      const int gc = g.col_gridcell(c);
+      const bool lit = (finetop ? cell.cosinc(gc) : cell.coszen(gc)) > 0.0;
       g.albsod(c, 0) = lit ? ai0 : 0.0;
       g.albsoi(c, 0) = lit ? ai0 : 0.0;
       g.albsod(c, 1) = lit ? ai1 : 0.0;

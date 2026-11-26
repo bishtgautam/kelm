@@ -297,6 +297,7 @@ LakeHydrologyData BuildLakeHydrologyLakeView(::_p_kELM *e, double dtime) {
   d.snowliq = c.snowliq;
   d.h2osno_top = c.h2osno_top;
   d.frac_sno_eff = c.frac_sno_eff;
+  d.snowdp = e->lakeSnowdp;
   d.snot_top = c.snot_top;
   d.dTdz_top = c.dTdz_top;
   d.snw_rds_top = c.snw_rds_top;

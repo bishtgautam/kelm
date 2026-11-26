@@ -113,6 +113,7 @@ struct LakeHydrologyData {
   DECLARE_DEVICE_VIEW(1DReal, snowliq)       // [kg/m²]
   DECLARE_DEVICE_VIEW(1DReal, h2osno_top)    // [kg]
   DECLARE_DEVICE_VIEW(1DReal, frac_sno_eff)  // [-]
+  DECLARE_DEVICE_VIEW(1DReal, snowdp)        // [m] snow_depth*frac_sno_eff on entry (ELM snowdp)
   DECLARE_DEVICE_VIEW(1DReal, snot_top)      // [K] or SPVAL
   DECLARE_DEVICE_VIEW(1DReal, dTdz_top)      // [K/m] or SPVAL
   DECLARE_DEVICE_VIEW(1DReal, snw_rds_top)   // [µm] or SPVAL
@@ -212,6 +213,7 @@ struct LakeHydrologyData {
     ALLOCATE_DEVICE_VIEW(snowliq,          Array1DReal, nc)
     ALLOCATE_DEVICE_VIEW(h2osno_top,       Array1DReal, nc)
     ALLOCATE_DEVICE_VIEW(frac_sno_eff,     Array1DReal, nc)
+    ALLOCATE_DEVICE_VIEW(snowdp,           Array1DReal, nc)
     ALLOCATE_DEVICE_VIEW(snot_top,         Array1DReal, nc)
     ALLOCATE_DEVICE_VIEW(dTdz_top,         Array1DReal, nc)
     ALLOCATE_DEVICE_VIEW(snw_rds_top,      Array1DReal, nc)
