@@ -126,6 +126,10 @@ struct HistFieldDef {
   // A cell value ELM writes on every landunit alike (the atmospheric
   // forcing): the natural column's copy in every cell, no blending.
   bool cell_value = false;
+  // With fineTOP on, a cell value whose urban landunits take a different
+  // value (ELM: urban patches' fsds_* come from the plane-parallel forcing):
+  // that value per natural column, blended in by urban landunit weight.
+  Array1DReal cell_value_urban;
   LakeRule lake_rule = LakeRule::NATURAL_ONLY;
   std::string lake_name;  // COL / LAKE_ONLY_COL: lakeCol field
   std::string lake_name2; // optional second factor, as source2
@@ -167,6 +171,7 @@ struct HistKernel1D {
   Real *hbuf;
   const Real *src, *src2, *lsrc, *lsrc2, *gsrc, *gsrc2, *uscale;
   const Real *usrc[5], *usrc2[5];
+  const Real *cvu;  // cell_value fields: the urban landunits' value, or null
   double lconst, gconst, uconst;
   int flag, rule, grule, urule;
   bool no_natural, is_product, patch_level, natural_zero, cell_value;
@@ -226,6 +231,9 @@ struct HistoryData {
   // computes each of these in its physics for history output only.
   Array1DReal dg_fsds;       // patch: incident solar, sum of the 4 bands
   Array1DReal dg_fsds_pp;    // col: the cell's plane-parallel (pre-fineTOP) incident solar
+  // col: the same by band (vis direct, vis diffuse, nir direct, nir diffuse),
+  // what ELM's urban patches report as FSDSVD/VI/ND/NI under fineTOP
+  Array1DReal dg_fsdsvd_pp, dg_fsdsvi_pp, dg_fsdsnd_pp, dg_fsdsni_pp;
   Array1DReal dg_wind;       // col: sqrt(forc_u^2 + forc_v^2)
   Array1DReal dg_snowliq, dg_snowice, dg_h2osno_top, dg_qsnofrz;   // col
   Array1DReal dg_bc_col, dg_bc_top, dg_oc_col, dg_oc_top, dg_dst_col, dg_dst_top;

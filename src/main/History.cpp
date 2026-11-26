@@ -616,6 +616,19 @@ void RegisterLakeRulesLate(_p_kELM &elm) {
                         "PCO2", "QBOT", "TBOT", "THBOT", "WIND", "ZBOT", "BCDEP", "OCDEP",
                         "DSTDEP"})
     elm.hist.masterlist[elm.hist.by_name.at(n)].cell_value = true;
+  // ...except that ELM's urban patches report the incident shortwave by band
+  // from the plane-parallel forcing (SurfaceRadiationMod, urban patches:
+  // fsds_* = forc_sol?d_pp), so under fineTOP an urban landunit's share of
+  // these four is the unadjusted value. FSDS stays the adjusted cell value
+  // on every landunit, as ELM's FSDS is the gridcell forc_solar.
+  {
+    HistoryData &h = elm.hist;
+    const std::pair<const char *, Array1DReal> urban_pp[] = {
+        {"FSDSVD", h.dg_fsdsvd_pp}, {"FSDSVI", h.dg_fsdsvi_pp},
+        {"FSDSND", h.dg_fsdsnd_pp}, {"FSDSNI", h.dg_fsdsni_pp}};
+    for (const auto &m : urban_pp)
+      elm.hist.masterlist[elm.hist.by_name.at(m.first)].cell_value_urban = m.second;
+  }
   // Irrigation: spval over lake.
   for (const char *n : {"QIRRIG_GRND", "QIRRIG_SURF"})
     elm.hist.masterlist[elm.hist.by_name.at(n)].const_natural_only = true;
@@ -873,6 +886,23 @@ void HistoryDiagnostics(_p_kELM &elm) {
         s += pp ? cell.forc_solad_pp(g, b) + cell.forc_solai_pp(g, b)
                 : cell.forc_solad(g, b) + cell.forc_solai(g, b);
       out(c) = s;
+    });
+  }
+  if (elm.useFinetopRad) {
+    // By band, for the urban landunits' share of FSDSVD/VI/ND/NI (ELM's
+    // urban patches take fsds_* from forc_sol?d_pp; every other landunit
+    // the terrain-adjusted forcing). Unused with fineTOP off.
+    auto vd = h.dg_fsdsvd_pp, vi = h.dg_fsdsvi_pp;
+    auto nd = h.dg_fsdsnd_pp, ni = h.dg_fsdsni_pp;
+    auto cgc = elm.naturalCol.col_gridcell;
+    const auto cell = elm.cell;
+    Kokkos::parallel_for("HistDiagFSDSBandPP", elm.numNaturalColumns,
+                         KOKKOS_LAMBDA(const int c) {
+      const int g = cgc(c);
+      vd(c) = cell.forc_solad_pp(g, 0);
+      vi(c) = cell.forc_solai_pp(g, 0);
+      nd(c) = cell.forc_solad_pp(g, 1);
+      ni(c) = cell.forc_solai_pp(g, 1);
     });
   }
   auto wind = h.dg_wind;
@@ -1172,6 +1202,10 @@ void RegisterAllHistoryFields(_p_kELM &elm) {
     const int np = static_cast<int>(elm.naturalPatch.elai.extent(0));
     h.dg_fsds = Array1DReal("hist_dg_fsds", np);
     h.dg_fsds_pp = Array1DReal("hist_dg_fsds_pp", nc);
+    h.dg_fsdsvd_pp = Array1DReal("hist_dg_fsdsvd_pp", nc);
+    h.dg_fsdsvi_pp = Array1DReal("hist_dg_fsdsvi_pp", nc);
+    h.dg_fsdsnd_pp = Array1DReal("hist_dg_fsdsnd_pp", nc);
+    h.dg_fsdsni_pp = Array1DReal("hist_dg_fsdsni_pp", nc);
     for (Array1DReal *v : {&h.dg_wind, &h.dg_snowliq, &h.dg_snowice, &h.dg_h2osno_top,
                            &h.dg_qsnofrz, &h.dg_bc_col, &h.dg_bc_top, &h.dg_oc_col,
                            &h.dg_oc_top, &h.dg_dst_col, &h.dg_dst_top, &h.dg_tsoi10,
@@ -1703,6 +1737,8 @@ void HistoryAccumulate(_p_kELM &elm) {
     k.patch_level = (f.level == HistLevel::PATCH_TO_COL);
     k.natural_zero = f.natural_zero;
     k.cell_value = f.cell_value;
+    k.cvu = (f.cell_value && elm.useFinetopRad && f.cell_value_urban.size() > 0)
+                ? f.cell_value_urban.data() : nullptr;
 
     k.lake_only = (f.lake_rule == LakeRule::LAKE_ONLY_COL);
     const LakeRule rule = (blend || k.lake_only) ? f.lake_rule : LakeRule::NATURAL_ONLY;
@@ -1893,6 +1929,21 @@ void RunHistKernel1D(_p_kELM &elm, const Kokkos::View<HistKernel1D *> &k1, int n
           }
           if (k.natural_zero) val = 0.0;
           if (k.cell_value) {
+            if (k.cvu != nullptr && urb) {
+              // ELM's p2g: every non-urban landunit holds the cell value,
+              // each active urban landunit the urban one, by weight.
+              Real uden = 0.0;
+              for (int j = uptr(c); j < uptr(c + 1); ++j) {
+                const Real w = wu(uidx(j));
+                if (w > 0.0) uden += w;
+              }
+              if (uden > 0.0) {
+                Real oden = wn(c);
+                if (blend) oden += wl(c);
+                if (gblend) oden += wg(c);
+                val = (oden * val + uden * k.cvu[c]) / (oden + uden);
+              }
+            }
             Combine(k.hbuf[c], val, flag, nacs);
             return;
           }
