@@ -675,37 +675,46 @@ void DivideSnowLayersColumn(const int c, const SnowSoilColumnData &col) {
     split_even(0, 1);
     tsno[1] = tsno[0];
   }
+  // Each split of layer k+1 is tested only after layer k overflowed its cap
+  // and cascaded into k+1, as ELM nests it (SnowHydrologyMod.F90:1396, :1514,
+  // :1630). A thin layer k therefore leaves an overfull layer k+1 unsplit.
   if (msno > 1) {
-    if (dzsno[0] > 0.02) cascade(0, 1, 0.02);
-    if (msno <= 2 && dzsno[1] > 0.07) {
-      msno = 3;
-      const double dtdz = (tsno[0] - tsno[1]) / ((dzsno[0] + dzsno[1]) / 2.0);
-      split_even(1, 2);
-      tsno[2] = tsno[1] - dtdz * dzsno[1] / 2.0;
-      if (tsno[2] >= TFRZ) tsno[2] = tsno[1];
-      else                 tsno[1] = tsno[1] + dtdz * dzsno[1] / 2.0;
+    if (dzsno[0] > 0.02) {
+      cascade(0, 1, 0.02);
+      if (msno <= 2 && dzsno[1] > 0.07) {
+        msno = 3;
+        const double dtdz = (tsno[0] - tsno[1]) / ((dzsno[0] + dzsno[1]) / 2.0);
+        split_even(1, 2);
+        tsno[2] = tsno[1] - dtdz * dzsno[1] / 2.0;
+        if (tsno[2] >= TFRZ) tsno[2] = tsno[1];
+        else                 tsno[1] = tsno[1] + dtdz * dzsno[1] / 2.0;
+      }
     }
   }
   if (msno > 2) {
-    if (dzsno[1] > 0.05) cascade(1, 2, 0.05);
-    if (msno <= 3 && dzsno[2] > 0.18) {
-      msno = 4;
-      const double dtdz = (tsno[1] - tsno[2]) / ((dzsno[1] + dzsno[2]) / 2.0);
-      split_even(2, 3);
-      tsno[3] = tsno[2] - dtdz * dzsno[2] / 2.0;
-      if (tsno[3] >= TFRZ) tsno[3] = tsno[2];
-      else                 tsno[2] = tsno[2] + dtdz * dzsno[2] / 2.0;
+    if (dzsno[1] > 0.05) {
+      cascade(1, 2, 0.05);
+      if (msno <= 3 && dzsno[2] > 0.18) {
+        msno = 4;
+        const double dtdz = (tsno[1] - tsno[2]) / ((dzsno[1] + dzsno[2]) / 2.0);
+        split_even(2, 3);
+        tsno[3] = tsno[2] - dtdz * dzsno[2] / 2.0;
+        if (tsno[3] >= TFRZ) tsno[3] = tsno[2];
+        else                 tsno[2] = tsno[2] + dtdz * dzsno[2] / 2.0;
+      }
     }
   }
   if (msno > 3) {
-    if (dzsno[2] > 0.11) cascade(2, 3, 0.11);
-    if (msno <= 4 && dzsno[3] > 0.41) {
-      msno = 5;
-      const double dtdz = (tsno[2] - tsno[3]) / ((dzsno[2] + dzsno[3]) / 2.0);
-      split_even(3, 4);
-      tsno[4] = tsno[3] - dtdz * dzsno[3] / 2.0;
-      if (tsno[4] >= TFRZ) tsno[4] = tsno[3];
-      else                 tsno[3] = tsno[3] + dtdz * dzsno[3] / 2.0;
+    if (dzsno[2] > 0.11) {
+      cascade(2, 3, 0.11);
+      if (msno <= 4 && dzsno[3] > 0.41) {
+        msno = 5;
+        const double dtdz = (tsno[2] - tsno[3]) / ((dzsno[2] + dzsno[3]) / 2.0);
+        split_even(3, 4);
+        tsno[4] = tsno[3] - dtdz * dzsno[3] / 2.0;
+        if (tsno[4] >= TFRZ) tsno[4] = tsno[3];
+        else                 tsno[3] = tsno[3] + dtdz * dzsno[3] / 2.0;
+      }
     }
   }
   if (msno > 4) {
