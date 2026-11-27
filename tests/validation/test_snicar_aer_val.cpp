@@ -24,6 +24,13 @@
 /// snow, sun and aerosol works. Aerosol Mie tables:
 /// tests/data/snicar_optics_aerosol_5bnd.bin. Exits 77 (CTest: Skipped) if a
 /// reference file is missing, so absent data is never reported as Passed.
+///
+/// FINETOP. A second reference, KELM_SNICAR_AER_FINETOP_DIAG_BINARY_PATH
+/// (tests/data/snicar_aer_finetop_ref.bin: region05 natural cell 37, 5.24 deg
+/// slope, use_finetop_rad on, ts 490-530), is replayed with fineTOP on. ELM
+/// scales the snow mass by cos(slope) and its aerosol path L_snw*mss_cnc
+/// follows; kELM once scaled the snow but not the aerosol mass, a 6.6e-7 albedo
+/// bias that left kELM's snow shallower (2026-11-26).
 
 #include "utils/DiagnosticReader.h"
 #include "main/Constants.h"
@@ -43,6 +50,9 @@
 #ifndef KELM_SNICAR_AER_DIAG_BINARY_PATH
 #define KELM_SNICAR_AER_DIAG_BINARY_PATH ""
 #endif
+#ifndef KELM_SNICAR_AER_FINETOP_DIAG_BINARY_PATH
+#define KELM_SNICAR_AER_FINETOP_DIAG_BINARY_PATH ""
+#endif
 #ifndef KELM_SNICAR_OPTICS_PATH
 #define KELM_SNICAR_OPTICS_PATH ""
 #endif
@@ -60,6 +70,9 @@ static constexpr double ATOL = 1.0e-12;
 class SnicarAerosolValidation : public ::testing::Test {
 protected:
   static inline std::unique_ptr<DiagnosticReader> reader_;
+  static inline std::unique_ptr<DiagnosticReader> finetop_reader_;
+  /// The binary run() and the helpers read; swapped per test.
+  static inline DiagnosticReader *cur_ = nullptr;
   static inline SnicarOptics optics_;
   static inline bool ok_ = false;
 
@@ -73,6 +86,9 @@ protected:
       if (!c) return;
     }
     reader_ = std::make_unique<DiagnosticReader>(path);
+    const std::string ft = KELM_SNICAR_AER_FINETOP_DIAG_BINARY_PATH;
+    if (!ft.empty() && std::ifstream(ft))
+      finetop_reader_ = std::make_unique<DiagnosticReader>(ft);
     LoadSnicarOptics(snw, optics_);
     LoadSnicarAerosolOptics(aer, optics_);
     ok_ = true;
@@ -80,6 +96,8 @@ protected:
 
   static void TearDownTestSuite() {
     reader_.reset();
+    finetop_reader_.reset();
+    cur_ = nullptr;
     optics_ = SnicarOptics{};
     ok_ = false;
   }
@@ -90,38 +108,38 @@ protected:
   }
 
   static bool has(int ts, const char *label) {
-    return reader_->count(ts, label) > 0 && !reader_->get(ts, label).data2d.empty();
+    return cur_->count(ts, label) > 0 && !cur_->get(ts, label).data2d.empty();
   }
 
   /// The step's capping flag and column capped ice (after hydrology).
   bool capped(int ts, int c) const {
     if (!has1(ts, "canhydro_in:do_capsnow")) return false;
-    return reader_->get(ts, "canhydro_in:do_capsnow").idata[c] != 0;
+    return cur_->get(ts, "canhydro_in:do_capsnow").idata[c] != 0;
   }
   double snwcp_ice(int ts, int c) const {
     if (!has1(ts, "snowage_in:qflx_snwcp_ice")) return 0.0;
-    return reader_->get(ts, "snowage_in:qflx_snwcp_ice").data1d[c];
+    return cur_->get(ts, "snowage_in:qflx_snwcp_ice").data1d[c];
   }
   bool has1(int ts, const char *label) const {
-    return reader_->count(ts, label) > 0;
+    return cur_->count(ts, label) > 0;
   }
 
   /// One incident-flux flavour at one timestep; fills albedo (ncol, NUMRAD)
   /// and absorbed flux (ncol, NLEVSNO+1, NUMRAD), both ELM-ordered.
-  void run(int ts, int flg, int ncol, std::vector<double> &alb,
+  void run(int ts, int flg, int ncol, bool finetop, std::vector<double> &alb,
            std::vector<double> &flx) {
     static const char *species[NAER_SNW] = {
         "snowlayer_out:mss_bcphi", "snowlayer_out:mss_bcpho",
         "snowlayer_out:mss_ocphi", "snowlayer_out:mss_ocpho",
         "snowlayer_out:mss_dst1",  "snowlayer_out:mss_dst2",
         "snowlayer_out:mss_dst3",  "snowlayer_out:mss_dst4"};
-    const auto &cosz = reader_->get(ts, "snicar_in:cosinc");
-    const auto &liq  = reader_->get(ts, "snicar_in:h2osno_liq");
-    const auto &ice  = reader_->get(ts, "snicar_in:h2osno_ice");
-    const auto &rds  = reader_->get(ts, "snicar_in:snw_rds");
-    const auto &asfc = reader_->get(ts, "snicar_in:albsfc");
-    const auto &snl  = reader_->get(ts, "snicar_in:snl");
-    const auto &hsno = reader_->get(ts, "snicar_in:h2osno");
+    const auto &cosz = cur_->get(ts, "snicar_in:cosinc");
+    const auto &liq  = cur_->get(ts, "snicar_in:h2osno_liq");
+    const auto &ice  = cur_->get(ts, "snicar_in:h2osno_ice");
+    const auto &rds  = cur_->get(ts, "snicar_in:snw_rds");
+    const auto &asfc = cur_->get(ts, "snicar_in:albsfc");
+    const auto &snl  = cur_->get(ts, "snicar_in:snl");
+    const auto &hsno = cur_->get(ts, "snicar_in:h2osno");
 
     SnicarData d(ncol, flg, SNOW_SHAPE_HEXAGONAL_PLATE);
     auto h_snl  = Kokkos::create_mirror_view(d.snl);
@@ -141,7 +159,7 @@ protected:
         h_ice(c, j) = ice.data2d[c * ice.n2 + j];
         h_rds(c, j) = rds.data2d[c * rds.n2 + j];
         for (int a = 0; a < NAER_SNW; ++a) {
-          const auto &m = reader_->get(ts, species[a]);
+          const auto &m = cur_->get(ts, species[a]);
           h_aer(c, j, a) = m.data2d[c * m.n2 + j];
         }
       }
@@ -165,6 +183,16 @@ protected:
     Kokkos::deep_copy(d.snw_rds, h_rds);
     Kokkos::deep_copy(d.albsfc, h_asfc);
     Kokkos::deep_copy(d.mss_aer, h_aer);
+    if (finetop) {
+      // ELM: cos(grc_pp%slope_deg * deg2rad), the slope the soilflx records show.
+      const auto &sl = cur_->get(ts, "soilflx_in:slope_deg");
+      d.use_finetop = true;
+      d.cos_slope = decltype(d.cos_slope)("cos_slope", ncol);
+      auto h_cs = Kokkos::create_mirror_view(d.cos_slope);
+      for (int c = 0; c < ncol; ++c)
+        h_cs(c) = std::cos(sl.data1d[c] * (M_PI / 180.0));
+      Kokkos::deep_copy(d.cos_slope, h_cs);
+    }
 
     SnicarAdRt(d, optics_);
 
@@ -181,32 +209,46 @@ protected:
           flx[(c * (NLEVSNO + 1) + j) * NUMRAD + b] = h_flx(c, j, b);
       }
   }
+
+  void sweep(bool finetop);
 };
 
-/// Sweep every recorded SNICAR call. Only samples with snow and sun count as
-/// exercising the solver, and the test fails if there are none or if none
-/// carries aerosol -- a dark, bare or aerosol-free binary proves nothing here.
 TEST_F(SnicarAerosolValidation, SweepAllTimesteps) {
+  cur_ = reader_.get();
+  sweep(false);
+}
+
+/// fineTOP on: the aerosol path must carry cos(slope) like the snow mass.
+TEST_F(SnicarAerosolValidation, SweepFinetop) {
+  if (!finetop_reader_) GTEST_SKIP() << "fineTOP reference binary not available";
+  cur_ = finetop_reader_.get();
+  sweep(true);
+}
+
+/// Sweep every recorded SNICAR call in cur_. Only samples with snow and sun
+/// count as exercising the solver, and the test fails if there are none or if
+/// none carries aerosol -- a dark, bare or aerosol-free binary proves nothing.
+void SnicarAerosolValidation::sweep(bool finetop) {
   double worst_alb = 0.0, worst_flx = 0.0;
   int worst_ts = -1, worst_c = -1;
   long n_active = 0, n_aer = 0;
   std::vector<double> alb, flx;
 
-  for (int ts : reader_->timesteps()) {
+  for (int ts : cur_->timesteps()) {
     if (!has(ts, "snicar_in:h2osno_ice") || !has(ts, "snicar_out:albsnd") ||
         !has(ts, "snowlayer_out:mss_dst1"))
       continue;
-    const auto &cosz = reader_->get(ts, "snicar_in:cosinc");
-    const auto &hsno = reader_->get(ts, "snicar_in:h2osno");
-    const auto &dst1 = reader_->get(ts, "snowlayer_out:mss_dst1");
+    const auto &cosz = cur_->get(ts, "snicar_in:cosinc");
+    const auto &hsno = cur_->get(ts, "snicar_in:h2osno");
+    const auto &dst1 = cur_->get(ts, "snowlayer_out:mss_dst1");
     const int ncol = static_cast<int>(cosz.data1d.size());
 
     for (int flg : {FLG_SLR_DIRECT, FLG_SLR_DIFFUSE}) {
-      run(ts, flg, ncol, alb, flx);
+      run(ts, flg, ncol, finetop, alb, flx);
       const bool dir = (flg == FLG_SLR_DIRECT);
-      const auto &ra = reader_->get(ts, dir ? "snicar_out:albsnd" : "snicar_out:albsni");
-      const auto &rv = reader_->get(ts, dir ? "snicar_out:flx_absd_vis" : "snicar_out:flx_absi_vis");
-      const auto &rn = reader_->get(ts, dir ? "snicar_out:flx_absd_nir" : "snicar_out:flx_absi_nir");
+      const auto &ra = cur_->get(ts, dir ? "snicar_out:albsnd" : "snicar_out:albsni");
+      const auto &rv = cur_->get(ts, dir ? "snicar_out:flx_absd_vis" : "snicar_out:flx_absi_vis");
+      const auto &rn = cur_->get(ts, dir ? "snicar_out:flx_absd_nir" : "snicar_out:flx_absi_nir");
       for (int c = 0; c < ncol; ++c) {
         if (!(cosz.data1d[c] > 0.0 && hsno.data1d[c] > 0.0)) continue;
         if (dir) {
@@ -226,7 +268,8 @@ TEST_F(SnicarAerosolValidation, SweepAllTimesteps) {
     }
   }
 
-  std::cout << "\n=== SNICAR-AD with aerosol vs ELM ===\n"
+  std::cout << "\n=== SNICAR-AD with aerosol vs ELM"
+            << (finetop ? " (fineTOP)" : "") << " ===\n"
             << "  sunlit snow samples: " << n_active << " (" << n_aer
             << " carrying dust)\n"
             << "  worst |albedo| " << worst_alb << " at ts=" << worst_ts

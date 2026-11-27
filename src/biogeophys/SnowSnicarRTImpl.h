@@ -188,16 +188,23 @@ void SnicarAdRtColumn(const int c, const SnicarData &d,
   // fineTOP: the snow seen by the sun is the mass per unit slope area.
   // A pack with no layers scales only the invented layer, a layered pack
   // every slot, as ELM does.
-  // ELM: SnowSnicarMod :: SNICAR_AD_RT (use_finetop_rad block)
+  // The aerosol path scales with the snow: ELM forms it as
+  // L_aer = L_snw * mss_cnc_aer from the scaled L_snw, so aer_scale carries
+  // the same cos(slope) into d.mss_aer (an aerosol mass, not a concentration).
+  // ELM: SnowSnicarMod :: SNICAR_AD_RT (use_finetop_rad block; L_aer)
+  double aer_scale[NLEVSNO];
+  for (int i = 0; i < NLEVSNO; ++i) aer_scale[i] = c1;
   if (d.use_finetop) {
     const double cs = d.cos_slope(c);
     if (flg_nosnl == 1) {
       h2o_liq[snl_btm] = h2o_liq[snl_btm] * cs;
       h2o_ice[snl_btm] = h2o_ice[snl_btm] * cs;
+      aer_scale[snl_btm] = cs;
     } else {
       for (int i = 0; i < NLEVSNO; ++i) {
         h2o_liq[i] = h2o_liq[i] * cs;
         h2o_ice[i] = h2o_ice[i] * cs;
+        aer_scale[i] = cs;
       }
     }
   }
@@ -277,7 +284,7 @@ void SnicarAdRtColumn(const int c, const SnicarData &d,
 
       // ── Weighted-Mie mixing over snow + the eight aerosol species ──
       // ELM SnowSnicarMod.F90:2714-2739. tau adds; omega is tau-weighted; g
-      // is tau*omega-weighted. d.mss_aer holds ELM's L_aer directly (the
+      // is tau*omega-weighted. d.mss_aer * aer_scale is ELM's L_aer (the
       // concentration round trip cancels -- see SnowSnicarRTData.h).
       const double L_snw   = h2o_ice[i] + h2o_liq[i];
       const double tau_snw = L_snw * ext_cff;
@@ -295,7 +302,7 @@ void SnicarAdRtColumn(const int c, const SnicarData &d,
         // NLEVSNO-1 soil-adjacent), the same index h2o_ice and rds use. The
         // H7 reflection happens once, where naturalCol's mss_* are copied
         // into mss_aer -- not here.
-        const double tau_aer = d.mss_aer(c, i, j)
+        const double tau_aer = d.mss_aer(c, i, j) * aer_scale[i]
                              * opt.ext_cff_mss_aer(j, bnd);
         const double ss_aer = opt.ss_alb_aer(j, bnd);
         tau_sum   += tau_aer;

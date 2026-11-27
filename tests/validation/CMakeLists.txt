@@ -41,6 +41,11 @@ set(KELM_SNICAR_OPTICS_PATH
 set(KELM_SNICAR_AER_DIAG_BINARY_PATH
     "${PROJECT_SOURCE_DIR}/tests/data/snicar_aer_ref.bin" CACHE FILEPATH
     "Path to an elm_diagnostics binary with snicar_* and snowlayer_out:mss_* records")
+# fineTOP case: region05 natural cell 37 (5.24 deg slope, use_finetop_rad on),
+# ts 490-530, cut to the same records plus soilflx_in:slope_deg (122 KB).
+set(KELM_SNICAR_AER_FINETOP_DIAG_BINARY_PATH
+    "${PROJECT_SOURCE_DIR}/tests/data/snicar_aer_finetop_ref.bin" CACHE FILEPATH
+    "Path to an elm_diagnostics binary from a use_finetop_rad run, for SNICAR with aerosol")
 set(KELM_SNICAR_AEROSOL_OPTICS_PATH
     "${PROJECT_SOURCE_DIR}/tests/data/snicar_optics_aerosol_5bnd.bin"
     CACHE FILEPATH "SNICAR aerosol Mie table fixture")
@@ -158,6 +163,7 @@ if(EXISTS "${CMAKE_CURRENT_SOURCE_DIR}/test_snicar_aer_val.cpp")
     )
     target_compile_definitions(test_snicar_aer_val PRIVATE
         "KELM_SNICAR_AER_DIAG_BINARY_PATH=\"${KELM_SNICAR_AER_DIAG_BINARY_PATH}\""
+        "KELM_SNICAR_AER_FINETOP_DIAG_BINARY_PATH=\"${KELM_SNICAR_AER_FINETOP_DIAG_BINARY_PATH}\""
         "KELM_SNICAR_OPTICS_PATH=\"${KELM_SNICAR_OPTICS_PATH}\""
         "KELM_SNICAR_AEROSOL_OPTICS_PATH=\"${KELM_SNICAR_AEROSOL_OPTICS_PATH}\""
     )
