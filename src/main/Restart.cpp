@@ -381,7 +381,9 @@ void kELMRestartPoisonScratch(kELMType elm, int trap, int *count,
       Kokkos::Tools::Experimental::set_begin_parallel_scan_callback(RecordKernel);
       std::signal(SIGFPE, OnFpe);
       feclearexcept(FE_ALL_EXCEPT);
-      feenableexcept(FE_INVALID);
+#if defined(__GLIBC__)
+      feenableexcept(FE_INVALID);  // glibc only; elsewhere (macOS) no trap: poison still set
+#endif
     }
     *status = KELM_SUCCESS;
   } catch (...) { *status = KELM_ERR_INTERNAL; }
