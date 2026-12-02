@@ -213,6 +213,10 @@ Array1DReal LakeView(_p_kELM &e, LakeRule rule, const std::string &n) {
     if (n == "snow_depth") return c.snow_depth;
     if (n == "frac_sno_eff") return c.frac_sno_eff;
     if (n == "snowdp") return e.lakeSnowdp;
+    if (n == "vlc_trb1") return e.dustLake.vlc_trb1;
+    if (n == "vlc_trb2") return e.dustLake.vlc_trb2;
+    if (n == "vlc_trb3") return e.dustLake.vlc_trb3;
+    if (n == "vlc_trb4") return e.dustLake.vlc_trb4;
     if (n == "qflx_surf") return c.qflx_surf;
     if (n == "errh2o") return c.errh2o;
     if (n == "dwb") return c.dwb;
@@ -329,6 +333,10 @@ Array1DReal GlacierView(_p_kELM &e, const std::string &n) {
   if (n == "errsol") return g.errsol;
   if (n == "errsoi") return g.errsoi_col;
   if (n == "u10") return g.fvdiag.u10_elm;
+  if (n == "vlc_trb1") return e.dustGlacier.vlc_trb1;
+  if (n == "vlc_trb2") return e.dustGlacier.vlc_trb2;
+  if (n == "vlc_trb3") return e.dustGlacier.vlc_trb3;
+  if (n == "vlc_trb4") return e.dustGlacier.vlc_trb4;
   if (n == "qflx_glcice_diag") return g.qflx_glcice_diag;
   if (n == "qflx_glcice_frz_diag") return g.qflx_glcice_frz_diag;
   if (n == "qflx_glcice_melt_diag") return g.qflx_glcice_melt_diag;
@@ -450,6 +458,12 @@ Array1DReal UrbanView(_p_kELM &e, UrbanRule rule, const std::string &n, int s) {
     if (n == "fsr_vis_i") return r.energy.fsr_vis_i;
     if (n == "rh_ref2m") return r.energy.rh_ref2m;
     if (n == "qflx_prec_grnd") return r.water.qflx_prec_grnd;
+    // DustDryDep: one value per landunit (ELM's urban fv and ram1 are
+    // landunit values), the same on every surface's patch.
+    if (n == "vlc_trb1") return e.dustUrban.vlc_trb1;
+    if (n == "vlc_trb2") return e.dustUrban.vlc_trb2;
+    if (n == "vlc_trb3") return e.dustUrban.vlc_trb3;
+    if (n == "vlc_trb4") return e.dustUrban.vlc_trb4;
   }
   throw std::logic_error("UrbanView: no urban field " + n);
 }
@@ -1192,6 +1206,39 @@ void RegisterElmDefaultFields(_p_kELM &elm) {
 /// confirmed. `units`/`long_name` are copied verbatim from an ELM h0 file's
 /// own attributes so the two tapes are directly comparable.
 ///
+/// DUSTMod's history fields (ELM: dust_type :: InitHistory), each surface's
+/// value as ELM's h0 holds it:
+///   DSTFLXT           set_lake=0, set_urb=0; the glacier patch's emission
+///                     is DustEmission's 0 (not soil or crop) -> ZERO.
+///   DPVLTRB1..4       DustDryDep runs on every active patch: each surface's
+///                     own value (urban: the landunit's, on every column).
+///   LND_FRC_DUST_MBL  set on the nolake filter only: spval over lake
+///                     (NATURAL_ONLY), 0 over urban and glacier.
+void RegisterDustFields(_p_kELM &elm) {
+  auto &d = elm.dustNat;
+  RegisterHistoryField(elm, "DSTFLXT", HistLevel::PATCH_TO_COL, d.flx_mss_vrt_dst_tot,
+                       "kg/m2/s", "total surface dust emission", true);
+  SetLakeRule(elm, "DSTFLXT", LakeRule::ZERO);
+  SetUrbanRule(elm, "DSTFLXT", UrbanRule::ZERO);
+  SetGlacierRule(elm, "DSTFLXT", GlacierRule::ZERO);
+
+  const Array1DReal vlc[4] = {d.vlc_trb1, d.vlc_trb2, d.vlc_trb3, d.vlc_trb4};
+  for (int n = 0; n < 4; ++n) {
+    const std::string nm = "DPVLTRB" + std::to_string(n + 1);
+    const std::string src = "vlc_trb" + std::to_string(n + 1);
+    RegisterHistoryField(elm, nm, HistLevel::PATCH_TO_COL, vlc[n], "m/s",
+                         "turbulent deposition velocity " + std::to_string(n + 1), false);
+    SetLakeRule(elm, nm, LakeRule::COL, src);
+    SetUrbanRule(elm, nm, UrbanRule::PATCH, UrbanScale::UNITY, src);
+    SetGlacierRule(elm, nm, GlacierRule::COL, src);
+  }
+
+  RegisterHistoryField(elm, "LND_FRC_DUST_MBL", HistLevel::PATCH_TO_COL, d.lnd_frc_mbl, "-",
+                       "bare soil fraction for land fraction for dust mobilization", false);
+  SetUrbanRule(elm, "LND_FRC_DUST_MBL", UrbanRule::ZERO);
+  SetGlacierRule(elm, "LND_FRC_DUST_MBL", GlacierRule::ZERO);
+}
+
 /// Every `source` below was checked by reading the coupled `Build*NaturalView`
 /// that aliases it, or the kernel that writes it — never by pattern-matching
 /// the getter name. That check is what catches fields which are allocated on
@@ -1629,6 +1676,7 @@ void RegisterAllHistoryFields(_p_kELM &elm) {
   RegisterLakeRulesLate(elm);
   RegisterUrbanRulesLate(elm);
   RegisterGlacierRules(elm);
+  RegisterDustFields(elm);
 }
 
 /// One call per step: three device kernels (multi-level, constant and all

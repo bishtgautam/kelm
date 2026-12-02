@@ -186,6 +186,19 @@ void Lnd2AtmBuildTable(_p_kELM &e) {
                             [&](UrbanSurfaceRef &) { return e.urban.fvdiag.fv; });
   src[L2A::U10] = patchField(P.fvdiag.u10_elm, LC.fvdiag.u10_elm, S::UNITY,
                              [&](UrbanSurfaceRef &) { return e.urban.fvdiag.u10_elm; });
+  // DUSTMod's flx_mss_vrt_dst, p2g unity (ELM: lnd2atm flxdst_grc). Natural
+  // patches only: ELM zeroes every patch's emission and fills soil and crop
+  // ones, so lake, urban and glacier patches carry 0 into the mean.
+  {
+    const Array1DReal dst[4] = {e.dustNat.flx_mss_vrt_dst1, e.dustNat.flx_mss_vrt_dst2,
+                                e.dustNat.flx_mss_vrt_dst3, e.dustNat.flx_mss_vrt_dst4};
+    for (int n = 0; n < 4; ++n) {
+      Source s;
+      s.nat = dst[n]; s.patch = true;
+      s.lake_rule = R::ZERO; s.urban_rule = U::ZERO; s.glc_rule = GlacierRule::ZERO;
+      src[L2A::FLXDST1 + n] = s;
+    }
+  }
   // coszen_col: urban columns all carry their landunit's.
   {
     Array1DReal ucz = urb ? e.urban.coszen : Array1DReal();
