@@ -10,6 +10,7 @@ subroutine (development plan, Part 5, §5.6).
 |---|---|---|
 | `test_bgflux_val` | `BareGroundFluxes` (BareGroundFluxesMod) | `BareGroundFluxesPatch` — `biogeophys/BareGroundFluxesImpl.h` |
 | `test_canflx_val` | `CanopyFluxes` (CanopyFluxesMod) | `CanopyFluxesPatch` — `biogeophys/CanopyFluxesImpl.h` |
+| `test_dust_val` | `InitDustVars`, `DustEmission`, `DustDryDep` (DUSTMod) | `InitDustVars`, `DustEmissionTotal/Bins`, `DustDryDepVelocity` — `biogeochem/DUSTImpl.h` |
 | `test_canhydro_val` | `CanopyHydrology`, `FracWet`, `FracH2OSfc` (CanopyHydrologyMod) | `CanopyHydrologyColumn`, `FracWetPatch`, `FracH2OSfcColumn` — `biogeophys/CanopyHydrologyImpl.h` |
 | `test_cantemp_val` | `CanopyTemperature` (CanopyTemperatureMod) | `CanopyTemperatureColumn/Patch` — `biogeophys/CanopyTemperatureImpl.h` |
 | `test_groundheat_val` | `ComputeGroundHeatFluxAndDeriv` (SoilTemperatureMod) | `ComputeGroundHeatFluxAndDeriv` — `biogeophys/SoilTemperature_GroundHeatFluxImpl.h` |

@@ -7,6 +7,8 @@ from and how to make it again.
 | File | Size | Used by | CMake variable (default) |
 |---|---|---|---|
 | `elm_diag_2x1_brazil.bin` | 22 MB | most `test_*_val`, `test_integration`, `test_integration_f` | `KELM_DIAG_BINARY_PATH` |
+| `dust_ref_glc4.bin` | 2.9 MB | `test_dust_val` | `KELM_DUST_DIAG_BINARY_PATHS` |
+| `dust_ref_gla20_s2.bin` | 1.8 MB | `test_dust_val` | `KELM_DUST_DIAG_BINARY_PATHS` |
 | `snicar_aer_ref.bin` | 371 KB | `test_snicar_aer_val` | `KELM_SNICAR_AER_DIAG_BINARY_PATH` |
 | `snicar_optics_snow_5bnd.bin` | 345 KB | SNICAR tests | `KELM_SNICAR_OPTICS_PATH` |
 | `snicar_optics_aerosol_5bnd.bin` | 1 KB | `test_snicar_aer_val` | `KELM_SNICAR_AEROSOL_OPTICS_PATH` |
@@ -81,3 +83,14 @@ SNICAR NetCDF input files by
 header gives the source files and layout. `snicar_optics_aerosol_5bnd.bin`
 holds the aerosol Mie parameters for `test_snicar_aer_val`, described in that
 test's header comment.
+
+## `dust_ref_glc4.bin`, `dust_ref_gla20_s2.bin`
+
+Recorded by the instrumented ELM (`dust_in`/`dust_out`, 2026-12-02), cut with
+`tools/cut_diag_binary.py <in> <out> 0 N dust`.
+
+- `dust_ref_glc4.bin`: glc4 (f19 Greenland, Alaska, Pamir, nhcell), ts 0–24,
+  scheme 1. It has natural, glacier, lake and urban (MD, HD) patches, so dry
+  deposition is graded on every surface.
+- `dust_ref_gla20_s2.bin`: glc_gla20 January, ts 0–48, with
+  `dust_emis_scheme = 2`.
