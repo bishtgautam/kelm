@@ -222,6 +222,52 @@ double ComputeU10WithGusts(double um, double zldis, double z0m, double obu, doub
                               + (5.0 * Kokkos::log(zeta) + zeta - 1.0)));
 }
 
+/// 10-m wind for the dust model (ELM's u10_patch, not u10_elm): the
+/// log-profile wind at 10 m from the stability-corrected profile, with the
+/// momentum stability term fm averaged over the stability iterations. Call
+/// once per FrictionVelocity call, with that call's obu and ustar; ELM's
+/// 1-based iteration counter makes the first call set fm, every later one
+/// average with it.
+///
+/// @param forc_hgt_u  Wind forcing height at the patch [m]
+/// @param displa      Displacement height [m]
+/// @param obu         Obukhov length this call's ustar used [m]
+/// @param ur          Wind speed at reference height [m/s]
+/// @param ustar       Friction velocity [m/s]
+/// @param first_iter  true on the first call of the iteration (ELM iter == 1)
+/// @param[in,out] fm  Averaged momentum stability term [-]
+/// @return            10-m wind [m/s]
+// ELM: FrictionVelocityMod :: FrictionVelocity (10-m wind for the dust model, u10/fm block)
+KOKKOS_INLINE_FUNCTION
+double ComputeU10Dust(double forc_hgt_u, double displa, double obu, double ur,
+                      double ustar, bool first_iter, double &fm) {
+  const double zldis = forc_hgt_u - displa;
+  const double zeta = zldis / obu;
+  double fmnew;
+  if (Kokkos::fmin(zeta, 1.0) < 0.0) {
+    const double tmp1 = Kokkos::pow(1.0 - 16.0 * Kokkos::fmin(zeta, 1.0), 0.25);
+    const double tmp2 = Kokkos::log((1.0 + tmp1 * tmp1) / 2.0);
+    const double tmp3 = Kokkos::log((1.0 + tmp1) / 2.0);
+    fmnew = 2.0 * tmp3 + tmp2 - 2.0 * Kokkos::atan(tmp1) + 1.5707963;
+  } else {
+    fmnew = -5.0 * Kokkos::fmin(zeta, 1.0);
+  }
+  fm = first_iter ? fmnew : 0.5 * (fm + fmnew);
+  double zeta10 = Kokkos::fmin(10.0 / obu, 1.0);
+  if (zeta == 0.0) zeta10 = 0.0;
+  double fm10;
+  if (zeta10 < 0.0) {
+    const double tmp1 = Kokkos::pow(1.0 - 16.0 * zeta10, 0.25);
+    const double tmp2 = Kokkos::log((1.0 + tmp1 * tmp1) / 2.0);
+    const double tmp3 = Kokkos::log((1.0 + tmp1) / 2.0);
+    fm10 = 2.0 * tmp3 + tmp2 - 2.0 * Kokkos::atan(tmp1) + 1.5707963;
+  } else {
+    fm10 = -5.0 * zeta10;
+  }
+  const double tmp4 = Kokkos::log(Kokkos::fmax(1.0, forc_hgt_u / 10.0));
+  return ur - ustar / VKC * (tmp4 - fm + fm10);
+}
+
 /// 10-m wind with gustiness removed: ugust_total is the atmosphere's
 /// gustiness plus the convective velocity of the last unstable iteration.
 // ELM: FrictionVelocityMod :: FrictionVelocity (u10_elm)

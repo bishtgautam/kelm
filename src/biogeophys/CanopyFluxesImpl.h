@@ -183,6 +183,9 @@ void CanopyFluxesPatch(int p,
   // ELM's u10 comes from the last FrictionVelocity call; ugust_total is the
   // gustiness that call was given (CanopyFluxesMod ugust_total).
   double u10_val = 0.0, ugust_total = ugust;
+  // ELM: CanopyFluxes local fm and frictionvel_vars%u10_patch, the dust
+  // model's 10-m wind, from the last FrictionVelocity call like u10_elm.
+  double fm = 0.0, u10_dust = 0.0;
   double sv_temp12m = 0.0, sv_temp22m = 0.0;
   double sv_ram1 = 0.0;
   double sv_rssun = 0.0, sv_rssha = 0.0;
@@ -214,6 +217,7 @@ void CanopyFluxesPatch(int p,
                      temp12m_val, temp22m_val);
     u10_val = RemoveGustiness(ComputeU10WithGusts(um, zldis, z0mv_val, obu_val, ustar_val),
                               um, ugust_total);
+    u10_dust = ComputeU10Dust(forc_hgt_u, displa_val, obu_val, ur, ustar_val, it == 0, fm);
 
     // ── Aerodynamic resistances ─────────────────────────────────────
     tlbef = t_veg;
@@ -637,6 +641,7 @@ void CanopyFluxesPatch(int p,
   patch.um_patch(p) = um;
   patch.fvdiag.u10_elm(p) = u10_val;
   patch.fvdiag.fv(p)      = ustar_val;
+  patch.fvdiag.u10(p)     = u10_dust;
 
   // ── Stomatal resistance outputs ───────────────────────────────────
   patch.rssun(p) = rssun_val;

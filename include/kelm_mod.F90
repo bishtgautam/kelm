@@ -21,7 +21,7 @@ module kelm_mod
   integer(c_int), parameter :: KELM_ERR_SIZE_MISMATCH    = 4
 
   ! One model step (kELM.h, "One model step"; must match it).
-  integer(c_int), parameter :: KELM_NKERNEL = 23, KELM_NTIMER = 17
+  integer(c_int), parameter :: KELM_NKERNEL = 24, KELM_NTIMER = 17
   integer(c_int), parameter :: KELM_STAGE_STATE_IN = 1, KELM_STAGE_URBAN_IN = 2, &
        KELM_STAGE_SNOW_PRE = 3, KELM_STAGE_POST_CANHYDRO = 4, KELM_STAGE_SNOW_POST = 5, &
        KELM_STAGE_POST_CANFLUX = 6, KELM_STAGE_URBAN_FLUX = 7, KELM_STAGE_PRE_SOILTEMP = 8, &
@@ -9129,6 +9129,25 @@ module kelm_mod
       integer(c_int) :: r
     end function kELMRunStepFailedKernel_C
 
+    ! Dust (ELM DUSTMod; src/biogeochem/DUST.cpp)
+    subroutine kELMSetDustEmisScheme_C(elm, scheme, status) &
+        bind(C, name="kELMSetDustEmisScheme")
+      import :: c_ptr, c_int
+      type(c_ptr), value    :: elm
+      integer(c_int), value :: scheme
+      integer(c_int)        :: status
+    end subroutine kELMSetDustEmisScheme_C
+
+    subroutine kELMSetDustSoilStatics_C(elm, gwc_thr, mss_frc_cly_vld, n, status) &
+        bind(C, name="kELMSetDustSoilStatics")
+      import :: c_ptr, c_int
+      type(c_ptr), value    :: elm
+      type(c_ptr), value    :: gwc_thr
+      type(c_ptr), value    :: mss_frc_cly_vld
+      integer(c_int), value :: n
+      integer(c_int)        :: status
+    end subroutine kELMSetDustSoilStatics_C
+
   end interface
 
   ! ----------------------------------------------------------------
@@ -17274,5 +17293,19 @@ contains
     integer(c_int), intent(out) :: status
     call kELMComputeWaterBalanceCheckLake_C(elm%ptr, dtime, status)
   end subroutine kELMComputeWaterBalanceCheckLake
+
+  subroutine kELMSetDustEmisScheme(elm, scheme, status)
+    type(kELMType), intent(in) :: elm
+    integer(c_int), intent(in) :: scheme
+    integer(c_int), intent(out) :: status
+    call kELMSetDustEmisScheme_C(elm%ptr, scheme, status)
+  end subroutine kELMSetDustEmisScheme
+  subroutine kELMSetDustSoilStatics(elm, gwc_thr, mss_frc_cly_vld, n, status)
+    type(kELMType), intent(in) :: elm
+    real(c_double), target, intent(in) :: gwc_thr(*), mss_frc_cly_vld(*)
+    integer(c_int), intent(in) :: n
+    integer(c_int), intent(out) :: status
+    call kELMSetDustSoilStatics_C(elm%ptr, c_loc(gwc_thr), c_loc(mss_frc_cly_vld), n, status)
+  end subroutine kELMSetDustSoilStatics
 
 end module kelm_mod

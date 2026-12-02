@@ -21,6 +21,7 @@ set(KELM_SOURCES
     main/kELMLake.cpp
     main/kELMUrban.cpp
     main/kELMGlacier.cpp
+    biogeochem/DUST.cpp
 )
 
 set(KELM_FORTRAN_SOURCES

@@ -111,6 +111,7 @@ protected:
     check_patch_1d("cgrndl", kELMGetCgrndl);
     check_patch_1d("cgrnd", kELMGetCgrnd);
     check_patch_1d("ram1", kELMGetRam1);
+    check_patch_1d("u10", kELMGetU10Dust);  // the dust model's 10-m wind (recorded since 2026-12-02)
     check_patch_1d("t_ref2m", kELMGetTRef2m);
     check_patch_1d("t_ref2m_r", kELMGetTRef2mR);
     check_patch_1d("q_ref2m", kELMGetQRef2m);

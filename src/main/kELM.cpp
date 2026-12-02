@@ -2666,6 +2666,12 @@ void kELMGetRam1(kELMType elm, double *values, int length,
   KELM::GetView1D(elm->naturalPatch.ram1, values, length, status);
 }
 
+void kELMGetU10Dust(kELMType elm, double *values, int length,
+                    kELMErrorCode *status) {
+  if (!KELM::ValidateInputsWithData(elm, values, status)) return;
+  KELM::GetView1D(elm->naturalPatch.fvdiag.u10, values, length, status);
+}
+
 void kELMGetTaux(kELMType elm, double *values, int length,
                   kELMErrorCode *status) {
   if (!KELM::ValidateInputsWithData(elm, values, status)) return;

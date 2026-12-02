@@ -207,6 +207,7 @@ protected:
     check_patch_1d("qflx_ev_soil", kELMGetQflxEvSoil);
     check_patch_1d("qflx_ev_h2osfc", kELMGetQflxEvH2osfc);
     check_patch_1d("taux", kELMGetTaux);
+    check_patch_1d("u10", kELMGetU10Dust);  // the dust model's 10-m wind (recorded since 2026-12-02)
     check_patch_1d("tauy", kELMGetTauy);
     check_patch_1d("dlrad", kELMGetDlrad);
     check_patch_1d("ulrad", kELMGetUlrad);

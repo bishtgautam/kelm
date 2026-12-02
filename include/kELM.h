@@ -45,7 +45,8 @@ enum {
   KELM_K_SOILFLUX = 12, KELM_K_SURFRUNOFF = 13, KELM_K_ROOTWATER = 14, KELM_K_SOILWATER = 15,
   KELM_K_LAKEHYDRO = 16, KELM_K_HYDRODRAIN = 17, KELM_K_SNOWWATER = 18, KELM_K_SNOWLAYERS = 19,
   KELM_K_WATERTABLE = 20, KELM_K_SNOWAGE = 21, KELM_K_BEGWATERBAL = 22, KELM_K_BALANCECHK = 23,
-  KELM_NKERNEL = 23
+  KELM_K_DUST = 24,
+  KELM_NKERNEL = 24
 };
 
 /// Points in the step where kELMRunStep calls the step hook. The hook gets
@@ -1792,6 +1793,32 @@ KELM_EXTERN void kELMSetUgustCol(kELMType elm, const double *values,
 /// Get aerodynamic resistance [s/m] (P,).
 KELM_EXTERN void kELMGetRam1(kELMType elm, double *values,
                                int length, kELMErrorCode *status);
+
+/// Get the dust model's 10-m wind, ELM's u10_patch [m/s] (P,), set by
+/// BareGroundFluxes and CanopyFluxes.
+KELM_EXTERN void kELMGetU10Dust(kELMType elm, double *values,
+                                int length, kELMErrorCode *status);
+
+/* ===================================================================
+ *  Dust (ELM DUSTMod; src/biogeochem/DUST.cpp)
+ * =================================================================== */
+
+/// Choose the dust emission scheme (ELM's shr_dust_mod dust_emis_scheme:
+/// 1 Zender, 2 Kok et al. 2014) and recompute InitDustVars' constants.
+/// The default, before any call, is 1. KELM_ERR_INVALID_ARGUMENT otherwise.
+KELM_EXTERN void kELMSetDustEmisScheme(kELMType elm, int scheme,
+                                       kELMErrorCode *status);
+
+/// The natural columns' dust soil statics (ELM SoilStateType InitTimeConst):
+/// gwc_thr = 0.17 + 0.14*clay/100 and mss_frc_cly_vld = min(clay/100, 0.2),
+/// clay the surface dataset's top-layer PCT_CLAY (C,).
+KELM_EXTERN void kELMSetDustSoilStatics(kELMType elm, const double *gwc_thr,
+                                        const double *mss_frc_cly_vld, int n,
+                                        kELMErrorCode *status);
+
+/// DustEmission and DustDryDep for one step (natural patches; dry deposition
+/// also on glacier, lake and urban when those surfaces are allocated).
+KELM_EXTERN void kELMComputeDust(kELMType elm, kELMErrorCode *status);
 
 /// Get zonal wind stress [kg/m/s²] (P,).
 KELM_EXTERN void kELMGetTaux(kELMType elm, double *values,

@@ -243,3 +243,27 @@ foreach(test ${LAKE_VAL_TESTS})
         add_test(NAME ${test} COMMAND ${test})
     endif()
 endforeach()
+
+# ── Dust (DUSTMod): DustEmission and DustDryDep replayed on every surface ──
+# KELM_DUST_DIAG_BINARY_PATHS: '|'-separated dust_in/dust_out binaries. The
+# default is the two in-repo cuts: glc4 (natural, glacier, lake and urban
+# patches; scheme 1) and glc_gla20 January with dust_emis_scheme = 2. Point
+# it at the full recordings (plans/2026_12_02_dust_development_plan.md) to
+# widen the sweep.
+set(KELM_DUST_DIAG_BINARY_PATHS
+    "${PROJECT_SOURCE_DIR}/tests/data/dust_ref_glc4.bin|${PROJECT_SOURCE_DIR}/tests/data/dust_ref_gla20_s2.bin"
+    CACHE STRING "'|'-separated elm_diagnostics binaries with dust_in/dust_out records")
+if(EXISTS "${CMAKE_CURRENT_SOURCE_DIR}/test_dust_val.cpp")
+    add_executable(test_dust_val test_dust_val.cpp)
+    target_link_libraries(test_dust_val PRIVATE kelm kokkoscore gtest)
+    target_include_directories(test_dust_val PRIVATE
+        ${PROJECT_SOURCE_DIR}/include
+        ${PROJECT_SOURCE_DIR}/src
+        ${CMAKE_CURRENT_SOURCE_DIR}
+    )
+    target_compile_definitions(test_dust_val PRIVATE
+        "KELM_DUST_DIAG_BINARY_PATHS=\"${KELM_DUST_DIAG_BINARY_PATHS}\""
+    )
+    add_test(NAME test_dust_val COMMAND test_dust_val)
+    set_tests_properties(test_dust_val PROPERTIES SKIP_RETURN_CODE 77)
+endif()

@@ -17,6 +17,7 @@
 #include "data_types/UrbanData.h"
 #include "data_types/LakeColumnData.h"
 #include "data_types/GlacierColumnData.h"
+#include "biogeochem/DUSTImpl.h"
 
 // Standalone kernel data structs kept for legacy standalone validation tests.
 // Shared kernels now operate on persistent surface-specific storage via
@@ -107,6 +108,12 @@ struct _p_kELM {
   // The glacier surface (glacier plan, G-D1): ELM's plain istice landunit,
   // one column and its bare-ice patch per glacier landunit, packed by column.
   GlacierColumnData glacier;
+  // Dust (ELM DUSTMod): the one-time constants and the emission scheme, the
+  // natural surface's emission and dry deposition, and the other surfaces'
+  // dry deposition. Per-step diagnostics, never restarted (DUSTData.h).
+  DustConstants   dustConst = InitDustVars(1);
+  DustNaturalData dustNat;
+  DustDryDepData  dustGlacier, dustLake, dustUrban;
   bool glacierSurfaceAllocated = false;
   /// What the glacier column kernels' builders read that a glacier column
   /// does not have -- ELM's spval soil properties, zero plant water, aquifer
@@ -271,7 +278,9 @@ struct _p_kELM {
         numUrbanLandunits(numUrbLandunits),
         naturalCol(numNatCols),
         naturalPatch(numNatPatches),
-        urban(numUrbLandunits) {
+        urban(numUrbLandunits),
+        dustNat(numNatPatches, numNatCols),
+        dustUrban(numUrbLandunits) {
     // Allocate PFT parameter views
     const int nPFT = NUMPFT + 1;
     ALLOCATE_DEVICE_VIEW(z0mr_pft,    Array1DReal, nPFT)
@@ -328,6 +337,7 @@ struct _p_kELM {
     numLakeColumns = nCols;
     lakeCol = LakeColumnData(nCols);
     lakeSnowdp = Array1DReal("lake_snowdp", nCols);
+    dustLake = DustDryDepData(nCols);
     lakeSurfaceAllocated = true;
   }
 
@@ -335,6 +345,7 @@ struct _p_kELM {
   void AllocateGlacierSurface(int nCols) {
     numGlacierColumns = nCols;
     glacier = GlacierColumnData(nCols);
+    dustGlacier = DustDryDepData(nCols);
     auto &a = glacierAux;
     a.soilSpval   = Array2DReal("glacier_soil_spval", nCols, NLEVGRND);
     a.soilSpval10 = Array2DReal("glacier_soil_spval10", nCols, NLEVSOI);

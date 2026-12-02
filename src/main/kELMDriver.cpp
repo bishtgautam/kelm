@@ -179,6 +179,10 @@ bool Phase1(Step &S) {
   if (S.active(KELM_K_LAKEFLUX) && S.in.lake_built)
     if (!S.run(KELM_K_LAKEFLUX, [&](kELMErrorCode *s) { kELMComputeLakeFluxesLake(h, s); })) return false;
   S.mark(KELM_K_LAKEFLUX);
+  // ELM: DustEmission and DustDryDep, after LakeFluxes and before
+  // LakeTemperature (elm_driver.F90, "DUST and VOC emissions").
+  if (S.active(KELM_K_DUST))
+    if (!S.run(KELM_K_DUST, [&](kELMErrorCode *s) { kELMComputeDust(h, s); })) return false;
   if (S.active(KELM_K_LAKETEMP) && S.in.lake_built)
     if (!S.run(KELM_K_LAKETEMP, [&](kELMErrorCode *s) { kELMComputeLakeTemperatureLake(h, dt, s); })) return false;
   S.mark(KELM_K_LAKETEMP);
