@@ -62,8 +62,8 @@ cd kelm
 git submodule update --init --recursive
 ```
 
-Until the GitHub repository is renamed, the URL is
-`git@github.com:bishtgautam/elmxx.git`.
+The repository was renamed from `bishtgautam/elmxx`; GitHub redirects the old
+URL here.
 
 ## Building the standalone library, drivers and tests
 
