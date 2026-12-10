@@ -27,7 +27,7 @@
 ///
 ///   void ComputeCanopyFluxes(...) {
 ///     KELM_TIMER("kELM::CanopyFluxes::Patch", 1);
-///     Kokkos::parallel_for(...);
+///     KELM::parallel_for(...);
 ///   }
 
 #pragma once

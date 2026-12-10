@@ -1646,7 +1646,7 @@ void kELMUpdateGroundTemperatureNatural(kELMType elm,
   }
   try {
     const auto col = elm->naturalCol;
-    Kokkos::parallel_for("UpdateGroundTemperature", elm->numNaturalColumns,
+    KELM::parallel_for("UpdateGroundTemperature", elm->numNaturalColumns,
         KOKKOS_LAMBDA(const int c) {
           const int snl = col.snowsoil.snl(c);
           const double fh = col.frac_h2osfc(c);
@@ -1815,7 +1815,7 @@ void RefreshCombinedFromSplit(kELMType elm);
 void FanOutToSplit(kELMType elm, KELM::Array2DReal combined,
                    KELM::Array2DReal sno, KELM::Array2DReal soi) {
   const int nc = elm->numNaturalColumns;
-  Kokkos::parallel_for("FanOutToSplit", nc, KOKKOS_LAMBDA(const int c) {
+  KELM::parallel_for("FanOutToSplit", nc, KOKKOS_LAMBDA(const int c) {
     // Reflect: ELM order in, snow-slot order out (see SnowIndexing.h).
     for (int j = 0; j < KELM::NLEVSNO; ++j) sno(c, KELM::ElmSnowSlot(j)) = combined(c, j);
     for (int j = 0; j < KELM::NLEVGRND; ++j) soi(c, j) = combined(c, KELM::NLEVSNO + j);
@@ -1825,7 +1825,7 @@ void FanOutToSplit(kELMType elm, KELM::Array2DReal combined,
 void GatherFromSplit(kELMType elm, KELM::Array2DReal combined,
                      KELM::Array2DReal sno, KELM::Array2DReal soi) {
   const int nc = elm->numNaturalColumns;
-  Kokkos::parallel_for("GatherFromSplit", nc, KOKKOS_LAMBDA(const int c) {
+  KELM::parallel_for("GatherFromSplit", nc, KOKKOS_LAMBDA(const int c) {
     for (int j = 0; j < KELM::NLEVSNO; ++j) combined(c, j) = sno(c, KELM::ElmSnowSlot(j));
     for (int j = 0; j < KELM::NLEVGRND; ++j) combined(c, KELM::NLEVSNO + j) = soi(c, j);
   });
@@ -3121,7 +3121,7 @@ void RefreshCombinedFromSplitCol(const KELM::NaturalColumnData &c0, int nc) {
   // The surface's own layers: NLEVGRND on a natural column or road,
   // nlevurb on a roof or wall, whose deeper combined slots stay as seeded.
   const int nlev = col.thermal.nlev;
-  Kokkos::parallel_for("RefreshCombinedFromSplitCol", nc, KOKKOS_LAMBDA(const int c) {
+  KELM::parallel_for("RefreshCombinedFromSplitCol", nc, KOKKOS_LAMBDA(const int c) {
     for (int j = 0; j < KELM::NLEVSNO; ++j) {
       const int sj = KELM::ElmSnowSlot(j);
       col.t_soisno(c, j)   = col.snowsoil.t_soisno_sno(c, sj);
@@ -3272,7 +3272,7 @@ void ExpandSoilTemperatureState(const KELM::ColumnSurfaceRef &s) {
   // so its phase change ran on a soil column that drifted from the real one
   // for the whole run (H9). 1x1_brazil never freezes, so it could not show
   // this; a freezing case would.
-  Kokkos::parallel_for("ExpandSoilTemperatureNatural", nc,
+  KELM::parallel_for("ExpandSoilTemperatureNatural", nc,
       KOKKOS_LAMBDA(const int c) {
         constexpr int nlevsno = KELM::NLEVSNO;
         for (int j = 0; j < nlevsno; ++j) {
@@ -3352,7 +3352,7 @@ void CollapseSoilTemperatureState(const KELM::ColumnSurfaceRef &s) {
   const auto fact_out = s.fact_out;
   const int nlev = col.thermal.nlev;
 
-  Kokkos::parallel_for("CollapseSoilTemperatureNatural", nc,
+  KELM::parallel_for("CollapseSoilTemperatureNatural", nc,
       KOKKOS_LAMBDA(const int c) {
         constexpr int nlevsno = KELM::NLEVSNO;
         constexpr int nlevgrnd = KELM::NLEVGRND;
@@ -3865,7 +3865,7 @@ void kELMComputeSoilTemperatureNatural(kELMType elm, kELMErrorCode *status) {
     const int nc = elm->numNaturalColumns;
     ExpandSoilTemperatureState(NaturalSurfaceRef(elm));
     auto d = BuildSoilTemperatureView(elm, NaturalSurfaceRef(elm));
-    Kokkos::parallel_for("SoilTemperatureNatural", nc,
+    KELM::parallel_for("SoilTemperatureNatural", nc,
         KOKKOS_LAMBDA(const int c) {
           KELM::SoilTemperatureNonUrban(c, d);
         });
@@ -4050,7 +4050,7 @@ void kELMComputeForcingDerived(kELMType elm, double jday, double declin,
     d.lon_rad   = cell.lon_rad;
     d.forc_rho  = cell.forc_rho;
     d.coszen    = cell.coszen;
-    Kokkos::parallel_for("ForcingDerived", cell.numCells,
+    KELM::parallel_for("ForcingDerived", cell.numCells,
         KOKKOS_LAMBDA(const int g) {
           KELM::ForcingDerived(g, d);
         });
@@ -4058,7 +4058,7 @@ void kELMComputeForcingDerived(kELMType elm, double jday, double declin,
     // fineTOP: the incidence angle on the slope, for this step's albedo.
     const bool finetop = elm->useFinetopRad;
     if (finetop) {
-      Kokkos::parallel_for("ForcingDerivedCosinc", cell.numCells,
+      KELM::parallel_for("ForcingDerivedCosinc", cell.numCells,
           KOKKOS_LAMBDA(const int g) {
             cell.cosinc(g) = KELM::SurfaceAlbedoCosinc(jday, cell.lat_rad(g), cell.lon_rad(g),
                                                        declin, cell.slope_deg(g),
@@ -4068,7 +4068,7 @@ void kELMComputeForcingDerived(kELMType elm, double jday, double declin,
 
     const auto nat = elm->naturalCol;
     const bool rho = (compute_rho != 0);
-    Kokkos::parallel_for("ForcingDerivedToNatural", elm->numNaturalColumns,
+    KELM::parallel_for("ForcingDerivedToNatural", elm->numNaturalColumns,
         KOKKOS_LAMBDA(const int c) {
           const int g = nat.col_gridcell(c);
           nat.coszen(c) = cell.coszen(g);
@@ -4084,7 +4084,7 @@ void kELMComputeForcingDerived(kELMType elm, double jday, double declin,
     if (finetop && elm->glacierSurfaceAllocated) {
       const auto glc = elm->glacier;
       const auto cs = elm->glacierAux.cos_slope;
-      Kokkos::parallel_for("ForcingDerivedToGlacier", elm->numGlacierColumns,
+      KELM::parallel_for("ForcingDerivedToGlacier", elm->numGlacierColumns,
           KOKKOS_LAMBDA(const int c) {
             cs(c) = cell.cos_slope(glc.col_gridcell(c));
           });
@@ -4111,7 +4111,7 @@ void kELMSetUseFinetopRad(kELMType elm, int on, kELMErrorCode *status) {
     elm->naturalCol.use_finetop = (on != 0);
     if (on != 0) {
       const auto cell = elm->cell;
-      Kokkos::parallel_for("FinetopCosSlope", cell.numCells,
+      KELM::parallel_for("FinetopCosSlope", cell.numCells,
           KOKKOS_LAMBDA(const int g) {
             cell.cos_slope(g) = Kokkos::cos(cell.slope_deg(g) * (KELM::RPI / 180.0));
           });
@@ -4158,7 +4158,7 @@ void kELMTopographicEffectsOnRadiation(kELMType elm, double jday, double declin,
   try {
     if (elm->useFinetopRad) {
       const auto cell = elm->cell;
-      Kokkos::parallel_for("TopographicEffectsOnRadiation", cell.numCells,
+      KELM::parallel_for("TopographicEffectsOnRadiation", cell.numCells,
           KOKKOS_LAMBDA(const int g) {
             KELM::TopographicEffectsOnRadiation(g, cell, jday, declin);
           });
@@ -4180,7 +4180,7 @@ void kELMGatherNaturalForcing(kELMType elm, kELMErrorCode *status) {
     const auto cell = elm->cell;
     const auto col = elm->naturalCol;
     const auto pch = elm->naturalPatch;
-    Kokkos::parallel_for("GatherNaturalForcingCol", elm->numNaturalColumns,
+    KELM::parallel_for("GatherNaturalForcingCol", elm->numNaturalColumns,
         KOKKOS_LAMBDA(const int c) {
           const int g = col.col_gridcell(c);
           col.snowsoil.forc_t_col(c) = cell.forc_t(g);
@@ -4192,7 +4192,7 @@ void kELMGatherNaturalForcing(kELMType elm, kELMErrorCode *status) {
           col.forc_th_col(c)    = cell.forc_th(g);
           for (int a = 0; a < KELM::NFORCAER; ++a) col.snowsoil.forc_aer(c, a) = cell.forc_aer(g, a);
         });
-    Kokkos::parallel_for("GatherNaturalForcingPatch", elm->numNaturalPatches,
+    KELM::parallel_for("GatherNaturalForcingPatch", elm->numNaturalPatches,
         KOKKOS_LAMBDA(const int p) {
           const int g = col.col_gridcell(pch.patch_column(p));
           pch.forc_t(p)         = cell.forc_t(g);
@@ -4218,7 +4218,7 @@ void kELMGatherNaturalStatics(kELMType elm, kELMErrorCode *status) {
   try {
     const auto cell = elm->cell;
     const auto col = elm->naturalCol;
-    Kokkos::parallel_for("GatherNaturalStatics", elm->numNaturalColumns,
+    KELM::parallel_for("GatherNaturalStatics", elm->numNaturalColumns,
         KOKKOS_LAMBDA(const int c) {
           const int g = col.col_gridcell(c);
           col.topo_slope(c)  = cell.topo_slope(g);
@@ -4363,7 +4363,7 @@ void SeedSnicar(kELMType elm, KELM::SnicarData &sd) {
   const bool finetop = elm->useFinetopRad;
   sd.use_finetop = finetop;
   sd.cos_slope   = col.cos_slope;
-  Kokkos::parallel_for("SeedSnicar", nc, KOKKOS_LAMBDA(const int c) {
+  KELM::parallel_for("SeedSnicar", nc, KOKKOS_LAMBDA(const int c) {
     sd.snl(c)    = col.snowsoil.snl(c);
     sd.coszen(c) = finetop ? col.cosinc(c) : col.coszen(c);
     sd.h2osno(c) = col.snowsoil.h2osno(c);
@@ -4400,7 +4400,7 @@ void HarvestSnicar(kELMType elm) {
   auto &dir = elm->snicarDir;
   auto &dif = elm->snicarDif;
   const int nc = elm->numNaturalColumns;
-  Kokkos::parallel_for("HarvestSnicar", nc, KOKKOS_LAMBDA(const int c) {
+  KELM::parallel_for("HarvestSnicar", nc, KOKKOS_LAMBDA(const int c) {
     // Weight by (1 - snow albedo), as ELM does at SurfaceAlbedoMod.F90:772-777
     // for subgridflag /= 0 -- the branch this configuration compiles.
     //
@@ -4447,7 +4447,7 @@ void kELMSnowAgeGrainNatural(kELMType elm, kELMErrorCode *status) {
     // column here is a snow-capable soil column, so membership reduces to
     // whether it has snow layers. Lake columns are a separate filter in ELM
     // and are not part of this call.
-    Kokkos::parallel_for("SeedSnowAge", nc, KOKKOS_LAMBDA(const int c) {
+    KELM::parallel_for("SeedSnowAge", nc, KOKKOS_LAMBDA(const int c) {
       sa.snl(c)            = col.snowsoil.snl(c);
       sa.filt_flag(c)      = (col.snowsoil.snl(c) < 0) ? 1 : 2;
       sa.do_capsnow(c)     = col.snowsoil.do_capsnow(c);
@@ -4482,7 +4482,7 @@ void kELMSnowAgeGrainNatural(kELMType elm, kELMErrorCode *status) {
     KELM::SnowAgeGrain(sa, elm->snowAgeTables);
 
     // Reflect the updated radius back into H7 order.
-    Kokkos::parallel_for("HarvestSnowAge", nc, KOKKOS_LAMBDA(const int c) {
+    KELM::parallel_for("HarvestSnowAge", nc, KOKKOS_LAMBDA(const int c) {
       for (int j = 0; j < KELM::NLEVSNO; ++j)
         col.snowsoil.snw_rds(c, j) = sa.snw_rds(c, KELM::ElmSnowSlot(j));
     });
@@ -4801,7 +4801,7 @@ void kELMComputeLakeFluxes(kELMType elm, kELMErrorCode *status) {
   try {
     const int np = elm->lakeFluxes.numPatches;
     auto &lake = elm->lakeFluxes;
-    Kokkos::parallel_for("LakeFluxes", np,
+    KELM::parallel_for("LakeFluxes", np,
         KOKKOS_LAMBDA(const int p) {
           KELM::LakeFluxesPatch(p, lake);
         });
@@ -4818,7 +4818,7 @@ void kELMComputeLakeTemperature(kELMType elm, kELMErrorCode *status) {
   try {
     const int nc = elm->lakeTemperature.numCols;
     auto &d = elm->lakeTemperature;
-    Kokkos::parallel_for("LakeTemperature", nc,
+    KELM::parallel_for("LakeTemperature", nc,
         KOKKOS_LAMBDA(const int c) {
           const int p = d.patchColumn(c) >= 0 ? c : c; // 1:1 for lakes
           KELM::LakeTemperatureColumn(c, p, d);

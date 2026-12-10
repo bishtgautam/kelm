@@ -121,7 +121,7 @@ int PerchedWaterTable(const SoilHydrologyData &d, int c, int nlevbed,
 inline void WaterTableColumn(const SoilHydrologyData &d) {
   const double dt = d.dtime;
 
-  Kokkos::parallel_for(
+  KELM::parallel_for(
       "WaterTable", d.numFilterC, KOKKOS_LAMBDA(const int fc) {
         const int c = d.filter_hydrologyc(fc);
         const int nlevbed = d.nlevbed(c);
@@ -202,7 +202,7 @@ inline void DrainageColumn(const SoilHydrologyData &d) {
   const double watmin = d.watmin;
   const double pondmx = d.pondmx;
 
-  Kokkos::parallel_for(
+  KELM::parallel_for(
       "Drainage", d.numFilterC, KOKKOS_LAMBDA(const int fc) {
         const int c = d.filter_hydrologyc(fc);
         const int nlevbed = d.nlevbed(c);
@@ -588,7 +588,7 @@ static void SurfaceRunoff(SurfaceRunoffInfiltrationData &d) {
   const double eice = d.e_ice;
   (void)nfc_h; (void)nfc_u; (void)dt; (void)origfl; (void)eice;
 
-  Kokkos::parallel_for("SurfRunNat_Pass1", nfc_h,
+  KELM::parallel_for("SurfRunNat_Pass1", nfc_h,
       KOKKOS_LAMBDA(const int fc) { SurfaceRunoffColumn(d.filter_hydrologyc(fc), d); });
   Kokkos::fence();
 }
@@ -641,7 +641,7 @@ static void SurfaceRunoffUrban(SurfaceRunoffInfiltrationData &d) {
   (void)nfc_h; (void)nfc_u; (void)dt; (void)origfl; (void)eice;
 
   if (nfc_u > 0) {
-    Kokkos::parallel_for("SurfRunUrb_Runoff", nfc_u,
+    KELM::parallel_for("SurfRunUrb_Runoff", nfc_u,
         KOKKOS_LAMBDA(const int fc) { SurfaceRunoffUrbanColumn(d.filter_urbanc(fc), d); });
     Kokkos::fence();
   }
@@ -854,7 +854,7 @@ static void Infiltration(SurfaceRunoffInfiltrationData &d) {
   const double eice = d.e_ice;
   (void)nfc_h; (void)nfc_u; (void)dt; (void)origfl; (void)eice;
 
-  Kokkos::parallel_for("SurfRun_Infil", nfc_h,
+  KELM::parallel_for("SurfRun_Infil", nfc_h,
       KOKKOS_LAMBDA(const int fc) { InfiltrationColumn<Mode>(d.filter_hydrologyc(fc), d); });
   Kokkos::fence();
 }
@@ -885,7 +885,7 @@ static void InfiltrationUrbanNonPervious(SurfaceRunoffInfiltrationData &d) {
   (void)nfc_h; (void)nfc_u; (void)dt; (void)origfl; (void)eice;
 
   if (nfc_u > 0) {
-    Kokkos::parallel_for("SurfRunUrb_ZeroInfil", nfc_u,
+    KELM::parallel_for("SurfRunUrb_ZeroInfil", nfc_u,
         KOKKOS_LAMBDA(const int fc) { InfiltrationUrbanNonPerviousColumn(d.filter_urbanc(fc), d); });
     Kokkos::fence();
   }
@@ -922,7 +922,7 @@ inline void RenewTopSoilCondensation(SurfaceRunoffInfiltrationData &d) {
   // removes both; kELM's ratio drifted. That fed soilbeta, which multiplies
   // soil evaporation directly: identical at ts 0, then 1.020x by ts 1 and
   // 1.096x by ts 10, biasing t_grnd (G9).
-  Kokkos::parallel_for("SurfRun_DewSublimation", nfc_h,
+  KELM::parallel_for("SurfRun_DewSublimation", nfc_h,
       KOKKOS_LAMBDA(const int fc) {
         const int c = d.filter_hydrologyc(fc);
         if (d.snl(c) < 0) return;            // snow layers handle their own

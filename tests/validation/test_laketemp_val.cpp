@@ -252,7 +252,7 @@ protected:
     if (row) set_view_2d_row(d.sabg_lyr, 0, row, NLEVSNO + 1);
 
     // ── Run the kernel ──
-    Kokkos::parallel_for("LakeTemperature", 1,
+    KELM::parallel_for("LakeTemperature", 1,
         KOKKOS_LAMBDA(const int i) {
           LakeTemperatureColumn(i, i, d);
         });

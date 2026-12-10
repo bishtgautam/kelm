@@ -17,7 +17,7 @@ void ComputeCanopySunShadeFractions(_p_kELM &elm) {
   const int nPatches = elm.numNaturalPatches;
   const auto patch = elm.naturalPatch;
 
-  Kokkos::parallel_for(
+  KELM::parallel_for(
       "CanopySunShadeFractions", nPatches,
       KOKKOS_LAMBDA(const int p) {
         CanopySunShadeFractionsPatch(p, patch);

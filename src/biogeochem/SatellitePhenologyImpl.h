@@ -29,7 +29,7 @@ inline void SatellitePhenology(const PhenologyData &d) {
   const double w2 = d.wt_second;
   const bool store_total = (d.tlai.data() != nullptr && d.tsai.data() != nullptr);
 
-  Kokkos::parallel_for(
+  KELM::parallel_for(
       "Phenology", d.numPatches, KOKKOS_LAMBDA(const int p) {
         if (!d.phen_active(p)) {
           d.elai(p) = 0.0; d.esai(p) = 0.0;

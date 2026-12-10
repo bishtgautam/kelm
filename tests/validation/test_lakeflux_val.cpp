@@ -262,7 +262,7 @@ protected:
     set_view_1d(lake.lat, 0, get_1d_at(inputs, "lat", lg));
 
     // ── Run the kernel ──
-    Kokkos::parallel_for("LakeFluxes", 1,
+    KELM::parallel_for("LakeFluxes", 1,
         KOKKOS_LAMBDA(const int i) {
           LakeFluxesPatch(i, lake);
         });

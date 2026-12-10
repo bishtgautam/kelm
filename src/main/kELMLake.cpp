@@ -334,7 +334,7 @@ void kELMAllocateLakeSurface(kELMType elm, int numCols, kELMErrorCode *status) {
   try {
     elm->AllocateLakeSurface(numCols);
     auto topo = elm->lakeCol.col_topounit;
-    Kokkos::parallel_for("LakeTopounitIdentity", numCols,
+    KELM::parallel_for("LakeTopounitIdentity", numCols,
         KOKKOS_LAMBDA(const int c) { topo(c) = c; });
     Kokkos::fence();
     *status = KELM_SUCCESS;
@@ -355,7 +355,7 @@ void kELMLakeGatherForcing(kELMType elm, kELMErrorCode *status) {
     auto rain = elm->cell.forc_rain;
     auto snow = elm->cell.forc_snow;
     const bool have_precip = rain.size() > 0;
-    Kokkos::parallel_for("LakeGatherForcing", elm->numLakeColumns,
+    KELM::parallel_for("LakeGatherForcing", elm->numLakeColumns,
         KOKKOS_LAMBDA(const int c) {
           const int g = lc.col_gridcell(c);
           lc.forc_t(c)     = cell.forc_t(g);
@@ -377,7 +377,7 @@ void kELMLakeGatherForcing(kELMType elm, kELMErrorCode *status) {
     // the lake must see the terrain-adjusted forcing on its cell (ELM's lake
     // SurfaceRadiation reads top_af%solad/solai after the adjustment).
     const bool finetop = elm->useFinetopRad;
-    Kokkos::parallel_for("LakeForcingHeight", elm->numLakeColumns,
+    KELM::parallel_for("LakeForcingHeight", elm->numLakeColumns,
         KOKKOS_LAMBDA(const int c) {
           lc.forc_hgt_u_patch(c) = lc.forc_hgt(c);
           lc.forc_hgt_t_patch(c) = lc.forc_hgt(c);
@@ -420,7 +420,7 @@ static void SeedLakeSnicar(::_p_kELM *elm, KELM::SnicarData &sd) {
   if (finetop && static_cast<int>(sd.cos_slope.extent(0)) != elm->numLakeColumns)
     sd.cos_slope = KELM::Array1DReal("lake_snicar_cos_slope", elm->numLakeColumns);
   auto cs = sd.cos_slope;
-  Kokkos::parallel_for("SeedLakeSnicar", elm->numLakeColumns,
+  KELM::parallel_for("SeedLakeSnicar", elm->numLakeColumns,
       KOKKOS_LAMBDA(const int c) {
         sd.snl(c)    = lc.snl(c);
         if (finetop) cs(c) = cell.cos_slope(lc.col_gridcell(c));
@@ -464,7 +464,7 @@ void kELMComputeSurfaceAlbedoLake(kELMType elm, kELMErrorCode *status) {
     const bool use_top = elm->useTopSolarRad;
     const bool finetop = elm->useFinetopRad;
     const double jday = elm->orbJday, declin = elm->orbDeclin;
-    Kokkos::parallel_for("SurfaceAlbedoLake", elm->numLakeColumns,
+    KELM::parallel_for("SurfaceAlbedoLake", elm->numLakeColumns,
         KOKKOS_LAMBDA(const int c) {
           // Straight from the cell, not the gathered copy: the albedo pass
           // also runs at init, before any forcing gather.
@@ -562,7 +562,7 @@ void kELMComputeSurfaceAlbedoLake(kELMType elm, kELMErrorCode *status) {
       KELM::SnicarAdRt(elm->lakeSnicarDif, elm->snicarOptics);
       auto dir = elm->lakeSnicarDir;
       auto dif = elm->lakeSnicarDif;
-      Kokkos::parallel_for("HarvestLakeSnicar", elm->numLakeColumns,
+      KELM::parallel_for("HarvestLakeSnicar", elm->numLakeColumns,
           KOKKOS_LAMBDA(const int c) {
             if (!(cell.coszen(lc.col_gridcell(c)) > 0.0)) return;
             for (int ib = 0; ib < NUMRAD; ++ib) {
@@ -598,7 +598,7 @@ void kELMComputeSurfaceRadiationLake(kELMType elm, kELMErrorCode *status) {
   if (!Ready(elm, status)) return;
   try {
     auto lc = elm->lakeCol;
-    Kokkos::parallel_for("SurfaceRadiationLake", elm->numLakeColumns,
+    KELM::parallel_for("SurfaceRadiationLake", elm->numLakeColumns,
         KOKKOS_LAMBDA(const int c) {
           double sabg = 0.0, fsr = 0.0;
           double trd[NUMRAD], tri[NUMRAD];
@@ -673,7 +673,7 @@ void kELMSnowAgeGrainLake(kELMType elm, kELMErrorCode *status) {
     auto sa = elm->lakeSnowAge;
     auto lc = elm->lakeCol;
     sa.dtime = elm->dtime;
-    Kokkos::parallel_for("SeedLakeSnowAge", elm->numLakeColumns,
+    KELM::parallel_for("SeedLakeSnowAge", elm->numLakeColumns,
         KOKKOS_LAMBDA(const int c) {
           sa.snl(c)            = lc.snl(c);
           sa.filt_flag(c)      = (lc.snl(c) < 0) ? 1 : 2;
@@ -695,7 +695,7 @@ void kELMSnowAgeGrainLake(kELMType elm, kELMErrorCode *status) {
         });
     Kokkos::fence();
     KELM::SnowAgeGrain(sa, elm->snowAgeTables);
-    Kokkos::parallel_for("HarvestLakeSnowAge", elm->numLakeColumns,
+    KELM::parallel_for("HarvestLakeSnowAge", elm->numLakeColumns,
         KOKKOS_LAMBDA(const int c) {
           for (int e = 0; e < NLEVSNO; ++e) lc.snw_rds(c, e) = sa.snw_rds(c, e);
           if (lc.snl(c) < 0) {
@@ -715,7 +715,7 @@ void kELMComputeLakeFluxesLake(kELMType elm, kELMErrorCode *status) {
   try {
     auto d = BuildLakeFluxesLakeView(elm);
     // LakeFluxesPatch takes a patch index; lake patch c is lake column c.
-    Kokkos::parallel_for("LakeFluxesLake", elm->numLakeColumns,
+    KELM::parallel_for("LakeFluxesLake", elm->numLakeColumns,
         KOKKOS_LAMBDA(const int c) { KELM::LakeFluxesPatch(c, d); });
     Kokkos::fence();
     *status = KELM_SUCCESS;
@@ -729,13 +729,13 @@ void kELMComputeLakeTemperatureLake(kELMType elm, double dtime,
     // Refresh LakeTemperature's zi from the shared geometry: slot j is the
     // bottom interface of layer j, ELM zi(j - NLEVSNO + 1) = lakeCol.zi(j + 1).
     auto lc = elm->lakeCol;
-    Kokkos::parallel_for("LakeZiForTemperature", elm->numLakeColumns,
+    KELM::parallel_for("LakeZiForTemperature", elm->numLakeColumns,
         KOKKOS_LAMBDA(const int c) {
           for (int j = 0; j < NLEVTOT; ++j) lc.zi_lt(c, j) = lc.zi(c, j + 1);
         });
     Kokkos::fence();
     auto d = BuildLakeTemperatureLakeView(elm, dtime);
-    Kokkos::parallel_for("LakeTemperatureLake", elm->numLakeColumns,
+    KELM::parallel_for("LakeTemperatureLake", elm->numLakeColumns,
         KOKKOS_LAMBDA(const int c) {
           KELM::LakeTemperatureColumn(c, c, d); // column c, its patch c
         });
@@ -763,7 +763,7 @@ void kELMComputeBeginWaterBalanceLake(kELMType elm, kELMErrorCode *status) {
   if (!Ready(elm, status)) return;
   try {
     auto lc = elm->lakeCol;
-    Kokkos::parallel_for("BeginWaterBalanceLake", elm->numLakeColumns,
+    KELM::parallel_for("BeginWaterBalanceLake", elm->numLakeColumns,
         KOKKOS_LAMBDA(const int c) {
           lc.begwb(c) = lc.h2osno(c);
           lc.h2osoi_liq_depth_intg(c) = 0.0;
@@ -786,7 +786,7 @@ void kELMComputeWaterBalanceCheckLake(kELMType elm, double dtime,
   if (!Ready(elm, status)) return;
   try {
     auto lc = elm->lakeCol;
-    Kokkos::parallel_for("WaterBalanceCheckLake", elm->numLakeColumns,
+    KELM::parallel_for("WaterBalanceCheckLake", elm->numLakeColumns,
         KOKKOS_LAMBDA(const int c) {
           lc.errh2o(c) = lc.endwb(c) - lc.begwb(c)
               - (lc.forc_rain(c) + lc.forc_snow(c) + lc.qflx_floodc(c)

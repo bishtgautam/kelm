@@ -28,7 +28,7 @@ inline void CalcRootMoistStress(const RootStressData &d) {
   const double tcold = TFRZ + d.tc_stress;
   const double btran0 = d.btran0;
 
-  Kokkos::parallel_for(
+  KELM::parallel_for(
       "RootStress", d.numPatches, KOKKOS_LAMBDA(const int p) {
         d.btran(p) = 0.0;
         for (int j = 0; j < NLEVGRND; ++j) d.rootr(p, j) = 0.0;

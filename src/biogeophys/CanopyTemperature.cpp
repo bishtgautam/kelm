@@ -28,7 +28,7 @@ void ComputeCanopyTemperature(_p_kELM &elm) {
   const auto displ = elm.displar_pft;
 
   // ── Step 1: Column-level computations ───────────────────────────────
-  Kokkos::parallel_for(
+  KELM::parallel_for(
       "CanopyTemperatureColumn", nColumns,
       KOKKOS_LAMBDA(const int c) {
         CanopyTemperatureColumn(c, col);
@@ -36,7 +36,7 @@ void ComputeCanopyTemperature(_p_kELM &elm) {
   Kokkos::fence();
 
   // ── Step 2: Patch-level computations ────────────────────────────────
-  Kokkos::parallel_for(
+  KELM::parallel_for(
       "CanopyTemperaturePatch", nPatches,
       KOKKOS_LAMBDA(const int p) {
         CanopyTemperaturePatch(p, col, patch, z0mr, displ);

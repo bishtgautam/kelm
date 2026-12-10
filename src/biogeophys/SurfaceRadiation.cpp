@@ -17,7 +17,7 @@ void ComputeSurfaceRadiation(_p_kELM &elm) {
   const auto col   = elm.naturalCol;
   const auto patch = elm.naturalPatch;
 
-  Kokkos::parallel_for(
+  KELM::parallel_for(
       "SurfaceRadiation", nPatches,
       KOKKOS_LAMBDA(const int p) {
         SurfaceRadiationPatch(p, col, patch);

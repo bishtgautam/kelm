@@ -364,7 +364,7 @@ struct _p_kELM {
     Kokkos::deep_copy(a.soilSpval, SPVAL);
     Kokkos::deep_copy(a.soilSpval10, SPVAL);
     auto filt = a.filter;
-    Kokkos::parallel_for("GlacierFilter", nCols, KOKKOS_LAMBDA(const int c) { filt(c) = c; });
+    KELM::parallel_for("GlacierFilter", nCols, KOKKOS_LAMBDA(const int c) { filt(c) = c; });
     Kokkos::fence();
     glacierSurfaceAllocated = true;
   }

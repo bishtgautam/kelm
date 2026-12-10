@@ -199,9 +199,9 @@ struct HistoryData {
   std::vector<HistKernel1D> k1d_host;
   std::vector<HistKernel2D> k2d_host;
   std::vector<HistKernelConst> kc_host;
-  Kokkos::View<HistKernel1D *> k1d;
-  Kokkos::View<HistKernel2D *> k2d;
-  Kokkos::View<HistKernelConst *> kc;
+  Kokkos::View<HistKernel1D *, KELM::ExecSpace> k1d;
+  Kokkos::View<HistKernel2D *, KELM::ExecSpace> k2d;
+  Kokkos::View<HistKernelConst *, KELM::ExecSpace> kc;
 
   std::vector<HistFieldDef> masterlist;
   std::unordered_map<std::string, size_t> by_name;
@@ -282,11 +282,11 @@ struct Lnd2AtmData {
   // and each urban surface's patch (indexed by urban landunit).
   Array1DReal nat_alb[4], lake_alb[4], urb_alb[4][5];
   Array1DReal glc_alb[4];  // the glacier patches' (= columns')
-  Kokkos::View<HistKernel1D *> k1d;
+  Kokkos::View<HistKernel1D *, KELM::ExecSpace> k1d;
   // fineTOP only: the four reflected-solar cell means the apparent albedo
   // needs (ELM: lnd2atm_vars%fsr_{vis,nir}_{d,i}_grc), and their table.
   Array1DReal fsr_out;   // fsr_out(f*ncell + c), f = vis_d, vis_i, nir_d, nir_i
-  Kokkos::View<HistKernel1D *> k1d_fsr;
+  Kokkos::View<HistKernel1D *, KELM::ExecSpace> k1d_fsr;
   bool fsr_built = false;
 };
 
@@ -320,7 +320,7 @@ struct _p_kELM;
 /// wtcol), the lake landunit and the urban landunits, by ELM's landunit
 /// weights -- combined into k.hbuf[c] by k.flag. One thread per (field,
 /// cell). The patch map is a parameter because the export carries its own.
-void RunHistKernel1D(_p_kELM &elm, const Kokkos::View<HistKernel1D *> &k1, int n1,
+void RunHistKernel1D(_p_kELM &elm, const Kokkos::View<HistKernel1D *, KELM::ExecSpace> &k1, int n1,
                      int nacs, const Array1DI4 &col_npfts, const Array1DI4 &col_pfti,
                      const Array1DReal &wtcol);
 

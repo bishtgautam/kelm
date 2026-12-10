@@ -46,6 +46,10 @@ option(ENABLE_SERIAL "Enable Serial backend" ON)
 option(SINGLE_PRECISION "Use single precision" OFF)
 option(LAYOUT_RIGHT "Use LayoutRight" OFF)
 option(LAYOUT_LEFT "Use LayoutLeft" ON)
+# Run kELM's kernels on Kokkos's host execution space even when the Kokkos
+# build's default space is a GPU, so kELM can run on CPU cores while other
+# components of a coupled model use the GPU through the same Kokkos runtime.
+option(KELM_USE_HOST "Run kELM kernels on the host execution space" OFF)
 
 # Find MPI
 find_package(MPI REQUIRED)
@@ -104,6 +108,10 @@ if(ENABLE_SERIAL)
 endif()
 if(SINGLE_PRECISION)
     add_compile_definitions(SINGLE_PRECISION)
+endif()
+if(KELM_USE_HOST)
+    message(STATUS "kELM: kernels run on Kokkos::DefaultHostExecutionSpace")
+    add_compile_definitions(KELM_USE_HOST)
 endif()
 if(LAYOUT_RIGHT)
     add_compile_definitions(LAYOUT_RIGHT)

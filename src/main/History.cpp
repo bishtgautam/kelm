@@ -779,7 +779,7 @@ void HistoryDiagnosticsUrban(_p_kELM &elm) {
     auto o_bcc = h.dg_u_bc_col[s], o_bct = h.dg_u_bc_top[s];
     auto o_occ = h.dg_u_oc_col[s], o_oct = h.dg_u_oc_top[s];
     auto o_dc = h.dg_u_dst_col[s], o_dt = h.dg_u_dst_top[s];
-    Kokkos::parallel_for("HistDiagUrban", nu, KOKKOS_LAMBDA(const int k) {
+    KELM::parallel_for("HistDiagUrban", nu, KOKKOS_LAMBDA(const int k) {
       const int nsno = -snl(k);
       Real sl = 0.0, si = 0.0, bc = 0.0, oc = 0.0, ds = 0.0, fz = 0.0;
       if (hasfrz) for (int j = 0; j < NLEVSNO; ++j) fz += frz(k, j);
@@ -831,7 +831,7 @@ void HistoryDiagnosticsGlacier(_p_kELM &elm) {
   auto o_frz = h.dg_glc_qsnofrz, o_bcc = h.dg_glc_bc_col, o_bct = h.dg_glc_bc_top;
   auto o_occ = h.dg_glc_oc_col, o_oct = h.dg_glc_oc_top, o_dc = h.dg_glc_dst_col;
   auto o_dt = h.dg_glc_dst_top, o_t10 = h.dg_glc_tsoi10, o_tws = h.dg_glc_tws;
-  Kokkos::parallel_for("HistDiagGlacier", ng, KOKKOS_LAMBDA(const int c) {
+  KELM::parallel_for("HistDiagGlacier", ng, KOKKOS_LAMBDA(const int c) {
     const auto &ss = g.snowsoil;
     const int nsno = -ss.snl(c);
     Real sl = 0.0, si = 0.0, bc = 0.0, oc = 0.0, ds = 0.0, fz = 0.0;
@@ -882,7 +882,7 @@ void HistoryDiagnostics(_p_kELM &elm) {
     auto vd = elm.naturalPatch.fsds_vis_d, vi = elm.naturalPatch.fsds_vis_i;
     auto nd = elm.naturalPatch.fsds_nir_d, ni = elm.naturalPatch.fsds_nir_i;
     // ELM: forc_solad(1)+forc_solad(2)+forc_solai(1)+forc_solai(2).
-    Kokkos::parallel_for("HistDiagFSDS", np, KOKKOS_LAMBDA(const int p) {
+    KELM::parallel_for("HistDiagFSDS", np, KOKKOS_LAMBDA(const int p) {
       out(p) = vd(p) + nd(p) + vi(p) + ni(p);
     });
   }
@@ -895,7 +895,7 @@ void HistoryDiagnostics(_p_kELM &elm) {
     auto cgc = elm.naturalCol.col_gridcell;
     const auto cell = elm.cell;
     const bool pp = elm.useFinetopRad;
-    Kokkos::parallel_for("HistDiagFSDSPP", elm.numNaturalColumns, KOKKOS_LAMBDA(const int c) {
+    KELM::parallel_for("HistDiagFSDSPP", elm.numNaturalColumns, KOKKOS_LAMBDA(const int c) {
       const int g = cgc(c);
       Real s = 0.0;
       for (int b = 0; b < NUMRAD; ++b)
@@ -912,7 +912,7 @@ void HistoryDiagnostics(_p_kELM &elm) {
     auto nd = h.dg_fsdsnd_pp, ni = h.dg_fsdsni_pp;
     auto cgc = elm.naturalCol.col_gridcell;
     const auto cell = elm.cell;
-    Kokkos::parallel_for("HistDiagFSDSBandPP", elm.numNaturalColumns,
+    KELM::parallel_for("HistDiagFSDSBandPP", elm.numNaturalColumns,
                          KOKKOS_LAMBDA(const int c) {
       const int g = cgc(c);
       vd(c) = cell.forc_solad_pp(g, 0);
@@ -942,7 +942,7 @@ void HistoryDiagnostics(_p_kELM &elm) {
   auto o_dc = h.dg_dst_col, o_dt = h.dg_dst_top, o_t10 = h.dg_tsoi10, o_w10 = h.dg_sw10;
   auto tsno = elm.naturalCol.snowsoil.t_soisno_sno;
   auto o_tgr = h.dg_tg_r;
-  Kokkos::parallel_for("HistDiagCol", elm.numNaturalColumns, KOKKOS_LAMBDA(const int c) {
+  KELM::parallel_for("HistDiagCol", elm.numNaturalColumns, KOKKOS_LAMBDA(const int c) {
     wind(c) = Kokkos::sqrt(fu(c) * fu(c) + fv(c) * fv(c));
     const int nsno = -snl(c);
     Real sl = 0.0, si = 0.0, bc = 0.0, oc = 0.0, ds = 0.0, fz = 0.0;
@@ -1004,7 +1004,7 @@ void HistoryDiagnostics(_p_kELM &elm) {
   auto ld1 = lc.mss_dst1, ld2 = lc.mss_dst2, ld3 = lc.mss_dst3, ld4 = lc.mss_dst4;
   auto k_bcc = h.dg_lk_bc_col, k_bct = h.dg_lk_bc_top, k_occ = h.dg_lk_oc_col;
   auto k_oct = h.dg_lk_oc_top, k_dc = h.dg_lk_dst_col, k_dt = h.dg_lk_dst_top;
-  Kokkos::parallel_for("HistDiagLake", nl, KOKKOS_LAMBDA(const int c) {
+  KELM::parallel_for("HistDiagLake", nl, KOKKOS_LAMBDA(const int c) {
     Real bc = 0.0, oc = 0.0, ds = 0.0, bt = 0.0, ot = 0.0, dt = 0.0;
     const int snl_c = lsnl(c);
     if (aer && snl_c < 0) {
@@ -1870,7 +1870,7 @@ void HistoryAccumulate(_p_kELM &elm) {
          std::memcmp(host_prev.data(), table.data(), table.size() * sizeof(T)) == 0);
     if (same) return;
     if (dev.extent(0) != table.size())
-      dev = Kokkos::View<T *>(Kokkos::view_alloc(Kokkos::WithoutInitializing, std::string(label)),
+      dev = Kokkos::View<T *, KELM::ExecSpace>(Kokkos::view_alloc(Kokkos::WithoutInitializing, std::string(label)),
                               table.size());
     Kokkos::View<T *, Kokkos::HostSpace, Kokkos::MemoryTraits<Kokkos::Unmanaged>>
         h(table.data(), table.size());
@@ -1890,7 +1890,7 @@ void HistoryAccumulate(_p_kELM &elm) {
   if (n2 > 0 && nc > 0 && maxlev > 0) {
     const auto k2 = elm.hist.k2d;
     const int nlevmax = maxlev;
-    Kokkos::parallel_for(
+    KELM::parallel_for(
         "HistoryAccumulate2D", static_cast<long>(n2) * nc * nlevmax,
         KOKKOS_LAMBDA(const long i) {
           const int l = static_cast<int>(i % nlevmax);
@@ -1918,7 +1918,7 @@ void HistoryAccumulate(_p_kELM &elm) {
   const int ncf = static_cast<int>(tc.size());
   if (ncf > 0 && nc > 0) {
     const auto kcv = elm.hist.kc;
-    Kokkos::parallel_for(
+    KELM::parallel_for(
         "HistoryAccumulateConst", static_cast<long>(ncf) * nc, KOKKOS_LAMBDA(const long i) {
           const int c = static_cast<int>(i % nc);
           const HistKernelConst &k = kcv(static_cast<int>(i / nc));
@@ -1936,7 +1936,7 @@ void HistoryAccumulate(_p_kELM &elm) {
   elm.hist.nacs += 1;
 }
 
-void RunHistKernel1D(_p_kELM &elm, const Kokkos::View<HistKernel1D *> &k1, int n1,
+void RunHistKernel1D(_p_kELM &elm, const Kokkos::View<HistKernel1D *, KELM::ExecSpace> &k1, int n1,
                      int nacs, const Array1DI4 &col_npfts, const Array1DI4 &col_pfti,
                      const Array1DReal &wtcol) {
   const bool weights = elm.hist.wt_nat.size() > 0;
@@ -1955,7 +1955,7 @@ void RunHistKernel1D(_p_kELM &elm, const Kokkos::View<HistKernel1D *> &k1, int n
   const int nc = elm.numNaturalColumns;
   // Every other field: one thread per (field, column).
   if (n1 > 0 && nc > 0) {
-    Kokkos::parallel_for(
+    KELM::parallel_for(
         "HistoryAccumulate", static_cast<long>(n1) * nc, KOKKOS_LAMBDA(const long i) {
           const int c = static_cast<int>(i % nc);
           const HistKernel1D &k = k1(static_cast<int>(i / nc));
@@ -2301,15 +2301,15 @@ void kELMHistoryNormalize(kELMType elm, kELMErrorCode *status) {
         const KELM::Real inv_nacs = 1.0 / static_cast<KELM::Real>(nacs);
         if (f.nlev > 0) {
           KELM::Array2DReal hbuf2d = f.hbuf2d;
-          Kokkos::parallel_for(
+          KELM::parallel_for(
               "HistoryNormalize2D",
-              Kokkos::MDRangePolicy<Kokkos::Rank<2>>({0, 0},
+              Kokkos::MDRangePolicy<KELM::ExecSpace, Kokkos::Rank<2>>({0, 0},
                                                      {elm->numNaturalColumns, f.nlev}),
               KOKKOS_LAMBDA(const int c, const int l) { hbuf2d(c, l) *= inv_nacs; });
           continue;
         }
         KELM::Array1DReal hbuf = f.hbuf;
-        Kokkos::parallel_for(
+        KELM::parallel_for(
             "HistoryNormalize", elm->numNaturalColumns,
             KOKKOS_LAMBDA(const int c) { hbuf(c) *= inv_nacs; });
       }

@@ -86,7 +86,7 @@ TEST(TopographicRadiation, ForcingAdjustmentMatchesElm) {
   // Each case has its own date; run one cell at a time.
   for (int g = 0; g < n; ++g) {
     const double jday = kCases[g].jday, decl = kCases[g].decl;
-    Kokkos::parallel_for("TestTopo", Kokkos::RangePolicy<>(g, g + 1),
+    KELM::parallel_for("TestTopo", Kokkos::RangePolicy<>(g, g + 1),
         KOKKOS_LAMBDA(const int i) { TopographicEffectsOnRadiation(i, cell, jday, decl); });
   }
   Kokkos::fence();

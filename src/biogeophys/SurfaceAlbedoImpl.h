@@ -220,7 +220,7 @@ void AlbedoTopAdjustNonVeg(const AlbedoTopFactorSet &f, int p, int ib,
 // ELM: SurfaceAlbedoMod :: SoilAlbedo
 inline void ComputeSoilAlbedo(const SurfaceAlbedoData &d) {
   using namespace SurfAlbCon;
-  Kokkos::parallel_for(
+  KELM::parallel_for(
       "SoilAlbedo", d.numCols, KOKKOS_LAMBDA(const int c) {
         for (int ib = 0; ib < NUMRAD; ++ib) {
           d.albsod(c, ib) = 0.0; d.albsoi(c, ib) = 0.0;
@@ -256,7 +256,7 @@ inline void ComputeSoilAlbedo(const SurfaceAlbedoData &d) {
 inline void ComputeSnowAlbedoHistory(const SurfaceAlbedoData &d) {
   using namespace SurfAlbCon;
   const bool use_snicar = d.use_snicar;
-  Kokkos::parallel_for(
+  KELM::parallel_for(
       "SnowAlbedoHistory", d.numCols, KOKKOS_LAMBDA(const int c) {
         const bool lit_and_snowy = (d.coszen(c) > 0.0) && (d.h2osno(c) > 0.0);
         for (int ib = 0; ib < NUMRAD; ++ib) {
@@ -276,7 +276,7 @@ inline void ComputeSnowAlbedoHistory(const SurfaceAlbedoData &d) {
 inline void ComputeGroundAlbedo(const SurfaceAlbedoData &d) {
   using namespace SurfAlbCon;
   const bool use_snicar = d.use_snicar;
-  Kokkos::parallel_for(
+  KELM::parallel_for(
       "GroundAlbedo", d.numCols, KOKKOS_LAMBDA(const int c) {
         if (d.coszen(c) <= 0.0) return;
         const int isc = d.soil_color(c);
@@ -299,7 +299,7 @@ inline void ComputeGroundAlbedo(const SurfaceAlbedoData &d) {
 inline void ComputeCanopyTwoStream(const SurfaceAlbedoData &d) {
   using namespace SurfAlbCon;
 
-  Kokkos::parallel_for(
+  KELM::parallel_for(
       "TwoStream", d.numPatches, KOKKOS_LAMBDA(const int p) {
         for (int ib = 0; ib < NUMRAD; ++ib) {
           d.albd(p, ib) = 1.0; d.albi(p, ib) = 1.0;

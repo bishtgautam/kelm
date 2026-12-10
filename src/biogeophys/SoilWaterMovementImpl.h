@@ -57,7 +57,7 @@ inline void ComputeHydraulicProperties(const SoilWaterData &d) {
   auto dz = d.dz;
   auto zi = d.zi;
 
-  Kokkos::parallel_for(
+  KELM::parallel_for(
       "ComputeHydraulicProperties", (d.numFilter >= 0) ? d.numFilter : ncols,
       KOKKOS_LAMBDA(const int ic) {
         const int c = (filt_n >= 0) ? filt(ic) : ic;
@@ -164,7 +164,7 @@ inline void SetupHydrologyTridiagonal(const SoilWaterData &d, double dtime) {
   auto cmx = d.cmx;
   auto rmx = d.rmx;
 
-  Kokkos::parallel_for(
+  KELM::parallel_for(
       "SetupHydrologyTridiagonal", (d.numFilter >= 0) ? d.numFilter : ncols,
       KOKKOS_LAMBDA(const int ic) {
         const int c = (filt_n >= 0) ? filt(ic) : ic;
@@ -442,7 +442,7 @@ inline void SolveHydrologyTridiagonal(const SoilWaterData &d) {
   auto rmx = d.rmx;
   auto dwat = d.dwat;
 
-  Kokkos::parallel_for(
+  KELM::parallel_for(
       "SolveHydrologyTridiagonal", (d.numFilter >= 0) ? d.numFilter : ncols,
       KOKKOS_LAMBDA(const int ic) {
         const int c = (filt_n >= 0) ? filt(ic) : ic;
@@ -522,7 +522,7 @@ inline void UpdateSoilWater(const SoilWaterData &d, double dtime) {
   auto zi = d.zi;
   auto dwat = d.dwat;
 
-  Kokkos::parallel_for(
+  KELM::parallel_for(
       "UpdateSoilWater", (d.numFilter >= 0) ? d.numFilter : ncols,
       KOKKOS_LAMBDA(const int ic) {
         const int c = (filt_n >= 0) ? filt(ic) : ic;

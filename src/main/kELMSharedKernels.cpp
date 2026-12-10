@@ -134,7 +134,7 @@ void kELMComputeSoilTemperature(kELMType elm, kELMErrorCode *status) {
   try {
     const int nc = elm->soilTemp.numCols;
     auto &d = elm->soilTemp;
-    Kokkos::parallel_for("SoilTemperatureNonUrban", nc,
+    KELM::parallel_for("SoilTemperatureNonUrban", nc,
         KOKKOS_LAMBDA(const int c) {
           KELM::SoilTemperatureNonUrban(c, d);
         });

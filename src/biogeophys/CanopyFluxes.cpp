@@ -37,7 +37,7 @@ void ComputeCanopyFluxes(_p_kELM &elm, const Real dtime) {
   constexpr Real tlsai_crit = 2.0;
   constexpr Real alpha_aero = 1.0;
   const Real aero_denominator = 1.0 - alpha_aero * Kokkos::exp(-tlsai_crit);
-  Kokkos::parallel_for(
+  KELM::parallel_for(
       "CanopyFluxesAerodynamicAdjustment", nPatches,
       KOKKOS_LAMBDA(const int p) {
         if (patch.frac_veg_nosno(p) != 0) {
@@ -57,7 +57,7 @@ void ComputeCanopyFluxes(_p_kELM &elm, const Real dtime) {
   KELM_TIMER("kELM::CanopyFluxes::Patch", 1);
   // Zero and compute outputs only for vegetated patches.
   // Bare-ground patches are left untouched (BareGroundFluxes handles them).
-  Kokkos::parallel_for(
+  KELM::parallel_for(
       "CanopyFluxesPatch", nPatches,
       KOKKOS_LAMBDA(const int p) {
         if (patch.frac_veg_nosno(p) != 0) {

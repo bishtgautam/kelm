@@ -68,7 +68,7 @@ double ColumnWaterInventory(const BalanceCheckData &d, int c) {
 /// budget: call it between kernels and difference the results.
 // kELM-only: per-kernel water-budget diagnostic
 inline void WaterInventoryColumn(const BalanceCheckData &d) {
-  Kokkos::parallel_for(
+  KELM::parallel_for(
       "WaterInventory", d.numFilterC, KOKKOS_LAMBDA(const int fc) {
         const int c = d.filter_nolakec(fc);
         d.wbal_inv(c) = ColumnWaterInventory(d, c);
@@ -78,7 +78,7 @@ inline void WaterInventoryColumn(const BalanceCheckData &d) {
 
 // ELM: BalanceCheckMod :: BeginColWaterBalance
 inline void BeginColWaterBalanceColumn(const BalanceCheckData &d) {
-  Kokkos::parallel_for(
+  KELM::parallel_for(
       "BeginColWaterBalance", d.numFilterC, KOKKOS_LAMBDA(const int fc) {
         const int c = d.filter_nolakec(fc);
         d.begwb(c) = ColumnWaterInventory(d, c);
@@ -120,7 +120,7 @@ inline void ColWaterBalanceCheckColumn(const BalanceCheckData &d) {
   const double dt = d.dtime;
 
   // ── Water: endwb - begwb against the step's fluxes ──
-  Kokkos::parallel_for(
+  KELM::parallel_for(
       "ColWaterBalanceCheck", d.numFilterC, KOKKOS_LAMBDA(const int fc) {
         const int c = d.filter_nolakec(fc);
         if (!d.col_active(c)) {
@@ -177,7 +177,7 @@ inline void ColWaterBalanceCheckColumn(const BalanceCheckData &d) {
   // reason. It is kept in the expression rather than dropped so that if
   // either model ever starts diverting snowfall onto the pond, the term is
   // already in the place ELM puts it.
-  Kokkos::parallel_for(
+  KELM::parallel_for(
       "ColSnowBalanceCheck", d.numFilterC, KOKKOS_LAMBDA(const int fc) {
         const int c = d.filter_nolakec(fc);
         if (!d.col_active(c) || d.snl(c) >= 0) {
@@ -227,7 +227,7 @@ inline void ColWaterBalanceCheckColumn(const BalanceCheckData &d) {
       });
 
   // ── Energy, per patch ──
-  Kokkos::parallel_for(
+  KELM::parallel_for(
       "ColEnergyBalanceCheck", d.numFilterP, KOKKOS_LAMBDA(const int fp) {
         const int p = d.filter_nolakep(fp);
         if (!d.patch_active(p)) return;

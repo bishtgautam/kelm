@@ -26,7 +26,7 @@ void ComputeBareGroundFluxes(_p_kELM &elm) {
 
   // Zero and compute outputs only for bare-ground patches.
   // Vegetated patches are left untouched (CanopyFluxes handles them).
-  Kokkos::parallel_for(
+  KELM::parallel_for(
       "BareGroundFluxesPatch", nPatches,
       KOKKOS_LAMBDA(const int p) {
         if (patch.frac_veg_nosno(p) == 0) {

@@ -20,7 +20,7 @@ void ComputeUrbanFluxes(_p_kELM &elm, const UrbanData *U) {
   if (nLandunits == 0) return;
 
   // Zero-init per-surface flux outputs
-  Kokkos::parallel_for(
+  KELM::parallel_for(
       "UrbanFluxes_ZeroInit", nLandunits,
       KOKKOS_LAMBDA(const int l) {
         const UrbanData &urban = *U;
@@ -58,7 +58,7 @@ void ComputeUrbanFluxes(_p_kELM &elm, const UrbanData *U) {
   Kokkos::fence();
 
   // Run the flux kernel
-  Kokkos::parallel_for(
+  KELM::parallel_for(
       "UrbanFluxes", nLandunits,
       KOKKOS_LAMBDA(const int l) {
         const UrbanData &urban = *U;

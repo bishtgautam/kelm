@@ -401,7 +401,7 @@ protected:
       }
 
       // ── Run the kernel ──
-      Kokkos::parallel_for("SoilTempUrban", 1,
+      KELM::parallel_for("SoilTempUrban", 1,
           KOKKOS_LAMBDA(const int i) {
             SoilTemperatureUrban(i, d);
           });

@@ -40,9 +40,9 @@ void DustNatural(_p_kELM &e) {
   const auto d = e.dustNat;
   const DustConstants k = e.dustConst;
   const bool forcing = cell.forc_rho.data() != nullptr;
-  Kokkos::View<int> bad("dust_bad");
+  Kokkos::View<int, KELM::ExecSpace> bad("dust_bad");
 
-  Kokkos::parallel_for("DustNatural", nc, KOKKOS_LAMBDA(const int c) {
+  KELM::parallel_for("DustNatural", nc, KOKKOS_LAMBDA(const int c) {
     const int p0 = col.col_pfti(c), np = col.col_npfts(c);
     // ELM: tlai_lu, the wtlunit-weighted mean tlai+tsai over the landunit's
     // active patches of nonzero weight (wtlunit == wtcol on a natural
@@ -102,7 +102,7 @@ void DustDryDepSurface(const char *label, int n, const Array1DI4 &gridcell,
                        const CellData &cell, const Array1DReal &fv, const Array1DReal &ram1,
                        const DustConstants &k, const DustDryDepData &d) {
   if (n <= 0) return;
-  Kokkos::parallel_for(label, n, KOKKOS_LAMBDA(const int i) {
+  KELM::parallel_for(label, n, KOKKOS_LAMBDA(const int i) {
     const int g = gridcell(i);
     double v[NDST];
     DustDryDepVelocity(k, cell.forc_t(g), cell.forc_pbot(g), cell.forc_rho(g), fv(i), ram1(i), v);

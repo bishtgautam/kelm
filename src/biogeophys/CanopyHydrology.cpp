@@ -30,7 +30,7 @@ void ComputeCanopyHydrology(_p_kELM &elm, const Real dtime) {
   const auto patch = elm.naturalPatch;
 
   // ── Step 1: Patch-level canopy interception ─────────────────────────
-  Kokkos::parallel_for(
+  KELM::parallel_for(
       "CanopyInterception", nPatches,
       KOKKOS_LAMBDA(const int p) {
         CanopyInterceptionPatch(p, col, patch, dtime);
@@ -39,7 +39,7 @@ void ComputeCanopyHydrology(_p_kELM &elm, const Real dtime) {
 
   // ── Step 2: p2c weighted average for ground precipitation ───────────
   // Zero column-level accumulators
-  Kokkos::parallel_for(
+  KELM::parallel_for(
       "ZeroColFluxes", nColumns,
       KOKKOS_LAMBDA(const int c) {
         col.snowsoil.qflx_snow_grnd(c) = 0.0;
@@ -51,7 +51,7 @@ void ComputeCanopyHydrology(_p_kELM &elm, const Real dtime) {
   // Weighted accumulation: the first patch of each column's run sums the run
   // in patch order and adds it once, so the result does not depend on thread
   // order (see SoilFluxesNatural).
-  Kokkos::parallel_for(
+  KELM::parallel_for(
       "P2C_GroundFluxes", nPatches,
       KOKKOS_LAMBDA(const int p0) {
         const int c = patch.patch_column(p0);
@@ -75,7 +75,7 @@ void ComputeCanopyHydrology(_p_kELM &elm, const Real dtime) {
   Kokkos::fence();
 
   // ── Step 3: Column-level snow/SWE/frac_sno update ──────────────────
-  Kokkos::parallel_for(
+  KELM::parallel_for(
       "CanopyHydrologyColumn", nColumns,
       KOKKOS_LAMBDA(const int c) {
         CanopyHydrologyColumn(c, col.snowsoil, dtime, /*urbpoi=*/false,
@@ -84,7 +84,7 @@ void ComputeCanopyHydrology(_p_kELM &elm, const Real dtime) {
   Kokkos::fence();
 
   // ── Step 4: Patch-level wet/dry canopy fractions ────────────────────
-  Kokkos::parallel_for(
+  KELM::parallel_for(
       "FracWet", nPatches,
       KOKKOS_LAMBDA(const int p) {
         FracWetPatch(p, patch);
@@ -92,7 +92,7 @@ void ComputeCanopyHydrology(_p_kELM &elm, const Real dtime) {
   Kokkos::fence();
 
   // ── Step 5: Column-level surface water fraction ─────────────────────
-  Kokkos::parallel_for(
+  KELM::parallel_for(
       "FracH2OSfc", nColumns,
       KOKKOS_LAMBDA(const int c) {
         FracH2OSfcColumn(c, col);

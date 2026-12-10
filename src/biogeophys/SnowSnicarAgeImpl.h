@@ -159,7 +159,7 @@ void SnowAgeGrainColumn(const int c, const SnowAgeData &d,
 /// Dispatch grain aging over all columns.
 // ELM: SnowSnicarMod :: SnowAge_grain (column dispatch)
 inline void SnowAgeGrain(const SnowAgeData &d, const SnowAgeTables &t) {
-  Kokkos::parallel_for("SnowAge_grain", d.numCols,
+  KELM::parallel_for("SnowAge_grain", d.numCols,
       KOKKOS_LAMBDA(const int c) { SnowAgeGrainColumn(c, d, t); });
   Kokkos::fence();
 }

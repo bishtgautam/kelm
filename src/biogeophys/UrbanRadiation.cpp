@@ -19,7 +19,7 @@ void ComputeUrbanRadiation(_p_kELM &elm, const UrbanData *U) {
   const int nLandunits = elm.urban.numLandunits;
   if (nLandunits == 0) return;
 
-  Kokkos::parallel_for(
+  KELM::parallel_for(
       "UrbanRadiation", nLandunits,
       KOKKOS_LAMBDA(const int l) {
         const UrbanData &urban = *U;

@@ -32,7 +32,7 @@ namespace KELM {
 inline void ComputeGroundHeatFluxAndDeriv(const GroundHeatFluxData &d) {
   const double sb = d.sb;
 
-  Kokkos::parallel_for(
+  KELM::parallel_for(
       "GroundHeatFlux", d.numCols, KOKKOS_LAMBDA(const int c) {
         d.hs_soil(c) = 0.0;
         d.hs_top_snow(c) = 0.0;
@@ -142,7 +142,7 @@ inline void ComputeGroundHeatFluxAndDeriv(const GroundHeatFluxData &d) {
 /// ground-heat-flux calculation lived on the host.
 // kELM-only: device-side terms needed before SoilTemperature (t_ssbef, qflx_top_soil, qflx_tran_veg_col)
 inline void ComputePreSoilTemperature(const GroundHeatFluxData &d) {
-  Kokkos::parallel_for(
+  KELM::parallel_for(
       "PreSoilTemperature", d.numCols, KOKKOS_LAMBDA(const int c) {
         for (int j = 0; j < NLEVTOT; ++j)
           d.t_ssbef(c, j) = d.t_soisno(c, j);

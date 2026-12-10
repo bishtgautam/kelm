@@ -46,7 +46,7 @@ static void RootWaterUpdate(RootWaterUpdateData &d) {
   //   3. qflx_rootsoi(c,j) = rootr_col(c,j) * qflx_tran_veg_col(c)
   // ════════════════════════════════════════════════════════════════════
 
-  Kokkos::parallel_for("RootWaterUpdate", nfc,
+  KELM::parallel_for("RootWaterUpdate", nfc,
       KOKKOS_LAMBDA(const int fc) {
         const int c      = d.filter_hydrologyc(fc);
         const int nlbed  = d.nlevbed(c);

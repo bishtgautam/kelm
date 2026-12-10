@@ -21,7 +21,7 @@ void ComputeUrbanAlbedo(_p_kELM &elm, const UrbanData *U) {
 
   // ELM: num_solar, the count of sunlit landunits in the call
   int numSolar = 0;
-  Kokkos::parallel_reduce(
+  KELM::parallel_reduce(
       "UrbanAlbedoNumSolar", nLandunits,
       KOKKOS_LAMBDA(const int l, int &n) {
         const UrbanData &urban = *U;
@@ -30,7 +30,7 @@ void ComputeUrbanAlbedo(_p_kELM &elm, const UrbanData *U) {
       numSolar);
   const bool anySolar = numSolar > 0;
 
-  Kokkos::parallel_for(
+  KELM::parallel_for(
       "UrbanAlbedo", nLandunits,
       KOKKOS_LAMBDA(const int l) {
         const UrbanData &urban = *U;

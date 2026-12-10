@@ -12,7 +12,7 @@
 /// struct where it already lives:
 ///
 ///   const UrbanData *U = urbanCopy.Sync(&e.urban);
-///   Kokkos::parallel_for(n, KOKKOS_LAMBDA(int k) { const auto &u = *U; ... });
+///   KELM::parallel_for(n, KOKKOS_LAMBDA(int k) { const auto &u = *U; ... });
 ///
 /// How: Sync compares the struct's bytes with the last copy and, only when
 /// they differ (a view reallocated or reassigned, a count changed), copies
@@ -22,6 +22,8 @@
 /// data) -- the same contract as a functor Kokkos copies to device memory.
 #ifndef KELM_DEVICE_STRUCT_COPY_H
 #define KELM_DEVICE_STRUCT_COPY_H
+
+#include "utils/DataTypes.h"
 
 #include <Kokkos_Core.hpp>
 
@@ -44,7 +46,7 @@ class DeviceStructCopy {
     if (bytes != last_.size() || std::memcmp(last_.data(), src, bytes) != 0) {
       last_.assign(src, src + bytes);
       if (dev_.extent(0) != bytes)
-        dev_ = Kokkos::View<unsigned char *>(
+        dev_ = Kokkos::View<unsigned char *, KELM::ExecSpace>(
             Kokkos::view_alloc(Kokkos::WithoutInitializing, label_), bytes);
       Kokkos::View<unsigned char *, Kokkos::HostSpace, Kokkos::MemoryUnmanaged>
           h(last_.data(), bytes);
@@ -61,7 +63,7 @@ class DeviceStructCopy {
  private:
   std::string label_;
   std::vector<unsigned char> last_;
-  Kokkos::View<unsigned char *> dev_;
+  Kokkos::View<unsigned char *, KELM::ExecSpace> dev_;
   unsigned long generation_ = 0;
 };
 

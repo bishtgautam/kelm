@@ -44,7 +44,7 @@ static void SoilFluxes(SoilFluxesData &d) {
   // Pass 1: Column-level — compute t_grnd0, tinc, egsmax
   // ════════════════════════════════════════════════════════════════════
 
-  Kokkos::parallel_for("SoilFlx_ColPass1", nfc,
+  KELM::parallel_for("SoilFlx_ColPass1", nfc,
       KOKKOS_LAMBDA(const int fc) {
         const int c = d.filter_nolakec(fc);
         const int snl_val = d.snl(c);
@@ -83,13 +83,13 @@ static void SoilFluxes(SoilFluxesData &d) {
   // ════════════════════════════════════════════════════════════════════
 
   // Zero the accumulator
-  Kokkos::parallel_for("SoilFlx_ZeroEvapTot", nc,
+  KELM::parallel_for("SoilFlx_ZeroEvapTot", nc,
       KOKKOS_LAMBDA(const int c) {
         d.topsoil_evap_tot(c) = 0.0;
       });
   Kokkos::fence();
 
-  Kokkos::parallel_for("SoilFlx_PatchFluxCorr", nfp,
+  KELM::parallel_for("SoilFlx_PatchFluxCorr", nfp,
       KOKKOS_LAMBDA(const int fp) {
         const int p = d.filter_nolakep(fp);
         const int c = d.patch_column(p);
@@ -126,13 +126,13 @@ static void SoilFluxes(SoilFluxesData &d) {
   // ════════════════════════════════════════════════════════════════════
 
   // Initialize egirat to 1.0 for all columns
-  Kokkos::parallel_for("SoilFlx_InitEgirat", nc,
+  KELM::parallel_for("SoilFlx_InitEgirat", nc,
       KOKKOS_LAMBDA(const int c) {
         d.egirat(c) = 1.0;
       });
   Kokkos::fence();
 
-  Kokkos::parallel_for("SoilFlx_Egirat", nfc,
+  KELM::parallel_for("SoilFlx_Egirat", nfc,
       KOKKOS_LAMBDA(const int fc) {
         const int c = d.filter_nolakec(fc);
         if (d.topsoil_evap_tot(c) > d.egsmax(c)) {
@@ -145,7 +145,7 @@ static void SoilFluxes(SoilFluxesData &d) {
   // Pass 4: Zero patch outputs
   // ════════════════════════════════════════════════════════════════════
 
-  Kokkos::parallel_for("SoilFlx_ZeroPatchOut", np,
+  KELM::parallel_for("SoilFlx_ZeroPatchOut", np,
       KOKKOS_LAMBDA(const int p) {
         d.eflx_sh_tot(p)      = 0.0;
         d.eflx_sh_tot_r(p)    = 0.0;
@@ -178,7 +178,7 @@ static void SoilFluxes(SoilFluxesData &d) {
   //     energy balance, outgoing LW
   // ════════════════════════════════════════════════════════════════════
 
-  Kokkos::parallel_for("SoilFlx_MainPatch", nfp,
+  KELM::parallel_for("SoilFlx_MainPatch", nfp,
       KOKKOS_LAMBDA(const int fp) {
         const int p = d.filter_nolakep(fp);
         const int c = d.patch_column(p);
@@ -382,14 +382,14 @@ static void SoilFluxes(SoilFluxesData &d) {
   // ════════════════════════════════════════════════════════════════════
 
   // Zero errsoi_col
-  Kokkos::parallel_for("SoilFlx_ZeroErrsoiCol", nc,
+  KELM::parallel_for("SoilFlx_ZeroErrsoiCol", nc,
       KOKKOS_LAMBDA(const int c) {
         d.errsoi_col(c) = 0.0;
       });
   Kokkos::fence();
 
   // Weighted average: errsoi_col[c] = Σ_p(errsoi_patch[p] * wtcol[p])
-  Kokkos::parallel_for("SoilFlx_P2C_Errsoi", nfp,
+  KELM::parallel_for("SoilFlx_P2C_Errsoi", nfp,
       KOKKOS_LAMBDA(const int fp) {
         const int p = d.filter_nolakep(fp);
         const int c = d.patch_column(p);
@@ -424,7 +424,7 @@ static void SoilFluxesNatural(SoilFluxesData &d) {
   // Pass 1: Column-level — t_grnd0, tinc, egsmax
   // ════════════════════════════════════════════════════════════════════
 
-  Kokkos::parallel_for("SoilFlxNat_ColPass1", nfc,
+  KELM::parallel_for("SoilFlxNat_ColPass1", nfc,
       KOKKOS_LAMBDA(const int fc) {
         const int c = d.filter_nolakec(fc);
         const int snl_val = d.snl(c);
@@ -456,11 +456,11 @@ static void SoilFluxesNatural(SoilFluxesData &d) {
   //         Natural: 3-path evap increment (snow/soil/h2osfc)
   // ════════════════════════════════════════════════════════════════════
 
-  Kokkos::parallel_for("SoilFlxNat_ZeroEvapTot", nc,
+  KELM::parallel_for("SoilFlxNat_ZeroEvapTot", nc,
       KOKKOS_LAMBDA(const int c) { d.topsoil_evap_tot(c) = 0.0; });
   Kokkos::fence();
 
-  Kokkos::parallel_for("SoilFlxNat_PatchFluxCorr", nfp,
+  KELM::parallel_for("SoilFlxNat_PatchFluxCorr", nfp,
       KOKKOS_LAMBDA(const int fp) {
         const int p = d.filter_nolakep(fp);
         const int c = d.patch_column(p);
@@ -487,7 +487,7 @@ static void SoilFluxesNatural(SoilFluxesData &d) {
   // split a column into two runs. This reads only the filter and
   // patch_column, not col_pfti/col_npfts, which the standalone driver does
   // not set.
-  Kokkos::parallel_for("SoilFlxNat_P2C_TopsoilEvap", nfp,
+  KELM::parallel_for("SoilFlxNat_P2C_TopsoilEvap", nfp,
       KOKKOS_LAMBDA(const int fp) {
         const int c = d.patch_column(d.filter_nolakep(fp));
         if (fp > 0 && d.patch_column(d.filter_nolakep(fp - 1)) == c) return;
@@ -505,11 +505,11 @@ static void SoilFluxesNatural(SoilFluxesData &d) {
   // Pass 3: Column-level — egirat
   // ════════════════════════════════════════════════════════════════════
 
-  Kokkos::parallel_for("SoilFlxNat_InitEgirat", nc,
+  KELM::parallel_for("SoilFlxNat_InitEgirat", nc,
       KOKKOS_LAMBDA(const int c) { d.egirat(c) = 1.0; });
   Kokkos::fence();
 
-  Kokkos::parallel_for("SoilFlxNat_Egirat", nfc,
+  KELM::parallel_for("SoilFlxNat_Egirat", nfc,
       KOKKOS_LAMBDA(const int fc) {
         const int c = d.filter_nolakec(fc);
         if (d.topsoil_evap_tot(c) > d.egsmax(c)) {
@@ -522,7 +522,7 @@ static void SoilFluxesNatural(SoilFluxesData &d) {
   // Pass 4: Zero patch outputs
   // ════════════════════════════════════════════════════════════════════
 
-  Kokkos::parallel_for("SoilFlxNat_ZeroPatchOut", np,
+  KELM::parallel_for("SoilFlxNat_ZeroPatchOut", np,
       KOKKOS_LAMBDA(const int p) {
         d.eflx_sh_tot(p)      = 0.0;
         d.eflx_lh_tot(p)      = 0.0;
@@ -544,7 +544,7 @@ static void SoilFluxesNatural(SoilFluxesData &d) {
   // Pass 5: Main patch-level — natural-only physics
   // ════════════════════════════════════════════════════════════════════
 
-  Kokkos::parallel_for("SoilFlxNat_MainPatch", nfp,
+  KELM::parallel_for("SoilFlxNat_MainPatch", nfp,
       KOKKOS_LAMBDA(const int fp) {
         const int p = d.filter_nolakep(fp);
         const int c = d.patch_column(p);
@@ -702,11 +702,11 @@ static void SoilFluxesNatural(SoilFluxesData &d) {
   // Pass 6: Column-level — p2c for errsoi_col
   // ════════════════════════════════════════════════════════════════════
 
-  Kokkos::parallel_for("SoilFlxNat_ZeroErrsoiCol", nc,
+  KELM::parallel_for("SoilFlxNat_ZeroErrsoiCol", nc,
       KOKKOS_LAMBDA(const int c) { d.errsoi_col(c) = 0.0; });
   Kokkos::fence();
 
-  Kokkos::parallel_for("SoilFlxNat_P2C_Errsoi", nfp,
+  KELM::parallel_for("SoilFlxNat_P2C_Errsoi", nfp,
       KOKKOS_LAMBDA(const int fp) {
         const int c = d.patch_column(d.filter_nolakep(fp));
         if (fp > 0 && d.patch_column(d.filter_nolakep(fp - 1)) == c) return;
@@ -749,7 +749,7 @@ static void SoilFluxesNatural(SoilFluxesData &d) {
   // SnowWater touches them.
   // ════════════════════════════════════════════════════════════════════
 
-  Kokkos::parallel_for("SoilFlxNat_ZeroSnwcpCol", nc,
+  KELM::parallel_for("SoilFlxNat_ZeroSnwcpCol", nc,
       KOKKOS_LAMBDA(const int c) {
         d.qflx_snwcp_ice_col(c) = 0.0;
         d.qflx_snwcp_liq_col(c) = 0.0;
@@ -764,7 +764,7 @@ static void SoilFluxesNatural(SoilFluxesData &d) {
       });
   Kokkos::fence();
 
-  Kokkos::parallel_for("SoilFlxNat_P2C_Snwcp", nfp,
+  KELM::parallel_for("SoilFlxNat_P2C_Snwcp", nfp,
       KOKKOS_LAMBDA(const int fp) {
         const int c = d.patch_column(d.filter_nolakep(fp));
         if (fp > 0 && d.patch_column(d.filter_nolakep(fp - 1)) == c) return;
@@ -1055,7 +1055,7 @@ void SoilFluxesUrbanColumn(const int c, const SoilFluxesData &d) {
 /// n landunits. The records share no data a landunit writes.
 // ELM: SoilFluxesMod :: SoilFluxes (urban columns)
 inline void SoilFluxesUrban(const SoilFluxesData *D, const int nsurf, const int n) {
-  Kokkos::parallel_for("SoilFluxesUrban", nsurf * n, KOKKOS_LAMBDA(const int i) {
+  KELM::parallel_for("SoilFluxesUrban", nsurf * n, KOKKOS_LAMBDA(const int i) {
     SoilFluxesUrbanColumn(i % n, D[i / n]);
   });
   Kokkos::fence();

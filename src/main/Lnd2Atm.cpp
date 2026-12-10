@@ -46,7 +46,7 @@ namespace {
 void CopyBand(const Array2DReal &src, const Array1DReal &dst, int b) {
   const int n = static_cast<int>(dst.extent(0));
   if (n == 0) return;
-  Kokkos::parallel_for(
+  KELM::parallel_for(
       "Lnd2AtmCopyBand", n, KOKKOS_LAMBDA(const int i) { dst(i) = src(i, b); });
 }
 
@@ -270,7 +270,7 @@ void Lnd2AtmBuildTable(_p_kELM &e) {
     std::vector<HistKernel1D> tf;
     for (size_t f = 0; f < fsrc.size(); ++f)
       tf.push_back(makeKernel(fsrc[f], d.fsr_out.data() + f * nc));
-    d.k1d_fsr = Kokkos::View<HistKernel1D *>("lnd2atm_k1d_fsr", tf.size());
+    d.k1d_fsr = Kokkos::View<HistKernel1D *, KELM::ExecSpace>("lnd2atm_k1d_fsr", tf.size());
     Kokkos::View<HistKernel1D *, Kokkos::HostSpace, Kokkos::MemoryTraits<Kokkos::Unmanaged>>
         hf(tf.data(), tf.size());
     Kokkos::deep_copy(d.k1d_fsr, hf);
@@ -298,7 +298,7 @@ void Lnd2AtmBuildTable(_p_kELM &e) {
              : nullptr;
     k.scaled = (k.uscale != nullptr);
   }
-  d.k1d = Kokkos::View<HistKernel1D *>("lnd2atm_k1d", L2A::NFIELD);
+  d.k1d = Kokkos::View<HistKernel1D *, KELM::ExecSpace>("lnd2atm_k1d", L2A::NFIELD);
   Kokkos::View<HistKernel1D *, Kokkos::HostSpace, Kokkos::MemoryTraits<Kokkos::Unmanaged>>
       h(t.data(), t.size());
   Kokkos::deep_copy(d.k1d, h);
@@ -325,7 +325,7 @@ void Lnd2AtmFinetop(_p_kELM &e) {
   const auto cell = e.cell;
   const auto col_gridcell = e.naturalCol.col_gridcell;
   const bool have_fsr = d.fsr_built;
-  Kokkos::parallel_for("Lnd2AtmFinetop", nc, KOKKOS_LAMBDA(const int c) {
+  KELM::parallel_for("Lnd2AtmFinetop", nc, KOKKOS_LAMBDA(const int c) {
     const int g = col_gridcell(c);
     const double svf = cell.sky_view_factor(g);
     auto o = [&](int f) -> double & { return out(static_cast<size_t>(f) * nc + c); };
@@ -438,20 +438,20 @@ void kELMSeedEflxLwradOutColdStart(kELMType elm, double sb, kELMErrorCode *statu
     // at zero.
     const auto np = elm->naturalPatch;
     const auto nc = elm->naturalCol;
-    Kokkos::parallel_for("ColdLwradNatural", elm->numNaturalPatches, KOKKOS_LAMBDA(const int p) {
+    KELM::parallel_for("ColdLwradNatural", elm->numNaturalPatches, KOKKOS_LAMBDA(const int p) {
       const double tg = nc.t_grnd(np.patch_column(p));
       np.eflx_lwrad_out(p) = sb * tg * tg * tg * tg;
     });
     if (elm->lakeSurfaceAllocated) {
       const auto lc = elm->lakeCol;
-      Kokkos::parallel_for("ColdLwradLake", elm->numLakeColumns, KOKKOS_LAMBDA(const int c) {
+      KELM::parallel_for("ColdLwradLake", elm->numLakeColumns, KOKKOS_LAMBDA(const int c) {
         const double tg = lc.t_grnd(c);
         lc.eflx_lwrad_out(c) = sb * tg * tg * tg * tg;
       });
     }
     if (elm->glacierSurfaceAllocated) {
       const auto g = elm->glacier;
-      Kokkos::parallel_for("ColdLwradGlacier", elm->numGlacierColumns, KOKKOS_LAMBDA(const int c) {
+      KELM::parallel_for("ColdLwradGlacier", elm->numGlacierColumns, KOKKOS_LAMBDA(const int c) {
         const double tg = g.t_grnd(c);
         g.eflx_lwrad_out(c) = sb * tg * tg * tg * tg;
       });
@@ -460,7 +460,7 @@ void kELMSeedEflxLwradOutColdStart(kELMType elm, double sb, kELMErrorCode *statu
       for (int sf = 0; sf < 5; ++sf) {
         const KELM::UrbanSurfaceRef r = KELM::MakeUrbanSurfaceRef(*elm, sf);
         const auto en = r.energy;
-        Kokkos::parallel_for("ColdLwradUrban", elm->numUrbanLandunits, KOKKOS_LAMBDA(const int k) {
+        KELM::parallel_for("ColdLwradUrban", elm->numUrbanLandunits, KOKKOS_LAMBDA(const int k) {
           const double tg = en.t_grnd(k);
           en.eflx_lwrad_out(k) = sb * tg * tg * tg * tg;
         });

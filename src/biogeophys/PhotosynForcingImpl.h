@@ -46,7 +46,7 @@ inline void ComputePhotosynForcing(const PhotosynForcingData &d) {
                    : ((d.nstep < d.t10_period) ? d.nstep : d.t10_period);
   const double acc = static_cast<double>(accper);
 
-  Kokkos::parallel_for(
+  KELM::parallel_for(
       "PhotosynForcing", d.numPatches, KOKKOS_LAMBDA(const int p) {
         d.t10(p) = ((acc - 1.0) * d.t10(p) + d.t_ref2m(p)) / acc;
 

@@ -103,7 +103,7 @@ void Guard(::_p_kELM *elm, kELMErrorCode *status, F &&f) {
 
 void RefreshCombinedGlacier(::_p_kELM *e) {
   const auto g = e->glacier;
-  Kokkos::parallel_for("GlacierRefreshCombined", e->numGlacierColumns,
+  KELM::parallel_for("GlacierRefreshCombined", e->numGlacierColumns,
       KOKKOS_LAMBDA(const int c) {
         for (int j = 0; j < NLEVSNO; ++j) {
           const int sj = KELM::ElmSnowSlot(j);
@@ -124,7 +124,7 @@ void RefreshCombinedGlacier(::_p_kELM *e) {
 
 void ExpandSoilTemperatureGlacier(::_p_kELM *e) {
   const auto g = e->glacier;
-  Kokkos::parallel_for("GlacierExpandSoilTemperature", e->numGlacierColumns,
+  KELM::parallel_for("GlacierExpandSoilTemperature", e->numGlacierColumns,
       KOKKOS_LAMBDA(const int c) {
         for (int j = 0; j < NLEVSNO; ++j) {
           const int sj = KELM::ElmSnowSlot(j);   // _p1 is ELM-ordered
@@ -171,7 +171,7 @@ void CollapseSoilTemperatureGlacier(::_p_kELM *e) {
   const auto g = e->glacier;
   const auto fact_out = e->glacierAux.fact_out;
   const double dtime = e->dtime;
-  Kokkos::parallel_for("GlacierCollapseSoilTemperature", e->numGlacierColumns,
+  KELM::parallel_for("GlacierCollapseSoilTemperature", e->numGlacierColumns,
       KOKKOS_LAMBDA(const int c) {
         for (int j = 0; j < NLEVSNO; ++j) {
           g.t_soisno(c, j)   = g.t_soisno_p1(c, j);
@@ -601,7 +601,7 @@ void SeedGlacierSnicar(::_p_kELM *e, KELM::SnicarData &sd) {
   const bool finetop = e->useFinetopRad;
   sd.use_finetop = finetop;
   sd.cos_slope   = e->glacierAux.cos_slope;
-  Kokkos::parallel_for("SeedGlacierSnicar", e->numGlacierColumns,
+  KELM::parallel_for("SeedGlacierSnicar", e->numGlacierColumns,
       KOKKOS_LAMBDA(const int c) {
         sd.snl(c)    = g.snowsoil.snl(c);
         sd.coszen(c) = finetop ? cell.cosinc(g.col_gridcell(c))
@@ -640,7 +640,7 @@ void kELMAllocateGlacierSurface(kELMType elm, int numCols, kELMErrorCode *status
     // Constant topology and attributes: one bare-ice patch of weight 1 per
     // column, ELM's istice column and landunit type, ice to nlevgrnd.
     const auto g = elm->glacier;
-    Kokkos::parallel_for("GlacierConstantTopology", numCols,
+    KELM::parallel_for("GlacierConstantTopology", numCols,
         KOKKOS_LAMBDA(const int c) {
           g.col_pfti(c) = c;
           g.patch_column(c) = c;
@@ -680,7 +680,7 @@ void kELMGlacierGatherForcing(kELMType elm, kELMErrorCode *status) {
   Guard(elm, status, [&] {
     const auto g = elm->glacier;
     const auto cell = elm->cell;
-    Kokkos::parallel_for("GlacierGatherForcing", elm->numGlacierColumns,
+    KELM::parallel_for("GlacierGatherForcing", elm->numGlacierColumns,
         KOKKOS_LAMBDA(const int c) {
           const int gc = g.col_gridcell(c);
           g.forc_t_col(c)     = cell.forc_t(gc);
@@ -716,7 +716,7 @@ void kELMComputeBeginWaterBalanceGlacier(kELMType elm, kELMErrorCode *status) {
     auto d = BuildBalanceCheckGlacierView(elm);
     KELM::BeginColWaterBalanceColumn(d);
     const auto g = elm->glacier;
-    Kokkos::parallel_for("GlacierStepInit", elm->numGlacierColumns,
+    KELM::parallel_for("GlacierStepInit", elm->numGlacierColumns,
         KOKKOS_LAMBDA(const int c) {
           g.qflx_glcice_diag(c) = 0.0;   // ELM: elm_driver.F90, elm_drv_init
           // ELM elm_drv_init: the snow layers' ice fraction at the start of
@@ -735,7 +735,7 @@ void kELMComputeCanopyHydrologyGlacier(kELMType elm, double dtime,
                                        kELMErrorCode *status) {
   Guard(elm, status, [&] {
     const auto g = elm->glacier;
-    Kokkos::parallel_for("GlacierCanopyHydrology", elm->numGlacierColumns,
+    KELM::parallel_for("GlacierCanopyHydrology", elm->numGlacierColumns,
         KOKKOS_LAMBDA(const int c) {
           KELM::CanopyHydrologyPatchGlacier(c, g);
           KELM::CanopyHydrologyColumn(c, g.snowsoil, dtime, /*urbpoi=*/false,
@@ -750,7 +750,7 @@ void kELMComputeCanopyHydrologyGlacier(kELMType elm, double dtime,
 void kELMComputeSurfaceRadiationGlacier(kELMType elm, kELMErrorCode *status) {
   Guard(elm, status, [&] {
     const auto g = elm->glacier;
-    Kokkos::parallel_for("GlacierSurfaceRadiation", elm->numGlacierColumns,
+    KELM::parallel_for("GlacierSurfaceRadiation", elm->numGlacierColumns,
         KOKKOS_LAMBDA(const int p) { KELM::SurfaceRadiationPatch(p, g, g); });
     Kokkos::fence();
   });
@@ -761,7 +761,7 @@ void kELMComputeCanopyTemperatureGlacier(kELMType elm, kELMErrorCode *status) {
   Guard(elm, status, [&] {
     RefreshCombinedGlacier(elm);
     const auto g = elm->glacier;
-    Kokkos::parallel_for("GlacierCanopyTemperature", elm->numGlacierColumns,
+    KELM::parallel_for("GlacierCanopyTemperature", elm->numGlacierColumns,
         KOKKOS_LAMBDA(const int c) {
           for (int j = 0; j < NLEVTOT; ++j) g.t_ssbef(c, j) = g.t_soisno(c, j);
           g.t_h2osfc_bef(c) = g.t_h2osfc(c);
@@ -777,7 +777,7 @@ void kELMComputeBareGroundFluxesGlacier(kELMType elm, kELMErrorCode *status) {
   Guard(elm, status, [&] {
     RefreshCombinedGlacier(elm);
     const auto g = elm->glacier;
-    Kokkos::parallel_for("GlacierBareGroundFluxes", elm->numGlacierColumns,
+    KELM::parallel_for("GlacierBareGroundFluxes", elm->numGlacierColumns,
         KOKKOS_LAMBDA(const int p) {
           g.ram1(p) = 0.0; g.taux(p) = 0.0; g.tauy(p) = 0.0;
           g.eflx_sh_grnd(p) = 0.0; g.eflx_sh_tot(p) = 0.0;
@@ -810,7 +810,7 @@ void kELMComputeSoilTemperatureGlacier(kELMType elm, kELMErrorCode *status) {
   Guard(elm, status, [&] {
     ExpandSoilTemperatureGlacier(elm);
     auto d = BuildSoilTemperatureGlacierView(elm);
-    Kokkos::parallel_for("GlacierSoilTemperature", elm->numGlacierColumns,
+    KELM::parallel_for("GlacierSoilTemperature", elm->numGlacierColumns,
         KOKKOS_LAMBDA(const int c) { KELM::SoilTemperatureNonUrban(c, d); });
     Kokkos::fence();
     CollapseSoilTemperatureGlacier(elm);
@@ -831,7 +831,7 @@ void kELMComputeSoilFluxesGlacier(kELMType elm, kELMErrorCode *status) {
 void kELMComputeSnowWaterGlacier(kELMType elm, double dtime, kELMErrorCode *status) {
   Guard(elm, status, [&] {
     const auto g = elm->glacier;
-    Kokkos::parallel_for("GlacierSnowWater", elm->numGlacierColumns,
+    KELM::parallel_for("GlacierSnowWater", elm->numGlacierColumns,
         KOKKOS_LAMBDA(const int c) {
           g.snowsoil.qflx_sub_snow(c)      = g.qflx_sub_snow(c);
           g.snowsoil.qflx_dew_snow(c)      = g.qflx_dew_snow(c);
@@ -850,7 +850,7 @@ void kELMComputeSnowWaterGlacier(kELMType elm, double dtime, kELMErrorCode *stat
 void kELMComputeSnowLayersGlacier(kELMType elm, double dtime, kELMErrorCode *status) {
   Guard(elm, status, [&] {
     const auto g = elm->glacier;
-    Kokkos::parallel_for("GlacierSnowLayers", elm->numGlacierColumns,
+    KELM::parallel_for("GlacierSnowLayers", elm->numGlacierColumns,
         KOKKOS_LAMBDA(const int c) {
           KELM::SnowCompactionColumn(c, g.snowsoil, dtime, /*soil=*/false);
           KELM::CombineSnowLayersColumn(c, g.snowsoil, dtime, /*glacier=*/true);
@@ -875,7 +875,7 @@ void kELMComputeSnowLayersGlacier(kELMType elm, double dtime, kELMErrorCode *sta
 void kELMComputeHydrologyDrainageGlacier(kELMType elm, kELMErrorCode *status) {
   Guard(elm, status, [&] {
     const auto g = elm->glacier;
-    Kokkos::parallel_for("GlacierZeroSoilRunoff", elm->numGlacierColumns,
+    KELM::parallel_for("GlacierZeroSoilRunoff", elm->numGlacierColumns,
         KOKKOS_LAMBDA(const int c) {
           g.qflx_drain(c) = 0.0; g.qflx_drain_perched(c) = 0.0;
           g.qflx_surf(c) = 0.0; g.qflx_h2osfc_surf(c) = 0.0;
@@ -909,7 +909,7 @@ void kELMSnowAgeGrainGlacier(kELMType elm, kELMErrorCode *status) {
     auto &sa = elm->glacierSnowAge;
     const auto g = elm->glacier;
     sa.dtime = elm->dtime;
-    Kokkos::parallel_for("SeedGlacierSnowAge", elm->numGlacierColumns,
+    KELM::parallel_for("SeedGlacierSnowAge", elm->numGlacierColumns,
         KOKKOS_LAMBDA(const int c) {
           sa.snl(c)            = g.snowsoil.snl(c);
           sa.filt_flag(c)      = (g.snowsoil.snl(c) < 0) ? 1 : 2;
@@ -932,7 +932,7 @@ void kELMSnowAgeGrainGlacier(kELMType elm, kELMErrorCode *status) {
         });
     Kokkos::fence();
     KELM::SnowAgeGrain(sa, elm->snowAgeTables);
-    Kokkos::parallel_for("HarvestGlacierSnowAge", elm->numGlacierColumns,
+    KELM::parallel_for("HarvestGlacierSnowAge", elm->numGlacierColumns,
         KOKKOS_LAMBDA(const int c) {
           for (int j = 0; j < NLEVSNO; ++j)
             g.snowsoil.snw_rds(c, j) = sa.snw_rds(c, KELM::ElmSnowSlot(j));
@@ -956,7 +956,7 @@ void kELMComputeSurfaceAlbedoGlacier(kELMType elm, kELMErrorCode *status) {
     // ELM SoilAlbedo tests the cosinc_col it is passed (= coszen without
     // fineTOP); the ground and patch albedos below test coszen, as ELM.
     const bool finetop = elm->useFinetopRad;
-    Kokkos::parallel_for("GlacierSoilAlbedo", nc, KOKKOS_LAMBDA(const int c) {
+    KELM::parallel_for("GlacierSoilAlbedo", nc, KOKKOS_LAMBDA(const int c) {
       const int gc = g.col_gridcell(c);
       const bool lit = (finetop ? cell.cosinc(gc) : cell.coszen(gc)) > 0.0;
       g.albsod(c, 0) = lit ? ai0 : 0.0;
@@ -976,7 +976,7 @@ void kELMComputeSurfaceAlbedoGlacier(kELMType elm, kELMErrorCode *status) {
       KELM::SnicarAdRt(elm->glacierSnicarDif, elm->snicarOptics);
       const auto dir = elm->glacierSnicarDir;
       const auto dif = elm->glacierSnicarDif;
-      Kokkos::parallel_for("HarvestGlacierSnicar", nc, KOKKOS_LAMBDA(const int c) {
+      KELM::parallel_for("HarvestGlacierSnicar", nc, KOKKOS_LAMBDA(const int c) {
         for (int j = 0; j <= NLEVSNO; ++j) {
           g.flx_absdv(c, j) = dir.flx_abs(c, j, 0) * (1.0 - dir.albout(c, 0));
           g.flx_absdn(c, j) = dir.flx_abs(c, j, 1) * (1.0 - dir.albout(c, 1));
@@ -989,7 +989,7 @@ void kELMComputeSurfaceAlbedoGlacier(kELMType elm, kELMErrorCode *status) {
       albsni = dif.albout;
     }
 
-    Kokkos::parallel_for("GlacierGroundAndPatchAlbedo", nc, KOKKOS_LAMBDA(const int c) {
+    KELM::parallel_for("GlacierGroundAndPatchAlbedo", nc, KOKKOS_LAMBDA(const int c) {
       const bool lit = cell.coszen(g.col_gridcell(c)) > 0.0;
       const bool snowy = lit && g.snowsoil.h2osno(c) > 0.0;
       const double fsno = g.snowsoil.frac_sno(c);

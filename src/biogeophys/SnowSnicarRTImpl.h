@@ -496,7 +496,7 @@ void SnicarAdRtColumn(const int c, const SnicarData &d,
 /// Dispatch SNICAR-AD over all columns.
 // ELM: SnowSnicarMod :: SNICAR_AD_RT (column dispatch)
 inline void SnicarAdRt(const SnicarData &d, const SnicarOptics &opt) {
-  Kokkos::parallel_for("SNICAR_AD_RT", d.numCols,
+  KELM::parallel_for("SNICAR_AD_RT", d.numCols,
       KOKKOS_LAMBDA(const int c) { SnicarAdRtColumn(c, d, opt); });
   Kokkos::fence();
 }

@@ -179,7 +179,7 @@ static void HydrologyDrainageCommon(HydrologyDrainageData &d, int urban = -1) {
   // First zero all h2osoi_vol (in case some columns are not in filter)
   Kokkos::deep_copy(d.h2osoi_vol, 0.0);
 
-  Kokkos::parallel_for("HydroDrain_Vol", nfc,
+  KELM::parallel_for("HydroDrain_Vol", nfc,
       KOKKOS_LAMBDA(const int fc) { HydrologyDrainageVolColumn(d.filter_nolakec(fc), d); });
   Kokkos::fence();
 
@@ -197,7 +197,7 @@ static void HydrologyDrainageCommon(HydrologyDrainageData &d, int urban = -1) {
   Kokkos::deep_copy(d.h2osoi_liq_depth_intg, 0.0);
   Kokkos::deep_copy(d.h2osoi_ice_depth_intg, 0.0);
 
-  Kokkos::parallel_for("HydroDrain_EndWB", nfc,
+  KELM::parallel_for("HydroDrain_EndWB", nfc,
       KOKKOS_LAMBDA(const int fc) { HydrologyDrainageEndWBColumn(d.filter_nolakec(fc), d); });
   Kokkos::fence();
 
@@ -225,7 +225,7 @@ static void HydrologyDrainageCommon(HydrologyDrainageData &d, int urban = -1) {
   // Fortran nolakec loop: adjust fluxes, compute runoff, irr demand
   // ════════════════════════════════════════════════════════════════════
 
-  Kokkos::parallel_for("HydroDrain_FluxAdj", nfc,
+  KELM::parallel_for("HydroDrain_FluxAdj", nfc,
       KOKKOS_LAMBDA(const int fc) { HydrologyDrainageFluxAdjColumn(d.filter_nolakec(fc), d, urban); });
   Kokkos::fence();
 }

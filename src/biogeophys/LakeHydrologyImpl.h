@@ -728,7 +728,7 @@ static void LakeHydrology(LakeHydrologyData &d) {
   // ================================================================
   // Pass 1: begwb + depth integrals (column loop)
   // ================================================================
-  Kokkos::parallel_for("LakeHydro_begwb", nc, KOKKOS_LAMBDA(const int c) {
+  KELM::parallel_for("LakeHydro_begwb", nc, KOKKOS_LAMBDA(const int c) {
     // ELM snowdp (HydrologyNoDrainage): sampled after LakeTemperature has
     // melted thin snow and before this routine adds the step's snowfall.
     d.snowdp(c) = d.snow_depth(c) * d.frac_sno_eff(c);
@@ -743,7 +743,7 @@ static void LakeHydrology(LakeHydrologyData &d) {
   // ================================================================
   // Pass 2: Precipitation partitioning (patch loop)
   // ================================================================
-  Kokkos::parallel_for("LakeHydro_precip", np, KOKKOS_LAMBDA(const int p) {
+  KELM::parallel_for("LakeHydro_precip", np, KOKKOS_LAMBDA(const int p) {
     int c = d.patchColumn(p);
     int t = d.patchTopounit(p);
 
@@ -766,7 +766,7 @@ static void LakeHydrology(LakeHydrologyData &d) {
   // ================================================================
   // Pass 3: Snow accumulation + sublimation/dew + col averages
   // ================================================================
-  Kokkos::parallel_for("LakeHydro_snow_accum", nc, KOKKOS_LAMBDA(const int c) {
+  KELM::parallel_for("LakeHydro_snow_accum", nc, KOKKOS_LAMBDA(const int c) {
     // Column-level copies from patch (1 pft per lake col, p == c)
     const int p = c; // 1:1 mapping for lakes
     const int t = d.colTopounit(c);
@@ -904,7 +904,7 @@ static void LakeHydrology(LakeHydrologyData &d) {
   // ================================================================
   // Pass 4: Snow dynamics (per-column, inline sub-routines)
   // ================================================================
-  Kokkos::parallel_for("LakeHydro_snow_physics", nc, KOKKOS_LAMBDA(const int c) {
+  KELM::parallel_for("LakeHydro_snow_physics", nc, KOKKOS_LAMBDA(const int c) {
     // ELM builds filter_shlakesnowc here, before SnowWater, and never
     // rebuilds it this step (CombineSnowLayers takes it inout but leaves
     // it). Step 14 zeroes the empty snow slots of every column IN it.
@@ -944,7 +944,7 @@ static void LakeHydrology(LakeHydrologyData &d) {
   // ================================================================
   // Pass 5: Post-snow cleanup (per-column + patch)
   // ================================================================
-  Kokkos::parallel_for("LakeHydro_cleanup", nc, KOKKOS_LAMBDA(const int c) {
+  KELM::parallel_for("LakeHydro_cleanup", nc, KOKKOS_LAMBDA(const int c) {
     const int p = c;
     const int j0 = NLEVSNO - 1;
 
@@ -1057,7 +1057,7 @@ static void LakeHydrology(LakeHydrologyData &d) {
   // ================================================================
   // Pass 6: Water balance + diagnostics (per-column)
   // ================================================================
-  Kokkos::parallel_for("LakeHydro_waterbal", nc, KOKKOS_LAMBDA(const int c) {
+  KELM::parallel_for("LakeHydro_waterbal", nc, KOKKOS_LAMBDA(const int c) {
     const int p = c;
     const int t = d.colTopounit(c);
     const int g = d.colGridcell(c);

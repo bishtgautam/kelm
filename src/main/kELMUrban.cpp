@@ -264,7 +264,7 @@ void RefreshCombinedUrban(const UrbanDevice &dv) {
   // only its own record.
   const UrbanSurfaceRef *R = dv.R;
   const int na = dv.na;
-  Kokkos::parallel_for("RefreshCombinedFromSplitUrban", NSURF * na,
+  KELM::parallel_for("RefreshCombinedFromSplitUrban", NSURF * na,
                        KOKKOS_LAMBDA(const int i) {
     const UrbanSurfaceRef &s = R[i / na];
     const int c = s.filter_urbanc(i % na);
@@ -1071,7 +1071,7 @@ void UrbanCopyCellStatics(_p_kELM &e) {
   const UrbanRoadSoilData soils[5] = {a.noRoadSoil[0], a.noRoadSoil[1], a.noRoadSoil[2],
                                       u.imperviousRoadSoil, u.perviousRoadSoil};
   for (const auto &rs : soils) {
-    Kokkos::parallel_for("UrbanCellStaticsSoil", nl, KOKKOS_LAMBDA(const int k) {
+    KELM::parallel_for("UrbanCellStaticsSoil", nl, KOKKOS_LAMBDA(const int k) {
       const int g = u.gridcell(k);
       rs.topo_slope(k) = cell.topo_slope(g);
       rs.wtfact(k)     = cell.wtfact(g);
@@ -1080,7 +1080,7 @@ void UrbanCopyCellStatics(_p_kELM &e) {
   }
   for (int s = 0; s < NSURF; ++s) {
     const auto en = Energy(u, s);
-    Kokkos::parallel_for("UrbanCellStaticsEnergy", nl, KOKKOS_LAMBDA(const int k) {
+    KELM::parallel_for("UrbanCellStaticsEnergy", nl, KOKKOS_LAMBDA(const int k) {
       en.eflx_bot(k) = 0.0;
     });
   }
@@ -1095,7 +1095,7 @@ void UrbanCopyCellStatics(_p_kELM &e) {
     const auto en = Energy(u, s);
     const bool wet = (s == S_ROOF);
     const auto wa = wet ? Wet(u, s).water : UrbanSurfaceWaterData();
-    Kokkos::parallel_for("UrbanDeepP1", nl, KOKKOS_LAMBDA(const int k) {
+    KELM::parallel_for("UrbanDeepP1", nl, KOKKOS_LAMBDA(const int k) {
       for (int j = nlev; j < NLEVGRND; ++j) {
         en.t_soisno_p1(k, NLEVSNO + 1 + j) = SPVAL;
         if (wet) {
@@ -1109,7 +1109,7 @@ void UrbanCopyCellStatics(_p_kELM &e) {
   for (int s : WET) {
     const auto ss = Wet(u, s).snowsoil;
     const auto wa = Wet(u, s).water;
-    Kokkos::parallel_for("UrbanCellStaticsWet", nl, KOKKOS_LAMBDA(const int k) {
+    KELM::parallel_for("UrbanCellStaticsWet", nl, KOKKOS_LAMBDA(const int k) {
       ss.n_melt(k) = cell.n_melt(u.gridcell(k));
       wa.qflx_irrig(k) = 0.0;
       wa.total_plant_stored_h2o(k) = 0.0;
@@ -1130,7 +1130,7 @@ void UrbanGatherForcing(_p_kELM &e) {
   const CellData *Cl = e.cellDevice.Sync(&e.cell);
   const int nl = dv.nl;
   const bool finetop = e.useFinetopRad;
-  Kokkos::parallel_for("UrbanGatherForcing", nl,
+  KELM::parallel_for("UrbanGatherForcing", nl,
       KOKKOS_LAMBDA(const int k) {
         const UrbanData &u = *U;
         const CellData &cell = *Cl;
@@ -1162,7 +1162,7 @@ void UrbanGatherForcing(_p_kELM &e) {
         }
       });
   {
-    Kokkos::parallel_for("UrbanGatherForcingWet", NWET * nl,
+    KELM::parallel_for("UrbanGatherForcingWet", NWET * nl,
         KOKKOS_LAMBDA(const int i) {
           const UrbanData &u = *U;
           const CellData &cell = *Cl;
@@ -1208,7 +1208,7 @@ void UrbanCanopyHydrology(_p_kELM &e, double dtime) {
   const UrbanSurfaceRef *R = dv.R;
   const int na = dv.na;
   {
-    Kokkos::parallel_for("UrbanCanopyHydrology", NWET * na,
+    KELM::parallel_for("UrbanCanopyHydrology", NWET * na,
         KOKKOS_LAMBDA(const int i) {
           const UrbanSurfaceRef &r = R[WetSurface(i / na)];
           const int c = r.filter_urbanc(i % na);
@@ -1259,7 +1259,7 @@ void UrbanRadiationCoupled(_p_kELM &e) {
   ComputeUrbanRadiation(e, U);
 
   {
-    Kokkos::parallel_for("UrbanRadiationPatch", NSURF * nl, KOKKOS_LAMBDA(const int i) {
+    KELM::parallel_for("UrbanRadiationPatch", NSURF * nl, KOKKOS_LAMBDA(const int i) {
       const UrbanData &u = *U;
       const auto &en = Energy(u, i / nl);
       const int k = i % nl;
@@ -1293,7 +1293,7 @@ void UrbanCanopyTemperature(_p_kELM &e) {
   const int na = dv.na;
   {
     KELM_TIMER("kELM::CanopyTemperature::UrbanKernel", 2);
-    Kokkos::parallel_for("UrbanCanopyTemperature", NSURF * na,
+    KELM::parallel_for("UrbanCanopyTemperature", NSURF * na,
         KOKKOS_LAMBDA(const int i) {
           const UrbanData &u = *U;
           const UrbanSurfaceRef &r = R[i / na];
@@ -1419,7 +1419,7 @@ void UrbanFluxesCoupled(_p_kELM &e) {
   const int na = dv.na;
   const double pondmx_urban = e.pondmx_urban;
 
-  Kokkos::parallel_for("UrbanFluxesPrep", nl, KOKKOS_LAMBDA(const int k) {
+  KELM::parallel_for("UrbanFluxesPrep", nl, KOKKOS_LAMBDA(const int k) {
     const UrbanData &u = *U;
     if (u.active(k) == 0) return;
     // ELM's fwet from snow depth, else from the top layer's water against
@@ -1442,7 +1442,7 @@ void UrbanFluxesCoupled(_p_kELM &e) {
   ComputeUrbanFluxes(e, U);
 
   {
-    Kokkos::parallel_for("UrbanFluxesPost", NSURF * na, KOKKOS_LAMBDA(const int i) {
+    KELM::parallel_for("UrbanFluxesPost", NSURF * na, KOKKOS_LAMBDA(const int i) {
       const UrbanData &u = *U;
       const int s = i / na;
       const UrbanSurfaceRef &r = R[s];
@@ -1477,7 +1477,7 @@ void UrbanFluxesCoupled(_p_kELM &e) {
     });
   }
 
-  Kokkos::parallel_for("UrbanBuildingTemperature", nl, KOKKOS_LAMBDA(const int k) {
+  KELM::parallel_for("UrbanBuildingTemperature", nl, KOKKOS_LAMBDA(const int k) {
     const UrbanData &u = *U;
     if (u.active(k) == 0) return;
     // Building temperature from the inner roof and wall layers.
@@ -1525,7 +1525,7 @@ void UrbanSoilTemperature(_p_kELM &e) {
   const double sb = SB;
 
   // Building temperature set points.
-  Kokkos::parallel_for("UrbanBuildingSetPoints", nl, KOKKOS_LAMBDA(const int k) {
+  KELM::parallel_for("UrbanBuildingSetPoints", nl, KOKKOS_LAMBDA(const int k) {
     const UrbanData &u = *U;
     if (u.active(k) == 0) return;
     u.coolOn(k) = 0;
@@ -1543,7 +1543,7 @@ void UrbanSoilTemperature(_p_kELM &e) {
   RefreshCombinedUrban(dv);
 
   {
-    Kokkos::parallel_for("UrbanGroundHeatAndThermProp", NSURF * na,
+    KELM::parallel_for("UrbanGroundHeatAndThermProp", NSURF * na,
         KOKKOS_LAMBDA(const int i) {
           const UrbanData &u = *U;
           const int s = i / na;
@@ -1640,7 +1640,7 @@ void UrbanSoilTemperature(_p_kELM &e) {
     for (int s = 0; s < NSURF; ++s) d[s] = BuildSoilTemperatureViewUrban(Handle(e), dv.ref[s]);
     const SoilTemperatureData *D = dv.cache->soilTemperatureDevice.Sync(d, NSURF);
     const int nl = dv.nl;
-    Kokkos::parallel_for("SoilTemperatureUrban", NSURF * nl, KOKKOS_LAMBDA(const int i) {
+    KELM::parallel_for("SoilTemperatureUrban", NSURF * nl, KOKKOS_LAMBDA(const int i) {
       const int s = i / nl, c = i % nl;
       const UrbanSurfaceRef &r = R[s];
       ExpandSoilTemperatureColumnUrban(r, c);
@@ -1652,7 +1652,7 @@ void UrbanSoilTemperature(_p_kELM &e) {
 
   // Air conditioning / heating from the building heat flux.
   {
-    Kokkos::parallel_for("UrbanAcHeat", NSURF * na, KOKKOS_LAMBDA(const int i) {
+    KELM::parallel_for("UrbanAcHeat", NSURF * na, KOKKOS_LAMBDA(const int i) {
       const UrbanData &u = *U;
       const auto &en = Energy(u, i / na);
       const int k = R[0].filter_urbanc(i % na);
@@ -1691,7 +1691,7 @@ void UrbanSoilFluxes(_p_kELM &e) {
   }
   // Column transpiration, RootWaterUpdate's driver (one patch per column).
   {
-    Kokkos::parallel_for("UrbanTranVegCol", NWET * na, KOKKOS_LAMBDA(const int i) {
+    KELM::parallel_for("UrbanTranVegCol", NWET * na, KOKKOS_LAMBDA(const int i) {
       const UrbanSurfaceRef &r = R[WetSurface(i / na)];
       const int c = r.filter_urbanc(i % na);
       r.water.qflx_tran_veg_col(c) = r.water.qflx_tran_veg(r.ident(c));
@@ -1711,7 +1711,7 @@ void UrbanSnowWater(_p_kELM &e, double dtime) {
   const UrbanSurfaceRef *R = dv.R;
   const int na = dv.na;
   {
-    Kokkos::parallel_for("UrbanSnowWater", NWET * na, KOKKOS_LAMBDA(const int i) {
+    KELM::parallel_for("UrbanSnowWater", NWET * na, KOKKOS_LAMBDA(const int i) {
       const UrbanSurfaceRef &r = R[WetSurface(i / na)];
       const int c = r.filter_urbanc(i % na);
       const int p = r.ident(c);
@@ -1743,7 +1743,7 @@ void UrbanSurfaceRunoffInfiltration(_p_kELM &e) {
   const SurfaceRunoffInfiltrationData *D = dv.cache->runoffDevice.Sync(d, NWET);
   const UrbanData *U = dv.U;
   const int nl = dv.nl;
-  Kokkos::parallel_for("UrbanSurfaceRunoffInfiltration", NWET * nl, KOKKOS_LAMBDA(const int i) {
+  KELM::parallel_for("UrbanSurfaceRunoffInfiltration", NWET * nl, KOKKOS_LAMBDA(const int i) {
     const SurfaceRunoffInfiltrationData &s = D[i / nl];
     const int c = i % nl;
     ZeroSurfaceRunoffInfiltrationColumn(c, s);
@@ -1790,7 +1790,7 @@ void UrbanWaterTable(_p_kELM &e) {
   const int na = dv.na;
   const double dt = e.dtime;
   {
-    Kokkos::parallel_for("UrbanCondensation", NWET * na, KOKKOS_LAMBDA(const int i) {
+    KELM::parallel_for("UrbanCondensation", NWET * na, KOKKOS_LAMBDA(const int i) {
       const UrbanSurfaceRef &r = R[WetSurface(i / na)];
       const int c = r.filter_urbanc(i % na);
       const int ct = r.itype(c);
@@ -1830,7 +1830,7 @@ void UrbanSnowLayers(_p_kELM &e, double dtime) {
   const UrbanSurfaceRef *R = dv.R;
   const int na = dv.na;
   {
-    Kokkos::parallel_for("UrbanSnowLayers", NSURF * na, KOKKOS_LAMBDA(const int i) {
+    KELM::parallel_for("UrbanSnowLayers", NSURF * na, KOKKOS_LAMBDA(const int i) {
       const int s = i / na;
       const UrbanSurfaceRef &r = R[s];
       const bool wet = (s == S_ROOF || s == S_IMPR || s == S_PERR);
@@ -1898,7 +1898,7 @@ void UrbanHydrologyDrainage(_p_kELM &e) {
   const UrbanSurfaceRef *R = dv.R;
   const UrbanData *U = dv.U;
   const int nl = dv.nl;
-  Kokkos::parallel_for("UrbanHydrologyDrainage", NWET * nl, KOKKOS_LAMBDA(const int i) {
+  KELM::parallel_for("UrbanHydrologyDrainage", NWET * nl, KOKKOS_LAMBDA(const int i) {
     const int w = i / nl, c = i % nl;
     const bool active = U->active(c) != 0;
     if (active && w < 2) {
@@ -1935,7 +1935,7 @@ void UrbanBalanceCheck(_p_kELM &e) {
     ColWaterBalanceCheckColumn(d);          // snow-mass check, and errh2o below is redone
   }
   {
-    Kokkos::parallel_for("UrbanWaterBalanceCheck", NWET * na, KOKKOS_LAMBDA(const int i) {
+    KELM::parallel_for("UrbanWaterBalanceCheck", NWET * na, KOKKOS_LAMBDA(const int i) {
       const UrbanSurfaceRef &r = R[WetSurface(i / na)];
       const int c = r.filter_urbanc(i % na);
       const int t = r.gridcell(c);
@@ -1950,7 +1950,7 @@ void UrbanBalanceCheck(_p_kELM &e) {
     });
   }
   {
-    Kokkos::parallel_for("UrbanEnergyBalanceCheck", NSURF * na, KOKKOS_LAMBDA(const int i) {
+    KELM::parallel_for("UrbanEnergyBalanceCheck", NSURF * na, KOKKOS_LAMBDA(const int i) {
       const auto &en = Energy(*U, i / na);
       const int p = R[0].filter_urbanc(i % na);
       en.errsol(p) = SPVAL;
@@ -1977,7 +1977,7 @@ void UrbanSurfaceAlbedo(_p_kELM &e) {
   const UrbanData *U = dv.U;
   const auto coszen = e.cell.coszen;
   const int nl = dv.nl;
-  Kokkos::parallel_for("UrbanAlbedoPrep", nl, KOKKOS_LAMBDA(const int k) {
+  KELM::parallel_for("UrbanAlbedoPrep", nl, KOKKOS_LAMBDA(const int k) {
     const UrbanData &u = *U;
     if (u.active(k) == 0) return;
     u.coszen(k) = coszen(u.gridcell(k));
