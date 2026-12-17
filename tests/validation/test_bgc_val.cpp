@@ -37,8 +37,9 @@
 ///   - nitrif_denitrif;
 ///   - Allocation2_ResolveNPLimit (RD), on the potential pmnf/pmpf;
 ///   - all of SoilLittDecompAlloc chained, reading nothing from bgc_s3.
-/// PlantCNPAlloc_RD (phase 3) runs before bgc_s3 and rescales the plant
-/// uptake fields, so those wait for its port. exp(-X) fields
+///   - PlantCNPAlloc_RD (phase 3, in SoilLittDecompAlloc2): DistributeN_RD
+///     per soil patch and the rescale of the column uptake, on Allocation2's
+///     replayed fpg/fpg_p and uptake (the rescaled fields are graded here). exp(-X) fields
 /// (anaerobic_frac, pot_f_denit_vr, f_denit_vr) are graded on ln(value),
 /// cancelling N immobilization against potential_immob_vr, fractions
 /// absolutely. KELM_BGC_DEBUG=1 prints each Allocation2 mismatch.
@@ -1019,6 +1020,161 @@ TEST_P(BgcGroupC, SoilLittDecompAllocChained) {
   }
   w.Print(GetParam() + ": SoilLittDecompAlloc chained, " + std::to_string(steps.size()) + " steps");
   EXPECT_LE(w.Max(), RTOL);
+}
+
+/// Phase 3: PlantCNPAlloc_RD on top of Allocation2 (replayed as in its own
+/// test), then DistributeN_RD per soil patch and the column rescale.
+/// Patch members not written for a PFT (woody fluxes of a non-woody PFT,
+/// downreg where gpp <= 0) keep their bgc_s2 values, as in ELM.
+using DnMember = std::pair<const char *, double KELM::DistributeNPatch::*>;
+const DnMember kDnOut[] = {
+    {"veg_nf%sminn_to_npool", &KELM::DistributeNPatch::sminn_to_npool},
+    {"veg_pf%sminp_to_ppool", &KELM::DistributeNPatch::sminp_to_ppool},
+    {"veg_nf%plant_nalloc", &KELM::DistributeNPatch::plant_nalloc},
+    {"veg_pf%plant_palloc", &KELM::DistributeNPatch::plant_palloc},
+    {"veg_cf%plant_calloc", &KELM::DistributeNPatch::plant_calloc},
+    {"veg_cf%excess_cflux", &KELM::DistributeNPatch::excess_cflux},
+    {"veg_nf%retransn_to_npool", &KELM::DistributeNPatch::retransn_to_npool},
+    {"veg_pf%retransp_to_ppool", &KELM::DistributeNPatch::retransp_to_ppool},
+    {"veg_cf%psnsun_to_cpool", &KELM::DistributeNPatch::psnsun_to_cpool},
+    {"veg_cf%psnshade_to_cpool", &KELM::DistributeNPatch::psnshade_to_cpool},
+    {"cnstate_vars%downreg_patch", &KELM::DistributeNPatch::downreg},
+    {"veg_cf%cpool_to_leafc", &KELM::DistributeNPatch::cpool_to_leafc},
+    {"veg_cf%cpool_to_leafc_storage", &KELM::DistributeNPatch::cpool_to_leafc_storage},
+    {"veg_cf%cpool_to_frootc", &KELM::DistributeNPatch::cpool_to_frootc},
+    {"veg_cf%cpool_to_frootc_storage", &KELM::DistributeNPatch::cpool_to_frootc_storage},
+    {"veg_cf%cpool_to_livestemc", &KELM::DistributeNPatch::cpool_to_livestemc},
+    {"veg_cf%cpool_to_livestemc_storage", &KELM::DistributeNPatch::cpool_to_livestemc_storage},
+    {"veg_cf%cpool_to_deadstemc", &KELM::DistributeNPatch::cpool_to_deadstemc},
+    {"veg_cf%cpool_to_deadstemc_storage", &KELM::DistributeNPatch::cpool_to_deadstemc_storage},
+    {"veg_cf%cpool_to_livecrootc", &KELM::DistributeNPatch::cpool_to_livecrootc},
+    {"veg_cf%cpool_to_livecrootc_storage", &KELM::DistributeNPatch::cpool_to_livecrootc_storage},
+    {"veg_cf%cpool_to_deadcrootc", &KELM::DistributeNPatch::cpool_to_deadcrootc},
+    {"veg_cf%cpool_to_deadcrootc_storage", &KELM::DistributeNPatch::cpool_to_deadcrootc_storage},
+    {"veg_cf%cpool_to_gresp_storage", &KELM::DistributeNPatch::cpool_to_gresp_storage},
+    {"veg_nf%npool_to_leafn", &KELM::DistributeNPatch::npool_to_leafn},
+    {"veg_nf%npool_to_leafn_storage", &KELM::DistributeNPatch::npool_to_leafn_storage},
+    {"veg_nf%npool_to_frootn", &KELM::DistributeNPatch::npool_to_frootn},
+    {"veg_nf%npool_to_frootn_storage", &KELM::DistributeNPatch::npool_to_frootn_storage},
+    {"veg_nf%npool_to_livestemn", &KELM::DistributeNPatch::npool_to_livestemn},
+    {"veg_nf%npool_to_livestemn_storage", &KELM::DistributeNPatch::npool_to_livestemn_storage},
+    {"veg_nf%npool_to_deadstemn", &KELM::DistributeNPatch::npool_to_deadstemn},
+    {"veg_nf%npool_to_deadstemn_storage", &KELM::DistributeNPatch::npool_to_deadstemn_storage},
+    {"veg_nf%npool_to_livecrootn", &KELM::DistributeNPatch::npool_to_livecrootn},
+    {"veg_nf%npool_to_livecrootn_storage", &KELM::DistributeNPatch::npool_to_livecrootn_storage},
+    {"veg_nf%npool_to_deadcrootn", &KELM::DistributeNPatch::npool_to_deadcrootn},
+    {"veg_nf%npool_to_deadcrootn_storage", &KELM::DistributeNPatch::npool_to_deadcrootn_storage},
+    {"veg_pf%ppool_to_leafp", &KELM::DistributeNPatch::ppool_to_leafp},
+    {"veg_pf%ppool_to_leafp_storage", &KELM::DistributeNPatch::ppool_to_leafp_storage},
+    {"veg_pf%ppool_to_frootp", &KELM::DistributeNPatch::ppool_to_frootp},
+    {"veg_pf%ppool_to_frootp_storage", &KELM::DistributeNPatch::ppool_to_frootp_storage},
+    {"veg_pf%ppool_to_livestemp", &KELM::DistributeNPatch::ppool_to_livestemp},
+    {"veg_pf%ppool_to_livestemp_storage", &KELM::DistributeNPatch::ppool_to_livestemp_storage},
+    {"veg_pf%ppool_to_deadstemp", &KELM::DistributeNPatch::ppool_to_deadstemp},
+    {"veg_pf%ppool_to_deadstemp_storage", &KELM::DistributeNPatch::ppool_to_deadstemp_storage},
+    {"veg_pf%ppool_to_livecrootp", &KELM::DistributeNPatch::ppool_to_livecrootp},
+    {"veg_pf%ppool_to_livecrootp_storage", &KELM::DistributeNPatch::ppool_to_livecrootp_storage},
+    {"veg_pf%ppool_to_deadcrootp", &KELM::DistributeNPatch::ppool_to_deadcrootp},
+    {"veg_pf%ppool_to_deadcrootp_storage", &KELM::DistributeNPatch::ppool_to_deadcrootp_storage}};
+
+TEST_P(BgcGroupC, PlantCNPAllocRD) {
+  BgcRecording rec(GetParam());
+  if (!rec.Has(rec.init_ts, "bgc_init:pft%grpnow") || rec.Steps("bgc_s2", "bgc_s3").empty())
+    GTEST_SKIP() << "no phase-3 records in " << GetParam();
+  const auto steps = rec.Steps("bgc_s2", "bgc_s3");
+  const int nlev = static_cast<int>(rec.param("nlevdecomp"));
+  constexpr int NP = KELM::DECOMP_CN_NPOOLS, NT = KELM::DECOMP_CN_NTRANS;
+  const std::string s2 = "bgc_s2", s3 = "bgc_s3";
+  int nstor_branch = 0, n_limited_alloc = 0, downreg_set = 0, np = 0;
+  auto run = [&](double leafcn_scale, Worst &w) {
+  for (int ts : steps) {
+    const auto &itype = rec.i(ts, s2, "itype");
+    const auto &pcol = rec.i(ts, s2, "patch_column");
+    const auto &soilc = rec.i(ts, s2, "soilc");
+    const auto &wtcol = rec.d(ts, s2, "wtcol");
+    for (size_t kc = 0; kc < soilc.size(); ++kc) {
+      DecompColumnIn d = LoadDecompIn(rec, ts, static_cast<int>(kc), 1.0);
+      std::vector<double> pmnf(nlev * NT), pmpf(nlev * NT), pl(nlev * NT), cn(nlev * NP), cp(nlev * NP),
+          a(nlev), b(nlev), c(nlev), e(nlev), f(nlev);
+      KELM::SoilLittDecompAllocPotentialColumn(d.con, nlev, d.cp.data(), d.np.data(), d.pp.data(),
+                                               d.dk.data(), d.rf.data(), d.pf.data(), pmnf.data(),
+                                               pmpf.data(), pl.data(), cn.data(), cp.data(), a.data(),
+                                               b.data(), c.data(), e.data(), f.data());
+      Alloc2Run r;
+      ReplayAlloc2(rec, ts, static_cast<int>(kc), 1.0, pmnf, pmpf, nullptr, nullptr, nullptr, nullptr,
+                   nullptr, r);
+      double nup = 0.0, pup = 0.0, n_new = 0.0, p_new = 0.0;
+      for (size_t k = 0; k < itype.size(); ++k) {
+        if (pcol[k] != soilc[kc]) continue;
+        const int ivt = itype[k];
+        auto vp = [&](const std::string &m) { return rec.param1("vp%" + m)[ivt]; };
+        KELM::AllocPftParams fp{vp("woody"), vp("froot_leaf"), vp("croot_stem"), vp("stem_leaf"),
+                                vp("flivewd"), rec.param1("pft%grperc")[ivt],
+                                vp("leafcn") * leafcn_scale, vp("frootcn"), vp("livewdcn"),
+                                vp("deadwdcn"), vp("leafcp"), vp("frootcp"), vp("livewdcp"),
+                                vp("deadwdcp"), rec.param1("pft%grpnow")[ivt], vp("fcur"), vp("nstor"),
+                                vp("br_xr")};
+        auto in = [&](const std::string &m) { return rec.d(ts, s2, m)[k]; };
+        KELM::DistributeNPatch st{};
+        for (const auto &m : kDnOut) st.*(m.second) = in(m.first);  // unwritten members keep bgc_s2's
+        st.annsum_npp = in("veg_cf%annsum_npp");
+        st.plant_ndemand = in("veg_nf%plant_ndemand");
+        st.plant_pdemand = in("veg_pf%plant_pdemand");
+        st.fpg = r.o.fpg;
+        st.fpg_p = r.o.fpg_p;
+        st.c_allometry = in("cnstate_vars%c_allometry_patch");
+        st.n_allometry = in("cnstate_vars%n_allometry_patch");
+        st.p_allometry = in("cnstate_vars%p_allometry_patch");
+        st.npool = in("veg_ns%npool");
+        st.ppool = in("veg_ps%ppool");
+        st.availc = in("veg_cf%availc");
+        st.gpp = in("veg_cf%gpp_before_downreg");
+        // PlantCNPAlloc_RD's column uptake, before DistributeN_RD (itype != noveg).
+        if (ivt != 0) {
+          nup = nup + st.plant_ndemand * r.o.fpg * wtcol[k];
+          pup = pup + st.plant_pdemand * r.o.fpg_p * wtcol[k];
+        }
+        KELM::DistributeNRDPatch(fp, st);
+        ++np;
+        if (fp.nstor > 1e-6) ++nstor_branch;
+        if (st.plant_nalloc * (st.c_allometry / st.n_allometry) <= st.plant_palloc * (st.c_allometry / st.p_allometry) + 0.0)
+          ++n_limited_alloc;
+        if (st.gpp > 0.0) ++downreg_set;
+        if (wtcol[k] > 0.0) {  // p2c_1d_filter
+          n_new = n_new + st.sminn_to_npool * wtcol[k];
+          p_new = p_new + st.sminp_to_ppool * wtcol[k];
+        }
+        for (const auto &m : kDnOut) w.Add(m.first, st.*(m.second), rec.d(ts, s3, m.first)[k]);
+      }
+      w.Add("col_nf%plant_n_uptake_flux", nup, rec.d(ts, s3, "col_nf%plant_n_uptake_flux")[kc]);
+      w.Add("col_pf%plant_p_uptake_flux", pup, rec.d(ts, s3, "col_pf%plant_p_uptake_flux")[kc]);
+      double nto = r.o.sminn_to_plant, pto = r.o.sminp_to_plant;
+      KELM::PlantCNPAllocRDRescaleColumn(nlev, n_new, p_new, nto, pto, r.lay[11].data(), r.lay[4].data(),
+                                         r.lay[5].data(), r.lay[16].data());
+      w.Add("col_nf%sminn_to_plant", nto, rec.d(ts, s3, "col_nf%sminn_to_plant")[kc]);
+      w.Add("col_pf%sminp_to_plant", pto, rec.d(ts, s3, "col_pf%sminp_to_plant")[kc]);
+      for (int m : {4, 5, 11, 16}) {
+        const int n = rec.n2(ts, s3, kAlloc2Lay[m]);
+        for (int j = 0; j < nlev; ++j)
+          w.Add(kAlloc2Lay[m], r.lay[m][j], rec.d2(ts, s3, kAlloc2Lay[m])[kc * n + j]);
+      }
+    }
+  }
+  };
+  Worst w;
+  run(1.0, w);
+  w.Print(GetParam() + ": PlantCNPAlloc_RD, " + std::to_string(np) + " patch-steps, nstor > 1e-6 on " +
+          std::to_string(nstor_branch) + ", N-limited allocation on " + std::to_string(n_limited_alloc) +
+          ", gpp > 0 on " + std::to_string(downreg_set) +
+          " (nstor < 1e-6, which re-splits retranslocation, is not exercised when this is all)");
+  EXPECT_LE(w.Max(), RTOL);
+  // Negative control: leafcn * (1 + 1e-6) must move npool_to_leafn.
+  Worst wc;
+  run(1.0 + 1.0e-6, wc);
+  double moved = 0.0;
+  for (auto &kv : wc.v)
+    if (kv.first == "veg_nf%npool_to_leafn") moved = kv.second;
+  EXPECT_GT(moved, 100.0 * RTOL) << "negative control (leafcn) did not move npool_to_leafn";
 }
 
 std::vector<std::string> Params() {

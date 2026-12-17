@@ -21,6 +21,7 @@ cnstate_vars%annmax_retransp_patch
 cnstate_vars%annsum_potential_gpp_patch
 cnstate_vars%c_allometry_patch
 cnstate_vars%croot_prof_patch
+cnstate_vars%downreg_patch
 cnstate_vars%fpg_col
 cnstate_vars%fpg_p_col
 cnstate_vars%fpi_col
@@ -77,6 +78,7 @@ col_nf%n2_n2o_ratio_denit_vr
 col_nf%ndep_to_sminn
 col_nf%net_nmin_vr
 col_nf%nfix_to_sminn
+col_nf%plant_n_uptake_flux
 col_nf%plant_ndemand
 col_nf%pmnf_decomp_cascade#*
 col_nf%pot_f_denit_vr
@@ -106,6 +108,7 @@ col_pf%decomp_cascade_sminp_flux_vr#*
 col_pf%gross_pmin_vr
 col_pf%net_pmin_vr
 col_pf%pdep_to_sminp
+col_pf%plant_p_uptake_flux
 col_pf%plant_pdemand
 col_pf%pmpf_decomp_cascade#*
 col_pf%potential_immob_p
@@ -126,6 +129,7 @@ nitr%*
 nlevdecomp
 nlevdecomp_full
 pft%grperc
+pft%grpnow
 pft%rootprof_beta
 pftspecific_rootingprofile
 photosyns_vars%lmrsha_patch
@@ -147,7 +151,9 @@ spinup_state
 surfprof_exp
 veg_cf%annsum_npp
 veg_cf%availc
+veg_cf%cpool_to_*
 veg_cf%cpool_to_xsmrpool
+veg_cf%excess_cflux
 veg_cf%froot_curmr
 veg_cf%froot_mr
 veg_cf%froot_xsmr
@@ -164,6 +170,7 @@ veg_cf%livecroot_xsmr
 veg_cf%livestem_curmr
 veg_cf%livestem_mr
 veg_cf%livestem_xsmr
+veg_cf%plant_calloc
 veg_cf%psnshade_to_cpool
 veg_cf%psnsun_to_cpool
 veg_cf%xr
@@ -173,17 +180,25 @@ veg_cs%leafc
 veg_cs%xsmrpool
 veg_es%t_ref2m
 veg_nf%avail_retransn
+veg_nf%npool_to_*
+veg_nf%plant_nalloc
 veg_nf%plant_ndemand
 veg_nf%retransn_to_npool
+veg_nf%sminn_to_npool
 veg_ns%benefit_pgpp_pleafc
 veg_ns%frootn
 veg_ns%grainn
 veg_ns%livecrootn
 veg_ns%livestemn
+veg_ns%npool
 veg_ns%retransn
 veg_pf%avail_retransp
+veg_pf%plant_palloc
 veg_pf%plant_pdemand
+veg_pf%ppool_to_*
 veg_pf%retransp_to_ppool
+veg_pf%sminp_to_ppool
+veg_ps%ppool
 veg_ps%retransp
 vp%*
 vp%br_xr

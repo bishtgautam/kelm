@@ -4,8 +4,9 @@
 /// @file AllocationImpl.h
 /// Plant N and P demand, allocation phase 1 (ELM AllocationMod ::
 /// Allocation1_PlantNPDemand / TotalNPDemand), kELM BGC plan B4 group (b),
-/// and the competition for mineral N and P, phase 2
-/// (Allocation2_ResolveNPLimit, RD), group (c).
+/// the competition for mineral N and P, phase 2
+/// (Allocation2_ResolveNPLimit, RD), and the allocation to tissues, phase 3
+/// (PlantCNPAlloc_RD, DistributeN_RD), group (c).
 ///
 /// Scalar KOKKOS_INLINE_FUNCTIONs on ELM's own inputs, graded by
 /// test_bgc_val (bgc_s1 -> bgc_s2). Configuration covered: nu_com = 'RD',
@@ -31,7 +32,30 @@ struct AllocPftParams {
   double grperc;      // ELM: pftvarcon grperc
   double leafcn, frootcn, livewdcn, deadwdcn;  // ELM: veg_vp%*cn
   double leafcp, frootcp, livewdcp, deadwdcp;  // ELM: veg_vp%*cp
+  // Phase 3 (DistributeN_RD) only.
+  double grpnow;  // ELM: pftvarcon grpnow
+  double fcur;    // ELM: veg_vp%fcur
+  double nstor;   // ELM: veg_vp%nstor
+  double br_xr;   // ELM: veg_vp%br_xr
 };
+
+/// New stem C per new leaf C (f3), shared by phases 1 and 3, which write
+/// it the same way: for stem_leaf == -1 with default-real (single
+/// precision) literals 2.7 and 0.004, otherwise with r8 literals.
+// kELM-only: an expression ELM repeats in TotalNPDemand and DistributeN_RD
+KOKKOS_INLINE_FUNCTION
+double AllocStemLeafRatio(double stem_leaf, double annsum_npp) {
+  if (stem_leaf < 0.0) {
+    if (stem_leaf == -1.0)
+      return Kokkos::fmax((static_cast<double>(2.7f) /
+                           (1.0 + Kokkos::exp(-static_cast<double>(0.004f) * (annsum_npp - 300.0)))) -
+                              0.4,
+                          0.2);
+    return Kokkos::fmax((-1.0 * stem_leaf * 2.7) / (1.0 + Kokkos::exp(-0.004 * (annsum_npp - 300.0))) - 0.4,
+                        0.2);
+  }
+  return stem_leaf;
+}
 
 /// TotalNPDemand's patch state: inputs, in/out accumulators and outputs.
 struct NPDemandPatch {
@@ -108,23 +132,7 @@ void TotalNPDemandPatch(const AllocPftParams &f, double dayscrecover, double dt,
 
   const double f1 = f.froot_leaf;
   const double f2 = f.croot_stem;
-  double f3;
-  if (f.stem_leaf < 0.0) {
-    if (f.stem_leaf == -1.0) {
-      // ELM: default-real literals 2.7 and 0.004 (single precision).
-      f3 = Kokkos::fmax((static_cast<double>(2.7f) /
-                         (1.0 + Kokkos::exp(-static_cast<double>(0.004f) * (s.annsum_npp - 300.0)))) -
-                            0.4,
-                        0.2);
-    } else {
-      f3 = Kokkos::fmax((-1.0 * f.stem_leaf * 2.7) /
-                                (1.0 + Kokkos::exp(-0.004 * (s.annsum_npp - 300.0))) -
-                            0.4,
-                        0.2);
-    }
-  } else {
-    f3 = f.stem_leaf;
-  }
+  const double f3 = AllocStemLeafRatio(f.stem_leaf, s.annsum_npp);
   const double f4 = f.flivewd;
   const double g1 = f.grperc;
   const double cnl = f.leafcn, cnfr = f.frootcn, cnlw = f.livewdcn, cndw = f.deadwdcn;
@@ -439,6 +447,182 @@ void Allocation2ResolveNPLimitColumn(const Alloc2Params &p, int nlevdecomp, int 
   else o.fpg_p = 1.0;
   if (o.potential_immob_p > 0.0) o.fpi_p = o.actual_immob_p / o.potential_immob_p;
   else o.fpi_p = 1.0;
+}
+
+
+// ---------------------------------------------------------------------------
+// Allocation phase 3, B4 group (c): PlantCNPAlloc_RD and DistributeN_RD,
+// CNP, non-crop (iscft is .false.: the crop and grain branches are not
+// ported), no C13/C14.
+
+/// One soil patch through DistributeN_RD: inputs, in/out, outputs.
+struct DistributeNPatch {
+  // Inputs.
+  double annsum_npp;                    // ELM: veg_cf%annsum_npp
+  double plant_ndemand, plant_pdemand;  // ELM: veg_nf%plant_ndemand, veg_pf%plant_pdemand
+  double fpg, fpg_p;                    // ELM: cnstate_vars%fpg_col, fpg_p_col (the patch's column)
+  double c_allometry, n_allometry, p_allometry;  // ELM: cnstate_vars%*_allometry_patch
+  double npool, ppool;                  // ELM: veg_ns%npool, veg_ps%ppool
+  double availc;                        // ELM: veg_cf%availc
+  double gpp;                           // ELM: veg_cf%gpp_before_downreg
+  // In/out.
+  double retransn_to_npool, retransp_to_ppool;  // ELM: veg_nf%retransn_to_npool, veg_pf%retransp_to_ppool
+  double psnsun_to_cpool, psnshade_to_cpool;    // ELM: veg_cf%psnsun_to_cpool, psnshade_to_cpool
+  double downreg;  // ELM: cnstate_vars%downreg_patch (written only where gpp > 0)
+  // Outputs.
+  double sminn_to_npool, sminp_to_ppool;  // ELM: veg_nf%sminn_to_npool, veg_pf%sminp_to_ppool
+  double plant_nalloc, plant_palloc, plant_calloc;  // ELM: veg_nf/veg_pf/veg_cf%plant_*alloc
+  double excess_cflux;                    // ELM: veg_cf%excess_cflux
+  double cpool_to_leafc, cpool_to_leafc_storage, cpool_to_frootc, cpool_to_frootc_storage,
+      cpool_to_livestemc, cpool_to_livestemc_storage, cpool_to_deadstemc,
+      cpool_to_deadstemc_storage, cpool_to_livecrootc, cpool_to_livecrootc_storage,
+      cpool_to_deadcrootc, cpool_to_deadcrootc_storage, cpool_to_gresp_storage;  // ELM: veg_cf%cpool_to_*
+  double npool_to_leafn, npool_to_leafn_storage, npool_to_frootn, npool_to_frootn_storage,
+      npool_to_livestemn, npool_to_livestemn_storage, npool_to_deadstemn,
+      npool_to_deadstemn_storage, npool_to_livecrootn, npool_to_livecrootn_storage,
+      npool_to_deadcrootn, npool_to_deadcrootn_storage;  // ELM: veg_nf%npool_to_*
+  double ppool_to_leafp, ppool_to_leafp_storage, ppool_to_frootp, ppool_to_frootp_storage,
+      ppool_to_livestemp, ppool_to_livestemp_storage, ppool_to_deadstemp,
+      ppool_to_deadstemp_storage, ppool_to_livecrootp, ppool_to_livecrootp_storage,
+      ppool_to_deadcrootp, ppool_to_deadcrootp_storage;  // ELM: veg_pf%ppool_to_*
+};
+
+/// Allocation of one soil patch's C, N and P to its tissues, after the
+/// soil competition (fpg, fpg_p). Woody tissue fluxes are written only for
+/// woody PFTs, as in ELM.
+// ELM: AllocationMod :: DistributeN_RD
+KOKKOS_INLINE_FUNCTION
+void DistributeNRDPatch(const AllocPftParams &f, DistributeNPatch &s) {
+  const double f1 = f.froot_leaf;
+  const double f2 = f.croot_stem;
+  const double f3 = AllocStemLeafRatio(f.stem_leaf, s.annsum_npp);
+  const double f4 = f.flivewd;
+  const double g1 = f.grperc;
+  const double g2 = f.grpnow;
+  const double cnl = f.leafcn, cnfr = f.frootcn, cnlw = f.livewdcn, cndw = f.deadwdcn;
+  const double cpl = f.leafcp, cpfr = f.frootcp, cplw = f.livewdcp, cpdw = f.deadwdcp;
+  const double fcur = f.fcur;
+  if (f.nstor > 1e-6) {
+    s.sminn_to_npool = s.plant_ndemand * Kokkos::fmin(s.fpg, s.fpg_p);
+    s.sminp_to_ppool = s.plant_pdemand * Kokkos::fmin(s.fpg, s.fpg_p);
+    const double rc = f.nstor * Kokkos::fmax(s.annsum_npp * s.n_allometry / s.c_allometry, 0.01);
+    const double rc_p = f.nstor * Kokkos::fmax(s.annsum_npp * s.p_allometry / s.c_allometry, 0.01);
+    double r = Kokkos::fmax(1.0, rc / Kokkos::fmax(s.npool, 1e-15));
+    s.plant_nalloc = (s.plant_ndemand + s.retransn_to_npool) / r;
+    r = Kokkos::fmax(1.0, rc_p / Kokkos::fmax(s.ppool, 1e-15));
+    s.plant_palloc = (s.plant_pdemand + s.retransp_to_ppool) / r;
+  } else {
+    s.sminn_to_npool = s.plant_ndemand * s.fpg;
+    s.sminp_to_ppool = s.plant_pdemand * s.fpg_p;
+    s.plant_nalloc = s.sminn_to_npool + s.retransn_to_npool;
+    s.plant_palloc = s.sminp_to_ppool + s.retransp_to_ppool;
+  }
+  if (s.plant_nalloc * (s.c_allometry / s.n_allometry) < s.plant_palloc * (s.c_allometry / s.p_allometry)) {
+    s.plant_calloc = s.plant_nalloc * (s.c_allometry / s.n_allometry);
+    s.plant_palloc = s.plant_nalloc * (s.p_allometry / s.n_allometry);
+    if (f.nstor < 1e-6) {
+      s.sminp_to_ppool = Kokkos::fmax(s.plant_palloc - s.retransp_to_ppool, 0.0);
+      s.retransp_to_ppool = Kokkos::fmin(s.plant_palloc, s.retransp_to_ppool);
+    }
+  } else {
+    s.plant_calloc = s.plant_palloc * (s.c_allometry / s.p_allometry);
+    s.plant_nalloc = s.plant_palloc * (s.n_allometry / s.p_allometry);
+    if (f.nstor < 1e-6) {
+      s.sminn_to_npool = Kokkos::fmax(s.plant_nalloc - s.retransn_to_npool, 0.0);
+      s.retransn_to_npool = Kokkos::fmin(s.plant_nalloc, s.retransn_to_npool);
+    }
+  }
+  s.excess_cflux = s.availc - s.plant_calloc;
+  if (s.gpp > 0.0) {
+    s.downreg = s.excess_cflux / s.gpp;
+    if (!(f.br_xr > 1e-9)) {
+      s.psnsun_to_cpool = s.psnsun_to_cpool * (1.0 - s.downreg);
+      s.psnshade_to_cpool = s.psnshade_to_cpool * (1.0 - s.downreg);
+    }
+  }
+  const double nlc = s.plant_calloc / s.c_allometry;
+  s.cpool_to_leafc = nlc * fcur;
+  s.cpool_to_leafc_storage = nlc * (1.0 - fcur);
+  s.cpool_to_frootc = nlc * f1 * fcur;
+  s.cpool_to_frootc_storage = nlc * f1 * (1.0 - fcur);
+  const bool woody = f.woody >= 1.0;
+  if (woody) {
+    s.cpool_to_livestemc = nlc * f3 * f4 * fcur;
+    s.cpool_to_livestemc_storage = nlc * f3 * f4 * (1.0 - fcur);
+    s.cpool_to_deadstemc = nlc * f3 * (1.0 - f4) * fcur;
+    s.cpool_to_deadstemc_storage = nlc * f3 * (1.0 - f4) * (1.0 - fcur);
+    s.cpool_to_livecrootc = nlc * f2 * f3 * f4 * fcur;
+    s.cpool_to_livecrootc_storage = nlc * f2 * f3 * f4 * (1.0 - fcur);
+    s.cpool_to_deadcrootc = nlc * f2 * f3 * (1.0 - f4) * fcur;
+    s.cpool_to_deadcrootc_storage = nlc * f2 * f3 * (1.0 - f4) * (1.0 - fcur);
+  }
+  s.npool_to_leafn = (nlc / cnl) * fcur;
+  s.npool_to_leafn_storage = (nlc / cnl) * (1.0 - fcur);
+  s.npool_to_frootn = (nlc * f1 / cnfr) * fcur;
+  s.npool_to_frootn_storage = (nlc * f1 / cnfr) * (1.0 - fcur);
+  if (woody) {
+    s.npool_to_livestemn = (nlc * f3 * f4 / cnlw) * fcur;
+    s.npool_to_livestemn_storage = (nlc * f3 * f4 / cnlw) * (1.0 - fcur);
+    s.npool_to_deadstemn = (nlc * f3 * (1.0 - f4) / cndw) * fcur;
+    s.npool_to_deadstemn_storage = (nlc * f3 * (1.0 - f4) / cndw) * (1.0 - fcur);
+    s.npool_to_livecrootn = (nlc * f2 * f3 * f4 / cnlw) * fcur;
+    s.npool_to_livecrootn_storage = (nlc * f2 * f3 * f4 / cnlw) * (1.0 - fcur);
+    s.npool_to_deadcrootn = (nlc * f2 * f3 * (1.0 - f4) / cndw) * fcur;
+    s.npool_to_deadcrootn_storage = (nlc * f2 * f3 * (1.0 - f4) / cndw) * (1.0 - fcur);
+  }
+  s.ppool_to_leafp = (nlc / cpl) * fcur;
+  s.ppool_to_leafp_storage = (nlc / cpl) * (1.0 - fcur);
+  s.ppool_to_frootp = (nlc * f1 / cpfr) * fcur;
+  s.ppool_to_frootp_storage = (nlc * f1 / cpfr) * (1.0 - fcur);
+  if (woody) {
+    s.ppool_to_livestemp = (nlc * f3 * f4 / cplw) * fcur;
+    s.ppool_to_livestemp_storage = (nlc * f3 * f4 / cplw) * (1.0 - fcur);
+    s.ppool_to_deadstemp = (nlc * f3 * (1.0 - f4) / cpdw) * fcur;
+    s.ppool_to_deadstemp_storage = (nlc * f3 * (1.0 - f4) / cpdw) * (1.0 - fcur);
+    s.ppool_to_livecrootp = (nlc * f2 * f3 * f4 / cplw) * fcur;
+    s.ppool_to_livecrootp_storage = (nlc * f2 * f3 * f4 / cplw) * (1.0 - fcur);
+    s.ppool_to_deadcrootp = (nlc * f2 * f3 * (1.0 - f4) / cpdw) * fcur;
+    s.ppool_to_deadcrootp_storage = (nlc * f2 * f3 * (1.0 - f4) / cpdw) * (1.0 - fcur);
+  }
+  double gresp_storage = s.cpool_to_leafc_storage + s.cpool_to_frootc_storage;
+  if (woody) {
+    gresp_storage = gresp_storage + s.cpool_to_livestemc_storage;
+    gresp_storage = gresp_storage + s.cpool_to_deadstemc_storage;
+    gresp_storage = gresp_storage + s.cpool_to_livecrootc_storage;
+    gresp_storage = gresp_storage + s.cpool_to_deadcrootc_storage;
+  }
+  s.cpool_to_gresp_storage = gresp_storage * g1 * (1.0 - g2);
+}
+
+/// PlantCNPAlloc_RD's column step after DistributeN_RD: the soil uptake
+/// becomes the patches' deployed uptake (sminn_to_plant_new, the p2c of
+/// sminn_to_npool), and each layer's uptake is rescaled by the ratio.
+/// sminn_to_plant and sminp_to_plant are in/out (Allocation2's in).
+// ELM: AllocationMod :: PlantCNPAlloc_RD (the rescale after DistributeN_RD, CNP)
+KOKKOS_INLINE_FUNCTION
+void PlantCNPAllocRDRescaleColumn(int nlevdecomp, double sminn_to_plant_new, double sminp_to_plant_new,
+                                  double &sminn_to_plant, double &sminp_to_plant,
+                                  double *sminn_to_plant_vr, double *smin_nh4_to_plant_vr,
+                                  double *smin_no3_to_plant_vr, double *sminp_to_plant_vr) {
+  const double temp_sminn_to_plant = sminn_to_plant;
+  const double temp_sminp_to_plant = sminp_to_plant;
+  sminn_to_plant = sminn_to_plant_new;
+  sminp_to_plant = sminp_to_plant_new;
+  for (int j = 0; j < nlevdecomp; ++j) {
+    if (temp_sminn_to_plant > 0.0) {
+      sminn_to_plant_vr[j] = sminn_to_plant_vr[j] * (sminn_to_plant / temp_sminn_to_plant);
+      smin_nh4_to_plant_vr[j] = smin_nh4_to_plant_vr[j] * (sminn_to_plant / temp_sminn_to_plant);
+      smin_no3_to_plant_vr[j] = smin_no3_to_plant_vr[j] * (sminn_to_plant / temp_sminn_to_plant);
+    } else {
+      sminn_to_plant_vr[j] = 0.0;
+      smin_nh4_to_plant_vr[j] = 0.0;
+      smin_no3_to_plant_vr[j] = 0.0;
+    }
+    if (temp_sminp_to_plant > 0.0)
+      sminp_to_plant_vr[j] = sminp_to_plant_vr[j] * (sminp_to_plant / temp_sminp_to_plant);
+    else
+      sminp_to_plant_vr[j] = 0.0;
+  }
 }
 
 }  // namespace KELM
