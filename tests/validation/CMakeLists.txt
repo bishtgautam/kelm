@@ -267,3 +267,25 @@ if(EXISTS "${CMAKE_CURRENT_SOURCE_DIR}/test_dust_val.cpp")
     add_test(NAME test_dust_val COMMAND test_dust_val)
     set_tests_properties(test_dust_val PROPERTIES SKIP_RETURN_CODE 77)
 endif()
+
+# ── BGC (kELM BGC plan, B4): kernel groups replayed between ElmBgcDiagMod's
+# boundary records (bgc_sN). KELM_BGC_DIAG_BINARY_PATHS: '|'-separated
+# recordings, by default the in-repo cuts (tools/cut_bgc_binary.py) of the
+# 1x1_brazil AD cold start and its year-11 July window.
+set(KELM_BGC_DIAG_BINARY_PATHS
+    "${PROJECT_SOURCE_DIR}/tests/data/bgc_ref_a_ad_cold_d2.bin|${PROJECT_SOURCE_DIR}/tests/data/bgc_ref_a_ad_y11_jul_d2.bin"
+    CACHE STRING "'|'-separated ELM BGC boundary recordings")
+if(EXISTS "${CMAKE_CURRENT_SOURCE_DIR}/test_bgc_val.cpp")
+    add_executable(test_bgc_val test_bgc_val.cpp)
+    target_link_libraries(test_bgc_val PRIVATE kelm kokkoscore gtest)
+    target_include_directories(test_bgc_val PRIVATE
+        ${PROJECT_SOURCE_DIR}/include
+        ${PROJECT_SOURCE_DIR}/src
+        ${CMAKE_CURRENT_SOURCE_DIR}
+    )
+    target_compile_definitions(test_bgc_val PRIVATE
+        "KELM_BGC_DIAG_BINARY_PATHS=\"${KELM_BGC_DIAG_BINARY_PATHS}\""
+    )
+    add_test(NAME test_bgc_val COMMAND test_bgc_val)
+    set_tests_properties(test_bgc_val PROPERTIES SKIP_RETURN_CODE 77)
+endif()
