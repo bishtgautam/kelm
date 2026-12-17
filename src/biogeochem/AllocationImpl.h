@@ -3,7 +3,9 @@
 
 /// @file AllocationImpl.h
 /// Plant N and P demand, allocation phase 1 (ELM AllocationMod ::
-/// Allocation1_PlantNPDemand / TotalNPDemand), kELM BGC plan B4 group (b).
+/// Allocation1_PlantNPDemand / TotalNPDemand), kELM BGC plan B4 group (b),
+/// and the competition for mineral N and P, phase 2
+/// (Allocation2_ResolveNPLimit, RD), group (c).
 ///
 /// Scalar KOKKOS_INLINE_FUNCTIONs on ELM's own inputs, graded by
 /// test_bgc_val (bgc_s1 -> bgc_s2). Configuration covered: nu_com = 'RD',
@@ -168,6 +170,275 @@ void TotalNPDemandPatch(const AllocPftParams &f, double dayscrecover, double dt,
     s.retransp_to_ppool = s.plant_pdemand;
   }
   s.plant_pdemand = s.plant_pdemand - s.retransp_to_ppool;
+}
+
+// ---------------------------------------------------------------------------
+// Allocation phase 2, B4 group (c): the plant / heterotroph competition for
+// soil mineral N and P, nu_com = 'RD' only, CNP (carbon_only,
+// carbonnitrogen_only and carbonphosphorus_only are .false.; their branches
+// are not ported), no FATES, no PFLOTRAN. Per soil column, on its
+// nlevdecomp layers (0-based arrays [j]); pmnf/pmpf are
+// SoilLittDecompAllocPotentialColumn's, [j * DECOMP_CN_NTRANS + k].
+
+constexpr double ALLOC_NITRIF_N2O_LOSS_FRAC = 6.e-4;  // ELM: elm_varcon nitrif_n2o_loss_frac
+
+/// Competition parameters, read once.
+struct Alloc2Params {
+  double compet_plant_nh4, compet_decomp_nh4;  // ELM: AllocParamsInst%compet_plant_nh4, compet_decomp_nh4
+  double compet_plant_no3, compet_decomp_no3;  // ELM: AllocParamsInst%compet_plant_no3, compet_decomp_no3
+  double compet_nit, compet_denit;             // ELM: AllocParamsInst%compet_nit, compet_denit
+};
+
+/// Plant N uptake profile: mineral N by layer over its column total, or the
+/// N fixation profile where the column has none.
+// ELM: AllocationMod :: calc_nuptake_prof (use_pflotran .and. pf_cmode is .false.)
+KOKKOS_INLINE_FUNCTION
+void CalcNuptakeProfColumn(int nlevdecomp, const double *smin_no3_vr, const double *smin_nh4_vr,
+                           const double *nfixation_prof, const double *dzsoi_decomp,
+                           double *nuptake_prof) {
+  double sum1 = 0.0;
+  for (int j = 0; j < nlevdecomp; ++j) {
+    const double sminn_vr_loc = smin_no3_vr[j] + smin_nh4_vr[j];
+    sum1 = sum1 + sminn_vr_loc * dzsoi_decomp[j];
+  }
+  const double sminn_tot = sum1;
+  for (int j = 0; j < nlevdecomp; ++j) {
+    const double sminn_vr_loc = smin_no3_vr[j] + smin_nh4_vr[j];
+    if (sminn_tot > 0.0) nuptake_prof[j] = sminn_vr_loc / sminn_tot;
+    else nuptake_prof[j] = nfixation_prof[j];
+  }
+}
+
+// ELM: AllocationMod :: calc_puptake_prof
+KOKKOS_INLINE_FUNCTION
+void CalcPuptakeProfColumn(int nlevdecomp, const double *solutionp_vr, const double *nfixation_prof,
+                           const double *dzsoi_decomp, double *puptake_prof) {
+  double sum1 = 0.0;
+  for (int j = 0; j < nlevdecomp; ++j) sum1 = sum1 + solutionp_vr[j] * dzsoi_decomp[j];
+  const double solutionp_tot = sum1;
+  for (int j = 0; j < nlevdecomp; ++j) {
+    if (solutionp_tot > 0.) puptake_prof[j] = solutionp_vr[j] / solutionp_tot;
+    else puptake_prof[j] = nfixation_prof[j];
+  }
+}
+
+/// RD competition for NH4, then NO3, on one layer.
+// ELM: AllocationMod :: NAllocationRD (one column, one layer)
+KOKKOS_INLINE_FUNCTION
+void NAllocationRDLayer(const Alloc2Params &p, double dt, double col_plant_ndemand_vr,
+                        double potential_immob_vr, double smin_nh4_vr, double smin_no3_vr,
+                        double pot_f_nit_vr, double pot_f_denit_vr, double &fpi_nh4_vr,
+                        double &actual_immob_nh4_vr, double &smin_nh4_to_plant_vr,
+                        double &fpi_no3_vr, double &actual_immob_no3_vr,
+                        double &smin_no3_to_plant_vr, double &f_nit_vr, double &f_denit_vr) {
+  const double sum_nh4_demand = col_plant_ndemand_vr + potential_immob_vr + pot_f_nit_vr;
+  const double sum_nh4_demand_scaled = col_plant_ndemand_vr * p.compet_plant_nh4 +
+                                       potential_immob_vr * p.compet_decomp_nh4 +
+                                       pot_f_nit_vr * p.compet_nit;
+  if (sum_nh4_demand * dt < smin_nh4_vr) {
+    fpi_nh4_vr = 1.0;
+    actual_immob_nh4_vr = potential_immob_vr;
+    smin_nh4_to_plant_vr = col_plant_ndemand_vr;
+    f_nit_vr = pot_f_nit_vr;
+  } else {
+    if (sum_nh4_demand > 0.0 && smin_nh4_vr > 0.0 && sum_nh4_demand_scaled > 0.0) {
+      actual_immob_nh4_vr = Kokkos::fmin(
+          (smin_nh4_vr / dt) * (potential_immob_vr * p.compet_decomp_nh4 / sum_nh4_demand_scaled),
+          potential_immob_vr);
+      smin_nh4_to_plant_vr = Kokkos::fmin(
+          (smin_nh4_vr / dt) * (col_plant_ndemand_vr * p.compet_plant_nh4 / sum_nh4_demand_scaled),
+          col_plant_ndemand_vr);
+      f_nit_vr = Kokkos::fmin((smin_nh4_vr / dt) * (pot_f_nit_vr * p.compet_nit / sum_nh4_demand_scaled),
+                              pot_f_nit_vr);
+    } else {
+      actual_immob_nh4_vr = 0.0;
+      smin_nh4_to_plant_vr = 0.0;
+      f_nit_vr = 0.0;
+    }
+    if (potential_immob_vr > 0.0) fpi_nh4_vr = actual_immob_nh4_vr / potential_immob_vr;
+    else fpi_nh4_vr = 0.0;
+  }
+  const double sum_no3_demand = (col_plant_ndemand_vr - smin_nh4_to_plant_vr) +
+                                (potential_immob_vr - actual_immob_nh4_vr) + pot_f_denit_vr;
+  const double sum_no3_demand_scaled =
+      (col_plant_ndemand_vr - smin_nh4_to_plant_vr) * p.compet_plant_no3 +
+      (potential_immob_vr - actual_immob_nh4_vr) * p.compet_decomp_no3 + pot_f_denit_vr * p.compet_denit;
+  if (sum_no3_demand * dt < smin_no3_vr) {
+    fpi_no3_vr = 1.0 - fpi_nh4_vr;
+    actual_immob_no3_vr = (potential_immob_vr - actual_immob_nh4_vr);
+    smin_no3_to_plant_vr = (col_plant_ndemand_vr - smin_nh4_to_plant_vr);
+    f_denit_vr = pot_f_denit_vr;
+  } else {
+    if (sum_no3_demand > 0.0 && smin_no3_vr > 0.0 && sum_no3_demand_scaled > 0.0) {
+      actual_immob_no3_vr = Kokkos::fmin(
+          (smin_no3_vr / dt) *
+              ((potential_immob_vr - actual_immob_nh4_vr) * p.compet_decomp_no3 / sum_no3_demand_scaled),
+          potential_immob_vr - actual_immob_nh4_vr);
+      smin_no3_to_plant_vr = Kokkos::fmin(
+          (smin_no3_vr / dt) *
+              ((col_plant_ndemand_vr - smin_nh4_to_plant_vr) * p.compet_plant_no3 / sum_no3_demand_scaled),
+          col_plant_ndemand_vr - smin_nh4_to_plant_vr);
+      f_denit_vr = Kokkos::fmin(
+          (smin_no3_vr / dt) * (pot_f_denit_vr * p.compet_denit / sum_no3_demand_scaled), pot_f_denit_vr);
+    } else {
+      actual_immob_no3_vr = 0.0;
+      smin_no3_to_plant_vr = 0.0;
+      f_denit_vr = 0.0;
+    }
+    if (potential_immob_vr > 0.0) fpi_no3_vr = actual_immob_no3_vr / potential_immob_vr;
+    else fpi_no3_vr = 0.0;
+  }
+}
+
+/// RD competition for solution P on one layer (CNP: the carbon_only /
+/// carbonnitrogen_only branch is not ported).
+// ELM: AllocationMod :: PAllocationRD (one column, one layer)
+KOKKOS_INLINE_FUNCTION
+void PAllocationRDLayer(double dt, double col_plant_pdemand_vr, double potential_immob_p_vr,
+                        double solutionp_vr, double &fpi_p_vr, double &actual_immob_p_vr,
+                        double &sminp_to_plant_vr) {
+  const double sum_pdemand = col_plant_pdemand_vr + potential_immob_p_vr;
+  if (sum_pdemand * dt < solutionp_vr) {
+    fpi_p_vr = 1.0;
+    actual_immob_p_vr = potential_immob_p_vr;
+    sminp_to_plant_vr = col_plant_pdemand_vr;
+  } else {
+    if (sum_pdemand > 0.0 && solutionp_vr > 0.0)
+      actual_immob_p_vr = (solutionp_vr / dt) * (potential_immob_p_vr / sum_pdemand);
+    else
+      actual_immob_p_vr = 0.0;
+    if (potential_immob_p_vr > 0.0) fpi_p_vr = actual_immob_p_vr / potential_immob_p_vr;
+    else fpi_p_vr = 0.0;
+    sminp_to_plant_vr = Kokkos::fmax(0.0, (solutionp_vr / dt) - actual_immob_p_vr);
+  }
+}
+
+/// Inputs of one soil column.
+struct Alloc2In {
+  double dt;
+  const double *dzsoi_decomp;                    // ELM: elm_varcon dzsoi_decomp
+  double plant_ndemand, plant_pdemand;           // ELM: col_nf%plant_ndemand, col_pf%plant_pdemand
+  const double *smin_nh4_vr, *smin_no3_vr;       // ELM: col_ns%smin_nh4_vr, smin_no3_vr
+  const double *solutionp_vr;                    // ELM: col_ps%solutionp_vr
+  const double *nfixation_prof;                  // ELM: cnstate_vars%nfixation_prof_col
+  const double *potential_immob_vr;              // ELM: col_nf%potential_immob_vr
+  const double *potential_immob_p_vr;            // ELM: col_pf%potential_immob_p_vr
+  const double *pot_f_nit_vr, *pot_f_denit_vr;   // ELM: col_nf%pot_f_nit_vr, pot_f_denit_vr
+  const double *n2_n2o_ratio_denit_vr;           // ELM: col_nf%n2_n2o_ratio_denit_vr
+  const double *pmnf_decomp_cascade;             // ELM: col_nf%pmnf_decomp_cascade (potential)
+  const double *pmpf_decomp_cascade;             // ELM: col_pf%pmpf_decomp_cascade (potential)
+};
+
+/// Outputs of one soil column: layer arrays, then column scalars.
+struct Alloc2Out {
+  double *col_plant_ndemand_vr, *col_plant_pdemand_vr;  // ELM: col_nf%col_plant_ndemand_vr, col_pf%col_plant_pdemand_vr
+  double *actual_immob_nh4_vr, *actual_immob_no3_vr;    // ELM: col_nf%*
+  double *smin_nh4_to_plant_vr, *smin_no3_to_plant_vr;  // ELM: col_nf%*
+  double *f_nit_vr, *f_denit_vr, *f_n2o_nit_vr, *f_n2o_denit_vr;  // ELM: col_nf%*
+  double *supplement_to_sminn_vr, *sminn_to_plant_vr, *actual_immob_vr;  // ELM: col_nf%*
+  double *fpi_vr, *fpi_p_vr;                            // ELM: cnstate_vars%fpi_vr_col, fpi_p_vr_col
+  double *actual_immob_p_vr, *sminp_to_plant_vr;        // ELM: col_pf%*
+  double sminn_to_plant, sminp_to_plant;                // ELM: col_nf%sminn_to_plant, col_pf%sminp_to_plant
+  double actual_immob, potential_immob;                 // ELM: col_nf%actual_immob, potential_immob
+  double actual_immob_no3, actual_immob_nh4;            // ELM: col_nf%actual_immob_no3, actual_immob_nh4
+  double actual_immob_p, potential_immob_p;             // ELM: col_pf%actual_immob_p, potential_immob_p
+  double fpg, fpi, fpg_p, fpi_p;                        // ELM: cnstate_vars%fpg_col, fpi_col, fpg_p_col, fpi_p_col
+};
+
+// ELM: AllocationMod :: Allocation2_ResolveNPLimit
+KOKKOS_INLINE_FUNCTION
+void Allocation2ResolveNPLimitColumn(const Alloc2Params &p, int nlevdecomp, int ntrans,
+                                     const Alloc2In &in, Alloc2Out &o) {
+  constexpr int MAXLEV = 25;
+  double nuptake_prof[MAXLEV], puptake_prof[MAXLEV];  // ELM: locals nuptake_prof, puptake_prof
+  double fpi_nh4_vr[MAXLEV], fpi_no3_vr[MAXLEV];      // ELM: locals fpi_nh4_vr, fpi_no3_vr
+  CalcNuptakeProfColumn(nlevdecomp, in.smin_no3_vr, in.smin_nh4_vr, in.nfixation_prof,
+                        in.dzsoi_decomp, nuptake_prof);
+  CalcPuptakeProfColumn(nlevdecomp, in.solutionp_vr, in.nfixation_prof, in.dzsoi_decomp, puptake_prof);
+  for (int j = 0; j < nlevdecomp; ++j) {
+    o.col_plant_ndemand_vr[j] = in.plant_ndemand * nuptake_prof[j];
+    o.col_plant_pdemand_vr[j] = in.plant_pdemand * puptake_prof[j];
+  }
+  for (int j = 0; j < nlevdecomp; ++j)
+    NAllocationRDLayer(p, in.dt, o.col_plant_ndemand_vr[j], in.potential_immob_vr[j],
+                       in.smin_nh4_vr[j], in.smin_no3_vr[j], in.pot_f_nit_vr[j],
+                       in.pot_f_denit_vr[j], fpi_nh4_vr[j], o.actual_immob_nh4_vr[j],
+                       o.smin_nh4_to_plant_vr[j], fpi_no3_vr[j], o.actual_immob_no3_vr[j],
+                       o.smin_no3_to_plant_vr[j], o.f_nit_vr[j], o.f_denit_vr[j]);
+  for (int j = 0; j < nlevdecomp; ++j) {
+    o.f_n2o_nit_vr[j] = o.f_nit_vr[j] * ALLOC_NITRIF_N2O_LOSS_FRAC;
+    o.f_n2o_denit_vr[j] = o.f_denit_vr[j] / (1.0 + in.n2_n2o_ratio_denit_vr[j]);
+    o.supplement_to_sminn_vr[j] = 0.0;
+    o.fpi_vr[j] = fpi_nh4_vr[j] + fpi_no3_vr[j];
+    o.sminn_to_plant_vr[j] = o.smin_no3_to_plant_vr[j] + o.smin_nh4_to_plant_vr[j];
+    o.actual_immob_vr[j] = o.actual_immob_no3_vr[j] + o.actual_immob_nh4_vr[j];
+  }
+  for (int j = 0; j < nlevdecomp; ++j)
+    PAllocationRDLayer(in.dt, o.col_plant_pdemand_vr[j], in.potential_immob_p_vr[j],
+                       in.solutionp_vr[j], o.fpi_p_vr[j], o.actual_immob_p_vr[j],
+                       o.sminp_to_plant_vr[j]);
+  // np_bothactive, RD: a layer more limited by one nutrient gives back the
+  // immobilization of the other beyond that limit.
+  for (int j = 0; j < nlevdecomp; ++j) {
+    const double *pmnf = in.pmnf_decomp_cascade + j * ntrans;
+    const double *pmpf = in.pmpf_decomp_cascade + j * ntrans;
+    if (o.fpi_vr[j] <= o.fpi_p_vr[j]) {  // more N limited
+      double sum1 = o.actual_immob_p_vr[j];
+      for (int k = 0; k < ntrans; ++k)
+        if (pmnf[k] > 0.0 && pmpf[k] > 0.0) sum1 = sum1 - pmpf[k] * (o.fpi_p_vr[j] - o.fpi_vr[j]);
+      o.actual_immob_p_vr[j] = sum1;
+    } else {
+      if (fpi_nh4_vr[j] > o.fpi_p_vr[j]) {  // more P limited
+        double sum1 = o.actual_immob_nh4_vr[j];
+        double sum2 = o.actual_immob_no3_vr[j];
+        for (int k = 0; k < ntrans; ++k)
+          if (pmnf[k] > 0.0 && pmpf[k] > 0.0) {
+            sum1 = sum1 - pmnf[k] * (fpi_nh4_vr[j] - o.fpi_p_vr[j]);
+            sum2 = sum2 - pmnf[k] * fpi_no3_vr[j];
+          }
+        o.actual_immob_nh4_vr[j] = sum1;
+        o.actual_immob_no3_vr[j] = sum2;
+      } else {
+        double sum1 = o.actual_immob_no3_vr[j];
+        for (int k = 0; k < ntrans; ++k)
+          if (pmnf[k] > 0.0 && pmpf[k] > 0.0)
+            sum1 = sum1 - pmnf[k] * (fpi_nh4_vr[j] + fpi_no3_vr[j] - o.fpi_p_vr[j]);
+        o.actual_immob_no3_vr[j] = sum1;
+      }
+    }
+    o.actual_immob_vr[j] = o.actual_immob_no3_vr[j] + o.actual_immob_nh4_vr[j];
+  }
+  double sum1 = 0.0, sum2 = 0.0;
+  for (int j = 0; j < nlevdecomp; ++j) {
+    sum1 = sum1 + o.sminn_to_plant_vr[j] * in.dzsoi_decomp[j];
+    sum2 = sum2 + o.sminp_to_plant_vr[j] * in.dzsoi_decomp[j];
+  }
+  o.sminn_to_plant = sum1;
+  o.sminp_to_plant = sum2;
+  sum1 = 0.0; sum2 = 0.0;
+  double sum_immob_no3 = 0.0, sum_immob_nh4 = 0.0, sum_immob_p = 0.0, sum_pot_immob_p = 0.0;
+  for (int j = 0; j < nlevdecomp; ++j) {
+    sum1 = sum1 + o.actual_immob_vr[j] * in.dzsoi_decomp[j];
+    sum2 = sum2 + in.potential_immob_vr[j] * in.dzsoi_decomp[j];
+    sum_immob_no3 = sum_immob_no3 + o.actual_immob_no3_vr[j] * in.dzsoi_decomp[j];
+    sum_immob_nh4 = sum_immob_nh4 + o.actual_immob_nh4_vr[j] * in.dzsoi_decomp[j];
+    sum_immob_p = sum_immob_p + o.actual_immob_p_vr[j] * in.dzsoi_decomp[j];
+    sum_pot_immob_p = sum_pot_immob_p + in.potential_immob_p_vr[j] * in.dzsoi_decomp[j];
+  }
+  o.actual_immob = sum1;
+  o.potential_immob = sum2;
+  o.actual_immob_no3 = sum_immob_no3;
+  o.actual_immob_nh4 = sum_immob_nh4;
+  o.actual_immob_p = sum_immob_p;
+  o.potential_immob_p = sum_pot_immob_p;
+  if (in.plant_ndemand > 0.0) o.fpg = o.sminn_to_plant / in.plant_ndemand;
+  else o.fpg = 1.0;
+  if (o.potential_immob > 0.0) o.fpi = o.actual_immob / o.potential_immob;
+  else o.fpi = 1.0;
+  if (in.plant_pdemand > 0.0) o.fpg_p = o.sminp_to_plant / in.plant_pdemand;
+  else o.fpg_p = 1.0;
+  if (o.potential_immob_p > 0.0) o.fpi_p = o.actual_immob_p / o.potential_immob_p;
+  else o.fpi_p = 1.0;
 }
 
 }  // namespace KELM

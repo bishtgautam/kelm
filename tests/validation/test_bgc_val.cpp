@@ -31,6 +31,18 @@
 /// (a) does not change them. Skipped on recordings older than the
 /// bgc_init:zsoi record.
 ///
+/// Group (c), bgc_s2 -> bgc_s3 (SoilLittDecompAlloc, SoilLittDecompAlloc2):
+///   - SoilLittDecompAlloc's potential and actual fluxes, the latter on
+///     ELM's fpi_vr/fpi_p_vr;
+///   - nitrif_denitrif;
+///   - Allocation2_ResolveNPLimit (RD), on the potential pmnf/pmpf;
+///   - all of SoilLittDecompAlloc chained, reading nothing from bgc_s3.
+/// PlantCNPAlloc_RD (phase 3) runs before bgc_s3 and rescales the plant
+/// uptake fields, so those wait for its port. exp(-X) fields
+/// (anaerobic_frac, pot_f_denit_vr, f_denit_vr) are graded on ln(value),
+/// cancelling N immobilization against potential_immob_vr, fractions
+/// absolutely. KELM_BGC_DEBUG=1 prints each Allocation2 mismatch.
+///
 /// The recordings are single-cell (1x1_brazil), so every column's gridcell
 /// is the one gridcell; the recorder does not write col_pp%gridcell.
 ///
@@ -52,6 +64,7 @@
 
 #include <algorithm>
 #include <cmath>
+#include <cstdlib>
 #include <fstream>
 #include <iostream>
 #include <sstream>
@@ -123,6 +136,15 @@ struct BgcRecording {
 struct Worst {
   std::vector<std::pair<std::string, double>> v;
   int n = 0;
+  /// Error relative to max(|e|, scale): for a quantity that is a small
+  /// difference of terms of size scale.
+  void AddScaled(const std::string &name, double a, double e, double scale) {
+    const double r = (a == e) ? 0.0 : std::abs(a - e) / std::max({1.0e-300, std::abs(e), std::abs(scale)});
+    ++n;
+    for (auto &kv : v)
+      if (kv.first == name) { kv.second = std::max(kv.second, r); return; }
+    v.emplace_back(name, r);
+  }
   void Add(const std::string &name, double a, double e) {
     ++n;
     for (auto &kv : v)
@@ -516,9 +538,17 @@ struct DecompFluxOut {
   std::vector<double> hr, ctr, ntr, ptr, smn, smp, netn, netp, fphr;
 };
 
-DecompFluxOut ReplayDecompFlux(const BgcRecording &rec, int ts, int kc, double cn_scale) {
-  constexpr int NP = KELM::DECOMP_CN_NPOOLS, NT = KELM::DECOMP_CN_NTRANS;
+/// SoilLittDecompAlloc's bgc_s2 inputs of soil column kc.
+struct DecompColumnIn {
   KELM::DecompCascadeCon con{};
+  int nlev = 0;
+  std::vector<double> cp, np, pp, dk, rf, pf, wsc;
+};
+
+DecompColumnIn LoadDecompIn(const BgcRecording &rec, int ts, int kc, double cn_scale) {
+  constexpr int NP = KELM::DECOMP_CN_NPOOLS, NT = KELM::DECOMP_CN_NTRANS;
+  DecompColumnIn d;
+  KELM::DecompCascadeCon &con = d.con;
   KELM::SetDecompCascadeFlagsCN(con);
   const auto &donor = rec.r.get(rec.init_ts, "bgc_init:dcc%cascade_donor_pool").idata;
   const auto &recv = rec.r.get(rec.init_ts, "bgc_init:dcc%cascade_receiver_pool").idata;
@@ -532,10 +562,13 @@ DecompFluxOut ReplayDecompFlux(const BgcRecording &rec, int ts, int kc, double c
   }
   con.initial_cn_ratio[5] *= cn_scale;
   const int nlev = static_cast<int>(rec.param("nlevdecomp"));
-  const std::string s2 = "bgc_s2", s3 = "bgc_s3";
+  const std::string s2 = "bgc_s2";
   const int nfull = rec.n2(ts, s2, "col_cf%w_scalar");
-  std::vector<double> cp(nlev * NP), np(nlev * NP), pp(nlev * NP), dk(nlev * NP), rf(nlev * NT),
-      pf(nlev * NT), fpi(nlev), fpip(nlev), wsc(nlev);
+  d.nlev = nlev;
+  auto &cp = d.cp, &np = d.np, &pp = d.pp, &dk = d.dk, &rf = d.rf, &pf = d.pf, &wsc = d.wsc;
+  for (auto *v : {&cp, &np, &pp, &dk}) v->assign(nlev * NP, 0.0);
+  for (auto *v : {&rf, &pf}) v->assign(nlev * NT, 0.0);
+  wsc.assign(nlev, 0.0);
   for (int j = 0; j < nlev; ++j) {
     for (int l = 1; l <= NP; ++l) {
       const std::string q = "#" + std::to_string(l);
@@ -549,9 +582,23 @@ DecompFluxOut ReplayDecompFlux(const BgcRecording &rec, int ts, int kc, double c
       rf[j * NT + k] = rec.d2(ts, s2, "cnstate_vars%rf_decomp_cascade_col" + q)[kc * nfull + j];
       pf[j * NT + k] = rec.d2(ts, s2, "cnstate_vars%pathfrac_decomp_cascade_col" + q)[kc * nfull + j];
     }
+    wsc[j] = rec.d2(ts, s2, "col_cf%w_scalar")[kc * nfull + j];
+  }
+  return d;
+}
+
+DecompFluxOut ReplayDecompFlux(const BgcRecording &rec, int ts, int kc, double cn_scale) {
+  constexpr int NP = KELM::DECOMP_CN_NPOOLS, NT = KELM::DECOMP_CN_NTRANS;
+  DecompColumnIn d = LoadDecompIn(rec, ts, kc, cn_scale);
+  const KELM::DecompCascadeCon &con = d.con;
+  const int nlev = d.nlev;
+  const std::string s2 = "bgc_s2", s3 = "bgc_s3";
+  const int nfull = rec.n2(ts, s2, "col_cf%w_scalar");
+  auto &cp = d.cp, &np = d.np, &pp = d.pp, &dk = d.dk, &rf = d.rf, &pf = d.pf, &wsc = d.wsc;
+  std::vector<double> fpi(nlev), fpip(nlev);
+  for (int j = 0; j < nlev; ++j) {
     fpi[j] = rec.d2(ts, s3, "cnstate_vars%fpi_vr_col")[kc * nfull + j];
     fpip[j] = rec.d2(ts, s3, "cnstate_vars%fpi_p_vr_col")[kc * nfull + j];
-    wsc[j] = rec.d2(ts, s2, "col_cf%w_scalar")[kc * nfull + j];
   }
   DecompFluxOut o;
   for (auto *v : {&o.pmnf, &o.pmpf, &o.ploss, &o.hr, &o.ctr, &o.ntr, &o.ptr, &o.smn, &o.smp})
@@ -639,7 +686,8 @@ TEST_P(BgcGroupC, SoilLittDecompAlloc) {
 /// (SoilLittDecompAlloc sets it just before). col_pp%dz is not recorded:
 /// on soil columns it is dzsoi (initVertical), which equals dzsoi_decomp
 /// on the decomposing layers.
-std::vector<std::vector<double>> ReplayNitrif(const BgcRecording &rec, int ts, int kc, double a_scale) {
+std::vector<std::vector<double>> ReplayNitrif(const BgcRecording &rec, int ts, int kc, double a_scale,
+                                              const std::vector<double> *phr_in = nullptr) {
   KELM::NitrifDenitrifParams p{};
   p.surface_tension_water = rec.param("nitr%surface_tension_water");
   p.rij_kro_a = rec.param("nitr%rij_kro_a") * a_scale;
@@ -670,7 +718,8 @@ std::vector<std::vector<double>> ReplayNitrif(const BgcRecording &rec, int ts, i
              o2du = lay(s2, "ch4_vars%o2_decomp_depth_unsat_col", nf, 0),
              co2u = lay(s2, "ch4_vars%conc_o2_unsat_col", nf, 0),
              o2ds = lay(s2, "ch4_vars%o2_decomp_depth_sat_col", nf, 0),
-             co2s = lay(s2, "ch4_vars%conc_o2_sat_col", nf, 0), phr = lay(s3, "col_cf%phr_vr", nf, 0),
+             co2s = lay(s2, "ch4_vars%conc_o2_sat_col", nf, 0),
+             phr = phr_in ? *phr_in : lay(s3, "col_cf%phr_vr", nf, 0),
              wsc = lay(s2, "col_cf%w_scalar", nf, 0), tsc = lay(s2, "col_cf%t_scalar", nf, 0),
              nh4 = lay(s2, "col_ns%smin_nh4_vr", nf, 0), no3 = lay(s2, "col_ns%smin_no3_vr", nf, 0);
   const std::vector<double> dz(rec.param1("dzsoi_decomp").begin(), rec.param1("dzsoi_decomp").begin() + nlev);
@@ -736,6 +785,240 @@ TEST_P(BgcGroupC, NitrifDenitrif) {
   for (int j = 0; j < nlev; ++j)
     moved = std::max(moved, RelErr(out[1][j], rec.d2(ts, "bgc_s3", "col_nf%anaerobic_frac")[j + 0 * nf]));
   EXPECT_GT(moved, 100.0 * RTOL) << "negative control (rij_kro_a) did not move anaerobic_frac";
+}
+
+/// Allocation2_ResolveNPLimit (RD) of soil column kc. pmnf/pmpf are the
+/// potential values, which SoilLittDecompAlloc scales after this call, so
+/// they come from SoilLittDecompAllocPotentialColumn on bgc_s2; the rest
+/// from bgc_s2 (demand, mineral pools, nfixation_prof) and, unless given,
+/// bgc_s3 (potential immobilization, nitrif_denitrif's outputs).
+struct Alloc2Run {
+  std::vector<double> lay[17];  // the Alloc2Out layer arrays, in its order
+  KELM::Alloc2Out o{};
+};
+
+void ReplayAlloc2(const BgcRecording &rec, int ts, int kc, double nh4_scale,
+                  const std::vector<double> &pmnf, const std::vector<double> &pmpf,
+                  const std::vector<double> *pimm, const std::vector<double> *pimm_p,
+                  const std::vector<double> *pfnit, const std::vector<double> *pfdenit,
+                  const std::vector<double> *n2n2o, Alloc2Run &r) {
+  KELM::Alloc2Params p{};
+  p.compet_plant_nh4 = rec.param("alloc%compet_plant_nh4");
+  p.compet_decomp_nh4 = rec.param("alloc%compet_decomp_nh4");
+  p.compet_plant_no3 = rec.param("alloc%compet_plant_no3");
+  p.compet_decomp_no3 = rec.param("alloc%compet_decomp_no3");
+  p.compet_nit = rec.param("alloc%compet_nit");
+  p.compet_denit = rec.param("alloc%compet_denit");
+  const int nlev = static_cast<int>(rec.param("nlevdecomp"));
+  const std::string s2 = "bgc_s2", s3 = "bgc_s3";
+  const int nf = rec.n2(ts, s2, "col_ns%smin_nh4_vr");
+  auto lay = [&](const std::string &tag, const std::string &m) {
+    std::vector<double> v(nlev);
+    for (int j = 0; j < nlev; ++j) v[j] = rec.d2(ts, tag, m)[kc * nf + j];
+    return v;
+  };
+  static thread_local std::vector<double> nh4, no3, solp, nfix, pi, pip, fn, fd, nn;
+  nh4 = lay(s2, "col_ns%smin_nh4_vr");
+  for (double &x : nh4) x *= nh4_scale;
+  no3 = lay(s2, "col_ns%smin_no3_vr");
+  solp = lay(s2, "col_ps%solutionp_vr");
+  nfix = lay(s2, "cnstate_vars%nfixation_prof_col");
+  pi = pimm ? *pimm : lay(s3, "col_nf%potential_immob_vr");
+  pip = pimm_p ? *pimm_p : lay(s3, "col_pf%potential_immob_p_vr");
+  fn = pfnit ? *pfnit : lay(s3, "col_nf%pot_f_nit_vr");
+  fd = pfdenit ? *pfdenit : lay(s3, "col_nf%pot_f_denit_vr");
+  nn = n2n2o ? *n2n2o : lay(s3, "col_nf%n2_n2o_ratio_denit_vr");
+  const auto &dz = rec.param1("dzsoi_decomp");
+  KELM::Alloc2In in{rec.s(ts, s2, "dt"), dz.data(), rec.d(ts, s2, "col_nf%plant_ndemand")[kc],
+                    rec.d(ts, s2, "col_pf%plant_pdemand")[kc], nh4.data(), no3.data(), solp.data(),
+                    nfix.data(), pi.data(), pip.data(), fn.data(), fd.data(), nn.data(), pmnf.data(),
+                    pmpf.data()};
+  for (auto &v : r.lay) v.assign(nlev, 0.0);
+  double **ptr[17] = {&r.o.col_plant_ndemand_vr, &r.o.col_plant_pdemand_vr, &r.o.actual_immob_nh4_vr,
+                      &r.o.actual_immob_no3_vr, &r.o.smin_nh4_to_plant_vr, &r.o.smin_no3_to_plant_vr,
+                      &r.o.f_nit_vr, &r.o.f_denit_vr, &r.o.f_n2o_nit_vr, &r.o.f_n2o_denit_vr,
+                      &r.o.supplement_to_sminn_vr, &r.o.sminn_to_plant_vr, &r.o.actual_immob_vr,
+                      &r.o.fpi_vr, &r.o.fpi_p_vr, &r.o.actual_immob_p_vr, &r.o.sminp_to_plant_vr};
+  for (int m = 0; m < 17; ++m) *ptr[m] = r.lay[m].data();
+  KELM::Allocation2ResolveNPLimitColumn(p, nlev, KELM::DECOMP_CN_NTRANS, in, r.o);
+}
+
+const char *const kAlloc2Lay[17] = {
+    "col_nf%col_plant_ndemand_vr", "col_pf%col_plant_pdemand_vr", "col_nf%actual_immob_nh4_vr",
+    "col_nf%actual_immob_no3_vr", "col_nf%smin_nh4_to_plant_vr", "col_nf%smin_no3_to_plant_vr",
+    "col_nf%f_nit_vr", "col_nf%f_denit_vr", "col_nf%f_n2o_nit_vr", "col_nf%f_n2o_denit_vr",
+    "col_nf%supplement_to_sminn_vr", "col_nf%sminn_to_plant_vr", "col_nf%actual_immob_vr",
+    "cnstate_vars%fpi_vr_col", "cnstate_vars%fpi_p_vr_col", "col_pf%actual_immob_p_vr",
+    "col_pf%sminp_to_plant_vr"};
+
+/// Phase 3 (PlantCNPAlloc_RD, inside SoilLittDecompAlloc2, before bgc_s3)
+/// rescales the plant uptake: sminn/sminp_to_plant and their _vr, and
+/// smin_nh4/no3_to_plant_vr. Those are graded with phase 3, not here.
+bool RescaledByPhase3(int m) { return m == 4 || m == 5 || m == 11 || m == 16; }
+
+void GradeAlloc2(const BgcRecording &rec, int ts, int kc, const Alloc2Run &r, Worst &w,
+                 bool ln_denit = false) {
+  const int nlev = static_cast<int>(rec.param("nlevdecomp"));
+  const std::string s3 = "bgc_s3";
+  const int ni = rec.n2(ts, s3, "col_nf%potential_immob_vr");
+  for (int m = 0; m < 17; ++m) {
+    if (RescaledByPhase3(m)) continue;
+    const int n = rec.n2(ts, s3, kAlloc2Lay[m]);
+    for (int j = 0; j < nlev; ++j) {
+      const double e = rec.d2(ts, s3, kAlloc2Lay[m])[kc * n + j];
+      if (std::getenv("KELM_BGC_DEBUG") && RelErr(r.lay[m][j], e) > 1e-10)
+        std::cout << "DBG ts " << ts << " " << kAlloc2Lay[m] << " j " << j << " kelm " << r.lay[m][j]
+                  << " elm " << e << "\n";
+      // The N immobilization of a P-limited layer is a difference of terms
+      // of the size of potential_immob_vr (1e-8), which cancels to 1e-24 in
+      // places: graded against that size.
+      if (m == 2 || m == 3 || m == 12)
+        w.AddScaled(kAlloc2Lay[m], r.lay[m][j], e, rec.d2(ts, s3, "col_nf%potential_immob_vr")[kc * ni + j]);
+      else if (m == 13 || m == 14)  // fpi_vr, fpi_p_vr: fractions, graded absolutely
+        w.AddScaled(kAlloc2Lay[m], r.lay[m][j], e, 1.0);
+      else if (ln_denit && (m == 7 || m == 9) && r.lay[m][j] > 0.0 && e > 0.0)
+        // f_denit_vr = pot_f_denit_vr (or its share): exp(-X) conditioned, as in NitrifDenitrif
+        w.Add(std::string(kAlloc2Lay[m]) + "(ln)", std::log(r.lay[m][j]), std::log(e));
+      else
+        w.Add(kAlloc2Lay[m], r.lay[m][j], e);
+    }
+  }
+  const std::pair<const char *, double> col[] = {
+      {"col_nf%actual_immob", r.o.actual_immob},     {"col_nf%potential_immob", r.o.potential_immob},
+      {"col_nf%actual_immob_no3", r.o.actual_immob_no3}, {"col_nf%actual_immob_nh4", r.o.actual_immob_nh4},
+      {"col_pf%actual_immob_p", r.o.actual_immob_p}, {"col_pf%potential_immob_p", r.o.potential_immob_p},
+      {"cnstate_vars%fpg_col", r.o.fpg},             {"cnstate_vars%fpi_col", r.o.fpi},
+      {"cnstate_vars%fpg_p_col", r.o.fpg_p},         {"cnstate_vars%fpi_p_col", r.o.fpi_p}};
+  for (const auto &c : col) {
+    const std::string nm = c.first;
+    if (nm.find("actual_immob") != std::string::npos && nm.find("_p") == std::string::npos)
+      w.AddScaled(nm, c.second, rec.d(ts, s3, nm)[kc], rec.d(ts, s3, "col_nf%potential_immob")[kc]);
+    else if (nm.find("cnstate_vars%fp") != std::string::npos)  // fpg, fpi, fpg_p, fpi_p: fractions
+      w.AddScaled(nm, c.second, rec.d(ts, s3, nm)[kc], 1.0);
+    else
+      w.Add(nm, c.second, rec.d(ts, s3, nm)[kc]);
+  }
+}
+
+TEST_P(BgcGroupC, Allocation2ResolveNPLimit) {
+  BgcRecording rec(GetParam());
+  if (!rec.Has(rec.init_ts, "bgc_init:alloc%compet_nit") || rec.Steps("bgc_s2", "bgc_s3").empty())
+    GTEST_SKIP() << "no Allocation2 records in " << GetParam();
+  const auto steps = rec.Steps("bgc_s2", "bgc_s3");
+  const int nlev = static_cast<int>(rec.param("nlevdecomp"));
+  constexpr int NP = KELM::DECOMP_CN_NPOOLS, NT = KELM::DECOMP_CN_NTRANS;
+  Worst w;
+  int nlim = 0, plim = 0, n = 0, nlim_nh4 = 0;
+  auto potential = [&](int ts, int kc, std::vector<double> &pmnf, std::vector<double> &pmpf) {
+    DecompColumnIn d = LoadDecompIn(rec, ts, kc, 1.0);
+    std::vector<double> pl(nlev * NT), cn(nlev * NP), cp(nlev * NP), a(nlev), b(nlev), c(nlev), e(nlev), f(nlev);
+    pmnf.assign(nlev * NT, 0.0);
+    pmpf.assign(nlev * NT, 0.0);
+    KELM::SoilLittDecompAllocPotentialColumn(d.con, nlev, d.cp.data(), d.np.data(), d.pp.data(),
+                                             d.dk.data(), d.rf.data(), d.pf.data(), pmnf.data(),
+                                             pmpf.data(), pl.data(), cn.data(), cp.data(), a.data(),
+                                             b.data(), c.data(), e.data(), f.data());
+  };
+  for (int ts : steps) {
+    const int nc = static_cast<int>(rec.i(ts, "bgc_s3", "soilc").size());
+    for (int kc = 0; kc < nc; ++kc) {
+      std::vector<double> pmnf, pmpf;
+      potential(ts, kc, pmnf, pmpf);
+      Alloc2Run r;
+      ReplayAlloc2(rec, ts, kc, 1.0, pmnf, pmpf, nullptr, nullptr, nullptr, nullptr, nullptr, r);
+      for (int j = 0; j < nlev; ++j) {
+        ++n;
+        if (r.lay[13][j] < 1.0) ++nlim;
+        if (r.lay[13][j] < 1.0 &&
+            rec.d2(ts, "bgc_s2", "col_ns%smin_nh4_vr")[kc * rec.n2(ts, "bgc_s2", "col_ns%smin_nh4_vr") + j] > 0.0)
+          ++nlim_nh4;
+        if (r.lay[14][j] < 1.0) ++plim;
+      }
+      GradeAlloc2(rec, ts, kc, r, w);
+    }
+  }
+  w.Print(GetParam() + ": Allocation2, " + std::to_string(steps.size()) +
+          " steps, layer-steps N-limited " + std::to_string(nlim) + ", P-limited " +
+          std::to_string(plim) + " / " + std::to_string(n) + ", N-limited with NH4 > 0 " +
+          std::to_string(nlim_nh4));
+  EXPECT_LE(w.Max(), RTOL);
+  // Negative control: smin_nh4_vr * (1 + 1e-6) must move the heterotrophs'
+  // NH4 immobilization at some step with an N-limited layer. (A compet_*
+  // factor cancels where the heterotrophs are the only NH4 competitor, as
+  // on the cold start before plants and nitrification start.)
+  double moved = 0.0;
+  for (int ts : steps) {
+    std::vector<double> pmnf, pmpf;
+    potential(ts, 0, pmnf, pmpf);
+    Alloc2Run r;
+    ReplayAlloc2(rec, ts, 0, 1.0 + 1.0e-6, pmnf, pmpf, nullptr, nullptr, nullptr, nullptr, nullptr, r);
+    const int ni = rec.n2(ts, "bgc_s3", "col_nf%actual_immob_nh4_vr");
+    for (int j = 0; j < nlev; ++j)
+      moved = std::max(moved, RelErr(r.lay[2][j], rec.d2(ts, "bgc_s3", "col_nf%actual_immob_nh4_vr")[j + 0 * ni]));
+    if (moved > 100.0 * RTOL) break;
+  }
+  if (nlim_nh4 == 0)
+    std::cout << GetParam() << ": no N-limited layer with NH4 > 0, smin_nh4_vr control not applicable\n";
+  else
+    EXPECT_GT(moved, 100.0 * RTOL) << "negative control (smin_nh4_vr) did not move actual_immob_nh4_vr";
+}
+
+/// All of SoilLittDecompAlloc chained on bgc_s2 (and bgc_s0's biophysics),
+/// reading nothing from bgc_s3: potential fluxes, nitrif_denitrif,
+/// Allocation2, actual fluxes.
+TEST_P(BgcGroupC, SoilLittDecompAllocChained) {
+  BgcRecording rec(GetParam());
+  if (!rec.Has(rec.init_ts, "bgc_init:alloc%compet_nit") || rec.Steps("bgc_s2", "bgc_s3").empty())
+    GTEST_SKIP() << "no group (c) records in " << GetParam();
+  const auto steps = rec.Steps("bgc_s2", "bgc_s3");
+  const int nlev = static_cast<int>(rec.param("nlevdecomp"));
+  constexpr int NP = KELM::DECOMP_CN_NPOOLS, NT = KELM::DECOMP_CN_NTRANS;
+  const std::string s2 = "bgc_s2", s3 = "bgc_s3";
+  Worst w;
+  for (int ts : steps) {
+    const int nc = static_cast<int>(rec.i(ts, s3, "soilc").size());
+    const int nfull = rec.n2(ts, s3, "col_cf%phr_vr");
+    for (int kc = 0; kc < nc; ++kc) {
+      DecompColumnIn d = LoadDecompIn(rec, ts, kc, 1.0);
+      std::vector<double> pmnf(nlev * NT), pmpf(nlev * NT), pl(nlev * NT), cn(nlev * NP),
+          cp(nlev * NP), pimm(nlev), pimmp(nlev), gn(nlev), gp(nlev), phr(nlev);
+      KELM::SoilLittDecompAllocPotentialColumn(d.con, nlev, d.cp.data(), d.np.data(), d.pp.data(),
+                                               d.dk.data(), d.rf.data(), d.pf.data(), pmnf.data(),
+                                               pmpf.data(), pl.data(), cn.data(), cp.data(),
+                                               pimm.data(), pimmp.data(), gn.data(), gp.data(), phr.data());
+      const auto nit = ReplayNitrif(rec, ts, kc, 1.0, &phr);
+      Alloc2Run r;
+      ReplayAlloc2(rec, ts, kc, 1.0, pmnf, pmpf, &pimm, &pimmp, &nit[17], &nit[18], &nit[19], r);
+      GradeAlloc2(rec, ts, kc, r, w, true);
+      std::vector<double> hr(nlev * NT), ctr(nlev * NT), ntr(nlev * NT), ptr(nlev * NT), smn(nlev * NT),
+          smp(nlev * NT), netn(nlev), netp(nlev), fphr(nlev);
+      for (int j = 0; j < nlev; ++j) {
+        netn[j] = rec.d2(ts, s2, "col_nf%net_nmin_vr")[kc * nfull + j];
+        netp[j] = rec.d2(ts, s2, "col_pf%net_pmin_vr")[kc * nfull + j];
+      }
+      KELM::SoilLittDecompAllocActualColumn(
+          d.con, nlev, d.cp.data(), d.np.data(), d.pp.data(), d.rf.data(), cn.data(), cp.data(),
+          r.lay[13].data(), r.lay[14].data(), phr.data(), d.wsc.data(), pl.data(), pmnf.data(),
+          pmpf.data(), hr.data(), ctr.data(), ntr.data(), ptr.data(), smn.data(), smp.data(),
+          netn.data(), netp.data(), gn.data(), gp.data(), fphr.data());
+      for (int j = 0; j < nlev; ++j) {
+        const int c = kc * nfull + j;
+        w.Add("net_nmin_vr", netn[j], rec.d2(ts, s3, "col_nf%net_nmin_vr")[c]);
+        w.Add("net_pmin_vr", netp[j], rec.d2(ts, s3, "col_pf%net_pmin_vr")[c]);
+        w.Add("gross_nmin_vr", gn[j], rec.d2(ts, s3, "col_nf%gross_nmin_vr")[c]);
+        w.Add("gross_pmin_vr", gp[j], rec.d2(ts, s3, "col_pf%gross_pmin_vr")[c]);
+        w.Add("fphr", fphr[j], rec.d2(ts, s3, "col_cf%fphr")[c]);
+        for (int k = 0; k < NT; ++k) {
+          const std::string q = "#" + std::to_string(k + 1);
+          w.Add("hr", hr[j * NT + k], rec.d2(ts, s3, "col_cf%decomp_cascade_hr_vr" + q)[c]);
+          w.Add("ntransfer", ntr[j * NT + k], rec.d2(ts, s3, "col_nf%decomp_cascade_ntransfer_vr" + q)[c]);
+          w.Add("sminp_flux", smp[j * NT + k], rec.d2(ts, s3, "col_pf%decomp_cascade_sminp_flux_vr" + q)[c]);
+        }
+      }
+    }
+  }
+  w.Print(GetParam() + ": SoilLittDecompAlloc chained, " + std::to_string(steps.size()) + " steps");
+  EXPECT_LE(w.Max(), RTOL);
 }
 
 std::vector<std::string> Params() {
