@@ -19,7 +19,11 @@
 ///   - t_scalar, w_scalar, o_scalar and decomp_k of all 8 pools on every
 ///     soil column and decomposing layer, and scalaravg_col (the AD year
 ///     branches: reset < 20, accumulate 20-39, divide >= 40);
-///   - a negative control: Q10_hr * (1 + 1e-6) must move decomp_k.
+///   - a negative control: Q10_hr * (1 + 1e-6) must move decomp_k;
+///   - decomp_vertprofiles: leaf, fine-root, coarse-root and stem profiles
+///     on every soil patch, N fixation, N and P deposition profiles on every
+///     soil column, all nlevdecomp_full layers (needs bgc_sN:nlevbed and
+///     bgc_init:pft% records).
 /// Its biophysical inputs (t_soisno, sucsat, soilpsi) are bgc_s0's: group
 /// (a) does not change them. Skipped on recordings older than the
 /// bgc_init:zsoi record.
@@ -34,6 +38,7 @@
 #include "biogeochem/MaintenanceRespImpl.h"
 #include "biogeochem/NitrogenDynamicsImpl.h"
 #include "biogeochem/PhosphorusDynamicsImpl.h"
+#include "biogeochem/VerticalProfileImpl.h"
 #include "utils/DiagnosticReader.h"
 
 #include <Kokkos_Core.hpp>
@@ -323,6 +328,72 @@ TEST_P(BgcGroupB, DecompRateConstantsCN) {
   const DecompOut o = ReplayDecomp(rec, ts, 0, 1.0 + 1.0e-6);
   EXPECT_GT(RelErr(o.decomp_k[4], rec.d2(ts, "bgc_s2", "col_cf%decomp_k#5")[0]), 100.0 * RTOL)
       << "negative control did not move decomp_k";
+}
+
+TEST_P(BgcGroupB, DecompVertProfiles) {
+  BgcRecording rec(GetParam());
+  if (!rec.Has(rec.init_ts, "bgc_init:pft%rootprof_beta") || rec.Steps("bgc_s1", "bgc_s2").empty())
+    GTEST_SKIP() << "no decomp_vertprofiles records in " << GetParam();
+  const auto steps = rec.Steps("bgc_s1", "bgc_s2");
+  const int nlevdecomp = static_cast<int>(rec.param("nlevdecomp"));
+  const int nfull = static_cast<int>(rec.param("nlevdecomp_full"));
+  KELM::VertProfileParams vp{};
+  vp.surfprof_exp = rec.param("surfprof_exp");
+  vp.rootprof_exp = rec.param("rootprof_exp");
+  vp.exponential_rooting_profile = rec.param("exponential_rooting_profile") != 0.0;
+  vp.pftspecific_rootingprofile = rec.param("pftspecific_rootingprofile") != 0.0;
+  const auto &zsoi = rec.param1("zsoi");
+  const auto &zisoi = rec.param1("zisoi");  // ELM zisoi(0:), so index j is level j
+  const auto &dz = rec.param1("dzsoi_decomp");
+  const auto &beta = rec.param1("pft%rootprof_beta");  // ELM rootprof_beta(0:mxpft)
+  Worst w;
+  int main_branch = 0, fallback = 0;
+  for (int ts : steps) {
+    const std::string s0 = "bgc_s0", s1 = "bgc_s1", s2 = "bgc_s2";
+    const auto &soilc = rec.i(ts, s1, "soilc");
+    const auto &alt = rec.i(ts, s0, "canopystate_vars%altmax_lastyear_indx_col");
+    const auto &nlevbed = rec.i(ts, s1, "nlevbed");
+    const auto &itype = rec.i(ts, s1, "itype");
+    const auto &pcol = rec.i(ts, s1, "patch_column");
+    const auto &wtcol = rec.d(ts, s1, "wtcol");
+    const int ngrnd = rec.n2(ts, s0, "soilstate_vars%rootfr_patch");
+    std::vector<std::vector<double>> col_rootfr(soilc.size(), std::vector<double>(nfull, 0.0));
+    for (size_t k = 0; k < itype.size(); ++k) {
+      size_t kc = 0;
+      while (kc < soilc.size() && soilc[kc] != pcol[k]) ++kc;
+      ASSERT_LT(kc, soilc.size());
+      std::vector<double> rootfr(nlevdecomp), cin(nfull), lp(nfull), fp(nfull), cp(nfull), sp(nfull);
+      for (int j = 0; j < nlevdecomp; ++j)
+        rootfr[j] = rec.d2(ts, s0, "soilstate_vars%rootfr_patch")[k * ngrnd + j];
+      KELM::DecompVertProfilesPatch(vp, itype[k], beta[itype[k]], nlevbed[kc], alt[kc], nlevdecomp,
+                                    nfull, zsoi.data(), zisoi.data(), dz.data(), rootfr.data(),
+                                    cin.data(), lp.data(), fp.data(), cp.data(), sp.data());
+      for (int j = 0; j < nlevdecomp; ++j)
+        col_rootfr[kc][j] = col_rootfr[kc][j] + cin[j] * wtcol[k];
+      for (int j = 0; j < nfull; ++j) {
+        const size_t i = k * nfull + j;
+        w.Add("leaf_prof", lp[j], rec.d2(ts, s2, "cnstate_vars%leaf_prof_patch")[i]);
+        w.Add("froot_prof", fp[j], rec.d2(ts, s2, "cnstate_vars%froot_prof_patch")[i]);
+        w.Add("croot_prof", cp[j], rec.d2(ts, s2, "cnstate_vars%croot_prof_patch")[i]);
+        w.Add("stem_prof", sp[j], rec.d2(ts, s2, "cnstate_vars%stem_prof_patch")[i]);
+      }
+    }
+    for (size_t kc = 0; kc < soilc.size(); ++kc) {
+      std::vector<double> nf(nfull), nd(nfull), pd(nfull);
+      KELM::DecompVertProfilesColumn(vp, nlevbed[kc], alt[kc], nlevdecomp, nfull, zsoi.data(),
+                                     dz.data(), col_rootfr[kc].data(), nf.data(), nd.data(), pd.data());
+      (alt[kc] > 0 ? main_branch : fallback)++;
+      for (int j = 0; j < nfull; ++j) {
+        const size_t i = kc * nfull + j;
+        w.Add("nfixation_prof", nf[j], rec.d2(ts, s2, "cnstate_vars%nfixation_prof_col")[i]);
+        w.Add("ndep_prof", nd[j], rec.d2(ts, s2, "cnstate_vars%ndep_prof_col")[i]);
+        w.Add("pdep_prof", pd[j], rec.d2(ts, s2, "cnstate_vars%pdep_prof_col")[i]);
+      }
+    }
+  }
+  w.Print(GetParam() + ": decomp_vertprofiles, column-steps with altmax_lastyear_indx > 0 " +
+          std::to_string(main_branch) + " / fallback " + std::to_string(fallback));
+  EXPECT_LE(w.Max(), RTOL);
 }
 
 std::vector<std::string> Params() {
