@@ -40,8 +40,10 @@
 #include "biogeochem/AllocationImpl.h"
 #include "biogeochem/DecompCascadeCNImpl.h"
 #include "biogeochem/MaintenanceRespImpl.h"
+#include "biogeochem/NitrifDenitrifImpl.h"
 #include "biogeochem/NitrogenDynamicsImpl.h"
 #include "biogeochem/PhosphorusDynamicsImpl.h"
+#include "biogeochem/SoilLittDecompImpl.h"
 #include "biogeochem/VerticalProfileImpl.h"
 #include "utils/DiagnosticReader.h"
 
@@ -224,13 +226,16 @@ TEST_P(BgcGroupA, DepositionFixationMaintenanceResp) {
           " / spval " + std::to_string(spval_branch));
   EXPECT_LE(w.Max(), RTOL);
 
-  // Negative control: a Q10 change of 1e-6 must move fine-root respiration.
-  const int ts = steps[steps.size() / 2];
+  // Negative control: a Q10 change of 1e-6 must move fine-root respiration
+  // (on the cold start, fine roots are zero until they grow: try each step).
   double moved = 0.0;
-  const int np = static_cast<int>(rec.i(ts, "bgc_s0", "soilp").size());
-  for (int k = 0; k < np; ++k)
-    moved = std::max(moved, RelErr(ReplayMr(rec, ts, k, q10 * (1.0 + 1.0e-6)).froot_mr,
-                                   rec.d(ts, "bgc_s1", "veg_cf%froot_mr")[k]));
+  for (int ts : steps) {
+    const int np = static_cast<int>(rec.i(ts, "bgc_s0", "soilp").size());
+    for (int k = 0; k < np; ++k)
+      moved = std::max(moved, RelErr(ReplayMr(rec, ts, k, q10 * (1.0 + 1.0e-6)).froot_mr,
+                                     rec.d(ts, "bgc_s1", "veg_cf%froot_mr")[k]));
+    if (moved > 100.0 * RTOL) break;
+  }
   EXPECT_GT(moved, 100.0 * RTOL) << "negative control did not move froot_mr";
 }
 
@@ -501,6 +506,238 @@ TEST_P(BgcGroupB, Allocation1PlantNPDemand) {
   EXPECT_LE(w.Max(), RTOL);
 }
 
+/// Group (c), bgc_s2 -> bgc_s3: SoilLittDecompAlloc's own fluxes (its
+/// potential part, then its actual part on ELM's fpi_vr/fpi_p_vr from
+/// Allocation2). The decomposing pools do not change inside the span.
+class BgcGroupC : public ::testing::TestWithParam<std::string> {};
+
+struct DecompFluxOut {
+  std::vector<double> pmnf, pmpf, ploss, cn, cp, pimm, pimm_p, gnmin, gpmin, phr;
+  std::vector<double> hr, ctr, ntr, ptr, smn, smp, netn, netp, fphr;
+};
+
+DecompFluxOut ReplayDecompFlux(const BgcRecording &rec, int ts, int kc, double cn_scale) {
+  constexpr int NP = KELM::DECOMP_CN_NPOOLS, NT = KELM::DECOMP_CN_NTRANS;
+  KELM::DecompCascadeCon con{};
+  KELM::SetDecompCascadeFlagsCN(con);
+  const auto &donor = rec.r.get(rec.init_ts, "bgc_init:dcc%cascade_donor_pool").idata;
+  const auto &recv = rec.r.get(rec.init_ts, "bgc_init:dcc%cascade_receiver_pool").idata;
+  for (int k = 0; k < NT; ++k) {
+    con.cascade_donor_pool[k] = donor.at(k);
+    con.cascade_receiver_pool[k] = recv.at(k);
+  }
+  for (int l = 0; l <= NP; ++l) {
+    con.initial_cn_ratio[l] = rec.param1("dcc%initial_cn_ratio")[l];
+    con.initial_cp_ratio[l] = rec.param1("dcc%initial_cp_ratio")[l];
+  }
+  con.initial_cn_ratio[5] *= cn_scale;
+  const int nlev = static_cast<int>(rec.param("nlevdecomp"));
+  const std::string s2 = "bgc_s2", s3 = "bgc_s3";
+  const int nfull = rec.n2(ts, s2, "col_cf%w_scalar");
+  std::vector<double> cp(nlev * NP), np(nlev * NP), pp(nlev * NP), dk(nlev * NP), rf(nlev * NT),
+      pf(nlev * NT), fpi(nlev), fpip(nlev), wsc(nlev);
+  for (int j = 0; j < nlev; ++j) {
+    for (int l = 1; l <= NP; ++l) {
+      const std::string q = "#" + std::to_string(l);
+      cp[j * NP + l - 1] = rec.d2(ts, s2, "col_cs%decomp_cpools_vr" + q)[kc * nfull + j];
+      np[j * NP + l - 1] = rec.d2(ts, s2, "col_ns%decomp_npools_vr" + q)[kc * nfull + j];
+      pp[j * NP + l - 1] = rec.d2(ts, s2, "col_ps%decomp_ppools_vr" + q)[kc * nfull + j];
+      dk[j * NP + l - 1] = rec.d2(ts, s2, "col_cf%decomp_k" + q)[kc * nfull + j];
+    }
+    for (int k = 0; k < NT; ++k) {
+      const std::string q = "#" + std::to_string(k + 1);
+      rf[j * NT + k] = rec.d2(ts, s2, "cnstate_vars%rf_decomp_cascade_col" + q)[kc * nfull + j];
+      pf[j * NT + k] = rec.d2(ts, s2, "cnstate_vars%pathfrac_decomp_cascade_col" + q)[kc * nfull + j];
+    }
+    fpi[j] = rec.d2(ts, s3, "cnstate_vars%fpi_vr_col")[kc * nfull + j];
+    fpip[j] = rec.d2(ts, s3, "cnstate_vars%fpi_p_vr_col")[kc * nfull + j];
+    wsc[j] = rec.d2(ts, s2, "col_cf%w_scalar")[kc * nfull + j];
+  }
+  DecompFluxOut o;
+  for (auto *v : {&o.pmnf, &o.pmpf, &o.ploss, &o.hr, &o.ctr, &o.ntr, &o.ptr, &o.smn, &o.smp})
+    v->assign(nlev * NT, 0.0);
+  for (auto *v : {&o.cn, &o.cp}) v->assign(nlev * NP, 0.0);
+  for (auto *v : {&o.pimm, &o.pimm_p, &o.gnmin, &o.gpmin, &o.phr, &o.netn, &o.netp, &o.fphr})
+    v->assign(nlev, 0.0);
+  for (int j = 0; j < nlev; ++j) {
+    o.netn[j] = rec.d2(ts, s2, "col_nf%net_nmin_vr")[kc * nfull + j];
+    o.netp[j] = rec.d2(ts, s2, "col_pf%net_pmin_vr")[kc * nfull + j];
+  }
+  KELM::SoilLittDecompAllocPotentialColumn(con, nlev, cp.data(), np.data(), pp.data(), dk.data(),
+                                           rf.data(), pf.data(), o.pmnf.data(), o.pmpf.data(),
+                                           o.ploss.data(), o.cn.data(), o.cp.data(), o.pimm.data(),
+                                           o.pimm_p.data(), o.gnmin.data(), o.gpmin.data(),
+                                           o.phr.data());
+  KELM::SoilLittDecompAllocActualColumn(
+      con, nlev, cp.data(), np.data(), pp.data(), rf.data(), o.cn.data(), o.cp.data(), fpi.data(),
+      fpip.data(), o.phr.data(), wsc.data(), o.ploss.data(), o.pmnf.data(), o.pmpf.data(),
+      o.hr.data(), o.ctr.data(), o.ntr.data(), o.ptr.data(), o.smn.data(), o.smp.data(),
+      o.netn.data(), o.netp.data(), o.gnmin.data(), o.gpmin.data(), o.fphr.data());
+  return o;
+}
+
+TEST_P(BgcGroupC, SoilLittDecompAlloc) {
+  BgcRecording rec(GetParam());
+  if (!rec.Has(rec.init_ts, "bgc_init:dcc%initial_cp_ratio") || rec.Steps("bgc_s2", "bgc_s3").empty())
+    GTEST_SKIP() << "no group (c) records in " << GetParam();
+  constexpr int NT = KELM::DECOMP_CN_NTRANS;
+  const auto steps = rec.Steps("bgc_s2", "bgc_s3");
+  const int nlev = static_cast<int>(rec.param("nlevdecomp"));
+  const std::string s3 = "bgc_s3";
+  Worst w;
+  int limited = 0, n = 0;
+  for (int ts : steps) {
+    const int nfull = rec.n2(ts, s3, "col_cf%phr_vr");
+    const int nk = rec.n2(ts, s3, "col_nf%pmnf_decomp_cascade#1");
+    const int nc = static_cast<int>(rec.i(ts, s3, "soilc").size());
+    for (int kc = 0; kc < nc; ++kc) {
+      const DecompFluxOut o = ReplayDecompFlux(rec, ts, kc, 1.0);
+      for (int j = 0; j < nlev; ++j) {
+        const int c = kc * nfull + j;
+        ++n;
+        if (rec.d2(ts, s3, "cnstate_vars%fpi_vr_col")[c] < 1.0 ||
+            rec.d2(ts, s3, "cnstate_vars%fpi_p_vr_col")[c] < 1.0)
+          ++limited;
+        w.Add("potential_immob_vr", o.pimm[j], rec.d2(ts, s3, "col_nf%potential_immob_vr")[c]);
+        w.Add("potential_immob_p_vr", o.pimm_p[j], rec.d2(ts, s3, "col_pf%potential_immob_p_vr")[c]);
+        w.Add("phr_vr", o.phr[j], rec.d2(ts, s3, "col_cf%phr_vr")[c]);
+        w.Add("net_nmin_vr", o.netn[j], rec.d2(ts, s3, "col_nf%net_nmin_vr")[c]);
+        w.Add("net_pmin_vr", o.netp[j], rec.d2(ts, s3, "col_pf%net_pmin_vr")[c]);
+        w.Add("gross_nmin_vr", o.gnmin[j], rec.d2(ts, s3, "col_nf%gross_nmin_vr")[c]);
+        w.Add("gross_pmin_vr", o.gpmin[j], rec.d2(ts, s3, "col_pf%gross_pmin_vr")[c]);
+        w.Add("fphr", o.fphr[j], rec.d2(ts, s3, "col_cf%fphr")[c]);
+        for (int k = 0; k < NT; ++k) {
+          const std::string q = "#" + std::to_string(k + 1);
+          const int t = j * NT + k;
+          w.Add("pmnf", o.pmnf[t], rec.d2(ts, s3, "col_nf%pmnf_decomp_cascade" + q)[kc * nk + j]);
+          w.Add("pmpf", o.pmpf[t], rec.d2(ts, s3, "col_pf%pmpf_decomp_cascade" + q)[kc * nk + j]);
+          w.Add("hr", o.hr[t], rec.d2(ts, s3, "col_cf%decomp_cascade_hr_vr" + q)[c]);
+          w.Add("ctransfer", o.ctr[t], rec.d2(ts, s3, "col_cf%decomp_cascade_ctransfer_vr" + q)[c]);
+          w.Add("ntransfer", o.ntr[t], rec.d2(ts, s3, "col_nf%decomp_cascade_ntransfer_vr" + q)[c]);
+          w.Add("ptransfer", o.ptr[t], rec.d2(ts, s3, "col_pf%decomp_cascade_ptransfer_vr" + q)[c]);
+          w.Add("sminn_flux", o.smn[t], rec.d2(ts, s3, "col_nf%decomp_cascade_sminn_flux_vr" + q)[c]);
+          w.Add("sminp_flux", o.smp[t], rec.d2(ts, s3, "col_pf%decomp_cascade_sminp_flux_vr" + q)[c]);
+        }
+      }
+    }
+  }
+  w.Print(GetParam() + ": SoilLittDecompAlloc, " + std::to_string(steps.size()) +
+          " steps, layer-steps with fpi or fpi_p < 1: " + std::to_string(limited) + " / " +
+          std::to_string(n));
+  EXPECT_LE(w.Max(), RTOL);
+
+  const int ts = steps[steps.size() / 2];
+  const DecompFluxOut o = ReplayDecompFlux(rec, ts, 0, 1.0 + 1.0e-6);
+  const int nk = rec.n2(ts, s3, "col_nf%pmnf_decomp_cascade#1");
+  EXPECT_GT(RelErr(o.pmnf[0], rec.d2(ts, s3, "col_nf%pmnf_decomp_cascade#1")[0 * nk + 0]), 100.0 * RTOL)
+      << "negative control (initial_cn_ratio of s1) did not move pmnf l1s1";
+  (void)nk;
+}
+
+/// nitrif_denitrif on bgc_s0's biophysical state (unchanged up to s3),
+/// bgc_s2's CH4, mineral-N and scalar members, and phr_vr from bgc_s3
+/// (SoilLittDecompAlloc sets it just before). col_pp%dz is not recorded:
+/// on soil columns it is dzsoi (initVertical), which equals dzsoi_decomp
+/// on the decomposing layers.
+std::vector<std::vector<double>> ReplayNitrif(const BgcRecording &rec, int ts, int kc, double a_scale) {
+  KELM::NitrifDenitrifParams p{};
+  p.surface_tension_water = rec.param("nitr%surface_tension_water");
+  p.rij_kro_a = rec.param("nitr%rij_kro_a") * a_scale;
+  p.rij_kro_alpha = rec.param("nitr%rij_kro_alpha");
+  p.rij_kro_beta = rec.param("nitr%rij_kro_beta");
+  p.rij_kro_gamma = rec.param("nitr%rij_kro_gamma");
+  p.rij_kro_delta = rec.param("nitr%rij_kro_delta");
+  p.organic_max = rec.param("share%organic_max");
+  p.anoxia_wtsat = rec.param("anoxia_wtsat") != 0.0;
+  p.no_frozen_nitrif_denitrif = false;  // ELM namelist default; not set in the recording cases
+  const int nlev = static_cast<int>(rec.param("nlevdecomp"));
+  const std::string s0 = "bgc_s0", s2 = "bgc_s2", s3 = "bgc_s3";
+  const int ng = rec.n2(ts, s0, "soilstate_vars%watsat_col");
+  const int ntot = rec.n2(ts, s0, "col_es%t_soisno");
+  const int nf = rec.n2(ts, s2, "col_cf%w_scalar");
+  auto lay = [&](const std::string &tag, const std::string &m, int n, int off) {
+    std::vector<double> v(nlev);
+    for (int j = 0; j < nlev; ++j) v[j] = rec.d2(ts, tag, m)[kc * n + off + j];
+    return v;
+  };
+  const auto watsat = lay(s0, "soilstate_vars%watsat_col", ng, 0), bd = lay(s0, "soilstate_vars%bd_col", ng, 0),
+             watfc = lay(s0, "soilstate_vars%watfc_col", ng, 0), bsw = lay(s0, "soilstate_vars%bsw_col", ng, 0),
+             cellorg = lay(s0, "soilstate_vars%cellorg_col", ng, 0),
+             sucsat = lay(s0, "soilstate_vars%sucsat_col", ng, 0),
+             soilpsi = lay(s0, "soilstate_vars%soilpsi_col", ng, 0),
+             vol = lay(s0, "col_ws%h2osoi_vol", ng, 0), liq = lay(s0, "col_ws%h2osoi_liq", ntot, ntot - ng),
+             tsoi = lay(s0, "col_es%t_soisno", ntot, ntot - ng),
+             o2du = lay(s2, "ch4_vars%o2_decomp_depth_unsat_col", nf, 0),
+             co2u = lay(s2, "ch4_vars%conc_o2_unsat_col", nf, 0),
+             o2ds = lay(s2, "ch4_vars%o2_decomp_depth_sat_col", nf, 0),
+             co2s = lay(s2, "ch4_vars%conc_o2_sat_col", nf, 0), phr = lay(s3, "col_cf%phr_vr", nf, 0),
+             wsc = lay(s2, "col_cf%w_scalar", nf, 0), tsc = lay(s2, "col_cf%t_scalar", nf, 0),
+             nh4 = lay(s2, "col_ns%smin_nh4_vr", nf, 0), no3 = lay(s2, "col_ns%smin_no3_vr", nf, 0);
+  const std::vector<double> dz(rec.param1("dzsoi_decomp").begin(), rec.param1("dzsoi_decomp").begin() + nlev);
+  KELM::NitrifDenitrifIn in{watsat.data(), bd.data(), watfc.data(), bsw.data(), cellorg.data(),
+                            sucsat.data(), soilpsi.data(), vol.data(), liq.data(), tsoi.data(),
+                            dz.data(), o2du.data(), co2u.data(), o2ds.data(), co2s.data(),
+                            phr.data(), wsc.data(), tsc.data(), nh4.data(), no3.data(),
+                            rec.d(ts, s2, "ch4_vars%finundated_col")[kc]};
+  std::vector<std::vector<double>> out(20, std::vector<double>(nlev, 0.0));
+  KELM::NitrifDenitrifOut o{out[0].data(),  out[1].data(),  out[2].data(),  out[3].data(),
+                            out[4].data(),  out[5].data(),  out[6].data(),  out[7].data(),
+                            out[8].data(),  out[9].data(),  out[10].data(), out[11].data(),
+                            out[12].data(), out[13].data(), out[14].data(), out[15].data(),
+                            out[16].data(), out[17].data(), out[18].data(), out[19].data()};
+  KELM::NitrifDenitrifColumn(p, nlev, in, o);
+  return out;
+}
+
+const char *const kNitrifOut[20] = {
+    "r_psi", "anaerobic_frac", "smin_no3_massdens_vr", "k_nitr_t_vr", "k_nitr_ph_vr",
+    "k_nitr_h2o_vr", "k_nitr_vr", "wfps_vr", "fmax_denit_carbonsubstrate_vr",
+    "fmax_denit_nitrate_vr", "f_denit_base_vr", "diffus", "ratio_k1", "ratio_no3_co2",
+    "soil_co2_prod", "fr_WFPS", "soil_bulkdensity", "pot_f_nit_vr", "pot_f_denit_vr",
+    "n2_n2o_ratio_denit_vr"};
+
+TEST_P(BgcGroupC, NitrifDenitrif) {
+  BgcRecording rec(GetParam());
+  if (!rec.Has(rec.init_ts, "bgc_init:nitr%rij_kro_a") || rec.Steps("bgc_s2", "bgc_s3").empty())
+    GTEST_SKIP() << "no nitrif_denitrif records in " << GetParam();
+  const auto steps = rec.Steps("bgc_s2", "bgc_s3");
+  const int nlev = static_cast<int>(rec.param("nlevdecomp"));
+  Worst w;
+  int anaer = 0, n = 0;
+  for (int ts : steps) {
+    const int nf = rec.n2(ts, "bgc_s3", "col_nf%r_psi");
+    const int nc = static_cast<int>(rec.i(ts, "bgc_s3", "soilc").size());
+    for (int kc = 0; kc < nc; ++kc) {
+      const auto out = ReplayNitrif(rec, ts, kc, 1.0);
+      for (int j = 0; j < nlev; ++j) {
+        ++n;
+        if (out[1][j] > 0.0) ++anaer;
+        for (int m = 0; m < 20; ++m) {
+          const double e = rec.d2(ts, "bgc_s3", std::string("col_nf%") + kNitrifOut[m])[kc * nf + j];
+          // anaerobic_frac is exp(-X) with X up to 725 on the cold start
+          // (values to 8e-316): one ULP of X is 1.6e-13 of the value, so it
+          // and pot_f_denit_vr (= f_denit_base * anaerobic_frac) are graded
+          // on ln(value), i.e. on X.
+          if ((m == 1 || m == 18) && out[m][j] > 0.0 && e > 0.0)
+            w.Add(std::string(kNitrifOut[m]) + "(ln)", std::log(out[m][j]), std::log(e));
+          else
+            w.Add(kNitrifOut[m], out[m][j], e);
+        }
+      }
+    }
+  }
+  w.Print(GetParam() + ": nitrif_denitrif, " + std::to_string(steps.size()) +
+          " steps, layer-steps with anaerobic_frac > 0: " + std::to_string(anaer) + " / " + std::to_string(n));
+  EXPECT_LE(w.Max(), RTOL);
+  const int ts = steps[steps.size() / 2];
+  const auto out = ReplayNitrif(rec, ts, 0, 1.0 + 1.0e-6);
+  double moved = 0.0;
+  const int nf = rec.n2(ts, "bgc_s3", "col_nf%anaerobic_frac");
+  for (int j = 0; j < nlev; ++j)
+    moved = std::max(moved, RelErr(out[1][j], rec.d2(ts, "bgc_s3", "col_nf%anaerobic_frac")[j + 0 * nf]));
+  EXPECT_GT(moved, 100.0 * RTOL) << "negative control (rij_kro_a) did not move anaerobic_frac";
+}
+
 std::vector<std::string> Params() {
   auto p = BinaryPaths();
   if (p.empty()) p.push_back("");
@@ -509,6 +746,7 @@ std::vector<std::string> Params() {
 
 INSTANTIATE_TEST_SUITE_P(Recordings, BgcGroupA, ::testing::ValuesIn(Params()));
 INSTANTIATE_TEST_SUITE_P(Recordings, BgcGroupB, ::testing::ValuesIn(Params()));
+INSTANTIATE_TEST_SUITE_P(Recordings, BgcGroupC, ::testing::ValuesIn(Params()));
 
 }  // namespace
 

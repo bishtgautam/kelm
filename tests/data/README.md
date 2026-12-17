@@ -103,7 +103,7 @@ on 1x1_brazil `I1850CNPRDCTCBC`, cut to the boundaries and members that
 
 ```bash
 python3 components/kelm/tools/cut_bgc_binary.py <window>.bin bgc_ref_<window>.bin \
-    0 100000 bgc_s0,bgc_s1,bgc_s2 "$(paste -sd, bgc_ref_members.txt)"
+    0 24 bgc_s0,bgc_s1,bgc_s2,bgc_s3 "$(paste -sd, bgc_ref_members.txt)"
 ```
 
 The windows come from `cime/scripts/bgc_record_all.sh`, which records them
@@ -111,7 +111,7 @@ from the shared spinup (`bgc_spinup_chain.sh`, run 2, on the `_cnp` surface
 file with soil P pools). Add a test's members to `bgc_ref_members.txt` and
 recut every reference.
 
-- `bgc_ref_ad_cold_d2.bin`: AD cold start, 2 days (ts 0-96).
+- `bgc_ref_ad_cold.bin`: AD cold start (ts 0-24).
 - `bgc_ref_ad_y11_jul.bin`, `bgc_ref_ad_y21_jan.bin`, `bgc_ref_ad_y41_jan.bin`:
   AD years 11 (July 1), 21 and 41 (January 1), ts 0-24. They cover the three
   year branches of decomp_rate_constants_cn: year 41 has scalaravg 0.60 and
@@ -121,5 +121,7 @@ recut every reference.
 - `bgc_ref_nrm_y61_jan.bin`: normal year 61, from the end of the 10-year
   normal run.
 
-The cuts for the restart windows keep ts 0-24 (0 is the startup's first
-pass), so each is about 1 MB.
+Every cut keeps ts 0-24 (0 is the startup's first pass; 00Z-12Z, so mostly
+local night at 60 W) and boundaries s0-s3, about 4.2 MB each. The full
+2-day windows are in `kelm_bgc_refs/bin/` (STATUS.md): point
+`KELM_BGC_DIAG_BINARY_PATHS` at them for daytime coverage.

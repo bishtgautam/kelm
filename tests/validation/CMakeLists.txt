@@ -274,7 +274,7 @@ endif()
 # run-2 windows (tests/data/README.md): AD cold start, years 11, 21 and 41,
 # the normal-mode exit and normal year 61.
 set(KELM_BGC_DIAG_BINARY_PATHS
-    "${PROJECT_SOURCE_DIR}/tests/data/bgc_ref_ad_cold_d2.bin|${PROJECT_SOURCE_DIR}/tests/data/bgc_ref_ad_y11_jul.bin|${PROJECT_SOURCE_DIR}/tests/data/bgc_ref_ad_y21_jan.bin|${PROJECT_SOURCE_DIR}/tests/data/bgc_ref_ad_y41_jan.bin|${PROJECT_SOURCE_DIR}/tests/data/bgc_ref_nrm_exit.bin|${PROJECT_SOURCE_DIR}/tests/data/bgc_ref_nrm_y61_jan.bin"
+    "${PROJECT_SOURCE_DIR}/tests/data/bgc_ref_ad_cold.bin|${PROJECT_SOURCE_DIR}/tests/data/bgc_ref_ad_y11_jul.bin|${PROJECT_SOURCE_DIR}/tests/data/bgc_ref_ad_y21_jan.bin|${PROJECT_SOURCE_DIR}/tests/data/bgc_ref_ad_y41_jan.bin|${PROJECT_SOURCE_DIR}/tests/data/bgc_ref_nrm_exit.bin|${PROJECT_SOURCE_DIR}/tests/data/bgc_ref_nrm_y61_jan.bin"
     CACHE STRING "'|'-separated ELM BGC boundary recordings")
 if(EXISTS "${CMAKE_CURRENT_SOURCE_DIR}/test_bgc_val.cpp")
     add_executable(test_bgc_val test_bgc_val.cpp)
