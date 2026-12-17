@@ -72,10 +72,12 @@ col_nf%f_n2o_nit_vr
 col_nf%f_nit_vr
 col_nf%fmax_denit_*
 col_nf%fr_WFPS
+col_nf%gross_nmin
 col_nf%gross_nmin_vr
 col_nf%k_nitr_*
 col_nf%n2_n2o_ratio_denit_vr
 col_nf%ndep_to_sminn
+col_nf%net_nmin
 col_nf%net_nmin_vr
 col_nf%nfix_to_sminn
 col_nf%plant_n_uptake_flux
@@ -105,7 +107,9 @@ col_pf%actual_immob_p_vr
 col_pf%col_plant_pdemand_vr
 col_pf%decomp_cascade_ptransfer_vr#*
 col_pf%decomp_cascade_sminp_flux_vr#*
+col_pf%gross_pmin
 col_pf%gross_pmin_vr
+col_pf%net_pmin
 col_pf%net_pmin_vr
 col_pf%pdep_to_sminp
 col_pf%plant_p_uptake_flux

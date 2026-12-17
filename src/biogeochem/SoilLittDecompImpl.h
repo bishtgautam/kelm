@@ -3,7 +3,8 @@
 
 /// @file SoilLittDecompImpl.h
 /// Litter and SOM decomposition fluxes of the CN (CTC) cascade (ELM
-/// SoilLittDecompMod :: SoilLittDecompAlloc), kELM BGC plan B4 group (c).
+/// SoilLittDecompMod :: SoilLittDecompAlloc, and SoilLittDecompAlloc2's
+/// column sums), kELM BGC plan B4 group (c).
 ///
 /// ELM's subroutine runs in three parts: the potential fluxes, then
 /// nitrif_denitrif and Allocation2_ResolveNPLimit (which set fpi_vr and
@@ -245,6 +246,27 @@ void SoilLittDecompAllocActualColumn(
     } else {
       fphr[j] = 1.0;
     }
+  }
+}
+
+/// Column net and gross mineralization: SoilLittDecompAlloc2's closing
+/// sums of the layer fluxes over dzsoi_decomp (after phase 3).
+// ELM: SoilLittDecompMod :: SoilLittDecompAlloc2 (the column sums)
+KOKKOS_INLINE_FUNCTION
+void SoilLittDecompAlloc2SumsColumn(int nlevdecomp, const double *dzsoi_decomp,
+                                    const double *net_nmin_vr, const double *gross_nmin_vr,
+                                    const double *net_pmin_vr, const double *gross_pmin_vr,
+                                    double &net_nmin, double &gross_nmin, double &net_pmin,
+                                    double &gross_pmin) {
+  net_nmin = 0.0;
+  gross_nmin = 0.0;
+  net_pmin = 0.0;
+  gross_pmin = 0.0;
+  for (int j = 0; j < nlevdecomp; ++j) {
+    net_nmin = net_nmin + net_nmin_vr[j] * dzsoi_decomp[j];
+    gross_nmin = gross_nmin + gross_nmin_vr[j] * dzsoi_decomp[j];
+    net_pmin = net_pmin + net_pmin_vr[j] * dzsoi_decomp[j];
+    gross_pmin = gross_pmin + gross_pmin_vr[j] * dzsoi_decomp[j];
   }
 }
 

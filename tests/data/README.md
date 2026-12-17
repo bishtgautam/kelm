@@ -122,6 +122,6 @@ recut every reference.
   normal run.
 
 Every cut keeps ts 0-24 (0 is the startup's first pass; 00Z-12Z, so mostly
-local night at 60 W) and boundaries s0-s3, about 4.2 MB each. The full
+local night at 60 W) and boundaries s0-s3, about 5.2 MB each. The full
 2-day windows are in `kelm_bgc_refs/bin/` (STATUS.md): point
 `KELM_BGC_DIAG_BINARY_PATHS` at them for daytime coverage.

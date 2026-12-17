@@ -36,7 +36,8 @@
 ///     ELM's fpi_vr/fpi_p_vr;
 ///   - nitrif_denitrif;
 ///   - Allocation2_ResolveNPLimit (RD), on the potential pmnf/pmpf;
-///   - all of SoilLittDecompAlloc chained, reading nothing from bgc_s3.
+///   - all of SoilLittDecompAlloc chained, reading nothing from bgc_s3,
+///     with SoilLittDecompAlloc2's column mineralization sums.
 ///   - PlantCNPAlloc_RD (phase 3, in SoilLittDecompAlloc2): DistributeN_RD
 ///     per soil patch and the rescale of the column uptake, on Allocation2's
 ///     replayed fpg/fpg_p and uptake (the rescaled fields are graded here). exp(-X) fields
@@ -1002,6 +1003,14 @@ TEST_P(BgcGroupC, SoilLittDecompAllocChained) {
           r.lay[13].data(), r.lay[14].data(), phr.data(), d.wsc.data(), pl.data(), pmnf.data(),
           pmpf.data(), hr.data(), ctr.data(), ntr.data(), ptr.data(), smn.data(), smp.data(),
           netn.data(), netp.data(), gn.data(), gp.data(), fphr.data());
+      double nn, gn_c, np_c, gp_c;
+      KELM::SoilLittDecompAlloc2SumsColumn(nlev, rec.param1("dzsoi_decomp").data(), netn.data(), gn.data(),
+                                           netp.data(), gp.data(), nn, gn_c, np_c, gp_c);
+      // net_nmin sums layers of either sign: graded against gross_nmin's size.
+      w.AddScaled("net_nmin", nn, rec.d(ts, s3, "col_nf%net_nmin")[kc], rec.d(ts, s3, "col_nf%gross_nmin")[kc]);
+      w.Add("gross_nmin", gn_c, rec.d(ts, s3, "col_nf%gross_nmin")[kc]);
+      w.AddScaled("net_pmin", np_c, rec.d(ts, s3, "col_pf%net_pmin")[kc], rec.d(ts, s3, "col_pf%gross_pmin")[kc]);
+      w.Add("gross_pmin", gp_c, rec.d(ts, s3, "col_pf%gross_pmin")[kc]);
       for (int j = 0; j < nlev; ++j) {
         const int c = kc * nfull + j;
         w.Add("net_nmin_vr", netn[j], rec.d2(ts, s3, "col_nf%net_nmin_vr")[c]);
