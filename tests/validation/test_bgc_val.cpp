@@ -23,7 +23,10 @@
 ///   - decomp_vertprofiles: leaf, fine-root, coarse-root and stem profiles
 ///     on every soil patch, N fixation, N and P deposition profiles on every
 ///     soil column, all nlevdecomp_full layers (needs bgc_sN:nlevbed and
-///     bgc_init:pft% records).
+///     bgc_init:pft% records);
+///   - Allocation1_PlantNPDemand (TotalNPDemand + p2c): potential GPP, the
+///     maintenance-respiration split, allometry, retranslocation and plant
+///     N/P demand on every soil patch, and the column demand.
 /// Its biophysical inputs (t_soisno, sucsat, soilpsi) are bgc_s0's: group
 /// (a) does not change them. Skipped on recordings older than the
 /// bgc_init:zsoi record.
@@ -34,6 +37,7 @@
 /// The binaries are KELM_BGC_DIAG_BINARY_PATHS, '|'-separated; by default
 /// the in-repo cuts tests/data/bgc_ref_*.bin (tools/cut_bgc_binary.py).
 
+#include "biogeochem/AllocationImpl.h"
 #include "biogeochem/DecompCascadeCNImpl.h"
 #include "biogeochem/MaintenanceRespImpl.h"
 #include "biogeochem/NitrogenDynamicsImpl.h"
@@ -393,6 +397,107 @@ TEST_P(BgcGroupB, DecompVertProfiles) {
   }
   w.Print(GetParam() + ": decomp_vertprofiles, column-steps with altmax_lastyear_indx > 0 " +
           std::to_string(main_branch) + " / fallback " + std::to_string(fallback));
+  EXPECT_LE(w.Max(), RTOL);
+}
+
+TEST_P(BgcGroupB, Allocation1PlantNPDemand) {
+  BgcRecording rec(GetParam());
+  if (!rec.Has(rec.init_ts, "bgc_init:pft%grperc") || rec.Steps("bgc_s1", "bgc_s2").empty())
+    GTEST_SKIP() << "no Allocation1 records in " << GetParam();
+  const auto steps = rec.Steps("bgc_s1", "bgc_s2");
+  const double dayscrecover = rec.param("alloc%dayscrecover");
+  Worst w;
+  int xsmr_neg = 0, curmr_lim = 0, n = 0;
+  for (int ts : steps) {
+    const std::string s0 = "bgc_s0", s1 = "bgc_s1", s2 = "bgc_s2";
+    const auto &itype = rec.i(ts, s1, "itype");
+    const auto &pcol = rec.i(ts, s1, "patch_column");
+    const auto &soilc = rec.i(ts, s1, "soilc");
+    const auto &wtcol = rec.d(ts, s1, "wtcol");
+    const double dt = rec.s(ts, s1, "dt");
+    std::vector<double> ncol(soilc.size(), 0.0), pcolsum(soilc.size(), 0.0);
+    for (size_t k = 0; k < itype.size(); ++k) {
+      const int ivt = itype[k];
+      auto vp = [&](const std::string &m) { return rec.param1("vp%" + m)[ivt]; };
+      KELM::AllocPftParams f{vp("woody"), vp("froot_leaf"), vp("croot_stem"), vp("stem_leaf"),
+                             vp("flivewd"), rec.param1("pft%grperc")[ivt], vp("leafcn"),
+                             vp("frootcn"), vp("livewdcn"), vp("deadwdcn"), vp("leafcp"),
+                             vp("frootcp"), vp("livewdcp"), vp("deadwdcp")};
+      auto in = [&](const std::string &tag, const std::string &m) { return rec.d(ts, tag, m)[k]; };
+      KELM::NPDemandPatch st{};
+      st.psnsun = in(s0, "photosyns_vars%psnsun_patch");
+      st.psnsha = in(s0, "photosyns_vars%psnsha_patch");
+      st.laisun = in(s0, "canopystate_vars%laisun_patch");
+      st.laisha = in(s0, "canopystate_vars%laisha_patch");
+      st.leafc = in(s1, "veg_cs%leafc");
+      st.xsmrpool = in(s1, "veg_cs%xsmrpool");
+      st.leaf_mr = in(s1, "veg_cf%leaf_mr");
+      st.froot_mr = in(s1, "veg_cf%froot_mr");
+      st.livestem_mr = in(s1, "veg_cf%livestem_mr");
+      st.livecroot_mr = in(s1, "veg_cf%livecroot_mr");
+      st.grain_mr = in(s1, "veg_cf%grain_mr");
+      st.annsum_npp = in(s1, "veg_cf%annsum_npp");
+      st.retransn = in(s1, "veg_ns%retransn");
+      st.retransp = in(s1, "veg_ps%retransp");
+      st.annsum_potential_gpp = in(s1, "cnstate_vars%annsum_potential_gpp_patch");
+      st.annmax_retransn = in(s1, "cnstate_vars%annmax_retransn_patch");
+      st.annmax_retransp = in(s1, "cnstate_vars%annmax_retransp_patch");
+      st.tempsum_potential_gpp = in(s1, "cnstate_vars%tempsum_potential_gpp_patch");
+      st.tempmax_retransn = in(s1, "cnstate_vars%tempmax_retransn_patch");
+      st.tempmax_retransp = in(s1, "cnstate_vars%tempmax_retransp_patch");
+      st.xsmrpool_recover = in(s1, "veg_cf%xsmrpool_recover");
+      st.cpool_to_xsmrpool = in(s1, "veg_cf%cpool_to_xsmrpool");
+      KELM::TotalNPDemandPatch(f, dayscrecover, dt, st);
+      ++n;
+      if (st.xsmrpool < 0.0) ++xsmr_neg;
+      if (st.leaf_xsmr != 0.0) ++curmr_lim;
+      auto g = [&](const std::string &name, double a, const std::string &m) {
+        w.Add(name, a, rec.d(ts, s2, m)[k]);
+      };
+      g("psnsun_to_cpool", st.psnsun_to_cpool, "veg_cf%psnsun_to_cpool");
+      g("psnshade_to_cpool", st.psnshade_to_cpool, "veg_cf%psnshade_to_cpool");
+      g("gpp", st.gpp, "veg_cf%gpp_before_downreg");
+      g("benefit_pgpp_pleafc", st.benefit_pgpp_pleafc, "veg_ns%benefit_pgpp_pleafc");
+      g("availc", st.availc, "veg_cf%availc");
+      g("curmr", st.leaf_curmr, "veg_cf%leaf_curmr");
+      g("curmr", st.froot_curmr, "veg_cf%froot_curmr");
+      g("curmr", st.livestem_curmr, "veg_cf%livestem_curmr");
+      g("curmr", st.livecroot_curmr, "veg_cf%livecroot_curmr");
+      g("curmr", st.grain_curmr, "veg_cf%grain_curmr");
+      g("xsmr", st.leaf_xsmr, "veg_cf%leaf_xsmr");
+      g("xsmr", st.froot_xsmr, "veg_cf%froot_xsmr");
+      g("xsmr", st.livestem_xsmr, "veg_cf%livestem_xsmr");
+      g("xsmr", st.livecroot_xsmr, "veg_cf%livecroot_xsmr");
+      g("xsmr", st.grain_xsmr, "veg_cf%grain_xsmr");
+      g("xsmrpool_recover", st.xsmrpool_recover, "veg_cf%xsmrpool_recover");
+      g("cpool_to_xsmrpool", st.cpool_to_xsmrpool, "veg_cf%cpool_to_xsmrpool");
+      g("c_allometry", st.c_allometry, "cnstate_vars%c_allometry_patch");
+      g("n_allometry", st.n_allometry, "cnstate_vars%n_allometry_patch");
+      g("p_allometry", st.p_allometry, "cnstate_vars%p_allometry_patch");
+      g("tempsum_potential_gpp", st.tempsum_potential_gpp, "cnstate_vars%tempsum_potential_gpp_patch");
+      g("tempmax_retransn", st.tempmax_retransn, "cnstate_vars%tempmax_retransn_patch");
+      g("tempmax_retransp", st.tempmax_retransp, "cnstate_vars%tempmax_retransp_patch");
+      g("plant_ndemand", st.plant_ndemand, "veg_nf%plant_ndemand");
+      g("plant_pdemand", st.plant_pdemand, "veg_pf%plant_pdemand");
+      g("avail_retransn", st.avail_retransn, "veg_nf%avail_retransn");
+      g("avail_retransp", st.avail_retransp, "veg_pf%avail_retransp");
+      g("retransn_to_npool", st.retransn_to_npool, "veg_nf%retransn_to_npool");
+      g("retransp_to_ppool", st.retransp_to_ppool, "veg_pf%retransp_to_ppool");
+      size_t kc = 0;
+      while (kc < soilc.size() && soilc[kc] != pcol[k]) ++kc;
+      ASSERT_LT(kc, soilc.size());
+      if (wtcol[k] > 0.0) {  // ELM: subgridAveMod :: p2c_1d_filter
+        ncol[kc] = ncol[kc] + st.plant_ndemand * wtcol[k];
+        pcolsum[kc] = pcolsum[kc] + st.plant_pdemand * wtcol[k];
+      }
+    }
+    for (size_t kc = 0; kc < soilc.size(); ++kc) {
+      w.Add("plant_ndemand_col", ncol[kc], rec.d(ts, s2, "col_nf%plant_ndemand")[kc]);
+      w.Add("plant_pdemand_col", pcolsum[kc], rec.d(ts, s2, "col_pf%plant_pdemand")[kc]);
+    }
+  }
+  w.Print(GetParam() + ": Allocation1, " + std::to_string(n) + " patch-steps, xsmrpool < 0 on " +
+          std::to_string(xsmr_neg) + ", mr > gpp on " + std::to_string(curmr_lim));
   EXPECT_LE(w.Max(), RTOL);
 }
 
