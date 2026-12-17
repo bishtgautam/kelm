@@ -15,12 +15,22 @@
 ///     live coarse root, grain, excess respiration);
 ///   - a negative control: Q10_mr * (1 + 1e-6) must move froot_mr.
 ///
+/// Group (b), bgc_s1 -> bgc_s2 (decomp_rate_constants_cn):
+///   - t_scalar, w_scalar, o_scalar and decomp_k of all 8 pools on every
+///     soil column and decomposing layer, and scalaravg_col (the AD year
+///     branches: reset < 20, accumulate 20-39, divide >= 40);
+///   - a negative control: Q10_hr * (1 + 1e-6) must move decomp_k.
+/// Its biophysical inputs (t_soisno, sucsat, soilpsi) are bgc_s0's: group
+/// (a) does not change them. Skipped on recordings older than the
+/// bgc_init:zsoi record.
+///
 /// The recordings are single-cell (1x1_brazil), so every column's gridcell
 /// is the one gridcell; the recorder does not write col_pp%gridcell.
 ///
 /// The binaries are KELM_BGC_DIAG_BINARY_PATHS, '|'-separated; by default
-/// the in-repo cuts tests/data/bgc_ref_a_*.bin (tools/cut_bgc_binary.py).
+/// the in-repo cuts tests/data/bgc_ref_*.bin (tools/cut_bgc_binary.py).
 
+#include "biogeochem/DecompCascadeCNImpl.h"
 #include "biogeochem/MaintenanceRespImpl.h"
 #include "biogeochem/NitrogenDynamicsImpl.h"
 #include "biogeochem/PhosphorusDynamicsImpl.h"
@@ -215,6 +225,106 @@ TEST_P(BgcGroupA, DepositionFixationMaintenanceResp) {
   EXPECT_GT(moved, 100.0 * RTOL) << "negative control did not move froot_mr";
 }
 
+/// decomp_rate_constants_cn of soil column kc at step ts.
+struct DecompOut {
+  std::vector<double> t_scalar, w_scalar, o_scalar, scalaravg, decomp_k;
+};
+
+DecompOut ReplayDecomp(const BgcRecording &rec, int ts, int kc, double q10_scale) {
+  KELM::DecompRateParamsCN p{};
+  p.k_l1 = rec.param("dcn%k_l1_cn");
+  p.k_l2 = rec.param("dcn%k_l2_cn");
+  p.k_l3 = rec.param("dcn%k_l3_cn");
+  p.k_s1 = rec.param("dcn%k_s1_cn");
+  p.k_s2 = rec.param("dcn%k_s2_cn");
+  p.k_s3 = rec.param("dcn%k_s3_cn");
+  p.k_s4 = rec.param("dcn%k_s4_cn");
+  p.k_frag = rec.param("dcn%k_frag_cn");
+  p.minpsi = rec.param("dcn%minpsi_cn");
+  p.q10 = rec.param("share%Q10_hr") * q10_scale;
+  p.froz_q10 = rec.param("share%froz_q10");
+  p.decomp_depth_efolding = rec.param("share%decomp_depth_efolding");
+  p.mino2lim = rec.param("share%mino2lim");
+  for (int q = 0; q < KELM::DECOMP_CN_NPOOLS; ++q) {
+    p.spinup_vector[q] = rec.param1("dcn%spinup_vector")[q];
+    p.spinup_factor[q] = rec.param1("dcc%spinup_factor")[q + 1];  // ELM allocates 0:ndecomp_pools
+  }
+  p.anoxia = rec.param("anoxia") != 0.0;
+  p.anoxia_wtsat = rec.param("anoxia_wtsat") != 0.0;
+
+  const int nlevdecomp = static_cast<int>(rec.param("nlevdecomp"));
+  const int nfull = static_cast<int>(rec.param("nlevdecomp_full"));
+  const std::string s0 = "bgc_s0", s1 = "bgc_s1";
+  const int ntot = rec.n2(ts, s0, "col_es%t_soisno");
+  const int ngrnd = rec.n2(ts, s0, "soilstate_vars%sucsat_col");
+  const int nsoi = rec.n2(ts, s1, "ch4_vars%o2stress_unsat_col");
+  std::vector<double> tsoi(nlevdecomp), sucsat(nlevdecomp), soilpsi(nlevdecomp),
+      o2u(nlevdecomp), o2s(nlevdecomp);
+  for (int j = 0; j < nlevdecomp; ++j) {
+    tsoi[j] = rec.d2(ts, s0, "col_es%t_soisno")[kc * ntot + (ntot - ngrnd) + j];
+    sucsat[j] = rec.d2(ts, s0, "soilstate_vars%sucsat_col")[kc * ngrnd + j];
+    soilpsi[j] = rec.d2(ts, s0, "soilstate_vars%soilpsi_col")[kc * ngrnd + j];
+    o2u[j] = rec.d2(ts, s1, "ch4_vars%o2stress_unsat_col")[kc * nsoi + j];
+    o2s[j] = rec.d2(ts, s1, "ch4_vars%o2stress_sat_col")[kc * nsoi + j];
+  }
+  DecompOut o;
+  o.t_scalar.assign(nlevdecomp, 0.0);
+  o.w_scalar.assign(nlevdecomp, 0.0);
+  o.o_scalar.assign(nlevdecomp, 0.0);
+  o.decomp_k.assign(nlevdecomp * KELM::DECOMP_CN_NPOOLS, 0.0);
+  o.scalaravg.assign(nfull, 0.0);
+  for (int j = 0; j < nfull; ++j)
+    o.scalaravg[j] = rec.d2(ts, s1, "cnstate_vars%scalaravg_col")[kc * nfull + j];
+  KELM::DecompRateConstantsCNColumn(
+      p, static_cast<int>(rec.param("spinup_state")), static_cast<int>(rec.s(ts, s1, "year")),
+      rec.s(ts, s1, "dt"), nlevdecomp, nfull, tsoi.data(), sucsat.data(), soilpsi.data(),
+      o2u.data(), o2s.data(), rec.d(ts, s1, "ch4_vars%finundated_col")[kc],
+      rec.param1("zsoi").data(), o.t_scalar.data(), o.w_scalar.data(), o.o_scalar.data(),
+      o.scalaravg.data(), o.decomp_k.data());
+  return o;
+}
+
+class BgcGroupB : public ::testing::TestWithParam<std::string> {};
+
+TEST_P(BgcGroupB, DecompRateConstantsCN) {
+  BgcRecording rec(GetParam());
+  if (!rec.Has(rec.init_ts, "bgc_init:zsoi") || rec.Steps("bgc_s1", "bgc_s2").empty())
+    GTEST_SKIP() << "no group (b) records in " << GetParam();
+  const auto steps = rec.Steps("bgc_s1", "bgc_s2");
+  const int nlevdecomp = static_cast<int>(rec.param("nlevdecomp"));
+  const int nfull = static_cast<int>(rec.param("nlevdecomp_full"));
+  Worst w;
+  int years[3] = {0, 0, 0};
+  for (int ts : steps) {
+    const int year = static_cast<int>(rec.s(ts, "bgc_s1", "year"));
+    years[year < 20 ? 0 : (year < 40 ? 1 : 2)]++;
+    const int nc = static_cast<int>(rec.i(ts, "bgc_s1", "soilc").size());
+    for (int kc = 0; kc < nc; ++kc) {
+      const DecompOut o = ReplayDecomp(rec, ts, kc, 1.0);
+      for (int j = 0; j < nlevdecomp; ++j) {
+        w.Add("t_scalar", o.t_scalar[j], rec.d2(ts, "bgc_s2", "col_cf%t_scalar")[kc * nfull + j]);
+        w.Add("w_scalar", o.w_scalar[j], rec.d2(ts, "bgc_s2", "col_cf%w_scalar")[kc * nfull + j]);
+        w.Add("o_scalar", o.o_scalar[j], rec.d2(ts, "bgc_s2", "col_cf%o_scalar")[kc * nfull + j]);
+        for (int q = 0; q < KELM::DECOMP_CN_NPOOLS; ++q)
+          w.Add("decomp_k", o.decomp_k[j * KELM::DECOMP_CN_NPOOLS + q],
+                rec.d2(ts, "bgc_s2", "col_cf%decomp_k#" + std::to_string(q + 1))[kc * nfull + j]);
+      }
+      for (int j = 0; j < nfull; ++j)
+        w.Add("scalaravg", o.scalaravg[j],
+              rec.d2(ts, "bgc_s2", "cnstate_vars%scalaravg_col")[kc * nfull + j]);
+    }
+  }
+  w.Print(GetParam() + ": " + std::to_string(steps.size()) + " steps, spinup_state " +
+          std::to_string(static_cast<int>(rec.param("spinup_state"))) + ", steps by AD year branch <20/20-39/>=40: " +
+          std::to_string(years[0]) + "/" + std::to_string(years[1]) + "/" + std::to_string(years[2]));
+  EXPECT_LE(w.Max(), RTOL);
+
+  const int ts = steps[steps.size() / 2];
+  const DecompOut o = ReplayDecomp(rec, ts, 0, 1.0 + 1.0e-6);
+  EXPECT_GT(RelErr(o.decomp_k[4], rec.d2(ts, "bgc_s2", "col_cf%decomp_k#5")[0]), 100.0 * RTOL)
+      << "negative control did not move decomp_k";
+}
+
 std::vector<std::string> Params() {
   auto p = BinaryPaths();
   if (p.empty()) p.push_back("");
@@ -222,6 +332,7 @@ std::vector<std::string> Params() {
 }
 
 INSTANTIATE_TEST_SUITE_P(Recordings, BgcGroupA, ::testing::ValuesIn(Params()));
+INSTANTIATE_TEST_SUITE_P(Recordings, BgcGroupB, ::testing::ValuesIn(Params()));
 
 }  // namespace
 
