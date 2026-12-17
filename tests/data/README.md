@@ -94,3 +94,24 @@ Recorded by the instrumented ELM (`dust_in`/`dust_out`, 2026-12-02), cut with
   deposition is graded on every surface.
 - `dust_ref_gla20_s2.bin`: glc_gla20 January, ts 0–48, with
   `dust_emis_scheme = 2`.
+
+## `bgc_ref_*.bin`
+
+ELM BGC boundary recordings (`ElmBgcDiagMod`, `ELM_DIAG`; kELM BGC plan, B1)
+on 1x1_brazil `I1850CNPRDCTCBC`, cut to the boundaries and members that
+`test_bgc_val` reads:
+
+```bash
+python3 components/kelm/tools/cut_bgc_binary.py <window>.bin bgc_ref_<window>.bin \
+    0 100000 bgc_s0,bgc_s1,bgc_s2 "$(paste -sd, bgc_ref_members.txt)"
+```
+
+The windows come from `cime/scripts/bgc_record_all.sh`, which records them
+from the shared spinup (`bgc_spinup_chain.sh`, run 2, on the `_cnp` surface
+file with soil P pools). Add a test's members to `bgc_ref_members.txt` and
+recut every reference.
+
+- `bgc_ref_ad_cold_d2.bin`: AD cold start, 2 days (ts 0-96).
+- `bgc_ref_a_ad_y11_jul_d2.bin`: run 1 (no P pools on the surface file),
+  year-11 July. It predates the `bgc_init` geometry records, so only group (a)
+  reads it. It is replaced by the run-2 windows.
