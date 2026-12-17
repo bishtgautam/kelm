@@ -112,6 +112,14 @@ file with soil P pools). Add a test's members to `bgc_ref_members.txt` and
 recut every reference.
 
 - `bgc_ref_ad_cold_d2.bin`: AD cold start, 2 days (ts 0-96).
-- `bgc_ref_a_ad_y11_jul_d2.bin`: run 1 (no P pools on the surface file),
-  year-11 July. It predates the `bgc_init` geometry records, so only group (a)
-  reads it. It is replaced by the run-2 windows.
+- `bgc_ref_ad_y11_jul.bin`, `bgc_ref_ad_y21_jan.bin`, `bgc_ref_ad_y41_jan.bin`:
+  AD years 11 (July 1), 21 and 41 (January 1), ts 0-24. They cover the three
+  year branches of decomp_rate_constants_cn: year 41 has scalaravg 0.60 and
+  the divide active.
+- `bgc_ref_nrm_exit.bin`: normal mode from the year-51 AD restart. The exit
+  transform is applied at the read.
+- `bgc_ref_nrm_y61_jan.bin`: normal year 61, from the end of the 10-year
+  normal run.
+
+The cuts for the restart windows keep ts 0-24 (0 is the startup's first
+pass), so each is about 1 MB.
