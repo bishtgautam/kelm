@@ -318,6 +318,7 @@ struct VegNutrientFlux {
   DECLARE_DEVICE_VIEW(1DReal, gap_loss_litter) // ELM: veg_nf%gap_nloss_litter, veg_pf%gap_ploss_litter — gap mortality to litter [g/m2/s]
   DECLARE_DEVICE_VIEW(1DReal, fire_loss_litter) // ELM: veg_nf%fire_nloss_litter, veg_pf%fire_ploss_litter — fire mortality to litter [g/m2/s]
   DECLARE_DEVICE_VIEW(1DReal, sen_loss_litter) // ELM: veg_nf%sen_nloss_litter, veg_pf%sen_ploss_litter — senescence to litter [g/m2/s]
+  DECLARE_DEVICE_VIEW(1DReal, supplement_to_plant) // ELM: veg_nf%supplement_to_plantn, veg_pf%supplement_to_plantp — supplemental uptake by the plant [g/m2/s]
 
   VegNutrientFlux() = default;
   explicit VegNutrientFlux(int n) {
@@ -336,6 +337,7 @@ struct VegNutrientFlux {
     ALLOCATE_DEVICE_VIEW_SPVAL(gap_loss_litter, Array1DReal, n)
     ALLOCATE_DEVICE_VIEW_SPVAL(fire_loss_litter, Array1DReal, n)
     ALLOCATE_DEVICE_VIEW_SPVAL(sen_loss_litter, Array1DReal, n)
+    ALLOCATE_DEVICE_VIEW_SPVAL(supplement_to_plant, Array1DReal, n)
   }
 };
 
@@ -363,6 +365,9 @@ struct ColElementState {
   DECLARE_DEVICE_VIEW(1DReal, totpft) // ELM: col_cs%totpftc, col_ns%totpftn, col_ps%totpftp — total patch-level (p2c) [g/m2]
   DECLARE_DEVICE_VIEW(1DReal, totecosys) // ELM: col_cs%totecosysc, col_ns%totecosysn, col_ps%totecosysp — total ecosystem, excluding the truncation sink [g/m2]
   DECLARE_DEVICE_VIEW(1DReal, totcol) // ELM: col_cs%totcolc, col_ns%totcoln, col_ps%totcolp — total column, including the truncation sink [g/m2]
+  DECLARE_DEVICE_VIEW(1DReal, begb) // ELM: col_cs%begcb, col_ns%begnb, col_ps%begpb — column total at the start of the step (balance check) [g/m2]
+  DECLARE_DEVICE_VIEW(1DReal, endb) // ELM: col_cs%endcb, col_ns%endnb, col_ps%endpb — column total at the end of the step (balance check) [g/m2]
+  DECLARE_DEVICE_VIEW(1DReal, errb) // ELM: col_cs%errcb, col_ns%errnb, col_ps%errpb — balance error of the step [g/m2]
 
   ColElementState() = default;
   ColElementState(int n, const BgcDims &d) {
@@ -383,6 +388,9 @@ struct ColElementState {
     ALLOCATE_DEVICE_VIEW_SPVAL(totpft, Array1DReal, n)
     ALLOCATE_DEVICE_VIEW_SPVAL(totecosys, Array1DReal, n)
     ALLOCATE_DEVICE_VIEW_SPVAL(totcol, Array1DReal, n)
+    ALLOCATE_DEVICE_VIEW_SPVAL(begb, Array1DReal, n)
+    ALLOCATE_DEVICE_VIEW_SPVAL(endb, Array1DReal, n)
+    ALLOCATE_DEVICE_VIEW_SPVAL(errb, Array1DReal, n)
   }
 };
 
@@ -421,6 +429,8 @@ struct ColElementFlux {
   DECLARE_DEVICE_VIEW(1DReal, product_loss) // ELM: col_cf%product_closs, col_nf%product_nloss, col_pf%product_ploss — decay of the product pools [g/m2/s]
   DECLARE_DEVICE_VIEW(1DReal, plant_to_litter_flux) // ELM: col_cf%plant_to_litter_cflux, col_nf%plant_to_litter_nflux, col_pf%plant_to_litter_pflux — plant to litter, vertically integrated [g/m2/s]
   DECLARE_DEVICE_VIEW(1DReal, plant_to_cwd_flux) // ELM: col_cf%plant_to_cwd_cflux, col_nf%plant_to_cwd_nflux, col_pf%plant_to_cwd_pflux — plant to CWD, vertically integrated [g/m2/s]
+  DECLARE_DEVICE_VIEW(1DReal, inputs) // ELM: col_cf%cinputs, col_nf%ninputs, col_pf%pinputs — column inputs (balance check) [g/m2/s]
+  DECLARE_DEVICE_VIEW(1DReal, outputs) // ELM: col_cf%coutputs, col_nf%noutputs, col_pf%poutputs — column outputs (balance check) [g/m2/s]
 
   ColElementFlux() = default;
   ColElementFlux(int n, const BgcDims &d) {
@@ -456,6 +466,8 @@ struct ColElementFlux {
     ALLOCATE_DEVICE_VIEW_SPVAL(product_loss, Array1DReal, n)
     ALLOCATE_DEVICE_VIEW_SPVAL(plant_to_litter_flux, Array1DReal, n)
     ALLOCATE_DEVICE_VIEW_SPVAL(plant_to_cwd_flux, Array1DReal, n)
+    ALLOCATE_DEVICE_VIEW_SPVAL(inputs, Array1DReal, n)
+    ALLOCATE_DEVICE_VIEW_SPVAL(outputs, Array1DReal, n)
   }
 };
 

@@ -26,6 +26,7 @@
 #include "biogeochem/PhosphorusStateUpdate3Impl.h"
 #include "biogeochem/PrecisionControlImpl.h"
 #include "biogeochem/VegStructUpdateImpl.h"
+#include "biogeochem/EcosystemBalanceCheckImpl.h"
 
 #include <Kokkos_Core.hpp>
 #include <stdexcept>
@@ -1188,6 +1189,35 @@ void VegStructUpdate(BgcPatchData &pat, const BgcInputs &in, const BgcParams &p,
     VegStructUpdatePatch(k, ivt, pft(ivt), spinup_state, smf, dt, P.cs.base.leaf(k), P.cs.base.deadstem(k),
                          I.snow_depth(I.patch_column(k)), I.forc_hgt_u_patch(k), P.canopy);
   });
+}
+
+// --------------------------------------------------------------- balance checks
+
+void BeginColBalance(BgcColumnData &col) {
+  const BgcColumnData C = col;
+  Kokkos::parallel_for("BeginColBalance", NumColumns(col), KOKKOS_LAMBDA(int c) {
+    BeginColBalance(c, C.cs.base);
+    BeginColBalance(c, C.ns.base);
+    BeginColBalance(c, C.ps.base);
+  });
+}
+
+BgcBalanceErrors ColBalanceCheck(BgcPatchData &pat, BgcColumnData &col, const BgcInputs &in, const BgcClock &clk) {
+  const BgcPatchData P = pat;
+  const BgcColumnData C = col;
+  const BgcInputs I = in;
+  const double dt = clk.dt;
+  BgcBalanceErrors e;
+  Kokkos::parallel_reduce(
+      "ColBalanceCheck", NumColumns(col),
+      KOKKOS_LAMBDA(int c, int &ec, int &en, int &ep) {
+        const int k0 = I.col_pfirst(c), np = I.col_npatches(c);
+        ec += ColCBalanceCheck(c, dt, C.cs, C.cf) ? 1 : 0;
+        en += ColNBalanceCheck(c, k0, np, dt, I.itype, I.wtcol, P.nf, C.ns, C.nf) ? 1 : 0;
+        ep += ColPBalanceCheck(c, k0, np, dt, I.itype, I.wtcol, P.pf, C.ps, C.pf) ? 1 : 0;
+      },
+      e.ncol_c, e.ncol_n, e.ncol_p);
+  return e;
 }
 
 // --------------------------------------------------------------- group (i)

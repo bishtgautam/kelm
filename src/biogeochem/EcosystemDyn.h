@@ -175,6 +175,22 @@ void EcosystemDynLeaching(BgcPatchData &pat, BgcColumnData &col, const BgcInputs
 // ELM: VegStructUpdateMod :: VegStructUpdate
 void VegStructUpdate(BgcPatchData &pat, const BgcInputs &in, const BgcParams &p, const BgcClock &clk);
 
+// The C/N/P column balance checks. BeginColBalance runs at the top of the
+// step (before the biophysics); ColBalanceCheck at bgc_s12 -> bgc_s13. ELM
+// aborts on an error above tolerance after the first step; here the counts
+// come back and the host decides.
+/// Columns whose C, N or P balance error exceeds the tolerance.
+// kELM-only: ELM sets a local err_found and calls endrun
+struct BgcBalanceErrors {
+  int ncol_c = 0;
+  int ncol_n = 0;
+  int ncol_p = 0;
+};
+// ELM: EcosystemBalanceCheckMod :: BeginColCBalance, BeginColNBalance, BeginColPBalance
+void BeginColBalance(BgcColumnData &col);
+// ELM: EcosystemBalanceCheckMod :: ColCBalanceCheck, ColNBalanceCheck, ColPBalanceCheck
+BgcBalanceErrors ColBalanceCheck(BgcPatchData &pat, BgcColumnData &col, const BgcInputs &in, const BgcClock &clk);
+
 // Group (i), bgc_s7 -> bgc_s8.
 // ELM: AnnualUpdateMod :: AnnualUpdate
 void AnnualUpdate(BgcPatchData &pat, BgcColumnData &col, const BgcInputs &in, const BgcClock &clk);

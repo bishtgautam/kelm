@@ -157,6 +157,7 @@ struct ColCarbonFlux {
   DECLARE_DEVICE_VIEW(1DReal, cwdc_loss) // ELM: col_cf%cwdc_loss — CWD loss [gC/m2/s]
   DECLARE_DEVICE_VIEW(1DReal, cwdc_hr) // ELM: col_cf%cwdc_hr — CWD heterotrophic respiration (0) [gC/m2/s]
   DECLARE_DEVICE_VIEW(1DReal, litterc_loss) // ELM: col_cf%litterc_loss — litter loss [gC/m2/s]
+  DECLARE_DEVICE_VIEW(1DReal, hrv_xsmrpool_to_atm) // ELM: col_cf%hrv_xsmrpool_to_atm — excess MR pool harvest mortality to the atmosphere (p2c) [gC/m2/s]
 
   ColCarbonFlux() = default;
   ColCarbonFlux(int n, const BgcDims &d) : base(n, d) {
@@ -194,6 +195,7 @@ struct ColCarbonFlux {
     ALLOCATE_DEVICE_VIEW_SPVAL(cwdc_loss, Array1DReal, n)
     ALLOCATE_DEVICE_VIEW_SPVAL(cwdc_hr, Array1DReal, n)
     ALLOCATE_DEVICE_VIEW_SPVAL(litterc_loss, Array1DReal, n)
+    ALLOCATE_DEVICE_VIEW_SPVAL(hrv_xsmrpool_to_atm, Array1DReal, n)
   }
 };
 

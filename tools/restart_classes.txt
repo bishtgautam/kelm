@@ -302,6 +302,9 @@ SCRATCH bgccol:cs.base.totveg bgccol:ns.base.totveg bgccol:ps.base.totveg
 SCRATCH bgccol:cs.rootc bgccol:cs.leafc bgccol:cs.deadstemc bgccol:cs.fuelc bgccol:cs.fuelc_crop
 SCRATCH bgccol:?s.base.decomp_pools bgccol:?s.base.decomp_pools_1m bgccol:?s.base.tot*_1m
 SCRATCH bgccol:?s.base.totpft bgccol:?s.base.totecosys bgccol:?s.base.trunc
+# Balance checks: begb is set at the top of every step; ELM restarts endcb only.
+STATE   bgccol:cs.base.endb
+SCRATCH bgccol:?s.base.begb bgccol:?s.base.endb bgccol:?s.base.errb
 SCRATCH bgccol:cs.totvegc_abg bgccol:cs.totabgc bgccol:ns.totabgn bgccol:ns.totblgn
 SCRATCH bgccol:ns.smin_no3 bgccol:ns.smin_nh4 bgccol:ns.plant_n_buffer
 SCRATCH bgccol:ps.solutionp bgccol:ps.labilep bgccol:ps.secondp bgccol:ps.occlp bgccol:ps.primp

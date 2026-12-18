@@ -2300,6 +2300,85 @@ TEST_P(BgcVegStruct, VegStructUpdate) {
   EXPECT_GT(ctl, 1.0e-7) << "the negative control did not move tlai";
 }
 
+// ------------------------------------------------------------ balance checks
+
+/// errb is the residual of the step's inputs and its change in the column
+/// total (~800 gC/m2): graded on |begb| + |endb|.
+std::map<std::string, std::vector<double>> BalanceScales(const BgcRecording &rec, int ts, const Bench &b) {
+  std::map<std::string, std::vector<double>> m;
+  for (const char *e : {"c", "n", "p"}) {
+    const std::string pre = std::string("col_") + e + "s%";
+    const auto &beg = rec.d(ts, "bgc_s13", pre + "beg" + e + "b");
+    const auto &end = rec.d(ts, "bgc_s13", pre + "end" + e + "b");
+    std::vector<double> v(b.nc);
+    for (int c = 0; c < b.nc; ++c) v[c] = std::abs(beg[c]) + std::abs(end[c]);
+    m[pre + "err" + e + "b"] = v;
+  }
+  return m;
+}
+
+class BgcBalance : public ::testing::TestWithParam<std::string> {};
+
+/// ColC/N/PBalanceCheck, bgc_s12 -> bgc_s13 (begb comes from bgc_s12, set
+/// at the top of the step). ELM did not abort, so no column may fail.
+/// Negative control: col gpp * (1 + 1e-6).
+TEST_P(BgcBalance, ColBalanceCheck) {
+  static int nfail = 0;
+  static bool in_control = false;
+  nfail = 0;
+  Span sp;
+  sp.t0 = "bgc_s12";
+  sp.t1 = "bgc_s13";
+  sp.what = "balance checks";
+  sp.fill = [](const BgcRecording &, int, Bench &b, bool control) {
+    in_control = control;
+    if (!control) return;
+    auto h = Kokkos::create_mirror_view(b.col.cf.gpp);
+    Kokkos::deep_copy(h, b.col.cf.gpp);
+    for (size_t c = 0; c < h.extent(0); ++c) h(c) *= 1.0 + 1.0e-6;
+    Kokkos::deep_copy(b.col.cf.gpp, h);
+  };
+  sp.run = [](Bench &b) {
+    const KELM::BgcBalanceErrors e = KELM::ColBalanceCheck(b.pat, b.col, b.in, b.clk);
+    if (!in_control) nfail += e.ncol_c + e.ncol_n + e.ncol_p;
+  };
+  sp.scales = BalanceScales;
+  // Measured worst over the seven windows: see the commit.
+  sp.tol = 1.0e-14;
+  sp.control = "bgccol:cf.base.inputs";
+  sp.control_min = 1.0e-7;
+  ReplaySpan(GetParam(), sp);
+  EXPECT_EQ(nfail, 0) << "columns over the balance tolerance (ELM did not abort)";
+}
+
+/// BeginColBalance: begb at step ts (recorded with bgc_s0, after it ran)
+/// is the column total the previous step ended with (bgc_s13 of ts-1).
+TEST_P(BgcBalance, BeginColBalance) {
+  BgcRecording rec(GetParam());
+  int n = 0;
+  Worst w;
+  for (int ts : rec.Steps("bgc_s0", "bgc_s1")) {
+    if (!rec.Has(ts - 1, "bgc_s13:col_cs%totcolc") || !rec.Has(ts, "bgc_s0:col_cs%begcb")) continue;
+    Bench b(rec, ts, "bgc_s0");
+    for (const char *e : {"c", "n", "p"}) {
+      const std::string pre = std::string("col_") + e + "s%";
+      const KELM::ColElementState &s = e[0] == 'c' ? b.col.cs.base : e[0] == 'n' ? b.col.ns.base : b.col.ps.base;
+      for (int c = 0; c < b.nc; ++c) Put(s.totcol, c, rec.d(ts - 1, "bgc_s13", pre + "totcol" + e)[c]);
+    }
+    KELM::BeginColBalance(b.col);
+    for (const char *e : {"c", "n", "p"}) {
+      const std::string pre = std::string("col_") + e + "s%";
+      const KELM::ColElementState &s = e[0] == 'c' ? b.col.cs.base : e[0] == 'n' ? b.col.ns.base : b.col.ps.base;
+      const auto a = Unload(s.begb, b.nc, 1, 1);
+      for (int c = 0; c < b.nc; ++c) w.Add(std::string("beg") + e + "b", a[c], rec.d(ts, "bgc_s0", pre + "beg" + e + "b")[c]);
+    }
+    ++n;
+  }
+  w.Print(GetParam() + ": BeginColBalance over " + std::to_string(n) + " steps");
+  ASSERT_GT(n, 10);
+  EXPECT_EQ(w.Max(), 0.0);
+}
+
 // ----------------------------------------------------------------- group (i)
 
 class BgcGroupIAnnual : public ::testing::TestWithParam<std::string> {};
@@ -2341,6 +2420,7 @@ INSTANTIATE_TEST_SUITE_P(Recordings, BgcGroupF, ::testing::ValuesIn(Params()));
 INSTANTIATE_TEST_SUITE_P(Recordings, BgcGroupG, ::testing::ValuesIn(Params()));
 INSTANTIATE_TEST_SUITE_P(Recordings, BgcGroupH, ::testing::ValuesIn(Params()));
 INSTANTIATE_TEST_SUITE_P(Recordings, BgcVegStruct, ::testing::ValuesIn(Params()));
+INSTANTIATE_TEST_SUITE_P(Recordings, BgcBalance, ::testing::ValuesIn(Params()));
 INSTANTIATE_TEST_SUITE_P(Recordings, BgcGroupIAnnual, ::testing::ValuesIn(Params()));
 
 }  // namespace
