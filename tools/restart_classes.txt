@@ -279,6 +279,7 @@ STATE   bgcpatch:cf.gpp_before_downreg bgcpatch:cf.xsmrpool_recover
 # Phenology's offset litterfall reads the previous step's (veg_cf_restart).
 STATE   bgcpatch:cf.prev_leafc_to_litter bgcpatch:cf.prev_frootc_to_litter
 STATE   bgcpatch:cf.tempsum_npp
+STATE   bgcpatch:cf.tempavg_?gnpp bgcpatch:cf.annavg_?gnpp
 SCRATCH bgcpatch:?f.*
 STATE   bgcpatch:cnstate.ann* bgcpatch:cnstate.temp*
 STATE   bgcpatch:cnstate.?_allometry bgcpatch:cnstate.downreg
@@ -309,6 +310,13 @@ SCRATCH bgccol:cs.totvegc_abg bgccol:cs.totabgc bgccol:ns.totabgn bgccol:ns.totb
 SCRATCH bgccol:ns.smin_no3 bgccol:ns.smin_nh4 bgccol:ns.plant_n_buffer
 SCRATCH bgccol:ps.solutionp bgccol:ps.labilep bgccol:ps.secondp bgccol:ps.occlp bgccol:ps.primp
 SCRATCH bgccol:ps.sminp bgccol:ps.sminp_vr bgccol:ps.*_prev bgccol:ps.*_cur
+# CH4 (ch4_vars%Restart; ZWT0, F0, P3, PH are read from the surface data).
+INIT    bgccol:ch4.f0 bgccol:ch4.p3 bgccol:ch4.zwt0 bgccol:ch4.pH
+STATE   bgccol:ch4.sat.conc_* bgccol:ch4.sat.o2stress bgccol:ch4.sat.o2_decomp_depth
+STATE   bgccol:ch4.unsat.conc_* bgccol:ch4.unsat.o2stress bgccol:ch4.unsat.o2_decomp_depth
+STATE   bgccol:ch4.layer_sat_lag bgccol:ch4.qflx_surf_lag bgccol:ch4.finundated*
+STATE   bgccol:ch4.fsat_bef bgccol:ch4.ann* bgccol:ch4.tempavg_*
+SCRATCH bgccol:ch4.*
 STATE   bgccol:cs.* bgccol:ns.* bgccol:ps.*
 # ELM restarts these; t_scalar and pot_f_nit_vr only to nlevdecomp (spval below).
 STATE   bgccol:cf.annsum_npp bgccol:cf.lag_npp bgccol:cf.t_scalar

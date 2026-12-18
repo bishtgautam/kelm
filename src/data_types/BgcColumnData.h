@@ -432,6 +432,97 @@ struct CNStateColumn {
 };
 
 // kELM-only: ELM keeps these in six global instances (col_cs, ..., col_pf) and cnstate_vars
+/// The members ELM keeps once for the inundated (sat) and once for the
+/// unsaturated (unsat) fraction of a column; the CH4 kernels take one record.
+struct CH4VarsSat {
+  DECLARE_DEVICE_VIEW(2DReal, conc_ch4) // ELM: ch4_vars%conc_ch4_sat_col, ch4_vars%conc_ch4_unsat_col — CH4 concentration [mol/m3 total] (n, nlevgrnd)
+  DECLARE_DEVICE_VIEW(2DReal, conc_o2) // ELM: ch4_vars%conc_o2_sat_col, ch4_vars%conc_o2_unsat_col — O2 concentration [mol/m3 total] (n, nlevgrnd)
+  DECLARE_DEVICE_VIEW(2DReal, ch4_prod_depth) // ELM: ch4_vars%ch4_prod_depth_sat_col, ch4_vars%ch4_prod_depth_unsat_col — CH4 production [mol/m3/s] (n, nlevgrnd)
+  DECLARE_DEVICE_VIEW(2DReal, ch4_oxid_depth) // ELM: ch4_vars%ch4_oxid_depth_sat_col, ch4_vars%ch4_oxid_depth_unsat_col — CH4 oxidation [mol/m3/s] (n, nlevgrnd)
+  DECLARE_DEVICE_VIEW(2DReal, ch4_aere_depth) // ELM: ch4_vars%ch4_aere_depth_sat_col, ch4_vars%ch4_aere_depth_unsat_col — CH4 loss through aerenchyma and transpiration [mol/m3/s] (n, nlevgrnd)
+  DECLARE_DEVICE_VIEW(2DReal, ch4_tran_depth) // ELM: ch4_vars%ch4_tran_depth_sat_col, ch4_vars%ch4_tran_depth_unsat_col — CH4 loss through transpiration [mol/m3/s] (n, nlevgrnd)
+  DECLARE_DEVICE_VIEW(2DReal, ch4_ebul_depth) // ELM: ch4_vars%ch4_ebul_depth_sat_col, ch4_vars%ch4_ebul_depth_unsat_col — CH4 ebullition [mol/m3/s] (n, nlevgrnd)
+  DECLARE_DEVICE_VIEW(2DReal, o2_oxid_depth) // ELM: ch4_vars%o2_oxid_depth_sat_col, ch4_vars%o2_oxid_depth_unsat_col — O2 consumed by CH4 oxidation [mol/m3/s] (n, nlevgrnd)
+  DECLARE_DEVICE_VIEW(2DReal, o2_decomp_depth) // ELM: ch4_vars%o2_decomp_depth_sat_col, ch4_vars%o2_decomp_depth_unsat_col — O2 consumed by heterotrophic and root respiration and nitrification [mol/m3/s] (n, nlevgrnd)
+  DECLARE_DEVICE_VIEW(2DReal, o2_aere_depth) // ELM: ch4_vars%o2_aere_depth_sat_col, ch4_vars%o2_aere_depth_unsat_col — O2 gain through aerenchyma [mol/m3/s] (n, nlevgrnd)
+  DECLARE_DEVICE_VIEW(2DReal, o2stress) // ELM: ch4_vars%o2stress_sat_col, ch4_vars%o2stress_unsat_col — ratio of O2 available to O2 demand [-] (n, nlevgrnd)
+  DECLARE_DEVICE_VIEW(2DReal, ch4stress) // ELM: ch4_vars%ch4stress_sat_col, ch4_vars%ch4stress_unsat_col — ratio of CH4 available to CH4 demand [-] (n, nlevgrnd)
+  DECLARE_DEVICE_VIEW(1DReal, ch4_ebul_total) // ELM: ch4_vars%ch4_ebul_total_sat_col, ch4_vars%ch4_ebul_total_unsat_col — total CH4 ebullition [mol/m2/s]
+  DECLARE_DEVICE_VIEW(1DReal, ch4_surf_aere) // ELM: ch4_vars%ch4_surf_aere_sat_col, ch4_vars%ch4_surf_aere_unsat_col — CH4 aerenchyma flux to the atmosphere [mol/m2/s]
+  DECLARE_DEVICE_VIEW(1DReal, ch4_surf_ebul) // ELM: ch4_vars%ch4_surf_ebul_sat_col, ch4_vars%ch4_surf_ebul_unsat_col — CH4 ebullition flux to the atmosphere [mol/m2/s]
+  DECLARE_DEVICE_VIEW(1DReal, ch4_surf_diff) // ELM: ch4_vars%ch4_surf_diff_sat_col, ch4_vars%ch4_surf_diff_unsat_col — CH4 diffusive flux to the atmosphere [mol/m2/s]
+
+  CH4VarsSat() = default;
+  explicit CH4VarsSat(int n) {
+    ALLOCATE_DEVICE_VIEW_SPVAL(conc_ch4, Array2DReal, n, NLEVGRND)
+    ALLOCATE_DEVICE_VIEW_SPVAL(conc_o2, Array2DReal, n, NLEVGRND)
+    ALLOCATE_DEVICE_VIEW_SPVAL(ch4_prod_depth, Array2DReal, n, NLEVGRND)
+    ALLOCATE_DEVICE_VIEW_SPVAL(ch4_oxid_depth, Array2DReal, n, NLEVGRND)
+    ALLOCATE_DEVICE_VIEW_SPVAL(ch4_aere_depth, Array2DReal, n, NLEVGRND)
+    ALLOCATE_DEVICE_VIEW_SPVAL(ch4_tran_depth, Array2DReal, n, NLEVGRND)
+    ALLOCATE_DEVICE_VIEW_SPVAL(ch4_ebul_depth, Array2DReal, n, NLEVGRND)
+    ALLOCATE_DEVICE_VIEW_SPVAL(o2_oxid_depth, Array2DReal, n, NLEVGRND)
+    ALLOCATE_DEVICE_VIEW_SPVAL(o2_decomp_depth, Array2DReal, n, NLEVGRND)
+    ALLOCATE_DEVICE_VIEW_SPVAL(o2_aere_depth, Array2DReal, n, NLEVGRND)
+    ALLOCATE_DEVICE_VIEW_SPVAL(o2stress, Array2DReal, n, NLEVGRND)
+    ALLOCATE_DEVICE_VIEW_SPVAL(ch4stress, Array2DReal, n, NLEVGRND)
+    ALLOCATE_DEVICE_VIEW_SPVAL(ch4_ebul_total, Array1DReal, n)
+    ALLOCATE_DEVICE_VIEW_SPVAL(ch4_surf_aere, Array1DReal, n)
+    ALLOCATE_DEVICE_VIEW_SPVAL(ch4_surf_ebul, Array1DReal, n)
+    ALLOCATE_DEVICE_VIEW_SPVAL(ch4_surf_diff, Array1DReal, n)
+  }
+};
+
+/// ELM: ch4_vars (column members) and the methane model's column state.
+struct CH4Vars {
+  CH4VarsSat sat;    // ELM: ch4_vars *_sat_col (inundated fraction)
+  CH4VarsSat unsat;  // ELM: ch4_vars *_unsat_col (unsaturated fraction)
+  DECLARE_DEVICE_VIEW(1DReal, finundated) // ELM: ch4_vars%finundated_col — fractional inundated area [-]
+  DECLARE_DEVICE_VIEW(1DReal, finundated_lag) // ELM: ch4_vars%finundated_lag_col — time-lagged inundated fraction [-]
+  DECLARE_DEVICE_VIEW(1DReal, fsat_bef) // ELM: ch4_vars%fsat_bef_col — inundated fraction of the previous step [-]
+  DECLARE_DEVICE_VIEW(1DReal, qflx_surf_lag) // ELM: ch4_vars%qflx_surf_lag_col — time-lagged surface runoff [mm H2O/s]
+  DECLARE_DEVICE_VIEW(1DReal, annsum_counter) // ELM: ch4_vars%annsum_counter_col — seconds since the last annual reset [s]
+  DECLARE_DEVICE_VIEW(1DReal, tempavg_somhr) // ELM: ch4_vars%tempavg_somhr_col — running annual mean of SOM HR [gC/m2/s]
+  DECLARE_DEVICE_VIEW(1DReal, annavg_somhr) // ELM: ch4_vars%annavg_somhr_col — annual mean of SOM HR [gC/m2/s]
+  DECLARE_DEVICE_VIEW(1DReal, tempavg_finrw) // ELM: ch4_vars%tempavg_finrw_col — running annual HR-weighted inundated fraction [-]
+  DECLARE_DEVICE_VIEW(1DReal, annavg_finrw) // ELM: ch4_vars%annavg_finrw_col — annual HR-weighted inundated fraction [-]
+  DECLARE_DEVICE_VIEW(1DReal, sif) // ELM: ch4_vars%sif_col — seasonal inundation factor [-]
+  DECLARE_DEVICE_VIEW(1DReal, totcolch4) // ELM: ch4_vars%totcolch4_col — total column CH4 [gC/m2]
+  DECLARE_DEVICE_VIEW(1DReal, ch4_surf_flux_tot) // ELM: ch4_vars%ch4_surf_flux_tot_col — CH4 flux to the atmosphere [kgC/m2/s]
+  DECLARE_DEVICE_VIEW(1DReal, ch4_dfsat_flux) // ELM: ch4_vars%ch4_dfsat_flux_col — CH4 flux to the atmosphere from a shrinking inundated fraction [kgC/m2/s]
+  DECLARE_DEVICE_VIEW(1DReal, zwt_ch4_unsat) // ELM: ch4_vars%zwt_ch4_unsat_col — depth of the water table for the unsaturated fraction [m]
+  DECLARE_DEVICE_VIEW(1DReal, grnd_ch4_cond) // ELM: ch4_vars%grnd_ch4_cond_col — tracer conductance of the boundary layer (p2c) [m/s]
+  DECLARE_DEVICE_VIEW(1DReal, f0) // ELM: ch4_vars%f0_col — maximum inundated fraction [-]
+  DECLARE_DEVICE_VIEW(1DReal, p3) // ELM: ch4_vars%p3_col — coefficient of qflx_surf_lag in finundated [s/mm]
+  DECLARE_DEVICE_VIEW(1DReal, zwt0) // ELM: ch4_vars%zwt0_col — decay depth of finundated with the water table [m]
+  DECLARE_DEVICE_VIEW(1DReal, pH) // ELM: ch4_vars%pH_col — soil pH [-]
+  DECLARE_DEVICE_VIEW(2DReal, layer_sat_lag) // ELM: ch4_vars%layer_sat_lag_col — time-lagged saturation of a layer below the water table [-] (n, nlevgrnd)
+
+  CH4Vars() = default;
+  explicit CH4Vars(int n) : sat(n), unsat(n) {
+    ALLOCATE_DEVICE_VIEW_SPVAL(finundated, Array1DReal, n)
+    ALLOCATE_DEVICE_VIEW_SPVAL(finundated_lag, Array1DReal, n)
+    ALLOCATE_DEVICE_VIEW_SPVAL(fsat_bef, Array1DReal, n)
+    ALLOCATE_DEVICE_VIEW_SPVAL(qflx_surf_lag, Array1DReal, n)
+    ALLOCATE_DEVICE_VIEW_SPVAL(annsum_counter, Array1DReal, n)
+    ALLOCATE_DEVICE_VIEW_SPVAL(tempavg_somhr, Array1DReal, n)
+    ALLOCATE_DEVICE_VIEW_SPVAL(annavg_somhr, Array1DReal, n)
+    ALLOCATE_DEVICE_VIEW_SPVAL(tempavg_finrw, Array1DReal, n)
+    ALLOCATE_DEVICE_VIEW_SPVAL(annavg_finrw, Array1DReal, n)
+    ALLOCATE_DEVICE_VIEW_SPVAL(sif, Array1DReal, n)
+    ALLOCATE_DEVICE_VIEW_SPVAL(totcolch4, Array1DReal, n)
+    ALLOCATE_DEVICE_VIEW_SPVAL(ch4_surf_flux_tot, Array1DReal, n)
+    ALLOCATE_DEVICE_VIEW_SPVAL(ch4_dfsat_flux, Array1DReal, n)
+    ALLOCATE_DEVICE_VIEW_SPVAL(zwt_ch4_unsat, Array1DReal, n)
+    ALLOCATE_DEVICE_VIEW_SPVAL(grnd_ch4_cond, Array1DReal, n)
+    ALLOCATE_DEVICE_VIEW_SPVAL(f0, Array1DReal, n)
+    ALLOCATE_DEVICE_VIEW_SPVAL(p3, Array1DReal, n)
+    ALLOCATE_DEVICE_VIEW_SPVAL(zwt0, Array1DReal, n)
+    ALLOCATE_DEVICE_VIEW_SPVAL(pH, Array1DReal, n)
+    ALLOCATE_DEVICE_VIEW_SPVAL(layer_sat_lag, Array2DReal, n, NLEVGRND)
+  }
+};
+
 struct BgcColumnData {
   BgcDims dims;                  // kELM-only: the extents this container was allocated with
   ColCarbonState     cs;         // ELM: col_cs
@@ -441,12 +532,13 @@ struct BgcColumnData {
   ColPhosphorusState ps;         // ELM: col_ps
   ColPhosphorusFlux  pf;         // ELM: col_pf
   CNStateColumn      cnstate;    // ELM: cnstate_vars (column members)
+  CH4Vars          ch4;        // ELM: ch4_vars (column members)
 
   BgcColumnData() = default;
   BgcColumnData(int numColumns, const BgcDims &d)
       : dims(d), cs(numColumns, d), cf(numColumns, d), ns(numColumns, d),
         nf(numColumns, d), ps(numColumns, d), pf(numColumns, d),
-        cnstate(numColumns, d) {}
+        cnstate(numColumns, d), ch4(numColumns) {}
 };
 
 } // namespace KELM

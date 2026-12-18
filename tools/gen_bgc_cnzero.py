@@ -59,7 +59,7 @@ CONTAINERS = [
       'pf': 'veg_pf', 'cnstate': 'cnstate_vars', 'canopy': 'canopystate_vars'}),
     ('BgcColumnData.h', 'BgcColumnData', 'bgcColumn', 'bgccol',
      {'cs': 'col_cs', 'cf': 'col_cf', 'ns': 'col_ns', 'nf': 'col_nf', 'ps': 'col_ps',
-      'pf': 'col_pf', 'cnstate': 'cnstate_vars'}),
+      'pf': 'col_pf', 'cnstate': 'cnstate_vars', 'ch4': 'ch4_vars'}),
 ]
 
 # ELM instance -> (file under elm/src, SetValues routine). CNZero calls these.
@@ -217,6 +217,10 @@ def generate(elm_src):
             view = path.split('.')[-1]
             names, ext = info[owner].get(view, ([], None))
             mine = [n for o, n in names if o == inst]
+            # ELM's sat/unsat pairs (ch4_vars): one record per fraction
+            sub = path.split('.')[1] if path.count('.') >= 2 else ''
+            if len(mine) > 1 and sub in ('sat', 'unsat'):
+                mine = [n for n in mine if re.search('_' + sub + r'_col$', n)]
             name = f'{tag}:{path}'
             if len(mine) != 1:
                 errors.append(f'{name}: its // ELM: comment names no single {inst}% member')

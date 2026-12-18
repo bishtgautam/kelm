@@ -2405,6 +2405,200 @@ TEST_P(BgcGroupIAnnual, AnnualUpdate) {
   ReplaySpan(GetParam(), sp);
 }
 
+
+// ----------------------------------------------------------------- group (k)
+
+/// CH4's parameters, PFT flags and inputs at step ts. The biophysics is
+/// read at bgc_s0 (nothing between EcosystemDynNoLeaching1 and CH4 changes
+/// it), the water table at drainage_in (right after CH4, over every column:
+/// indexed by soilc), the forcing from the gridcell atm2lnd values (top_as
+/// pbot, po2bot and pco2bot are not recorded; on one topounit per cell they
+/// are the not-downscaled gridcell values). Snow layers are not recorded
+/// (drainage_in holds soil only): the steps used have snl == 0. Patch
+/// transpiration is rootwu_in's, over every patch (indexed by soilp).
+/// `fch4_scale` scales f_ch4 (the negative control).
+void FillCH4(const BgcRecording &rec, int ts, Bench &b, double fch4_scale) {
+  KELM::CH4Params &q = b.par.ch4;
+  auto P = [&](const char *m) { return rec.param(std::string("ch4p%") + m); };
+  q.nlevsoi = KELM::NLEVSOI;
+  q.q10ch4 = P("q10ch4");
+  q.q10ch4base = P("q10ch4base");
+  q.f_ch4 = P("f_ch4") * fch4_scale;
+  q.rootlitfrac = P("rootlitfrac");
+  q.cnscalefactor = P("cnscalefactor");
+  q.redoxlag = P("redoxlag");
+  q.redoxlag_vertical = P("redoxlag_vertical");
+  q.oxinhib = P("oxinhib");
+  q.vmax_ch4_oxid = P("vmax_ch4_oxid");
+  q.k_m = P("k_m");
+  q.q10_ch4oxid = P("q10_ch4oxid");
+  q.smp_crit = P("smp_crit");
+  q.k_m_o2 = P("k_m_o2");
+  q.k_m_unsat = P("k_m_unsat");
+  q.vmax_oxid_unsat = P("vmax_oxid_unsat");
+  q.aereoxid = P("aereoxid");  // NaN: read only when use_aereoxid_prog is false
+  q.scale_factor_aere = P("scale_factor_aere");
+  q.nongrassporosratio = P("nongrassporosratio");
+  q.unsat_aere_ratio = P("unsat_aere_ratio");
+  q.porosmin = P("porosmin");
+  q.rob = P("rob");
+  q.vgc_max = P("vgc_max");
+  q.satpow = P("satpow");
+  q.scale_factor_gasdiff = P("scale_factor_gasdiff");
+  q.scale_factor_liqdiff = P("scale_factor_liqdiff");
+  q.capthick = P("capthick");
+  q.f_sat = P("f_sat");
+  q.qflxlagd = P("qflxlagd");
+  q.highlatfact = P("highlatfact");
+  q.atmch4 = P("atmch4");
+  q.mino2lim = rec.param("share%mino2lim");
+  q.organic_max = rec.param("share%organic_max");
+  // the namelist of the recorded case (ch4par_in, elm_varctl)
+  q.anoxia = true;
+  q.fin_use_fsat = true;
+  q.use_aereoxid_prog = true;
+  const int npft = static_cast<int>(b.par.ch4_pft.extent(0));
+  auto h = Kokkos::create_mirror_view(b.par.ch4_pft);
+  const auto &gram = rec.param1(b.HasP(rec, "vp%graminoid") ? "vp%graminoid" : "pft%graminoid");
+  const auto &crop = rec.param1("pft%crop");
+  for (int i = 0; i < npft; ++i) {
+    h(i).graminoid = i < static_cast<int>(gram.size()) ? gram[i] : 0.0;
+    h(i).crop = i < static_cast<int>(crop.size()) ? crop[i] : 0.0;
+  }
+  Kokkos::deep_copy(b.par.ch4_pft, h);
+
+  const std::string s0 = "bgc_s0", s8 = "bgc_s8", dr = "drainage_in";
+  const auto &soilc = rec.i(ts, s8, "soilc");
+  const int ng = KELM::NLEVGRND;
+  const int nsno = rec.n2(ts, s0, "col_es%t_soisno") - ng;  // 5 snow slots before the soil
+  const auto &snl = rec.i(ts, dr, "snl");
+  for (int kc = 0; kc < b.nc; ++kc) {
+    const int c = soilc[kc] - 1;
+    if (snl[c] != 0) throw std::runtime_error("FillCH4: a step with snow layers (snow dz is not recorded)");
+    const int nt = nsno + ng;
+    PutRow(b.in.t_soisno, kc, Row(rec, ts, s0, "col_es%t_soisno", kc, nt, nsno, ng));
+    PutRow(b.in.h2osoi_liq, kc, Row(rec, ts, s0, "col_ws%h2osoi_liq", kc, nt, nsno, ng));
+    PutRow(b.in.h2osoi_ice, kc, Row(rec, ts, s0, "col_ws%h2osoi_ice", kc, nt, nsno, ng));
+    PutRow(b.in.h2osoi_vol, kc, Row(rec, ts, s0, "col_ws%h2osoi_vol", kc, ng, 0, ng));
+    PutRow(b.in.watsat, kc, Row(rec, ts, s0, "soilstate_vars%watsat_col", kc, ng, 0, ng));
+    PutRow(b.in.bsw, kc, Row(rec, ts, s0, "soilstate_vars%bsw_col", kc, ng, 0, ng));
+    PutRow(b.in.cellorg, kc, Row(rec, ts, s0, "soilstate_vars%cellorg_col", kc, ng, 0, ng));
+    PutRow(b.in.smp_l, kc, Row(rec, ts, s0, "soilstate_vars%smp_l_col", kc, ng, 0, ng));
+    PutI(b.in.snl, kc, snl[c]);
+    Put(b.in.t_grnd, kc, rec.d(ts, s0, "col_es%t_grnd")[kc]);
+    Put(b.in.t_h2osfc, kc, rec.d(ts, s0, "col_es%t_h2osfc")[kc]);
+    Put(b.in.frac_h2osfc, kc, rec.d(ts, s0, "col_ws%frac_h2osfc")[kc]);
+    Put(b.in.h2osfc, kc, rec.d(ts, s0, "col_ws%h2osfc")[kc]);
+    Put(b.in.qflx_surf, kc, rec.d(ts, s0, "col_wf%qflx_surf")[kc]);
+    Put(b.in.zwt, kc, rec.d(ts, dr, "zwt")[c]);
+    Put(b.in.zwt_perched, kc, rec.d(ts, dr, "zwt_perched")[c]);
+    Put(b.in.forc_pbot, kc, rec.d(ts, s0, "atm2lnd_vars%forc_pbot_not_downscaled_grc")[0]);
+    Put(b.in.forc_po2, kc, rec.d(ts, s0, "atm2lnd_vars%forc_po2_grc")[0]);
+    Put(b.in.forc_pco2, kc, rec.d(ts, s0, "atm2lnd_vars%forc_pco2_grc")[0]);
+    const std::vector<double> nosnow(KELM::NLEVSNO, 0.0);
+    PutRow(b.in.t_snow, kc, nosnow);
+    PutRow(b.in.h2osoi_ice_snow, kc, nosnow);
+    PutRow(b.in.h2osoi_liq_snow, kc, nosnow);
+    PutRow(b.in.dz_snow, kc, nosnow);
+  }
+  const auto &pc = rec.i(ts, s8, "patch_column");
+  std::vector<int> first(b.nc, -1);
+  for (int k = static_cast<int>(pc.size()) - 1; k >= 0; --k) first[pc[k] - 1] = k;
+  const auto &tb = rec.d(ts, s8, "top_as%tbot");
+  const auto &lat = rec.d(ts, s8, "grc_pp%latdeg");
+  for (int kc = 0; kc < b.nc; ++kc) {
+    Put(b.in.forc_t, kc, tb[first[kc]]);
+    Put(b.in.latdeg, kc, lat[first[kc]]);
+  }
+  // veg_wf%qflx_tran_veg is recorded over every patch at rootwu_in
+  const auto &soilp = rec.i(ts, s8, "soilp");
+  const auto &ptran = rec.d(ts, "rootwu_in", "qflx_tran_veg_patch");
+  for (int k = 0; k < b.np; ++k) {
+    PutRow(b.in.rootfr, k, Row(rec, ts, s0, "soilstate_vars%rootfr_patch", k, ng, 0, ng));
+    PutRow(b.in.rootr, k, Row(rec, ts, s0, "soilstate_vars%rootr_patch", k, ng, 0, ng));
+    Put(b.in.grnd_ch4_cond_patch, k, rec.d(ts, s8, "ch4_vars%grnd_ch4_cond_patch")[k]);
+    Put(b.pat.canopy.elai, k, rec.d(ts, s0, "canopystate_vars%elai_patch")[k]);
+    Put(b.in.qflx_tran_veg, k, ptran[soilp[k] - 1]);
+  }
+}
+
+/// Near-zero CH4 quantities are graded on the size of their terms. The O2
+/// and CH4 profiles span eleven orders of magnitude down a column (the deep
+/// inundated O2 sits at its 1e-12 floor), so each layer is graded on the
+/// column's largest concentration, the scale of the tridiagonal solve. The
+/// diffusive surface flux closes the column budget, so it is graded on the
+/// budget's terms: sum over layers of (|prod| + |oxid| + |aere| + |ebul|) dz
+/// and (|conc before| + |conc after|) dz / dt, plus itself; the total flux
+/// is graded on both fractions' scales.
+std::map<std::string, std::vector<double>> CH4Scales(const BgcRecording &rec, int ts, const Bench &b) {
+  std::map<std::string, std::vector<double>> m;
+  const std::string s8 = "bgc_s8", s9 = "bgc_s9";
+  const int nc = b.nc, ng = KELM::NLEVGRND, nl = KELM::NLEVSOI;
+  const auto &dz = rec.param1("dzsoi_decomp");
+  const double dt = rec.s(ts, s8, "dt");
+  std::vector<double> tot(nc, 0.0);
+  for (const char *f : {"sat", "unsat"}) {
+    const std::string sf = std::string("_") + f + "_col";
+    for (const char *g : {"conc_o2", "conc_ch4"}) {
+      const auto &a = rec.d2(ts, s9, "ch4_vars%" + std::string(g) + sf);
+      std::vector<double> v(a.size());
+      for (int c = 0; c < nc; ++c) {
+        double mx = 0.0;
+        for (int j = 0; j < ng; ++j) mx = std::max(mx, std::abs(a[c * ng + j]));
+        for (int j = 0; j < ng; ++j) v[c * ng + j] = mx;
+      }
+      m["ch4_vars%" + std::string(g) + sf] = v;
+    }
+    const auto &d = rec.d(ts, s9, "ch4_vars%ch4_surf_diff" + sf);
+    const auto &c0 = rec.d2(ts, s8, "ch4_vars%conc_ch4" + sf);
+    const auto &c1 = rec.d2(ts, s9, "ch4_vars%conc_ch4" + sf);
+    std::vector<double> v(nc);
+    for (int c = 0; c < nc; ++c) {
+      double t = std::abs(d[c]);
+      for (int j = 0; j < nl; ++j) {
+        for (const char *q : {"ch4_prod_depth", "ch4_oxid_depth", "ch4_aere_depth", "ch4_ebul_depth"})
+          t += std::abs(rec.d2(ts, s9, "ch4_vars%" + std::string(q) + sf)[c * ng + j]) * dz[j];
+        t += (std::abs(c0[c * ng + j]) + std::abs(c1[c * ng + j])) * dz[j] / dt;
+      }
+      v[c] = t;
+      tot[c] += t * KELM::ch4::CATOMW / 1000.0;
+    }
+    m["ch4_vars%ch4_surf_diff" + sf] = v;
+  }
+  m["ch4_vars%ch4_surf_flux_tot_col"] = tot;
+  return m;
+}
+
+class BgcGroupKCH4 : public ::testing::TestWithParam<std::string> {};
+
+/// CH4, bgc_s8 -> bgc_s9, on every container view: finundated and its lags,
+/// the annual HR/NPP means, both fractions' production, oxidation,
+/// aerenchyma, ebullition and Crank-Nicolson transport, the surface fluxes
+/// and totcolch4. ELM's endrun conditions must not fire. Negative control:
+/// f_ch4 * (1 + 1e-6).
+TEST_P(BgcGroupKCH4, CH4) {
+  static int nerr = 0;
+  Span sp;
+  sp.t0 = "bgc_s8";
+  sp.t1 = "bgc_s9";
+  sp.what = "group (k) CH4";
+  sp.fill = [](const BgcRecording &rec, int ts, Bench &b, bool control) {
+    FillCH4(rec, ts, b, control ? 1.0 + 1.0e-6 : 1.0);
+  };
+  sp.run = [](Bench &b) {
+    const auto n = KELM::CH4(b.pat, b.col, b.in, b.par, b.clk);
+    nerr += n.ntran + n.nbal;
+  };
+  sp.scales = CH4Scales;
+  sp.tol = 1.0e-12;
+  sp.control = "bgccol:ch4.sat.ch4_prod_depth";
+  sp.control_min = 1.0e-7;
+  ReplaySpan(GetParam(), sp);
+  EXPECT_EQ(nerr, 0) << "ELM's CH4 endrun conditions fired";
+}
+
+
+
 std::vector<std::string> Params() {
   auto p = BinaryPaths();
   if (p.empty()) p.push_back("");
@@ -2422,6 +2616,7 @@ INSTANTIATE_TEST_SUITE_P(Recordings, BgcGroupH, ::testing::ValuesIn(Params()));
 INSTANTIATE_TEST_SUITE_P(Recordings, BgcVegStruct, ::testing::ValuesIn(Params()));
 INSTANTIATE_TEST_SUITE_P(Recordings, BgcBalance, ::testing::ValuesIn(Params()));
 INSTANTIATE_TEST_SUITE_P(Recordings, BgcGroupIAnnual, ::testing::ValuesIn(Params()));
+INSTANTIATE_TEST_SUITE_P(Recordings, BgcGroupKCH4, ::testing::ValuesIn(Params()));
 
 }  // namespace
 

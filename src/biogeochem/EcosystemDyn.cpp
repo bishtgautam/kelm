@@ -1232,4 +1232,73 @@ void AnnualUpdate(BgcPatchData &pat, BgcColumnData &col, const BgcInputs &in, co
   });
 }
 
+// --------------------------------------------------------------- group (k)
+
+CH4StepCounts CH4(BgcPatchData &pat, BgcColumnData &col, const BgcInputs &in, const BgcParams &prm,
+                  const BgcClock &clk) {
+  const BgcPatchData P = pat;
+  const BgcColumnData C = col;
+  const BgcInputs I = in;
+  const CH4Params q = prm.ch4;
+  const auto pft = prm.ch4_pft;
+  const auto zsoi = prm.zsoi, zisoi = prm.zisoi, dzsoi = prm.dzsoi_decomp;
+  const int nlevdecomp = col.dims.nlevdecomp, nlevdecomp_full = col.dims.nlevdecomp_full;
+  const double dt = clk.dt, dayspyr = clk.dayspyr;
+  const int nc = NumColumns(col);
+
+  // ELM's ch4_annualupdate newrun: any column's annsum_counter at spval
+  int nnew = 0;
+  Kokkos::parallel_reduce(
+      "CH4NewRun", nc, KOKKOS_LAMBDA(int c, int &k) { k += C.ch4.annsum_counter(c) == SPVAL ? 1 : 0; }, nnew);
+  const bool newrun = nnew > 0;
+
+  CH4StepCounts n;
+  Kokkos::parallel_reduce(
+      "CH4", nc,
+      KOKKOS_LAMBDA(int c, int &ntran, int &nbal) {
+        CH4ColumnIn x;
+        const int nl = q.nlevsoi;
+        x.zi[0] = zisoi(0);
+        for (int j = 1; j <= NLEVGRND; ++j) {
+          const bool s = j <= nl + 1 && j <= nlevdecomp_full;
+          x.z[j] = s ? zsoi(j - 1) : 0.0;
+          x.dz[j] = s ? dzsoi(j - 1) : 0.0;
+          x.zi[j] = s ? zisoi(j) : 0.0;
+          x.t_soisno[j] = I.t_soisno(c, j - 1);
+          x.h2osoi_vol[j] = I.h2osoi_vol(c, j - 1);
+          x.h2osoi_liq[j] = I.h2osoi_liq(c, j - 1);
+          x.h2osoi_ice[j] = I.h2osoi_ice(c, j - 1);
+          x.watsat[j] = I.watsat(c, j - 1);
+          x.bsw[j] = I.bsw(c, j - 1);
+          x.cellorg[j] = I.cellorg(c, j - 1);
+          x.smp_l[j] = I.smp_l(c, j - 1);
+        }
+        x.snl = I.snl(c);
+        for (int k = 0; k < NLEVSNO; ++k) {
+          x.t_snow[k] = I.t_snow(c, k);
+          x.ice_snow[k] = I.h2osoi_ice_snow(c, k);
+          x.liq_snow[k] = I.h2osoi_liq_snow(c, k);
+          x.dz_snow[k] = I.dz_snow(c, k);
+        }
+        x.t_grnd = I.t_grnd(c);
+        x.t_h2osfc = I.t_h2osfc(c);
+        x.frac_h2osfc = I.frac_h2osfc(c);
+        x.h2osfc = I.h2osfc(c);
+        x.forc_pbot = I.forc_pbot(c);
+        x.forc_t = I.forc_t(c);
+        const double rgasm = RGAS / 1000.0;
+        x.c_atm[0] = q.atmch4 * x.forc_pbot / rgasm / x.forc_t;  // ch4offline
+        x.c_atm[1] = I.forc_po2(c) / rgasm / x.forc_t;
+        x.c_atm[2] = I.forc_pco2(c) / rgasm / x.forc_t;
+        CH4StepCounts k;
+        CH4Column(c, I.col_pfirst(c), I.col_npatches(c), newrun, dt, dayspyr, I.latdeg(c), I.qflx_surf(c), I.zwt(c),
+                  I.zwt_perched(c), q, nlevdecomp, nlevdecomp_full, x, I.itype, I.wtcol, pft, I.rootfr, I.rootr,
+                  I.qflx_tran_veg, I.grnd_ch4_cond_patch, P.canopy.elai, P.cs.base.froot, P.cf, C.cf, C.nf, C.ch4, k);
+        ntran += k.ntran;
+        nbal += k.nbal;
+      },
+      n.ntran, n.nbal);
+  return n;
+}
+
 }  // namespace KELM

@@ -175,6 +175,12 @@ void EcosystemDynLeaching(BgcPatchData &pat, BgcColumnData &col, const BgcInputs
 // ELM: VegStructUpdateMod :: VegStructUpdate
 void VegStructUpdate(BgcPatchData &pat, const BgcInputs &in, const BgcParams &p, const BgcClock &clk);
 
+/// ELM: ch4Mod :: CH4 on the BGC natural columns (bgc_s8 -> bgc_s9). Returns
+/// ELM's endrun conditions as counts: ch4_tran's sink-over-source checks and
+/// the driver's conservation check (skipped where totcolch4 was spval).
+CH4StepCounts CH4(BgcPatchData &pat, BgcColumnData &col, const BgcInputs &in, const BgcParams &p,
+                  const BgcClock &clk);
+
 // The C/N/P column balance checks. BeginColBalance runs at the top of the
 // step (before the biophysics); ColBalanceCheck at bgc_s12 -> bgc_s13. ELM
 // aborts on an error above tolerance after the first step; here the counts

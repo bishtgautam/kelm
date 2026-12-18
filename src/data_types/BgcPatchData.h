@@ -141,6 +141,10 @@ struct VegCarbonFlux {
   DECLARE_DEVICE_VIEW(1DReal, leafc_loss) // ELM: veg_cf%leafc_loss — leaf C loss [gC/m2/s]
   DECLARE_DEVICE_VIEW(1DReal, woodc_alloc) // ELM: veg_cf%woodc_alloc — wood C allocation [gC/m2/s]
   DECLARE_DEVICE_VIEW(1DReal, woodc_loss) // ELM: veg_cf%woodc_loss — wood C loss [gC/m2/s]
+  DECLARE_DEVICE_VIEW(1DReal, tempavg_agnpp) // ELM: veg_cf%tempavg_agnpp — running annual mean of aboveground NPP [gC/m2/s]
+  DECLARE_DEVICE_VIEW(1DReal, tempavg_bgnpp) // ELM: veg_cf%tempavg_bgnpp — running annual mean of belowground NPP [gC/m2/s]
+  DECLARE_DEVICE_VIEW(1DReal, annavg_agnpp) // ELM: veg_cf%annavg_agnpp — annual mean of aboveground NPP [gC/m2/s]
+  DECLARE_DEVICE_VIEW(1DReal, annavg_bgnpp) // ELM: veg_cf%annavg_bgnpp — annual mean of belowground NPP [gC/m2/s]
 
   VegCarbonFlux() = default;
   explicit VegCarbonFlux(int n) : base(n) {
@@ -218,6 +222,10 @@ struct VegCarbonFlux {
     ALLOCATE_DEVICE_VIEW_SPVAL(leafc_loss, Array1DReal, n)
     ALLOCATE_DEVICE_VIEW_SPVAL(woodc_alloc, Array1DReal, n)
     ALLOCATE_DEVICE_VIEW_SPVAL(woodc_loss, Array1DReal, n)
+    ALLOCATE_DEVICE_VIEW_SPVAL(tempavg_agnpp, Array1DReal, n)
+    ALLOCATE_DEVICE_VIEW_SPVAL(tempavg_bgnpp, Array1DReal, n)
+    ALLOCATE_DEVICE_VIEW_SPVAL(annavg_agnpp, Array1DReal, n)
+    ALLOCATE_DEVICE_VIEW_SPVAL(annavg_bgnpp, Array1DReal, n)
   }
 };
 

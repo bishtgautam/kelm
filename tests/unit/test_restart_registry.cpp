@@ -355,7 +355,7 @@ TEST_F(RestartRegistryTest, BgcRestartRoundTrip) {
   const auto file = write(elm);
   int nbgc_state = 0;
   for (const auto &kv : file) nbgc_state += is_bgc(kv.first);
-  EXPECT_EQ(nbgc_state, 186) << "BGC STATE fields written (B3b: 60; B4 (d): +65; (f): +9; (g): +12; (i): +3; (h): +27; VegStructUpdate: +9; balance: +1)";
+  EXPECT_EQ(nbgc_state, 208) << "BGC STATE fields written (B3b: 60; B4 (d): +65; (f): +9; (g): +12; (i): +3; (h): +27; VegStructUpdate: +9; balance: +1; CH4: +22)";
 
   // Model B: fresh, BGC mode, read strictly by name.
   kELMType b = nullptr;
@@ -401,7 +401,7 @@ TEST_F(RestartRegistryTest, BgcRestartRoundTrip) {
       for (int k = 0; k < len; ++k) ASSERT_EQ(vb[k], 1.0e36) << nm << "[" << k << "] was read";
     }
   }
-  EXPECT_EQ(nstate, 186);
+  EXPECT_EQ(nstate, 208);
   EXPECT_GE(nother, 140);
   kELMDestroy(&b, &ierr);
 }

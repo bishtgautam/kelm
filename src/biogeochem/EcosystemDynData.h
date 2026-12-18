@@ -29,6 +29,7 @@
 #include "biogeochem/PhosphorusDynamicsImpl.h"
 #include "biogeochem/SoilLittVertTranspImpl.h"
 #include "biogeochem/VegStructUpdateImpl.h"
+#include "biogeochem/CH4Impl.h"
 #include "biogeochem/SoilLittDecompImpl.h"
 #include "biogeochem/VerticalProfileImpl.h"
 
@@ -64,6 +65,8 @@ struct BgcParams {
   Kokkos::View<GapMortalityPftParams *> gapm_pft;  // ELM: veg_vp, by itype (mortality_rate_soilorder)
   Kokkos::View<FirePftParams *> fire_pft;          // ELM: veg_vp / pftvarcon, by itype (fire)
   Kokkos::View<VegStructPftParams *> vegstruct_pft;  // ELM: veg_vp / pftvarcon, by itype (VegStructUpdate)
+  CH4Params ch4;                                   // ELM: CH4ParamsInst, CH4varcon, ParamsShareInst (CH4)
+  Kokkos::View<CH4PftParams *> ch4_pft;            // ELM: veg_vp, by itype (ch4_aere)
 
   BgcParams() = default;
   /// Allocates the arrays: nfull = nlevdecomp_full, npft = mxpft + 1.
@@ -77,6 +80,7 @@ struct BgcParams {
     gapm_pft = Kokkos::View<GapMortalityPftParams *>("gapm_pft", npft);
     fire_pft = Kokkos::View<FirePftParams *>("fire_pft", npft);
     vegstruct_pft = Kokkos::View<VegStructPftParams *>("vegstruct_pft", npft);
+    ch4_pft = Kokkos::View<CH4PftParams *>("ch4_pft", npft);
   }
 };
 
@@ -130,6 +134,26 @@ struct BgcInputs {
   DECLARE_DEVICE_VIEW(1DReal, qflx_surf)   // ELM: col_wf%qflx_surf (surface runoff) [mm/s]
   DECLARE_DEVICE_VIEW(1DReal, snow_depth)  // ELM: col_ws%snow_depth [m]
   DECLARE_DEVICE_VIEW(1DReal, forc_hgt_u_patch)  // ELM: frictionvel_vars%forc_hgt_u_patch — wind observation height [m]
+  // CH4 (B4 (k)): biophysical state the methane model reads
+  DECLARE_DEVICE_VIEW(2DReal, h2osoi_ice)      // ELM: col_ws%h2osoi_ice, soil layers [kg/m2] (nc, ng)
+  DECLARE_DEVICE_VIEW(2DReal, smp_l)           // ELM: soilstate_vars%smp_l_col — soil matric potential [mm] (nc, ng)
+  DECLARE_DEVICE_VIEW(2DReal, rootr)           // ELM: soilstate_vars%rootr_patch — effective root water uptake fraction (np, ng)
+  DECLARE_DEVICE_VIEW(1DReal, qflx_tran_veg)   // ELM: veg_wf%qflx_tran_veg — transpiration [mm/s] (np)
+  DECLARE_DEVICE_VIEW(1DReal, grnd_ch4_cond_patch)  // ELM: ch4_vars%grnd_ch4_cond_patch — boundary-layer tracer conductance [m/s] (np)
+  DECLARE_DEVICE_VIEW(1DReal, t_grnd)          // ELM: col_es%t_grnd [K]
+  DECLARE_DEVICE_VIEW(1DReal, t_h2osfc)        // ELM: col_es%t_h2osfc [K]
+  DECLARE_DEVICE_VIEW(1DReal, frac_h2osfc)     // ELM: col_ws%frac_h2osfc [-]
+  DECLARE_DEVICE_VIEW(1DReal, h2osfc)          // ELM: col_ws%h2osfc [mm]
+  DECLARE_DEVICE_VIEW(1DReal, zwt)             // ELM: soilhydrology_vars%zwt_col [m]
+  DECLARE_DEVICE_VIEW(1DReal, zwt_perched)     // ELM: soilhydrology_vars%zwt_perched_col [m]
+  DECLARE_DEVICE_VIEW(1DReal, forc_pbot)       // ELM: top_as%pbot, by the column's topounit [Pa]
+  DECLARE_DEVICE_VIEW(1DReal, forc_po2)        // ELM: top_as%po2bot, by the column's topounit [Pa]
+  DECLARE_DEVICE_VIEW(1DReal, forc_pco2)       // ELM: top_as%pco2bot, by the column's topounit [Pa]
+  DECLARE_DEVICE_VIEW(1DI4, snl)               // ELM: col_pp%snl — minus the number of snow layers
+  DECLARE_DEVICE_VIEW(2DReal, t_snow)          // ELM: col_es%t_soisno(-4:0), slot j+4 is ELM layer j [K] (nc, NLEVSNO)
+  DECLARE_DEVICE_VIEW(2DReal, h2osoi_ice_snow) // ELM: col_ws%h2osoi_ice(-4:0), slot j+4 [kg/m2] (nc, NLEVSNO)
+  DECLARE_DEVICE_VIEW(2DReal, h2osoi_liq_snow) // ELM: col_ws%h2osoi_liq(-4:0), slot j+4 [kg/m2] (nc, NLEVSNO)
+  DECLARE_DEVICE_VIEW(2DReal, dz_snow)         // ELM: col_pp%dz(-4:0), slot j+4 [m] (nc, NLEVSNO)
   DECLARE_DEVICE_VIEW(2DReal, t_soisno)    // ELM: col_es%t_soisno, soil layers [K] (n, NLEVGRND)
   DECLARE_DEVICE_VIEW(2DReal, h2osoi_vol)  // ELM: col_ws%h2osoi_vol [m3/m3] (n, NLEVGRND)
   DECLARE_DEVICE_VIEW(2DReal, h2osoi_liq)  // ELM: col_ws%h2osoi_liq, soil layers [kg/m2] (n, NLEVGRND)
@@ -197,6 +221,25 @@ struct BgcInputs {
     ALLOCATE_DEVICE_VIEW(qflx_surf, Array1DReal, nc)
     ALLOCATE_DEVICE_VIEW(snow_depth, Array1DReal, nc)
     ALLOCATE_DEVICE_VIEW(forc_hgt_u_patch, Array1DReal, np)
+    ALLOCATE_DEVICE_VIEW(h2osoi_ice, Array2DReal, nc, ng)
+    ALLOCATE_DEVICE_VIEW(smp_l, Array2DReal, nc, ng)
+    ALLOCATE_DEVICE_VIEW(rootr, Array2DReal, np, ng)
+    ALLOCATE_DEVICE_VIEW(qflx_tran_veg, Array1DReal, np)
+    ALLOCATE_DEVICE_VIEW(grnd_ch4_cond_patch, Array1DReal, np)
+    ALLOCATE_DEVICE_VIEW(t_grnd, Array1DReal, nc)
+    ALLOCATE_DEVICE_VIEW(t_h2osfc, Array1DReal, nc)
+    ALLOCATE_DEVICE_VIEW(frac_h2osfc, Array1DReal, nc)
+    ALLOCATE_DEVICE_VIEW(h2osfc, Array1DReal, nc)
+    ALLOCATE_DEVICE_VIEW(zwt, Array1DReal, nc)
+    ALLOCATE_DEVICE_VIEW(zwt_perched, Array1DReal, nc)
+    ALLOCATE_DEVICE_VIEW(forc_pbot, Array1DReal, nc)
+    ALLOCATE_DEVICE_VIEW(forc_po2, Array1DReal, nc)
+    ALLOCATE_DEVICE_VIEW(forc_pco2, Array1DReal, nc)
+    ALLOCATE_DEVICE_VIEW(snl, Array1DI4, nc)
+    ALLOCATE_DEVICE_VIEW(t_snow, Array2DReal, nc, NLEVSNO)
+    ALLOCATE_DEVICE_VIEW(h2osoi_ice_snow, Array2DReal, nc, NLEVSNO)
+    ALLOCATE_DEVICE_VIEW(h2osoi_liq_snow, Array2DReal, nc, NLEVSNO)
+    ALLOCATE_DEVICE_VIEW(dz_snow, Array2DReal, nc, NLEVSNO)
     ALLOCATE_DEVICE_VIEW(t_soisno, Array2DReal, nc, ng)
     ALLOCATE_DEVICE_VIEW(h2osoi_vol, Array2DReal, nc, ng)
     ALLOCATE_DEVICE_VIEW(h2osoi_liq, Array2DReal, nc, ng)
