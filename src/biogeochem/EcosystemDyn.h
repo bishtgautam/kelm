@@ -175,6 +175,22 @@ void EcosystemDynLeaching(BgcPatchData &pat, BgcColumnData &col, const BgcInputs
 // ELM: VegStructUpdateMod :: VegStructUpdate
 void VegStructUpdate(BgcPatchData &pat, const BgcInputs &in, const BgcParams &p, const BgcClock &clk);
 
+/// The canopy views the biophysics reads, for one surface's patches. Natural
+/// passes naturalPatch's; a crop surface would pass its own (B-13).
+struct CanopyBiophysicsViews {
+  Array1DReal elai, esai, tlai, tsai, htop;  // ELM: canopystate_vars%elai/esai/tlai/tsai/htop_patch
+  Array1DI4 frac_veg_nosno;                  // ELM: canopystate_vars%frac_veg_nosno_patch
+  Array1DI4 active;                          // ELM: veg_pp%active (kELM: phen_active)
+};
+
+/// BGC mode only, after VegStructUpdate (doalb steps): VegStructUpdate's
+/// canopy becomes what the biophysics reads. In SP mode SatellitePhenology
+/// writes these views instead, and this is never called.
+/// kELM-only: ELM keeps one canopystate_vars, which VegStructUpdate writes and
+/// the biophysics reads; plus elm_drv_init's frac_veg_nosno = frac_veg_nosno_alb
+/// on active patches (0 elsewhere), done here rather than at the next step's top.
+void CanopyStateToBiophysics(const CanopyStatePatch &cs, const CanopyBiophysicsViews &out);
+
 /// ELM: ch4Mod :: CH4 on the BGC natural columns (bgc_s8 -> bgc_s9). Returns
 /// ELM's endrun conditions as counts: ch4_tran's sink-over-source checks and
 /// the driver's conservation check (skipped where totcolch4 was spval).

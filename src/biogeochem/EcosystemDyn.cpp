@@ -1191,6 +1191,19 @@ void VegStructUpdate(BgcPatchData &pat, const BgcInputs &in, const BgcParams &p,
   });
 }
 
+void CanopyStateToBiophysics(const CanopyStatePatch &cs, const CanopyBiophysicsViews &out) {
+  const CanopyStatePatch C = cs;
+  const CanopyBiophysicsViews O = out;
+  Kokkos::parallel_for("CanopyStateToBiophysics", C.elai.extent(0), KOKKOS_LAMBDA(int k) {
+    O.elai(k) = C.elai(k);
+    O.esai(k) = C.esai(k);
+    O.tlai(k) = C.tlai(k);
+    O.tsai(k) = C.tsai(k);
+    O.htop(k) = C.htop(k);
+    O.frac_veg_nosno(k) = O.active(k) ? C.frac_veg_nosno_alb(k) : 0;
+  });
+}
+
 // --------------------------------------------------------------- balance checks
 
 void BeginColBalance(BgcColumnData &col) {

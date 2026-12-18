@@ -2303,6 +2303,72 @@ TEST_P(BgcVegStruct, VegStructUpdate) {
   EXPECT_GT(ctl, 1.0e-7) << "the negative control did not move tlai";
 }
 
+/// The CN canopy hand-off (B5): VegStructUpdate at step ts, then
+/// CanopyStateToBiophysics, graded against what ELM's biophysics READ at step
+/// ts+1 (canhydro, canflx, cantemp, surfrad, sunshade, dust, bgflux, soilflx
+/// inputs), at the BGC patches. Measured first from the recordings alone: those
+/// inputs equal the next step's canopystate_vars exactly, every step, nine
+/// windows -- nothing transforms the canopy between VegStructUpdate and the
+/// biophysics. Negative control: slatop * (1 + 1e-6) moves canhydro's elai.
+TEST_P(BgcVegStruct, CanopyHandOffToBiophysics) {
+  BgcRecording rec(GetParam());
+  std::vector<int> steps;
+  for (int ts : rec.Steps("bgc_s11", "bgc_s12"))
+    if (rec.Has(ts + 1, "canhydro_in:elai") && rec.Has(ts + 1, "bgc_s0:soilp") &&
+        rec.Has(ts, "cantemp_out:forc_hgt_u_patch"))
+      steps.push_back(ts);
+  ASSERT_GT(steps.size(), 10u);
+  struct Pair { const char *tag, *name; int which; };  // which: 0 elai 1 esai 2 tlai 3 tsai 4 htop
+  const Pair reals[] = {{"canhydro_in", "elai", 0}, {"canhydro_in", "esai", 1}, {"canflx_in", "elai", 0},
+                        {"canflx_in", "esai", 1},   {"canflx_in", "htop", 4},   {"cantemp_in", "elai", 0},
+                        {"cantemp_in", "esai", 1},  {"cantemp_in", "htop", 4},  {"surfrad_in", "elai", 0},
+                        {"sunshade_in", "elai", 0}, {"dust_in", "tlai", 2},     {"dust_in", "tsai", 3}};
+  const char *flags[] = {"canhydro_in", "canflx_in", "cantemp_in", "bgflux_in", "soilflx_in"};
+  Worst w;
+  double ctl = 0.0;
+  int graded = 0;
+  for (int ts : steps) {
+    const auto &soilp = rec.i(ts + 1, "bgc_s0", "soilp");
+    for (int pass = 0; pass < 2; ++pass) {
+      Bench b(rec, ts, "bgc_s11");
+      FillVegStruct(rec, ts, b, pass == 0 ? 1.0 : 1.0 + 1.0e-6);
+      KELM::VegStructUpdate(b.pat, b.in, b.par, b.clk);
+      KELM::CanopyBiophysicsViews v;
+      v.elai = KELM::Array1DReal("elai", b.np);
+      v.esai = KELM::Array1DReal("esai", b.np);
+      v.tlai = KELM::Array1DReal("tlai", b.np);
+      v.tsai = KELM::Array1DReal("tsai", b.np);
+      v.htop = KELM::Array1DReal("htop", b.np);
+      v.frac_veg_nosno = KELM::Array1DI4("fvn", b.np);
+      v.active = KELM::Array1DI4("active", b.np);
+      Kokkos::deep_copy(v.active, 1);  // every BGC patch is an active soil patch
+      KELM::CanopyStateToBiophysics(b.pat.canopy, v);
+      const std::vector<double> got[] = {Unload(v.elai, b.np, 1, 1), Unload(v.esai, b.np, 1, 1),
+                                         Unload(v.tlai, b.np, 1, 1), Unload(v.tsai, b.np, 1, 1),
+                                         Unload(v.htop, b.np, 1, 1)};
+      const auto fvn = Unload(v.frac_veg_nosno, b.np, 1, 1);
+      ASSERT_EQ(static_cast<int>(soilp.size()), b.np);
+      for (const auto &q : reals) {
+        const auto &e = rec.d(ts + 1, q.tag, q.name);
+        for (int k = 0; k < b.np; ++k) {
+          const double ek = e[soilp[k] - 1];
+          if (pass == 0) { w.Add(std::string(q.tag) + ":" + q.name, got[q.which][k], ek); ++graded; }
+          else if (q.which == 0 && std::string(q.tag) == "canhydro_in") ctl = std::max(ctl, RelErr(got[0][k], ek));
+        }
+      }
+      if (pass == 0)
+        for (const char *t : flags) {
+          const auto &e = rec.i(ts + 1, t, "frac_veg_nosno");
+          for (int k = 0; k < b.np; ++k) w.Add(std::string(t) + ":frac_veg_nosno", fvn[k], e[soilp[k] - 1]);
+        }
+    }
+  }
+  w.Print(GetParam() + ": canopy hand-off over " + std::to_string(steps.size()) + " steps, " +
+          std::to_string(graded) + " values, control " + std::to_string(ctl));
+  EXPECT_LT(w.Max(), 1.0e-14);
+  EXPECT_GT(ctl, 1.0e-7) << "the negative control did not move elai";
+}
+
 // ------------------------------------------------------------ balance checks
 
 /// errb is the residual of the step's inputs and its change in the column
