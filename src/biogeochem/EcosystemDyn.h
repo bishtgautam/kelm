@@ -175,6 +175,19 @@ void EcosystemDynLeaching(BgcPatchData &pat, BgcColumnData &col, const BgcInputs
 // ELM: VegStructUpdateMod :: VegStructUpdate
 void VegStructUpdate(BgcPatchData &pat, const BgcInputs &in, const BgcParams &p, const BgcClock &clk);
 
+/// bgc_s0 -> bgc_s3 in ELM's order: CNZero, NitrogenDeposition,
+/// NitrogenFixation, MaintenanceResp, PhosphorusDeposition (s0 -> s1);
+/// decomp_rate_constants_cn, decomp_vertprofiles, Allocation1_PlantNPDemand
+/// (s1 -> s2); SoilLittDecompAlloc, SoilLittDecompAlloc2 (s2 -> s3). The
+/// supported configuration only (nu_com RD, no crop, no FATES, no FAN).
+// ELM: EcosystemDynMod :: EcosystemDynNoLeaching1, then EcosystemDynNoLeaching2 up to bgc_s3
+void EcosystemDynNoLeaching1(BgcPatchData &pat, BgcColumnData &col, SoilLittDecompAllocData &loc,
+                             const BgcInputs &in, const BgcParams &p, const BgcClock &clk);
+/// bgc_s3 -> bgc_s7: groups (d), (e), (f) and (g).
+// ELM: EcosystemDynMod :: EcosystemDynNoLeaching2 (from Phenology to the CH4 summaries)
+void EcosystemDynNoLeaching2(BgcPatchData &pat, BgcColumnData &col, const BgcInputs &in,
+                             const BgcParams &p, const BgcClock &clk);
+
 /// The AD spinup transition, applied when a restart (or finidat) written with
 /// spinup_state restart_spinup_state is read into a run with p.spinup_state.
 /// Returns 0 (states equal, nothing done), 1 (exit AD: restart 1, run 0),

@@ -19,6 +19,7 @@
 
 #include "kELM.h"
 #include "main/ELMImpl.h"
+#include "main/kELMBgc.h"
 #include "utils/Validation.h"
 
 // Complete the opaque handle type (same bridge as kELM.cpp / History.cpp).
@@ -56,6 +57,20 @@ struct Step {
   kELMErrorCode st = KELM_SUCCESS;
 
   bool active(int k) const { return e.activeKernels[k - 1] != 0; }
+  /// BGC mode (kELMAllocateBgc ran) with the `bgc` token on; `ch4` needs it.
+  bool bgcOn() const { return e.bgcAllocated && e.numNaturalColumns > 0 && active(KELM_K_BGC); }
+  bool ch4On() const { return bgcOn() && active(KELM_K_CH4); }
+  /// Run a BGC stage (an internal C++ call, not a C API entry point).
+  template <typename F> bool bgc(int k, F &&f) {
+    return run(k, [&](kELMErrorCode *s) {
+      try {
+        f();
+        *s = KELM_SUCCESS;
+      } catch (...) {
+        *s = KELM_ERR_INTERNAL;
+      }
+    });
+  }
   bool urbanOn() const {
     return in.urban_built && active(KELM_K_URBANRAD) && active(KELM_K_URBANFLUX);
   }
@@ -278,6 +293,16 @@ bool Phase2(Step &S) {
   S.mark(KELM_K_LAKEHYDRO);
   S.timerStop(KELM_TIMER_HYLAKE);
 
+  // BGC, bgc_s0 -> bgc_s9: after HydrologyNoDrainage and LakeHydrology,
+  // before HydrologyDrainage (elm_driver: ecosysdyn, then CH4).
+  if (S.bgcOn()) {
+    S.timerStart(KELM_TIMER_ECOSYSDYN);
+    if (!S.bgc(KELM_K_BGC, [&] { BgcEcosystemDynNoLeachingStage(S.e, S.in); })) return false;
+    S.timerStop(KELM_TIMER_ECOSYSDYN);
+  }
+  if (S.ch4On())
+    if (!S.bgc(KELM_K_CH4, [&] { BgcCH4Stage(S.e, S.in); })) return false;
+
   S.timerStart(KELM_TIMER_HYDRO_DRAIN);
   if (S.active(KELM_K_HYDRODRAIN))
     if (!S.run(KELM_K_HYDRODRAIN, [&](kELMErrorCode *s) { kELMComputeHydrologyDrainageNatural(h, s); })) return false;
@@ -293,6 +318,10 @@ bool Phase2(Step &S) {
     if (!S.run(KELM_K_SNOWAGE, [&](kELMErrorCode *s) { kELMSnowAgeGrainGlacier(h, s); })) return false;
   S.mark(KELM_K_SNOWAGE);
   S.timerStop(KELM_TIMER_HYDRO_DRAIN);
+
+  // BGC, bgc_s10 -> bgc_s11: EcosystemDynLeaching after HydrologyDrainage.
+  if (S.bgcOn())
+    if (!S.bgc(KELM_K_BGC, [&] { BgcLeachingStage(S.e, S.in); })) return false;
 
   // ELM checks the balance once hydrology has finished (elm_driver.F90).
   S.timerStart(KELM_TIMER_BALCHK);
@@ -321,6 +350,11 @@ kELMErrorCode RunStep(_p_kELM &e, kELMType h, const kELMStepInputs &in) {
 
   if (!e.anyKernelActive) return KELM_SUCCESS;
 
+  // BGC: alt_calc, the column C/N/P balance's start, UpdateDaylength, before
+  // the biophysics (elm_driver's order).
+  if (S.bgcOn())
+    if (!S.bgc(KELM_K_BGC, [&] { BgcStepBegin(e, in); })) return S.st;
+
   // Photosynthesis inputs before the first kernel block: CanopyFluxes, in
   // it, consumes them.
   if (in.do_photosynthesis)
@@ -344,9 +378,17 @@ kELMErrorCode RunStep(_p_kELM &e, kELMType h, const kELMStepInputs &in) {
   S.hook(KELM_STAGE_URBAN_OUT);
   S.hook(KELM_STAGE_FLUXES_OUT);
 
+  // BGC mode, bgc_s11 -> bgc_s13: VegStructUpdate on doalb steps (in place
+  // of SatellitePhenology), then the column C/N/P balance.
+  if (S.bgcOn()) {
+    if (in.doalb)
+      if (!S.bgc(KELM_K_BGC, [&] { BgcVegStructStage(e, in); })) return S.st;
+    if (!S.bgc(KELM_K_BGC, [&] { BgcBalanceStage(e, in); })) return S.st;
+  }
+
   // Phenology then SurfaceAlbedo, at the end of the step and gated on doalb,
   // where ELM runs them (elm_driver.F90, the non-CN non-FATES branch).
-  if (in.subgrid_built && in.doalb) {
+  if (in.subgrid_built && in.doalb && !S.bgcOn()) {
     S.timerStart(KELM_TIMER_ECOSYSDYN);
     int m1, m2;
     double w1, w2;
@@ -370,6 +412,11 @@ kELMErrorCode RunStep(_p_kELM &e, kELMType h, const kELMStepInputs &in) {
       S.timerStop(KELM_TIMER_URBSURFALB);
     }
   }
+
+  // BGC: the precipitation running means, after the step (ELM's
+  // UpdateAccVars, called after elm_drv when nstep > 0).
+  if (S.bgcOn())
+    if (!S.bgc(KELM_K_BGC, [&] { BgcStepEnd(e, in); })) return S.st;
   return KELM_SUCCESS;
 }
 
@@ -396,6 +443,7 @@ void kELMSetActiveKernels(kELMType elm, const int *active, int n, kELMErrorCode 
   else if (anyLake && !on(KELM_K_SOILTEMP)) elm->activeKernelsError = 2;
   else if (anyUrb && !allUrb) elm->activeKernelsError = 3;
   else if (anyUrb && !on(KELM_K_SOILTEMP)) elm->activeKernelsError = 4;
+  else if (on(KELM_K_CH4) && !on(KELM_K_BGC)) elm->activeKernelsError = 5;
   if (elm->activeKernelsError != 0) {
     *status = KELM_ERR_INVALID_ARGUMENT;
     return;

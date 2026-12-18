@@ -45,8 +45,8 @@ enum {
   KELM_K_SOILFLUX = 12, KELM_K_SURFRUNOFF = 13, KELM_K_ROOTWATER = 14, KELM_K_SOILWATER = 15,
   KELM_K_LAKEHYDRO = 16, KELM_K_HYDRODRAIN = 17, KELM_K_SNOWWATER = 18, KELM_K_SNOWLAYERS = 19,
   KELM_K_WATERTABLE = 20, KELM_K_SNOWAGE = 21, KELM_K_BEGWATERBAL = 22, KELM_K_BALANCECHK = 23,
-  KELM_K_DUST = 24,
-  KELM_NKERNEL = 24
+  KELM_K_DUST = 24, KELM_K_BGC = 25, KELM_K_CH4 = 26,
+  KELM_NKERNEL = 26
 };
 
 /// Points in the step where kELMRunStep calls the step hook. The hook gets
@@ -90,6 +90,7 @@ typedef struct {
   double declinp1;        ///< solar declination of the next radiation step [rad]
   double declin;          ///< solar declination of this step [rad]: ELM's declin, at get_curr_calday() (day length)
   double co2_ppmv;        ///< atmospheric CO2 for photosynthesis [ppmv]
+  double dayspyr;         ///< days in the current year (BGC; ELM get_days_per_year)
   int nstep;              ///< step counter (photosynthesis t10 running mean)
   int month, day;         ///< date the step's satellite phenology is for
   int t10_period;         ///< steps in the 10-day running mean
@@ -101,6 +102,10 @@ typedef struct {
   int subgrid_built;      ///< subgrid exists (phenology)
   int lake_built;         ///< lake surface is built
   int urban_built;        ///< urban surface is built
+  /// ELM's clock as it reads during the step, i.e. the step's END (the
+  /// date history stamps the step with): the BGC clock (BgcClock).
+  int cal_year, cal_month, cal_day, cal_tod;
+  int bgc_first_step;     ///< first step after initialization: ELM's UpdateDaylength skips it
 } kELMStepInputs;
 
 /// The step hook: called at each KELM_STAGE_* point with the context the
@@ -110,7 +115,8 @@ typedef void (*kELMStepHook)(int stage, void *ctx);
 /// Switch kernels on (active[k-1] != 0 for kernel k, n == KELM_NKERNEL).
 /// Refuses a set that cannot run (KELM_ERR_INVALID_ARGUMENT; the reason from
 /// kELMActiveKernelsError): 1 lake kernels not all three, 2 lake without
-/// soiltemp, 3 urbanrad/urbanflux not both, 4 urban without soiltemp.
+/// soiltemp, 3 urbanrad/urbanflux not both, 4 urban without soiltemp,
+/// 5 ch4 without bgc.
 KELM_EXTERN void kELMSetActiveKernels(kELMType elm, const int *active, int n,
                                       kELMErrorCode *status);
 KELM_EXTERN int kELMActiveKernelsError(kELMType elm);
@@ -125,6 +131,12 @@ KELM_EXTERN void kELMSetStepHook(kELMType elm, kELMStepHook hook, void *ctx);
 /// switchable set).
 KELM_EXTERN void kELMRunStep(kELMType elm, const kELMStepInputs *in, kELMErrorCode *status);
 KELM_EXTERN int kELMRunStepFailedKernel(kELMType elm);
+
+/// ELM's endrun conditions met in the last step's BGC stages (B7b), for the
+/// host to abort on as ELM does: errors[0..2] natural columns whose C, N, P
+/// balance error exceeds ELM's tolerance; errors[3] CH4 transport (sink over
+/// source) and errors[4] CH4 conservation counts. All 0 in SP mode.
+KELM_EXTERN void kELMGetBgcStepErrors(kELMType elm, int *errors, kELMErrorCode *status);
 
 /// Satellite phenology's monthly weights for a date (0-based months), as
 /// kELMRunStep forms them. For checks and drivers that need them alone.

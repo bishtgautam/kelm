@@ -119,6 +119,19 @@ struct _p_kELM {
   // The BGC drivers' inputs (B7a): owned copies, filled by GatherBgcInputs
   // each step; not a registry container, never restarted (BgcInputsGather.h).
   BgcInputs bgcIn;
+  // The BGC parameters (B7c: set by the host at init) and the step's
+  // scratch (SoilLittDecompAlloc's locals, zsoi and each column's latitude
+  // for alt_calc and UpdateDaylength). None restarted.
+  BgcParams bgcPar;
+  SoilLittDecompAllocData bgcLoc;
+  struct BgcWork {
+    Array1DReal zsoi;  // ELM: elm_varcon zsoi (NLEVGRND) [m], from naturalCol.thermal.zc_soi
+    Array1DReal latc;  // ELM: grc_pp%lat of each natural column's cell [rad]
+  } bgcWork;
+  // ELM's endrun conditions in the last step's BGC stages, for the host to
+  // act on (kELMGetBgcStepErrors): C, N, P balance columns; CH4 transport
+  // and conservation counts.
+  int bgcStepErrors[5] = {0, 0, 0, 0, 0};
   bool bgcAllocated = false;
   // Dust (ELM DUSTMod): the one-time constants and the emission scheme, the
   // natural surface's emission and dry deposition, and the other surfaces'
@@ -312,6 +325,9 @@ struct _p_kELM {
     bgcPatch = BgcPatchData(numNaturalPatches, d);
     bgcColumn = BgcColumnData(numNaturalColumns, d);
     bgcIn = BgcInputs(numNaturalPatches, numNaturalColumns);
+    bgcLoc = SoilLittDecompAllocData(numNaturalColumns, d);
+    bgcWork.zsoi = Array1DReal("bgcWork.zsoi", NLEVGRND);
+    bgcWork.latc = Array1DReal("bgcWork.latc", numNaturalColumns);
     naturalPatch.photoCN.Allocate(numNaturalPatches);  // B7a: CanopyFluxes stores psn/lmr
     naturalPatch.ch4cond.Allocate(numNaturalPatches);  // B7a: the flux kernels store grnd_ch4_cond
     bgcAllocated = true;

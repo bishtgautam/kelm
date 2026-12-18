@@ -3961,6 +3961,12 @@ static KELM::RootStressData BuildRootStressNaturalView(kELMType elm) {
 
   d.rootr = elm->naturalPatch.rootr_patch;
   d.btran = elm->naturalPatch.btran;
+  // BGC mode (B7b): the second stress index, from total water, into the
+  // BGC drivers' inputs.
+  if (elm->bgcAllocated) {
+    d.h2osoi_vol = elm->naturalCol.h2osoi_vol;
+    d.btran2 = elm->bgcIn.btran2;
+  }
   return d;
 }
 

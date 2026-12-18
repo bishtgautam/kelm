@@ -18,6 +18,7 @@ set(KELM_SOURCES
     main/BgcHistory.cpp
     main/Lnd2Atm.cpp
     main/kELMDriver.cpp
+    main/kELMBgc.cpp
     main/Restart.cpp
     main/kELMLake.cpp
     main/kELMUrban.cpp

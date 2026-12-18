@@ -1384,4 +1384,31 @@ CH4StepCounts CH4(BgcPatchData &pat, BgcColumnData &col, const BgcInputs &in, co
   return n;
 }
 
+// ELM: EcosystemDynMod :: EcosystemDynNoLeaching1, then EcosystemDynNoLeaching2 up to bgc_s3
+void EcosystemDynNoLeaching1(BgcPatchData &pat, BgcColumnData &col, SoilLittDecompAllocData &loc,
+                             const BgcInputs &in, const BgcParams &p, const BgcClock &clk) {
+  // bgc_s0 -> bgc_s1
+  CNZero(pat, col);
+  NitrogenDeposition(col, in);
+  NitrogenFixation(col, p, clk);
+  MaintenanceResp(pat, col, in, p);
+  PhosphorusDeposition(col, in);
+  // bgc_s1 -> bgc_s2
+  DecompRateConstantsCN(col, in, p, clk);
+  DecompVertProfiles(pat, col, in, p);
+  Allocation1PlantNPDemand(pat, col, in, p, clk);
+  // bgc_s2 -> bgc_s3
+  SoilLittDecompAlloc(col, loc, in, p, clk);
+  SoilLittDecompAlloc2(pat, col, in, p);
+}
+
+// ELM: EcosystemDynMod :: EcosystemDynNoLeaching2 (from Phenology to the CH4 summaries)
+void EcosystemDynNoLeaching2(BgcPatchData &pat, BgcColumnData &col, const BgcInputs &in,
+                             const BgcParams &p, const BgcClock &clk) {
+  EcosystemDynGroupD(pat, col, in, p, clk);  // bgc_s3 -> bgc_s4
+  SoilLittVertTransp(col, in, p, clk);       // bgc_s4 -> bgc_s5
+  EcosystemDynGroupF(pat, col, in, p, clk);  // bgc_s5 -> bgc_s6
+  EcosystemDynGroupG(pat, col, in, p, clk);  // bgc_s6 -> bgc_s7
+}
+
 }  // namespace KELM

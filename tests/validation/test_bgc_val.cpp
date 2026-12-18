@@ -2987,6 +2987,161 @@ TEST_P(BgcChain, S3ToS13) {
   EXPECT_GT(moved, 1.0e-7) << "negative control did not move livestem_to_deadstem";
 }
 
+/// Groups (a), (b), (c)'s inputs from outside the containers, all as ELM
+/// held them at bgc_s0 (nothing in bgc_s0..s3 changes them), and the two
+/// parameters their group tests set. Writes no container member.
+void FillGroupsABC(const BgcRecording &rec, int ts, Bench &b) {
+  const std::string s0 = "bgc_s0";
+  b.par.decomp.q10 = rec.param("share%Q10_hr");
+  b.par.nitr.rij_kro_a = rec.param("nitr%rij_kro_a");
+  const int nlev = static_cast<int>(rec.param("nlevdecomp"));
+  const int ntot = rec.n2(ts, s0, "col_es%t_soisno");
+  const int ng = rec.n2(ts, s0, "soilstate_vars%watsat_col");
+  const int nsoi = rec.n2(ts, s0, "ch4_vars%o2stress_unsat_col");
+  const int nf = rec.n2(ts, s0, "ch4_vars%conc_o2_sat_col");
+  const double ndep = rec.d(ts, s0, "atm2lnd_vars%forc_ndep_grc")[0];
+  const double pdep = rec.d(ts, s0, "atm2lnd_vars%forc_pdep_grc")[0];
+  const auto &nlevbed = rec.i(ts, s0, "nlevbed");
+  const auto &alt = rec.i(ts, s0, "canopystate_vars%altmax_lastyear_indx_col");
+  for (int kc = 0; kc < b.nc; ++kc) {
+    Put(b.in.forc_ndep, kc, ndep);  // single-cell recordings
+    Put(b.in.forc_pdep, kc, pdep);
+    PutI(b.in.nlevbed, kc, nlevbed[kc]);
+    PutI(b.in.altmax_lastyear_indx, kc, alt[kc]);
+    PutRow(b.in.t_soisno, kc, Row(rec, ts, s0, "col_es%t_soisno", kc, ntot, ntot - ng, ng));
+    PutRow(b.in.h2osoi_liq, kc, Row(rec, ts, s0, "col_ws%h2osoi_liq", kc, ntot, ntot - ng, ng));
+    for (const auto &[v, m] : std::vector<std::pair<KELM::Array2DReal, std::string>>{
+             {b.in.sucsat, "soilstate_vars%sucsat_col"}, {b.in.soilpsi, "soilstate_vars%soilpsi_col"},
+             {b.in.watsat, "soilstate_vars%watsat_col"}, {b.in.bd, "soilstate_vars%bd_col"},
+             {b.in.watfc, "soilstate_vars%watfc_col"}, {b.in.bsw, "soilstate_vars%bsw_col"},
+             {b.in.cellorg, "soilstate_vars%cellorg_col"}, {b.in.h2osoi_vol, "col_ws%h2osoi_vol"}})
+      PutRow(v, kc, Row(rec, ts, s0, m, kc, ng, 0, ng));
+    PutRow(b.in.o2stress_unsat, kc, Row(rec, ts, s0, "ch4_vars%o2stress_unsat_col", kc, nsoi, 0, nsoi));
+    PutRow(b.in.o2stress_sat, kc, Row(rec, ts, s0, "ch4_vars%o2stress_sat_col", kc, nsoi, 0, nsoi));
+    for (const auto &[v, m] : std::vector<std::pair<KELM::Array2DReal, std::string>>{
+             {b.in.o2_decomp_depth_unsat, "ch4_vars%o2_decomp_depth_unsat_col"},
+             {b.in.conc_o2_unsat, "ch4_vars%conc_o2_unsat_col"},
+             {b.in.o2_decomp_depth_sat, "ch4_vars%o2_decomp_depth_sat_col"},
+             {b.in.conc_o2_sat, "ch4_vars%conc_o2_sat_col"}})
+      PutRow(v, kc, Row(rec, ts, s0, m, kc, nf, 0, nlev));
+    Put(b.in.finundated, kc, rec.d(ts, s0, "ch4_vars%finundated_col")[kc]);
+  }
+  const int nlevgrnd = rec.n2(ts, s0, "soilstate_vars%rootfr_patch");
+  for (int k = 0; k < b.np; ++k) {
+    auto in = [&](const std::string &m) { return rec.d(ts, s0, m)[k]; };
+    PutRow(b.in.rootfr, k, Row(rec, ts, s0, "soilstate_vars%rootfr_patch", k, nlevgrnd, 0, nlevgrnd));
+    PutI(b.in.frac_veg_nosno, k, rec.i(ts, s0, "canopystate_vars%frac_veg_nosno_patch")[k]);
+    Put(b.in.laisun, k, in("canopystate_vars%laisun_patch"));
+    Put(b.in.laisha, k, in("canopystate_vars%laisha_patch"));
+    Put(b.in.lmrsun, k, in("photosyns_vars%lmrsun_patch"));
+    Put(b.in.lmrsha, k, in("photosyns_vars%lmrsha_patch"));
+    Put(b.in.psnsun, k, in("photosyns_vars%psnsun_patch"));
+    Put(b.in.psnsha, k, in("photosyns_vars%psnsha_patch"));
+    Put(b.in.t_ref2m, k, in("veg_es%t_ref2m"));
+  }
+}
+
+/// Scales the s0 chain adds to S3ToS13's, for quantities whose upstream
+/// round-off (bgc_s0..s3, ~1e-13 relative) the later groups amplify:
+/// - the N immobilization of a P-limited layer, a difference of terms of
+///   potential_immob_vr's size that cancels to 1e-24 (as GradeAlloc2);
+/// - the transport tendency, a difference of pools over one step: graded on
+///   (|pool| before + after the transport) / dt.
+std::map<std::string, std::vector<double>> S0ChainScales(const BgcRecording &rec, int ts) {
+  std::map<std::string, std::vector<double>> m;
+  std::vector<double> pi;
+  int n2 = 0, nq = 0;
+  if (Record(rec, ts, "bgc_s3", "col_nf%potential_immob_vr", pi, n2, nq))
+    for (const char *l : {"col_nf%actual_immob_vr", "col_nf%actual_immob_no3_vr", "col_nf%actual_immob_nh4_vr"})
+      m[l] = pi;
+  const double dt = rec.s(ts, "bgc_s3", "dt");
+  for (const char *e : {"c", "n", "p"}) {
+    std::vector<double> a4, a5;
+    int m2 = 0, mq = 0;
+    const std::string pools = std::string("col_") + e + "s%decomp_" + e + "pools_vr";
+    if (!Record(rec, ts, "bgc_s4", pools, a4, n2, nq) || !Record(rec, ts, "bgc_s5", pools, a5, m2, mq)) continue;
+    std::vector<double> sc(a4.size());
+    for (size_t i = 0; i < a4.size(); ++i) sc[i] = (std::abs(a4[i]) + std::abs(a5[i])) / dt;
+    m[std::string("col_") + e + "f%decomp_" + e + "pools_transport_tendency"] = sc;
+  }
+  return m;
+}
+
+/// B7b: the step's BGC sequence through the composites kELMRunStep calls
+/// (EcosystemDynNoLeaching1, EcosystemDynNoLeaching2, AnnualUpdate, CH4,
+/// EcosystemDynLeaching, VegStructUpdate on doalb steps, ColBalanceCheck),
+/// from bgc_s0's containers alone (before CNZero), graded at bgc_s13 on
+/// every view. Inputs as in S3ToS13, plus FillGroupsABC. Negative control:
+/// Q10_mr * (1 + 1e-6).
+TEST_P(BgcChain, S0ToS13) {
+  BgcRecording rec(GetParam());
+  const std::string t0 = "bgc_s0", t1 = "bgc_s13";
+  const auto steps = rec.Steps(t0, t1);
+  if (steps.empty() || !rec.Has(steps.front(), "bgc_s3:grc_pp%dayl"))
+    GTEST_SKIP() << "no " << t0 << "/" << t1 << " in " << GetParam();
+  auto one = [&](int ts, bool control, Worst &w, std::vector<std::string> &failed, double tol, int &nerr) {
+    Bench b(rec, ts, t0);
+    LoadContainers(rec, ts, t0, b);
+    b.clk.dt = rec.s(ts, t0, "dt");
+    b.clk.dayspyr = rec.s(ts, t0, "dayspyr");
+    b.clk.year = static_cast<int>(rec.s(ts, t0, "year"));
+    b.clk.month = static_cast<int>(rec.s(ts, t0, "mon"));
+    b.clk.day = static_cast<int>(rec.s(ts, t0, "day"));
+    b.clk.secs = static_cast<int>(rec.s(ts, t0, "tod"));
+    b.clk.nstep = static_cast<int>(rec.s(ts, t0, "nstep"));
+    FillGroupsABC(rec, ts, b);
+    FillGroupD(rec, ts, b, 1.0);
+    FillGroupE(rec, ts, b, 1.0);
+    FillGroupF(rec, ts, b, 1.0);
+    FillGroupG(rec, ts, b, 0.0);
+    if (control) b.par.q10_mr *= 1.0 + 1.0e-6;
+    KELM::EcosystemDynNoLeaching1(b.pat, b.col, b.loc, b.in, b.par, b.clk);
+    KELM::EcosystemDynNoLeaching2(b.pat, b.col, b.in, b.par, b.clk);
+    KELM::AnnualUpdate(b.pat, b.col, b.in, b.clk);
+    FillCH4(rec, ts, b, 1.0);
+    const auto n = KELM::CH4(b.pat, b.col, b.in, b.par, b.clk);
+    nerr += n.ntran + n.nbal;
+    FillGroupH(rec, ts, b, 1.0);
+    KELM::EcosystemDynLeaching(b.pat, b.col, b.in, b.par, b.clk);
+    if (rec.Has(ts, "bgc_s12:soilp")) {
+      FillVegStruct(rec, ts, b, 1.0, false);
+      KELM::VegStructUpdate(b.pat, b.in, b.par, b.clk);
+    }
+    const auto e = KELM::ColBalanceCheck(b.pat, b.col, b.in, b.clk);
+    nerr += e.ncol_c + e.ncol_n + e.ncol_p;
+    std::map<std::string, std::vector<double>> sc;
+    for (const auto &m : {GroupDScales(rec, ts, b), GroupEScales(rec, ts, b), GroupHScales(rec, ts, b),
+                          BalanceScales(rec, ts, b), CH4Scales(rec, ts, b), ChainScales(rec, ts, b),
+                          S0ChainScales(rec, ts)})
+      for (const auto &kv : m) {
+        auto &v = sc[kv.first];
+        if (v.empty()) v = kv.second;
+        else
+          for (size_t i = 0; i < v.size() && i < kv.second.size(); ++i)
+            v[i] = std::max(std::abs(v[i]), std::abs(kv.second[i]));
+      }
+    CompareContainers(rec, ts, t1, t0, b, w, failed, tol, sc);
+  };
+  const double tol = 1.0e-12;
+  Worst w;
+  std::vector<std::string> failed;
+  int nerr = 0;
+  for (int ts : steps) one(ts, false, w, failed, tol, nerr);
+  std::cout << GetParam() << ": chained bgc_s0..s13 over " << steps.size() << " steps, " << w.n << " values, "
+            << w.v.size() << " views graded, worst " << w.Max() << "\n";
+  for (auto &kv : w.v)
+    if (kv.second > 1.0e-14) std::cout << "  " << kv.first << " " << kv.second << "\n";
+  for (auto &f : failed) std::cout << "  FAILED " << f << "\n";
+  EXPECT_TRUE(failed.empty()) << failed.size() << " views differ from ELM's " << t1;
+  EXPECT_LT(w.Max(), tol);
+  EXPECT_EQ(nerr, 0) << "ELM's endrun conditions fired";
+  Worst wc;
+  std::vector<std::string> fc;
+  int nc = 0;
+  for (int ts : steps) one(ts, true, wc, fc, 1.0e300, nc);
+  EXPECT_GT(wc.Max(), 1.0e-9) << "negative control (Q10_mr) moved nothing";
+}
+
 // ------------------------------------------------- B7a: CN-only biophysics
 
 /// Copy a host vector into a 1-D view (its first v.extent(0) values).
