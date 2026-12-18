@@ -33,6 +33,7 @@ module kelm_mod
   type, bind(C) :: kELMStepInputs
     real(c_double) :: dtime = 0.0_c_double
     real(c_double) :: declinp1 = 0.0_c_double
+    real(c_double) :: declin = 0.0_c_double
     real(c_double) :: co2_ppmv = 0.0_c_double
     integer(c_int) :: nstep = 0
     integer(c_int) :: month = 1, day = 1

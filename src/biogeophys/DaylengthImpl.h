@@ -8,8 +8,7 @@
 /// prev_dayl from the step before's, and UpdateDaylength skips once. Every
 /// later step rolls dayl into prev_dayl and recomputes dayl from that
 /// step's declination -- ELM's `declin`, from get_curr_calday(), not
-/// `declinp1` (the next radiation step's), which is what kELM's step
-/// receives today. The host must pass `declin` (B7b).
+/// `declinp1` (the next radiation step's): kELMStepInputs::declin.
 #ifndef KELM_DAYLENGTH_IMPL_H
 #define KELM_DAYLENGTH_IMPL_H
 

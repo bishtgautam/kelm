@@ -88,6 +88,7 @@ enum {
 typedef struct {
   double dtime;           ///< step length [s]
   double declinp1;        ///< solar declination of the next radiation step [rad]
+  double declin;          ///< solar declination of this step [rad]: ELM's declin, at get_curr_calday() (day length)
   double co2_ppmv;        ///< atmospheric CO2 for photosynthesis [ppmv]
   int nstep;              ///< step counter (photosynthesis t10 running mean)
   int month, day;         ///< date the step's satellite phenology is for

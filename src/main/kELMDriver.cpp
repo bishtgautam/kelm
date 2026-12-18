@@ -325,7 +325,7 @@ kELMErrorCode RunStep(_p_kELM &e, kELMType h, const kELMStepInputs &in) {
   // it, consumes them.
   if (in.do_photosynthesis)
     if (!S.run(KELM_K_NONE, [&](kELMErrorCode *s) {
-          kELMComputePhotosynForcingNatural(h, in.nstep, in.t10_period, in.declinp1, in.co2_ppmv, s);
+          kELMComputePhotosynForcingNatural(h, in.nstep, in.t10_period, in.declin, in.co2_ppmv, s);
         })) return S.st;
 
   S.hook(KELM_STAGE_STATE_IN);
