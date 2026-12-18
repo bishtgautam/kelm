@@ -66,6 +66,7 @@
 #include "biogeochem/SoilLittDecompImpl.h"
 #include "biogeochem/VerticalProfileImpl.h"
 #include "biogeophys/HydrologyNoDrainageCNImpl.h"
+#include "biogeophys/SoilMoistStressImpl.h"
 #include "utils/DiagnosticReader.h"
 
 #include <Kokkos_Core.hpp>
@@ -3091,6 +3092,151 @@ TEST_P(BgcBiophysicsCN, HydrologyNoDrainageTail) {
   EXPECT_LT(w.Max(), 1.0e-13);
   EXPECT_LT(t17abs, 1.0e-10);
   EXPECT_GT(ctl, 1.0e-8) << "the negative control did not move wf";
+}
+
+/// btran2 (B7a): CanopyFluxes' root stress with BGC's second index, run on
+/// the soil state CanopyFluxes reads at step ts: the end of step ts-1
+/// (bgc_s10 of ts-1; nothing between there and CanopyFluxes touches a soil
+/// column's water or temperature), graded at step ts's bgc_s0 (btran2 and
+/// rootr, which nothing after CanopyFluxes writes). frac_veg_nosno from
+/// canflx_in, layer thickness from drainage_in. Negative control:
+/// h2osoi_vol * (1 + 1e-6), which moves btran2 and not rootr.
+TEST_P(BgcBiophysicsCN, RootStressBtran2) {
+  BgcRecording rec(GetParam());
+  std::vector<int> steps;
+  for (int ts : rec.r.timesteps())
+    if (rec.Has(ts, "bgc_s0:energyflux%btran2") && rec.Has(ts - 1, "bgc_s10:col_ws%h2osoi_vol") &&
+        rec.Has(ts, "canflx_in:frac_veg_nosno") && rec.Has(ts - 1, "drainage_in:dz"))
+      steps.push_back(ts);
+  ASSERT_GT(steps.size(), 10u);
+  const auto &smpsc = rec.param1("pft%smpsc");
+  const auto &smpso = rec.param1("pft%smpso");
+  const double tc_stress = rec.param("vp%tc_stress");
+  Worst w;
+  double ctl = 0.0, b2min = 1e300, b2max = -1e300;
+  int graded = 0;
+  for (int ts : steps) {
+    const std::string t = "bgc_s10";
+    const int tp = ts - 1;
+    const auto &soilc = rec.i(tp, t, "soilc");
+    const auto &soilp = rec.i(tp, t, "soilp");
+    ASSERT_EQ(soilp, rec.i(ts, "bgc_s0", "soilp"));
+    const auto &pcol = rec.i(tp, t, "patch_column");
+    const auto &itype = rec.i(tp, t, "itype");
+    const int nc = static_cast<int>(soilc.size()), np = static_cast<int>(soilp.size());
+    const int ng = KELM::NLEVGRND, nsno = KELM::NLEVSNO, ntot = nsno + ng;
+    for (int pass = 0; pass < 2; ++pass) {
+      KELM::RootStressData d;
+      d.numPatches = np;
+      d.tc_stress = tc_stress;
+      d.btran0 = 0.0;
+      d.patch_column = KELM::Array1DI4("pc", np);
+      d.patch_itype = KELM::Array1DI4("it", np);
+      d.frac_veg_nosno = KELM::Array1DI4("fvn", np);
+      d.rootfr = KELM::Array2DReal("rootfr", np, ng);
+      d.smpsc = KELM::Array1DReal("smpsc", np);
+      d.smpso = KELM::Array1DReal("smpso", np);
+      d.h2osoi_liq = KELM::Array2DReal("liq", nc, ng);
+      d.h2osoi_ice = KELM::Array2DReal("ice", nc, ng);
+      d.dz = KELM::Array2DReal("dz", nc, ng);
+      d.t_soisno = KELM::Array2DReal("t", nc, ntot);
+      d.watsat = KELM::Array2DReal("watsat", nc, ng);
+      d.bsw = KELM::Array2DReal("bsw", nc, ng);
+      d.sucsat = KELM::Array2DReal("sucsat", nc, ng);
+      d.nlevbed = KELM::Array1DI4("nlevbed", nc);
+      d.rootr = KELM::Array2DReal("rootr", np, ng);
+      d.btran = KELM::Array1DReal("btran", np);
+      d.h2osoi_vol = KELM::Array2DReal("vol", nc, ng);
+      d.btran2 = KELM::Array1DReal("btran2", np);
+      auto hpc = Kokkos::create_mirror_view(d.patch_column);
+      auto hit = Kokkos::create_mirror_view(d.patch_itype);
+      auto hfv = Kokkos::create_mirror_view(d.frac_veg_nosno);
+      auto hrf = Kokkos::create_mirror_view(d.rootfr);
+      auto hsc = Kokkos::create_mirror_view(d.smpsc);
+      auto hso = Kokkos::create_mirror_view(d.smpso);
+      const auto &RF = rec.d2(tp, t, "soilstate_vars%rootfr_patch");
+      const auto &fvn = rec.i(ts, "canflx_in", "frac_veg_nosno");
+      for (int k = 0; k < np; ++k) {
+        int kc = -1;
+        for (int q = 0; q < nc; ++q) if (soilc[q] == pcol[k]) kc = q;
+        ASSERT_GE(kc, 0);
+        hpc(k) = kc;
+        hit(k) = itype[k];
+        hfv(k) = fvn[soilp[k] - 1];
+        hsc(k) = smpsc[itype[k]];
+        hso(k) = smpso[itype[k]];
+        for (int j = 0; j < ng; ++j) hrf(k, j) = RF[k * ng + j];
+      }
+      Kokkos::deep_copy(d.patch_column, hpc); Kokkos::deep_copy(d.patch_itype, hit);
+      Kokkos::deep_copy(d.frac_veg_nosno, hfv); Kokkos::deep_copy(d.rootfr, hrf);
+      Kokkos::deep_copy(d.smpsc, hsc); Kokkos::deep_copy(d.smpso, hso);
+      auto hl = Kokkos::create_mirror_view(d.h2osoi_liq);
+      auto hi = Kokkos::create_mirror_view(d.h2osoi_ice);
+      auto hdz = Kokkos::create_mirror_view(d.dz);
+      auto ht = Kokkos::create_mirror_view(d.t_soisno);
+      auto hws = Kokkos::create_mirror_view(d.watsat);
+      auto hb = Kokkos::create_mirror_view(d.bsw);
+      auto hsu = Kokkos::create_mirror_view(d.sucsat);
+      auto hn = Kokkos::create_mirror_view(d.nlevbed);
+      auto hv = Kokkos::create_mirror_view(d.h2osoi_vol);
+      const auto &L = rec.d2(tp, t, "col_ws%h2osoi_liq");
+      const auto &I = rec.d2(tp, t, "col_ws%h2osoi_ice");
+      const auto &T = rec.d2(tp, t, "col_es%t_soisno");
+      const auto &V = rec.d2(tp, t, "col_ws%h2osoi_vol");
+      const auto &WS = rec.d2(tp, t, "soilstate_vars%watsat_col");
+      const auto &SU = rec.d2(tp, t, "soilstate_vars%sucsat_col");
+      const auto &B = rec.d2(tp, t, "soilstate_vars%bsw_col");
+      const auto &DZ = rec.d2(tp, "drainage_in", "dz");
+      const auto &nb = rec.i(tp, t, "nlevbed");
+      for (int k = 0; k < nc; ++k) {
+        const int ec = soilc[k] - 1;
+        hn(k) = nb[k];
+        for (int j = 0; j < ntot; ++j) ht(k, j) = T[k * ntot + j];
+        for (int j = 0; j < ng; ++j) {
+          hl(k, j) = L[k * ntot + nsno + j];
+          hi(k, j) = I[k * ntot + nsno + j];
+          hv(k, j) = V[k * ng + j] * (pass == 1 ? 1.0 + 1.0e-6 : 1.0);
+          hws(k, j) = WS[k * ng + j];
+          hsu(k, j) = SU[k * ng + j];
+          hb(k, j) = B[k * ng + j];
+          hdz(k, j) = DZ[ec * ng + j];
+        }
+      }
+      Kokkos::deep_copy(d.h2osoi_liq, hl); Kokkos::deep_copy(d.h2osoi_ice, hi); Kokkos::deep_copy(d.dz, hdz);
+      Kokkos::deep_copy(d.t_soisno, ht); Kokkos::deep_copy(d.watsat, hws); Kokkos::deep_copy(d.bsw, hb);
+      Kokkos::deep_copy(d.sucsat, hsu); Kokkos::deep_copy(d.nlevbed, hn); Kokkos::deep_copy(d.h2osoi_vol, hv);
+      // A patch outside CanopyFluxes' filter keeps its old btran2, as in ELM.
+      auto hb2 = Kokkos::create_mirror_view(d.btran2);
+      const auto &old = rec.d(tp, t, "energyflux%btran2");
+      for (int k = 0; k < np; ++k) hb2(k) = old[k];
+      Kokkos::deep_copy(d.btran2, hb2);
+      KELM::CalcRootMoistStress(d);
+      const auto b2 = Unload(d.btran2, np, 1, 1);
+      const auto rr = Unload(d.rootr, np, ng, 1);
+      const auto &E2 = rec.d(ts, "bgc_s0", "energyflux%btran2");
+      const auto &ER = rec.d2(ts, "bgc_s0", "soilstate_vars%rootr_patch");
+      for (int k = 0; k < np; ++k) {
+        if (pass == 0) {
+          w.Add("btran2", b2[k], E2[k]);
+          if (E2[k] < 1.0e30) { b2min = std::min(b2min, E2[k]); b2max = std::max(b2max, E2[k]); }
+          for (int j = 0; j < ng; ++j) w.AddScaled("rootr", rr[k * ng + j], ER[k * ng + j], 1.0);
+          ++graded;
+        } else {
+          ctl = std::max(ctl, RelErr(b2[k], E2[k]));
+        }
+      }
+    }
+  }
+  w.Print(GetParam() + ": root stress btran2 over " + std::to_string(steps.size()) + " steps, " +
+          std::to_string(graded) + " patch values, btran2 in [" + std::to_string(b2min) + ", " +
+          std::to_string(b2max) + "], control " + std::to_string(ctl));
+  EXPECT_LT(w.Max(), 1.0e-13);
+  // Spun-up brazil soil is wet enough that btran2 sits on its cap (1) at
+  // every step: the formula is then exercised only by the cold start.
+  if (b2min < 1.0 - 1.0e-6)
+    EXPECT_GT(ctl, 1.0e-9) << "the negative control did not move btran2";
+  else
+    std::cout << "  btran2 = 1 (capped) at every step: the stress formula is not exercised here\n";
 }
 
 std::vector<std::string> Params() {

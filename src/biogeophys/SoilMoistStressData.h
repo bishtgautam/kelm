@@ -44,6 +44,10 @@ struct RootStressData {
   // -- outputs --
   DECLARE_DEVICE_VIEW(2DReal, rootr);
   DECLARE_DEVICE_VIEW(1DReal, btran);
+
+  // -- BGC mode only (B7a): left unallocated in SP, and then not computed --
+  DECLARE_DEVICE_VIEW(2DReal, h2osoi_vol);  // ELM: col_ws%h2osoi_vol (C, NLEVGRND)
+  DECLARE_DEVICE_VIEW(1DReal, btran2);      // ELM: energyflux_vars%btran2_patch — stress from total, not liquid, water
 };
 
 } // namespace KELM

@@ -13,6 +13,14 @@
 ///   rresis       = min((eff_porosity/watsat)*(smp_node-smpsc)/(smpso-smpsc), 1)
 ///   rootr        = rootfr*rresis,  btran = sum(max(rootr,0))
 /// then rootr is normalised by btran so the layers partition the uptake.
+///
+/// BGC mode (btran2 allocated, B7a): ELM's second stress index from the
+/// total water content, over the same layers (FireArea reads it):
+///   smp_node_lf = max(smpsc, -sucsat*(h2osoi_vol/watsat)^(-bsw))
+///   btran2      = sum(rootfr*min((smp_node_lf-smpsc)/(smpso-smpsc), 1))
+/// CanopyFluxes resets it to btran0 (0) on the patches it runs; a patch
+/// outside that filter (bare, or no exposed leaves) keeps its old value, as
+/// in ELM.
 #ifndef KELM_SOIL_MOIST_STRESS_IMPL_H
 #define KELM_SOIL_MOIST_STRESS_IMPL_H
 
@@ -27,6 +35,7 @@ namespace KELM {
 inline void CalcRootMoistStress(const RootStressData &d) {
   const double tcold = TFRZ + d.tc_stress;
   const double btran0 = d.btran0;
+  const bool cn = d.btran2.data() != nullptr;  // BGC mode
 
   Kokkos::parallel_for(
       "RootStress", d.numPatches, KOKKOS_LAMBDA(const int p) {
@@ -48,7 +57,7 @@ inline void CalcRootMoistStress(const RootStressData &d) {
         const double smpsc = d.smpsc(p);
         const double smpso = d.smpso(p);
 
-        double btran = 0.0;
+        double btran = 0.0, btran2 = btran0;
         for (int j = 0; j < nlb; ++j) {
           // ELM floors eff_porosity at 0.01 (HydrologyNoDrainageMod, where the
           // array the stress calc reads is set) rather than skipping the layer.
@@ -71,8 +80,17 @@ inline void CalcRootMoistStress(const RootStressData &d) {
 
           d.rootr(p, j) = d.rootfr(p, j) * rresis;
           btran += Kokkos::fmax(d.rootr(p, j), 0.0);
+
+          if (cn) {
+            // ELM: SoilMoistStressMod :: calc_root_moist_stress_clm45default (btran2)
+            const double s_lf = d.h2osoi_vol(c, j) / d.watsat(c, j);
+            const double smp_lf = Kokkos::fmax(
+                smpsc, -d.sucsat(c, j) * Kokkos::pow(s_lf, -d.bsw(c, j)));
+            btran2 += d.rootfr(p, j) * Kokkos::fmin((smp_lf - smpsc) / (smpso - smpsc), 1.0);
+          }
         }
         d.btran(p) = btran;
+        if (cn) d.btran2(p) = btran2;
 
         // Normalise so the layers partition the uptake rather than scale it.
         if (btran > btran0) {
