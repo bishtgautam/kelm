@@ -3061,6 +3061,25 @@ void kELMGetRssun(kELMType elm, double *values, int length,
   KELM::GetView1D(elm->naturalPatch.rssun, values, length, status);
 }
 
+/// BGC mode (B7a): the converged leaf photosynthesis / respiration per
+/// canopy half. Unallocated (SP) -> KELM_ERR_SIZE_MISMATCH.
+void kELMGetPsnsun(kELMType elm, double *values, int length, kELMErrorCode *status) {
+  if (!KELM::ValidateInputsWithData(elm, values, status)) return;
+  KELM::GetView1D(elm->naturalPatch.photoCN.psnsun, values, length, status);
+}
+void kELMGetPsnsha(kELMType elm, double *values, int length, kELMErrorCode *status) {
+  if (!KELM::ValidateInputsWithData(elm, values, status)) return;
+  KELM::GetView1D(elm->naturalPatch.photoCN.psnsha, values, length, status);
+}
+void kELMGetLmrsun(kELMType elm, double *values, int length, kELMErrorCode *status) {
+  if (!KELM::ValidateInputsWithData(elm, values, status)) return;
+  KELM::GetView1D(elm->naturalPatch.photoCN.lmrsun, values, length, status);
+}
+void kELMGetLmrsha(kELMType elm, double *values, int length, kELMErrorCode *status) {
+  if (!KELM::ValidateInputsWithData(elm, values, status)) return;
+  KELM::GetView1D(elm->naturalPatch.photoCN.lmrsha, values, length, status);
+}
+
 void kELMGetRssha(kELMType elm, double *values, int length,
                    kELMErrorCode *status) {
   if (!KELM::ValidateInputsWithData(elm, values, status)) return;

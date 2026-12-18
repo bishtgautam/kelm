@@ -94,7 +94,14 @@ protected:
     });
   }
 
-  void validate_timestep(int ts, bool photo = false) {
+  /// BGC mode (B7a): allocate the BGC containers, so CanopyFluxes stores
+  /// its converged psn/lmr, and grade them against the bgc_s0 boundary of
+  /// the same step (nothing between CanopyFluxes and EcosystemDynNoLeaching1
+  /// writes them). Returns the worst relative error, or -1 if not graded.
+  double bgc_photo_ = -1.0;
+  int bgc_graded_ = 0;
+
+  void validate_timestep(int ts, bool photo = false, bool bgc = false) {
     auto inputs = reader().get_inputs("canflx", ts);
     auto outputs = reader().get_outputs("canflx", ts);
 
@@ -162,9 +169,42 @@ protected:
       set_stomatal_resistance(elm, ts);
     }
 
+    if (bgc) {
+      kELMAllocateBgc(elm, 15, 15, 8, 10, &ierr);
+      ASSERT_EQ(ierr, KELM_SUCCESS);
+    }
+
     // ── Compute ──
     kELMComputeCanopyFluxes(elm, DTIME, &ierr);
     ASSERT_EQ(ierr, KELM_SUCCESS);
+
+    if (bgc) {
+      const auto &soilp = reader().get(ts, "bgc_s0:soilp").idata;
+      struct Q { const char *label; Getter1D get; };
+      const Q qs[] = {{"photosyns_vars%psnsun_patch", kELMGetPsnsun},
+                      {"photosyns_vars%psnsha_patch", kELMGetPsnsha},
+                      {"photosyns_vars%lmrsun_patch", kELMGetLmrsun},
+                      {"photosyns_vars%lmrsha_patch", kELMGetLmrsha}};
+      for (const auto &q : qs) {
+        std::vector<double> got(numNatPatch_);
+        q.get(elm, got.data(), numNatPatch_, &ierr);
+        ASSERT_EQ(ierr, KELM_SUCCESS);
+        const auto &ref = reader().get(ts, std::string("bgc_s0:") + q.label).data1d;
+        for (size_t k = 0; k < soilp.size(); ++k) {
+          int i = -1;
+          for (int n = 0; n < numNatPatch_; ++n)
+            if (natural_patch_idx_[n] == soilp[k] - 1) i = n;
+          ASSERT_GE(i, 0);
+          if (fvn_nat[i] == 0) continue;  // leafless: ELM keeps an old lmr
+          const double e = ref[k], a = got[i];
+          const double r = (a == e) ? 0.0 : std::abs(a - e) / std::max(1.0e-30, std::abs(e));
+          bgc_photo_ = std::max(bgc_photo_, r);
+          ++bgc_graded_;
+          EXPECT_LT(r, RTOL) << q.label << " ts " << ts << " patch " << soilp[k]
+                             << ": kELM " << a << " ELM " << e;
+        }
+      }
+    }
 
     // ── Compare outputs (vegetated patches only) ──
     auto check_patch_1d = [&](const char *varname, Getter1D getter_fn) {
@@ -185,6 +225,11 @@ protected:
         // disagreement about canopy water, it is a disagreement about which
         // way round-off fell. Same trap as errsoi in test_soilflx_val.
         if (std::abs(exp_val) < 1.0e-14 && std::abs(act_val) < 1.0e-14) continue;
+        // h2ocan is a residue: h2ocan + (qflx_tran_veg - qflx_evap_veg)*dtime,
+        // terms ~1e-2 kg/m2 cancelling to ~1e-8, so a 1e-16 kg/m2 rounding
+        // difference is 1e-8 relative (AD year 11, BGC replay). Graded
+        // absolutely below 1e-12 kg/m2.
+        if (std::string(varname) == "h2ocan" && std::abs(act_val - exp_val) < 1.0e-12) continue;
         double relerr =
             std::abs(act_val - exp_val) / std::max(1.0e-30, std::abs(exp_val));
         EXPECT_LT(relerr, RTOL)
@@ -237,6 +282,31 @@ protected:
   }
 };
 
+#ifdef KELM_CANFLX_BGC
+// B7a, on a BGC recording (test_canflx_bgc_val): every recorded step, the
+// full CanopyFluxes solve with the CN Photosynthesis, graded on its usual
+// outputs and on the converged psn/lmr BGC reads. ELM's photosun records
+// hold only the first Newton iteration, so only this end-to-end replay
+// grades the values BGC actually sees.
+TEST_F(CanFlxValidation, BgcConvergedPhotosynthesis) {
+  int steps = 0, day = 0;
+  double psn_max = 0.0;
+  for (int ts : reader().timesteps()) {
+    try { (void)reader().get(ts, "bgc_s0:photosyns_vars%psnsun_patch"); } catch (const std::exception &) { continue; }
+    if (!have_photosyn_records(ts)) continue;
+    validate_timestep(ts, true, true);
+    ++steps;
+    const auto &psn = reader().get(ts, "bgc_s0:photosyns_vars%psnsun_patch").data1d;
+    double m = 0.0;
+    for (double v : psn) if (v < 1.0e30) m = std::max(m, v);
+    if (m > 0.0) ++day;
+    psn_max = std::max(psn_max, m);
+  }
+  std::cout << "  " << steps << " steps (" << day << " with psnsun > 0, max " << psn_max << "), " << bgc_graded_
+            << " psn/lmr values, worst relative " << bgc_photo_ << "\n";
+  EXPECT_GT(day, 10);
+}
+#else
 TEST_F(CanFlxValidation, Timestep1) { validate_timestep(1); }
 // ts 0 is the cold-start pass -- the step where the coupled run loses half
 // the top soil layer. Reference binaries only gained a ts-0 record once
@@ -269,6 +339,7 @@ TEST_F(CanFlxValidation, Timestep28Daytime) { validate_timestep(28); }
 TEST_F(CanFlxValidation, Timestep26Photosynthesis) { validate_timestep(26, true); }
 TEST_F(CanFlxValidation, Timestep28Photosynthesis) { validate_timestep(28, true); }
 TEST_F(CanFlxValidation, Timestep100Photosynthesis) { validate_timestep(100, true); }
+#endif
 
 int main(int argc, char **argv) {
   ::testing::InitGoogleTest(&argc, argv);

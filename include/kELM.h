@@ -2068,6 +2068,14 @@ KELM_EXTERN void kELMGetObu(kELMType elm, double *values,
 KELM_EXTERN void kELMGetUmPatch(kELMType elm, double *values,
                                   int length, kELMErrorCode *status);
 
+/// BGC mode (kELMAllocateBgc) only: CanopyFluxes' converged sunlit/shaded
+/// leaf photosynthesis and maintenance respiration [umol CO2/m2/s] (P,).
+/// ELM: photosyns_vars%{psnsun,psnsha,lmrsun,lmrsha}_patch.
+KELM_EXTERN void kELMGetPsnsun(kELMType elm, double *values, int length, kELMErrorCode *status);
+KELM_EXTERN void kELMGetPsnsha(kELMType elm, double *values, int length, kELMErrorCode *status);
+KELM_EXTERN void kELMGetLmrsun(kELMType elm, double *values, int length, kELMErrorCode *status);
+KELM_EXTERN void kELMGetLmrsha(kELMType elm, double *values, int length, kELMErrorCode *status);
+
 /// Get converged sunlit stomatal resistance [s/m] (P,).
 KELM_EXTERN void kELMGetRssun(kELMType elm, double *values,
                                 int length, kELMErrorCode *status);

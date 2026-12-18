@@ -307,6 +307,7 @@ struct _p_kELM {
   void AllocateBgc(const BgcDims &d) {
     bgcPatch = BgcPatchData(numNaturalPatches, d);
     bgcColumn = BgcColumnData(numNaturalColumns, d);
+    naturalPatch.photoCN.Allocate(numNaturalPatches);  // B7a: CanopyFluxes stores psn/lmr
     bgcAllocated = true;
   }
 

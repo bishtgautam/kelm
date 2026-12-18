@@ -189,6 +189,9 @@ void CanopyFluxesPatch(int p,
   double sv_temp12m = 0.0, sv_temp22m = 0.0;
   double sv_ram1 = 0.0;
   double sv_rssun = 0.0, sv_rssha = 0.0;
+  // BGC mode (B7a): the converged Photosynthesis outputs, kept like rssun.
+  double psnsun_val = 0.0, psnsha_val = 0.0, lmrsun_val = 0.0, lmrsha_val = 0.0;
+  double sv_psnsun = 0.0, sv_psnsha = 0.0, sv_lmrsun = 0.0, sv_lmrsha = 0.0;
   double num_iter_val = 0.0;
 
   // Last-iteration values (always updated)
@@ -288,12 +291,16 @@ void CanopyFluxesPatch(int p,
       pin.vcmaxcint = patch.vcmaxcintsun(p);
       PhotosynthesisPatch(pin, pft, photoUniform, pout);
       rssun_val = pout.rs;
+      psnsun_val = pout.psn;
+      lmrsun_val = pout.lmr;
 
       pin.par_z     = patch.parsha_z(p);
       pin.lai_z     = laisha;
       pin.vcmaxcint = patch.vcmaxcintsha(p);
       PhotosynthesisPatch(pin, pft, photoUniform, pout);
       rssha_val = pout.rs;
+      psnsha_val = pout.psn;
+      lmrsha_val = pout.lmr;
     } else {
       rssun_val = patch.rssun_iter(p, it);
       rssha_val = patch.rssha_iter(p, it);
@@ -496,6 +503,8 @@ void CanopyFluxesPatch(int p,
         sv_ram1 = ram1_val;
         sv_rssun = rssun_val;
         sv_rssha = rssha_val;
+        sv_psnsun = psnsun_val; sv_psnsha = psnsha_val;
+        sv_lmrsun = lmrsun_val; sv_lmrsha = lmrsha_val;
         num_iter_val = static_cast<double>(it + 2);
         // ELM drops a converged patch from the iteration filter, so it
         // iterates no further. Everything read after the loop is restored
@@ -546,6 +555,10 @@ void CanopyFluxesPatch(int p,
     ram1_val      = sv_ram1;
     rssun_val     = sv_rssun;
     rssha_val     = sv_rssha;
+    psnsun_val    = sv_psnsun;
+    psnsha_val    = sv_psnsha;
+    lmrsun_val    = sv_lmrsun;
+    lmrsha_val    = sv_lmrsha;
   }
 
   // ================================================================
@@ -646,6 +659,15 @@ void CanopyFluxesPatch(int p,
   // ── Stomatal resistance outputs ───────────────────────────────────
   patch.rssun(p) = rssun_val;
   patch.rssha(p) = rssha_val;
+
+  // ── BGC mode (B7a): ELM's photosyns_vars psn/lmr, as the converged
+  // iteration's Photosynthesis calls left them ──
+  if (usePhotosynthesis && patch.photoCN.psnsun.data() != nullptr) {
+    patch.photoCN.psnsun(p) = psnsun_val;
+    patch.photoCN.psnsha(p) = psnsha_val;
+    patch.photoCN.lmrsun(p) = lmrsun_val;
+    patch.photoCN.lmrsha(p) = lmrsha_val;
+  }
 
   // ── Update canopy water and leaf temperature ──────────────────────
   patch.h2ocan(p) = fmax(0.0, h2ocan + (qflx_tran_veg_val - qflx_evap_veg_val) * dtime);

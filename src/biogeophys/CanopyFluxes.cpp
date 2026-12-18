@@ -40,6 +40,13 @@ void ComputeCanopyFluxes(_p_kELM &elm, const Real dtime) {
   Kokkos::parallel_for(
       "CanopyFluxesAerodynamicAdjustment", nPatches,
       KOKKOS_LAMBDA(const int p) {
+        // ELM: PhotosynthesisType :: photosyns_vars_TimeStepInit zeroes
+        // psn (not lmr) on every non-lake patch; CanopyFluxes then sets the
+        // vegetated ones (B7a). A leafless patch keeps its old lmr, as ELM.
+        if (patch.photoCN.psnsun.data() != nullptr) {
+          patch.photoCN.psnsun(p) = 0.0;
+          patch.photoCN.psnsha(p) = 0.0;
+        }
         if (patch.frac_veg_nosno(p) != 0) {
           const int c = patch.patch_column(p);
           const Real lt = Kokkos::fmin(patch.elai(p) + patch.esai(p), tlsai_crit);

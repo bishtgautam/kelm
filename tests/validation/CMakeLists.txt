@@ -291,6 +291,26 @@ if(EXISTS "${CMAKE_CURRENT_SOURCE_DIR}/test_bgc_val.cpp")
     add_test(NAME test_bgc_val COMMAND test_bgc_val)
     set_tests_properties(test_bgc_val PROPERTIES SKIP_RETURN_CODE 77)
 endif()
+# B7a: CanopyFluxes with the CN Photosynthesis, end to end, on one BGC
+# recording (the second in KELM_BGC_DIAG_BINARY_PATHS: AD year 11, July),
+# grading the converged psn/lmr BGC reads.
+string(REPLACE "|" ";" _kelm_bgc_list "${KELM_BGC_DIAG_BINARY_PATHS}")
+list(LENGTH _kelm_bgc_list _kelm_bgc_n)
+if(_kelm_bgc_n GREATER 1 AND EXISTS "${CMAKE_CURRENT_SOURCE_DIR}/test_canflx_val.cpp")
+    list(GET _kelm_bgc_list 1 _kelm_canflx_bgc)
+    add_executable(test_canflx_bgc_val test_canflx_val.cpp)
+    target_link_libraries(test_canflx_bgc_val PRIVATE kelm kokkoscore gtest)
+    target_include_directories(test_canflx_bgc_val PRIVATE
+        ${PROJECT_SOURCE_DIR}/include
+        ${PROJECT_SOURCE_DIR}/src
+        ${CMAKE_CURRENT_SOURCE_DIR}
+    )
+    target_compile_definitions(test_canflx_bgc_val PRIVATE
+        "KELM_DIAG_BINARY_PATH=\"${_kelm_canflx_bgc}\""
+        KELM_CANFLX_BGC
+    )
+    add_test(NAME test_canflx_bgc_val COMMAND test_canflx_bgc_val)
+endif()
 # B5: the photosynthesis replay also runs its CN branch on the BGC recordings.
 if(TARGET test_photosyn_val)
     target_compile_definitions(test_photosyn_val PRIVATE
