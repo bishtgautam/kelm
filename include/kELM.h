@@ -1979,6 +1979,12 @@ KELM_EXTERN void kELMSetUsePhotosynthesis(kELMType elm, int enable,
 KELM_EXTERN void kELMSetPhotoUniform(kELMType elm, const double *values,
                                        int length, kELMErrorCode *status);
 
+/// Select Photosynthesis' CN branch (BGC mode, nu_com 'RD'): vcmax25top
+/// without the fnitr factor, lmr25top from leaf N with Q10_mr. use_cn 0 is
+/// the SP branch (the default).
+KELM_EXTERN void kELMSetPhotoUseCN(kELMType elm, int use_cn, double q10_mr,
+                                     kELMErrorCode *status);
+
 /// Set the nine PFT-varying photosynthesis parameters, broadcast per patch
 /// (P, 9), in order: c3psn, leafcn, flnr, fnitr, slatop, qe, theta_cj,
 /// bbbopt, mbbopt.

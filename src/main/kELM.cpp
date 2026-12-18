@@ -2912,6 +2912,14 @@ void kELMSetPhotoUniform(kELMType elm, const double *values, int length,
   *status = KELM_SUCCESS;
 }
 
+void kELMSetPhotoUseCN(kELMType elm, int use_cn, double q10_mr,
+                       kELMErrorCode *status) {
+  if (!KELM::ValidateInputs(elm, status)) return;
+  elm->photoUniform.use_cn = (use_cn != 0);
+  elm->photoUniform.q10_mr = q10_mr;
+  *status = KELM_SUCCESS;
+}
+
 void kELMSetPhotoPftParams(kELMType elm, const double *values,
                             const int size[2], kELMErrorCode *status) {
   if (!KELM::ValidateInputsWithSize(elm, values, size, status)) return;

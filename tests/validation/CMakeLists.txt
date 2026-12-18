@@ -290,3 +290,9 @@ if(EXISTS "${CMAKE_CURRENT_SOURCE_DIR}/test_bgc_val.cpp")
     add_test(NAME test_bgc_val COMMAND test_bgc_val)
     set_tests_properties(test_bgc_val PROPERTIES SKIP_RETURN_CODE 77)
 endif()
+# B5: the photosynthesis replay also runs its CN branch on the BGC recordings.
+if(TARGET test_photosyn_val)
+    target_compile_definitions(test_photosyn_val PRIVATE
+        "KELM_BGC_DIAG_BINARY_PATHS=\"${KELM_BGC_DIAG_BINARY_PATHS}\""
+    )
+endif()

@@ -16,9 +16,10 @@
 ///   PhotosynthesisHydraulicStress (:1578-3952, ~60% of the module) -- ELM
 ///     gates it on use_hydrstress, which is .false. here.
 ///   The FATES path -- use_fates is .false. here.
-///   The nutrient-competition vcmax (nu_com_leaf_physiology) and the CN
-///     leaf-nitrogen path -- use_cn is .false., so vcmax25top comes from
-///     lnc * flnr * fnr * act25 * dayl_factor * fnitr.
+///   The nutrient-competition vcmax (nu_com_leaf_physiology: ECA/MIC).
+///     vcmax25top comes from lnc * flnr * fnr * act25 * dayl_factor, times
+///     fnitr unless use_cn (PhotoUniform::use_cn); lmr25top from lnc under
+///     use_cn.
 ///   C13/C14 fractionation (use_c13/use_c14).
 /// Each of these is asserted, not assumed: PhotosynthesisConfigSupported()
 /// below is what a caller checks before trusting the result.
@@ -109,6 +110,10 @@ struct PhotoUniform {
   double tpuhd;    ///< deactivation energy, tpu               (200000)
   double lmrhd;    ///< deactivation energy, lmr               (150650)
   double lmrse;    ///< entropy term, lmr [J/mol/K]            (490)
+  // The CN branch (B5). nu_com 'RD' sets nu_com_leaf_physiology false, so
+  // under use_cn only the fnitr factor and lmr25top change.
+  bool use_cn = false;  ///< ELM: elm_varctl use_cn
+  double q10_mr = 1.5;  ///< ELM: ParamsShareInst%Q10_mr (read only under use_cn)
 };
 
 /// Everything the leaf-level solve needs that is not a PFT parameter.
@@ -385,20 +390,28 @@ void PhotosynthesisPatch(const PhotoInput &in, const PhotoPftParams &pft,
   const double cp = cp25 * PhotoFt(in.t_veg, u.cpha);
 
   // ── Canopy-top capacities ──
-  // use_cn is false, so vcmax25top comes from leaf N inferred from SLA and
-  // C:N, scaled by the foliage nitrogen limitation factor.
+  // nu_com_leaf_physiology is false (SP, or CN with nu_com 'RD'), so
+  // vcmax25top comes from leaf N inferred from SLA and C:N. Without CN it is
+  // scaled by the foliage nitrogen limitation factor; with CN (not
+  // Carbon_only) the nitrogen limitation is the BGC's, and fnitr is not used.
   const double lnc = 1.0 / (pft.slatop * pft.leafcn);
   double vcmax25top = lnc * pft.flnr * u.fnr * act25 * in.dayl_factor;
-  vcmax25top *= pft.fnitr;
+  if (!u.use_cn) vcmax25top *= pft.fnitr;
 
   const double t10c = Kokkos::min(Kokkos::max(in.t10 - TFRZ, 11.0), 35.0);
   const double jmax25top = (2.59 - 0.035 * t10c) * vcmax25top;
   const double tpu25top  = 0.167 * vcmax25top;
   const double kp25top   = 20000.0 * vcmax25top;
 
-  // Leaf maintenance respiration in proportion to vcmax25top (the non-CN
-  // branch; the CN branch derives it from leaf nitrogen instead).
-  const double lmr25top = vcmax25top * (c3flag ? 0.015 : 0.025);
+  // Leaf maintenance respiration: from leaf nitrogen under CN, else in
+  // proportion to vcmax25top.
+  double lmr25top;
+  if (u.use_cn) {
+    lmr25top = 2.525e-6 * Kokkos::pow(u.q10_mr, (25.0 - 20.0) / 10.0);
+    lmr25top = lmr25top * lnc / 12.e-06;
+  } else {
+    lmr25top = vcmax25top * (c3flag ? 0.015 : 0.025);
+  }
 
   // ── Single canopy layer: nlevcan == 1, so the nitrogen scaling factor is
   // the canopy-integrated coefficient from SurfaceAlbedo rather than an

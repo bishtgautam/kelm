@@ -634,6 +634,16 @@ protected:
     kELMSetPhotoUniform(elm, uni, 14, &ierr);
     ASSERT_EQ(ierr, KELM_SUCCESS);
 
+    // A BGC recording (B5) ran ELM's CN branch: its bgc_init record carries
+    // Q10_mr. An SP recording has none, and keeps the SP branch.
+    double q10_mr = 0.0;
+    for (int t : reader().timesteps()) {
+      try { q10_mr = reader().get(t, "bgc_init:share%Q10_mr").scalar; break; }
+      catch (const std::exception &) {}
+    }
+    kELMSetPhotoUseCN(elm, q10_mr > 0.0 ? 1 : 0, q10_mr > 0.0 ? q10_mr : 1.5, &ierr);
+    ASSERT_EQ(ierr, KELM_SUCCESS);
+
     kELMSetUsePhotosynthesis(elm, 1, &ierr);
     ASSERT_EQ(ierr, KELM_SUCCESS);
   }
