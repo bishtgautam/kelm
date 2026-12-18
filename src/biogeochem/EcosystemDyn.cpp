@@ -22,6 +22,10 @@
 #include "biogeochem/PhosphorusStateUpdate1Impl.h"
 #include "biogeochem/NitrogenDynamicsImpl.h"
 #include "biogeochem/PhosphorusDynamicsImpl.h"
+#include "biogeochem/NitrogenStateUpdate3Impl.h"
+#include "biogeochem/PhosphorusStateUpdate3Impl.h"
+#include "biogeochem/PrecisionControlImpl.h"
+#include "biogeochem/VegStructUpdateImpl.h"
 
 #include <Kokkos_Core.hpp>
 #include <stdexcept>
@@ -1059,6 +1063,131 @@ void EcosystemDynGroupG(BgcPatchData &pat, BgcColumnData &col, const BgcInputs &
   CarbonStateUpdate3(pat, col, clk);
   VegCfSummaryForCh4(pat);
   ColCfSummaryForCh4(col, p);
+}
+
+// --------------------------------------------------------------- group (h)
+
+void PhosphorusDynamicsLeaching(BgcColumnData &col, const BgcInputs &in, const BgcParams &p, const BgcClock &clk) {
+  const BgcColumnData C = col;
+  const BgcInputs I = in;
+  const SoilorderConParams so = p.so;
+  const double sf_no3 = p.sf_no3, dt = clk.dt;
+  auto dz = p.dzsoi_decomp;
+  auto zisoi = p.zisoi;
+  const int nlevdecomp = col.dims.nlevdecomp, npools = col.dims.ndecomp_pools;
+  Kokkos::parallel_for("EcosystemDynLeaching_transforms", NumColumns(col), KOKKOS_LAMBDA(int c) {
+    const int iso = I.isoilorder(c);
+    PhosphorusWeatheringColumn(c, nlevdecomp, iso, so, dt, C.ps, C.pf);
+    PhosphorusAdsportionColumn(c, nlevdecomp, iso, so, dt, C.ps, C.pf);
+    PhosphorusDesoprtionColumn(c, nlevdecomp, iso, so, dt, C.ps, C.pf);
+    PhosphorusOcclusionColumn(c, nlevdecomp, iso, so, dt, C.ps, C.pf);
+    PhosphorusBiochemMinColumn(c, nlevdecomp, npools, iso, so, dt, C.ps.base, C.cnstate, C.pf);
+    NitrogenLeachingColumn(c, nlevdecomp, I.nlevbed(c), sf_no3, zisoi, dz, I.h2osoi_liq, I.qflx_drain(c),
+                           I.qflx_surf(c), dt, C.ns, C.nf);
+    PhosphorusLeachingColumn(c, nlevdecomp, I.nlevbed(c), dz, I.h2osoi_liq, I.qflx_drain(c), dt, C.ps, C.pf);
+  });
+}
+
+void NutrientStateUpdate3(BgcPatchData &pat, BgcColumnData &col, const BgcInputs &in, const BgcParams &p,
+                          const BgcClock &clk) {
+  const BgcPatchData P = pat;
+  const BgcColumnData C = col;
+  const BgcInputs I = in;
+  const SoilorderConParams so = p.so;
+  const DecompCascadeCon con = p.con;
+  const double dt = clk.dt;
+  const int nlevdecomp = col.dims.nlevdecomp, npools = col.dims.ndecomp_pools;
+  const int ntrans = col.dims.ndecomp_cascade_transitions;
+  Kokkos::parallel_for("NutrientStateUpdate3", NumColumns(col), KOKKOS_LAMBDA(int c) {
+    NitrogenStateUpdate3Column(c, nlevdecomp, dt, C.ns, C.nf);
+    PhosphorusStateUpdate3Column(c, nlevdecomp, npools, ntrans, con, I.isoilorder(c), so, dt, C.ps, C.pf, C.cnstate);
+  });
+  Kokkos::parallel_for("NutrientStateUpdate3Patch", NumPatches(pat), KOKKOS_LAMBDA(int k) {
+    NutrientStateUpdate3Patch(k, dt, P.ns.base, P.nf.base, P.ns.nutrient, P.nf.nutrient);
+    NutrientStateUpdate3Patch(k, dt, P.ps.base, P.pf.base, P.ps.nutrient, P.pf.nutrient);
+  });
+}
+
+void PrecisionControl(BgcPatchData &pat, BgcColumnData &col) {
+  const BgcPatchData P = pat;
+  const BgcColumnData C = col;
+  const int nfull = col.dims.nlevdecomp_full, npools = col.dims.ndecomp_pools;
+  Kokkos::parallel_for("PrecisionControlPatch", NumPatches(pat), KOKKOS_LAMBDA(int k) { PrecisionControlPatch(k, P); });
+  Kokkos::parallel_for("PrecisionControlColumn", NumColumns(col),
+                       KOKKOS_LAMBDA(int c) { PrecisionControlColumn(c, nfull, npools, C); });
+}
+
+void BgcSummary(BgcPatchData &pat, BgcColumnData &col, const BgcInputs &in, const BgcParams &p, const BgcClock &clk) {
+  const BgcPatchData P = pat;
+  const BgcColumnData C = col;
+  const BgcInputs I = in;
+  const DecompCascadeCon con = p.con;
+  auto dz = p.dzsoi_decomp;
+  auto zisoi = p.zisoi;
+  const double nfix_timeconst = p.nfix_timeconst, dt = clk.dt;
+  const int nlevdecomp = col.dims.nlevdecomp, npools = col.dims.ndecomp_pools;
+  const int ntrans = col.dims.ndecomp_cascade_transitions;
+  Kokkos::parallel_for("veg_summary", NumPatches(pat), KOKKOS_LAMBDA(int k) {
+    VegCfSummaryForCh4Patch(k, P.cf);
+    VegCfSummaryPatch(k, P.cf);
+    VegCsSummaryPatch(k, P.cs);
+    VegNutrientFluxSummaryPatch(k, P.nf.base, P.nf.nutrient);
+    VegNutrientStateSummaryPatch(k, P.ns.base, P.ns.nutrient);
+    VegNutrientFluxSummaryPatch(k, P.pf.base, P.pf.nutrient);
+    VegNutrientStateSummaryPatch(k, P.ps.base, P.ps.nutrient);
+  });
+  Kokkos::parallel_for("veg_summary_p2c", NumColumns(col), KOKKOS_LAMBDA(int c) {
+    const int k0 = I.col_pfirst(c), np = I.col_npatches(c);
+    const auto &w = I.wtcol;
+    C.cf.gpp(c) = P2CColumn(k0, np, w, P.cf.gpp);
+    C.cf.ar(c) = P2CColumn(k0, np, w, P.cf.ar);
+    C.cf.npp(c) = P2CColumn(k0, np, w, P.cf.npp);
+    C.cf.vegfire(c) = P2CColumn(k0, np, w, P.cf.vegfire);
+    C.cf.base.fire_loss_p2c(c) = P2CColumn(k0, np, w, P.cf.fire_closs);
+    C.cf.litfall(c) = P2CColumn(k0, np, w, P.cf.litfall);
+    C.cs.base.totpft(c) = P2CColumn(k0, np, w, P.cs.base.totpft);
+    C.cs.base.totveg(c) = P2CColumn(k0, np, w, P.cs.base.totveg);
+    C.cs.totvegc_abg(c) = P2CColumn(k0, np, w, P.cs.totvegc_abg);
+    C.nf.base.fire_loss_p2c(c) = P2CColumn(k0, np, w, P.nf.nutrient.fire_loss);
+    C.ns.plant_n_buffer(c) = P2CColumn(k0, np, w, P.ns.plant_n_buffer);
+    C.ns.base.totveg(c) = P2CColumn(k0, np, w, P.ns.base.totveg);
+    C.ns.base.totpft(c) = P2CColumn(k0, np, w, P.ns.base.totpft);
+    C.pf.base.fire_loss_p2c(c) = P2CColumn(k0, np, w, P.pf.nutrient.fire_loss);
+    C.ps.base.totveg(c) = P2CColumn(k0, np, w, P.ps.base.totveg);
+    C.ps.base.totpft(c) = P2CColumn(k0, np, w, P.ps.base.totpft);
+  });
+  Kokkos::parallel_for("col_summary", NumColumns(col), KOKKOS_LAMBDA(int c) {
+    ColCfSummaryColumn(c, nlevdecomp, npools, ntrans, con, dz, nfix_timeconst, dt, C.cf);
+    ColCsSummaryColumn(c, nlevdecomp, npools, dz, zisoi, C.cs);
+    ColNfSummaryColumn(c, nlevdecomp, npools, ntrans, dz, C.nf);
+    ColNsSummaryColumn(c, nlevdecomp, npools, dz, zisoi, C.ns);
+    ColPfSummaryColumn(c, nlevdecomp, npools, ntrans, dz, C.pf);
+    ColPsSummaryColumn(c, nlevdecomp, npools, dz, zisoi, C.ps);
+  });
+}
+
+void EcosystemDynLeaching(BgcPatchData &pat, BgcColumnData &col, const BgcInputs &in, const BgcParams &p,
+                          const BgcClock &clk) {
+  PhosphorusDynamicsLeaching(col, in, p, clk);
+  NutrientStateUpdate3(pat, col, in, p, clk);
+  PrecisionControl(pat, col);
+  ColCfSummaryForCh4(col, p);
+  BgcSummary(pat, col, in, p, clk);
+}
+
+// --------------------------------------------------------------- VegStructUpdate
+
+void VegStructUpdate(BgcPatchData &pat, const BgcInputs &in, const BgcParams &p, const BgcClock &clk) {
+  const BgcPatchData P = pat;
+  const BgcInputs I = in;
+  auto pft = p.vegstruct_pft;
+  const int spinup_state = p.spinup_state;
+  const double smf = p.fire.spinup_mortality_factor, dt = clk.dt;
+  Kokkos::parallel_for("VegStructUpdate", NumPatches(pat), KOKKOS_LAMBDA(int k) {
+    const int ivt = I.itype(k);
+    VegStructUpdatePatch(k, ivt, pft(ivt), spinup_state, smf, dt, P.cs.base.leaf(k), P.cs.base.deadstem(k),
+                         I.snow_depth(I.patch_column(k)), I.forc_hgt_u_patch(k), P.canopy);
+  });
 }
 
 // --------------------------------------------------------------- group (i)

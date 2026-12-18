@@ -69,6 +69,10 @@ struct VegElementState {
   DECLARE_DEVICE_VIEW(1DReal, deadcroot_storage) // ELM: veg_cs%deadcrootc_storage, veg_ns%deadcrootn_storage, veg_ps%deadcrootp_storage — storage pool
   DECLARE_DEVICE_VIEW(1DReal, deadcroot_xfer) // ELM: veg_cs%deadcrootc_xfer, veg_ns%deadcrootn_xfer, veg_ps%deadcrootp_xfer — transfer pool
   DECLARE_DEVICE_VIEW(1DReal, totveg) // ELM: veg_cs%totvegc, veg_ns%totvegn, veg_ps%totvegp — total vegetation (summary) [g/m2]
+  DECLARE_DEVICE_VIEW(1DReal, dispveg) // ELM: veg_cs%dispvegc, veg_ns%dispvegn, veg_ps%dispvegp — displayed vegetation (summary) [g/m2]
+  DECLARE_DEVICE_VIEW(1DReal, storveg) // ELM: veg_cs%storvegc, veg_ns%storvegn, veg_ps%storvegp — stored vegetation (summary) [g/m2]
+  DECLARE_DEVICE_VIEW(1DReal, totpft) // ELM: veg_cs%totpftc, veg_ns%totpftn, veg_ps%totpftp — total patch-level (summary) [g/m2]
+  DECLARE_DEVICE_VIEW(1DReal, trunc) // ELM: veg_cs%ctrunc, veg_ns%ntrunc, veg_ps%ptrunc — sink for truncation by PrecisionControl [g/m2]
 
   VegElementState() = default;
   explicit VegElementState(int n) {
@@ -93,6 +97,10 @@ struct VegElementState {
     ALLOCATE_DEVICE_VIEW_SPVAL(deadcroot_storage, Array1DReal, n)
     ALLOCATE_DEVICE_VIEW_SPVAL(deadcroot_xfer, Array1DReal, n)
     ALLOCATE_DEVICE_VIEW_SPVAL(totveg, Array1DReal, n)
+    ALLOCATE_DEVICE_VIEW_SPVAL(dispveg, Array1DReal, n)
+    ALLOCATE_DEVICE_VIEW_SPVAL(storveg, Array1DReal, n)
+    ALLOCATE_DEVICE_VIEW_SPVAL(totpft, Array1DReal, n)
+    ALLOCATE_DEVICE_VIEW_SPVAL(trunc, Array1DReal, n)
   }
 };
 
@@ -305,6 +313,11 @@ struct VegNutrientFlux {
   DECLARE_DEVICE_VIEW(1DReal, m_retrans_to_litter) // ELM: veg_nf%m_retransn_to_litter, veg_pf%m_retransp_to_litter — gap mortality [g/m2/s]
   DECLARE_DEVICE_VIEW(1DReal, m_retrans_to_fire) // ELM: veg_nf%m_retransn_to_fire, veg_pf%m_retransp_to_fire — fire loss to the atmosphere [g/m2/s]
   DECLARE_DEVICE_VIEW(1DReal, m_retrans_to_litter_fire) // ELM: veg_nf%m_retransn_to_litter_fire, veg_pf%m_retransp_to_litter_fire — fire mortality to litter [g/m2/s]
+  DECLARE_DEVICE_VIEW(1DReal, deploy) // ELM: veg_nf%ndeploy, veg_pf%pdeploy — total nutrient deployed to new growth [g/m2/s]
+  DECLARE_DEVICE_VIEW(1DReal, fire_loss) // ELM: veg_nf%fire_nloss, veg_pf%fire_ploss — total patch-level fire loss [g/m2/s]
+  DECLARE_DEVICE_VIEW(1DReal, gap_loss_litter) // ELM: veg_nf%gap_nloss_litter, veg_pf%gap_ploss_litter — gap mortality to litter [g/m2/s]
+  DECLARE_DEVICE_VIEW(1DReal, fire_loss_litter) // ELM: veg_nf%fire_nloss_litter, veg_pf%fire_ploss_litter — fire mortality to litter [g/m2/s]
+  DECLARE_DEVICE_VIEW(1DReal, sen_loss_litter) // ELM: veg_nf%sen_nloss_litter, veg_pf%sen_ploss_litter — senescence to litter [g/m2/s]
 
   VegNutrientFlux() = default;
   explicit VegNutrientFlux(int n) {
@@ -318,6 +331,11 @@ struct VegNutrientFlux {
     ALLOCATE_DEVICE_VIEW_SPVAL(m_retrans_to_litter, Array1DReal, n)
     ALLOCATE_DEVICE_VIEW_SPVAL(m_retrans_to_fire, Array1DReal, n)
     ALLOCATE_DEVICE_VIEW_SPVAL(m_retrans_to_litter_fire, Array1DReal, n)
+    ALLOCATE_DEVICE_VIEW_SPVAL(deploy, Array1DReal, n)
+    ALLOCATE_DEVICE_VIEW_SPVAL(fire_loss, Array1DReal, n)
+    ALLOCATE_DEVICE_VIEW_SPVAL(gap_loss_litter, Array1DReal, n)
+    ALLOCATE_DEVICE_VIEW_SPVAL(fire_loss_litter, Array1DReal, n)
+    ALLOCATE_DEVICE_VIEW_SPVAL(sen_loss_litter, Array1DReal, n)
   }
 };
 
@@ -335,6 +353,16 @@ struct ColElementState {
   DECLARE_DEVICE_VIEW(1DReal, totveg) // ELM: col_cs%totvegc, col_ns%totvegn, col_ps%totvegp — total vegetation (p2c) [g/m2]
   DECLARE_DEVICE_VIEW(1DReal, totlit) // ELM: col_cs%totlitc, col_ns%totlitn, col_ps%totlitp — total litter [g/m2]
   DECLARE_DEVICE_VIEW(1DReal, totsom) // ELM: col_cs%totsomc, col_ns%totsomn, col_ps%totsomp — total soil organic matter [g/m2]
+  DECLARE_DEVICE_VIEW(2DReal, decomp_pools) // ELM: col_cs%decomp_cpools, col_ns%decomp_npools, col_ps%decomp_ppools — decomposing pools, vertically integrated [g/m2] (n, ndecomp_pools)
+  DECLARE_DEVICE_VIEW(2DReal, decomp_pools_1m) // ELM: col_cs%decomp_cpools_1m, col_ns%decomp_npools_1m, col_ps%decomp_ppools_1m — decomposing pools to 1 m [g/m2] (n, ndecomp_pools)
+  DECLARE_DEVICE_VIEW(1DReal, totlit_1m) // ELM: col_cs%totlitc_1m, col_ns%totlitn_1m, col_ps%totlitp_1m — total litter to 1 m [g/m2]
+  DECLARE_DEVICE_VIEW(1DReal, totsom_1m) // ELM: col_cs%totsomc_1m, col_ns%totsomn_1m, col_ps%totsomp_1m — total soil organic matter to 1 m [g/m2]
+  DECLARE_DEVICE_VIEW(1DReal, cwd) // ELM: col_cs%cwdc, col_ns%cwdn, col_ps%cwdp — coarse woody debris [g/m2]
+  DECLARE_DEVICE_VIEW(2DReal, trunc_vr) // ELM: col_cs%ctrunc_vr, col_ns%ntrunc_vr, col_ps%ptrunc_vr — sink for truncation by PrecisionControl [g/m3] (n, nlevdecomp_full)
+  DECLARE_DEVICE_VIEW(1DReal, trunc) // ELM: col_cs%ctrunc, col_ns%ntrunc, col_ps%ptrunc — truncation sink, vertically integrated [g/m2]
+  DECLARE_DEVICE_VIEW(1DReal, totpft) // ELM: col_cs%totpftc, col_ns%totpftn, col_ps%totpftp — total patch-level (p2c) [g/m2]
+  DECLARE_DEVICE_VIEW(1DReal, totecosys) // ELM: col_cs%totecosysc, col_ns%totecosysn, col_ps%totecosysp — total ecosystem, excluding the truncation sink [g/m2]
+  DECLARE_DEVICE_VIEW(1DReal, totcol) // ELM: col_cs%totcolc, col_ns%totcoln, col_ps%totcolp — total column, including the truncation sink [g/m2]
 
   ColElementState() = default;
   ColElementState(int n, const BgcDims &d) {
@@ -345,6 +373,16 @@ struct ColElementState {
     ALLOCATE_DEVICE_VIEW_SPVAL(totveg, Array1DReal, n)
     ALLOCATE_DEVICE_VIEW_SPVAL(totlit, Array1DReal, n)
     ALLOCATE_DEVICE_VIEW_SPVAL(totsom, Array1DReal, n)
+    ALLOCATE_DEVICE_VIEW_SPVAL(decomp_pools, Array2DReal, n, d.ndecomp_pools)
+    ALLOCATE_DEVICE_VIEW_SPVAL(decomp_pools_1m, Array2DReal, n, d.ndecomp_pools)
+    ALLOCATE_DEVICE_VIEW_SPVAL(totlit_1m, Array1DReal, n)
+    ALLOCATE_DEVICE_VIEW_SPVAL(totsom_1m, Array1DReal, n)
+    ALLOCATE_DEVICE_VIEW_SPVAL(cwd, Array1DReal, n)
+    ALLOCATE_DEVICE_VIEW_SPVAL(trunc_vr, Array2DReal, n, d.nlevdecomp_full)
+    ALLOCATE_DEVICE_VIEW_SPVAL(trunc, Array1DReal, n)
+    ALLOCATE_DEVICE_VIEW_SPVAL(totpft, Array1DReal, n)
+    ALLOCATE_DEVICE_VIEW_SPVAL(totecosys, Array1DReal, n)
+    ALLOCATE_DEVICE_VIEW_SPVAL(totcol, Array1DReal, n)
   }
 };
 
@@ -369,6 +407,20 @@ struct ColElementFlux {
   DECLARE_DEVICE_VIEW(2DReal, m_to_litr_cel_fire) // ELM: col_cf%m_c_to_litr_cel_fire, col_nf%m_n_to_litr_cel_fire, col_pf%m_p_to_litr_cel_fire — fire mortality to cel litter [g/m3/s] (n, nlevdecomp_full)
   DECLARE_DEVICE_VIEW(2DReal, m_to_litr_lig_fire) // ELM: col_cf%m_c_to_litr_lig_fire, col_nf%m_n_to_litr_lig_fire, col_pf%m_p_to_litr_lig_fire — fire mortality to lig litter [g/m3/s] (n, nlevdecomp_full)
   DECLARE_DEVICE_VIEW(3DReal, m_decomp_pools_to_fire_vr) // ELM: col_cf%m_decomp_cpools_to_fire_vr, col_nf%m_decomp_npools_to_fire_vr, col_pf%m_decomp_ppools_to_fire_vr — decomposing pools burned [g/m3/s] (n, nlevdecomp_full, ndecomp_pools)
+  DECLARE_DEVICE_VIEW(2DReal, decomp_cascade_transfer) // ELM: col_cf%decomp_cascade_ctransfer, col_nf%decomp_cascade_ntransfer, col_pf%decomp_cascade_ptransfer — transfer along each cascade transition, vertically integrated [g/m2/s] (n, ndecomp_cascade_transitions)
+  DECLARE_DEVICE_VIEW(2DReal, m_decomp_pools_to_fire) // ELM: col_cf%m_decomp_cpools_to_fire, col_nf%m_decomp_npools_to_fire, col_pf%m_decomp_ppools_to_fire — decomposing pools burned, vertically integrated [g/m2/s] (n, ndecomp_pools)
+  DECLARE_DEVICE_VIEW(2DReal, decomp_pools_leached) // ELM: col_cf%decomp_cpools_leached, col_nf%decomp_npools_leached, col_pf%decomp_ppools_leached — vertically integrated transport tendency (the leaching loss) [g/m2/s] (n, ndecomp_pools)
+  DECLARE_DEVICE_VIEW(1DReal, som_leached) // ELM: col_cf%som_c_leached, col_nf%som_n_leached, col_pf%som_p_leached — total SOM leaching [g/m2/s]
+  DECLARE_DEVICE_VIEW(1DReal, som_erode) // ELM: col_cf%somc_erode, col_nf%somn_erode, col_pf%somp_erode — SOM erosion (0: no erosion) [g/m2/s]
+  DECLARE_DEVICE_VIEW(1DReal, som_deposit) // ELM: col_cf%somc_deposit, col_nf%somn_deposit, col_pf%somp_deposit — SOM deposition (0: no erosion) [g/m2/s]
+  DECLARE_DEVICE_VIEW(1DReal, som_yield) // ELM: col_cf%somc_yield, col_nf%somn_yield, col_pf%somp_yield — SOM yield (0: no erosion) [g/m2/s]
+  DECLARE_DEVICE_VIEW(1DReal, fire_loss_p2c) // ELM: col_cf%fire_closs_p2c, col_nf%fire_nloss_p2c, col_pf%fire_ploss_p2c — patch-level fire loss (p2c) [g/m2/s]
+  DECLARE_DEVICE_VIEW(1DReal, fire_loss) // ELM: col_cf%fire_closs, col_nf%fire_nloss, col_pf%fire_ploss — total column-level fire loss [g/m2/s]
+  DECLARE_DEVICE_VIEW(1DReal, dwt_conv_flux) // ELM: col_cf%dwt_conv_cflux, col_nf%dwt_conv_nflux, col_pf%dwt_conv_pflux — land-cover conversion flux [g/m2/s]
+  DECLARE_DEVICE_VIEW(1DReal, dwt_loss) // ELM: col_cf%dwt_closs, col_nf%dwt_nloss, col_pf%dwt_ploss — land-cover change loss [g/m2/s]
+  DECLARE_DEVICE_VIEW(1DReal, product_loss) // ELM: col_cf%product_closs, col_nf%product_nloss, col_pf%product_ploss — decay of the product pools [g/m2/s]
+  DECLARE_DEVICE_VIEW(1DReal, plant_to_litter_flux) // ELM: col_cf%plant_to_litter_cflux, col_nf%plant_to_litter_nflux, col_pf%plant_to_litter_pflux — plant to litter, vertically integrated [g/m2/s]
+  DECLARE_DEVICE_VIEW(1DReal, plant_to_cwd_flux) // ELM: col_cf%plant_to_cwd_cflux, col_nf%plant_to_cwd_nflux, col_pf%plant_to_cwd_pflux — plant to CWD, vertically integrated [g/m2/s]
 
   ColElementFlux() = default;
   ColElementFlux(int n, const BgcDims &d) {
@@ -390,6 +442,20 @@ struct ColElementFlux {
     ALLOCATE_DEVICE_VIEW_SPVAL(m_to_litr_cel_fire, Array2DReal, n, d.nlevdecomp_full)
     ALLOCATE_DEVICE_VIEW_SPVAL(m_to_litr_lig_fire, Array2DReal, n, d.nlevdecomp_full)
     ALLOCATE_DEVICE_VIEW_SPVAL(m_decomp_pools_to_fire_vr, Array3DReal, n, d.nlevdecomp_full, d.ndecomp_pools)
+    ALLOCATE_DEVICE_VIEW_SPVAL(decomp_cascade_transfer, Array2DReal, n, d.ndecomp_cascade_transitions)
+    ALLOCATE_DEVICE_VIEW_SPVAL(m_decomp_pools_to_fire, Array2DReal, n, d.ndecomp_pools)
+    ALLOCATE_DEVICE_VIEW_SPVAL(decomp_pools_leached, Array2DReal, n, d.ndecomp_pools)
+    ALLOCATE_DEVICE_VIEW_SPVAL(som_leached, Array1DReal, n)
+    ALLOCATE_DEVICE_VIEW_SPVAL(som_erode, Array1DReal, n)
+    ALLOCATE_DEVICE_VIEW_SPVAL(som_deposit, Array1DReal, n)
+    ALLOCATE_DEVICE_VIEW_SPVAL(som_yield, Array1DReal, n)
+    ALLOCATE_DEVICE_VIEW_SPVAL(fire_loss_p2c, Array1DReal, n)
+    ALLOCATE_DEVICE_VIEW_SPVAL(fire_loss, Array1DReal, n)
+    ALLOCATE_DEVICE_VIEW_SPVAL(dwt_conv_flux, Array1DReal, n)
+    ALLOCATE_DEVICE_VIEW_SPVAL(dwt_loss, Array1DReal, n)
+    ALLOCATE_DEVICE_VIEW_SPVAL(product_loss, Array1DReal, n)
+    ALLOCATE_DEVICE_VIEW_SPVAL(plant_to_litter_flux, Array1DReal, n)
+    ALLOCATE_DEVICE_VIEW_SPVAL(plant_to_cwd_flux, Array1DReal, n)
   }
 };
 
@@ -413,6 +479,8 @@ struct ColNutrientFlux {
   DECLARE_DEVICE_VIEW(1DReal, net_min)                      // ELM: col_nf%net_nmin, col_pf%net_pmin — net mineralization, vertically integrated
   DECLARE_DEVICE_VIEW(2DReal, net_min_vr)                   // ELM: col_nf%net_nmin_vr, col_pf%net_pmin_vr — net mineralization (n, nlevdecomp_full)
   DECLARE_DEVICE_VIEW(1DReal, plant_uptake_flux)            // ELM: col_nf%plant_n_uptake_flux, col_pf%plant_p_uptake_flux — plant uptake, for the mass balance check
+  DECLARE_DEVICE_VIEW(1DReal, supplement_to_smin) // ELM: col_nf%supplement_to_sminn, col_pf%supplement_to_sminp — supplemental supply, vertically integrated [g/m2/s]
+  DECLARE_DEVICE_VIEW(2DReal, decomp_cascade_smin_flux) // ELM: col_nf%decomp_cascade_sminn_flux, col_pf%decomp_cascade_sminp_flux — mineral flux per transition, vertically integrated [g/m2/s] (n, ndecomp_cascade_transitions)
 
   ColNutrientFlux() = default;
   ColNutrientFlux(int n, const BgcDims &d) {
@@ -433,6 +501,8 @@ struct ColNutrientFlux {
     ALLOCATE_DEVICE_VIEW_SPVAL(net_min,                     Array1DReal, n)
     ALLOCATE_DEVICE_VIEW_SPVAL(net_min_vr,                  Array2DReal, n, d.nlevdecomp_full)
     ALLOCATE_DEVICE_VIEW_SPVAL(plant_uptake_flux,           Array1DReal, n)
+    ALLOCATE_DEVICE_VIEW_SPVAL(supplement_to_smin, Array1DReal, n)
+    ALLOCATE_DEVICE_VIEW_SPVAL(decomp_cascade_smin_flux, Array2DReal, n, d.ndecomp_cascade_transitions)
   }
 };
 

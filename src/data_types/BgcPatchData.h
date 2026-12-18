@@ -25,12 +25,16 @@ struct VegCarbonState {
   DECLARE_DEVICE_VIEW(1DReal, xsmrpool)  // ELM: veg_cs%xsmrpool — abstract C pool to meet excess MR demand [gC/m2]
   DECLARE_DEVICE_VIEW(1DReal, gresp_storage) // ELM: veg_cs%gresp_storage — growth respiration storage [gC/m2]
   DECLARE_DEVICE_VIEW(1DReal, gresp_xfer) // ELM: veg_cs%gresp_xfer — growth respiration transfer [gC/m2]
+  DECLARE_DEVICE_VIEW(1DReal, totvegc_abg) // ELM: veg_cs%totvegc_abg — aboveground vegetation carbon (summary) [gC/m2]
+  DECLARE_DEVICE_VIEW(1DReal, woodc) // ELM: veg_cs%woodc — wood carbon (summary) [gC/m2]
 
   VegCarbonState() = default;
   explicit VegCarbonState(int n) : base(n) {
     ALLOCATE_DEVICE_VIEW_SPVAL(xsmrpool, Array1DReal, n)
     ALLOCATE_DEVICE_VIEW_SPVAL(gresp_storage, Array1DReal, n)
     ALLOCATE_DEVICE_VIEW_SPVAL(gresp_xfer, Array1DReal, n)
+    ALLOCATE_DEVICE_VIEW_SPVAL(totvegc_abg, Array1DReal, n)
+    ALLOCATE_DEVICE_VIEW_SPVAL(woodc, Array1DReal, n)
   }
 };
 
@@ -40,10 +44,12 @@ struct VegNitrogenState {
   VegElementState base;
   VegNutrientState nutrient;
   DECLARE_DEVICE_VIEW(1DReal, benefit_pgpp_pleafc)  // ELM: veg_ns%benefit_pgpp_pleafc — partial GPP / partial leaf C (symbiotic N2 fixation)
+  DECLARE_DEVICE_VIEW(1DReal, plant_n_buffer) // ELM: veg_ns%plant_n_buffer — abstract plant N storage, 1 from cold start [gN/m2]
 
   VegNitrogenState() = default;
   explicit VegNitrogenState(int n) : base(n), nutrient(n) {
     ALLOCATE_DEVICE_VIEW_SPVAL(benefit_pgpp_pleafc, Array1DReal, n)
+    ALLOCATE_DEVICE_VIEW_SPVAL(plant_n_buffer, Array1DReal, n)
   }
 };
 
@@ -118,6 +124,23 @@ struct VegCarbonFlux {
   DECLARE_DEVICE_VIEW(1DReal, bgnpp) // ELM: veg_cf%bgnpp — belowground NPP [gC/m2/s]
   DECLARE_DEVICE_VIEW(1DReal, agwdnpp) // ELM: veg_cf%agwdnpp — aboveground wood NPP [gC/m2/s]
   DECLARE_DEVICE_VIEW(1DReal, tempsum_npp) // ELM: veg_cf%tempsum_npp — running sum of NPP over the year [gC/m2/s]
+  DECLARE_DEVICE_VIEW(1DReal, gpp) // ELM: veg_cf%gpp — gross primary production [gC/m2/s]
+  DECLARE_DEVICE_VIEW(1DReal, mr) // ELM: veg_cf%mr — maintenance respiration [gC/m2/s]
+  DECLARE_DEVICE_VIEW(1DReal, current_gr) // ELM: veg_cf%current_gr — growth respiration for new growth [gC/m2/s]
+  DECLARE_DEVICE_VIEW(1DReal, transfer_gr) // ELM: veg_cf%transfer_gr — growth respiration for transfer growth [gC/m2/s]
+  DECLARE_DEVICE_VIEW(1DReal, storage_gr) // ELM: veg_cf%storage_gr — growth respiration for growth sent to storage [gC/m2/s]
+  DECLARE_DEVICE_VIEW(1DReal, gr) // ELM: veg_cf%gr — total growth respiration [gC/m2/s]
+  DECLARE_DEVICE_VIEW(1DReal, ar) // ELM: veg_cf%ar — autotrophic respiration [gC/m2/s]
+  DECLARE_DEVICE_VIEW(1DReal, npp) // ELM: veg_cf%npp — net primary production [gC/m2/s]
+  DECLARE_DEVICE_VIEW(1DReal, litfall) // ELM: veg_cf%litfall — litterfall, leaves and fine roots [gC/m2/s]
+  DECLARE_DEVICE_VIEW(1DReal, vegfire) // ELM: veg_cf%vegfire — patch-level fire loss (always 0) [gC/m2/s]
+  DECLARE_DEVICE_VIEW(1DReal, fire_closs) // ELM: veg_cf%fire_closs — total patch-level fire C loss [gC/m2/s]
+  DECLARE_DEVICE_VIEW(1DReal, frootc_alloc) // ELM: veg_cf%frootc_alloc — fine root C allocation [gC/m2/s]
+  DECLARE_DEVICE_VIEW(1DReal, frootc_loss) // ELM: veg_cf%frootc_loss — fine root C loss [gC/m2/s]
+  DECLARE_DEVICE_VIEW(1DReal, leafc_alloc) // ELM: veg_cf%leafc_alloc — leaf C allocation [gC/m2/s]
+  DECLARE_DEVICE_VIEW(1DReal, leafc_loss) // ELM: veg_cf%leafc_loss — leaf C loss [gC/m2/s]
+  DECLARE_DEVICE_VIEW(1DReal, woodc_alloc) // ELM: veg_cf%woodc_alloc — wood C allocation [gC/m2/s]
+  DECLARE_DEVICE_VIEW(1DReal, woodc_loss) // ELM: veg_cf%woodc_loss — wood C loss [gC/m2/s]
 
   VegCarbonFlux() = default;
   explicit VegCarbonFlux(int n) : base(n) {
@@ -178,6 +201,23 @@ struct VegCarbonFlux {
     ALLOCATE_DEVICE_VIEW_SPVAL(bgnpp, Array1DReal, n)
     ALLOCATE_DEVICE_VIEW_SPVAL(agwdnpp, Array1DReal, n)
     ALLOCATE_DEVICE_VIEW_SPVAL(tempsum_npp, Array1DReal, n)
+    ALLOCATE_DEVICE_VIEW_SPVAL(gpp, Array1DReal, n)
+    ALLOCATE_DEVICE_VIEW_SPVAL(mr, Array1DReal, n)
+    ALLOCATE_DEVICE_VIEW_SPVAL(current_gr, Array1DReal, n)
+    ALLOCATE_DEVICE_VIEW_SPVAL(transfer_gr, Array1DReal, n)
+    ALLOCATE_DEVICE_VIEW_SPVAL(storage_gr, Array1DReal, n)
+    ALLOCATE_DEVICE_VIEW_SPVAL(gr, Array1DReal, n)
+    ALLOCATE_DEVICE_VIEW_SPVAL(ar, Array1DReal, n)
+    ALLOCATE_DEVICE_VIEW_SPVAL(npp, Array1DReal, n)
+    ALLOCATE_DEVICE_VIEW_SPVAL(litfall, Array1DReal, n)
+    ALLOCATE_DEVICE_VIEW_SPVAL(vegfire, Array1DReal, n)
+    ALLOCATE_DEVICE_VIEW_SPVAL(fire_closs, Array1DReal, n)
+    ALLOCATE_DEVICE_VIEW_SPVAL(frootc_alloc, Array1DReal, n)
+    ALLOCATE_DEVICE_VIEW_SPVAL(frootc_loss, Array1DReal, n)
+    ALLOCATE_DEVICE_VIEW_SPVAL(leafc_alloc, Array1DReal, n)
+    ALLOCATE_DEVICE_VIEW_SPVAL(leafc_loss, Array1DReal, n)
+    ALLOCATE_DEVICE_VIEW_SPVAL(woodc_alloc, Array1DReal, n)
+    ALLOCATE_DEVICE_VIEW_SPVAL(woodc_loss, Array1DReal, n)
   }
 };
 
@@ -240,6 +280,8 @@ struct CNStatePatch {
   DECLARE_DEVICE_VIEW(1DReal, r_mort_cal) // ELM: cnstate_vars%r_mort_cal_patch — gap mortality rate (RD) [1/yr]
   DECLARE_DEVICE_VIEW(1DReal, lfpftd) // ELM: cnstate_vars%lfpftd_patch — decrease of patch weight on the column over a step (deforestation fire) [-]
   DECLARE_DEVICE_VIEW(1DReal, burndate) // ELM: cnstate_vars%burndate_patch — crop burn date; an integer in ELM, held exactly [day]
+  DECLARE_DEVICE_VIEW(1DReal, htmx) // ELM: cnstate_vars%htmx_patch — max height attained by a crop during the year [m]
+  DECLARE_DEVICE_VIEW(1DI4, peaklai) // ELM: cnstate_vars%peaklai_patch — 1 if the crop has reached its maximum LAI
 
   CNStatePatch() = default;
   CNStatePatch(int n, const BgcDims &d) {
@@ -278,10 +320,36 @@ struct CNStatePatch {
     ALLOCATE_DEVICE_VIEW_SPVAL(r_mort_cal, Array1DReal, n)
     ALLOCATE_DEVICE_VIEW_SPVAL(lfpftd, Array1DReal, n)
     ALLOCATE_DEVICE_VIEW_SPVAL(burndate, Array1DReal, n)
+    ALLOCATE_DEVICE_VIEW_SPVAL(htmx, Array1DReal, n)
+    ALLOCATE_DEVICE_VIEW(peaklai, Array1DI4, n)
   }
 };
 
 // kELM-only: ELM keeps these in six global instances (veg_cs, ..., veg_pf) and cnstate_vars
+/// The canopy structure VegStructUpdate writes from the leaf and stem C.
+/// SP mode reads these from NaturalPatchData; under BGC the coupled step
+/// will alias those views to these.
+struct CanopyStatePatch {
+  DECLARE_DEVICE_VIEW(1DReal, tlai)                // ELM: canopystate_vars%tlai_patch — total projected LAI (no snow burial) [m2/m2]
+  DECLARE_DEVICE_VIEW(1DReal, tsai)                // ELM: canopystate_vars%tsai_patch — total projected SAI (no snow burial) [m2/m2]
+  DECLARE_DEVICE_VIEW(1DReal, htop)                // ELM: canopystate_vars%htop_patch — canopy top height [m]
+  DECLARE_DEVICE_VIEW(1DReal, hbot)                // ELM: canopystate_vars%hbot_patch — canopy bottom height [m]
+  DECLARE_DEVICE_VIEW(1DReal, elai)                // ELM: canopystate_vars%elai_patch — LAI with snow burial [m2/m2]
+  DECLARE_DEVICE_VIEW(1DReal, esai)                // ELM: canopystate_vars%esai_patch — SAI with snow burial [m2/m2]
+  DECLARE_DEVICE_VIEW(1DI4, frac_veg_nosno_alb)    // ELM: canopystate_vars%frac_veg_nosno_alb_patch — 1 if elai+esai > 0
+
+  CanopyStatePatch() = default;
+  explicit CanopyStatePatch(int n) {
+    ALLOCATE_DEVICE_VIEW_SPVAL(tlai, Array1DReal, n)
+    ALLOCATE_DEVICE_VIEW_SPVAL(tsai, Array1DReal, n)
+    ALLOCATE_DEVICE_VIEW_SPVAL(htop, Array1DReal, n)
+    ALLOCATE_DEVICE_VIEW_SPVAL(hbot, Array1DReal, n)
+    ALLOCATE_DEVICE_VIEW_SPVAL(elai, Array1DReal, n)
+    ALLOCATE_DEVICE_VIEW_SPVAL(esai, Array1DReal, n)
+    ALLOCATE_DEVICE_VIEW(frac_veg_nosno_alb, Array1DI4, n)
+  }
+};
+
 struct BgcPatchData {
   VegCarbonState     cs;       // ELM: veg_cs
   VegCarbonFlux      cf;       // ELM: veg_cf
@@ -290,11 +358,12 @@ struct BgcPatchData {
   VegPhosphorusState ps;       // ELM: veg_ps
   VegPhosphorusFlux  pf;       // ELM: veg_pf
   CNStatePatch       cnstate;  // ELM: cnstate_vars (patch members)
+  CanopyStatePatch   canopy;   // ELM: canopystate_vars (the members VegStructUpdate writes)
 
   BgcPatchData() = default;
   BgcPatchData(int numPatches, const BgcDims &d)
       : cs(numPatches), cf(numPatches), ns(numPatches), nf(numPatches),
-        ps(numPatches), pf(numPatches), cnstate(numPatches, d) {}
+        ps(numPatches), pf(numPatches), cnstate(numPatches, d), canopy(numPatches) {}
 };
 
 } // namespace KELM

@@ -555,7 +555,23 @@ void Fill(const KELM::Array3DReal &v, int id) {
   for (size_t i = 0; i < h.size(); ++i) h.data()[i] = Mark(id, static_cast<int>(i));
   Kokkos::deep_copy(v, h);
 }
+int MarkI(int view, int i) { return 1000000 * (1 + view) + i; }  // an ELM integer's mark
+void Fill(const KELM::Array1DI4 &v, int id) {
+  auto h = Kokkos::create_mirror_view(v);
+  for (size_t i = 0; i < h.size(); ++i) h.data()[i] = MarkI(id, static_cast<int>(i));
+  Kokkos::deep_copy(v, h);
+}
 /// {elements now 0, elements still at their mark, total}.
+std::vector<size_t> Count(const KELM::Array1DI4 &v, int id) {
+  auto h = Kokkos::create_mirror_view(v);
+  Kokkos::deep_copy(h, v);
+  std::vector<size_t> c{0, 0, h.size()};
+  for (size_t i = 0; i < h.size(); ++i) {
+    c[0] += h.data()[i] == 0;
+    c[1] += h.data()[i] == MarkI(id, static_cast<int>(i));
+  }
+  return c;
+}
 std::vector<size_t> Count(const KELM::Array1DReal &v, int id) {
   auto h = Kokkos::create_mirror_view(v);
   Kokkos::deep_copy(h, v);
@@ -1585,8 +1601,24 @@ size_t Load(const KELM::Array3DReal &v, const std::vector<double> &a, int n2, in
   return c;
 }
 
+size_t Load(const KELM::Array1DI4 &v, const std::vector<double> &a, int, int) {
+  auto h = Kokkos::create_mirror_view(v);
+  Kokkos::deep_copy(h, v);
+  const size_t n = std::min(a.size(), static_cast<size_t>(h.extent(0)));
+  for (size_t i = 0; i < n; ++i) h(i) = static_cast<int>(a[i]);
+  Kokkos::deep_copy(v, h);
+  return n;
+}
+
 /// The view's values in the record's order (the inverse of Load), for the
 /// elements Load would write.
+std::vector<double> Unload(const KELM::Array1DI4 &v, int n1, int, int) {
+  auto h = Kokkos::create_mirror_view(v);
+  Kokkos::deep_copy(h, v);
+  std::vector<double> o;
+  for (int i = 0; i < std::min(n1, static_cast<int>(h.extent(0))); ++i) o.push_back(h(i));
+  return o;
+}
 std::vector<double> Unload(const KELM::Array1DReal &v, int n1, int, int) {
   auto h = Kokkos::create_mirror_view(v);
   Kokkos::deep_copy(h, v);
@@ -1621,6 +1653,7 @@ std::vector<double> Expected(const std::vector<double> &a, int n2, int nq, int e
   return o;
 }
 int Ext(const KELM::Array1DReal &v, int d) { return d == 0 ? static_cast<int>(v.extent(0)) : 1; }
+int Ext(const KELM::Array1DI4 &v, int d) { return d == 0 ? static_cast<int>(v.extent(0)) : 1; }
 int Ext(const KELM::Array2DReal &v, int d) { return d < 2 ? static_cast<int>(v.extent(d)) : 1; }
 int Ext(const KELM::Array3DReal &v, int d) { return static_cast<int>(v.extent(d)); }
 
@@ -2044,6 +2077,229 @@ TEST_P(BgcGroupG, FireStateUpdate3SummaryForCh4) {
   ReplaySpan(GetParam(), sp);
 }
 
+// ----------------------------------------------------------------- group (h)
+
+/// EcosystemDynLeaching's parameters and inputs. The biophysical inputs
+/// (soil water, drainage, runoff) are recorded at bgc_s10, after
+/// HydrologyDrainage. `sf_scale` scales sf_no3 (the negative control).
+void FillGroupH(const BgcRecording &rec, int ts, Bench &b, double sf_scale) {
+  b.par.sf_no3 = rec.param("ndyn%sf_no3") * sf_scale;
+  KELM::SoilorderConParams &so = b.par.so;
+  auto order = [&](double *dst, const std::string &m) {
+    const auto &a = rec.param1("soc%" + m);  // (0:nsoilorder)
+    if (a.size() > static_cast<size_t>(KELM::GAPM_MAX_SOILORDER)) throw std::runtime_error("too many soil orders");
+    for (size_t i = 0; i < a.size(); ++i) dst[i] = a[i];
+  };
+  order(so.r_weather, "r_weather");
+  order(so.r_adsorp, "r_adsorp");
+  order(so.r_desorp, "r_desorp");
+  order(so.r_occlude, "r_occlude");
+  order(so.k_s1_biochem, "k_s1_biochem");
+  order(so.smax, "smax");
+  order(so.ks_sorption, "ks_sorption");
+  const std::string s10 = "bgc_s10";
+  const int ng = static_cast<int>(b.in.h2osoi_liq.extent(1));
+  const int ntot = rec.n2(ts, s10, "col_ws%h2osoi_liq");
+  for (int kc = 0; kc < b.nc; ++kc) {
+    PutI(b.in.isoilorder, kc, rec.i(ts, s10, "cnstate_vars%isoilorder")[kc]);
+    PutI(b.in.nlevbed, kc, rec.i(ts, s10, "nlevbed")[kc]);
+    Put(b.in.qflx_drain, kc, rec.d(ts, s10, "col_wf%qflx_drain")[kc]);
+    Put(b.in.qflx_surf, kc, rec.d(ts, s10, "col_wf%qflx_surf")[kc]);
+    PutRow(b.in.h2osoi_liq, kc, Row(rec, ts, s10, "col_ws%h2osoi_liq", kc, ntot, ntot - ng, ng));
+  }
+}
+
+/// The leached integrals and the Langmuir adsorption/desorption rates are
+/// sums whose terms cancel (the transport tendency integrates to ~1e-21
+/// from terms of ~1e-17), so each is graded on the size of its terms: the
+/// integral of |tendency| for leaching, and the sum of |terms| of the net
+/// mineral-P rate, times a/(1+a) or 1/(1+a), for adsorption and desorption
+/// (and their depth integrals for the column totals). nep = gpp - er and
+/// the balances built on it are graded on |gpp| + |er|.
+std::map<std::string, std::vector<double>> GroupHScales(const BgcRecording &rec, int ts, const Bench &b) {
+  std::map<std::string, std::vector<double>> m;
+  const std::string s10 = "bgc_s10", s11 = "bgc_s11";
+  const int nc = b.nc, nlev = b.dims.nlevdecomp, nfull = b.dims.nlevdecomp_full, npools = b.dims.ndecomp_pools;
+  const auto &dz = rec.param1("dzsoi_decomp");
+  std::vector<double> a;
+  int n2 = 0, nq = 0;
+  for (const char *e : {"n", "p"}) {
+    const std::string tt = std::string("col_") + e + "f%decomp_" + e + "pools_transport_tendency";
+    if (!Record(rec, ts, s10, tt, a, n2, nq)) continue;
+    const int per = static_cast<int>(a.size()) / nq;
+    std::vector<double> pools(nc * npools, 0.0), som(nc, 0.0);
+    for (int c = 0; c < nc; ++c)
+      for (int l = 0; l < std::min(nq, npools); ++l) {
+        double x = 0.0;
+        for (int j = 0; j < nlev; ++j) x += std::abs(a[l * per + c * n2 + j] * dz[j]);
+        pools[c * npools + l] = x;
+        som[c] += x;
+      }
+    m[std::string("col_") + e + "f%decomp_" + e + "pools_leached"] = pools;
+    m[std::string("col_") + e + "f%som_" + e + "_leached"] = som;
+  }
+  std::vector<double> terms(nc * nfull, 0.0);
+  auto add2 = [&](const std::string &label) {
+    if (!Record(rec, ts, s11, label, a, n2, nq)) return;
+    const int per = static_cast<int>(a.size()) / nq;
+    for (int q = 0; q < nq; ++q)
+      for (int c = 0; c < nc; ++c)
+        for (int j = 0; j < std::min(n2, nfull); ++j) terms[c * nfull + j] += std::abs(a[q * per + c * n2 + j]);
+  };
+  for (const char *t : {"col_pf%decomp_cascade_sminp_flux_vr", "col_pf%biochem_pmin_vr", "col_pf%primp_to_labilep_vr",
+                        "col_pf%secondp_to_labilep_vr", "col_pf%supplement_to_sminp_vr", "col_pf%sminp_to_plant_vr",
+                        "col_pf%labilep_to_secondp_vr", "col_pf%sminp_leached_vr"})
+    add2(t);
+  const auto &smax = rec.param1("soc%smax");
+  const auto &ks = rec.param1("soc%ks_sorption");
+  const auto &iso = rec.i(ts, s10, "cnstate_vars%isoilorder");
+  const int ns = rec.n2(ts, s10, "col_ps%solutionp_vr");
+  const auto &sol0 = rec.d2(ts, s10, "col_ps%solutionp_vr");
+  const auto &sol1 = rec.d2(ts, s11, "col_ps%solutionp_vr");
+  std::vector<double> ads(nc * nfull, 0.0), des(nc * nfull, 0.0);
+  for (int c = 0; c < nc; ++c)
+    for (int j = 0; j < nlev; ++j) {
+      const double sm = smax[iso[c]], k = ks[iso[c]];
+      const double k0 = k + sol0[c * ns + j], k1 = k + sol1[c * ns + j];
+      const double a0 = sm * k / (k0 * k0), a1 = sm * k / (k1 * k1);
+      ads[c * nfull + j] = terms[c * nfull + j] * a0 / (1.0 + a0);
+      des[c * nfull + j] = terms[c * nfull + j] / (1.0 + a1);
+    }
+  std::vector<double> ads_c(nc, 0.0), des_c(nc, 0.0);
+  for (int c = 0; c < nc; ++c)
+    for (int j = 0; j < nlev; ++j) {
+      ads_c[c] += ads[c * nfull + j] * dz[j];
+      des_c[c] += des[c * nfull + j] * dz[j];
+    }
+  m["col_pf%adsorb_to_labilep_vr"] = ads;
+  m["col_pf%desorb_to_solutionp_vr"] = des;
+  m["col_pf%adsorb_to_labilep"] = ads_c;
+  m["col_pf%desorb_to_solutionp"] = des_c;
+  std::vector<double> ce(nc);
+  for (int c = 0; c < nc; ++c) ce[c] = std::abs(rec.d(ts, s11, "col_cf%gpp")[c]) + std::abs(rec.d(ts, s11, "col_cf%er")[c]);
+  for (const char *v : {"col_cf%nep", "col_cf%nbp", "col_cf%nee", "col_cf%landuptake"}) m[v] = ce;
+  return m;
+}
+
+class BgcGroupH : public ::testing::TestWithParam<std::string> {};
+
+/// EcosystemDynLeaching, bgc_s10 -> bgc_s11: the mineral-P transforms, N and
+/// P leaching, N and P StateUpdate3, PrecisionControl and the twelve
+/// summaries, on every container view. Negative control: sf_no3 * (1 + 1e-6).
+TEST_P(BgcGroupH, EcosystemDynLeaching) {
+  Span sp;
+  sp.t0 = "bgc_s10";
+  sp.t1 = "bgc_s11";
+  sp.what = "group (h)";
+  sp.fill = [](const BgcRecording &rec, int ts, Bench &b, bool control) {
+    FillGroupH(rec, ts, b, control ? 1.0 + 1.0e-6 : 1.0);
+  };
+  sp.run = [](Bench &b) { KELM::EcosystemDynLeaching(b.pat, b.col, b.in, b.par, b.clk); };
+  sp.scales = GroupHScales;
+  // Measured worst over the seven windows: 5.6e-16 (ad_y11_dec30).
+  sp.tol = 1.0e-14;
+  sp.control = "bgccol:nf.smin_no3_leached_vr";
+  sp.control_min = 1.0e-7;
+  ReplaySpan(GetParam(), sp);
+}
+
+// ----------------------------------------------------------- VegStructUpdate
+
+/// VegStructUpdate's PFT columns, its inputs at step ts and the old LAI/SAI.
+/// `sla_scale` scales slatop (the negative control).
+void FillVegStruct(const BgcRecording &rec, int ts, Bench &b, double sla_scale) {
+  b.par.fire.spinup_mortality_factor = rec.param("spinup_mortality_factor");
+  b.clk.dt = rec.s(ts, "bgc_s11", "dt");
+  const int npft = static_cast<int>(b.par.vegstruct_pft.extent(0));
+  auto col1 = [&](const std::string &m) {
+    std::vector<double> v(npft, 0.0);
+    const std::string k = b.HasP(rec, "vp%" + m) ? "vp%" + m : "pft%" + m;
+    const auto &a = rec.param1(k);
+    for (int i = 0; i < npft && i < static_cast<int>(a.size()); ++i) v[i] = a[i];
+    return v;
+  };
+  const char *names[] = {"slatop",   "dsladlai", "z0mr",  "displar", "dwood", "bendresist",
+                         "vegshape", "stocking", "taper", "woody",   "crop"};
+  std::vector<std::vector<double>> c;
+  for (const char *n : names) c.push_back(col1(n));
+  auto h = Kokkos::create_mirror_view(b.par.vegstruct_pft);
+  for (int i = 0; i < npft; ++i) {
+    KELM::VegStructPftParams &q = h(i);
+    double *f[] = {&q.slatop,   &q.dsladlai, &q.z0mr,  &q.displar, &q.dwood, &q.bendresist,
+                   &q.vegshape, &q.stocking, &q.taper, &q.woody,   &q.crop};
+    for (size_t m = 0; m < c.size(); ++m) *f[m] = c[m][i];
+    q.slatop *= sla_scale;
+  }
+  Kokkos::deep_copy(b.par.vegstruct_pft, h);
+  const std::string s10 = "bgc_s10", s11 = "bgc_s11";
+  const auto &soilp = rec.i(ts, s11, "soilp");
+  const auto &hgt = rec.d(ts, "cantemp_out", "forc_hgt_u_patch");
+  for (int k = 0; k < b.np; ++k) {
+    Put(b.pat.cs.base.leaf, k, rec.d(ts, s11, "veg_cs%leafc")[k]);
+    Put(b.pat.cs.base.deadstem, k, rec.d(ts, s11, "veg_cs%deadstemc")[k]);
+    Put(b.pat.canopy.tlai, k, rec.d(ts, s10, "canopystate_vars%tlai_patch")[k]);
+    Put(b.pat.canopy.tsai, k, rec.d(ts, s10, "canopystate_vars%tsai_patch")[k]);
+    Put(b.in.forc_hgt_u_patch, k, hgt[soilp[k] - 1]);
+  }
+  for (int kc = 0; kc < b.nc; ++kc) Put(b.in.snow_depth, kc, rec.d(ts, s10, "col_ws%snow_depth")[kc]);
+}
+
+class BgcVegStruct : public ::testing::TestWithParam<std::string> {};
+
+/// VegStructUpdate, bgc_s11 -> bgc_s12. canopystate_vars is recorded only
+/// with the biophysics (bgc_s0, bgc_s10), and nothing between VegStructUpdate
+/// and the next step's EcosystemDynNoLeaching1 writes these members, so the
+/// expected values are step ts+1's bgc_s0 (checked: equal to its bgc_s10).
+/// hbot and esai are not recorded: they are checked only through elai+esai's
+/// frac_veg_nosno_alb. Negative control: slatop * (1 + 1e-6).
+TEST_P(BgcVegStruct, VegStructUpdate) {
+  BgcRecording rec(GetParam());
+  std::vector<int> steps;
+  for (int ts : rec.Steps("bgc_s11", "bgc_s12"))
+    if (rec.Has(ts + 1, "bgc_s0:canopystate_vars%tlai_patch") && rec.Has(ts, "cantemp_out:forc_hgt_u_patch"))
+      steps.push_back(ts);
+  ASSERT_GT(steps.size(), 10u);
+  Worst w;
+  double moved = 0.0, ctl = 0.0;
+  const char *real_names[] = {"tlai", "tsai", "htop", "elai"};
+  for (int ts : steps) {
+    const std::string s0n = "bgc_s0";
+    for (int pass = 0; pass < 2; ++pass) {
+      Bench b(rec, ts, "bgc_s11");
+      FillVegStruct(rec, ts, b, pass == 0 ? 1.0 : 1.0 + 1.0e-6);
+      KELM::VegStructUpdate(b.pat, b.in, b.par, b.clk);
+      const KELM::Array1DReal views[] = {b.pat.canopy.tlai, b.pat.canopy.tsai, b.pat.canopy.htop, b.pat.canopy.elai};
+      for (int m = 0; m < 4; ++m) {
+        const auto a = Unload(views[m], b.np, 1, 1);
+        const std::string lab = std::string("canopystate_vars%") + real_names[m] + "_patch";
+        const auto &e = rec.d(ts + 1, s0n, lab);
+        const auto &old = rec.d(ts, "bgc_s10", lab);
+        // the expected values are the next step's bgc_s0 only if its bgc_s10 agrees
+        ASSERT_EQ(e, rec.d(ts + 1, "bgc_s10", lab)) << lab << " changed inside step " << ts + 1;
+        for (int k = 0; k < b.np; ++k) {
+          if (pass == 0) {
+            w.Add(real_names[m], a[k], e[k]);
+            moved = std::max(moved, RelErr(old[k], e[k]));
+          } else if (m == 0) {
+            ctl = std::max(ctl, RelErr(a[k], e[k]));
+          }
+        }
+      }
+      if (pass == 0) {
+        const auto fv = Unload(b.pat.canopy.frac_veg_nosno_alb, b.np, 1, 1);
+        const auto &e = rec.i(ts + 1, s0n, "canopystate_vars%frac_veg_nosno_alb_patch");
+        for (int k = 0; k < b.np; ++k) w.Add("frac_veg_nosno_alb", fv[k], e[k]);
+      }
+    }
+  }
+  w.Print(GetParam() + ": VegStructUpdate over " + std::to_string(steps.size()) + " steps, LAI/SAI/height moved by " +
+          std::to_string(moved) + ", control " + std::to_string(ctl));
+  // Measured worst over the seven windows: see the commit.
+  EXPECT_LT(w.Max(), 1.0e-14);
+  EXPECT_GT(moved, 0.0) << "the canopy never changed: nothing was tested";
+  EXPECT_GT(ctl, 1.0e-7) << "the negative control did not move tlai";
+}
+
 // ----------------------------------------------------------------- group (i)
 
 class BgcGroupIAnnual : public ::testing::TestWithParam<std::string> {};
@@ -2083,6 +2339,8 @@ INSTANTIATE_TEST_SUITE_P(Recordings, BgcGroupD, ::testing::ValuesIn(Params()));
 INSTANTIATE_TEST_SUITE_P(Recordings, BgcGroupE, ::testing::ValuesIn(Params()));
 INSTANTIATE_TEST_SUITE_P(Recordings, BgcGroupF, ::testing::ValuesIn(Params()));
 INSTANTIATE_TEST_SUITE_P(Recordings, BgcGroupG, ::testing::ValuesIn(Params()));
+INSTANTIATE_TEST_SUITE_P(Recordings, BgcGroupH, ::testing::ValuesIn(Params()));
+INSTANTIATE_TEST_SUITE_P(Recordings, BgcVegStruct, ::testing::ValuesIn(Params()));
 INSTANTIATE_TEST_SUITE_P(Recordings, BgcGroupIAnnual, ::testing::ValuesIn(Params()));
 
 }  // namespace

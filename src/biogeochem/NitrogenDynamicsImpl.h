@@ -4,8 +4,10 @@
 /// @file NitrogenDynamicsImpl.h
 /// Nitrogen deposition and free-living fixation (ELM NitrogenDynamicsMod) (kELM BGC plan, B4 group (a)). Scalar
 /// KOKKOS_INLINE_FUNCTIONs on ELM's own inputs, graded by test_bgc_val
-/// (boundaries bgc_s0 -> bgc_s1).
+/// (boundaries bgc_s0 -> bgc_s1); and NitrogenLeaching, which
+/// EcosystemDynLeaching calls (group (h), bgc_s10 -> bgc_s11).
 
+#include "data_types/BgcColumnData.h"
 #include "main/Constants.h"
 
 #include <Kokkos_Core.hpp>
@@ -37,6 +39,47 @@ double NitrogenFixationColumn(double nfix_timeconst, double dayspyr, double lag_
   }
   t = test_mult * (1.8 * (1.0 - Kokkos::exp(-0.003 * annsum_npp))) / (SECSPDAY * dayspyr);
   return Kokkos::fmax(0.0, t);
+}
+
+/// use_vertsoilc: NO3 leaches from each layer in proportion to its share
+/// of the column's liquid water, and runs off from the layers above
+/// depth_runoff_Nloss. zisoi(j) is ELM's zisoi(j) (index 0 is the surface);
+/// layer j (0-based) spans zisoi(j)..zisoi(j+1). col_pp%dz on a soil column
+/// is dzsoi, which is dzsoi_decomp.
+// ELM: NitrogenDynamicsMod :: NitrogenLeaching (one column)
+KOKKOS_INLINE_FUNCTION
+void NitrogenLeachingColumn(int c, int nlevdecomp, int nlevbed, double sf_no3, const Array1DReal &zisoi,
+                            const Array1DReal &dz, const Array2DReal &h2osoi_liq, double qflx_drain,
+                            double qflx_surf, double dt, const ColNitrogenState &ns, const ColNitrogenFlux &nf) {
+  // ELM: depth_runoff_Nloss = 0.05, a default-real literal
+  const double depth_runoff_Nloss = static_cast<double>(0.05f);
+  double surface_water = 0.0;
+  for (int j = 0; j < nlevbed; ++j) {
+    if (zisoi(j + 1) <= depth_runoff_Nloss)
+      surface_water = surface_water + h2osoi_liq(c, j);
+    else if (zisoi(j) < depth_runoff_Nloss)
+      surface_water = surface_water + h2osoi_liq(c, j) * ((depth_runoff_Nloss - zisoi(j)) / dz(j));
+  }
+  double tot_water = 0.0;
+  for (int j = 0; j < nlevbed; ++j) tot_water = tot_water + h2osoi_liq(c, j);
+  for (int j = 0; j < nlevdecomp; ++j) {
+    const double no3 = ns.smin_no3_vr(c, j);
+    double disn_conc = 0.0;
+    if (h2osoi_liq(c, j) > 0.0) disn_conc = (sf_no3 * no3 * dz(j)) / h2osoi_liq(c, j);
+    double leached = disn_conc * qflx_drain * h2osoi_liq(c, j) / (tot_water * dz(j));
+    leached = Kokkos::fmin(leached, no3 / dt);
+    leached = Kokkos::fmax(leached, 0.0);
+    double runoff = 0.0;
+    if (zisoi(j + 1) <= depth_runoff_Nloss)
+      runoff = disn_conc * qflx_surf * h2osoi_liq(c, j) / (surface_water * dz(j));
+    else if (zisoi(j) < depth_runoff_Nloss)
+      runoff = disn_conc * qflx_surf * h2osoi_liq(c, j) * ((depth_runoff_Nloss - zisoi(j)) / dz(j)) /
+               (surface_water * (depth_runoff_Nloss - zisoi(j)));
+    runoff = Kokkos::fmin(runoff, no3 / dt - leached);
+    nf.smin_no3_runoff_vr(c, j) = Kokkos::fmax(runoff, 0.0);
+    leached = Kokkos::fmin(leached, (sf_no3 * no3) / dt);
+    nf.smin_no3_leached_vr(c, j) = Kokkos::fmax(leached, 0.0);
+  }
 }
 
 }  // namespace KELM

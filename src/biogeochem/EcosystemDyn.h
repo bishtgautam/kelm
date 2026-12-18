@@ -154,6 +154,27 @@ void ColCfSummaryForCh4(BgcColumnData &col, const BgcParams &p);
 void EcosystemDynGroupG(BgcPatchData &pat, BgcColumnData &col, const BgcInputs &in, const BgcParams &p,
                         const BgcClock &clk);
 
+// Group (h), bgc_s10 -> bgc_s11: EcosystemDynLeaching, in ELM's order.
+// ELM: PhosphorusDynamicsMod :: PhosphorusWeathering .. PhosphorusBiochemMin, NitrogenDynamicsMod ::
+// NitrogenLeaching, PhosphorusDynamicsMod :: PhosphorusLeaching
+void PhosphorusDynamicsLeaching(BgcColumnData &col, const BgcInputs &in, const BgcParams &p, const BgcClock &clk);
+// ELM: NitrogenStateUpdate3Mod :: NitrogenStateUpdate3, PhosphorusStateUpdate3Mod :: PhosphorusStateUpdate3
+void NutrientStateUpdate3(BgcPatchData &pat, BgcColumnData &col, const BgcInputs &in, const BgcParams &p,
+                          const BgcClock &clk);
+// ELM: PrecisionControlMod :: PrecisionControl
+void PrecisionControl(BgcPatchData &pat, BgcColumnData &col);
+// ELM: VegetationDataType :: veg_cf_summary_for_ch4, veg_cf/cs/nf/ns/pf/ps_Summary; ColumnDataType ::
+// col_cf/cs/nf/ns/pf/ps_Summary
+void BgcSummary(BgcPatchData &pat, BgcColumnData &col, const BgcInputs &in, const BgcParams &p, const BgcClock &clk);
+// ELM: EcosystemDynMod :: EcosystemDynLeaching
+void EcosystemDynLeaching(BgcPatchData &pat, BgcColumnData &col, const BgcInputs &in, const BgcParams &p,
+                          const BgcClock &clk);
+
+// bgc_s11 -> bgc_s12, on albedo steps. dt stands for ELM's radiation step,
+// which equals the model step in the supported configuration.
+// ELM: VegStructUpdateMod :: VegStructUpdate
+void VegStructUpdate(BgcPatchData &pat, const BgcInputs &in, const BgcParams &p, const BgcClock &clk);
+
 // Group (i), bgc_s7 -> bgc_s8.
 // ELM: AnnualUpdateMod :: AnnualUpdate
 void AnnualUpdate(BgcPatchData &pat, BgcColumnData &col, const BgcInputs &in, const BgcClock &clk);

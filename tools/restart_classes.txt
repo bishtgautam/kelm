@@ -269,6 +269,8 @@ SCRATCH urban:eflxWasteheat urban:eflxHeatFromAc urban:eflxTraffic
 # and so are the flux and cnstate members ELM restarts; the rest are
 # recomputed each step before they are read.
 # ---------------------------------------------------------------------------
+SCRATCH bgcpatch:cs.totvegc_abg
+INIT    bgcpatch:ns.plant_n_buffer
 STATE   bgcpatch:cs.* bgcpatch:ns.* bgcpatch:ps.*
 STATE   bgcpatch:?f.base.plant_alloc
 STATE   bgcpatch:?f.nutrient.avail_retrans bgcpatch:?f.nutrient.plant_demand
@@ -286,6 +288,10 @@ STATE   bgcpatch:cnstate.onset_* bgcpatch:cnstate.offset_*
 STATE   bgcpatch:cnstate.bglfr_* bgcpatch:cnstate.bgtr bgcpatch:cnstate.lgsf
 # Vertical profiles: VerticalProfile recomputes them every step.
 STATE   bgcpatch:cnstate.burndate
+# VegStructUpdate: crop height/LAI state (cnstate_vars%Restart) and the canopy
+# structure (canopystate_vars%Restart).
+STATE   bgcpatch:cnstate.htmx bgcpatch:cnstate.peaklai
+STATE   bgcpatch:canopy.*
 SCRATCH bgcpatch:cnstate.lfpftd
 SCRATCH bgcpatch:cnstate.*_prof
 # GapMortality (RD) recomputes it every step; not in cnstate_vars%Restart.
@@ -294,6 +300,12 @@ SCRATCH bgcpatch:cnstate.r_mort_cal
 SCRATCH bgccol:cs.decomp_som2c_vr
 SCRATCH bgccol:cs.base.totveg bgccol:ns.base.totveg bgccol:ps.base.totveg
 SCRATCH bgccol:cs.rootc bgccol:cs.leafc bgccol:cs.deadstemc bgccol:cs.fuelc bgccol:cs.fuelc_crop
+SCRATCH bgccol:?s.base.decomp_pools bgccol:?s.base.decomp_pools_1m bgccol:?s.base.tot*_1m
+SCRATCH bgccol:?s.base.totpft bgccol:?s.base.totecosys bgccol:?s.base.trunc
+SCRATCH bgccol:cs.totvegc_abg bgccol:cs.totabgc bgccol:ns.totabgn bgccol:ns.totblgn
+SCRATCH bgccol:ns.smin_no3 bgccol:ns.smin_nh4 bgccol:ns.plant_n_buffer
+SCRATCH bgccol:ps.solutionp bgccol:ps.labilep bgccol:ps.secondp bgccol:ps.occlp bgccol:ps.primp
+SCRATCH bgccol:ps.sminp bgccol:ps.sminp_vr bgccol:ps.*_prev bgccol:ps.*_cur
 STATE   bgccol:cs.* bgccol:ns.* bgccol:ps.*
 # ELM restarts these; t_scalar and pot_f_nit_vr only to nlevdecomp (spval below).
 STATE   bgccol:cf.annsum_npp bgccol:cf.lag_npp bgccol:cf.t_scalar

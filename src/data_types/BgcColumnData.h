@@ -29,6 +29,8 @@ struct ColCarbonState {
   DECLARE_DEVICE_VIEW(1DReal, deadstemc) // ELM: col_cs%deadstemc — dead stem carbon (p2c) [gC/m2]
   DECLARE_DEVICE_VIEW(1DReal, fuelc) // ELM: col_cs%fuelc — fuel load [gC/m2]
   DECLARE_DEVICE_VIEW(1DReal, fuelc_crop) // ELM: col_cs%fuelc_crop — crop fuel load [gC/m2]
+  DECLARE_DEVICE_VIEW(1DReal, totvegc_abg) // ELM: col_cs%totvegc_abg — aboveground vegetation carbon (p2c) [gC/m2]
+  DECLARE_DEVICE_VIEW(1DReal, totabgc) // ELM: col_cs%totabgc — total aboveground carbon [gC/m2]
 
   ColCarbonState() = default;
   ColCarbonState(int n, const BgcDims &d) : base(n, d) {
@@ -38,6 +40,8 @@ struct ColCarbonState {
     ALLOCATE_DEVICE_VIEW_SPVAL(deadstemc, Array1DReal, n)
     ALLOCATE_DEVICE_VIEW_SPVAL(fuelc, Array1DReal, n)
     ALLOCATE_DEVICE_VIEW_SPVAL(fuelc_crop, Array1DReal, n)
+    ALLOCATE_DEVICE_VIEW_SPVAL(totvegc_abg, Array1DReal, n)
+    ALLOCATE_DEVICE_VIEW_SPVAL(totabgc, Array1DReal, n)
   }
 };
 
@@ -48,12 +52,24 @@ struct ColNitrogenState {
   DECLARE_DEVICE_VIEW(2DReal, smin_nh4_vr)  // ELM: col_ns%smin_nh4_vr — soil mineral NH4 [gN/m3] (n, nlevdecomp_full)
   DECLARE_DEVICE_VIEW(2DReal, smin_no3_vr)  // ELM: col_ns%smin_no3_vr — soil mineral NO3 [gN/m3] (n, nlevdecomp_full)
   DECLARE_DEVICE_VIEW(2DReal, sminn_vr) // ELM: col_ns%sminn_vr — soil mineral N, NH4 + NO3 [gN/m3] (n, nlevdecomp_full)
+  DECLARE_DEVICE_VIEW(1DReal, totabgn) // ELM: col_ns%totabgn — total aboveground nitrogen [gN/m2]
+  DECLARE_DEVICE_VIEW(1DReal, totblgn) // ELM: col_ns%totblgn — total belowground nitrogen [gN/m2]
+  DECLARE_DEVICE_VIEW(1DReal, smin_no3) // ELM: col_ns%smin_no3 — soil mineral NO3, vertically integrated [gN/m2]
+  DECLARE_DEVICE_VIEW(1DReal, smin_nh4) // ELM: col_ns%smin_nh4 — soil mineral NH4, vertically integrated [gN/m2]
+  DECLARE_DEVICE_VIEW(1DReal, sminn) // ELM: col_ns%sminn — soil mineral N, vertically integrated [gN/m2]
+  DECLARE_DEVICE_VIEW(1DReal, plant_n_buffer) // ELM: col_ns%plant_n_buffer — abstract plant N storage (p2c) [gN/m2]
 
   ColNitrogenState() = default;
   ColNitrogenState(int n, const BgcDims &d) : base(n, d) {
     ALLOCATE_DEVICE_VIEW_SPVAL(smin_nh4_vr, Array2DReal, n, d.nlevdecomp_full)
     ALLOCATE_DEVICE_VIEW_SPVAL(smin_no3_vr, Array2DReal, n, d.nlevdecomp_full)
     ALLOCATE_DEVICE_VIEW_SPVAL(sminn_vr, Array2DReal, n, d.nlevdecomp_full)
+    ALLOCATE_DEVICE_VIEW_SPVAL(totabgn, Array1DReal, n)
+    ALLOCATE_DEVICE_VIEW_SPVAL(totblgn, Array1DReal, n)
+    ALLOCATE_DEVICE_VIEW_SPVAL(smin_no3, Array1DReal, n)
+    ALLOCATE_DEVICE_VIEW_SPVAL(smin_nh4, Array1DReal, n)
+    ALLOCATE_DEVICE_VIEW_SPVAL(sminn, Array1DReal, n)
+    ALLOCATE_DEVICE_VIEW_SPVAL(plant_n_buffer, Array1DReal, n)
   }
 };
 
@@ -62,10 +78,44 @@ struct ColNitrogenState {
 struct ColPhosphorusState {
   ColElementState base;
   DECLARE_DEVICE_VIEW(2DReal, solutionp_vr)  // ELM: col_ps%solutionp_vr — soil solution P [gP/m3] (n, nlevdecomp_full)
+  DECLARE_DEVICE_VIEW(2DReal, labilep_vr) // ELM: col_ps%labilep_vr — soil labile mineral P [gP/m3] (n, nlevdecomp_full)
+  DECLARE_DEVICE_VIEW(2DReal, secondp_vr) // ELM: col_ps%secondp_vr — soil secondary mineral P [gP/m3] (n, nlevdecomp_full)
+  DECLARE_DEVICE_VIEW(2DReal, occlp_vr) // ELM: col_ps%occlp_vr — soil occluded mineral P [gP/m3] (n, nlevdecomp_full)
+  DECLARE_DEVICE_VIEW(2DReal, primp_vr) // ELM: col_ps%primp_vr — soil primary mineral P [gP/m3] (n, nlevdecomp_full)
+  DECLARE_DEVICE_VIEW(2DReal, sminp_vr) // ELM: col_ps%sminp_vr — soil mineral P, solution + labile + secondary [gP/m3] (n, nlevdecomp_full)
+  DECLARE_DEVICE_VIEW(2DReal, secondp_vr_prev) // ELM: col_ps%secondp_vr_prev — secondp_vr before PhosphorusStateUpdate3 [gP/m3] (n, nlevdecomp_full)
+  DECLARE_DEVICE_VIEW(2DReal, occlp_vr_prev) // ELM: col_ps%occlp_vr_prev — occlp_vr before PhosphorusStateUpdate3 [gP/m3] (n, nlevdecomp_full)
+  DECLARE_DEVICE_VIEW(2DReal, primp_vr_prev) // ELM: col_ps%primp_vr_prev — primp_vr before PhosphorusStateUpdate3 [gP/m3] (n, nlevdecomp_full)
+  DECLARE_DEVICE_VIEW(2DReal, secondp_vr_cur) // ELM: col_ps%secondp_vr_cur — secondp_vr after PhosphorusStateUpdate3 [gP/m3] (n, nlevdecomp_full)
+  DECLARE_DEVICE_VIEW(2DReal, occlp_vr_cur) // ELM: col_ps%occlp_vr_cur — occlp_vr after PhosphorusStateUpdate3 [gP/m3] (n, nlevdecomp_full)
+  DECLARE_DEVICE_VIEW(2DReal, primp_vr_cur) // ELM: col_ps%primp_vr_cur — primp_vr after PhosphorusStateUpdate3 [gP/m3] (n, nlevdecomp_full)
+  DECLARE_DEVICE_VIEW(1DReal, solutionp) // ELM: col_ps%solutionp — soil solution P, vertically integrated [gP/m2]
+  DECLARE_DEVICE_VIEW(1DReal, labilep) // ELM: col_ps%labilep — soil labile P, vertically integrated [gP/m2]
+  DECLARE_DEVICE_VIEW(1DReal, secondp) // ELM: col_ps%secondp — soil secondary P, vertically integrated [gP/m2]
+  DECLARE_DEVICE_VIEW(1DReal, occlp) // ELM: col_ps%occlp — soil occluded P, vertically integrated [gP/m2]
+  DECLARE_DEVICE_VIEW(1DReal, primp) // ELM: col_ps%primp — soil primary P, vertically integrated [gP/m2]
+  DECLARE_DEVICE_VIEW(1DReal, sminp) // ELM: col_ps%sminp — soil mineral P, vertically integrated [gP/m2]
 
   ColPhosphorusState() = default;
   ColPhosphorusState(int n, const BgcDims &d) : base(n, d) {
     ALLOCATE_DEVICE_VIEW_SPVAL(solutionp_vr, Array2DReal, n, d.nlevdecomp_full)
+    ALLOCATE_DEVICE_VIEW_SPVAL(labilep_vr, Array2DReal, n, d.nlevdecomp_full)
+    ALLOCATE_DEVICE_VIEW_SPVAL(secondp_vr, Array2DReal, n, d.nlevdecomp_full)
+    ALLOCATE_DEVICE_VIEW_SPVAL(occlp_vr, Array2DReal, n, d.nlevdecomp_full)
+    ALLOCATE_DEVICE_VIEW_SPVAL(primp_vr, Array2DReal, n, d.nlevdecomp_full)
+    ALLOCATE_DEVICE_VIEW_SPVAL(sminp_vr, Array2DReal, n, d.nlevdecomp_full)
+    ALLOCATE_DEVICE_VIEW_SPVAL(secondp_vr_prev, Array2DReal, n, d.nlevdecomp_full)
+    ALLOCATE_DEVICE_VIEW_SPVAL(occlp_vr_prev, Array2DReal, n, d.nlevdecomp_full)
+    ALLOCATE_DEVICE_VIEW_SPVAL(primp_vr_prev, Array2DReal, n, d.nlevdecomp_full)
+    ALLOCATE_DEVICE_VIEW_SPVAL(secondp_vr_cur, Array2DReal, n, d.nlevdecomp_full)
+    ALLOCATE_DEVICE_VIEW_SPVAL(occlp_vr_cur, Array2DReal, n, d.nlevdecomp_full)
+    ALLOCATE_DEVICE_VIEW_SPVAL(primp_vr_cur, Array2DReal, n, d.nlevdecomp_full)
+    ALLOCATE_DEVICE_VIEW_SPVAL(solutionp, Array1DReal, n)
+    ALLOCATE_DEVICE_VIEW_SPVAL(labilep, Array1DReal, n)
+    ALLOCATE_DEVICE_VIEW_SPVAL(secondp, Array1DReal, n)
+    ALLOCATE_DEVICE_VIEW_SPVAL(occlp, Array1DReal, n)
+    ALLOCATE_DEVICE_VIEW_SPVAL(primp, Array1DReal, n)
+    ALLOCATE_DEVICE_VIEW_SPVAL(sminp, Array1DReal, n)
   }
 };
 
@@ -88,6 +138,25 @@ struct ColCarbonFlux {
   DECLARE_DEVICE_VIEW(2DReal, hr_vr) // ELM: col_cf%hr_vr — heterotrophic respiration [gC/m3/s] (n, nlevdecomp_full)
   DECLARE_DEVICE_VIEW(1DReal, lithr) // ELM: col_cf%lithr — litter heterotrophic respiration [gC/m2/s]
   DECLARE_DEVICE_VIEW(1DReal, somhr) // ELM: col_cf%somhr — soil organic matter heterotrophic respiration [gC/m2/s]
+  DECLARE_DEVICE_VIEW(1DReal, gpp) // ELM: col_cf%gpp — gross primary production (p2c) [gC/m2/s]
+  DECLARE_DEVICE_VIEW(1DReal, ar) // ELM: col_cf%ar — autotrophic respiration (p2c) [gC/m2/s]
+  DECLARE_DEVICE_VIEW(1DReal, npp) // ELM: col_cf%npp — net primary production (p2c) [gC/m2/s]
+  DECLARE_DEVICE_VIEW(1DReal, vegfire) // ELM: col_cf%vegfire — patch-level fire loss (p2c, always 0) [gC/m2/s]
+  DECLARE_DEVICE_VIEW(1DReal, litfall) // ELM: col_cf%litfall — litterfall (p2c) [gC/m2/s]
+  DECLARE_DEVICE_VIEW(1DReal, hr) // ELM: col_cf%hr — heterotrophic respiration [gC/m2/s]
+  DECLARE_DEVICE_VIEW(1DReal, sr) // ELM: col_cf%sr — soil respiration, root + heterotrophic [gC/m2/s]
+  DECLARE_DEVICE_VIEW(1DReal, er) // ELM: col_cf%er — ecosystem respiration, autotrophic + heterotrophic [gC/m2/s]
+  DECLARE_DEVICE_VIEW(1DReal, litfire) // ELM: col_cf%litfire — litter fire loss (always 0) [gC/m2/s]
+  DECLARE_DEVICE_VIEW(1DReal, somfire) // ELM: col_cf%somfire — SOM fire loss (always 0) [gC/m2/s]
+  DECLARE_DEVICE_VIEW(1DReal, totfire) // ELM: col_cf%totfire — total fire loss [gC/m2/s]
+  DECLARE_DEVICE_VIEW(1DReal, nep) // ELM: col_cf%nep — net ecosystem production [gC/m2/s]
+  DECLARE_DEVICE_VIEW(1DReal, nbp) // ELM: col_cf%nbp — net biome production [gC/m2/s]
+  DECLARE_DEVICE_VIEW(1DReal, nee) // ELM: col_cf%nee — net ecosystem exchange [gC/m2/s]
+  DECLARE_DEVICE_VIEW(1DReal, landuseflux) // ELM: col_cf%landuseflux — land-use flux [gC/m2/s]
+  DECLARE_DEVICE_VIEW(1DReal, landuptake) // ELM: col_cf%landuptake — land uptake, NEE minus land use [gC/m2/s]
+  DECLARE_DEVICE_VIEW(1DReal, cwdc_loss) // ELM: col_cf%cwdc_loss — CWD loss [gC/m2/s]
+  DECLARE_DEVICE_VIEW(1DReal, cwdc_hr) // ELM: col_cf%cwdc_hr — CWD heterotrophic respiration (0) [gC/m2/s]
+  DECLARE_DEVICE_VIEW(1DReal, litterc_loss) // ELM: col_cf%litterc_loss — litter loss [gC/m2/s]
 
   ColCarbonFlux() = default;
   ColCarbonFlux(int n, const BgcDims &d) : base(n, d) {
@@ -106,6 +175,25 @@ struct ColCarbonFlux {
     ALLOCATE_DEVICE_VIEW_SPVAL(hr_vr, Array2DReal, n, d.nlevdecomp_full)
     ALLOCATE_DEVICE_VIEW_SPVAL(lithr, Array1DReal, n)
     ALLOCATE_DEVICE_VIEW_SPVAL(somhr, Array1DReal, n)
+    ALLOCATE_DEVICE_VIEW_SPVAL(gpp, Array1DReal, n)
+    ALLOCATE_DEVICE_VIEW_SPVAL(ar, Array1DReal, n)
+    ALLOCATE_DEVICE_VIEW_SPVAL(npp, Array1DReal, n)
+    ALLOCATE_DEVICE_VIEW_SPVAL(vegfire, Array1DReal, n)
+    ALLOCATE_DEVICE_VIEW_SPVAL(litfall, Array1DReal, n)
+    ALLOCATE_DEVICE_VIEW_SPVAL(hr, Array1DReal, n)
+    ALLOCATE_DEVICE_VIEW_SPVAL(sr, Array1DReal, n)
+    ALLOCATE_DEVICE_VIEW_SPVAL(er, Array1DReal, n)
+    ALLOCATE_DEVICE_VIEW_SPVAL(litfire, Array1DReal, n)
+    ALLOCATE_DEVICE_VIEW_SPVAL(somfire, Array1DReal, n)
+    ALLOCATE_DEVICE_VIEW_SPVAL(totfire, Array1DReal, n)
+    ALLOCATE_DEVICE_VIEW_SPVAL(nep, Array1DReal, n)
+    ALLOCATE_DEVICE_VIEW_SPVAL(nbp, Array1DReal, n)
+    ALLOCATE_DEVICE_VIEW_SPVAL(nee, Array1DReal, n)
+    ALLOCATE_DEVICE_VIEW_SPVAL(landuseflux, Array1DReal, n)
+    ALLOCATE_DEVICE_VIEW_SPVAL(landuptake, Array1DReal, n)
+    ALLOCATE_DEVICE_VIEW_SPVAL(cwdc_loss, Array1DReal, n)
+    ALLOCATE_DEVICE_VIEW_SPVAL(cwdc_hr, Array1DReal, n)
+    ALLOCATE_DEVICE_VIEW_SPVAL(litterc_loss, Array1DReal, n)
   }
 };
 
@@ -146,6 +234,19 @@ struct ColNitrogenFlux {
   DECLARE_DEVICE_VIEW(2DReal, diffus)                         // ELM: col_nf%diffus — diffusivity, fraction of total diffusivity [-] (NitrifDenitrif; the type says m2/s) (n, nlevdecomp_full)
   DECLARE_DEVICE_VIEW(2DReal, ratio_k1)                       // ELM: col_nf%ratio_k1 — N2:N2O ratio factor, from diffusivity [-] (n, nlevdecomp_full)
   DECLARE_DEVICE_VIEW(2DReal, ratio_no3_co2)                  // ELM: col_nf%ratio_no3_co2 — NO3 : CO2 ratio [-] (n, nlevdecomp_full)
+  DECLARE_DEVICE_VIEW(1DReal, denit) // ELM: col_nf%denit — total denitrification [gN/m2/s]
+  DECLARE_DEVICE_VIEW(1DReal, f_nit) // ELM: col_nf%f_nit — nitrification, vertically integrated [gN/m2/s]
+  DECLARE_DEVICE_VIEW(1DReal, f_denit) // ELM: col_nf%f_denit — denitrification, vertically integrated [gN/m2/s]
+  DECLARE_DEVICE_VIEW(1DReal, pot_f_nit) // ELM: col_nf%pot_f_nit — potential nitrification, vertically integrated [gN/m2/s]
+  DECLARE_DEVICE_VIEW(1DReal, pot_f_denit) // ELM: col_nf%pot_f_denit — potential denitrification, vertically integrated [gN/m2/s]
+  DECLARE_DEVICE_VIEW(1DReal, f_n2o_nit) // ELM: col_nf%f_n2o_nit — N2O from nitrification, vertically integrated [gN/m2/s]
+  DECLARE_DEVICE_VIEW(1DReal, f_n2o_denit) // ELM: col_nf%f_n2o_denit — N2O from denitrification, vertically integrated [gN/m2/s]
+  DECLARE_DEVICE_VIEW(2DReal, smin_no3_leached_vr) // ELM: col_nf%smin_no3_leached_vr — NO3 leaching [gN/m3/s] (n, nlevdecomp_full)
+  DECLARE_DEVICE_VIEW(2DReal, smin_no3_runoff_vr) // ELM: col_nf%smin_no3_runoff_vr — NO3 loss to surface runoff [gN/m3/s] (n, nlevdecomp_full)
+  DECLARE_DEVICE_VIEW(1DReal, smin_no3_leached) // ELM: col_nf%smin_no3_leached — NO3 leaching, vertically integrated [gN/m2/s]
+  DECLARE_DEVICE_VIEW(1DReal, smin_no3_runoff) // ELM: col_nf%smin_no3_runoff — NO3 runoff loss, vertically integrated [gN/m2/s]
+  DECLARE_DEVICE_VIEW(1DReal, smin_no3_to_plant) // ELM: col_nf%smin_no3_to_plant — plant uptake of NO3, vertically integrated [gN/m2/s]
+  DECLARE_DEVICE_VIEW(1DReal, smin_nh4_to_plant) // ELM: col_nf%smin_nh4_to_plant — plant uptake of NH4, vertically integrated [gN/m2/s]
 
   ColNitrogenFlux() = default;
   ColNitrogenFlux(int n, const BgcDims &d) : base(n, d), nutrient(n, d) {
@@ -181,6 +282,19 @@ struct ColNitrogenFlux {
     ALLOCATE_DEVICE_VIEW_SPVAL(diffus,                        Array2DReal, n, nl)
     ALLOCATE_DEVICE_VIEW_SPVAL(ratio_k1,                      Array2DReal, n, nl)
     ALLOCATE_DEVICE_VIEW_SPVAL(ratio_no3_co2,                 Array2DReal, n, nl)
+    ALLOCATE_DEVICE_VIEW_SPVAL(denit, Array1DReal, n)
+    ALLOCATE_DEVICE_VIEW_SPVAL(f_nit, Array1DReal, n)
+    ALLOCATE_DEVICE_VIEW_SPVAL(f_denit, Array1DReal, n)
+    ALLOCATE_DEVICE_VIEW_SPVAL(pot_f_nit, Array1DReal, n)
+    ALLOCATE_DEVICE_VIEW_SPVAL(pot_f_denit, Array1DReal, n)
+    ALLOCATE_DEVICE_VIEW_SPVAL(f_n2o_nit, Array1DReal, n)
+    ALLOCATE_DEVICE_VIEW_SPVAL(f_n2o_denit, Array1DReal, n)
+    ALLOCATE_DEVICE_VIEW_SPVAL(smin_no3_leached_vr, Array2DReal, n, d.nlevdecomp_full)
+    ALLOCATE_DEVICE_VIEW_SPVAL(smin_no3_runoff_vr, Array2DReal, n, d.nlevdecomp_full)
+    ALLOCATE_DEVICE_VIEW_SPVAL(smin_no3_leached, Array1DReal, n)
+    ALLOCATE_DEVICE_VIEW_SPVAL(smin_no3_runoff, Array1DReal, n)
+    ALLOCATE_DEVICE_VIEW_SPVAL(smin_no3_to_plant, Array1DReal, n)
+    ALLOCATE_DEVICE_VIEW_SPVAL(smin_nh4_to_plant, Array1DReal, n)
   }
 };
 
@@ -189,9 +303,46 @@ struct ColNitrogenFlux {
 struct ColPhosphorusFlux {
   ColElementFlux base;
   ColNutrientFlux nutrient;
+  DECLARE_DEVICE_VIEW(2DReal, primp_to_labilep_vr) // ELM: col_pf%primp_to_labilep_vr — weathering of primary P [gP/m3/s] (n, nlevdecomp_full)
+  DECLARE_DEVICE_VIEW(2DReal, labilep_to_secondp_vr) // ELM: col_pf%labilep_to_secondp_vr — adsorption, labile to secondary P [gP/m3/s] (n, nlevdecomp_full)
+  DECLARE_DEVICE_VIEW(2DReal, secondp_to_labilep_vr) // ELM: col_pf%secondp_to_labilep_vr — desorption, secondary to labile P [gP/m3/s] (n, nlevdecomp_full)
+  DECLARE_DEVICE_VIEW(2DReal, secondp_to_occlp_vr) // ELM: col_pf%secondp_to_occlp_vr — occlusion of secondary P [gP/m3/s] (n, nlevdecomp_full)
+  DECLARE_DEVICE_VIEW(2DReal, sminp_leached_vr) // ELM: col_pf%sminp_leached_vr — solution P leaching [gP/m3/s] (n, nlevdecomp_full)
+  DECLARE_DEVICE_VIEW(2DReal, biochem_pmin_vr) // ELM: col_pf%biochem_pmin_vr — biochemical P mineralization [gP/m3/s] (n, nlevdecomp_full)
+  DECLARE_DEVICE_VIEW(3DReal, biochem_pmin_ppools_vr) // ELM: col_pf%biochem_pmin_ppools_vr — biochemical P mineralization per pool [gP/m3/s] (n, nlevdecomp_full, ndecomp_pools)
+  DECLARE_DEVICE_VIEW(2DReal, adsorb_to_labilep_vr) // ELM: col_pf%adsorb_to_labilep_vr — adsorption to labile P [gP/m3/s] (n, nlevdecomp_full)
+  DECLARE_DEVICE_VIEW(2DReal, desorb_to_solutionp_vr) // ELM: col_pf%desorb_to_solutionp_vr — desorption to solution P [gP/m3/s] (n, nlevdecomp_full)
+  DECLARE_DEVICE_VIEW(1DReal, primp_to_labilep) // ELM: col_pf%primp_to_labilep — weathering, vertically integrated [gP/m2/s]
+  DECLARE_DEVICE_VIEW(1DReal, labilep_to_secondp) // ELM: col_pf%labilep_to_secondp — adsorption, vertically integrated [gP/m2/s]
+  DECLARE_DEVICE_VIEW(1DReal, secondp_to_labilep) // ELM: col_pf%secondp_to_labilep — desorption, vertically integrated [gP/m2/s]
+  DECLARE_DEVICE_VIEW(1DReal, secondp_to_occlp) // ELM: col_pf%secondp_to_occlp — occlusion, vertically integrated [gP/m2/s]
+  DECLARE_DEVICE_VIEW(1DReal, sminp_leached) // ELM: col_pf%sminp_leached — P leaching, vertically integrated [gP/m2/s]
+  DECLARE_DEVICE_VIEW(1DReal, biochem_pmin) // ELM: col_pf%biochem_pmin — biochemical P mineralization, vertically integrated [gP/m2/s]
+  DECLARE_DEVICE_VIEW(1DReal, adsorb_to_labilep) // ELM: col_pf%adsorb_to_labilep — adsorption to labile P, vertically integrated [gP/m2/s]
+  DECLARE_DEVICE_VIEW(1DReal, desorb_to_solutionp) // ELM: col_pf%desorb_to_solutionp — desorption to solution P, vertically integrated [gP/m2/s]
+  DECLARE_DEVICE_VIEW(1DReal, smin_p_to_plant) // ELM: col_pf%smin_p_to_plant — plant uptake of soil mineral P, vertically integrated (ELM also has sminp_to_plant) [gP/m2/s]
 
   ColPhosphorusFlux() = default;
-  ColPhosphorusFlux(int n, const BgcDims &d) : base(n, d), nutrient(n, d) {}
+  ColPhosphorusFlux(int n, const BgcDims &d) : base(n, d), nutrient(n, d) {
+    ALLOCATE_DEVICE_VIEW_SPVAL(primp_to_labilep_vr, Array2DReal, n, d.nlevdecomp_full)
+    ALLOCATE_DEVICE_VIEW_SPVAL(labilep_to_secondp_vr, Array2DReal, n, d.nlevdecomp_full)
+    ALLOCATE_DEVICE_VIEW_SPVAL(secondp_to_labilep_vr, Array2DReal, n, d.nlevdecomp_full)
+    ALLOCATE_DEVICE_VIEW_SPVAL(secondp_to_occlp_vr, Array2DReal, n, d.nlevdecomp_full)
+    ALLOCATE_DEVICE_VIEW_SPVAL(sminp_leached_vr, Array2DReal, n, d.nlevdecomp_full)
+    ALLOCATE_DEVICE_VIEW_SPVAL(biochem_pmin_vr, Array2DReal, n, d.nlevdecomp_full)
+    ALLOCATE_DEVICE_VIEW_SPVAL(biochem_pmin_ppools_vr, Array3DReal, n, d.nlevdecomp_full, d.ndecomp_pools)
+    ALLOCATE_DEVICE_VIEW_SPVAL(adsorb_to_labilep_vr, Array2DReal, n, d.nlevdecomp_full)
+    ALLOCATE_DEVICE_VIEW_SPVAL(desorb_to_solutionp_vr, Array2DReal, n, d.nlevdecomp_full)
+    ALLOCATE_DEVICE_VIEW_SPVAL(primp_to_labilep, Array1DReal, n)
+    ALLOCATE_DEVICE_VIEW_SPVAL(labilep_to_secondp, Array1DReal, n)
+    ALLOCATE_DEVICE_VIEW_SPVAL(secondp_to_labilep, Array1DReal, n)
+    ALLOCATE_DEVICE_VIEW_SPVAL(secondp_to_occlp, Array1DReal, n)
+    ALLOCATE_DEVICE_VIEW_SPVAL(sminp_leached, Array1DReal, n)
+    ALLOCATE_DEVICE_VIEW_SPVAL(biochem_pmin, Array1DReal, n)
+    ALLOCATE_DEVICE_VIEW_SPVAL(adsorb_to_labilep, Array1DReal, n)
+    ALLOCATE_DEVICE_VIEW_SPVAL(desorb_to_solutionp, Array1DReal, n)
+    ALLOCATE_DEVICE_VIEW_SPVAL(smin_p_to_plant, Array1DReal, n)
+  }
 };
 
 /// cnstate_vars, column members (B-11: added with the group that uses them).

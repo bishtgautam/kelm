@@ -263,7 +263,9 @@ TEST_F(RestartRegistryTest, BgcAllocationShapesKindsAndRoundTrip) {
     std::vector<double> out(len, 0.0);
     kELMRestartFieldGet(elm, i, out.data(), len, &ierr);
     ASSERT_EQ(ierr, KELM_SUCCESS) << nm;
-    for (int k = 0; k < len; ++k) ASSERT_EQ(out[k], 1.0e36) << nm << " starts at SPVAL";
+    // ELM integers (peaklai, frac_veg_nosno_alb) start at 0, the rest at SPVAL
+    const bool is_int = nm == "bgcpatch:cnstate.peaklai" || nm == "bgcpatch:canopy.frac_veg_nosno_alb";
+    for (int k = 0; k < len; ++k) ASSERT_EQ(out[k], is_int ? 0.0 : 1.0e36) << nm << " starts at its fill";
     std::vector<double> in(len);
     for (int k = 0; k < len; ++k) in[k] = static_cast<double>((i * 7 + k * 3) % 997 + 1);
     kELMRestartFieldSet(elm, i, in.data(), len, &ierr);
@@ -353,7 +355,7 @@ TEST_F(RestartRegistryTest, BgcRestartRoundTrip) {
   const auto file = write(elm);
   int nbgc_state = 0;
   for (const auto &kv : file) nbgc_state += is_bgc(kv.first);
-  EXPECT_EQ(nbgc_state, 149) << "BGC STATE fields written (B3b: 60; B4 (d): +65; (f): +9; (g): +12; (i): +3)";
+  EXPECT_EQ(nbgc_state, 185) << "BGC STATE fields written (B3b: 60; B4 (d): +65; (f): +9; (g): +12; (i): +3; (h): +27; VegStructUpdate: +9)";
 
   // Model B: fresh, BGC mode, read strictly by name.
   kELMType b = nullptr;
@@ -399,7 +401,7 @@ TEST_F(RestartRegistryTest, BgcRestartRoundTrip) {
       for (int k = 0; k < len; ++k) ASSERT_EQ(vb[k], 1.0e36) << nm << "[" << k << "] was read";
     }
   }
-  EXPECT_EQ(nstate, 149);
+  EXPECT_EQ(nstate, 185);
   EXPECT_GE(nother, 140);
   kELMDestroy(&b, &ierr);
 }

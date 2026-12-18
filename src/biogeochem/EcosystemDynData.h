@@ -26,7 +26,9 @@
 #include "biogeochem/FireImpl.h"
 #include "biogeochem/GapMortalityImpl.h"
 #include "biogeochem/PhenologyImpl.h"
+#include "biogeochem/PhosphorusDynamicsImpl.h"
 #include "biogeochem/SoilLittVertTranspImpl.h"
+#include "biogeochem/VegStructUpdateImpl.h"
 #include "biogeochem/SoilLittDecompImpl.h"
 #include "biogeochem/VerticalProfileImpl.h"
 
@@ -51,6 +53,8 @@ struct BgcParams {
   SoilLittVertTranspParams svt{};  // ELM: SoilLittVertTranspParamsInst
   GapMortalityParams gapm{};       // GapMortality (CNGapMortParamsInst, r_mort_soilorder)
   FireParams fire{};               // FireArea, FireFluxes (elm_varctl switches)
+  SoilorderConParams so{};         // the mineral-P transforms and PhosphorusStateUpdate3 (soilordercon)
+  double sf_no3 = 0.0;             // ELM: CNNDynamicsParamsInst%sf_no3 (soluble fraction of NO3) [-]
   DECLARE_DEVICE_VIEW(1DReal, zsoi)           // ELM: elm_varcon zsoi [m] (nlevdecomp_full)
   DECLARE_DEVICE_VIEW(1DReal, zisoi)          // ELM: elm_varcon zisoi(0:) [m]; index j is ELM level j
   DECLARE_DEVICE_VIEW(1DReal, dzsoi_decomp)   // ELM: elm_varcon dzsoi_decomp [m] (nlevdecomp_full)
@@ -59,6 +63,7 @@ struct BgcParams {
   Kokkos::View<PhenologyPftParams *> phen_pft;  // ELM: veg_vp, by itype (phenology, litter split)
   Kokkos::View<GapMortalityPftParams *> gapm_pft;  // ELM: veg_vp, by itype (mortality_rate_soilorder)
   Kokkos::View<FirePftParams *> fire_pft;          // ELM: veg_vp / pftvarcon, by itype (fire)
+  Kokkos::View<VegStructPftParams *> vegstruct_pft;  // ELM: veg_vp / pftvarcon, by itype (VegStructUpdate)
 
   BgcParams() = default;
   /// Allocates the arrays: nfull = nlevdecomp_full, npft = mxpft + 1.
@@ -71,6 +76,7 @@ struct BgcParams {
     phen_pft = Kokkos::View<PhenologyPftParams *>("phen_pft", npft);
     gapm_pft = Kokkos::View<GapMortalityPftParams *>("gapm_pft", npft);
     fire_pft = Kokkos::View<FirePftParams *>("fire_pft", npft);
+    vegstruct_pft = Kokkos::View<VegStructPftParams *>("vegstruct_pft", npft);
   }
 };
 
@@ -120,6 +126,10 @@ struct BgcInputs {
   DECLARE_DEVICE_VIEW(1DReal, wf)          // ELM: col_ws%wf
   DECLARE_DEVICE_VIEW(1DReal, wf2)         // ELM: col_ws%wf2
   DECLARE_DEVICE_VIEW(1DReal, t_soi17cm)   // ELM: col_es%t_soi17cm [K]
+  DECLARE_DEVICE_VIEW(1DReal, qflx_drain)  // ELM: col_wf%qflx_drain (subsurface drainage) [mm/s]
+  DECLARE_DEVICE_VIEW(1DReal, qflx_surf)   // ELM: col_wf%qflx_surf (surface runoff) [mm/s]
+  DECLARE_DEVICE_VIEW(1DReal, snow_depth)  // ELM: col_ws%snow_depth [m]
+  DECLARE_DEVICE_VIEW(1DReal, forc_hgt_u_patch)  // ELM: frictionvel_vars%forc_hgt_u_patch — wind observation height [m]
   DECLARE_DEVICE_VIEW(2DReal, t_soisno)    // ELM: col_es%t_soisno, soil layers [K] (n, NLEVGRND)
   DECLARE_DEVICE_VIEW(2DReal, h2osoi_vol)  // ELM: col_ws%h2osoi_vol [m3/m3] (n, NLEVGRND)
   DECLARE_DEVICE_VIEW(2DReal, h2osoi_liq)  // ELM: col_ws%h2osoi_liq, soil layers [kg/m2] (n, NLEVGRND)
@@ -183,6 +193,10 @@ struct BgcInputs {
     ALLOCATE_DEVICE_VIEW(wf, Array1DReal, nc)
     ALLOCATE_DEVICE_VIEW(wf2, Array1DReal, nc)
     ALLOCATE_DEVICE_VIEW(t_soi17cm, Array1DReal, nc)
+    ALLOCATE_DEVICE_VIEW(qflx_drain, Array1DReal, nc)
+    ALLOCATE_DEVICE_VIEW(qflx_surf, Array1DReal, nc)
+    ALLOCATE_DEVICE_VIEW(snow_depth, Array1DReal, nc)
+    ALLOCATE_DEVICE_VIEW(forc_hgt_u_patch, Array1DReal, np)
     ALLOCATE_DEVICE_VIEW(t_soisno, Array2DReal, nc, ng)
     ALLOCATE_DEVICE_VIEW(h2osoi_vol, Array2DReal, nc, ng)
     ALLOCATE_DEVICE_VIEW(h2osoi_liq, Array2DReal, nc, ng)
