@@ -212,6 +212,89 @@ TEST_F(RestartRegistryTest, RejectsBadIndexAndLength) {
   EXPECT_EQ(ierr, KELM_ERR_INVALID_ARGUMENT);
 }
 
+/// BGC mode (BGC plan §3a, B3b). In SP mode the BGC containers are empty, so
+/// SP restart files are unchanged; kELMAllocateBgc sizes them over the
+/// natural patches and columns with ELM's extents, filled with SPVAL, and
+/// rank-3 views travel as (n1, n2*n3).
+TEST_F(RestartRegistryTest, BgcContainersEmptyUntilAllocated) {
+  int nbgc = 0;
+  for (int i = 0, n = count(); i < n; ++i) {
+    int n1, n2;
+    const std::string nm = info(i, n1, n2);
+    if (nm.rfind("bgcpatch:", 0) != 0 && nm.rfind("bgccol:", 0) != 0) continue;
+    ++nbgc;
+    EXPECT_EQ(n1, 0) << nm << " is allocated without kELMAllocateBgc";
+  }
+  EXPECT_GE(nbgc, 200);
+}
+
+TEST_F(RestartRegistryTest, BgcAllocationShapesKindsAndRoundTrip) {
+  // The CTC/RD configuration: nlevdecomp = nlevsoi, nlevdecomp_full = nlevgrnd.
+  constexpr int NLEVD = 10, NLEVDF = 15, NPOOLS = 8, NTRANS = 9;
+  kELMAllocateBgc(elm, NLEVD, NLEVDF, NPOOLS, NTRANS, &ierr);
+  ASSERT_EQ(ierr, KELM_SUCCESS);
+
+  auto n2_of = [&](const std::string &nm) {
+    int n1, n2;
+    const int i = find(nm);
+    EXPECT_GE(i, 0) << nm;
+    info(i, n1, n2);
+    return n2;
+  };
+  EXPECT_EQ(n2_of("bgcpatch:ns.base.leaf"), 0);
+  EXPECT_EQ(n2_of("bgcpatch:cnstate.froot_prof"), NLEVDF);
+  EXPECT_EQ(n2_of("bgccol:cs.base.decomp_pools_vr"), NLEVDF * NPOOLS);
+  EXPECT_EQ(n2_of("bgccol:nf.base.decomp_cascade_transfer_vr"), NLEVDF * NTRANS);
+  EXPECT_EQ(n2_of("bgccol:cf.decomp_k"), NLEVDF * NTRANS);
+  EXPECT_EQ(n2_of("bgccol:pf.nutrient.col_plant_demand_vr"), NLEVD);
+  EXPECT_EQ(n2_of("bgccol:pf.nutrient.pmf_decomp_cascade"), NLEVD * NTRANS);
+  EXPECT_EQ(n2_of("bgccol:cf.fphr"), 15);  // nlevgrnd
+
+  int nbgc = 0;
+  for (int i = 0, n = count(); i < n; ++i) {
+    int n1, n2, kind;
+    const std::string nm = info(i, n1, n2, kind);
+    const bool patch = nm.rfind("bgcpatch:", 0) == 0;
+    if (!patch && nm.rfind("bgccol:", 0) != 0) continue;
+    ++nbgc;
+    EXPECT_EQ(kind, patch ? KELM_RESTART_KIND_NATPATCH : KELM_RESTART_KIND_NATCOL) << nm;
+    EXPECT_EQ(n1, patch ? NP : NC) << nm;
+    const int len = n1 * (n2 > 0 ? n2 : 1);
+    std::vector<double> out(len, 0.0);
+    kELMRestartFieldGet(elm, i, out.data(), len, &ierr);
+    ASSERT_EQ(ierr, KELM_SUCCESS) << nm;
+    for (int k = 0; k < len; ++k) ASSERT_EQ(out[k], 1.0e36) << nm << " starts at SPVAL";
+    std::vector<double> in(len);
+    for (int k = 0; k < len; ++k) in[k] = static_cast<double>((i * 7 + k * 3) % 997 + 1);
+    kELMRestartFieldSet(elm, i, in.data(), len, &ierr);
+    ASSERT_EQ(ierr, KELM_SUCCESS) << nm;
+    kELMRestartFieldGet(elm, i, out.data(), len, &ierr);
+    for (int k = 0; k < len; ++k) ASSERT_EQ(out[k], in[k]) << nm << "[" << k << "]";
+  }
+  EXPECT_GE(nbgc, 200);
+
+  auto cls = [&](const std::string &nm) {
+    int c = 0;
+    kELMRestartFieldClass(elm, find(nm), &c, &ierr);
+    return c;
+  };
+  EXPECT_EQ(cls("bgcpatch:cs.base.leaf"), KELM_RESTART_CLASS_STATE);
+  EXPECT_EQ(cls("bgcpatch:pf.base.plant_alloc"), KELM_RESTART_CLASS_STATE);
+  EXPECT_EQ(cls("bgcpatch:nf.base.pool_to_leaf"), KELM_RESTART_CLASS_SCRATCH);
+  EXPECT_EQ(cls("bgcpatch:cnstate.leaf_prof"), KELM_RESTART_CLASS_SCRATCH);
+  EXPECT_EQ(cls("bgccol:ps.base.decomp_pools_vr"), KELM_RESTART_CLASS_STATE);
+  EXPECT_EQ(cls("bgccol:nf.pot_f_nit_vr"), KELM_RESTART_CLASS_STATE);
+  EXPECT_EQ(cls("bgccol:nf.f_denit_vr"), KELM_RESTART_CLASS_SCRATCH);
+  EXPECT_EQ(cls("bgccol:cnstate.scalaravg"), KELM_RESTART_CLASS_STATE);
+}
+
+TEST_F(RestartRegistryTest, BgcAllocationRejectsBadExtents) {
+  kELMAllocateBgc(elm, 15, 10, 8, 9, &ierr);  // nlevdecomp_full < nlevdecomp
+  EXPECT_EQ(ierr, KELM_ERR_INVALID_ARGUMENT);
+  kELMAllocateBgc(elm, 10, 15, 0, 9, &ierr);
+  EXPECT_EQ(ierr, KELM_ERR_INVALID_ARGUMENT);
+}
+
 } // namespace
 
 int main(int argc, char **argv) {

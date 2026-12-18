@@ -17,6 +17,8 @@
 #include "data_types/UrbanData.h"
 #include "data_types/LakeColumnData.h"
 #include "data_types/GlacierColumnData.h"
+#include "data_types/BgcPatchData.h"
+#include "data_types/BgcColumnData.h"
 #include "biogeochem/DUSTImpl.h"
 
 // Standalone kernel data structs kept for legacy standalone validation tests.
@@ -108,6 +110,12 @@ struct _p_kELM {
   // The glacier surface (glacier plan, G-D1): ELM's plain istice landunit,
   // one column and its bare-ice patch per glacier landunit, packed by column.
   GlacierColumnData glacier;
+  // BGC mode (BGC plan §3a): C/N/P state and fluxes on the natural patches
+  // and columns, indexed as naturalPatch / naturalCol. Empty (every view
+  // size 0, skipped by the restart) unless AllocateBgc ran.
+  BgcPatchData  bgcPatch;
+  BgcColumnData bgcColumn;
+  bool bgcAllocated = false;
   // Dust (ELM DUSTMod): the one-time constants and the emission scheme, the
   // natural surface's emission and dry deposition, and the other surfaces'
   // dry deposition. Per-step diagnostics, never restarted (DUSTData.h).
@@ -289,6 +297,14 @@ struct _p_kELM {
 
   /// Allocate the cell-level container (rank-local gridcells).
   void AllocateCells(int n) { cell = CellData(n); }
+
+  /// Allocate the BGC containers over the natural patches and columns
+  /// (BGC mode only; SP runs never call it, so their restarts are unchanged).
+  void AllocateBgc(const BgcDims &d) {
+    bgcPatch = BgcPatchData(numNaturalPatches, d);
+    bgcColumn = BgcColumnData(numNaturalColumns, d);
+    bgcAllocated = true;
+  }
 
   /// Allocate cross-level forcing and active filters for shared kernels.
   void AllocateSharedMetadata(int numTopos, int numGrid,

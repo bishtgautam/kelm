@@ -64,6 +64,10 @@ CONTAINERS = [
     # The glacier surface: one column and its bare-ice patch per glacier
     # landunit (glacier plan, G1).
     ('GlacierColumnData.h',    'GlacierColumnData',    'glacier',      'glccol'),
+    # BGC mode (BGC plan §3a): C/N/P records on the natural patches and
+    # columns. Unallocated (size 0, skipped) unless kELMAllocateBgc ran.
+    ('BgcPatchData.h',         'BgcPatchData',         'bgcPatch',     'bgcpatch'),
+    ('BgcColumnData.h',        'BgcColumnData',        'bgcColumn',    'bgccol'),
 ]
 # LakePersistentData (lakeState) is NOT here: since Stage 6.5 the coupled path
 # holds lake state in lakeCol, and lakeState serves only the
@@ -92,6 +96,10 @@ KIND_OF_EXTENT = {
     ('lakecol',  'nc'):                    'LAKECOL',
     ('glccol',   'nc'):                    'GLCCOL',
     ('glccol',   'n'):                     'GLCCOL',
+    # The BGC records take their entity count as `n`; the containers are
+    # indexed by natural patch and natural column.
+    ('bgcpatch', 'n'):                     'NATPATCH',
+    ('bgccol',   'n'):                     'NATCOL',
 }
 
 # Views holding rank-local subgrid indices, whatever their extent.

@@ -56,7 +56,8 @@ struct RestartField {
   std::string name;
   int kind = KELM_RESTART_KIND_TOPO; // kELMRestartKind: what the leading index runs over
   int cls = KELM_RESTART_CLASS_STATE; // kELMRestartClass: whether it is restarted
-  // n1, n2 (n2 = 0 for rank 1); both 0 when the view is not allocated.
+  // n1, n2 (n2 = 0 for rank 1; extent(1)*extent(2) for rank 3, the BGC
+  // decomposition views); both 0 when the view is not allocated.
   std::function<void(_p_kELM &, int &, int &)> extents;
   std::function<void(_p_kELM &, double *)> get;
   std::function<void(_p_kELM &, const double *)> set;
@@ -68,7 +69,9 @@ struct RestartField {
 template <class V> void Extents(const V &v, int &n1, int &n2) {
   if (v.data() == nullptr || v.size() == 0) { n1 = 0; n2 = 0; return; }
   n1 = static_cast<int>(v.extent(0));
-  n2 = (V::rank == 2) ? static_cast<int>(v.extent(1)) : 0;
+  if constexpr (V::rank == 1) n2 = 0;
+  else if constexpr (V::rank == 2) n2 = static_cast<int>(v.extent(1));
+  else n2 = static_cast<int>(v.extent(1) * v.extent(2));
 }
 
 template <class V> void CopyOut(const V &v, double *buf) {
@@ -76,10 +79,17 @@ template <class V> void CopyOut(const V &v, double *buf) {
   auto h = Kokkos::create_mirror_view_and_copy(Kokkos::HostSpace(), v);
   if constexpr (V::rank == 1) {
     for (size_t i = 0; i < h.extent(0); ++i) buf[i] = static_cast<double>(h(i));
-  } else {
+  } else if constexpr (V::rank == 2) {
     const size_t n2 = h.extent(1);
     for (size_t i = 0; i < h.extent(0); ++i)
       for (size_t j = 0; j < n2; ++j) buf[i * n2 + j] = static_cast<double>(h(i, j));
+  } else {
+    // Rank 3 flattens row-major over the last two indices: (i, j*n3 + k).
+    const size_t n2 = h.extent(1), n3 = h.extent(2);
+    for (size_t i = 0; i < h.extent(0); ++i)
+      for (size_t j = 0; j < n2; ++j)
+        for (size_t k = 0; k < n3; ++k)
+          buf[(i * n2 + j) * n3 + k] = static_cast<double>(h(i, j, k));
   }
 }
 
@@ -89,10 +99,16 @@ template <class V> void CopyIn(const V &v, const double *buf) {
   auto h = Kokkos::create_mirror_view(Kokkos::HostSpace(), v);
   if constexpr (V::rank == 1) {
     for (size_t i = 0; i < h.extent(0); ++i) h(i) = static_cast<T>(buf[i]);
-  } else {
+  } else if constexpr (V::rank == 2) {
     const size_t n2 = h.extent(1);
     for (size_t i = 0; i < h.extent(0); ++i)
       for (size_t j = 0; j < n2; ++j) h(i, j) = static_cast<T>(buf[i * n2 + j]);
+  } else {
+    const size_t n2 = h.extent(1), n3 = h.extent(2);
+    for (size_t i = 0; i < h.extent(0); ++i)
+      for (size_t j = 0; j < n2; ++j)
+        for (size_t k = 0; k < n3; ++k)
+          h(i, j, k) = static_cast<T>(buf[(i * n2 + j) * n3 + k]);
   }
   Kokkos::deep_copy(v, h);
 }
@@ -135,8 +151,9 @@ template <class V> long Untouched(const V &v, long &total) {
 }
 template <class F> RestartField Make(const char *name, int kind, int cls, F f) {
   using V = std::decay_t<decltype(f(std::declval<_p_kELM &>()))>;
-  static_assert(V::rank == 1 || V::rank == 2,
-                "restart registry handles rank-1 and rank-2 views only");
+  static_assert(V::rank >= 1 && V::rank <= 3,
+                "restart registry handles rank-1 to rank-3 views only "
+                "(rank 3 is written as (n1, n2*n3))");
   RestartField r;
   r.name = name;
   r.kind = kind;

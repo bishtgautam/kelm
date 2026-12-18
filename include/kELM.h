@@ -2366,6 +2366,15 @@ KELM_EXTERN void kELMTopographicEffectsOnRadiation(kELMType elm, double jday, do
 /// The cell-level container (forcing, derived quantities, statics), one entry
 /// per rank-local gridcell; call once after kELMCreate.
 KELM_EXTERN void kELMAllocateCells(kELMType elm, int numCells, kELMErrorCode *status);
+/// BGC mode (BGC plan §3a): allocate the BGC patch and column containers over
+/// the natural patches and columns, with ELM's decomposition extents
+/// (elm_varpar nlevdecomp, nlevdecomp_full, ndecomp_pools,
+/// ndecomp_cascade_transitions). Views start at SPVAL, as ELM allocates them.
+/// Call once after kELMCreate, in BGC mode only: SP runs leave the
+/// containers empty, so their restart files are unchanged.
+KELM_EXTERN void kELMAllocateBgc(kELMType elm, int nlevdecomp, int nlevdecomp_full,
+                                 int ndecomp_pools, int ndecomp_cascade_transitions,
+                                 kELMErrorCode *status);
 /// Natural columns' and patches' forcing / static parameters from their cell.
 KELM_EXTERN void kELMGatherNaturalForcing(kELMType elm, kELMErrorCode *status);
 KELM_EXTERN void kELMGatherNaturalStatics(kELMType elm, kELMErrorCode *status);

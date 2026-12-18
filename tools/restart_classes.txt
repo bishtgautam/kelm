@@ -262,3 +262,29 @@ STATE   urban:taf urban:qaf
 SCRATCH urban:forc* urban:coszen urban:fwetRoof urban:fwetImproad
 SCRATCH urban:ustarUrban urban:ramu urban:tBuilding urban:coolOn urban:heatOn
 SCRATCH urban:eflxWasteheat urban:eflxHeatFromAc urban:eflxTraffic
+
+# ---------------------------------------------------------------------------
+# BGC mode (BGC plan §3a.4; B3a member table, plans/archive). Allocated only
+# in BGC mode. The reference is ELM's *_restart subroutines: pools are STATE,
+# and so are the flux and cnstate members ELM restarts; the rest are
+# recomputed each step before they are read.
+# ---------------------------------------------------------------------------
+STATE   bgcpatch:cs.* bgcpatch:ns.* bgcpatch:ps.*
+STATE   bgcpatch:?f.base.plant_alloc
+STATE   bgcpatch:?f.nutrient.avail_retrans bgcpatch:?f.nutrient.plant_demand
+STATE   bgcpatch:cf.annsum_npp bgcpatch:cf.availc bgcpatch:cf.excess_cflux
+STATE   bgcpatch:cf.gpp_before_downreg bgcpatch:cf.xsmrpool_recover
+SCRATCH bgcpatch:?f.*
+STATE   bgcpatch:cnstate.ann* bgcpatch:cnstate.temp*
+STATE   bgcpatch:cnstate.?_allometry bgcpatch:cnstate.downreg
+# Vertical profiles: VerticalProfile recomputes them every step.
+SCRATCH bgcpatch:cnstate.*_prof
+STATE   bgccol:cs.* bgccol:ns.* bgccol:ps.*
+# ELM restarts these; t_scalar and pot_f_nit_vr only to nlevdecomp (spval below).
+STATE   bgccol:cf.annsum_npp bgccol:cf.lag_npp bgccol:cf.t_scalar
+STATE   bgccol:nf.f_nit_vr bgccol:nf.pot_f_nit_vr
+SCRATCH bgccol:?f.*
+STATE   bgccol:cnstate.fpg bgccol:cnstate.fpg_p bgccol:cnstate.fpi_vr
+STATE   bgccol:cnstate.fpi_p_vr bgccol:cnstate.scalaravg
+SCRATCH bgccol:cnstate.fpi bgccol:cnstate.fpi_p bgccol:cnstate.*_prof
+SCRATCH bgccol:cnstate.*_decomp_cascade

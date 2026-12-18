@@ -4023,6 +4023,26 @@ void kELMAllocateCells(kELMType elm, int numCells, kELMErrorCode *status) {
   } catch (...) { *status = KELM_ERR_INTERNAL; }
 }
 
+void kELMAllocateBgc(kELMType elm, int nlevdecomp, int nlevdecomp_full,
+                     int ndecomp_pools, int ndecomp_cascade_transitions,
+                     kELMErrorCode *status) {
+  if (elm == nullptr || status == nullptr || nlevdecomp <= 0 ||
+      nlevdecomp_full < nlevdecomp || ndecomp_pools <= 0 ||
+      ndecomp_cascade_transitions <= 0) {
+    if (status) *status = KELM_ERR_INVALID_ARGUMENT;
+    return;
+  }
+  try {
+    KELM::BgcDims d;
+    d.nlevdecomp = nlevdecomp;
+    d.nlevdecomp_full = nlevdecomp_full;
+    d.ndecomp_pools = ndecomp_pools;
+    d.ndecomp_cascade_transitions = ndecomp_cascade_transitions;
+    elm->AllocateBgc(d);
+    *status = KELM_SUCCESS;
+  } catch (...) { *status = KELM_ERR_INTERNAL; }
+}
+
 /// Air density and the next radiation step's zenith angle, derived on the
 /// cell from its forcing and position; then the natural columns' copies
 /// (the natural kernels' inputs). The lake and urban surfaces read the
