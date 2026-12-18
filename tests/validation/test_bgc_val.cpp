@@ -65,6 +65,7 @@
 #include "biogeochem/PhosphorusDynamicsImpl.h"
 #include "biogeochem/SoilLittDecompImpl.h"
 #include "biogeochem/VerticalProfileImpl.h"
+#include "biogeophys/HydrologyNoDrainageCNImpl.h"
 #include "utils/DiagnosticReader.h"
 
 #include <Kokkos_Core.hpp>
@@ -2980,6 +2981,118 @@ TEST_P(BgcChain, S3ToS13) {
   EXPECT_GT(moved, 1.0e-7) << "negative control did not move livestem_to_deadstem";
 }
 
+// ------------------------------------------------- B7a: CN-only biophysics
+
+class BgcBiophysicsCN : public ::testing::TestWithParam<std::string> {};
+
+/// HydrologyNoDrainage's CN tail (t_soi17cm, soilpsi, wf, wf2), replayed on
+/// ELM's own end-of-HydrologyNoDrainage state: bgc_s0 holds the soil
+/// temperature and water as HydrologyNoDrainage left them (nothing between
+/// it and EcosystemDynNoLeaching1 touches a soil column's), and the outputs.
+/// Layer geometry from drainage_in (all columns; ELM column soilc), node
+/// depths from bgc_init:zsoi. Negative control: watsat * (1 + 1e-6).
+TEST_P(BgcBiophysicsCN, HydrologyNoDrainageTail) {
+  BgcRecording rec(GetParam());
+  std::vector<int> steps;
+  for (int ts : rec.r.timesteps())
+    if (rec.Has(ts, "bgc_s0:soilstate_vars%soilpsi_col") && rec.Has(ts, "drainage_in:dz")) steps.push_back(ts);
+  ASSERT_GT(steps.size(), 10u);
+  const auto &zsoi = rec.param1("zsoi");
+  Worst w;
+  double ctl = 0.0, t17abs = 0.0;
+  for (int ts : steps) {
+    const std::string t = "bgc_s0";
+    const auto &soilc = rec.i(ts, t, "soilc");
+    const int nc = static_cast<int>(soilc.size()), ng = KELM::NLEVGRND;
+    const int nsno = KELM::NLEVSNO;
+    for (int pass = 0; pass < 2; ++pass) {
+      KELM::HydrologyNoDrainageCNData d;
+      d.t_soisno = KELM::Array2DReal("t", nc, ng);
+      d.dz = KELM::Array2DReal("dz", nc, ng);
+      d.zi = KELM::Array2DReal("zi", nc, ng + 1);
+      d.zc = KELM::Array2DReal("z", nc, ng);
+      d.h2osoi_liq = KELM::Array2DReal("liq", nc, ng);
+      d.h2osoi_vol = KELM::Array2DReal("vol", nc, ng);
+      d.watsat = KELM::Array2DReal("watsat", nc, ng);
+      d.sucsat = KELM::Array2DReal("sucsat", nc, ng);
+      d.bsw = KELM::Array2DReal("bsw", nc, ng);
+      d.nlevbed = KELM::Array1DI4("nlevbed", nc);
+      d.t_soi17cm = KELM::Array1DReal("t17", nc);
+      d.soilpsi = KELM::Array2DReal("psi", nc, ng);
+      d.wf = KELM::Array1DReal("wf", nc);
+      d.wf2 = KELM::Array1DReal("wf2", nc);
+      auto ht = Kokkos::create_mirror_view(d.t_soisno);
+      auto hdz = Kokkos::create_mirror_view(d.dz);
+      auto hzi = Kokkos::create_mirror_view(d.zi);
+      auto hzc = Kokkos::create_mirror_view(d.zc);
+      auto hl = Kokkos::create_mirror_view(d.h2osoi_liq);
+      auto hv = Kokkos::create_mirror_view(d.h2osoi_vol);
+      auto hws = Kokkos::create_mirror_view(d.watsat);
+      auto hsu = Kokkos::create_mirror_view(d.sucsat);
+      auto hb = Kokkos::create_mirror_view(d.bsw);
+      auto hn = Kokkos::create_mirror_view(d.nlevbed);
+      const auto &T = rec.d2(ts, t, "col_es%t_soisno");
+      const auto &L = rec.d2(ts, t, "col_ws%h2osoi_liq");
+      const auto &V = rec.d2(ts, t, "col_ws%h2osoi_vol");
+      const auto &WS = rec.d2(ts, t, "soilstate_vars%watsat_col");
+      const auto &SU = rec.d2(ts, t, "soilstate_vars%sucsat_col");
+      const auto &B = rec.d2(ts, t, "soilstate_vars%bsw_col");
+      const auto &DZ = rec.d2(ts, "drainage_in", "dz");
+      const auto &ZI = rec.d2(ts, "drainage_in", "zi");
+      const int ntot = rec.n2(ts, t, "col_es%t_soisno");
+      ASSERT_EQ(ntot, nsno + ng);
+      ASSERT_EQ(rec.n2(ts, "drainage_in", "zi"), ng + 1);
+      const auto &nb = rec.i(ts, t, "nlevbed");
+      for (int k = 0; k < nc; ++k) {
+        const int ec = soilc[k] - 1;  // ELM column, 0-based, in drainage_in's rows
+        hn(k) = nb[k];
+        for (int j = 0; j <= ng; ++j) hzi(k, j) = ZI[ec * (ng + 1) + j];
+        for (int j = 0; j < ng; ++j) {
+          ht(k, j) = T[k * ntot + nsno + j];
+          hl(k, j) = L[k * ntot + nsno + j];
+          hv(k, j) = V[k * ng + j];
+          hws(k, j) = WS[k * ng + j] * (pass == 1 ? 1.0 + 1.0e-6 : 1.0);
+          hsu(k, j) = SU[k * ng + j];
+          hb(k, j) = B[k * ng + j];
+          hdz(k, j) = DZ[ec * ng + j];
+          hzc(k, j) = zsoi[j];
+        }
+      }
+      Kokkos::deep_copy(d.t_soisno, ht); Kokkos::deep_copy(d.dz, hdz); Kokkos::deep_copy(d.zi, hzi);
+      Kokkos::deep_copy(d.zc, hzc); Kokkos::deep_copy(d.h2osoi_liq, hl); Kokkos::deep_copy(d.h2osoi_vol, hv);
+      Kokkos::deep_copy(d.watsat, hws); Kokkos::deep_copy(d.sucsat, hsu); Kokkos::deep_copy(d.bsw, hb);
+      Kokkos::deep_copy(d.nlevbed, hn);
+      Kokkos::parallel_for("HydrologyNoDrainageCN", nc,
+                           KOKKOS_LAMBDA(const int c) { KELM::HydrologyNoDrainageCNColumn(c, d); });
+      Kokkos::fence();
+      const auto t17 = Unload(d.t_soi17cm, nc, 1, 1);
+      const auto psi = Unload(d.soilpsi, nc, ng, 1);
+      const auto wf = Unload(d.wf, nc, 1, 1);
+      const auto wf2 = Unload(d.wf2, nc, 1, 1);
+      const auto &E17 = rec.d(ts, t, "col_es%t_soi17cm");
+      const auto &EPSI = rec.d2(ts, t, "soilstate_vars%soilpsi_col");
+      const auto &EWF = rec.d(ts, t, "col_ws%wf");
+      const auto &EWF2 = rec.d(ts, t, "col_ws%wf2");
+      for (int k = 0; k < nc; ++k) {
+        if (pass == 0) {
+          // A temperature: absolutely, in kelvin (CLAUDE.md).
+          t17abs = std::max(t17abs, std::abs(t17[k] - E17[k]));
+          w.Add("wf", wf[k], EWF[k]);
+          w.Add("wf2", wf2[k], EWF2[k]);
+          for (int j = 0; j < ng; ++j) w.Add("soilpsi", psi[k * ng + j], EPSI[k * ng + j]);
+        } else {
+          ctl = std::max(ctl, RelErr(wf[k], EWF[k]));
+        }
+      }
+    }
+  }
+  w.Print(GetParam() + ": HydrologyNoDrainage CN tail over " + std::to_string(steps.size()) + " steps, control " +
+          std::to_string(ctl) + ", t_soi17cm worst " + std::to_string(t17abs) + " K");
+  EXPECT_LT(w.Max(), 1.0e-13);
+  EXPECT_LT(t17abs, 1.0e-10);
+  EXPECT_GT(ctl, 1.0e-8) << "the negative control did not move wf";
+}
+
 std::vector<std::string> Params() {
   auto p = BinaryPaths();
   if (p.empty()) p.push_back("");
@@ -2999,6 +3112,7 @@ INSTANTIATE_TEST_SUITE_P(Recordings, BgcBalance, ::testing::ValuesIn(Params()));
 INSTANTIATE_TEST_SUITE_P(Recordings, BgcGroupIAnnual, ::testing::ValuesIn(Params()));
 INSTANTIATE_TEST_SUITE_P(Recordings, BgcGroupKCH4, ::testing::ValuesIn(Params()));
 INSTANTIATE_TEST_SUITE_P(Recordings, BgcChain, ::testing::ValuesIn(Params()));
+INSTANTIATE_TEST_SUITE_P(Recordings, BgcBiophysicsCN, ::testing::ValuesIn(Params()));
 
 }  // namespace
 
