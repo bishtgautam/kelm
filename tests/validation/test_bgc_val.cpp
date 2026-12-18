@@ -510,6 +510,181 @@ TEST_P(BgcGroupA, DepositionFixationMaintenanceResp) {
   EXPECT_GT(moved, 100.0 * RTOL) << "negative control did not move froot_mr";
 }
 
+// ------------------------------------------------------------------ CNZero
+
+/// One line of biogeochem/CNZero.inc.
+struct CNZeroEntry {
+  std::string name, label;
+  int rank;
+  bool zeroed;
+};
+std::vector<CNZeroEntry> CNZeroList() {
+  std::vector<CNZeroEntry> out;
+#define KELM_CNZERO_1(name, label, view) out.push_back({name, label, 1, true});
+#define KELM_CNZERO_2(name, label, view, n) out.push_back({name, label, 2, true});
+#define KELM_CNZERO_3(name, label, view, n, m) out.push_back({name, label, 3, true});
+#define KELM_CNZERO_KEEP(name, label, view) out.push_back({name, label, 0, false});
+#include "biogeochem/CNZero.inc"
+#undef KELM_CNZERO_1
+#undef KELM_CNZERO_2
+#undef KELM_CNZERO_3
+#undef KELM_CNZERO_KEEP
+  return out;
+}
+
+/// A distinct nonzero value in every element; counts the elements left at it.
+double Mark(int view, int i) { return 1.0 + view + 1.0e-3 * i; }
+void Fill(const KELM::Array1DReal &v, int id) {
+  auto h = Kokkos::create_mirror_view(v);
+  for (size_t i = 0; i < h.size(); ++i) h.data()[i] = Mark(id, static_cast<int>(i));
+  Kokkos::deep_copy(v, h);
+}
+void Fill(const KELM::Array2DReal &v, int id) {
+  auto h = Kokkos::create_mirror_view(v);
+  for (size_t i = 0; i < h.size(); ++i) h.data()[i] = Mark(id, static_cast<int>(i));
+  Kokkos::deep_copy(v, h);
+}
+void Fill(const KELM::Array3DReal &v, int id) {
+  auto h = Kokkos::create_mirror_view(v);
+  for (size_t i = 0; i < h.size(); ++i) h.data()[i] = Mark(id, static_cast<int>(i));
+  Kokkos::deep_copy(v, h);
+}
+/// {elements now 0, elements still at their mark, total}.
+std::vector<size_t> Count(const KELM::Array1DReal &v, int id) {
+  auto h = Kokkos::create_mirror_view(v);
+  Kokkos::deep_copy(h, v);
+  std::vector<size_t> c{0, 0, h.size()};
+  for (size_t i = 0; i < h.size(); ++i) {
+    c[0] += h.data()[i] == 0.0;
+    c[1] += h.data()[i] == Mark(id, static_cast<int>(i));
+  }
+  return c;
+}
+std::vector<size_t> Count(const KELM::Array2DReal &v, int id) {
+  auto h = Kokkos::create_mirror_view(v);
+  Kokkos::deep_copy(h, v);
+  std::vector<size_t> c{0, 0, h.size()};
+  for (size_t i = 0; i < h.size(); ++i) {
+    c[0] += h.data()[i] == 0.0;
+    c[1] += h.data()[i] == Mark(id, static_cast<int>(i));
+  }
+  return c;
+}
+std::vector<size_t> Count(const KELM::Array3DReal &v, int id) {
+  auto h = Kokkos::create_mirror_view(v);
+  Kokkos::deep_copy(h, v);
+  std::vector<size_t> c{0, 0, h.size()};
+  for (size_t i = 0; i < h.size(); ++i) {
+    c[0] += h.data()[i] == 0.0;
+    c[1] += h.data()[i] == Mark(id, static_cast<int>(i));
+  }
+  return c;
+}
+
+/// The driver zeroes every element of the listed views and touches no other
+/// container view.
+TEST(BgcCNZero, ZeroesExactlyTheList) {
+  KELM::BgcDims dims;
+  dims.nlevdecomp = 10;
+  dims.nlevdecomp_full = KELM::NLEVGRND;
+  dims.ndecomp_pools = KELM::DECOMP_CN_NPOOLS;
+  dims.ndecomp_cascade_transitions = KELM::DECOMP_CN_NTRANS;
+  KELM::BgcPatchData bgcPatch(5, dims);
+  KELM::BgcColumnData bgcColumn(3, dims);
+  int id = 0;
+#define KELM_CNZERO_1(name, label, view) Fill(view, id++);
+#define KELM_CNZERO_2(name, label, view, n) Fill(view, id++);
+#define KELM_CNZERO_3(name, label, view, n, m) Fill(view, id++);
+#define KELM_CNZERO_KEEP(name, label, view) Fill(view, id++);
+#include "biogeochem/CNZero.inc"
+#undef KELM_CNZERO_1
+#undef KELM_CNZERO_2
+#undef KELM_CNZERO_3
+#undef KELM_CNZERO_KEEP
+  KELM::CNZero(bgcPatch, bgcColumn);
+  id = 0;
+  int nz = 0, nk = 0;
+  auto zeroed = [&](const std::string &name, std::vector<size_t> c) {
+    EXPECT_GT(c[2], 0u) << name;
+    EXPECT_EQ(c[0], c[2]) << name << " not zeroed everywhere";
+    ++nz;
+  };
+  auto kept = [&](const std::string &name, std::vector<size_t> c) {
+    EXPECT_EQ(c[1], c[2]) << name << " changed";
+    ++nk;
+  };
+#define KELM_CNZERO_1(name, label, view) zeroed(name, Count(view, id++));
+#define KELM_CNZERO_2(name, label, view, n) zeroed(name, Count(view, id++));
+#define KELM_CNZERO_3(name, label, view, n, m) zeroed(name, Count(view, id++));
+#define KELM_CNZERO_KEEP(name, label, view) kept(name, Count(view, id++));
+#include "biogeochem/CNZero.inc"
+#undef KELM_CNZERO_1
+#undef KELM_CNZERO_2
+#undef KELM_CNZERO_3
+#undef KELM_CNZERO_KEEP
+  std::cout << "CNZero: " << nz << " views zeroed, " << nk << " kept\n";
+  EXPECT_GT(nz, 0);
+  EXPECT_GT(nk, 0);
+}
+
+/// ELM agrees with the list: between bgc_s0 (just before CNZero) and bgc_s1
+/// only CNZero and group (a) run, so a listed member group (a) does not
+/// write is 0 at bgc_s1, and an unlisted one is unchanged.
+TEST_P(BgcGroupA, CNZeroMatchesElm) {
+  BgcRecording rec(GetParam());
+  const auto steps = rec.Steps("bgc_s0", "bgc_s1");
+  ASSERT_FALSE(steps.empty());
+  // Written by group (a) (graded in DepositionFixationMaintenanceResp).
+  const std::vector<std::string> group_a = {
+      "col_nf%ndep_to_sminn", "col_pf%pdep_to_sminp", "col_nf%nfix_to_sminn", "veg_cf%leaf_mr",
+      "veg_cf%froot_mr",      "veg_cf%livestem_mr",   "veg_cf%livecroot_mr",  "veg_cf%grain_mr",
+      "veg_cf%xr"};
+  const auto list = CNZeroList();
+  // The in-repo cuts (tests/data/README.md) keep only the labels the tests
+  // read; the full binaries record every member.
+  int zero_checked = 0, keep_checked = 0, zero_nonzero_s0 = 0, missing = 0;
+  for (int ts : steps) {
+    for (const auto &e : list) {
+      if (std::find(group_a.begin(), group_a.end(), e.label) != group_a.end()) continue;
+      // A rank-3 member is recorded one slice per label, label#1, label#2, ...
+      auto values = [&](const std::string &tag, std::vector<double> &out) {
+        out.clear();
+        auto add = [&](const std::string &l) {
+          const auto &r = rec.r.get(ts, l);
+          const auto &a = r.data2d.empty() ? r.data1d : r.data2d;
+          out.insert(out.end(), a.begin(), a.end());
+        };
+        const std::string l = tag + ":" + e.label;
+        if (rec.Has(ts, l)) { add(l); return true; }
+        for (int q = 1; rec.Has(ts, l + "#" + std::to_string(q)); ++q) add(l + "#" + std::to_string(q));
+        return !out.empty();
+      };
+      std::vector<double> a0, a1;
+      if (!values("bgc_s0", a0) || !values("bgc_s1", a1)) {
+        if (ts == steps.front()) std::cout << "  not recorded: " << e.label << "\n";
+        ++missing;
+        continue;
+      }
+      ASSERT_EQ(a0.size(), a1.size()) << e.label;
+      for (size_t i = 0; i < a1.size(); ++i) {
+        if (e.zeroed) {
+          ASSERT_EQ(a1[i], 0.0) << e.label << " step " << ts << " element " << i;
+          zero_nonzero_s0 += a0[i] != 0.0;
+        } else {
+          ASSERT_TRUE(a1[i] == a0[i] || (std::isnan(a0[i]) && std::isnan(a1[i])))
+              << e.label << " step " << ts << " element " << i << ": " << a0[i] << " -> " << a1[i];
+        }
+      }
+      (e.zeroed ? zero_checked : keep_checked)++;
+    }
+  }
+  std::cout << GetParam() << ": CNZero list vs ELM over " << steps.size() << " steps: " << zero_checked
+            << " zeroed and " << keep_checked << " kept member-steps checked, " << zero_nonzero_s0
+            << " elements nonzero before CNZero, " << missing << " member-steps not in the recording\n";
+  // The check is not vacuous: CNZero changed something ELM had left nonzero.
+  EXPECT_GT(zero_nonzero_s0, 0);
+}
+
 // ----------------------------------------------------------------- group (b)
 
 /// decomp_rate_constants_cn's inputs: biophysics from bgc_s0, CH4 stress,

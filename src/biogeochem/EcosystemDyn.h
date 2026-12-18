@@ -14,15 +14,22 @@
 ///
 /// Each driver gathers one entity's members into local arrays, calls the
 /// validated per-entity kernel (biogeochem/*Impl.h) and scatters its
-/// outputs, so the kernels do not depend on the views' layout. CNZero is not
-/// ported: a member ELM zeroes before these calls must be zeroed by the
-/// caller.
+/// outputs, so the kernels do not depend on the views' layout. CNZero runs
+/// first and zeroes exactly the members ELM's *_SetValues(0) zeroes.
 
 #include "data_types/BgcColumnData.h"
 #include "data_types/BgcPatchData.h"
 #include "biogeochem/EcosystemDynData.h"
 
 namespace KELM {
+
+/// Zero the flux members ELM's CNZero zeroes, on every BGC patch and column,
+/// and no others: the list (biogeochem/CNZero.inc) is generated from ELM's
+/// veg_/col_ cf/nf/pf_SetValues by tools/gen_bgc_cnzero.py. N and P differ
+/// (col_pf zeroes potential_immob_p_vr, col_nf leaves potential_immob_vr), so
+/// the zeroing is per member, not per element base.
+// ELM: EcosystemDynMod :: EcosystemDynNoLeaching1 (the CNZero block)
+void CNZero(BgcPatchData &bgcPatch, BgcColumnData &bgcColumn);
 
 // Group (a).
 // ELM: NitrogenDynamicsMod :: NitrogenDeposition

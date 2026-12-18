@@ -54,6 +54,42 @@ void CheckDims(const BgcColumnData &col) {
 
 }  // namespace
 
+// ------------------------------------------------------------------ CNZero
+
+namespace {
+void Zero1(const Array1DReal &v) {
+  Kokkos::parallel_for("CNZero", static_cast<int>(v.extent(0)),
+                       KOKKOS_LAMBDA(int i) { v(i) = 0.0; });
+}
+/// Levels/indices [0, n) of the second index: ELM's loop bound, which
+/// gen_bgc_cnzero.py checked is the view's allocated extent.
+void Zero2(const Array2DReal &v, int n) {
+  Kokkos::parallel_for("CNZero", static_cast<int>(v.extent(0)), KOKKOS_LAMBDA(int i) {
+    for (int j = 0; j < n; ++j) v(i, j) = 0.0;
+  });
+}
+void Zero3(const Array3DReal &v, int n, int m) {
+  Kokkos::parallel_for("CNZero", static_cast<int>(v.extent(0)), KOKKOS_LAMBDA(int i) {
+    for (int j = 0; j < n; ++j)
+      for (int k = 0; k < m; ++k) v(i, j, k) = 0.0;
+  });
+}
+}  // namespace
+
+void CNZero(BgcPatchData &bgcPatch, BgcColumnData &bgcColumn) {
+  const BgcDims &dims = bgcColumn.dims;
+  (void)bgcPatch;
+#define KELM_CNZERO_1(name, label, view) Zero1(view);
+#define KELM_CNZERO_2(name, label, view, n) Zero2(view, dims.n);
+#define KELM_CNZERO_3(name, label, view, n, m) Zero3(view, dims.n, dims.m);
+#define KELM_CNZERO_KEEP(name, label, view)
+#include "biogeochem/CNZero.inc"
+#undef KELM_CNZERO_1
+#undef KELM_CNZERO_2
+#undef KELM_CNZERO_3
+#undef KELM_CNZERO_KEEP
+}
+
 // --------------------------------------------------------------- group (a)
 
 void NitrogenDeposition(BgcColumnData &col, const BgcInputs &in) {

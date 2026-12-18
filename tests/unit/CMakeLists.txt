@@ -234,6 +234,14 @@ if(Python3_FOUND)
     add_test(NAME RestartRegistrySync
              COMMAND ${Python3_EXECUTABLE}
                      ${PROJECT_SOURCE_DIR}/tools/gen_restart_registry.py --check)
+    # CNZero's list is generated from ELM's *_SetValues: fail if ELM or the
+    # BGC containers changed without regenerating it. Needs the E3SM tree.
+    set(KELM_ELM_SRC ${PROJECT_SOURCE_DIR}/../../../elm/src)
+    if(EXISTS ${KELM_ELM_SRC}/data_types/ColumnDataType.F90)
+        add_test(NAME BgcCNZeroSync
+                 COMMAND ${Python3_EXECUTABLE}
+                         ${PROJECT_SOURCE_DIR}/tools/gen_bgc_cnzero.py --elm ${KELM_ELM_SRC} --check)
+    endif()
 endif()
 
 # Test executable for the BalanceCheck prerequisites (BeginColWaterBalance)
