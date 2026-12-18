@@ -2806,6 +2806,15 @@ module kelm_mod
       integer(c_int)     :: status
     end subroutine kELMSetUsePhotosynthesis_C
 
+    subroutine kELMSetPhotoUseCN_C(elm, use_cn, q10_mr, status) &
+        bind(C, name="kELMSetPhotoUseCN")
+      import :: c_ptr, c_int, c_double
+      type(c_ptr), value :: elm
+      integer(c_int), value :: use_cn
+      real(c_double), value :: q10_mr
+      integer(c_int)     :: status
+    end subroutine kELMSetPhotoUseCN_C
+
     subroutine kELMSetRssunIter_C(elm, values, sz, status) &
         bind(C, name="kELMSetRssunIter")
       import :: c_ptr, c_int
@@ -11614,6 +11623,15 @@ contains
     integer(c_int), intent(out) :: status
     call kELMSetUsePhotosynthesis_C(elm%ptr, enable, status)
   end subroutine kELMSetUsePhotosynthesis
+
+  ! Photosynthesis' CN branch (BGC mode, nu_com 'RD'); use_cn 0 is SP.
+  subroutine kELMSetPhotoUseCN(elm, use_cn, q10_mr, status)
+    type(kELMType), intent(in) :: elm
+    integer(c_int), intent(in) :: use_cn
+    real(c_double), intent(in) :: q10_mr
+    integer(c_int), intent(out) :: status
+    call kELMSetPhotoUseCN_C(elm%ptr, use_cn, q10_mr, status)
+  end subroutine kELMSetPhotoUseCN
 
   subroutine kELMSetRssunIter(elm, values, sz, status)
     type(kELMType), intent(in) :: elm
