@@ -300,6 +300,10 @@ struct _p_kELM {
 
   /// Allocate the BGC containers over the natural patches and columns
   /// (BGC mode only; SP runs never call it, so their restarts are unchanged).
+  /// B-13: BGC patch/column k IS natural patch/column k -- one index space,
+  /// so the step passes natural indices straight through. A future crop
+  /// surface gets its own BgcPatchData/BgcColumnData instances: the BGC
+  /// drivers take containers, topology and filters as arguments.
   void AllocateBgc(const BgcDims &d) {
     bgcPatch = BgcPatchData(numNaturalPatches, d);
     bgcColumn = BgcColumnData(numNaturalColumns, d);

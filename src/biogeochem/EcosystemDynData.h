@@ -101,7 +101,7 @@ struct BgcInputs {
   // Topology. Natural patches of a column are contiguous, as in ELM.
   DECLARE_DEVICE_VIEW(1DI4, col_pfirst)    // ELM: col_pp%pfirst, as a natural patch index
   DECLARE_DEVICE_VIEW(1DI4, col_npatches)  // ELM: col_pp%npatches
-  DECLARE_DEVICE_VIEW(1DI4, patch_column)  // ELM: veg_pp%column, as a natural column index
+  DECLARE_DEVICE_VIEW(1DI4, patch_column)  // ELM: veg_pp%column, as an index into the BgcColumnData passed with it (B-13)
   DECLARE_DEVICE_VIEW(1DI4, itype)         // ELM: veg_pp%itype
   DECLARE_DEVICE_VIEW(1DReal, wtcol)       // ELM: veg_pp%wtcol
 
