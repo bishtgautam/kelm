@@ -17,9 +17,9 @@
 ///
 /// Not gathered here, because BGC-mode kernels write them into BgcInputs
 /// directly: btran2 (RootStress), soilpsi, wf, wf2 and t_soi17cm
-/// (HydrologyNoDrainageCN). Not gathered yet: the host forcing streams
-/// forc_ndep, forc_pdep, forc_hdm and forc_lnfm (B7d), which the host writes
-/// into BgcInputs as well.
+/// (HydrologyNoDrainageCN). Not gathered: the host forcing streams
+/// forc_ndep, forc_pdep, forc_hdm and forc_lnfm, which the host writes into
+/// BgcInputs before each step (kELMSetBgcCellForcing, B7d).
 #ifndef KELM_BGC_INPUTS_GATHER_H
 #define KELM_BGC_INPUTS_GATHER_H
 

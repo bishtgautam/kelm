@@ -201,6 +201,45 @@ void kELMSetBgcParam(kELMType elm, const char *name, const double *values, int n
   }
 }
 
+void kELMSetBgcCellForcing(kELMType elm, const double *ndep, const double *pdep, const double *hdm,
+                           const double *lnfm, int ncell, kELMErrorCode *status) {
+  if (elm == nullptr || status == nullptr) {
+    if (status) *status = KELM_ERR_INVALID_ARGUMENT;
+    return;
+  }
+  if (!elm->bgcAllocated || ndep == nullptr || pdep == nullptr || hdm == nullptr || lnfm == nullptr) {
+    *status = KELM_ERR_INVALID_ARGUMENT;
+    return;
+  }
+  if (ncell != static_cast<int>(elm->cell.lat_rad.extent(0))) {
+    *status = KELM_ERR_SIZE_MISMATCH;
+    return;
+  }
+  // The four per-cell values, then each natural column takes its cell's
+  // (ELM's BGC reads the gridcell value through col_pp%gridcell).
+  KELM::Array2DReal f("bgcCellForcing", ncell, 4);
+  auto h = Kokkos::create_mirror_view(f);
+  for (int g = 0; g < ncell; ++g) {
+    h(g, 0) = ndep[g];
+    h(g, 1) = pdep[g];
+    h(g, 2) = hdm[g];
+    h(g, 3) = lnfm[g];
+  }
+  Kokkos::deep_copy(f, h);
+  const auto gcell = elm->naturalCol.col_gridcell;
+  const auto in_ndep = elm->bgcIn.forc_ndep, in_pdep = elm->bgcIn.forc_pdep;
+  const auto in_hdm = elm->bgcIn.forc_hdm, in_lnfm = elm->bgcIn.forc_lnfm;
+  Kokkos::parallel_for("kELMSetBgcCellForcing", elm->numNaturalColumns, KOKKOS_LAMBDA(const int c) {
+    const int g = gcell(c);
+    in_ndep(c) = f(g, 0);
+    in_pdep(c) = f(g, 1);
+    in_hdm(c) = f(g, 2);
+    in_lnfm(c) = f(g, 3);
+  });
+  Kokkos::fence();
+  *status = KELM_SUCCESS;
+}
+
 void kELMFinishBgcParams(kELMType elm, kELMErrorCode *status) {
   if (elm == nullptr || !elm->bgcAllocated) {
     if (status) *status = KELM_ERR_INVALID_ARGUMENT;

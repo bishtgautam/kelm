@@ -9172,6 +9172,15 @@ module kelm_mod
       integer(c_int)     :: status
     end subroutine kELMFinishBgcParams_C
 
+    subroutine kELMSetBgcCellForcing_C(elm, ndep, pdep, hdm, lnfm, ncell, status) &
+        bind(C, name="kELMSetBgcCellForcing")
+      import :: c_ptr, c_int, c_double
+      type(c_ptr), value    :: elm
+      real(c_double)        :: ndep(*), pdep(*), hdm(*), lnfm(*)
+      integer(c_int), value :: ncell
+      integer(c_int)        :: status
+    end subroutine kELMSetBgcCellForcing_C
+
     ! Dust (ELM DUSTMod; src/biogeochem/DUST.cpp)
     subroutine kELMSetDustEmisScheme_C(elm, scheme, status) &
         bind(C, name="kELMSetDustEmisScheme")
@@ -17080,6 +17089,15 @@ contains
     integer(c_int), intent(out) :: status
     call kELMFinishBgcParams_C(elm%ptr, status)
   end subroutine kELMFinishBgcParams
+
+  subroutine kELMSetBgcCellForcing(elm, ndep, pdep, hdm, lnfm, status)
+    type(kELMType), intent(in) :: elm
+    real(c_double), intent(in) :: ndep(:), pdep(:), hdm(:), lnfm(:)
+    integer(c_int), intent(out) :: status
+    real(c_double) :: a(size(ndep)), b(size(ndep)), c(size(ndep)), d(size(ndep))
+    a = ndep; b = pdep; c = hdm; d = lnfm
+    call kELMSetBgcCellForcing_C(elm%ptr, a, b, c, d, int(size(ndep), c_int), status)
+  end subroutine kELMSetBgcCellForcing
 
   subroutine kELMRestartFieldCount(elm, count, status)
     type(kELMType), intent(in) :: elm

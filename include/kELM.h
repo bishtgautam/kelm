@@ -148,6 +148,15 @@ KELM_EXTERN void kELMSetBgcParam(kELMType elm, const char *name, const double *v
                                  kELMErrorCode *status);
 /// After the last kELMSetBgcParam: the settings ELM derives (decomp cascade flags).
 KELM_EXTERN void kELMFinishBgcParams(kELMType elm, kELMErrorCode *status);
+/// The BGC host streams of the step, per owned cell (kELMAllocateCells
+/// order), before kELMRunStep (B7d): N and P deposition [g/m2/s] (ELM's
+/// forc_ndep_grc/forc_pdep_grc, the stream's yearly value over the year's
+/// seconds), population density [counts/km2] and lightning
+/// [flashes/km2/hr] (FireMod forc_hdm/forc_lnfm). Each natural column takes
+/// its cell's. Kept until the next call.
+KELM_EXTERN void kELMSetBgcCellForcing(kELMType elm, const double *ndep, const double *pdep,
+                                       const double *hdm, const double *lnfm, int ncell,
+                                       kELMErrorCode *status);
 
 /// Satellite phenology's monthly weights for a date (0-based months), as
 /// kELMRunStep forms them. For checks and drivers that need them alone.
