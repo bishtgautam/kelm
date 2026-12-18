@@ -67,6 +67,7 @@
 #include "biogeochem/VerticalProfileImpl.h"
 #include "biogeophys/HydrologyNoDrainageCNImpl.h"
 #include "biogeophys/SoilMoistStressImpl.h"
+#include "biogeophys/ActiveLayerImpl.h"
 #include "utils/DiagnosticReader.h"
 
 #include <Kokkos_Core.hpp>
@@ -2984,6 +2985,18 @@ TEST_P(BgcChain, S3ToS13) {
 
 // ------------------------------------------------- B7a: CN-only biophysics
 
+/// Copy a host vector into a 1-D view (its first v.extent(0) values).
+static void PutAll(const KELM::Array1DReal &v, const std::vector<double> &x) {
+  auto h = Kokkos::create_mirror_view(v);
+  for (size_t i = 0; i < h.extent(0); ++i) h(i) = x[i];
+  Kokkos::deep_copy(v, h);
+}
+
+/// alt_calc's coverage: the bottom soil layer thawed (ELM's first branch).
+static bool h_bottom_thawed(const std::vector<double> &T, int k, int ntot) {
+  return T[k * ntot + ntot - 1] > KELM::TFRZ;
+}
+
 class BgcBiophysicsCN : public ::testing::TestWithParam<std::string> {};
 
 /// HydrologyNoDrainage's CN tail (t_soi17cm, soilpsi, wf, wf2), replayed on
@@ -3237,6 +3250,110 @@ TEST_P(BgcBiophysicsCN, RootStressBtran2) {
     EXPECT_GT(ctl, 1.0e-9) << "the negative control did not move btran2";
   else
     std::cout << "  btran2 = 1 (capped) at every step: the stress formula is not exercised here\n";
+}
+
+/// alt_calc (B7a): runs at the top of the step on the soil temperature and
+/// active-layer state the previous step left (bgc_s10 of ts-1), graded at
+/// bgc_s0 of ts (nothing between them writes canopystate_vars%alt*). The
+/// date and spinup state come from the recording; the reset flags follow
+/// ELM's test (1 Jan / 1 Jul, tod/dtime == 1). Negative control: soil
+/// temperature -> TFRZ - 1 everywhere, which must move alt.
+TEST_P(BgcBiophysicsCN, ActiveLayer) {
+  BgcRecording rec(GetParam());
+  const auto &zsoi = rec.param1("zsoi");
+  const int spinup = rec.Has(rec.init_ts, "bgc_init:spinup_state") ? static_cast<int>(rec.param("spinup_state")) : 0;
+  Worst w;
+  int steps = 0, resets = 0, thawed_bottom = 0, ctl_moved = 0;
+  for (int ts : rec.r.timesteps()) {
+    if (!rec.Has(ts, "bgc_s0:canopystate_vars%alt_col") || !rec.Has(ts - 1, "bgc_s10:canopystate_vars%alt_col"))
+      continue;
+    const std::string t = "bgc_s10";
+    const int tp = ts - 1, ng = KELM::NLEVGRND, nsno = KELM::NLEVSNO, ntot = nsno + ng;
+    const auto &soilc = rec.i(tp, t, "soilc");
+    const int nc = static_cast<int>(soilc.size());
+    const double dt = rec.s(ts, "bgc_s0", "dt");
+    const int mon = static_cast<int>(rec.s(ts, "bgc_s0", "mon"));
+    const int day = static_cast<int>(rec.s(ts, "bgc_s0", "day"));
+    const int tod = static_cast<int>(rec.s(ts, "bgc_s0", "tod"));
+    const bool first = (tod / static_cast<int>(dt)) == 1;
+    const auto &lat = rec.d(ts, "bgc_s0", "grc_pp%lat");
+    for (double v : lat) ASSERT_EQ(v, lat[0]) << "one gridcell expected";
+    for (int pass = 0; pass < 2; ++pass) {
+      KELM::AltCalcData d;
+      d.spinup_state = spinup;
+      d.reset_north = first && mon == 1 && day == 1;
+      d.reset_south = first && mon == 7 && day == 1;
+      d.t_soisno = KELM::Array2DReal("t", nc, ng);
+      d.zsoi = KELM::Array1DReal("zsoi", ng);
+      d.lat = KELM::Array1DReal("lat", nc);
+      d.alt = KELM::Array1DReal("alt", nc);
+      d.altmax = KELM::Array1DReal("altmax", nc);
+      d.altmax_lastyear = KELM::Array1DReal("altmaxly", nc);
+      d.altmax_ever = KELM::Array1DReal("altmaxev", nc);
+      d.alt_indx = KELM::Array1DI4("alti", nc);
+      d.altmax_indx = KELM::Array1DI4("altmaxi", nc);
+      d.altmax_lastyear_indx = KELM::Array1DI4("altmaxlyi", nc);
+      d.altmax_ever_indx = KELM::Array1DI4("altmaxevi", nc);
+      PutAll(d.zsoi, zsoi);
+      PutAll(d.lat, std::vector<double>(nc, lat[0]));
+      const auto &T = rec.d2(tp, t, "col_es%t_soisno");
+      std::vector<double> tv(static_cast<size_t>(nc) * ng);
+      auto ht = Kokkos::create_mirror_view(d.t_soisno);
+      for (int k = 0; k < nc; ++k)
+        for (int j = 0; j < ng; ++j) ht(k, j) = (pass == 1) ? KELM::TFRZ - 1.0 : T[k * ntot + nsno + j];
+      Kokkos::deep_copy(d.t_soisno, ht);
+      PutAll(d.alt, rec.d(tp, t, "canopystate_vars%alt_col"));
+      PutAll(d.altmax, rec.d(tp, t, "canopystate_vars%altmax_col"));
+      PutAll(d.altmax_lastyear, rec.d(tp, t, "canopystate_vars%altmax_lastyear_col"));
+      PutAll(d.altmax_ever, rec.d(tp, t, "canopystate_vars%altmax_ever_col"));
+      auto puti = [&](const KELM::Array1DI4 &v, const char *lab) {
+        auto h = Kokkos::create_mirror_view(v);
+        const auto &src = rec.i(tp, t, lab);
+        for (int k = 0; k < nc; ++k) h(k) = src[k];
+        Kokkos::deep_copy(v, h);
+      };
+      puti(d.alt_indx, "canopystate_vars%alt_indx_col");
+      puti(d.altmax_indx, "canopystate_vars%altmax_indx_col");
+      puti(d.altmax_lastyear_indx, "canopystate_vars%altmax_lastyear_indx_col");
+      puti(d.altmax_ever_indx, "canopystate_vars%altmax_ever_indx_col");
+      Kokkos::parallel_for("AltCalc", nc, KOKKOS_LAMBDA(const int c) { KELM::AltCalcColumn(c, d); });
+      Kokkos::fence();
+      const auto alt = Unload(d.alt, nc, 1, 1);
+      const auto &Ealt = rec.d(ts, "bgc_s0", "canopystate_vars%alt_col");
+      if (pass == 1) {
+        for (int k = 0; k < nc; ++k) if (std::abs(alt[k] - Ealt[k]) > 1.0e-3) ++ctl_moved;
+        continue;
+      }
+      if (d.reset_north || d.reset_south) ++resets;
+      const struct { const char *lab; KELM::Array1DReal v; } rs[] = {
+          {"canopystate_vars%alt_col", d.alt}, {"canopystate_vars%altmax_col", d.altmax},
+          {"canopystate_vars%altmax_lastyear_col", d.altmax_lastyear},
+          {"canopystate_vars%altmax_ever_col", d.altmax_ever}};
+      for (const auto &r : rs) {
+        const auto got = Unload(r.v, nc, 1, 1);
+        const auto &e = rec.d(ts, "bgc_s0", r.lab);
+        for (int k = 0; k < nc; ++k) w.Add(r.lab, got[k], e[k]);
+      }
+      const struct { const char *lab; KELM::Array1DI4 v; } is[] = {
+          {"canopystate_vars%alt_indx_col", d.alt_indx}, {"canopystate_vars%altmax_indx_col", d.altmax_indx},
+          {"canopystate_vars%altmax_lastyear_indx_col", d.altmax_lastyear_indx},
+          {"canopystate_vars%altmax_ever_indx_col", d.altmax_ever_indx}};
+      for (const auto &r : is) {
+        auto h = Kokkos::create_mirror_view(r.v);
+        Kokkos::deep_copy(h, r.v);
+        const auto &e = rec.i(ts, "bgc_s0", r.lab);
+        for (int k = 0; k < nc; ++k) EXPECT_EQ(h(k), e[k]) << r.lab << " ts " << ts;
+      }
+      for (int k = 0; k < nc; ++k) if (h_bottom_thawed(T, k, ntot)) ++thawed_bottom;
+    }
+    ++steps;
+  }
+  ASSERT_GT(steps, 10);
+  w.Print(GetParam() + ": alt_calc over " + std::to_string(steps) + " steps (spinup_state " +
+          std::to_string(spinup) + "), " + std::to_string(resets) + " reset steps, bottom layer thawed at " +
+          std::to_string(thawed_bottom) + ", control moved alt at " + std::to_string(ctl_moved));
+  EXPECT_LT(w.Max(), 1.0e-14);
+  EXPECT_EQ(ctl_moved, steps) << "the frozen-soil control did not move alt";
 }
 
 std::vector<std::string> Params() {
