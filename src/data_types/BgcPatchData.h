@@ -23,10 +23,14 @@ namespace KELM {
 struct VegCarbonState {
   VegElementState base;
   DECLARE_DEVICE_VIEW(1DReal, xsmrpool)  // ELM: veg_cs%xsmrpool — abstract C pool to meet excess MR demand [gC/m2]
+  DECLARE_DEVICE_VIEW(1DReal, gresp_storage) // ELM: veg_cs%gresp_storage — growth respiration storage [gC/m2]
+  DECLARE_DEVICE_VIEW(1DReal, gresp_xfer) // ELM: veg_cs%gresp_xfer — growth respiration transfer [gC/m2]
 
   VegCarbonState() = default;
   explicit VegCarbonState(int n) : base(n) {
     ALLOCATE_DEVICE_VIEW_SPVAL(xsmrpool, Array1DReal, n)
+    ALLOCATE_DEVICE_VIEW_SPVAL(gresp_storage, Array1DReal, n)
+    ALLOCATE_DEVICE_VIEW_SPVAL(gresp_xfer, Array1DReal, n)
   }
 };
 
@@ -82,6 +86,37 @@ struct VegCarbonFlux {
   DECLARE_DEVICE_VIEW(1DReal, livestem_xsmr)           // ELM: veg_cf%livestem_xsmr — live stem MR from storage
   DECLARE_DEVICE_VIEW(1DReal, livecroot_xsmr)          // ELM: veg_cf%livecroot_xsmr — live coarse root MR from storage
   DECLARE_DEVICE_VIEW(1DReal, grain_xsmr)              // ELM: veg_cf%grain_xsmr — grain MR from storage
+  DECLARE_DEVICE_VIEW(1DReal, gresp_storage_to_xfer) // ELM: veg_cf%gresp_storage_to_xfer — growth respiration storage to transfer
+  DECLARE_DEVICE_VIEW(1DReal, prev_leafc_to_litter) // ELM: veg_cf%prev_leafc_to_litter — leaf C litterfall of the previous step
+  DECLARE_DEVICE_VIEW(1DReal, prev_frootc_to_litter) // ELM: veg_cf%prev_frootc_to_litter — fine root C litterfall of the previous step
+  DECLARE_DEVICE_VIEW(1DReal, cpool_leaf_gr) // ELM: veg_cf%cpool_leaf_gr — leaf growth respiration
+  DECLARE_DEVICE_VIEW(1DReal, cpool_leaf_storage_gr) // ELM: veg_cf%cpool_leaf_storage_gr — leaf storage growth respiration
+  DECLARE_DEVICE_VIEW(1DReal, transfer_leaf_gr) // ELM: veg_cf%transfer_leaf_gr — leaf growth respiration from storage
+  DECLARE_DEVICE_VIEW(1DReal, cpool_froot_gr) // ELM: veg_cf%cpool_froot_gr — fine root growth respiration
+  DECLARE_DEVICE_VIEW(1DReal, cpool_froot_storage_gr) // ELM: veg_cf%cpool_froot_storage_gr — fine root storage growth respiration
+  DECLARE_DEVICE_VIEW(1DReal, transfer_froot_gr) // ELM: veg_cf%transfer_froot_gr — fine root growth respiration from storage
+  DECLARE_DEVICE_VIEW(1DReal, cpool_livestem_gr) // ELM: veg_cf%cpool_livestem_gr — live stem growth respiration
+  DECLARE_DEVICE_VIEW(1DReal, cpool_livestem_storage_gr) // ELM: veg_cf%cpool_livestem_storage_gr — live stem storage growth respiration
+  DECLARE_DEVICE_VIEW(1DReal, transfer_livestem_gr) // ELM: veg_cf%transfer_livestem_gr — live stem growth respiration from storage
+  DECLARE_DEVICE_VIEW(1DReal, cpool_deadstem_gr) // ELM: veg_cf%cpool_deadstem_gr — dead stem growth respiration
+  DECLARE_DEVICE_VIEW(1DReal, cpool_deadstem_storage_gr) // ELM: veg_cf%cpool_deadstem_storage_gr — dead stem storage growth respiration
+  DECLARE_DEVICE_VIEW(1DReal, transfer_deadstem_gr) // ELM: veg_cf%transfer_deadstem_gr — dead stem growth respiration from storage
+  DECLARE_DEVICE_VIEW(1DReal, cpool_livecroot_gr) // ELM: veg_cf%cpool_livecroot_gr — live coarse root growth respiration
+  DECLARE_DEVICE_VIEW(1DReal, cpool_livecroot_storage_gr) // ELM: veg_cf%cpool_livecroot_storage_gr — live coarse root storage growth respiration
+  DECLARE_DEVICE_VIEW(1DReal, transfer_livecroot_gr) // ELM: veg_cf%transfer_livecroot_gr — live coarse root growth respiration from storage
+  DECLARE_DEVICE_VIEW(1DReal, cpool_deadcroot_gr) // ELM: veg_cf%cpool_deadcroot_gr — dead coarse root growth respiration
+  DECLARE_DEVICE_VIEW(1DReal, cpool_deadcroot_storage_gr) // ELM: veg_cf%cpool_deadcroot_storage_gr — dead coarse root storage growth respiration
+  DECLARE_DEVICE_VIEW(1DReal, transfer_deadcroot_gr) // ELM: veg_cf%transfer_deadcroot_gr — dead coarse root growth respiration from storage
+  DECLARE_DEVICE_VIEW(1DReal, rr) // ELM: veg_cf%rr — root respiration (fine root MR + total root GR)
+  DECLARE_DEVICE_VIEW(1DReal, m_gresp_storage_to_litter) // ELM: veg_cf%m_gresp_storage_to_litter — gap mortality [gC/m2/s]
+  DECLARE_DEVICE_VIEW(1DReal, m_gresp_xfer_to_litter) // ELM: veg_cf%m_gresp_xfer_to_litter — gap mortality [gC/m2/s]
+  DECLARE_DEVICE_VIEW(1DReal, m_gresp_storage_to_fire) // ELM: veg_cf%m_gresp_storage_to_fire — fire loss to the atmosphere [gC/m2/s]
+  DECLARE_DEVICE_VIEW(1DReal, m_gresp_xfer_to_fire) // ELM: veg_cf%m_gresp_xfer_to_fire — fire loss to the atmosphere [gC/m2/s]
+  DECLARE_DEVICE_VIEW(1DReal, m_gresp_storage_to_litter_fire) // ELM: veg_cf%m_gresp_storage_to_litter_fire — fire mortality to litter [gC/m2/s]
+  DECLARE_DEVICE_VIEW(1DReal, m_gresp_xfer_to_litter_fire) // ELM: veg_cf%m_gresp_xfer_to_litter_fire — fire mortality to litter [gC/m2/s]
+  DECLARE_DEVICE_VIEW(1DReal, agnpp) // ELM: veg_cf%agnpp — aboveground NPP [gC/m2/s]
+  DECLARE_DEVICE_VIEW(1DReal, bgnpp) // ELM: veg_cf%bgnpp — belowground NPP [gC/m2/s]
+  DECLARE_DEVICE_VIEW(1DReal, agwdnpp) // ELM: veg_cf%agwdnpp — aboveground wood NPP [gC/m2/s]
 
   VegCarbonFlux() = default;
   explicit VegCarbonFlux(int n) : base(n) {
@@ -110,6 +145,37 @@ struct VegCarbonFlux {
     ALLOCATE_DEVICE_VIEW_SPVAL(livestem_xsmr,          Array1DReal, n)
     ALLOCATE_DEVICE_VIEW_SPVAL(livecroot_xsmr,         Array1DReal, n)
     ALLOCATE_DEVICE_VIEW_SPVAL(grain_xsmr,             Array1DReal, n)
+    ALLOCATE_DEVICE_VIEW_SPVAL(gresp_storage_to_xfer, Array1DReal, n)
+    ALLOCATE_DEVICE_VIEW_SPVAL(prev_leafc_to_litter, Array1DReal, n)
+    ALLOCATE_DEVICE_VIEW_SPVAL(prev_frootc_to_litter, Array1DReal, n)
+    ALLOCATE_DEVICE_VIEW_SPVAL(cpool_leaf_gr, Array1DReal, n)
+    ALLOCATE_DEVICE_VIEW_SPVAL(cpool_leaf_storage_gr, Array1DReal, n)
+    ALLOCATE_DEVICE_VIEW_SPVAL(transfer_leaf_gr, Array1DReal, n)
+    ALLOCATE_DEVICE_VIEW_SPVAL(cpool_froot_gr, Array1DReal, n)
+    ALLOCATE_DEVICE_VIEW_SPVAL(cpool_froot_storage_gr, Array1DReal, n)
+    ALLOCATE_DEVICE_VIEW_SPVAL(transfer_froot_gr, Array1DReal, n)
+    ALLOCATE_DEVICE_VIEW_SPVAL(cpool_livestem_gr, Array1DReal, n)
+    ALLOCATE_DEVICE_VIEW_SPVAL(cpool_livestem_storage_gr, Array1DReal, n)
+    ALLOCATE_DEVICE_VIEW_SPVAL(transfer_livestem_gr, Array1DReal, n)
+    ALLOCATE_DEVICE_VIEW_SPVAL(cpool_deadstem_gr, Array1DReal, n)
+    ALLOCATE_DEVICE_VIEW_SPVAL(cpool_deadstem_storage_gr, Array1DReal, n)
+    ALLOCATE_DEVICE_VIEW_SPVAL(transfer_deadstem_gr, Array1DReal, n)
+    ALLOCATE_DEVICE_VIEW_SPVAL(cpool_livecroot_gr, Array1DReal, n)
+    ALLOCATE_DEVICE_VIEW_SPVAL(cpool_livecroot_storage_gr, Array1DReal, n)
+    ALLOCATE_DEVICE_VIEW_SPVAL(transfer_livecroot_gr, Array1DReal, n)
+    ALLOCATE_DEVICE_VIEW_SPVAL(cpool_deadcroot_gr, Array1DReal, n)
+    ALLOCATE_DEVICE_VIEW_SPVAL(cpool_deadcroot_storage_gr, Array1DReal, n)
+    ALLOCATE_DEVICE_VIEW_SPVAL(transfer_deadcroot_gr, Array1DReal, n)
+    ALLOCATE_DEVICE_VIEW_SPVAL(rr, Array1DReal, n)
+    ALLOCATE_DEVICE_VIEW_SPVAL(m_gresp_storage_to_litter, Array1DReal, n)
+    ALLOCATE_DEVICE_VIEW_SPVAL(m_gresp_xfer_to_litter, Array1DReal, n)
+    ALLOCATE_DEVICE_VIEW_SPVAL(m_gresp_storage_to_fire, Array1DReal, n)
+    ALLOCATE_DEVICE_VIEW_SPVAL(m_gresp_xfer_to_fire, Array1DReal, n)
+    ALLOCATE_DEVICE_VIEW_SPVAL(m_gresp_storage_to_litter_fire, Array1DReal, n)
+    ALLOCATE_DEVICE_VIEW_SPVAL(m_gresp_xfer_to_litter_fire, Array1DReal, n)
+    ALLOCATE_DEVICE_VIEW_SPVAL(agnpp, Array1DReal, n)
+    ALLOCATE_DEVICE_VIEW_SPVAL(bgnpp, Array1DReal, n)
+    ALLOCATE_DEVICE_VIEW_SPVAL(agwdnpp, Array1DReal, n)
   }
 };
 
@@ -151,6 +217,27 @@ struct CNStatePatch {
   DECLARE_DEVICE_VIEW(2DReal, froot_prof)             // ELM: cnstate_vars%froot_prof_patch — fine root profile [1/m] (n, nlevdecomp_full)
   DECLARE_DEVICE_VIEW(2DReal, croot_prof)             // ELM: cnstate_vars%croot_prof_patch — coarse root profile [1/m] (n, nlevdecomp_full)
   DECLARE_DEVICE_VIEW(2DReal, stem_prof)              // ELM: cnstate_vars%stem_prof_patch — stem profile [1/m] (n, nlevdecomp_full)
+  DECLARE_DEVICE_VIEW(1DReal, dormant_flag) // ELM: cnstate_vars%dormant_flag_patch — dormancy flag [0 or 1]
+  DECLARE_DEVICE_VIEW(1DReal, days_active) // ELM: cnstate_vars%days_active_patch — days since the last dormancy
+  DECLARE_DEVICE_VIEW(1DReal, onset_flag) // ELM: cnstate_vars%onset_flag_patch — onset flag [0 or 1]
+  DECLARE_DEVICE_VIEW(1DReal, onset_counter) // ELM: cnstate_vars%onset_counter_patch — onset days remaining [s]
+  DECLARE_DEVICE_VIEW(1DReal, onset_gddflag) // ELM: cnstate_vars%onset_gddflag_patch — onset freeze flag [0 or 1]
+  DECLARE_DEVICE_VIEW(1DReal, onset_fdd) // ELM: cnstate_vars%onset_fdd_patch — onset freezing degree-day counter
+  DECLARE_DEVICE_VIEW(1DReal, onset_gdd) // ELM: cnstate_vars%onset_gdd_patch — onset growing degree days
+  DECLARE_DEVICE_VIEW(1DReal, onset_swi) // ELM: cnstate_vars%onset_swi_patch — onset soil water index
+  DECLARE_DEVICE_VIEW(1DReal, offset_flag) // ELM: cnstate_vars%offset_flag_patch — offset flag [0 or 1]
+  DECLARE_DEVICE_VIEW(1DReal, offset_counter) // ELM: cnstate_vars%offset_counter_patch — offset days remaining [s]
+  DECLARE_DEVICE_VIEW(1DReal, offset_fdd) // ELM: cnstate_vars%offset_fdd_patch — offset freezing degree-day counter
+  DECLARE_DEVICE_VIEW(1DReal, offset_swi) // ELM: cnstate_vars%offset_swi_patch — offset soil water index
+  DECLARE_DEVICE_VIEW(1DReal, annavg_t2m) // ELM: cnstate_vars%annavg_t2m_patch — annual average 2-m air temperature [K]
+  DECLARE_DEVICE_VIEW(1DReal, tempavg_t2m) // ELM: cnstate_vars%tempavg_t2m_patch — running average 2-m air temperature [K]
+  DECLARE_DEVICE_VIEW(1DReal, bglfr_leaf) // ELM: cnstate_vars%bglfr_leaf_patch — background leaf litterfall rate [1/s]
+  DECLARE_DEVICE_VIEW(1DReal, bglfr_froot) // ELM: cnstate_vars%bglfr_froot_patch — background fine root litterfall rate [1/s]
+  DECLARE_DEVICE_VIEW(1DReal, bgtr) // ELM: cnstate_vars%bgtr_patch — background transfer growth rate [1/s]
+  DECLARE_DEVICE_VIEW(1DReal, lgsf) // ELM: cnstate_vars%lgsf_patch — long growing season factor [0-1]
+  DECLARE_DEVICE_VIEW(1DReal, r_mort_cal) // ELM: cnstate_vars%r_mort_cal_patch — gap mortality rate (RD) [1/yr]
+  DECLARE_DEVICE_VIEW(1DReal, lfpftd) // ELM: cnstate_vars%lfpftd_patch — decrease of patch weight on the column over a step (deforestation fire) [-]
+  DECLARE_DEVICE_VIEW(1DReal, burndate) // ELM: cnstate_vars%burndate_patch — crop burn date; an integer in ELM, held exactly [day]
 
   CNStatePatch() = default;
   CNStatePatch(int n, const BgcDims &d) {
@@ -168,6 +255,27 @@ struct CNStatePatch {
     ALLOCATE_DEVICE_VIEW_SPVAL(froot_prof,            Array2DReal, n, d.nlevdecomp_full)
     ALLOCATE_DEVICE_VIEW_SPVAL(croot_prof,            Array2DReal, n, d.nlevdecomp_full)
     ALLOCATE_DEVICE_VIEW_SPVAL(stem_prof,             Array2DReal, n, d.nlevdecomp_full)
+    ALLOCATE_DEVICE_VIEW_SPVAL(dormant_flag, Array1DReal, n)
+    ALLOCATE_DEVICE_VIEW_SPVAL(days_active, Array1DReal, n)
+    ALLOCATE_DEVICE_VIEW_SPVAL(onset_flag, Array1DReal, n)
+    ALLOCATE_DEVICE_VIEW_SPVAL(onset_counter, Array1DReal, n)
+    ALLOCATE_DEVICE_VIEW_SPVAL(onset_gddflag, Array1DReal, n)
+    ALLOCATE_DEVICE_VIEW_SPVAL(onset_fdd, Array1DReal, n)
+    ALLOCATE_DEVICE_VIEW_SPVAL(onset_gdd, Array1DReal, n)
+    ALLOCATE_DEVICE_VIEW_SPVAL(onset_swi, Array1DReal, n)
+    ALLOCATE_DEVICE_VIEW_SPVAL(offset_flag, Array1DReal, n)
+    ALLOCATE_DEVICE_VIEW_SPVAL(offset_counter, Array1DReal, n)
+    ALLOCATE_DEVICE_VIEW_SPVAL(offset_fdd, Array1DReal, n)
+    ALLOCATE_DEVICE_VIEW_SPVAL(offset_swi, Array1DReal, n)
+    ALLOCATE_DEVICE_VIEW_SPVAL(annavg_t2m, Array1DReal, n)
+    ALLOCATE_DEVICE_VIEW_SPVAL(tempavg_t2m, Array1DReal, n)
+    ALLOCATE_DEVICE_VIEW_SPVAL(bglfr_leaf, Array1DReal, n)
+    ALLOCATE_DEVICE_VIEW_SPVAL(bglfr_froot, Array1DReal, n)
+    ALLOCATE_DEVICE_VIEW_SPVAL(bgtr, Array1DReal, n)
+    ALLOCATE_DEVICE_VIEW_SPVAL(lgsf, Array1DReal, n)
+    ALLOCATE_DEVICE_VIEW_SPVAL(r_mort_cal, Array1DReal, n)
+    ALLOCATE_DEVICE_VIEW_SPVAL(lfpftd, Array1DReal, n)
+    ALLOCATE_DEVICE_VIEW_SPVAL(burndate, Array1DReal, n)
   }
 };
 

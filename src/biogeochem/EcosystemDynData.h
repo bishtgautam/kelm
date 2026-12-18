@@ -23,6 +23,10 @@
 #include "biogeochem/AllocationImpl.h"
 #include "biogeochem/DecompCascadeCNImpl.h"
 #include "biogeochem/NitrifDenitrifImpl.h"
+#include "biogeochem/FireImpl.h"
+#include "biogeochem/GapMortalityImpl.h"
+#include "biogeochem/PhenologyImpl.h"
+#include "biogeochem/SoilLittVertTranspImpl.h"
 #include "biogeochem/SoilLittDecompImpl.h"
 #include "biogeochem/VerticalProfileImpl.h"
 
@@ -30,7 +34,7 @@
 
 namespace KELM {
 
-/// Parameters of groups (a)-(c), read once.
+/// Parameters of the ported groups, read once.
 // kELM-only: ELM reads these into many parameter instances and module variables
 struct BgcParams {
   double br_mr = 0.0;           // ELM: br_mr_Inst (MaintenanceResp base rate) [gC/gN/s]
@@ -43,11 +47,18 @@ struct BgcParams {
   DecompCascadeCon con{};       // ELM: decomp_cascade_con
   Alloc2Params alloc2{};        // Allocation2_ResolveNPLimit
   NitrifDenitrifParams nitr{};  // nitrif_denitrif
+  PhenologyParams phen{};       // ELM: PhenolParamsInst
+  SoilLittVertTranspParams svt{};  // ELM: SoilLittVertTranspParamsInst
+  GapMortalityParams gapm{};       // GapMortality (CNGapMortParamsInst, r_mort_soilorder)
+  FireParams fire{};               // FireArea, FireFluxes (elm_varctl switches)
   DECLARE_DEVICE_VIEW(1DReal, zsoi)           // ELM: elm_varcon zsoi [m] (nlevdecomp_full)
   DECLARE_DEVICE_VIEW(1DReal, zisoi)          // ELM: elm_varcon zisoi(0:) [m]; index j is ELM level j
   DECLARE_DEVICE_VIEW(1DReal, dzsoi_decomp)   // ELM: elm_varcon dzsoi_decomp [m] (nlevdecomp_full)
   DECLARE_DEVICE_VIEW(1DReal, rootprof_beta)  // ELM: pftvarcon rootprof_beta(0:mxpft), by itype
   Kokkos::View<AllocPftParams *> pft;         // ELM: veg_vp / pftvarcon, by itype
+  Kokkos::View<PhenologyPftParams *> phen_pft;  // ELM: veg_vp, by itype (phenology, litter split)
+  Kokkos::View<GapMortalityPftParams *> gapm_pft;  // ELM: veg_vp, by itype (mortality_rate_soilorder)
+  Kokkos::View<FirePftParams *> fire_pft;          // ELM: veg_vp / pftvarcon, by itype (fire)
 
   BgcParams() = default;
   /// Allocates the arrays: nfull = nlevdecomp_full, npft = mxpft + 1.
@@ -57,6 +68,9 @@ struct BgcParams {
     ALLOCATE_DEVICE_VIEW(dzsoi_decomp, Array1DReal, nfull)
     ALLOCATE_DEVICE_VIEW(rootprof_beta, Array1DReal, npft)
     pft = Kokkos::View<AllocPftParams *>("pft", npft);
+    phen_pft = Kokkos::View<PhenologyPftParams *>("phen_pft", npft);
+    gapm_pft = Kokkos::View<GapMortalityPftParams *>("gapm_pft", npft);
+    fire_pft = Kokkos::View<FirePftParams *>("fire_pft", npft);
   }
 };
 
@@ -65,6 +79,10 @@ struct BgcClock {
   double dt = 0.0;       // ELM: get_step_size [s]
   double dayspyr = 0.0;  // ELM: get_days_per_year
   int year = 0;          // ELM: get_curr_date year
+  int month = 0;         // ELM: get_curr_date mon (timeinfoMod mon_curr)
+  int day = 0;           // ELM: get_curr_date day (timeinfoMod day_curr)
+  int secs = 0;          // ELM: get_curr_date tod (timeinfoMod secs_curr) [s]
+  int nstep = 0;         // ELM: get_nstep (timeinfoMod nstep_mod)
 };
 
 /// Inputs from outside BGC: subgrid topology, forcing and biophysical state.
@@ -83,6 +101,25 @@ struct BgcInputs {
   DECLARE_DEVICE_VIEW(1DReal, finundated)  // ELM: ch4_vars%finundated_col [-]
   DECLARE_DEVICE_VIEW(1DI4, nlevbed)       // ELM: col_pp%nlevbed
   DECLARE_DEVICE_VIEW(1DI4, altmax_lastyear_indx)  // ELM: canopystate_vars%altmax_lastyear_indx_col
+  DECLARE_DEVICE_VIEW(1DReal, altmax)              // ELM: canopystate_vars%altmax_col [m]
+  DECLARE_DEVICE_VIEW(1DI4, isoilorder)            // ELM: cnstate_vars%isoilorder (soil order, from the surface file)
+  DECLARE_DEVICE_VIEW(1DReal, altmax_lastyear)     // ELM: canopystate_vars%altmax_lastyear_col [m]
+  // FireArea's column inputs (the gridcell and topounit values of the column's).
+  DECLARE_DEVICE_VIEW(1DReal, forc_t)      // ELM: top_as%tbot [K]
+  DECLARE_DEVICE_VIEW(1DReal, forc_rh)     // ELM: top_as%rhbot [%]
+  DECLARE_DEVICE_VIEW(1DReal, forc_wind)   // ELM: top_as%windbot [m/s]
+  DECLARE_DEVICE_VIEW(1DReal, forc_rain)   // ELM: top_af%rain [mm/s]
+  DECLARE_DEVICE_VIEW(1DReal, forc_snow)   // ELM: top_af%snow [mm/s]
+  DECLARE_DEVICE_VIEW(1DReal, prec60)      // ELM: top_af%prec60d [mm/s]
+  DECLARE_DEVICE_VIEW(1DReal, forc_hdm)    // ELM: FireMod forc_hdm (population density) [counts/km2]
+  DECLARE_DEVICE_VIEW(1DReal, forc_lnfm)   // ELM: FireMod forc_lnfm (lightning) [flashes/km2/hr]
+  DECLARE_DEVICE_VIEW(1DReal, lat)         // ELM: grc_pp%lat [radians]
+  DECLARE_DEVICE_VIEW(1DReal, latdeg)      // ELM: grc_pp%latdeg [degrees]
+  DECLARE_DEVICE_VIEW(1DReal, wttopounit)  // ELM: col_pp%wttopounit
+  DECLARE_DEVICE_VIEW(1DReal, fsat)        // ELM: soilhydrology_vars%fsat_col
+  DECLARE_DEVICE_VIEW(1DReal, wf)          // ELM: col_ws%wf
+  DECLARE_DEVICE_VIEW(1DReal, wf2)         // ELM: col_ws%wf2
+  DECLARE_DEVICE_VIEW(1DReal, t_soi17cm)   // ELM: col_es%t_soi17cm [K]
   DECLARE_DEVICE_VIEW(2DReal, t_soisno)    // ELM: col_es%t_soisno, soil layers [K] (n, NLEVGRND)
   DECLARE_DEVICE_VIEW(2DReal, h2osoi_vol)  // ELM: col_ws%h2osoi_vol [m3/m3] (n, NLEVGRND)
   DECLARE_DEVICE_VIEW(2DReal, h2osoi_liq)  // ELM: col_ws%h2osoi_liq, soil layers [kg/m2] (n, NLEVGRND)
@@ -110,6 +147,10 @@ struct BgcInputs {
   DECLARE_DEVICE_VIEW(1DReal, psnsha)        // ELM: photosyns_vars%psnsha_patch [umol CO2/m2/s]
   DECLARE_DEVICE_VIEW(1DReal, t_ref2m)       // ELM: veg_es%t_ref2m [K]
   DECLARE_DEVICE_VIEW(2DReal, rootfr)        // ELM: soilstate_vars%rootfr_patch (n, NLEVGRND)
+  DECLARE_DEVICE_VIEW(1DReal, dayl)          // ELM: grc_pp%dayl, of the patch's gridcell [s]
+  DECLARE_DEVICE_VIEW(1DReal, prev_dayl)     // ELM: grc_pp%prev_dayl, of the patch's gridcell [s]
+  DECLARE_DEVICE_VIEW(1DReal, prec10)        // ELM: top_af%prec10d, of the patch's topounit [mm/s]
+  DECLARE_DEVICE_VIEW(1DReal, btran2)        // ELM: energyflux_vars%btran2_patch
 
   BgcInputs() = default;
   BgcInputs(int numPatches, int numColumns) {
@@ -124,6 +165,24 @@ struct BgcInputs {
     ALLOCATE_DEVICE_VIEW(finundated, Array1DReal, nc)
     ALLOCATE_DEVICE_VIEW_INT(nlevbed, Array1DI4, nc)
     ALLOCATE_DEVICE_VIEW_INT(altmax_lastyear_indx, Array1DI4, nc)
+    ALLOCATE_DEVICE_VIEW(altmax, Array1DReal, nc)
+    ALLOCATE_DEVICE_VIEW_INT(isoilorder, Array1DI4, nc)
+    ALLOCATE_DEVICE_VIEW(altmax_lastyear, Array1DReal, nc)
+    ALLOCATE_DEVICE_VIEW(forc_t, Array1DReal, nc)
+    ALLOCATE_DEVICE_VIEW(forc_rh, Array1DReal, nc)
+    ALLOCATE_DEVICE_VIEW(forc_wind, Array1DReal, nc)
+    ALLOCATE_DEVICE_VIEW(forc_rain, Array1DReal, nc)
+    ALLOCATE_DEVICE_VIEW(forc_snow, Array1DReal, nc)
+    ALLOCATE_DEVICE_VIEW(prec60, Array1DReal, nc)
+    ALLOCATE_DEVICE_VIEW(forc_hdm, Array1DReal, nc)
+    ALLOCATE_DEVICE_VIEW(forc_lnfm, Array1DReal, nc)
+    ALLOCATE_DEVICE_VIEW(lat, Array1DReal, nc)
+    ALLOCATE_DEVICE_VIEW(latdeg, Array1DReal, nc)
+    ALLOCATE_DEVICE_VIEW(wttopounit, Array1DReal, nc)
+    ALLOCATE_DEVICE_VIEW(fsat, Array1DReal, nc)
+    ALLOCATE_DEVICE_VIEW(wf, Array1DReal, nc)
+    ALLOCATE_DEVICE_VIEW(wf2, Array1DReal, nc)
+    ALLOCATE_DEVICE_VIEW(t_soi17cm, Array1DReal, nc)
     ALLOCATE_DEVICE_VIEW(t_soisno, Array2DReal, nc, ng)
     ALLOCATE_DEVICE_VIEW(h2osoi_vol, Array2DReal, nc, ng)
     ALLOCATE_DEVICE_VIEW(h2osoi_liq, Array2DReal, nc, ng)
@@ -149,6 +208,10 @@ struct BgcInputs {
     ALLOCATE_DEVICE_VIEW(psnsha, Array1DReal, np)
     ALLOCATE_DEVICE_VIEW(t_ref2m, Array1DReal, np)
     ALLOCATE_DEVICE_VIEW(rootfr, Array2DReal, np, ng)
+    ALLOCATE_DEVICE_VIEW(dayl, Array1DReal, np)
+    ALLOCATE_DEVICE_VIEW(prev_dayl, Array1DReal, np)
+    ALLOCATE_DEVICE_VIEW(prec10, Array1DReal, np)
+    ALLOCATE_DEVICE_VIEW(btran2, Array1DReal, np)
   }
 };
 

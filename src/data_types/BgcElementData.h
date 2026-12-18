@@ -54,6 +54,21 @@ struct VegElementState {
   DECLARE_DEVICE_VIEW(1DReal, livecroot)  // ELM: veg_cs%livecrootc, veg_ns%livecrootn, veg_ps%livecrootp — live coarse root pool
   DECLARE_DEVICE_VIEW(1DReal, grain)      // ELM: veg_cs%grainc, veg_ns%grainn, veg_ps%grainp — grain pool (crop; 0 on non-crop patches)
   DECLARE_DEVICE_VIEW(1DReal, pool)       // ELM: veg_cs%cpool, veg_ns%npool, veg_ps%ppool — temporary plant pool (photosynthate C; available N, P)
+  DECLARE_DEVICE_VIEW(1DReal, leaf_storage) // ELM: veg_cs%leafc_storage, veg_ns%leafn_storage, veg_ps%leafp_storage — storage pool
+  DECLARE_DEVICE_VIEW(1DReal, leaf_xfer) // ELM: veg_cs%leafc_xfer, veg_ns%leafn_xfer, veg_ps%leafp_xfer — transfer pool
+  DECLARE_DEVICE_VIEW(1DReal, froot_storage) // ELM: veg_cs%frootc_storage, veg_ns%frootn_storage, veg_ps%frootp_storage — storage pool
+  DECLARE_DEVICE_VIEW(1DReal, froot_xfer) // ELM: veg_cs%frootc_xfer, veg_ns%frootn_xfer, veg_ps%frootp_xfer — transfer pool
+  DECLARE_DEVICE_VIEW(1DReal, livestem_storage) // ELM: veg_cs%livestemc_storage, veg_ns%livestemn_storage, veg_ps%livestemp_storage — storage pool
+  DECLARE_DEVICE_VIEW(1DReal, livestem_xfer) // ELM: veg_cs%livestemc_xfer, veg_ns%livestemn_xfer, veg_ps%livestemp_xfer — transfer pool
+  DECLARE_DEVICE_VIEW(1DReal, deadstem) // ELM: veg_cs%deadstemc, veg_ns%deadstemn, veg_ps%deadstemp — dead stem pool
+  DECLARE_DEVICE_VIEW(1DReal, deadstem_storage) // ELM: veg_cs%deadstemc_storage, veg_ns%deadstemn_storage, veg_ps%deadstemp_storage — storage pool
+  DECLARE_DEVICE_VIEW(1DReal, deadstem_xfer) // ELM: veg_cs%deadstemc_xfer, veg_ns%deadstemn_xfer, veg_ps%deadstemp_xfer — transfer pool
+  DECLARE_DEVICE_VIEW(1DReal, livecroot_storage) // ELM: veg_cs%livecrootc_storage, veg_ns%livecrootn_storage, veg_ps%livecrootp_storage — storage pool
+  DECLARE_DEVICE_VIEW(1DReal, livecroot_xfer) // ELM: veg_cs%livecrootc_xfer, veg_ns%livecrootn_xfer, veg_ps%livecrootp_xfer — transfer pool
+  DECLARE_DEVICE_VIEW(1DReal, deadcroot) // ELM: veg_cs%deadcrootc, veg_ns%deadcrootn, veg_ps%deadcrootp — dead coarse root pool
+  DECLARE_DEVICE_VIEW(1DReal, deadcroot_storage) // ELM: veg_cs%deadcrootc_storage, veg_ns%deadcrootn_storage, veg_ps%deadcrootp_storage — storage pool
+  DECLARE_DEVICE_VIEW(1DReal, deadcroot_xfer) // ELM: veg_cs%deadcrootc_xfer, veg_ns%deadcrootn_xfer, veg_ps%deadcrootp_xfer — transfer pool
+  DECLARE_DEVICE_VIEW(1DReal, totveg) // ELM: veg_cs%totvegc, veg_ns%totvegn, veg_ps%totvegp — total vegetation (summary) [g/m2]
 
   VegElementState() = default;
   explicit VegElementState(int n) {
@@ -63,6 +78,21 @@ struct VegElementState {
     ALLOCATE_DEVICE_VIEW_SPVAL(livecroot, Array1DReal, n)
     ALLOCATE_DEVICE_VIEW_SPVAL(grain,     Array1DReal, n)
     ALLOCATE_DEVICE_VIEW_SPVAL(pool,      Array1DReal, n)
+    ALLOCATE_DEVICE_VIEW_SPVAL(leaf_storage, Array1DReal, n)
+    ALLOCATE_DEVICE_VIEW_SPVAL(leaf_xfer, Array1DReal, n)
+    ALLOCATE_DEVICE_VIEW_SPVAL(froot_storage, Array1DReal, n)
+    ALLOCATE_DEVICE_VIEW_SPVAL(froot_xfer, Array1DReal, n)
+    ALLOCATE_DEVICE_VIEW_SPVAL(livestem_storage, Array1DReal, n)
+    ALLOCATE_DEVICE_VIEW_SPVAL(livestem_xfer, Array1DReal, n)
+    ALLOCATE_DEVICE_VIEW_SPVAL(deadstem, Array1DReal, n)
+    ALLOCATE_DEVICE_VIEW_SPVAL(deadstem_storage, Array1DReal, n)
+    ALLOCATE_DEVICE_VIEW_SPVAL(deadstem_xfer, Array1DReal, n)
+    ALLOCATE_DEVICE_VIEW_SPVAL(livecroot_storage, Array1DReal, n)
+    ALLOCATE_DEVICE_VIEW_SPVAL(livecroot_xfer, Array1DReal, n)
+    ALLOCATE_DEVICE_VIEW_SPVAL(deadcroot, Array1DReal, n)
+    ALLOCATE_DEVICE_VIEW_SPVAL(deadcroot_storage, Array1DReal, n)
+    ALLOCATE_DEVICE_VIEW_SPVAL(deadcroot_xfer, Array1DReal, n)
+    ALLOCATE_DEVICE_VIEW_SPVAL(totveg, Array1DReal, n)
   }
 };
 
@@ -82,6 +112,81 @@ struct VegElementFlux {
   DECLARE_DEVICE_VIEW(1DReal, pool_to_livecroot_storage)  // ELM: veg_cf%cpool_to_livecrootc_storage, veg_nf%npool_to_livecrootn_storage, veg_pf%ppool_to_livecrootp_storage — allocation to live coarse root storage
   DECLARE_DEVICE_VIEW(1DReal, pool_to_deadcroot)          // ELM: veg_cf%cpool_to_deadcrootc, veg_nf%npool_to_deadcrootn, veg_pf%ppool_to_deadcrootp — allocation to dead coarse root
   DECLARE_DEVICE_VIEW(1DReal, pool_to_deadcroot_storage)  // ELM: veg_cf%cpool_to_deadcrootc_storage, veg_nf%npool_to_deadcrootn_storage, veg_pf%ppool_to_deadcrootp_storage — allocation to dead coarse root storage
+  DECLARE_DEVICE_VIEW(1DReal, leaf_xfer_to_leaf) // ELM: veg_cf%leafc_xfer_to_leafc, veg_nf%leafn_xfer_to_leafn, veg_pf%leafp_xfer_to_leafp — transfer pool to display pool
+  DECLARE_DEVICE_VIEW(1DReal, froot_xfer_to_froot) // ELM: veg_cf%frootc_xfer_to_frootc, veg_nf%frootn_xfer_to_frootn, veg_pf%frootp_xfer_to_frootp — transfer pool to display pool
+  DECLARE_DEVICE_VIEW(1DReal, livestem_xfer_to_livestem) // ELM: veg_cf%livestemc_xfer_to_livestemc, veg_nf%livestemn_xfer_to_livestemn, veg_pf%livestemp_xfer_to_livestemp — transfer pool to display pool
+  DECLARE_DEVICE_VIEW(1DReal, deadstem_xfer_to_deadstem) // ELM: veg_cf%deadstemc_xfer_to_deadstemc, veg_nf%deadstemn_xfer_to_deadstemn, veg_pf%deadstemp_xfer_to_deadstemp — transfer pool to display pool
+  DECLARE_DEVICE_VIEW(1DReal, livecroot_xfer_to_livecroot) // ELM: veg_cf%livecrootc_xfer_to_livecrootc, veg_nf%livecrootn_xfer_to_livecrootn, veg_pf%livecrootp_xfer_to_livecrootp — transfer pool to display pool
+  DECLARE_DEVICE_VIEW(1DReal, deadcroot_xfer_to_deadcroot) // ELM: veg_cf%deadcrootc_xfer_to_deadcrootc, veg_nf%deadcrootn_xfer_to_deadcrootn, veg_pf%deadcrootp_xfer_to_deadcrootp — transfer pool to display pool
+  DECLARE_DEVICE_VIEW(1DReal, leaf_storage_to_xfer) // ELM: veg_cf%leafc_storage_to_xfer, veg_nf%leafn_storage_to_xfer, veg_pf%leafp_storage_to_xfer — storage pool to transfer pool
+  DECLARE_DEVICE_VIEW(1DReal, froot_storage_to_xfer) // ELM: veg_cf%frootc_storage_to_xfer, veg_nf%frootn_storage_to_xfer, veg_pf%frootp_storage_to_xfer — storage pool to transfer pool
+  DECLARE_DEVICE_VIEW(1DReal, livestem_storage_to_xfer) // ELM: veg_cf%livestemc_storage_to_xfer, veg_nf%livestemn_storage_to_xfer, veg_pf%livestemp_storage_to_xfer — storage pool to transfer pool
+  DECLARE_DEVICE_VIEW(1DReal, deadstem_storage_to_xfer) // ELM: veg_cf%deadstemc_storage_to_xfer, veg_nf%deadstemn_storage_to_xfer, veg_pf%deadstemp_storage_to_xfer — storage pool to transfer pool
+  DECLARE_DEVICE_VIEW(1DReal, livecroot_storage_to_xfer) // ELM: veg_cf%livecrootc_storage_to_xfer, veg_nf%livecrootn_storage_to_xfer, veg_pf%livecrootp_storage_to_xfer — storage pool to transfer pool
+  DECLARE_DEVICE_VIEW(1DReal, deadcroot_storage_to_xfer) // ELM: veg_cf%deadcrootc_storage_to_xfer, veg_nf%deadcrootn_storage_to_xfer, veg_pf%deadcrootp_storage_to_xfer — storage pool to transfer pool
+  DECLARE_DEVICE_VIEW(1DReal, leaf_to_litter) // ELM: veg_cf%leafc_to_litter, veg_nf%leafn_to_litter, veg_pf%leafp_to_litter — leaf litterfall
+  DECLARE_DEVICE_VIEW(1DReal, froot_to_litter) // ELM: veg_cf%frootc_to_litter, veg_nf%frootn_to_litter, veg_pf%frootp_to_litter — fine root litterfall
+  DECLARE_DEVICE_VIEW(1DReal, livestem_to_deadstem) // ELM: veg_cf%livestemc_to_deadstemc, veg_nf%livestemn_to_deadstemn, veg_pf%livestemp_to_deadstemp — live wood turnover, stem
+  DECLARE_DEVICE_VIEW(1DReal, livecroot_to_deadcroot) // ELM: veg_cf%livecrootc_to_deadcrootc, veg_nf%livecrootn_to_deadcrootn, veg_pf%livecrootp_to_deadcrootp — live wood turnover, coarse root
+  DECLARE_DEVICE_VIEW(1DReal, m_leaf_to_litter) // ELM: veg_cf%m_leafc_to_litter, veg_nf%m_leafn_to_litter, veg_pf%m_leafp_to_litter — gap mortality [g/m2/s]
+  DECLARE_DEVICE_VIEW(1DReal, m_froot_to_litter) // ELM: veg_cf%m_frootc_to_litter, veg_nf%m_frootn_to_litter, veg_pf%m_frootp_to_litter — gap mortality [g/m2/s]
+  DECLARE_DEVICE_VIEW(1DReal, m_livestem_to_litter) // ELM: veg_cf%m_livestemc_to_litter, veg_nf%m_livestemn_to_litter, veg_pf%m_livestemp_to_litter — gap mortality [g/m2/s]
+  DECLARE_DEVICE_VIEW(1DReal, m_deadstem_to_litter) // ELM: veg_cf%m_deadstemc_to_litter, veg_nf%m_deadstemn_to_litter, veg_pf%m_deadstemp_to_litter — gap mortality [g/m2/s]
+  DECLARE_DEVICE_VIEW(1DReal, m_livecroot_to_litter) // ELM: veg_cf%m_livecrootc_to_litter, veg_nf%m_livecrootn_to_litter, veg_pf%m_livecrootp_to_litter — gap mortality [g/m2/s]
+  DECLARE_DEVICE_VIEW(1DReal, m_deadcroot_to_litter) // ELM: veg_cf%m_deadcrootc_to_litter, veg_nf%m_deadcrootn_to_litter, veg_pf%m_deadcrootp_to_litter — gap mortality [g/m2/s]
+  DECLARE_DEVICE_VIEW(1DReal, m_leaf_storage_to_litter) // ELM: veg_cf%m_leafc_storage_to_litter, veg_nf%m_leafn_storage_to_litter, veg_pf%m_leafp_storage_to_litter — gap mortality [g/m2/s]
+  DECLARE_DEVICE_VIEW(1DReal, m_froot_storage_to_litter) // ELM: veg_cf%m_frootc_storage_to_litter, veg_nf%m_frootn_storage_to_litter, veg_pf%m_frootp_storage_to_litter — gap mortality [g/m2/s]
+  DECLARE_DEVICE_VIEW(1DReal, m_livestem_storage_to_litter) // ELM: veg_cf%m_livestemc_storage_to_litter, veg_nf%m_livestemn_storage_to_litter, veg_pf%m_livestemp_storage_to_litter — gap mortality [g/m2/s]
+  DECLARE_DEVICE_VIEW(1DReal, m_deadstem_storage_to_litter) // ELM: veg_cf%m_deadstemc_storage_to_litter, veg_nf%m_deadstemn_storage_to_litter, veg_pf%m_deadstemp_storage_to_litter — gap mortality [g/m2/s]
+  DECLARE_DEVICE_VIEW(1DReal, m_livecroot_storage_to_litter) // ELM: veg_cf%m_livecrootc_storage_to_litter, veg_nf%m_livecrootn_storage_to_litter, veg_pf%m_livecrootp_storage_to_litter — gap mortality [g/m2/s]
+  DECLARE_DEVICE_VIEW(1DReal, m_deadcroot_storage_to_litter) // ELM: veg_cf%m_deadcrootc_storage_to_litter, veg_nf%m_deadcrootn_storage_to_litter, veg_pf%m_deadcrootp_storage_to_litter — gap mortality [g/m2/s]
+  DECLARE_DEVICE_VIEW(1DReal, m_leaf_xfer_to_litter) // ELM: veg_cf%m_leafc_xfer_to_litter, veg_nf%m_leafn_xfer_to_litter, veg_pf%m_leafp_xfer_to_litter — gap mortality [g/m2/s]
+  DECLARE_DEVICE_VIEW(1DReal, m_froot_xfer_to_litter) // ELM: veg_cf%m_frootc_xfer_to_litter, veg_nf%m_frootn_xfer_to_litter, veg_pf%m_frootp_xfer_to_litter — gap mortality [g/m2/s]
+  DECLARE_DEVICE_VIEW(1DReal, m_livestem_xfer_to_litter) // ELM: veg_cf%m_livestemc_xfer_to_litter, veg_nf%m_livestemn_xfer_to_litter, veg_pf%m_livestemp_xfer_to_litter — gap mortality [g/m2/s]
+  DECLARE_DEVICE_VIEW(1DReal, m_deadstem_xfer_to_litter) // ELM: veg_cf%m_deadstemc_xfer_to_litter, veg_nf%m_deadstemn_xfer_to_litter, veg_pf%m_deadstemp_xfer_to_litter — gap mortality [g/m2/s]
+  DECLARE_DEVICE_VIEW(1DReal, m_livecroot_xfer_to_litter) // ELM: veg_cf%m_livecrootc_xfer_to_litter, veg_nf%m_livecrootn_xfer_to_litter, veg_pf%m_livecrootp_xfer_to_litter — gap mortality [g/m2/s]
+  DECLARE_DEVICE_VIEW(1DReal, m_deadcroot_xfer_to_litter) // ELM: veg_cf%m_deadcrootc_xfer_to_litter, veg_nf%m_deadcrootn_xfer_to_litter, veg_pf%m_deadcrootp_xfer_to_litter — gap mortality [g/m2/s]
+  DECLARE_DEVICE_VIEW(1DReal, m_pool_to_litter) // ELM: veg_cf%m_cpool_to_litter, veg_nf%m_npool_to_litter, veg_pf%m_ppool_to_litter — gap mortality [g/m2/s]
+  DECLARE_DEVICE_VIEW(1DReal, m_leaf_to_fire) // ELM: veg_cf%m_leafc_to_fire, veg_nf%m_leafn_to_fire, veg_pf%m_leafp_to_fire — fire loss to the atmosphere [g/m2/s]
+  DECLARE_DEVICE_VIEW(1DReal, m_leaf_to_litter_fire) // ELM: veg_cf%m_leafc_to_litter_fire, veg_nf%m_leafn_to_litter_fire, veg_pf%m_leafp_to_litter_fire — fire mortality to litter [g/m2/s]
+  DECLARE_DEVICE_VIEW(1DReal, m_leaf_storage_to_fire) // ELM: veg_cf%m_leafc_storage_to_fire, veg_nf%m_leafn_storage_to_fire, veg_pf%m_leafp_storage_to_fire — fire loss to the atmosphere [g/m2/s]
+  DECLARE_DEVICE_VIEW(1DReal, m_leaf_storage_to_litter_fire) // ELM: veg_cf%m_leafc_storage_to_litter_fire, veg_nf%m_leafn_storage_to_litter_fire, veg_pf%m_leafp_storage_to_litter_fire — fire mortality to litter [g/m2/s]
+  DECLARE_DEVICE_VIEW(1DReal, m_leaf_xfer_to_fire) // ELM: veg_cf%m_leafc_xfer_to_fire, veg_nf%m_leafn_xfer_to_fire, veg_pf%m_leafp_xfer_to_fire — fire loss to the atmosphere [g/m2/s]
+  DECLARE_DEVICE_VIEW(1DReal, m_leaf_xfer_to_litter_fire) // ELM: veg_cf%m_leafc_xfer_to_litter_fire, veg_nf%m_leafn_xfer_to_litter_fire, veg_pf%m_leafp_xfer_to_litter_fire — fire mortality to litter [g/m2/s]
+  DECLARE_DEVICE_VIEW(1DReal, m_froot_to_fire) // ELM: veg_cf%m_frootc_to_fire, veg_nf%m_frootn_to_fire, veg_pf%m_frootp_to_fire — fire loss to the atmosphere [g/m2/s]
+  DECLARE_DEVICE_VIEW(1DReal, m_froot_to_litter_fire) // ELM: veg_cf%m_frootc_to_litter_fire, veg_nf%m_frootn_to_litter_fire, veg_pf%m_frootp_to_litter_fire — fire mortality to litter [g/m2/s]
+  DECLARE_DEVICE_VIEW(1DReal, m_froot_storage_to_fire) // ELM: veg_cf%m_frootc_storage_to_fire, veg_nf%m_frootn_storage_to_fire, veg_pf%m_frootp_storage_to_fire — fire loss to the atmosphere [g/m2/s]
+  DECLARE_DEVICE_VIEW(1DReal, m_froot_storage_to_litter_fire) // ELM: veg_cf%m_frootc_storage_to_litter_fire, veg_nf%m_frootn_storage_to_litter_fire, veg_pf%m_frootp_storage_to_litter_fire — fire mortality to litter [g/m2/s]
+  DECLARE_DEVICE_VIEW(1DReal, m_froot_xfer_to_fire) // ELM: veg_cf%m_frootc_xfer_to_fire, veg_nf%m_frootn_xfer_to_fire, veg_pf%m_frootp_xfer_to_fire — fire loss to the atmosphere [g/m2/s]
+  DECLARE_DEVICE_VIEW(1DReal, m_froot_xfer_to_litter_fire) // ELM: veg_cf%m_frootc_xfer_to_litter_fire, veg_nf%m_frootn_xfer_to_litter_fire, veg_pf%m_frootp_xfer_to_litter_fire — fire mortality to litter [g/m2/s]
+  DECLARE_DEVICE_VIEW(1DReal, m_livestem_to_fire) // ELM: veg_cf%m_livestemc_to_fire, veg_nf%m_livestemn_to_fire, veg_pf%m_livestemp_to_fire — fire loss to the atmosphere [g/m2/s]
+  DECLARE_DEVICE_VIEW(1DReal, m_livestem_to_litter_fire) // ELM: veg_cf%m_livestemc_to_litter_fire, veg_nf%m_livestemn_to_litter_fire, veg_pf%m_livestemp_to_litter_fire — fire mortality to litter [g/m2/s]
+  DECLARE_DEVICE_VIEW(1DReal, m_livestem_storage_to_fire) // ELM: veg_cf%m_livestemc_storage_to_fire, veg_nf%m_livestemn_storage_to_fire, veg_pf%m_livestemp_storage_to_fire — fire loss to the atmosphere [g/m2/s]
+  DECLARE_DEVICE_VIEW(1DReal, m_livestem_storage_to_litter_fire) // ELM: veg_cf%m_livestemc_storage_to_litter_fire, veg_nf%m_livestemn_storage_to_litter_fire, veg_pf%m_livestemp_storage_to_litter_fire — fire mortality to litter [g/m2/s]
+  DECLARE_DEVICE_VIEW(1DReal, m_livestem_xfer_to_fire) // ELM: veg_cf%m_livestemc_xfer_to_fire, veg_nf%m_livestemn_xfer_to_fire, veg_pf%m_livestemp_xfer_to_fire — fire loss to the atmosphere [g/m2/s]
+  DECLARE_DEVICE_VIEW(1DReal, m_livestem_xfer_to_litter_fire) // ELM: veg_cf%m_livestemc_xfer_to_litter_fire, veg_nf%m_livestemn_xfer_to_litter_fire, veg_pf%m_livestemp_xfer_to_litter_fire — fire mortality to litter [g/m2/s]
+  DECLARE_DEVICE_VIEW(1DReal, m_deadstem_to_fire) // ELM: veg_cf%m_deadstemc_to_fire, veg_nf%m_deadstemn_to_fire, veg_pf%m_deadstemp_to_fire — fire loss to the atmosphere [g/m2/s]
+  DECLARE_DEVICE_VIEW(1DReal, m_deadstem_to_litter_fire) // ELM: veg_cf%m_deadstemc_to_litter_fire, veg_nf%m_deadstemn_to_litter_fire, veg_pf%m_deadstemp_to_litter_fire — fire mortality to litter [g/m2/s]
+  DECLARE_DEVICE_VIEW(1DReal, m_deadstem_storage_to_fire) // ELM: veg_cf%m_deadstemc_storage_to_fire, veg_nf%m_deadstemn_storage_to_fire, veg_pf%m_deadstemp_storage_to_fire — fire loss to the atmosphere [g/m2/s]
+  DECLARE_DEVICE_VIEW(1DReal, m_deadstem_storage_to_litter_fire) // ELM: veg_cf%m_deadstemc_storage_to_litter_fire, veg_nf%m_deadstemn_storage_to_litter_fire, veg_pf%m_deadstemp_storage_to_litter_fire — fire mortality to litter [g/m2/s]
+  DECLARE_DEVICE_VIEW(1DReal, m_deadstem_xfer_to_fire) // ELM: veg_cf%m_deadstemc_xfer_to_fire, veg_nf%m_deadstemn_xfer_to_fire, veg_pf%m_deadstemp_xfer_to_fire — fire loss to the atmosphere [g/m2/s]
+  DECLARE_DEVICE_VIEW(1DReal, m_deadstem_xfer_to_litter_fire) // ELM: veg_cf%m_deadstemc_xfer_to_litter_fire, veg_nf%m_deadstemn_xfer_to_litter_fire, veg_pf%m_deadstemp_xfer_to_litter_fire — fire mortality to litter [g/m2/s]
+  DECLARE_DEVICE_VIEW(1DReal, m_livecroot_to_fire) // ELM: veg_cf%m_livecrootc_to_fire, veg_nf%m_livecrootn_to_fire, veg_pf%m_livecrootp_to_fire — fire loss to the atmosphere [g/m2/s]
+  DECLARE_DEVICE_VIEW(1DReal, m_livecroot_to_litter_fire) // ELM: veg_cf%m_livecrootc_to_litter_fire, veg_nf%m_livecrootn_to_litter_fire, veg_pf%m_livecrootp_to_litter_fire — fire mortality to litter [g/m2/s]
+  DECLARE_DEVICE_VIEW(1DReal, m_livecroot_storage_to_fire) // ELM: veg_cf%m_livecrootc_storage_to_fire, veg_nf%m_livecrootn_storage_to_fire, veg_pf%m_livecrootp_storage_to_fire — fire loss to the atmosphere [g/m2/s]
+  DECLARE_DEVICE_VIEW(1DReal, m_livecroot_storage_to_litter_fire) // ELM: veg_cf%m_livecrootc_storage_to_litter_fire, veg_nf%m_livecrootn_storage_to_litter_fire, veg_pf%m_livecrootp_storage_to_litter_fire — fire mortality to litter [g/m2/s]
+  DECLARE_DEVICE_VIEW(1DReal, m_livecroot_xfer_to_fire) // ELM: veg_cf%m_livecrootc_xfer_to_fire, veg_nf%m_livecrootn_xfer_to_fire, veg_pf%m_livecrootp_xfer_to_fire — fire loss to the atmosphere [g/m2/s]
+  DECLARE_DEVICE_VIEW(1DReal, m_livecroot_xfer_to_litter_fire) // ELM: veg_cf%m_livecrootc_xfer_to_litter_fire, veg_nf%m_livecrootn_xfer_to_litter_fire, veg_pf%m_livecrootp_xfer_to_litter_fire — fire mortality to litter [g/m2/s]
+  DECLARE_DEVICE_VIEW(1DReal, m_deadcroot_to_fire) // ELM: veg_cf%m_deadcrootc_to_fire, veg_nf%m_deadcrootn_to_fire, veg_pf%m_deadcrootp_to_fire — fire loss to the atmosphere [g/m2/s]
+  DECLARE_DEVICE_VIEW(1DReal, m_deadcroot_to_litter_fire) // ELM: veg_cf%m_deadcrootc_to_litter_fire, veg_nf%m_deadcrootn_to_litter_fire, veg_pf%m_deadcrootp_to_litter_fire — fire mortality to litter [g/m2/s]
+  DECLARE_DEVICE_VIEW(1DReal, m_deadcroot_storage_to_fire) // ELM: veg_cf%m_deadcrootc_storage_to_fire, veg_nf%m_deadcrootn_storage_to_fire, veg_pf%m_deadcrootp_storage_to_fire — fire loss to the atmosphere [g/m2/s]
+  DECLARE_DEVICE_VIEW(1DReal, m_deadcroot_storage_to_litter_fire) // ELM: veg_cf%m_deadcrootc_storage_to_litter_fire, veg_nf%m_deadcrootn_storage_to_litter_fire, veg_pf%m_deadcrootp_storage_to_litter_fire — fire mortality to litter [g/m2/s]
+  DECLARE_DEVICE_VIEW(1DReal, m_deadcroot_xfer_to_fire) // ELM: veg_cf%m_deadcrootc_xfer_to_fire, veg_nf%m_deadcrootn_xfer_to_fire, veg_pf%m_deadcrootp_xfer_to_fire — fire loss to the atmosphere [g/m2/s]
+  DECLARE_DEVICE_VIEW(1DReal, m_deadcroot_xfer_to_litter_fire) // ELM: veg_cf%m_deadcrootc_xfer_to_litter_fire, veg_nf%m_deadcrootn_xfer_to_litter_fire, veg_pf%m_deadcrootp_xfer_to_litter_fire — fire mortality to litter [g/m2/s]
+  DECLARE_DEVICE_VIEW(1DReal, m_pool_to_fire) // ELM: veg_cf%m_cpool_to_fire, veg_nf%m_npool_to_fire, veg_pf%m_ppool_to_fire — fire loss to the atmosphere [g/m2/s]
+  DECLARE_DEVICE_VIEW(1DReal, m_pool_to_litter_fire) // ELM: veg_cf%m_cpool_to_litter_fire, veg_nf%m_npool_to_litter_fire, veg_pf%m_ppool_to_litter_fire — fire mortality to litter [g/m2/s]
+  DECLARE_DEVICE_VIEW(1DReal, m_livestem_to_deadstem_fire) // ELM: veg_cf%m_livestemc_to_deadstemc_fire, veg_nf%m_livestemn_to_deadstemn_fire, veg_pf%m_livestemp_to_deadstemp_fire — fire: live stem to dead stem [g/m2/s]
+  DECLARE_DEVICE_VIEW(1DReal, m_livecroot_to_deadcroot_fire) // ELM: veg_cf%m_livecrootc_to_deadcrootc_fire, veg_nf%m_livecrootn_to_deadcrootn_fire, veg_pf%m_livecrootp_to_deadcrootp_fire — fire: live coarse root to dead coarse root [g/m2/s]
 
   VegElementFlux() = default;
   explicit VegElementFlux(int n) {
@@ -98,6 +203,81 @@ struct VegElementFlux {
     ALLOCATE_DEVICE_VIEW_SPVAL(pool_to_livecroot_storage, Array1DReal, n)
     ALLOCATE_DEVICE_VIEW_SPVAL(pool_to_deadcroot,         Array1DReal, n)
     ALLOCATE_DEVICE_VIEW_SPVAL(pool_to_deadcroot_storage, Array1DReal, n)
+    ALLOCATE_DEVICE_VIEW_SPVAL(leaf_xfer_to_leaf, Array1DReal, n)
+    ALLOCATE_DEVICE_VIEW_SPVAL(froot_xfer_to_froot, Array1DReal, n)
+    ALLOCATE_DEVICE_VIEW_SPVAL(livestem_xfer_to_livestem, Array1DReal, n)
+    ALLOCATE_DEVICE_VIEW_SPVAL(deadstem_xfer_to_deadstem, Array1DReal, n)
+    ALLOCATE_DEVICE_VIEW_SPVAL(livecroot_xfer_to_livecroot, Array1DReal, n)
+    ALLOCATE_DEVICE_VIEW_SPVAL(deadcroot_xfer_to_deadcroot, Array1DReal, n)
+    ALLOCATE_DEVICE_VIEW_SPVAL(leaf_storage_to_xfer, Array1DReal, n)
+    ALLOCATE_DEVICE_VIEW_SPVAL(froot_storage_to_xfer, Array1DReal, n)
+    ALLOCATE_DEVICE_VIEW_SPVAL(livestem_storage_to_xfer, Array1DReal, n)
+    ALLOCATE_DEVICE_VIEW_SPVAL(deadstem_storage_to_xfer, Array1DReal, n)
+    ALLOCATE_DEVICE_VIEW_SPVAL(livecroot_storage_to_xfer, Array1DReal, n)
+    ALLOCATE_DEVICE_VIEW_SPVAL(deadcroot_storage_to_xfer, Array1DReal, n)
+    ALLOCATE_DEVICE_VIEW_SPVAL(leaf_to_litter, Array1DReal, n)
+    ALLOCATE_DEVICE_VIEW_SPVAL(froot_to_litter, Array1DReal, n)
+    ALLOCATE_DEVICE_VIEW_SPVAL(livestem_to_deadstem, Array1DReal, n)
+    ALLOCATE_DEVICE_VIEW_SPVAL(livecroot_to_deadcroot, Array1DReal, n)
+    ALLOCATE_DEVICE_VIEW_SPVAL(m_leaf_to_litter, Array1DReal, n)
+    ALLOCATE_DEVICE_VIEW_SPVAL(m_froot_to_litter, Array1DReal, n)
+    ALLOCATE_DEVICE_VIEW_SPVAL(m_livestem_to_litter, Array1DReal, n)
+    ALLOCATE_DEVICE_VIEW_SPVAL(m_deadstem_to_litter, Array1DReal, n)
+    ALLOCATE_DEVICE_VIEW_SPVAL(m_livecroot_to_litter, Array1DReal, n)
+    ALLOCATE_DEVICE_VIEW_SPVAL(m_deadcroot_to_litter, Array1DReal, n)
+    ALLOCATE_DEVICE_VIEW_SPVAL(m_leaf_storage_to_litter, Array1DReal, n)
+    ALLOCATE_DEVICE_VIEW_SPVAL(m_froot_storage_to_litter, Array1DReal, n)
+    ALLOCATE_DEVICE_VIEW_SPVAL(m_livestem_storage_to_litter, Array1DReal, n)
+    ALLOCATE_DEVICE_VIEW_SPVAL(m_deadstem_storage_to_litter, Array1DReal, n)
+    ALLOCATE_DEVICE_VIEW_SPVAL(m_livecroot_storage_to_litter, Array1DReal, n)
+    ALLOCATE_DEVICE_VIEW_SPVAL(m_deadcroot_storage_to_litter, Array1DReal, n)
+    ALLOCATE_DEVICE_VIEW_SPVAL(m_leaf_xfer_to_litter, Array1DReal, n)
+    ALLOCATE_DEVICE_VIEW_SPVAL(m_froot_xfer_to_litter, Array1DReal, n)
+    ALLOCATE_DEVICE_VIEW_SPVAL(m_livestem_xfer_to_litter, Array1DReal, n)
+    ALLOCATE_DEVICE_VIEW_SPVAL(m_deadstem_xfer_to_litter, Array1DReal, n)
+    ALLOCATE_DEVICE_VIEW_SPVAL(m_livecroot_xfer_to_litter, Array1DReal, n)
+    ALLOCATE_DEVICE_VIEW_SPVAL(m_deadcroot_xfer_to_litter, Array1DReal, n)
+    ALLOCATE_DEVICE_VIEW_SPVAL(m_pool_to_litter, Array1DReal, n)
+    ALLOCATE_DEVICE_VIEW_SPVAL(m_leaf_to_fire, Array1DReal, n)
+    ALLOCATE_DEVICE_VIEW_SPVAL(m_leaf_to_litter_fire, Array1DReal, n)
+    ALLOCATE_DEVICE_VIEW_SPVAL(m_leaf_storage_to_fire, Array1DReal, n)
+    ALLOCATE_DEVICE_VIEW_SPVAL(m_leaf_storage_to_litter_fire, Array1DReal, n)
+    ALLOCATE_DEVICE_VIEW_SPVAL(m_leaf_xfer_to_fire, Array1DReal, n)
+    ALLOCATE_DEVICE_VIEW_SPVAL(m_leaf_xfer_to_litter_fire, Array1DReal, n)
+    ALLOCATE_DEVICE_VIEW_SPVAL(m_froot_to_fire, Array1DReal, n)
+    ALLOCATE_DEVICE_VIEW_SPVAL(m_froot_to_litter_fire, Array1DReal, n)
+    ALLOCATE_DEVICE_VIEW_SPVAL(m_froot_storage_to_fire, Array1DReal, n)
+    ALLOCATE_DEVICE_VIEW_SPVAL(m_froot_storage_to_litter_fire, Array1DReal, n)
+    ALLOCATE_DEVICE_VIEW_SPVAL(m_froot_xfer_to_fire, Array1DReal, n)
+    ALLOCATE_DEVICE_VIEW_SPVAL(m_froot_xfer_to_litter_fire, Array1DReal, n)
+    ALLOCATE_DEVICE_VIEW_SPVAL(m_livestem_to_fire, Array1DReal, n)
+    ALLOCATE_DEVICE_VIEW_SPVAL(m_livestem_to_litter_fire, Array1DReal, n)
+    ALLOCATE_DEVICE_VIEW_SPVAL(m_livestem_storage_to_fire, Array1DReal, n)
+    ALLOCATE_DEVICE_VIEW_SPVAL(m_livestem_storage_to_litter_fire, Array1DReal, n)
+    ALLOCATE_DEVICE_VIEW_SPVAL(m_livestem_xfer_to_fire, Array1DReal, n)
+    ALLOCATE_DEVICE_VIEW_SPVAL(m_livestem_xfer_to_litter_fire, Array1DReal, n)
+    ALLOCATE_DEVICE_VIEW_SPVAL(m_deadstem_to_fire, Array1DReal, n)
+    ALLOCATE_DEVICE_VIEW_SPVAL(m_deadstem_to_litter_fire, Array1DReal, n)
+    ALLOCATE_DEVICE_VIEW_SPVAL(m_deadstem_storage_to_fire, Array1DReal, n)
+    ALLOCATE_DEVICE_VIEW_SPVAL(m_deadstem_storage_to_litter_fire, Array1DReal, n)
+    ALLOCATE_DEVICE_VIEW_SPVAL(m_deadstem_xfer_to_fire, Array1DReal, n)
+    ALLOCATE_DEVICE_VIEW_SPVAL(m_deadstem_xfer_to_litter_fire, Array1DReal, n)
+    ALLOCATE_DEVICE_VIEW_SPVAL(m_livecroot_to_fire, Array1DReal, n)
+    ALLOCATE_DEVICE_VIEW_SPVAL(m_livecroot_to_litter_fire, Array1DReal, n)
+    ALLOCATE_DEVICE_VIEW_SPVAL(m_livecroot_storage_to_fire, Array1DReal, n)
+    ALLOCATE_DEVICE_VIEW_SPVAL(m_livecroot_storage_to_litter_fire, Array1DReal, n)
+    ALLOCATE_DEVICE_VIEW_SPVAL(m_livecroot_xfer_to_fire, Array1DReal, n)
+    ALLOCATE_DEVICE_VIEW_SPVAL(m_livecroot_xfer_to_litter_fire, Array1DReal, n)
+    ALLOCATE_DEVICE_VIEW_SPVAL(m_deadcroot_to_fire, Array1DReal, n)
+    ALLOCATE_DEVICE_VIEW_SPVAL(m_deadcroot_to_litter_fire, Array1DReal, n)
+    ALLOCATE_DEVICE_VIEW_SPVAL(m_deadcroot_storage_to_fire, Array1DReal, n)
+    ALLOCATE_DEVICE_VIEW_SPVAL(m_deadcroot_storage_to_litter_fire, Array1DReal, n)
+    ALLOCATE_DEVICE_VIEW_SPVAL(m_deadcroot_xfer_to_fire, Array1DReal, n)
+    ALLOCATE_DEVICE_VIEW_SPVAL(m_deadcroot_xfer_to_litter_fire, Array1DReal, n)
+    ALLOCATE_DEVICE_VIEW_SPVAL(m_pool_to_fire, Array1DReal, n)
+    ALLOCATE_DEVICE_VIEW_SPVAL(m_pool_to_litter_fire, Array1DReal, n)
+    ALLOCATE_DEVICE_VIEW_SPVAL(m_livestem_to_deadstem_fire, Array1DReal, n)
+    ALLOCATE_DEVICE_VIEW_SPVAL(m_livecroot_to_deadcroot_fire, Array1DReal, n)
   }
 };
 
@@ -119,6 +299,12 @@ struct VegNutrientFlux {
   DECLARE_DEVICE_VIEW(1DReal, avail_retrans)    // ELM: veg_nf%avail_retransn, veg_pf%avail_retransp — flux available from the retranslocation pool
   DECLARE_DEVICE_VIEW(1DReal, retrans_to_pool)  // ELM: veg_nf%retransn_to_npool, veg_pf%retransp_to_ppool — deployment of retranslocated nutrient
   DECLARE_DEVICE_VIEW(1DReal, smin_to_pool)     // ELM: veg_nf%sminn_to_npool, veg_pf%sminp_to_ppool — deployment of soil mineral uptake
+  DECLARE_DEVICE_VIEW(1DReal, leaf_to_retrans) // ELM: veg_nf%leafn_to_retransn, veg_pf%leafp_to_retransp — leaf nutrient to the retranslocation pool
+  DECLARE_DEVICE_VIEW(1DReal, livestem_to_retrans) // ELM: veg_nf%livestemn_to_retransn, veg_pf%livestemp_to_retransp — live stem nutrient to the retranslocation pool
+  DECLARE_DEVICE_VIEW(1DReal, livecroot_to_retrans) // ELM: veg_nf%livecrootn_to_retransn, veg_pf%livecrootp_to_retransp — live coarse root nutrient to the retranslocation pool
+  DECLARE_DEVICE_VIEW(1DReal, m_retrans_to_litter) // ELM: veg_nf%m_retransn_to_litter, veg_pf%m_retransp_to_litter — gap mortality [g/m2/s]
+  DECLARE_DEVICE_VIEW(1DReal, m_retrans_to_fire) // ELM: veg_nf%m_retransn_to_fire, veg_pf%m_retransp_to_fire — fire loss to the atmosphere [g/m2/s]
+  DECLARE_DEVICE_VIEW(1DReal, m_retrans_to_litter_fire) // ELM: veg_nf%m_retransn_to_litter_fire, veg_pf%m_retransp_to_litter_fire — fire mortality to litter [g/m2/s]
 
   VegNutrientFlux() = default;
   explicit VegNutrientFlux(int n) {
@@ -126,6 +312,12 @@ struct VegNutrientFlux {
     ALLOCATE_DEVICE_VIEW_SPVAL(avail_retrans,   Array1DReal, n)
     ALLOCATE_DEVICE_VIEW_SPVAL(retrans_to_pool, Array1DReal, n)
     ALLOCATE_DEVICE_VIEW_SPVAL(smin_to_pool,    Array1DReal, n)
+    ALLOCATE_DEVICE_VIEW_SPVAL(leaf_to_retrans, Array1DReal, n)
+    ALLOCATE_DEVICE_VIEW_SPVAL(livestem_to_retrans, Array1DReal, n)
+    ALLOCATE_DEVICE_VIEW_SPVAL(livecroot_to_retrans, Array1DReal, n)
+    ALLOCATE_DEVICE_VIEW_SPVAL(m_retrans_to_litter, Array1DReal, n)
+    ALLOCATE_DEVICE_VIEW_SPVAL(m_retrans_to_fire, Array1DReal, n)
+    ALLOCATE_DEVICE_VIEW_SPVAL(m_retrans_to_litter_fire, Array1DReal, n)
   }
 };
 
@@ -137,10 +329,22 @@ struct VegNutrientFlux {
 // kELM-only: one struct for ELM's column_{carbon,nitrogen,phosphorus}_state
 struct ColElementState {
   DECLARE_DEVICE_VIEW(3DReal, decomp_pools_vr)  // ELM: col_cs%decomp_cpools_vr, col_ns%decomp_npools_vr, col_ps%decomp_ppools_vr — decomposing (litter, cwd, soil) pools (n, nlevdecomp_full, ndecomp_pools)
+  DECLARE_DEVICE_VIEW(1DReal, prod10) // ELM: col_cs%prod10c, col_ns%prod10n, col_ps%prod10p — 10-year wood/crop product pool [g/m2]
+  DECLARE_DEVICE_VIEW(1DReal, prod100) // ELM: col_cs%prod100c, col_ns%prod100n, col_ps%prod100p — 100-year wood/crop product pool [g/m2]
+  DECLARE_DEVICE_VIEW(1DReal, prod1) // ELM: col_cs%prod1c, col_ns%prod1n, col_ps%prod1p — 1-year wood/crop product pool [g/m2]
+  DECLARE_DEVICE_VIEW(1DReal, totveg) // ELM: col_cs%totvegc, col_ns%totvegn, col_ps%totvegp — total vegetation (p2c) [g/m2]
+  DECLARE_DEVICE_VIEW(1DReal, totlit) // ELM: col_cs%totlitc, col_ns%totlitn, col_ps%totlitp — total litter [g/m2]
+  DECLARE_DEVICE_VIEW(1DReal, totsom) // ELM: col_cs%totsomc, col_ns%totsomn, col_ps%totsomp — total soil organic matter [g/m2]
 
   ColElementState() = default;
   ColElementState(int n, const BgcDims &d) {
     ALLOCATE_DEVICE_VIEW_SPVAL(decomp_pools_vr, Array3DReal, n, d.nlevdecomp_full, d.ndecomp_pools)
+    ALLOCATE_DEVICE_VIEW_SPVAL(prod10, Array1DReal, n)
+    ALLOCATE_DEVICE_VIEW_SPVAL(prod100, Array1DReal, n)
+    ALLOCATE_DEVICE_VIEW_SPVAL(prod1, Array1DReal, n)
+    ALLOCATE_DEVICE_VIEW_SPVAL(totveg, Array1DReal, n)
+    ALLOCATE_DEVICE_VIEW_SPVAL(totlit, Array1DReal, n)
+    ALLOCATE_DEVICE_VIEW_SPVAL(totsom, Array1DReal, n)
   }
 };
 
@@ -148,10 +352,44 @@ struct ColElementState {
 // kELM-only: one struct for ELM's column_{carbon,nitrogen,phosphorus}_flux
 struct ColElementFlux {
   DECLARE_DEVICE_VIEW(3DReal, decomp_cascade_transfer_vr)  // ELM: col_cf%decomp_cascade_ctransfer_vr, col_nf%decomp_cascade_ntransfer_vr, col_pf%decomp_cascade_ptransfer_vr — transfer along each decomposition cascade transition (n, nlevdecomp_full, ndecomp_cascade_transitions)
+  DECLARE_DEVICE_VIEW(2DReal, phenology_to_litr_met) // ELM: col_cf%phenology_c_to_litr_met_c, col_nf%phenology_n_to_litr_met_n, col_pf%phenology_p_to_litr_met_p — phenological litterfall to metabolic litter (n, nlevdecomp_full)
+  DECLARE_DEVICE_VIEW(2DReal, phenology_to_litr_cel) // ELM: col_cf%phenology_c_to_litr_cel_c, col_nf%phenology_n_to_litr_cel_n, col_pf%phenology_p_to_litr_cel_p — phenological litterfall to cellulose litter (n, nlevdecomp_full)
+  DECLARE_DEVICE_VIEW(2DReal, phenology_to_litr_lig) // ELM: col_cf%phenology_c_to_litr_lig_c, col_nf%phenology_n_to_litr_lig_n, col_pf%phenology_p_to_litr_lig_p — phenological litterfall to lignin litter (n, nlevdecomp_full)
+  DECLARE_DEVICE_VIEW(3DReal, decomp_pools_sourcesink) // ELM: col_cf%decomp_cpools_sourcesink, col_nf%decomp_npools_sourcesink, col_pf%decomp_ppools_sourcesink — change in decomposing pools this step [g/m3] (n, nlevdecomp_full, ndecomp_pools)
+  DECLARE_DEVICE_VIEW(3DReal, decomp_pools_transport_tendency) // ELM: col_cf%decomp_cpools_transport_tendency, col_nf%decomp_npools_transport_tendency, col_pf%decomp_ppools_transport_tendency — vertical transport tendency of the decomposing pools [g/m3/s] (n, nlevdecomp_full, ndecomp_pools)
+  DECLARE_DEVICE_VIEW(2DReal, gap_mortality_to_litr_met) // ELM: col_cf%gap_mortality_c_to_litr_met_c, col_nf%gap_mortality_n_to_litr_met_n, col_pf%gap_mortality_p_to_litr_met_p — gap mortality to litter [g/m3/s] (n, nlevdecomp_full)
+  DECLARE_DEVICE_VIEW(2DReal, gap_mortality_to_litr_cel) // ELM: col_cf%gap_mortality_c_to_litr_cel_c, col_nf%gap_mortality_n_to_litr_cel_n, col_pf%gap_mortality_p_to_litr_cel_p — gap mortality to litter [g/m3/s] (n, nlevdecomp_full)
+  DECLARE_DEVICE_VIEW(2DReal, gap_mortality_to_litr_lig) // ELM: col_cf%gap_mortality_c_to_litr_lig_c, col_nf%gap_mortality_n_to_litr_lig_n, col_pf%gap_mortality_p_to_litr_lig_p — gap mortality to litter [g/m3/s] (n, nlevdecomp_full)
+  DECLARE_DEVICE_VIEW(2DReal, gap_mortality_to_cwd) // ELM: col_cf%gap_mortality_c_to_cwdc, col_nf%gap_mortality_n_to_cwdn, col_pf%gap_mortality_p_to_cwdp — gap mortality to coarse woody debris [g/m3/s] (n, nlevdecomp_full)
+  DECLARE_DEVICE_VIEW(1DReal, prod10_loss) // ELM: col_cf%prod10c_loss, col_nf%prod10n_loss, col_pf%prod10p_loss — decay of the 10-year product pool [g/m2/s]
+  DECLARE_DEVICE_VIEW(1DReal, prod100_loss) // ELM: col_cf%prod100c_loss, col_nf%prod100n_loss, col_pf%prod100p_loss — decay of the 100-year product pool [g/m2/s]
+  DECLARE_DEVICE_VIEW(1DReal, prod1_loss) // ELM: col_cf%prod1c_loss, col_nf%prod1n_loss, col_pf%prod1p_loss — decay of the 1-year product pool [g/m2/s]
+  DECLARE_DEVICE_VIEW(2DReal, fire_mortality_to_cwd) // ELM: col_cf%fire_mortality_c_to_cwdc, col_nf%fire_mortality_n_to_cwdn, col_pf%fire_mortality_p_to_cwdp — fire mortality to coarse woody debris [g/m3/s] (n, nlevdecomp_full)
+  DECLARE_DEVICE_VIEW(2DReal, m_to_litr_met_fire) // ELM: col_cf%m_c_to_litr_met_fire, col_nf%m_n_to_litr_met_fire, col_pf%m_p_to_litr_met_fire — fire mortality to met litter [g/m3/s] (n, nlevdecomp_full)
+  DECLARE_DEVICE_VIEW(2DReal, m_to_litr_cel_fire) // ELM: col_cf%m_c_to_litr_cel_fire, col_nf%m_n_to_litr_cel_fire, col_pf%m_p_to_litr_cel_fire — fire mortality to cel litter [g/m3/s] (n, nlevdecomp_full)
+  DECLARE_DEVICE_VIEW(2DReal, m_to_litr_lig_fire) // ELM: col_cf%m_c_to_litr_lig_fire, col_nf%m_n_to_litr_lig_fire, col_pf%m_p_to_litr_lig_fire — fire mortality to lig litter [g/m3/s] (n, nlevdecomp_full)
+  DECLARE_DEVICE_VIEW(3DReal, m_decomp_pools_to_fire_vr) // ELM: col_cf%m_decomp_cpools_to_fire_vr, col_nf%m_decomp_npools_to_fire_vr, col_pf%m_decomp_ppools_to_fire_vr — decomposing pools burned [g/m3/s] (n, nlevdecomp_full, ndecomp_pools)
 
   ColElementFlux() = default;
   ColElementFlux(int n, const BgcDims &d) {
     ALLOCATE_DEVICE_VIEW_SPVAL(decomp_cascade_transfer_vr, Array3DReal, n, d.nlevdecomp_full, d.ndecomp_cascade_transitions)
+    ALLOCATE_DEVICE_VIEW_SPVAL(phenology_to_litr_met, Array2DReal, n, d.nlevdecomp_full)
+    ALLOCATE_DEVICE_VIEW_SPVAL(phenology_to_litr_cel, Array2DReal, n, d.nlevdecomp_full)
+    ALLOCATE_DEVICE_VIEW_SPVAL(phenology_to_litr_lig, Array2DReal, n, d.nlevdecomp_full)
+    ALLOCATE_DEVICE_VIEW_SPVAL(decomp_pools_sourcesink, Array3DReal, n, d.nlevdecomp_full, d.ndecomp_pools)
+    ALLOCATE_DEVICE_VIEW_SPVAL(decomp_pools_transport_tendency, Array3DReal, n, d.nlevdecomp_full, d.ndecomp_pools)
+    ALLOCATE_DEVICE_VIEW_SPVAL(gap_mortality_to_litr_met, Array2DReal, n, d.nlevdecomp_full)
+    ALLOCATE_DEVICE_VIEW_SPVAL(gap_mortality_to_litr_cel, Array2DReal, n, d.nlevdecomp_full)
+    ALLOCATE_DEVICE_VIEW_SPVAL(gap_mortality_to_litr_lig, Array2DReal, n, d.nlevdecomp_full)
+    ALLOCATE_DEVICE_VIEW_SPVAL(gap_mortality_to_cwd, Array2DReal, n, d.nlevdecomp_full)
+    ALLOCATE_DEVICE_VIEW_SPVAL(prod10_loss, Array1DReal, n)
+    ALLOCATE_DEVICE_VIEW_SPVAL(prod100_loss, Array1DReal, n)
+    ALLOCATE_DEVICE_VIEW_SPVAL(prod1_loss, Array1DReal, n)
+    ALLOCATE_DEVICE_VIEW_SPVAL(fire_mortality_to_cwd, Array2DReal, n, d.nlevdecomp_full)
+    ALLOCATE_DEVICE_VIEW_SPVAL(m_to_litr_met_fire, Array2DReal, n, d.nlevdecomp_full)
+    ALLOCATE_DEVICE_VIEW_SPVAL(m_to_litr_cel_fire, Array2DReal, n, d.nlevdecomp_full)
+    ALLOCATE_DEVICE_VIEW_SPVAL(m_to_litr_lig_fire, Array2DReal, n, d.nlevdecomp_full)
+    ALLOCATE_DEVICE_VIEW_SPVAL(m_decomp_pools_to_fire_vr, Array3DReal, n, d.nlevdecomp_full, d.ndecomp_pools)
   }
 };
 

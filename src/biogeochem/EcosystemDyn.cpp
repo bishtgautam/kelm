@@ -6,7 +6,19 @@
 
 #include "biogeochem/EcosystemDyn.h"
 
+#include "biogeochem/CarbonStateUpdate1Impl.h"
+#include "biogeochem/CarbonStateUpdate3Impl.h"
+#include "biogeochem/CropHarvestPoolsImpl.h"
+#include "biogeochem/FireImpl.h"
+#include "data_types/ColumnDataTypeImpl.h"
+#include "data_types/VegetationDataTypeImpl.h"
+#include "biogeochem/GapMortalityImpl.h"
+#include "biogeochem/NitrogenStateUpdate2Impl.h"
+#include "biogeochem/PhosphorusStateUpdate2Impl.h"
+#include "biogeochem/WoodProductsImpl.h"
+#include "biogeochem/GrowthRespImpl.h"
 #include "biogeochem/MaintenanceRespImpl.h"
+#include "biogeochem/PhosphorusStateUpdate1Impl.h"
 #include "biogeochem/NitrogenDynamicsImpl.h"
 #include "biogeochem/PhosphorusDynamicsImpl.h"
 
@@ -710,6 +722,342 @@ void SoilLittDecompAlloc2(BgcPatchData &pat, BgcColumnData &col, const BgcInputs
                           const BgcParams &p) {
   PlantCNPAllocRD(pat, col, in, p);
   SoilLittDecompAlloc2Sums(col, p);
+}
+
+// --------------------------------------------------------------- group (d)
+
+void Phenology(BgcPatchData &pat, const BgcInputs &in, const BgcParams &p, const BgcClock &clk) {
+  auto pft = p.pft;
+  auto phen_pft = p.phen_pft;
+  auto itype = in.itype;
+  auto pcol = in.patch_column;
+  auto t_soisno = in.t_soisno;
+  auto soilpsi = in.soilpsi;
+  auto t_ref2m = in.t_ref2m;
+  auto dayl = in.dayl;
+  auto prev_dayl = in.prev_dayl;
+  auto prec10 = in.prec10;
+  const PhenologyParams ph = p.phen;
+  const double dt = clk.dt, dayspyr = clk.dayspyr;
+  const double fracday = dt / PHEN_SECSPDAY;     // ELM: PhenologyInit fracday = dt/secspday
+  const double lwtop = ph.lwtop / 31536000.0;    // ELM: PhenologyInit lwtop
+  const BgcPatchData P = pat;
+  Kokkos::parallel_for("Phenology", NumPatches(pat), KOKKOS_LAMBDA(int k) {
+    const int c = pcol(k);
+    const AllocPftParams &a = pft(itype(k));
+    const PhenologyPftParams &pp = phen_pft(itype(k));
+    const bool woody = a.woody >= 1.0;
+    // ELM soil layer 3.
+    const double t3 = t_soisno(c, 2), psi3 = soilpsi(c, 2);
+    PhenologyClimatePatch(k, P.cnstate, t_ref2m(k), fracday, dayspyr);
+    CNEvergreenPhenologyPatch(k, P.cnstate, pp, dayspyr);
+    CNSeasonDecidPhenologyPatch(k, P, pp, woody, ph, t3, dayl(k), prev_dayl(k), dt, fracday);
+    CNStressDecidPhenologyPatch(k, P, pp, woody, ph, t3, psi3, dayl(k), prec10(k), dt, fracday, dayspyr);
+    CNOnsetGrowthPatch(k, P, woody, dt);
+    CNOffsetLitterfallPatch(k, P, pp, a.leafcn, a.frootcn, a.leafcp, a.frootcp, dt);
+    CNBackgroundLitterfallPatch(k, P, pp, a.leafcn, a.frootcn, a.leafcp, a.frootcp);
+    CNLivewoodTurnoverPatch(k, P, woody, lwtop, a.livewdcn, a.deadwdcn, a.livewdcp, a.deadwdcp);
+  });
+}
+
+void GrowthResp(BgcPatchData &pat, const BgcInputs &in, const BgcParams &p) {
+  auto pft = p.pft;
+  auto itype = in.itype;
+  const VegCarbonFlux cf = pat.cf;
+  Kokkos::parallel_for("GrowthResp", NumPatches(pat), KOKKOS_LAMBDA(int k) {
+    const AllocPftParams &a = pft(itype(k));
+    GrowthRespPatch(k, cf, a.woody >= 1.0, a.grperc, a.grpnow);
+  });
+}
+
+void VegCfSummaryRr(BgcPatchData &pat, BgcColumnData &col, const BgcInputs &in) {
+  const VegCarbonFlux cf = pat.cf;
+  Kokkos::parallel_for("veg_cf_summary_rr", NumPatches(pat), KOKKOS_LAMBDA(int k) { VegCfSummaryRrPatch(k, cf); });
+  auto rr_col = col.cf.rr;
+  auto rr = pat.cf.rr;
+  auto pfirst = in.col_pfirst;
+  auto npatch = in.col_npatches;
+  auto wtcol = in.wtcol;
+  // ELM: subgridAveMod :: p2c_1d_filter
+  Kokkos::parallel_for("veg_cf_summary_rr_p2c", NumColumns(col), KOKKOS_LAMBDA(int c) {
+    double sum_patch = 0.0;
+    for (int k = pfirst(c); k < pfirst(c) + npatch(c); ++k)
+      if (wtcol(k) > 0) sum_patch = sum_patch + rr(k) * wtcol(k);
+    rr_col(c) = sum_patch;
+  });
+}
+
+void CarbonStateUpdate0(BgcPatchData &pat, const BgcClock &clk) {
+  const BgcPatchData P = pat;
+  const double dt = clk.dt;
+  Kokkos::parallel_for("CarbonStateUpdate0", NumPatches(pat), KOKKOS_LAMBDA(int k) { CarbonStateUpdate0Patch(k, P, dt); });
+}
+
+void CNLitterToColumn(const BgcPatchData &pat, BgcColumnData &col, const BgcInputs &in, const BgcParams &p) {
+  auto phen_pft = p.phen_pft;
+  auto itype = in.itype;
+  auto pfirst = in.col_pfirst;
+  auto npatch = in.col_npatches;
+  auto wtcol = in.wtcol;
+  const BgcPatchData P = pat;
+  const BgcColumnData C = col;
+  const int nlevdecomp = col.dims.nlevdecomp;
+  // ELM loops levels, then soil patches; per column that is patch order.
+  Kokkos::parallel_for("CNLitterToColumn", NumColumns(col), KOKKOS_LAMBDA(int c) {
+    for (int j = 0; j < nlevdecomp; ++j)
+      for (int k = pfirst(c); k < pfirst(c) + npatch(c); ++k)
+        CNLitterToColumnPatch(c, j, k, P, C, phen_pft(itype(k)), wtcol(k));
+  });
+}
+
+void CarbonStateUpdate1(BgcPatchData &pat, BgcColumnData &col, const BgcInputs &in, const BgcParams &p,
+                        const BgcClock &clk) {
+  CheckDims(col);
+  const BgcColumnData C = col;
+  const DecompCascadeCon con = p.con;
+  const int nlevdecomp = col.dims.nlevdecomp, ntrans = col.dims.ndecomp_cascade_transitions;
+  const double dt = clk.dt;
+  Kokkos::parallel_for("CarbonStateUpdate1Column", NumColumns(col),
+                       KOKKOS_LAMBDA(int c) { CarbonStateUpdate1Column(c, C, con, nlevdecomp, ntrans, dt); });
+  auto pft = p.pft;
+  auto itype = in.itype;
+  const BgcPatchData P = pat;
+  Kokkos::parallel_for("CarbonStateUpdate1Patch", NumPatches(pat), KOKKOS_LAMBDA(int k) {
+    CarbonStateUpdate1Patch(k, P, pft(itype(k)).woody >= 1.0, dt);
+  });
+}
+
+void NitrogenStateUpdate1(BgcPatchData &pat, BgcColumnData &col, const BgcInputs &in, const BgcParams &p,
+                          const BgcClock &clk) {
+  CheckDims(col);
+  const BgcColumnData C = col;
+  const DecompCascadeCon con = p.con;
+  const int nlevdecomp = col.dims.nlevdecomp, ntrans = col.dims.ndecomp_cascade_transitions;
+  const double dt = clk.dt;
+  Kokkos::parallel_for("NitrogenStateUpdate1Column", NumColumns(col),
+                       KOKKOS_LAMBDA(int c) { NitrogenStateUpdate1Column(c, C, con, nlevdecomp, ntrans, dt); });
+  auto pft = p.pft;
+  auto itype = in.itype;
+  const BgcPatchData P = pat;
+  Kokkos::parallel_for("NitrogenStateUpdate1Patch", NumPatches(pat), KOKKOS_LAMBDA(int k) {
+    NitrogenStateUpdate1Patch(k, P, pft(itype(k)).woody >= 1.0, dt);
+  });
+}
+
+void PhosphorusStateUpdate1(BgcPatchData &pat, BgcColumnData &col, const BgcInputs &in, const BgcParams &p,
+                            const BgcClock &clk) {
+  CheckDims(col);
+  const BgcColumnData C = col;
+  const DecompCascadeCon con = p.con;
+  const int nlevdecomp = col.dims.nlevdecomp, ntrans = col.dims.ndecomp_cascade_transitions;
+  const double dt = clk.dt;
+  Kokkos::parallel_for("PhosphorusStateUpdate1Column", NumColumns(col),
+                       KOKKOS_LAMBDA(int c) { PhosphorusStateUpdate1Column(c, C, con, nlevdecomp, ntrans, dt); });
+  auto pft = p.pft;
+  auto itype = in.itype;
+  const BgcPatchData P = pat;
+  Kokkos::parallel_for("PhosphorusStateUpdate1Patch", NumPatches(pat), KOKKOS_LAMBDA(int k) {
+    PhosphorusStateUpdate1Patch(k, P, pft(itype(k)).woody >= 1.0, dt);
+  });
+}
+
+void EcosystemDynGroupD(BgcPatchData &pat, BgcColumnData &col, const BgcInputs &in, const BgcParams &p,
+                        const BgcClock &clk) {
+  Phenology(pat, in, p, clk);
+  GrowthResp(pat, in, p);
+  VegCfSummaryRr(pat, col, in);
+  CarbonStateUpdate0(pat, clk);
+  CNLitterToColumn(pat, col, in, p);
+  CarbonStateUpdate1(pat, col, in, p, clk);
+  NitrogenStateUpdate1(pat, col, in, p, clk);
+  PhosphorusStateUpdate1(pat, col, in, p, clk);
+}
+
+// --------------------------------------------------------------- group (e)
+
+void SoilLittVertTransp(BgcColumnData &col, const BgcInputs &in, const BgcParams &p, const BgcClock &clk) {
+  CheckDims(col);
+  const BgcColumnData C = col;
+  const SoilLittVertTranspParams sp = p.svt;
+  const DecompCascadeCon con = p.con;
+  const DecompRateParamsCN dp = p.decomp;
+  const int spinup_state = p.spinup_state, year = clk.year;
+  const int n = col.dims.nlevdecomp, npools = col.dims.ndecomp_pools;
+  const double dt = clk.dt;
+  auto altmax = in.altmax;
+  auto altmax_lastyear = in.altmax_lastyear;
+  auto zsoi = p.zsoi;
+  auto zisoi = p.zisoi;
+  auto dzsoi_decomp = p.dzsoi_decomp;
+  Kokkos::parallel_for("SoilLittVertTransp", NumColumns(col), KOKKOS_LAMBDA(int c) {
+    SoilLittVertTranspCoefColumn(c, C.cnstate, sp, n, altmax(c), altmax_lastyear(c), zisoi);
+    SoilLittVertTranspColumn(c, C.cs.base, C.cf.base, C.cnstate, con, dp.spinup_factor, spinup_state, year, n,
+                             npools, dt, zsoi, zisoi, dzsoi_decomp);
+    SoilLittVertTranspColumn(c, C.ns.base, C.nf.base, C.cnstate, con, dp.spinup_factor, spinup_state, year, n,
+                             npools, dt, zsoi, zisoi, dzsoi_decomp);
+    SoilLittVertTranspColumn(c, C.ps.base, C.pf.base, C.cnstate, con, dp.spinup_factor, spinup_state, year, n,
+                             npools, dt, zsoi, zisoi, dzsoi_decomp);
+  });
+}
+
+// --------------------------------------------------------------- group (f)
+
+void GapMortality(BgcPatchData &pat, BgcColumnData &col, const BgcInputs &in, const BgcParams &p,
+                  const BgcClock &clk) {
+  auto gapm_pft = p.gapm_pft;
+  auto phen_pft = p.phen_pft;
+  auto itype = in.itype;
+  auto pcol = in.patch_column;
+  auto isoilorder = in.isoilorder;
+  auto pfirst = in.col_pfirst;
+  auto npatch = in.col_npatches;
+  auto wtcol = in.wtcol;
+  const GapMortalityParams gp = p.gapm;
+  const int spinup_state = p.spinup_state;
+  const double dayspyr = clk.dayspyr;
+  const BgcPatchData P = pat;
+  const BgcColumnData C = col;
+  Kokkos::parallel_for("mortality_rate_soilorder", NumPatches(pat), KOKKOS_LAMBDA(int k) {
+    MortalityRateSoilorderPatch(k, P.cnstate, gapm_pft(itype(k)), gp, isoilorder(pcol(k)));
+  });
+  Kokkos::parallel_for("GapMortality", NumPatches(pat), KOKKOS_LAMBDA(int k) {
+    GapMortalityPatch(k, P, gp, spinup_state, dayspyr);
+  });
+  const int nlevdecomp = col.dims.nlevdecomp;
+  // ELM loops levels, then the column's patches in order.
+  Kokkos::parallel_for("CNGapPftToColumn", NumColumns(col), KOKKOS_LAMBDA(int c) {
+    for (int j = 0; j < nlevdecomp; ++j)
+      for (int k = pfirst(c); k < pfirst(c) + npatch(c); ++k)
+        CNGapPftToColumnPatch(c, j, k, P, C, phen_pft(itype(k)), wtcol(k));
+  });
+}
+
+void StateUpdate2(BgcPatchData &pat, BgcColumnData &col, const BgcClock &clk) {
+  const BgcPatchData P = pat;
+  const BgcColumnData C = col;
+  const int nlevdecomp = col.dims.nlevdecomp;
+  const double dt = clk.dt;
+  Kokkos::parallel_for("CarbonStateUpdate2", NumColumns(col),
+                       KOKKOS_LAMBDA(int c) { StateUpdate2Column(c, nlevdecomp, dt, C.cs.base, C.cf.base); });
+  Kokkos::parallel_for("CarbonStateUpdate2Patch", NumPatches(pat),
+                       KOKKOS_LAMBDA(int k) { CarbonStateUpdate2Patch(k, P, dt); });
+  Kokkos::parallel_for("NitrogenStateUpdate2", NumColumns(col),
+                       KOKKOS_LAMBDA(int c) { StateUpdate2Column(c, nlevdecomp, dt, C.ns.base, C.nf.base); });
+  Kokkos::parallel_for("NitrogenStateUpdate2Patch", NumPatches(pat),
+                       KOKKOS_LAMBDA(int k) { NitrogenStateUpdate2Patch(k, P, dt); });
+  Kokkos::parallel_for("PhosphorusStateUpdate2", NumColumns(col),
+                       KOKKOS_LAMBDA(int c) { StateUpdate2Column(c, nlevdecomp, dt, C.ps.base, C.pf.base); });
+  Kokkos::parallel_for("PhosphorusStateUpdate2Patch", NumPatches(pat),
+                       KOKKOS_LAMBDA(int k) { PhosphorusStateUpdate2Patch(k, P, dt); });
+}
+
+void WoodProducts(BgcColumnData &col, const BgcClock &clk) {
+  const BgcColumnData C = col;
+  const double dt = clk.dt;
+  Kokkos::parallel_for("WoodProducts", NumColumns(col), KOKKOS_LAMBDA(int c) {
+    WoodProductsColumn(c, dt, C.cs.base, C.cf.base);
+    WoodProductsColumn(c, dt, C.ns.base, C.nf.base);
+    WoodProductsColumn(c, dt, C.ps.base, C.pf.base);
+  });
+}
+
+void CropHarvestPools(BgcColumnData &col, const BgcClock &clk) {
+  const BgcColumnData C = col;
+  const double dt = clk.dt;
+  Kokkos::parallel_for("CropHarvestPools", NumColumns(col), KOKKOS_LAMBDA(int c) {
+    CropHarvestPoolsColumn(c, dt, C.cs.base, C.cf.base);
+    CropHarvestPoolsColumn(c, dt, C.ns.base, C.nf.base);
+    CropHarvestPoolsColumn(c, dt, C.ps.base, C.pf.base);
+  });
+}
+
+void EcosystemDynGroupF(BgcPatchData &pat, BgcColumnData &col, const BgcInputs &in, const BgcParams &p,
+                        const BgcClock &clk) {
+  GapMortality(pat, col, in, p, clk);
+  StateUpdate2(pat, col, clk);
+  WoodProducts(col, clk);
+  CropHarvestPools(col, clk);
+}
+
+// --------------------------------------------------------------- group (g)
+
+void FireArea(BgcPatchData &pat, BgcColumnData &col, const BgcInputs &in, const BgcParams &p, const BgcClock &clk) {
+  const BgcPatchData P = pat;
+  const BgcColumnData C = col;
+  const BgcInputs I = in;
+  auto fire_pft = p.fire_pft;
+  auto dz = p.dzsoi_decomp;
+  const FireParams fp = p.fire;
+  const DecompCascadeCon con = p.con;
+  const DecompRateParamsCN dec = p.decomp;
+  const int spinup_state = p.spinup_state;
+  const int nlevdecomp = col.dims.nlevdecomp;
+  const FireClock fc{clk.year, clk.month, clk.day, clk.secs, clk.nstep};
+  Kokkos::parallel_for("FireArea", NumColumns(col), KOKKOS_LAMBDA(int c) {
+    const FireColumnForcing fo{I.forc_t(c),    I.forc_rh(c),   I.forc_wind(c), I.forc_rain(c), I.forc_snow(c),
+                               I.prec60(c),    I.forc_hdm(c),  I.forc_lnfm(c), I.lat(c),       I.latdeg(c),
+                               I.wttopounit(c), I.fsat(c),     I.wf(c),        I.wf2(c),       I.t_soi17cm(c)};
+    FireAreaColumn(c, I.col_pfirst(c), I.col_npatches(c), P, C, fire_pft, I.itype, I.wtcol, I.btran2, fo, fc, fp,
+                   spinup_state, nlevdecomp, dz, con, dec);
+  });
+}
+
+void FireFluxes(BgcPatchData &pat, BgcColumnData &col, const BgcInputs &in, const BgcParams &p, const BgcClock &clk) {
+  const BgcPatchData P = pat;
+  const BgcColumnData C = col;
+  const BgcInputs I = in;
+  auto fire_pft = p.fire_pft;
+  const DecompCascadeCon con = p.con;
+  const DecompRateParamsCN dec = p.decomp;
+  const int spinup_state = p.spinup_state;
+  const double smf = p.fire.spinup_mortality_factor;
+  const int nlevdecomp = col.dims.nlevdecomp;
+  const int kyr = clk.year;
+  Kokkos::parallel_for("FireFluxes", NumPatches(pat), KOKKOS_LAMBDA(int k) {
+    FireFluxesPatch(k, I.patch_column(k), fire_pft(I.itype(k)), P, C.cnstate, spinup_state, smf);
+  });
+  // ELM loops patches, then levels; per (column, level) that is patch order.
+  Kokkos::parallel_for("FireFluxesLitter", NumColumns(col), KOKKOS_LAMBDA(int c) {
+    for (int k = I.col_pfirst(c); k < I.col_pfirst(c) + I.col_npatches(c); ++k)
+      for (int j = 0; j < nlevdecomp; ++j) FireLitterToColumnPatch(c, j, k, fire_pft(I.itype(k)), I.wtcol(k), P, C);
+  });
+  Kokkos::parallel_for("FireFluxesColumn", NumColumns(col), KOKKOS_LAMBDA(int c) {
+    FireFluxesColumn(c, nlevdecomp, I.latdeg(c), spinup_state, kyr, con, dec, C);
+  });
+}
+
+void CarbonStateUpdate3(BgcPatchData &pat, BgcColumnData &col, const BgcClock &clk) {
+  const BgcPatchData P = pat;
+  const BgcColumnData C = col;
+  const int nlevdecomp = col.dims.nlevdecomp;
+  const double dt = clk.dt;
+  Kokkos::parallel_for("CarbonStateUpdate3", NumColumns(col),
+                       KOKKOS_LAMBDA(int c) { StateUpdate3Column(c, nlevdecomp, dt, C.cs.base, C.cf.base); });
+  Kokkos::parallel_for("CarbonStateUpdate3Patch", NumPatches(pat),
+                       KOKKOS_LAMBDA(int k) { CarbonStateUpdate3Patch(k, P, dt); });
+}
+
+void VegCfSummaryForCh4(BgcPatchData &pat) {
+  const VegCarbonFlux cf = pat.cf;
+  Kokkos::parallel_for("veg_cf_summary_for_ch4", NumPatches(pat), KOKKOS_LAMBDA(int k) { VegCfSummaryForCh4Patch(k, cf); });
+}
+
+void ColCfSummaryForCh4(BgcColumnData &col, const BgcParams &p) {
+  const ColCarbonFlux cf = col.cf;
+  const DecompCascadeCon con = p.con;
+  auto dz = p.dzsoi_decomp;
+  const int nlevdecomp = col.dims.nlevdecomp, ntrans = col.dims.ndecomp_cascade_transitions;
+  Kokkos::parallel_for("col_cf_summary_for_ch4", NumColumns(col),
+                       KOKKOS_LAMBDA(int c) { ColCfSummaryForCh4Column(c, nlevdecomp, ntrans, con, dz, cf); });
+}
+
+void EcosystemDynGroupG(BgcPatchData &pat, BgcColumnData &col, const BgcInputs &in, const BgcParams &p,
+                        const BgcClock &clk) {
+  FireArea(pat, col, in, p, clk);
+  FireFluxes(pat, col, in, p, clk);
+  CarbonStateUpdate3(pat, col, clk);
+  VegCfSummaryForCh4(pat);
+  ColCfSummaryForCh4(col, p);
 }
 
 }  // namespace KELM

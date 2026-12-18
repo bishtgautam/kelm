@@ -274,11 +274,25 @@ STATE   bgcpatch:?f.base.plant_alloc
 STATE   bgcpatch:?f.nutrient.avail_retrans bgcpatch:?f.nutrient.plant_demand
 STATE   bgcpatch:cf.annsum_npp bgcpatch:cf.availc bgcpatch:cf.excess_cflux
 STATE   bgcpatch:cf.gpp_before_downreg bgcpatch:cf.xsmrpool_recover
+# Phenology's offset litterfall reads the previous step's (veg_cf_restart).
+STATE   bgcpatch:cf.prev_leafc_to_litter bgcpatch:cf.prev_frootc_to_litter
 SCRATCH bgcpatch:?f.*
 STATE   bgcpatch:cnstate.ann* bgcpatch:cnstate.temp*
 STATE   bgcpatch:cnstate.?_allometry bgcpatch:cnstate.downreg
+# Phenology state (cnstate_vars%Restart).
+STATE   bgcpatch:cnstate.dormant_flag bgcpatch:cnstate.days_active
+STATE   bgcpatch:cnstate.onset_* bgcpatch:cnstate.offset_*
+STATE   bgcpatch:cnstate.bglfr_* bgcpatch:cnstate.bgtr bgcpatch:cnstate.lgsf
 # Vertical profiles: VerticalProfile recomputes them every step.
+STATE   bgcpatch:cnstate.burndate
+SCRATCH bgcpatch:cnstate.lfpftd
 SCRATCH bgcpatch:cnstate.*_prof
+# GapMortality (RD) recomputes it every step; not in cnstate_vars%Restart.
+SCRATCH bgcpatch:cnstate.r_mort_cal
+# A copy of SOM2 C that CarbonStateUpdate1 refreshes each step; not restarted.
+SCRATCH bgccol:cs.decomp_som2c_vr
+SCRATCH bgccol:cs.base.totveg bgccol:ns.base.totveg bgccol:ps.base.totveg
+SCRATCH bgccol:cs.rootc bgccol:cs.leafc bgccol:cs.deadstemc bgccol:cs.fuelc bgccol:cs.fuelc_crop
 STATE   bgccol:cs.* bgccol:ns.* bgccol:ps.*
 # ELM restarts these; t_scalar and pot_f_nit_vr only to nlevdecomp (spval below).
 STATE   bgccol:cf.annsum_npp bgccol:cf.lag_npp bgccol:cf.t_scalar
@@ -287,6 +301,13 @@ SCRATCH bgccol:?f.*
 STATE   bgccol:cnstate.fpg bgccol:cnstate.fpg_p bgccol:cnstate.fpi_vr
 STATE   bgccol:cnstate.fpi_p_vr bgccol:cnstate.scalaravg
 SCRATCH bgccol:cnstate.fpi bgccol:cnstate.fpi_p bgccol:cnstate.*_prof
+# SoilLittVertTransp recomputes them every step (not in cnstate_vars%Restart).
+SCRATCH bgccol:cnstate.som_adv_coef bgccol:cnstate.som_diffus_coef
 # The cascade's respired and path fractions: ELM sets them once, in
 # init_decompcascade_cn, and no step writes them.
+STATE   bgccol:cnstate.lfc bgccol:cnstate.nfire
+INIT    bgccol:cnstate.gdp_lf bgccol:cnstate.peatf_lf bgccol:cnstate.abm_lf
+SCRATCH bgccol:cnstate.cropf bgccol:cnstate.lfwt bgccol:cnstate.fsr bgccol:cnstate.fd bgccol:cnstate.lgdp*
+SCRATCH bgccol:cnstate.lpop bgccol:cnstate.wtlf bgccol:cnstate.*trotr* bgccol:cnstate.baf_* bgccol:cnstate.fbac*
+SCRATCH bgccol:cnstate.farea_burned
 INIT    bgccol:cnstate.*_decomp_cascade

@@ -80,6 +80,80 @@ void SoilLittDecompAlloc2Sums(BgcColumnData &col, const BgcParams &p);
 void SoilLittDecompAlloc2(BgcPatchData &pat, BgcColumnData &col, const BgcInputs &in,
                           const BgcParams &p);
 
+// Group (d), bgc_s3 -> bgc_s4, in EcosystemDynNoLeaching2's order.
+/// Phenology's per-patch subroutines in ELM's order (climate, evergreen,
+/// seasonal and stress deciduous, onset growth, offset and background
+/// litterfall, live wood turnover). Each is patch-local, so one pass per
+/// patch gives what ELM's subroutine-by-subroutine loops give.
+// ELM: PhenologyMod :: Phenology
+void Phenology(BgcPatchData &pat, const BgcInputs &in, const BgcParams &p, const BgcClock &clk);
+// ELM: GrowthRespMod :: GrowthResp
+void GrowthResp(BgcPatchData &pat, const BgcInputs &in, const BgcParams &p);
+/// veg_cf%rr per patch, then its p2c into col_cf%rr (patches with wtcol > 0).
+// ELM: VegetationDataType :: veg_cf_summary_rr
+void VegCfSummaryRr(BgcPatchData &pat, BgcColumnData &col, const BgcInputs &in);
+// ELM: CarbonStateUpdate1Mod :: CarbonStateUpdate0
+void CarbonStateUpdate0(BgcPatchData &pat, const BgcClock &clk);
+/// phenology_*_to_litr_* are in/out (CNZero's 0).
+// ELM: PhenologyMod :: CNLitterToColumn
+void CNLitterToColumn(const BgcPatchData &pat, BgcColumnData &col, const BgcInputs &in, const BgcParams &p);
+// ELM: CarbonStateUpdate1Mod :: CarbonStateUpdate1
+void CarbonStateUpdate1(BgcPatchData &pat, BgcColumnData &col, const BgcInputs &in, const BgcParams &p,
+                        const BgcClock &clk);
+// ELM: NitrogenStateUpdate1Mod :: NitrogenStateUpdate1
+void NitrogenStateUpdate1(BgcPatchData &pat, BgcColumnData &col, const BgcInputs &in, const BgcParams &p,
+                          const BgcClock &clk);
+// ELM: PhosphorusStateUpdate1Mod :: PhosphorusStateUpdate1
+void PhosphorusStateUpdate1(BgcPatchData &pat, BgcColumnData &col, const BgcInputs &in, const BgcParams &p,
+                            const BgcClock &clk);
+/// Group (d) in ELM's order: Phenology, GrowthResp, veg_cf_summary_rr,
+/// CarbonStateUpdate0, CNLitterToColumn, Carbon/Nitrogen/PhosphorusStateUpdate1.
+// ELM: EcosystemDynMod :: EcosystemDynNoLeaching2 (from Phenology to PhosphorusStateUpdate1)
+void EcosystemDynGroupD(BgcPatchData &pat, BgcColumnData &col, const BgcInputs &in, const BgcParams &p,
+                        const BgcClock &clk);
+
+// Group (e), bgc_s4 -> bgc_s5.
+/// The mixing coefficients, then C, N and P transport with the step's
+/// source/sink added to the decomposing pools.
+// ELM: SoilLittVertTranspMod :: SoilLittVertTransp
+void SoilLittVertTransp(BgcColumnData &col, const BgcInputs &in, const BgcParams &p, const BgcClock &clk);
+
+// Group (f), bgc_s5 -> bgc_s6.
+/// mortality_rate_soilorder (RD), the mortality fluxes, then their litter
+/// onto the column (CNGapPftToColumn; gap_mortality_* are in/out, CNZero's 0).
+// ELM: GapMortalityMod :: GapMortality
+void GapMortality(BgcPatchData &pat, BgcColumnData &col, const BgcInputs &in, const BgcParams &p,
+                  const BgcClock &clk);
+/// C, N and P (column, then patch). The harvest updates (StateUpdate2h)
+/// are the identity without harvest and are not ported.
+// ELM: CarbonStateUpdate2Mod :: CarbonStateUpdate2, NitrogenStateUpdate2Mod :: NitrogenStateUpdate2, PhosphorusStateUpdate2Mod :: PhosphorusStateUpdate2
+void StateUpdate2(BgcPatchData &pat, BgcColumnData &col, const BgcClock &clk);
+// ELM: WoodProductsMod :: WoodProducts
+void WoodProducts(BgcColumnData &col, const BgcClock &clk);
+// ELM: CropHarvestPoolsMod :: CropHarvestPools
+void CropHarvestPools(BgcColumnData &col, const BgcClock &clk);
+/// Group (f) in ELM's order.
+// ELM: EcosystemDynMod :: EcosystemDynNoLeaching2 (from GapMortality to CropHarvestPools)
+void EcosystemDynGroupF(BgcPatchData &pat, BgcColumnData &col, const BgcInputs &in, const BgcParams &p,
+                        const BgcClock &clk);
+
+// Group (g), bgc_s6 -> bgc_s7.
+// ELM: FireMod :: FireArea
+void FireArea(BgcPatchData &pat, BgcColumnData &col, const BgcInputs &in, const BgcParams &p, const BgcClock &clk);
+// ELM: FireMod :: FireFluxes
+void FireFluxes(BgcPatchData &pat, BgcColumnData &col, const BgcInputs &in, const BgcParams &p, const BgcClock &clk);
+/// Erosion (ero_ccycle) is off.
+// ELM: CarbonStateUpdate3Mod :: CarbonStateUpdate3
+void CarbonStateUpdate3(BgcPatchData &pat, BgcColumnData &col, const BgcClock &clk);
+// ELM: VegetationDataType :: veg_cf_summary_for_ch4
+void VegCfSummaryForCh4(BgcPatchData &pat);
+// ELM: ColumnDataType :: col_cf_summary_for_ch4
+void ColCfSummaryForCh4(BgcColumnData &col, const BgcParams &p);
+/// Group (g) in ELM's order.
+// ELM: EcosystemDynMod :: EcosystemDynNoLeaching2 (from FireArea to col_cf_summary_for_ch4)
+void EcosystemDynGroupG(BgcPatchData &pat, BgcColumnData &col, const BgcInputs &in, const BgcParams &p,
+                        const BgcClock &clk);
+
 } // namespace KELM
 
 #endif // KELM_ECOSYSTEM_DYN_H

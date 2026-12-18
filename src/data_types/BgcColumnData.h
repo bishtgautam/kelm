@@ -23,9 +23,22 @@ namespace KELM {
 // kELM-only: ELM column_carbon_state, split into base members
 struct ColCarbonState {
   ColElementState base;
+  DECLARE_DEVICE_VIEW(2DReal, decomp_som2c_vr) // ELM: col_cs%decomp_som2c_vr — SOM2 C, for the nitrification model [gC/m3] (n, nlevdecomp_full)
+  DECLARE_DEVICE_VIEW(1DReal, rootc) // ELM: col_cs%rootc — root carbon (p2c) [gC/m2]
+  DECLARE_DEVICE_VIEW(1DReal, leafc) // ELM: col_cs%leafc — leaf carbon (p2c) [gC/m2]
+  DECLARE_DEVICE_VIEW(1DReal, deadstemc) // ELM: col_cs%deadstemc — dead stem carbon (p2c) [gC/m2]
+  DECLARE_DEVICE_VIEW(1DReal, fuelc) // ELM: col_cs%fuelc — fuel load [gC/m2]
+  DECLARE_DEVICE_VIEW(1DReal, fuelc_crop) // ELM: col_cs%fuelc_crop — crop fuel load [gC/m2]
 
   ColCarbonState() = default;
-  ColCarbonState(int n, const BgcDims &d) : base(n, d) {}
+  ColCarbonState(int n, const BgcDims &d) : base(n, d) {
+    ALLOCATE_DEVICE_VIEW_SPVAL(decomp_som2c_vr, Array2DReal, n, d.nlevdecomp_full)
+    ALLOCATE_DEVICE_VIEW_SPVAL(rootc, Array1DReal, n)
+    ALLOCATE_DEVICE_VIEW_SPVAL(leafc, Array1DReal, n)
+    ALLOCATE_DEVICE_VIEW_SPVAL(deadstemc, Array1DReal, n)
+    ALLOCATE_DEVICE_VIEW_SPVAL(fuelc, Array1DReal, n)
+    ALLOCATE_DEVICE_VIEW_SPVAL(fuelc_crop, Array1DReal, n)
+  }
 };
 
 /// col_ns: soil nitrogen pools.
@@ -34,11 +47,13 @@ struct ColNitrogenState {
   ColElementState base;
   DECLARE_DEVICE_VIEW(2DReal, smin_nh4_vr)  // ELM: col_ns%smin_nh4_vr — soil mineral NH4 [gN/m3] (n, nlevdecomp_full)
   DECLARE_DEVICE_VIEW(2DReal, smin_no3_vr)  // ELM: col_ns%smin_no3_vr — soil mineral NO3 [gN/m3] (n, nlevdecomp_full)
+  DECLARE_DEVICE_VIEW(2DReal, sminn_vr) // ELM: col_ns%sminn_vr — soil mineral N, NH4 + NO3 [gN/m3] (n, nlevdecomp_full)
 
   ColNitrogenState() = default;
   ColNitrogenState(int n, const BgcDims &d) : base(n, d) {
     ALLOCATE_DEVICE_VIEW_SPVAL(smin_nh4_vr, Array2DReal, n, d.nlevdecomp_full)
     ALLOCATE_DEVICE_VIEW_SPVAL(smin_no3_vr, Array2DReal, n, d.nlevdecomp_full)
+    ALLOCATE_DEVICE_VIEW_SPVAL(sminn_vr, Array2DReal, n, d.nlevdecomp_full)
   }
 };
 
@@ -67,6 +82,12 @@ struct ColCarbonFlux {
   DECLARE_DEVICE_VIEW(2DReal, fphr)                  // ELM: col_cf%fphr — fraction of potential heterotrophic respiration [-] (n, NLEVGRND)
   DECLARE_DEVICE_VIEW(1DReal, annsum_npp)            // ELM: col_cf%annsum_npp — annual sum of NPP, from the patches [gC/m2/yr]
   DECLARE_DEVICE_VIEW(1DReal, lag_npp)               // ELM: col_cf%lag_npp — lagged NPP [gC/m2/s]
+  DECLARE_DEVICE_VIEW(1DReal, rr) // ELM: col_cf%rr — root respiration, p2c of veg_cf%rr
+  DECLARE_DEVICE_VIEW(1DReal, somc_fire) // ELM: col_cf%somc_fire — soil organic carbon burned (peat fire) [gC/m2/s]
+  DECLARE_DEVICE_VIEW(2DReal, decomp_cascade_hr) // ELM: col_cf%decomp_cascade_hr — heterotrophic respiration per cascade transition [gC/m2/s] (n, ndecomp_cascade_transitions)
+  DECLARE_DEVICE_VIEW(2DReal, hr_vr) // ELM: col_cf%hr_vr — heterotrophic respiration [gC/m3/s] (n, nlevdecomp_full)
+  DECLARE_DEVICE_VIEW(1DReal, lithr) // ELM: col_cf%lithr — litter heterotrophic respiration [gC/m2/s]
+  DECLARE_DEVICE_VIEW(1DReal, somhr) // ELM: col_cf%somhr — soil organic matter heterotrophic respiration [gC/m2/s]
 
   ColCarbonFlux() = default;
   ColCarbonFlux(int n, const BgcDims &d) : base(n, d) {
@@ -79,6 +100,12 @@ struct ColCarbonFlux {
     ALLOCATE_DEVICE_VIEW_SPVAL(fphr,                 Array2DReal, n, NLEVGRND)
     ALLOCATE_DEVICE_VIEW_SPVAL(annsum_npp,           Array1DReal, n)
     ALLOCATE_DEVICE_VIEW_SPVAL(lag_npp,              Array1DReal, n)
+    ALLOCATE_DEVICE_VIEW_SPVAL(rr, Array1DReal, n)
+    ALLOCATE_DEVICE_VIEW_SPVAL(somc_fire, Array1DReal, n)
+    ALLOCATE_DEVICE_VIEW_SPVAL(decomp_cascade_hr, Array2DReal, n, d.ndecomp_cascade_transitions)
+    ALLOCATE_DEVICE_VIEW_SPVAL(hr_vr, Array2DReal, n, d.nlevdecomp_full)
+    ALLOCATE_DEVICE_VIEW_SPVAL(lithr, Array1DReal, n)
+    ALLOCATE_DEVICE_VIEW_SPVAL(somhr, Array1DReal, n)
   }
 };
 
@@ -183,6 +210,29 @@ struct CNStateColumn {
   DECLARE_DEVICE_VIEW(2DReal, scalaravg)                // ELM: cnstate_vars%scalaravg_col — average decomposition scalar, for AD spinup [-] (n, nlevdecomp_full)
   DECLARE_DEVICE_VIEW(3DReal, rf_decomp_cascade)        // ELM: cnstate_vars%rf_decomp_cascade_col — respired fraction per transition [-] (n, nlevdecomp_full, ndecomp_cascade_transitions)
   DECLARE_DEVICE_VIEW(3DReal, pathfrac_decomp_cascade)  // ELM: cnstate_vars%pathfrac_decomp_cascade_col — fraction of C leaving a pool that takes each transition [-] (n, nlevdecomp_full, ndecomp_cascade_transitions)
+  DECLARE_DEVICE_VIEW(2DReal, som_adv_coef) // ELM: cnstate_vars%som_adv_coef_col — SOM advective flux [m/s] (n, nlevdecomp_full)
+  DECLARE_DEVICE_VIEW(2DReal, som_diffus_coef) // ELM: cnstate_vars%som_diffus_coef_col — SOM diffusivity due to bio/cryo-turbation [m2/s] (n, nlevdecomp_full)
+  DECLARE_DEVICE_VIEW(1DReal, cropf) // ELM: cnstate_vars%cropf_col — crop fraction of the column [-]
+  DECLARE_DEVICE_VIEW(1DReal, lfwt) // ELM: cnstate_vars%lfwt_col — natural vegetation fraction of the column [-]
+  DECLARE_DEVICE_VIEW(1DReal, fsr) // ELM: cnstate_vars%fsr_col — fire spread rate [m/s]
+  DECLARE_DEVICE_VIEW(1DReal, fd) // ELM: cnstate_vars%fd_col — fire duration [s]
+  DECLARE_DEVICE_VIEW(1DReal, lgdp) // ELM: cnstate_vars%lgdp_col — GDP effect on fire occurrence [-]
+  DECLARE_DEVICE_VIEW(1DReal, lgdp1) // ELM: cnstate_vars%lgdp1_col — GDP effect on fire spread [-]
+  DECLARE_DEVICE_VIEW(1DReal, lpop) // ELM: cnstate_vars%lpop_col — population effect on fire spread [-]
+  DECLARE_DEVICE_VIEW(1DReal, wtlf) // ELM: cnstate_vars%wtlf_col — fire-prone patch weight [-]
+  DECLARE_DEVICE_VIEW(1DReal, trotr1) // ELM: cnstate_vars%trotr1_col — tropical broadleaf evergreen tree weight [-]
+  DECLARE_DEVICE_VIEW(1DReal, trotr2) // ELM: cnstate_vars%trotr2_col — tropical broadleaf deciduous tree weight [-]
+  DECLARE_DEVICE_VIEW(1DReal, dtrotr) // ELM: cnstate_vars%dtrotr_col — decrease of tropical tree weight (deforestation) [-]
+  DECLARE_DEVICE_VIEW(1DReal, lfc) // ELM: cnstate_vars%lfc_col — conversion area fraction of BET and BDT not yet burned [-]
+  DECLARE_DEVICE_VIEW(1DReal, baf_crop) // ELM: cnstate_vars%baf_crop_col — burned area fraction, cropland [1/s]
+  DECLARE_DEVICE_VIEW(1DReal, baf_peatf) // ELM: cnstate_vars%baf_peatf_col — burned area fraction, peatland [1/s]
+  DECLARE_DEVICE_VIEW(1DReal, fbac) // ELM: cnstate_vars%fbac_col — total burned area out of conversion [1/s]
+  DECLARE_DEVICE_VIEW(1DReal, fbac1) // ELM: cnstate_vars%fbac1_col — burned area out of conversion [1/s]
+  DECLARE_DEVICE_VIEW(1DReal, farea_burned) // ELM: cnstate_vars%farea_burned_col — burned area fraction [1/s]
+  DECLARE_DEVICE_VIEW(1DReal, nfire) // ELM: cnstate_vars%nfire_col — fire counts [count/km2/s]
+  DECLARE_DEVICE_VIEW(1DReal, gdp_lf) // ELM: cnstate_vars%gdp_lf_col — GDP (surface data) [k 1995US$/capita]
+  DECLARE_DEVICE_VIEW(1DReal, peatf_lf) // ELM: cnstate_vars%peatf_lf_col — peatland fraction (surface data) [-]
+  DECLARE_DEVICE_VIEW(1DReal, abm_lf) // ELM: cnstate_vars%abm_lf_col — peak crop fire month (surface data); an integer in ELM, held exactly [month]
 
   CNStateColumn() = default;
   CNStateColumn(int n, const BgcDims &d) {
@@ -198,6 +248,29 @@ struct CNStateColumn {
     ALLOCATE_DEVICE_VIEW_SPVAL(scalaravg,               Array2DReal, n, d.nlevdecomp_full)
     ALLOCATE_DEVICE_VIEW_SPVAL(rf_decomp_cascade,       Array3DReal, n, d.nlevdecomp_full, d.ndecomp_cascade_transitions)
     ALLOCATE_DEVICE_VIEW_SPVAL(pathfrac_decomp_cascade, Array3DReal, n, d.nlevdecomp_full, d.ndecomp_cascade_transitions)
+    ALLOCATE_DEVICE_VIEW_SPVAL(som_adv_coef, Array2DReal, n, d.nlevdecomp_full)
+    ALLOCATE_DEVICE_VIEW_SPVAL(som_diffus_coef, Array2DReal, n, d.nlevdecomp_full)
+    ALLOCATE_DEVICE_VIEW_SPVAL(cropf, Array1DReal, n)
+    ALLOCATE_DEVICE_VIEW_SPVAL(lfwt, Array1DReal, n)
+    ALLOCATE_DEVICE_VIEW_SPVAL(fsr, Array1DReal, n)
+    ALLOCATE_DEVICE_VIEW_SPVAL(fd, Array1DReal, n)
+    ALLOCATE_DEVICE_VIEW_SPVAL(lgdp, Array1DReal, n)
+    ALLOCATE_DEVICE_VIEW_SPVAL(lgdp1, Array1DReal, n)
+    ALLOCATE_DEVICE_VIEW_SPVAL(lpop, Array1DReal, n)
+    ALLOCATE_DEVICE_VIEW_SPVAL(wtlf, Array1DReal, n)
+    ALLOCATE_DEVICE_VIEW_SPVAL(trotr1, Array1DReal, n)
+    ALLOCATE_DEVICE_VIEW_SPVAL(trotr2, Array1DReal, n)
+    ALLOCATE_DEVICE_VIEW_SPVAL(dtrotr, Array1DReal, n)
+    ALLOCATE_DEVICE_VIEW_SPVAL(lfc, Array1DReal, n)
+    ALLOCATE_DEVICE_VIEW_SPVAL(baf_crop, Array1DReal, n)
+    ALLOCATE_DEVICE_VIEW_SPVAL(baf_peatf, Array1DReal, n)
+    ALLOCATE_DEVICE_VIEW_SPVAL(fbac, Array1DReal, n)
+    ALLOCATE_DEVICE_VIEW_SPVAL(fbac1, Array1DReal, n)
+    ALLOCATE_DEVICE_VIEW_SPVAL(farea_burned, Array1DReal, n)
+    ALLOCATE_DEVICE_VIEW_SPVAL(nfire, Array1DReal, n)
+    ALLOCATE_DEVICE_VIEW_SPVAL(gdp_lf, Array1DReal, n)
+    ALLOCATE_DEVICE_VIEW_SPVAL(peatf_lf, Array1DReal, n)
+    ALLOCATE_DEVICE_VIEW_SPVAL(abm_lf, Array1DReal, n)
   }
 };
 

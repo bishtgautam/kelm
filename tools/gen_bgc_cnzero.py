@@ -81,6 +81,21 @@ CONFIG = {
     'nstep_mod == 0': RUNTIME, 'is_first_restart_step()': RUNTIME,
 }
 
+# Members ELM zeroes only on the first step, where zeroing at every step
+# gives the same values; each with the reason. Any other first-step zeroing
+# is an error.
+FIRST_STEP_AS_EVERY_STEP = {
+    # A misindented loop in col_nf_setvalues puts it inside the first-step
+    # block (C and P are zeroed every step). Only SoilLittVertTransp writes
+    # it, and it overwrites every non-CWD pool on levels 1..nlevdecomp; the
+    # CWD pool and the deeper levels keep the first step's 0.
+    'col_nf%decomp_npools_transport_tendency',
+    # The same misindented block. Only FireFluxes writes it, and it sets
+    # every pool on levels 1..nlevdecomp each step (0 first, then the burned
+    # part); the deeper levels keep the first step's 0.
+    'col_nf%m_decomp_npools_to_fire_vr',
+}
+
 ELM_NAME = re.compile(r'\b(\w+)%(\w+)\b')
 ALLOC_ALL = re.compile(r'ALLOCATE_DEVICE_VIEW\w*\(\s*(\w+)\s*,\s*\w+\s*,([^)]*)\)')
 VIEW_LINE = re.compile(r'DECLARE_DEVICE_VIEW\(\s*\w+\s*,\s*(\w+)\s*\)\s*//\s*ELM:\s*(.*)')
@@ -211,7 +226,7 @@ def generate(elm_src):
             if z is None or z[1] is False:
                 lines.append(f'KELM_CNZERO_KEEP("{name}", "{label}", {member}.{path})')
                 continue
-            if z[1] is RUNTIME:
+            if z[1] is RUNTIME and label not in FIRST_STEP_AS_EVERY_STEP:
                 errors.append(f'{name}: ELM zeroes {label} only on the first step')
                 continue
             bounds, rank = z[0], 1 + len(z[0])

@@ -74,7 +74,9 @@
 #include <cmath>
 #include <cstdlib>
 #include <fstream>
+#include <functional>
 #include <iostream>
+#include <map>
 #include <sstream>
 #include <stdexcept>
 #include <string>
@@ -144,7 +146,11 @@ struct BgcRecording {
 /// Worst relative error of each graded field over a recording.
 struct Worst {
   std::vector<std::pair<std::string, double>> v;
+  std::vector<std::string> changed;  // views whose expected value differs from the input
   int n = 0;
+  void Changed(const std::string &name) {
+    if (std::find(changed.begin(), changed.end(), name) == changed.end()) changed.push_back(name);
+  }
   /// Error relative to max(|e|, scale): for a quantity that is a small
   /// difference of terms of size scale.
   void AddScaled(const std::string &name, double a, double e, double scale) {
@@ -639,6 +645,11 @@ TEST_P(BgcGroupA, CNZeroMatchesElm) {
       "col_nf%ndep_to_sminn", "col_pf%pdep_to_sminp", "col_nf%nfix_to_sminn", "veg_cf%leaf_mr",
       "veg_cf%froot_mr",      "veg_cf%livestem_mr",   "veg_cf%livecroot_mr",  "veg_cf%grain_mr",
       "veg_cf%xr"};
+  // ELM zeroes these only on the first step, which gives the same values as
+  // kELM's every-step zeroing for what reads them (gen_bgc_cnzero.py,
+  // FIRST_STEP_AS_EVERY_STEP); between steps ELM keeps the last values.
+  const std::vector<std::string> first_step_only = {"col_nf%decomp_npools_transport_tendency",
+                                                    "col_nf%m_decomp_npools_to_fire_vr"};
   const auto list = CNZeroList();
   // The in-repo cuts (tests/data/README.md) keep only the labels the tests
   // read; the full binaries record every member.
@@ -646,6 +657,7 @@ TEST_P(BgcGroupA, CNZeroMatchesElm) {
   for (int ts : steps) {
     for (const auto &e : list) {
       if (std::find(group_a.begin(), group_a.end(), e.label) != group_a.end()) continue;
+      if (std::find(first_step_only.begin(), first_step_only.end(), e.label) != first_step_only.end()) continue;
       // A rank-3 member is recorded one slice per label, label#1, label#2, ...
       auto values = [&](const std::string &tag, std::vector<double> &out) {
         out.clear();
@@ -1505,6 +1517,533 @@ TEST_P(BgcGroupC, PlantCNPAllocRD) {
   EXPECT_GT(moved, 100.0 * RTOL) << "negative control (leafcn) did not move npool_to_leafn";
 }
 
+// ----------------------------------------------------------------- group (d)
+//
+// Group (d) reads and writes a large share of the containers, so it is
+// replayed generically: every container view is filled from bgc_s3 by the
+// ELM label CNZero.inc gives it, the group runs, and every view is compared
+// with bgc_s4. A view ELM changes in this span and kELM does not, or the
+// reverse, fails the comparison like a wrong value does.
+
+/// The record of `label` at tag, as rows: rank 1 -> one row of n1 values;
+/// rank 2 -> n1 rows of n2; rank 3 -> slices label#1.. (each n1 x n2),
+/// appended. Returns false if not recorded.
+bool Record(const BgcRecording &rec, int ts, const std::string &tag, const std::string &label,
+            std::vector<double> &out, int &n2, int &nq) {
+  out.clear();
+  n2 = 0;
+  nq = 0;
+  const std::string l = tag + ":" + label;
+  auto add = [&](const std::string &x) {
+    const auto &r = rec.r.get(ts, x);
+    if (r.data2d.empty() && r.data1d.empty() && !r.idata.empty()) {
+      out.insert(out.end(), r.idata.begin(), r.idata.end());  // an ELM integer, held exactly
+      n2 = 1;
+    } else if (r.data2d.empty()) {
+      out.insert(out.end(), r.data1d.begin(), r.data1d.end());
+      n2 = 1;
+    } else {
+      out.insert(out.end(), r.data2d.begin(), r.data2d.end());
+      n2 = r.n2;
+    }
+    ++nq;
+  };
+  if (rec.Has(ts, l)) { add(l); return true; }
+  for (int q = 1; rec.Has(ts, l + "#" + std::to_string(q)); ++q) add(l + "#" + std::to_string(q));
+  return nq > 0;
+}
+
+/// Copy a record into a view (overloads by rank); counts the copied values.
+size_t Load(const KELM::Array1DReal &v, const std::vector<double> &a, int, int) {
+  auto h = Kokkos::create_mirror_view(v);
+  Kokkos::deep_copy(h, v);
+  const size_t n = std::min(a.size(), static_cast<size_t>(h.extent(0)));
+  for (size_t i = 0; i < n; ++i) h(i) = a[i];
+  Kokkos::deep_copy(v, h);
+  return n;
+}
+size_t Load(const KELM::Array2DReal &v, const std::vector<double> &a, int n2, int) {
+  auto h = Kokkos::create_mirror_view(v);
+  Kokkos::deep_copy(h, v);
+  const int n1 = static_cast<int>(a.size()) / n2, m = std::min(n2, static_cast<int>(h.extent(1)));
+  size_t c = 0;
+  for (int i = 0; i < std::min(n1, static_cast<int>(h.extent(0))); ++i)
+    for (int j = 0; j < m; ++j, ++c) h(i, j) = a[i * n2 + j];
+  Kokkos::deep_copy(v, h);
+  return c;
+}
+size_t Load(const KELM::Array3DReal &v, const std::vector<double> &a, int n2, int nq) {
+  auto h = Kokkos::create_mirror_view(v);
+  Kokkos::deep_copy(h, v);
+  const int per = static_cast<int>(a.size()) / nq, n1 = per / n2;
+  const int m = std::min(n2, static_cast<int>(h.extent(1)));
+  size_t c = 0;
+  for (int q = 0; q < std::min(nq, static_cast<int>(h.extent(2))); ++q)
+    for (int i = 0; i < std::min(n1, static_cast<int>(h.extent(0))); ++i)
+      for (int j = 0; j < m; ++j, ++c) h(i, j, q) = a[q * per + i * n2 + j];
+  Kokkos::deep_copy(v, h);
+  return c;
+}
+
+/// The view's values in the record's order (the inverse of Load), for the
+/// elements Load would write.
+std::vector<double> Unload(const KELM::Array1DReal &v, int n1, int, int) {
+  auto h = Kokkos::create_mirror_view(v);
+  Kokkos::deep_copy(h, v);
+  std::vector<double> o;
+  for (int i = 0; i < std::min(n1, static_cast<int>(h.extent(0))); ++i) o.push_back(h(i));
+  return o;
+}
+std::vector<double> Unload(const KELM::Array2DReal &v, int n1, int n2, int) {
+  auto h = Kokkos::create_mirror_view(v);
+  Kokkos::deep_copy(h, v);
+  std::vector<double> o;
+  for (int i = 0; i < std::min(n1, static_cast<int>(h.extent(0))); ++i)
+    for (int j = 0; j < std::min(n2, static_cast<int>(h.extent(1))); ++j) o.push_back(h(i, j));
+  return o;
+}
+std::vector<double> Unload(const KELM::Array3DReal &v, int n1, int n2, int nq) {
+  auto h = Kokkos::create_mirror_view(v);
+  Kokkos::deep_copy(h, v);
+  std::vector<double> o;
+  for (int q = 0; q < std::min(nq, static_cast<int>(h.extent(2))); ++q)
+    for (int i = 0; i < std::min(n1, static_cast<int>(h.extent(0))); ++i)
+      for (int j = 0; j < std::min(n2, static_cast<int>(h.extent(1))); ++j) o.push_back(h(i, j, q));
+  return o;
+}
+/// The record's values in Load's order and coverage.
+std::vector<double> Expected(const std::vector<double> &a, int n2, int nq, int e0, int e1, int e2) {
+  const int per = static_cast<int>(a.size()) / nq, n1 = per / n2;
+  std::vector<double> o;
+  for (int q = 0; q < std::min(nq, e2); ++q)
+    for (int i = 0; i < std::min(n1, e0); ++i)
+      for (int j = 0; j < std::min(n2, e1); ++j) o.push_back(a[q * per + i * n2 + j]);
+  return o;
+}
+int Ext(const KELM::Array1DReal &v, int d) { return d == 0 ? static_cast<int>(v.extent(0)) : 1; }
+int Ext(const KELM::Array2DReal &v, int d) { return d < 2 ? static_cast<int>(v.extent(d)) : 1; }
+int Ext(const KELM::Array3DReal &v, int d) { return static_cast<int>(v.extent(d)); }
+
+/// Every container view from tag's records. Returns the labels not recorded.
+std::vector<std::string> LoadContainers(const BgcRecording &rec, int ts, const std::string &tag, Bench &b) {
+  std::vector<std::string> missing;
+  KELM::BgcPatchData &bgcPatch = b.pat;
+  KELM::BgcColumnData &bgcColumn = b.col;
+  std::vector<double> a;
+  int n2 = 0, nq = 0;
+  auto one = [&](const std::string &label, auto &view) {
+    if (!Record(rec, ts, tag, label, a, n2, nq)) { missing.push_back(label); return; }
+    Load(view, a, n2, nq);
+  };
+#define KELM_CNZERO_1(name, label, view) one(label, view);
+#define KELM_CNZERO_2(name, label, view, n) one(label, view);
+#define KELM_CNZERO_3(name, label, view, n, m) one(label, view);
+#define KELM_CNZERO_KEEP(name, label, view) one(label, view);
+#include "biogeochem/CNZero.inc"
+#undef KELM_CNZERO_1
+#undef KELM_CNZERO_2
+#undef KELM_CNZERO_3
+#undef KELM_CNZERO_KEEP
+  return missing;
+}
+
+/// Every container view against tag's records: worst error per view,
+/// relative to max(|ELM|, |value at bgc_s3|) so a pool that is a small
+/// difference of large terms is graded on the terms' scale.
+/// `scale`, by label, gives an element's own scale where the value is a
+/// small residual of larger terms (in Expected's order).
+void CompareContainers(const BgcRecording &rec, int ts, const std::string &tag, const std::string &tag0,
+                       const Bench &b, Worst &w, std::vector<std::string> &failed, double tol,
+                       const std::map<std::string, std::vector<double>> &scale = {}) {
+  const KELM::BgcPatchData &bgcPatch = b.pat;
+  const KELM::BgcColumnData &bgcColumn = b.col;
+  std::vector<double> a, a0;
+  int n2 = 0, nq = 0, m2 = 0, mq = 0;
+  auto one = [&](const std::string &name, const std::string &label, const auto &view) {
+    if (!Record(rec, ts, tag, label, a, n2, nq)) return;
+    if (!Record(rec, ts, tag0, label, a0, m2, mq)) return;
+    const int n1 = static_cast<int>(a.size()) / nq / n2;
+    const auto got = Unload(view, n1, n2, nq);
+    const auto exp = Expected(a, n2, nq, Ext(view, 0), Ext(view, 1), Ext(view, 2));
+    const auto old = Expected(a0, n2, nq, Ext(view, 0), Ext(view, 1), Ext(view, 2));
+    const auto sc = scale.find(label);
+    auto sca = [&](size_t i) {
+      const double x = std::abs(old[i]);
+      return sc == scale.end() ? x : std::max(x, std::abs(sc->second.at(i)));
+    };
+    double worst = 0.0;
+    bool changed = false;
+    for (size_t i = 0; i < exp.size(); ++i) changed = changed || !(exp[i] == old[i] || (std::isnan(exp[i]) && std::isnan(old[i])));
+    if (changed) w.Changed(name);
+    for (size_t i = 0; i < exp.size(); ++i) {
+      if (std::isnan(exp[i]) && std::isnan(got[i])) continue;
+      if (got[i] == exp[i]) { w.AddScaled(name, 0.0, 0.0, 1.0); continue; }
+      const double r = std::abs(got[i] - exp[i]) / std::max({1.0e-300, std::abs(exp[i]), sca(i)});
+      w.AddScaled(name, got[i], exp[i], sca(i));
+      worst = std::max(worst, r);
+    }
+    if (worst > tol && std::find(failed.begin(), failed.end(), name) == failed.end()) {
+      failed.push_back(name);
+      std::cout << "  step " << ts << " " << name << " (" << label << "): worst " << worst << "\n";
+    }
+  };
+#define KELM_CNZERO_1(name, label, view) one(name, label, view);
+#define KELM_CNZERO_2(name, label, view, n) one(name, label, view);
+#define KELM_CNZERO_3(name, label, view, n, m) one(name, label, view);
+#define KELM_CNZERO_KEEP(name, label, view) one(name, label, view);
+#include "biogeochem/CNZero.inc"
+#undef KELM_CNZERO_1
+#undef KELM_CNZERO_2
+#undef KELM_CNZERO_3
+#undef KELM_CNZERO_KEEP
+}
+
+/// Group (d)'s parameters and inputs from outside the containers.
+void FillGroupD(const BgcRecording &rec, int ts, Bench &b, double fstor2tran_scale) {
+  KELM::PhenologyParams &ph = b.par.phen;
+  ph.crit_dayl = rec.param("phen%crit_dayl");
+  ph.crit_dayl_stress = rec.param("phen%crit_dayl_stress");
+  ph.cumprec_onset = rec.param("phen%cumprec_onset");
+  ph.ndays_on = rec.param("phen%ndays_on");
+  ph.ndays_off = rec.param("phen%ndays_off");
+  ph.fstor2tran = rec.param("phen%fstor2tran") * fstor2tran_scale;
+  ph.crit_onset_fdd = rec.param("phen%crit_onset_fdd");
+  ph.crit_onset_swi = rec.param("phen%crit_onset_swi");
+  ph.soilpsi_on = rec.param("phen%soilpsi_on");
+  ph.crit_offset_fdd = rec.param("phen%crit_offset_fdd");
+  ph.crit_offset_swi = rec.param("phen%crit_offset_swi");
+  ph.soilpsi_off = rec.param("phen%soilpsi_off");
+  ph.lwtop = rec.param("phen%lwtop");
+  const int npft = static_cast<int>(b.par.phen_pft.extent(0));
+  // veg_vp where recorded, else pftvarcon (both indexed by itype).
+  auto col1 = [&](const std::string &m) {
+    std::vector<double> v(npft, 0.0);
+    const std::string k = b.HasP(rec, "vp%" + m) ? "vp%" + m : "pft%" + m;
+    if (!b.HasP(rec, k)) throw std::runtime_error("bgc_init:" + k + " not recorded");
+    const auto &a = rec.param1(k);
+    for (int i = 0; i < npft && i < static_cast<int>(a.size()); ++i) v[i] = a[i];
+    return v;
+  };
+  const auto evergreen = col1("evergreen"), season_decid = col1("season_decid"),
+             stress_decid = col1("stress_decid"), leaf_long = col1("leaf_long"),
+             froot_long = col1("froot_long"), lflitcn = col1("lflitcn"), lflitcp = col1("lflitcp"),
+             lf_flab = col1("lf_flab"), lf_fcel = col1("lf_fcel"), lf_flig = col1("lf_flig"),
+             fr_flab = col1("fr_flab"), fr_fcel = col1("fr_fcel"), fr_flig = col1("fr_flig");
+  auto h = Kokkos::create_mirror_view(b.par.phen_pft);
+  for (int i = 0; i < npft; ++i)
+    h(i) = KELM::PhenologyPftParams{evergreen[i], season_decid[i], stress_decid[i], leaf_long[i],
+                                    froot_long[i], lflitcn[i],      lflitcp[i],      lf_flab[i],
+                                    lf_fcel[i],    lf_flig[i],      fr_flab[i],      fr_fcel[i],
+                                    fr_flig[i]};
+  Kokkos::deep_copy(b.par.phen_pft, h);
+  b.clk.dt = rec.s(ts, "bgc_s3", "dt");
+  b.clk.dayspyr = rec.s(ts, "bgc_s3", "dayspyr");
+  b.clk.year = static_cast<int>(rec.s(ts, "bgc_s3", "year"));
+  // Biophysics: recorded at bgc_s0 of the same step (nothing in between
+  // changes them); dayl, prev_dayl, prec10d at every boundary.
+  const std::string s0 = "bgc_s0", s3 = "bgc_s3";
+  const int ntot = rec.n2(ts, s0, "col_es%t_soisno");
+  const int ngrnd = rec.n2(ts, s0, "soilstate_vars%soilpsi_col");
+  for (int kc = 0; kc < b.nc; ++kc) {
+    PutRow(b.in.t_soisno, kc, Row(rec, ts, s0, "col_es%t_soisno", kc, ntot, ntot - ngrnd, ngrnd));
+    PutRow(b.in.soilpsi, kc, Row(rec, ts, s0, "soilstate_vars%soilpsi_col", kc, ngrnd, 0, ngrnd));
+  }
+  for (int k = 0; k < b.np; ++k) {
+    Put(b.in.t_ref2m, k, rec.d(ts, s0, "veg_es%t_ref2m")[k]);
+    Put(b.in.dayl, k, rec.d(ts, s3, "grc_pp%dayl")[k]);
+    Put(b.in.prev_dayl, k, rec.d(ts, s3, "grc_pp%prev_dayl")[k]);
+    Put(b.in.prec10, k, rec.d(ts, s3, "top_af%prec10d")[k]);
+  }
+}
+
+/// Scales of group (d)'s residual quantities, in Expected's order:
+/// - cpool: photosynthesis adds (psnsun + psnshade)*dt and allocation takes
+///   nearly all of it back (2.8e-20 left of 1e-4 on the cold start);
+/// - decomp_*pools_sourcesink: litterfall minus cascade losses, a change to
+///   the pool, graded on the pool's size at bgc_s3.
+std::map<std::string, std::vector<double>> GroupDScales(const BgcRecording &rec, int ts, const Bench &b) {
+  std::map<std::string, std::vector<double>> m;
+  const std::string s3 = "bgc_s3";
+  const double dt = rec.s(ts, s3, "dt");
+  std::vector<double> psn(b.np);
+  for (int k = 0; k < b.np; ++k)
+    psn[k] = (rec.d(ts, s3, "veg_cf%psnsun_to_cpool")[k] + rec.d(ts, s3, "veg_cf%psnshade_to_cpool")[k]) * dt;
+  m["veg_cs%cpool"] = psn;
+  const auto &v = b.col.cf.base.decomp_pools_sourcesink;
+  for (const char *e : {"c", "n", "p"}) {
+    std::vector<double> a;
+    int n2 = 0, nq = 0;
+    const std::string pools = std::string("col_") + e + "s%decomp_" + e + "pools_vr";
+    if (!Record(rec, ts, s3, pools, a, n2, nq)) continue;
+    m[std::string("col_") + e + "f%decomp_" + e + "pools_sourcesink"] =
+        Expected(a, n2, nq, Ext(v, 0), Ext(v, 1), Ext(v, 2));
+  }
+  return m;
+}
+
+/// One replayed span of the step, bgc t0 -> t1, graded on every container
+/// view. `fill` sets the parameters and inputs (and applies the negative
+/// control when `control` is true); `run` calls the drivers.
+struct Span {
+  std::string t0, t1, what;
+  std::function<void(const BgcRecording &, int, Bench &, bool control)> fill;
+  std::function<void(Bench &)> run;
+  std::function<std::map<std::string, std::vector<double>>(const BgcRecording &, int, const Bench &)> scales;
+  double tol;              // bound on the worst error (measured worst noted at the call)
+  std::string control;     // a view the negative control must move ...
+  double control_min;      // ... by at least this
+};
+
+void ReplaySpan(const std::string &path, const Span &sp) {
+  BgcRecording rec(path);
+  const auto steps = rec.Steps(sp.t0, sp.t1);
+  if (steps.empty() || !rec.Has(steps.front(), "bgc_s3:grc_pp%dayl"))
+    GTEST_SKIP() << "no " << sp.t0 << "/" << sp.t1 << " (with grc_pp%dayl) in " << path;
+  auto scales = [&](int ts, const Bench &b) {
+    return sp.scales ? sp.scales(rec, ts, b) : std::map<std::string, std::vector<double>>{};
+  };
+  auto one = [&](int ts, bool control, Worst &w, std::vector<std::string> &failed, double tol, bool first) {
+    Bench b(rec, ts, sp.t0);
+    const auto missing = LoadContainers(rec, ts, sp.t0, b);
+    if (first)
+      for (const auto &m : missing) std::cout << "  not recorded: " << m << "\n";
+    b.clk.dt = rec.s(ts, sp.t0, "dt");
+    b.clk.dayspyr = rec.s(ts, sp.t0, "dayspyr");
+    b.clk.year = static_cast<int>(rec.s(ts, sp.t0, "year"));
+    b.clk.month = static_cast<int>(rec.s(ts, sp.t0, "mon"));
+    b.clk.day = static_cast<int>(rec.s(ts, sp.t0, "day"));
+    b.clk.secs = static_cast<int>(rec.s(ts, sp.t0, "tod"));
+    b.clk.nstep = static_cast<int>(rec.s(ts, sp.t0, "nstep"));
+    sp.fill(rec, ts, b, control);
+    sp.run(b);
+    CompareContainers(rec, ts, sp.t1, sp.t0, b, w, failed, tol, scales(ts, b));
+  };
+  Worst w;
+  std::vector<std::string> failed;
+  for (int ts : steps) one(ts, false, w, failed, sp.tol, ts == steps.front());
+  std::cout << path << ": " << sp.what << " over " << steps.size() << " steps, " << w.n << " values, "
+            << w.v.size() << " views graded, " << w.changed.size() << " changed by ELM in the span, worst "
+            << w.Max() << "\n";
+  for (auto &kv : w.v)
+    if (kv.second > 1.0e-14) std::cout << "  " << kv.first << " " << kv.second << "\n";
+  EXPECT_TRUE(failed.empty()) << failed.size() << " views differ from ELM's " << sp.t1;
+  EXPECT_LT(w.Max(), sp.tol);
+  Worst wc;
+  std::vector<std::string> fc;
+  for (int ts : steps) one(ts, true, wc, fc, 1.0e300, false);
+  double moved = 0.0;
+  for (auto &kv : wc.v)
+    if (kv.first == sp.control) moved = kv.second;
+  EXPECT_GT(moved, sp.control_min) << "negative control did not move " << sp.control;
+}
+
+class BgcGroupD : public ::testing::TestWithParam<std::string> {};
+
+/// Phenology .. PhosphorusStateUpdate1 (EcosystemDynNoLeaching2), bgc_s3 ->
+/// bgc_s4, on every container view.
+TEST_P(BgcGroupD, PhenologyGrowthRespStateUpdate1) {
+  Span sp;
+  sp.t0 = "bgc_s3";
+  sp.t1 = "bgc_s4";
+  sp.what = "group (d)";
+  // Negative control: fstor2tran moves the storage-to-transfer fluxes at
+  // onset only; lwtop moves live wood turnover at every step of a woody
+  // patch, so the control perturbs it.
+  sp.fill = [](const BgcRecording &rec, int ts, Bench &b, bool control) {
+    FillGroupD(rec, ts, b, 1.0);
+    if (control) b.par.phen.lwtop *= 1.0 + 1.0e-6;
+  };
+  sp.run = [](Bench &b) { KELM::EcosystemDynGroupD(b.pat, b.col, b.in, b.par, b.clk); };
+  sp.scales = GroupDScales;
+  // Measured worst over the six 2-day windows: 6.5e-16 (residuals graded
+  // on their terms' scale, GroupDScales).
+  sp.tol = 1.0e-14;
+  sp.control = "bgcpatch:cf.base.livestem_to_deadstem";
+  sp.control_min = 1.0e-7;
+  ReplaySpan(GetParam(), sp);
+}
+
+// ----------------------------------------------------------------- group (e)
+
+void FillGroupE(const BgcRecording &rec, int ts, Bench &b, double diffus_scale) {
+  b.par.svt.som_diffus = rec.param("svt%som_diffus") * diffus_scale;
+  b.par.svt.cryoturb_diffusion_k = rec.param("svt%cryoturb_diffusion_k");
+  b.par.svt.max_altdepth_cryoturbation = rec.param("svt%max_altdepth_cryoturbation");
+  for (int kc = 0; kc < b.nc; ++kc) {
+    Put(b.in.altmax, kc, rec.d(ts, "bgc_s0", "canopystate_vars%altmax_col")[kc]);
+    Put(b.in.altmax_lastyear, kc, rec.d(ts, "bgc_s0", "canopystate_vars%altmax_lastyear_col")[kc]);
+  }
+}
+
+/// The transport tendency is (new - old - sourcesink)/dt, a residual of the
+/// pool: graded on |pool at bgc_s4|/dt.
+std::map<std::string, std::vector<double>> GroupEScales(const BgcRecording &rec, int ts, const Bench &b) {
+  std::map<std::string, std::vector<double>> m;
+  const double dt = rec.s(ts, "bgc_s4", "dt");
+  const auto &v = b.col.cf.base.decomp_pools_transport_tendency;
+  for (const char *e : {"c", "n", "p"}) {
+    std::vector<double> a;
+    int n2 = 0, nq = 0;
+    if (!Record(rec, ts, "bgc_s4", std::string("col_") + e + "s%decomp_" + e + "pools_vr", a, n2, nq)) continue;
+    auto x = Expected(a, n2, nq, Ext(v, 0), Ext(v, 1), Ext(v, 2));
+    for (auto &y : x) y /= dt;
+    m[std::string("col_") + e + "f%decomp_" + e + "pools_transport_tendency"] = x;
+  }
+  return m;
+}
+
+class BgcGroupE : public ::testing::TestWithParam<std::string> {};
+
+/// SoilLittVertTransp, bgc_s4 -> bgc_s5, on every container view.
+TEST_P(BgcGroupE, SoilLittVertTransp) {
+  Span sp;
+  sp.t0 = "bgc_s4";
+  sp.t1 = "bgc_s5";
+  sp.what = "group (e)";
+  sp.fill = [](const BgcRecording &rec, int ts, Bench &b, bool control) {
+    FillGroupE(rec, ts, b, control ? 1.0 + 1.0e-3 : 1.0);
+  };
+  sp.run = [](Bench &b) { KELM::SoilLittVertTransp(b.col, b.in, b.par, b.clk); };
+  sp.scales = GroupEScales;
+  // Measured worst over the six 2-day windows: 1.6e-14 (the N transport
+  // tendency, a residual graded on |pool|/dt).
+  sp.tol = 1.0e-13;
+  sp.control = "bgccol:cf.base.decomp_pools_transport_tendency";
+  sp.control_min = 1.0e-8;
+  ReplaySpan(GetParam(), sp);
+}
+
+// ----------------------------------------------------------------- group (f)
+
+void FillGroupF(const BgcRecording &rec, int ts, Bench &b, double rmort_scale) {
+  FillGroupD(rec, ts, b, 1.0);  // the litter split (phen_pft)
+  KELM::GapMortalityParams &g = b.par.gapm;
+  g.am = rec.param("gapm%am");
+  g.spinup_mortality_factor = rec.param("spinup_mortality_factor");
+  const auto &r = rec.param1("r_mort_soilorder");  // (0:nsoilorder)
+  if (r.size() > static_cast<size_t>(KELM::GAPM_MAX_SOILORDER)) throw std::runtime_error("too many soil orders");
+  for (size_t i = 0; i < r.size(); ++i) g.r_mort_soilorder[i] = r[i] * rmort_scale;
+  const int npft = static_cast<int>(b.par.gapm_pft.extent(0));
+  auto col1 = [&](const std::string &m) {
+    std::vector<double> v(npft, 0.0);
+    const std::string k = b.HasP(rec, "vp%" + m) ? "vp%" + m : "pft%" + m;
+    const auto &a = rec.param1(k);
+    for (int i = 0; i < npft && i < static_cast<int>(a.size()); ++i) v[i] = a[i];
+    return v;
+  };
+  const auto woody = col1("woody"), needleleaf = col1("needleleaf"), climatezone = col1("climatezone");
+  auto h = Kokkos::create_mirror_view(b.par.gapm_pft);
+  for (int i = 0; i < npft; ++i) h(i) = KELM::GapMortalityPftParams{woody[i], needleleaf[i], climatezone[i]};
+  Kokkos::deep_copy(b.par.gapm_pft, h);
+  for (int kc = 0; kc < b.nc; ++kc) PutI(b.in.isoilorder, kc, rec.i(ts, "bgc_s0", "cnstate_vars%isoilorder")[kc]);
+}
+
+class BgcGroupF : public ::testing::TestWithParam<std::string> {};
+
+/// GapMortality, StateUpdate2 (C, N, P), WoodProducts, CropHarvestPools,
+/// bgc_s5 -> bgc_s6, on every container view (StateUpdate2h, not ported, is
+/// the identity: the harvest fluxes are 0, which this comparison checks).
+TEST_P(BgcGroupF, GapMortalityStateUpdate2WoodProducts) {
+  Span sp;
+  sp.t0 = "bgc_s5";
+  sp.t1 = "bgc_s6";
+  sp.what = "group (f)";
+  sp.fill = [](const BgcRecording &rec, int ts, Bench &b, bool control) {
+    FillGroupF(rec, ts, b, control ? 1.0 + 1.0e-6 : 1.0);
+  };
+  sp.run = [](Bench &b) { KELM::EcosystemDynGroupF(b.pat, b.col, b.in, b.par, b.clk); };
+  // Measured worst over the six 2-day windows: 4.2e-16.
+  sp.tol = 1.0e-14;
+  sp.control = "bgcpatch:cf.base.m_leaf_to_litter";
+  sp.control_min = 1.0e-7;
+  ReplaySpan(GetParam(), sp);
+}
+
+// ----------------------------------------------------------------- group (g)
+
+/// Fire's parameters and inputs. The gridcell and topounit values are
+/// recorded per soil patch; a column takes its first patch's. forc_lnfm is
+/// not recorded (private to ELM's FireMod): it is read only on the natural
+/// fire branch, which brazil never takes, so it is left 0. `peatf` > 0
+/// replaces the surface peat fraction (the negative control).
+void FillGroupG(const BgcRecording &rec, int ts, Bench &b, double peatf) {
+  b.par.fire.spinup_mortality_factor = rec.param("spinup_mortality_factor");
+  b.par.fire.use_nofire = 0;
+  const int npft = static_cast<int>(b.par.fire_pft.extent(0));
+  auto col1 = [&](const std::string &m) {
+    std::vector<double> v(npft, 0.0);
+    const std::string k = b.HasP(rec, "vp%" + m) ? "vp%" + m : "pft%" + m;
+    const auto &a = rec.param1(k);
+    for (int i = 0; i < npft && i < static_cast<int>(a.size()); ++i) v[i] = a[i];
+    return v;
+  };
+  const char *names[] = {"woody",    "needleleaf", "evergreen", "climatezone", "graminoid", "crop",
+                         "fsr_pft",  "fd_pft",     "cc_leaf",   "cc_lstem",    "cc_dstem",  "cc_other",
+                         "fm_leaf",  "fm_lstem",   "fm_lroot",  "fm_root",     "fm_droot",  "fm_other",
+                         "lf_flab",  "lf_fcel",    "lf_flig",   "fr_flab",     "fr_fcel",   "fr_flig"};
+  std::vector<std::vector<double>> c;
+  for (const char *n : names) c.push_back(col1(n));
+  auto h = Kokkos::create_mirror_view(b.par.fire_pft);
+  for (int i = 0; i < npft; ++i) {
+    KELM::FirePftParams &q = h(i);
+    double *f[] = {&q.woody,   &q.needleleaf, &q.evergreen, &q.climatezone, &q.graminoid, &q.crop,
+                   &q.fsr_pft, &q.fd_pft,     &q.cc_leaf,   &q.cc_lstem,    &q.cc_dstem,  &q.cc_other,
+                   &q.fm_leaf, &q.fm_lstem,   &q.fm_lroot,  &q.fm_root,     &q.fm_droot,  &q.fm_other,
+                   &q.lf_flab, &q.lf_fcel,    &q.lf_flig,   &q.fr_flab,     &q.fr_fcel,   &q.fr_flig};
+    for (size_t m = 0; m < c.size(); ++m) *f[m] = c[m][i];
+  }
+  Kokkos::deep_copy(b.par.fire_pft, h);
+  const std::string t0 = "bgc_s6";
+  const auto &pc = rec.i(ts, t0, "patch_column");
+  std::vector<int> first(b.nc, -1);
+  for (int k = static_cast<int>(pc.size()) - 1; k >= 0; --k) first[pc[k] - 1] = k;
+  auto fill = [&](const KELM::Array1DReal &v, const std::string &label) {
+    const auto &a = rec.d(ts, t0, label);
+    for (int kc = 0; kc < b.nc; ++kc) Put(v, kc, a[first[kc]]);
+  };
+  fill(b.in.forc_t, "top_as%tbot");
+  fill(b.in.forc_rh, "top_as%rhbot");
+  fill(b.in.forc_wind, "top_as%windbot");
+  fill(b.in.forc_rain, "top_af%rain");
+  fill(b.in.forc_snow, "top_af%snow");
+  fill(b.in.prec60, "top_af%prec60d");
+  fill(b.in.forc_hdm, "fire%forc_hdm");
+  fill(b.in.lat, "grc_pp%lat");
+  fill(b.in.latdeg, "grc_pp%latdeg");
+  fill(b.in.wttopounit, "col_pp%wttopounit");
+  for (int kc = 0; kc < b.nc; ++kc) {
+    Put(b.in.forc_lnfm, kc, 0.0);
+    Put(b.in.fsat, kc, rec.d(ts, t0, "soilhydrology%fsat_col")[kc]);
+    Put(b.in.wf, kc, rec.d(ts, "bgc_s0", "col_ws%wf")[kc]);
+    Put(b.in.wf2, kc, rec.d(ts, "bgc_s0", "col_ws%wf2")[kc]);
+    Put(b.in.t_soi17cm, kc, rec.d(ts, "bgc_s0", "col_es%t_soi17cm")[kc]);
+    if (peatf > 0.0) Put(b.col.cnstate.peatf_lf, kc, peatf);
+  }
+  const auto &bt = rec.d(ts, t0, "energyflux%btran2");
+  for (size_t k = 0; k < bt.size(); ++k) Put(b.in.btran2, static_cast<int>(k), bt[k]);
+}
+
+class BgcGroupG : public ::testing::TestWithParam<std::string> {};
+
+/// FireArea, FireFluxes, CarbonStateUpdate3, veg/col_cf_summary_for_ch4,
+/// bgc_s6 -> bgc_s7, on every container view. On brazil the burned area is
+/// 0 (tropical trees > 0.6, no crop, no peat), so the fire fluxes are 0;
+/// FireArea's column factors (lgdp, lpop, fsr, fd, trotr) are not.
+TEST_P(BgcGroupG, FireStateUpdate3SummaryForCh4) {
+  Span sp;
+  sp.t0 = "bgc_s6";
+  sp.t1 = "bgc_s7";
+  sp.what = "group (g)";
+  sp.fill = [](const BgcRecording &rec, int ts, Bench &b, bool control) {
+    FillGroupG(rec, ts, b, control ? 0.01 : 0.0);
+  };
+  sp.run = [](Bench &b) { KELM::EcosystemDynGroupG(b.pat, b.col, b.in, b.par, b.clk); };
+  sp.tol = 1.0e-14;
+  sp.control = "bgccol:cnstate.farea_burned";
+  sp.control_min = 1.0;
+  ReplaySpan(GetParam(), sp);
+}
+
 std::vector<std::string> Params() {
   auto p = BinaryPaths();
   if (p.empty()) p.push_back("");
@@ -1514,6 +2053,10 @@ std::vector<std::string> Params() {
 INSTANTIATE_TEST_SUITE_P(Recordings, BgcGroupA, ::testing::ValuesIn(Params()));
 INSTANTIATE_TEST_SUITE_P(Recordings, BgcGroupB, ::testing::ValuesIn(Params()));
 INSTANTIATE_TEST_SUITE_P(Recordings, BgcGroupC, ::testing::ValuesIn(Params()));
+INSTANTIATE_TEST_SUITE_P(Recordings, BgcGroupD, ::testing::ValuesIn(Params()));
+INSTANTIATE_TEST_SUITE_P(Recordings, BgcGroupE, ::testing::ValuesIn(Params()));
+INSTANTIATE_TEST_SUITE_P(Recordings, BgcGroupF, ::testing::ValuesIn(Params()));
+INSTANTIATE_TEST_SUITE_P(Recordings, BgcGroupG, ::testing::ValuesIn(Params()));
 
 }  // namespace
 
