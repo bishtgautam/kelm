@@ -233,6 +233,8 @@ struct CNStateColumn {
   DECLARE_DEVICE_VIEW(1DReal, gdp_lf) // ELM: cnstate_vars%gdp_lf_col — GDP (surface data) [k 1995US$/capita]
   DECLARE_DEVICE_VIEW(1DReal, peatf_lf) // ELM: cnstate_vars%peatf_lf_col — peatland fraction (surface data) [-]
   DECLARE_DEVICE_VIEW(1DReal, abm_lf) // ELM: cnstate_vars%abm_lf_col — peak crop fire month (surface data); an integer in ELM, held exactly [month]
+  DECLARE_DEVICE_VIEW(1DReal, annsum_counter) // ELM: cnstate_vars%annsum_counter_col — seconds since the last annual update [s]
+  DECLARE_DEVICE_VIEW(1DReal, annavg_t2m) // ELM: cnstate_vars%annavg_t2m_col — annual average 2-m air temperature, from the patches [K]
 
   CNStateColumn() = default;
   CNStateColumn(int n, const BgcDims &d) {
@@ -271,6 +273,8 @@ struct CNStateColumn {
     ALLOCATE_DEVICE_VIEW_SPVAL(gdp_lf, Array1DReal, n)
     ALLOCATE_DEVICE_VIEW_SPVAL(peatf_lf, Array1DReal, n)
     ALLOCATE_DEVICE_VIEW_SPVAL(abm_lf, Array1DReal, n)
+    ALLOCATE_DEVICE_VIEW_SPVAL(annsum_counter, Array1DReal, n)
+    ALLOCATE_DEVICE_VIEW_SPVAL(annavg_t2m, Array1DReal, n)
   }
 };
 

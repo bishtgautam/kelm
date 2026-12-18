@@ -276,6 +276,7 @@ STATE   bgcpatch:cf.annsum_npp bgcpatch:cf.availc bgcpatch:cf.excess_cflux
 STATE   bgcpatch:cf.gpp_before_downreg bgcpatch:cf.xsmrpool_recover
 # Phenology's offset litterfall reads the previous step's (veg_cf_restart).
 STATE   bgcpatch:cf.prev_leafc_to_litter bgcpatch:cf.prev_frootc_to_litter
+STATE   bgcpatch:cf.tempsum_npp
 SCRATCH bgcpatch:?f.*
 STATE   bgcpatch:cnstate.ann* bgcpatch:cnstate.temp*
 STATE   bgcpatch:cnstate.?_allometry bgcpatch:cnstate.downreg
@@ -306,6 +307,7 @@ SCRATCH bgccol:cnstate.som_adv_coef bgccol:cnstate.som_diffus_coef
 # The cascade's respired and path fractions: ELM sets them once, in
 # init_decompcascade_cn, and no step writes them.
 STATE   bgccol:cnstate.lfc bgccol:cnstate.nfire
+STATE   bgccol:cnstate.annsum_counter bgccol:cnstate.annavg_t2m
 INIT    bgccol:cnstate.gdp_lf bgccol:cnstate.peatf_lf bgccol:cnstate.abm_lf
 SCRATCH bgccol:cnstate.cropf bgccol:cnstate.lfwt bgccol:cnstate.fsr bgccol:cnstate.fd bgccol:cnstate.lgdp*
 SCRATCH bgccol:cnstate.lpop bgccol:cnstate.wtlf bgccol:cnstate.*trotr* bgccol:cnstate.baf_* bgccol:cnstate.fbac*

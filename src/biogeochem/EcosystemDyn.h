@@ -154,6 +154,10 @@ void ColCfSummaryForCh4(BgcColumnData &col, const BgcParams &p);
 void EcosystemDynGroupG(BgcPatchData &pat, BgcColumnData &col, const BgcInputs &in, const BgcParams &p,
                         const BgcClock &clk);
 
+// Group (i), bgc_s7 -> bgc_s8.
+// ELM: AnnualUpdateMod :: AnnualUpdate
+void AnnualUpdate(BgcPatchData &pat, BgcColumnData &col, const BgcInputs &in, const BgcClock &clk);
+
 } // namespace KELM
 
 #endif // KELM_ECOSYSTEM_DYN_H

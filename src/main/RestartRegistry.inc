@@ -1998,6 +1998,7 @@ KELM_RESTART_FIELD("bgcpatch:cf.m_gresp_xfer_to_litter_fire", bgcPatch.cf.m_gres
 KELM_RESTART_FIELD("bgcpatch:cf.agnpp", bgcPatch.cf.agnpp, NATPATCH, SCRATCH)
 KELM_RESTART_FIELD("bgcpatch:cf.bgnpp", bgcPatch.cf.bgnpp, NATPATCH, SCRATCH)
 KELM_RESTART_FIELD("bgcpatch:cf.agwdnpp", bgcPatch.cf.agwdnpp, NATPATCH, SCRATCH)
+KELM_RESTART_FIELD("bgcpatch:cf.tempsum_npp", bgcPatch.cf.tempsum_npp, NATPATCH, STATE)
 KELM_RESTART_FIELD("bgcpatch:ns.base.leaf", bgcPatch.ns.base.leaf, NATPATCH, STATE)
 KELM_RESTART_FIELD("bgcpatch:ns.base.froot", bgcPatch.ns.base.froot, NATPATCH, STATE)
 KELM_RESTART_FIELD("bgcpatch:ns.base.livestem", bgcPatch.ns.base.livestem, NATPATCH, STATE)
@@ -2474,3 +2475,5 @@ KELM_RESTART_FIELD("bgccol:cnstate.nfire", bgcColumn.cnstate.nfire, NATCOL, STAT
 KELM_RESTART_FIELD("bgccol:cnstate.gdp_lf", bgcColumn.cnstate.gdp_lf, NATCOL, INIT)
 KELM_RESTART_FIELD("bgccol:cnstate.peatf_lf", bgcColumn.cnstate.peatf_lf, NATCOL, INIT)
 KELM_RESTART_FIELD("bgccol:cnstate.abm_lf", bgcColumn.cnstate.abm_lf, NATCOL, INIT)
+KELM_RESTART_FIELD("bgccol:cnstate.annsum_counter", bgcColumn.cnstate.annsum_counter, NATCOL, STATE)
+KELM_RESTART_FIELD("bgccol:cnstate.annavg_t2m", bgcColumn.cnstate.annavg_t2m, NATCOL, STATE)

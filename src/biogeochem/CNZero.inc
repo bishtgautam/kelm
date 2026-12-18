@@ -170,6 +170,7 @@ KELM_CNZERO_KEEP("bgcpatch:cf.m_gresp_xfer_to_litter_fire", "veg_cf%m_gresp_xfer
 KELM_CNZERO_1("bgcpatch:cf.agnpp", "veg_cf%agnpp", bgcPatch.cf.agnpp)
 KELM_CNZERO_1("bgcpatch:cf.bgnpp", "veg_cf%bgnpp", bgcPatch.cf.bgnpp)
 KELM_CNZERO_1("bgcpatch:cf.agwdnpp", "veg_cf%agwdnpp", bgcPatch.cf.agwdnpp)
+KELM_CNZERO_KEEP("bgcpatch:cf.tempsum_npp", "veg_cf%tempsum_npp", bgcPatch.cf.tempsum_npp)
 KELM_CNZERO_KEEP("bgcpatch:ns.base.leaf", "veg_ns%leafn", bgcPatch.ns.base.leaf)
 KELM_CNZERO_KEEP("bgcpatch:ns.base.froot", "veg_ns%frootn", bgcPatch.ns.base.froot)
 KELM_CNZERO_KEEP("bgcpatch:ns.base.livestem", "veg_ns%livestemn", bgcPatch.ns.base.livestem)
@@ -646,3 +647,5 @@ KELM_CNZERO_KEEP("bgccol:cnstate.nfire", "cnstate_vars%nfire_col", bgcColumn.cns
 KELM_CNZERO_KEEP("bgccol:cnstate.gdp_lf", "cnstate_vars%gdp_lf_col", bgcColumn.cnstate.gdp_lf)
 KELM_CNZERO_KEEP("bgccol:cnstate.peatf_lf", "cnstate_vars%peatf_lf_col", bgcColumn.cnstate.peatf_lf)
 KELM_CNZERO_KEEP("bgccol:cnstate.abm_lf", "cnstate_vars%abm_lf_col", bgcColumn.cnstate.abm_lf)
+KELM_CNZERO_KEEP("bgccol:cnstate.annsum_counter", "cnstate_vars%annsum_counter_col", bgcColumn.cnstate.annsum_counter)
+KELM_CNZERO_KEEP("bgccol:cnstate.annavg_t2m", "cnstate_vars%annavg_t2m_col", bgcColumn.cnstate.annavg_t2m)

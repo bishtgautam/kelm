@@ -117,6 +117,7 @@ struct VegCarbonFlux {
   DECLARE_DEVICE_VIEW(1DReal, agnpp) // ELM: veg_cf%agnpp — aboveground NPP [gC/m2/s]
   DECLARE_DEVICE_VIEW(1DReal, bgnpp) // ELM: veg_cf%bgnpp — belowground NPP [gC/m2/s]
   DECLARE_DEVICE_VIEW(1DReal, agwdnpp) // ELM: veg_cf%agwdnpp — aboveground wood NPP [gC/m2/s]
+  DECLARE_DEVICE_VIEW(1DReal, tempsum_npp) // ELM: veg_cf%tempsum_npp — running sum of NPP over the year [gC/m2/s]
 
   VegCarbonFlux() = default;
   explicit VegCarbonFlux(int n) : base(n) {
@@ -176,6 +177,7 @@ struct VegCarbonFlux {
     ALLOCATE_DEVICE_VIEW_SPVAL(agnpp, Array1DReal, n)
     ALLOCATE_DEVICE_VIEW_SPVAL(bgnpp, Array1DReal, n)
     ALLOCATE_DEVICE_VIEW_SPVAL(agwdnpp, Array1DReal, n)
+    ALLOCATE_DEVICE_VIEW_SPVAL(tempsum_npp, Array1DReal, n)
   }
 };
 

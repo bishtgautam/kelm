@@ -7,6 +7,7 @@
 #include "biogeochem/EcosystemDyn.h"
 
 #include "biogeochem/CarbonStateUpdate1Impl.h"
+#include "biogeochem/AnnualUpdateImpl.h"
 #include "biogeochem/CarbonStateUpdate3Impl.h"
 #include "biogeochem/CropHarvestPoolsImpl.h"
 #include "biogeochem/FireImpl.h"
@@ -1058,6 +1059,18 @@ void EcosystemDynGroupG(BgcPatchData &pat, BgcColumnData &col, const BgcInputs &
   CarbonStateUpdate3(pat, col, clk);
   VegCfSummaryForCh4(pat);
   ColCfSummaryForCh4(col, p);
+}
+
+// --------------------------------------------------------------- group (i)
+
+void AnnualUpdate(BgcPatchData &pat, BgcColumnData &col, const BgcInputs &in, const BgcClock &clk) {
+  const BgcPatchData P = pat;
+  const BgcColumnData C = col;
+  const BgcInputs I = in;
+  const double dt = clk.dt, dayspyr = clk.dayspyr;
+  Kokkos::parallel_for("AnnualUpdate", NumColumns(col), KOKKOS_LAMBDA(int c) {
+    AnnualUpdateColumn(c, I.col_pfirst(c), I.col_npatches(c), P, C, I.wtcol, dt, dayspyr);
+  });
 }
 
 }  // namespace KELM

@@ -2044,6 +2044,32 @@ TEST_P(BgcGroupG, FireStateUpdate3SummaryForCh4) {
   ReplaySpan(GetParam(), sp);
 }
 
+// ----------------------------------------------------------------- group (i)
+
+class BgcGroupIAnnual : public ::testing::TestWithParam<std::string> {};
+
+/// AnnualUpdate, bgc_s7 -> bgc_s8. It rolls the running sums over only at
+/// the year's end: the ad_y11_dec30 window crosses it, the others only
+/// advance the counter. Negative control: the counter + 1e-3 s.
+TEST_P(BgcGroupIAnnual, AnnualUpdate) {
+  Span sp;
+  sp.t0 = "bgc_s7";
+  sp.t1 = "bgc_s8";
+  sp.what = "group (i) AnnualUpdate";
+  sp.fill = [](const BgcRecording &, int, Bench &b, bool control) {
+    if (!control) return;
+    auto h = Kokkos::create_mirror_view(b.col.cnstate.annsum_counter);
+    Kokkos::deep_copy(h, b.col.cnstate.annsum_counter);
+    for (size_t i = 0; i < h.extent(0); ++i) h(i) += 1.0e-3;
+    Kokkos::deep_copy(b.col.cnstate.annsum_counter, h);
+  };
+  sp.run = [](Bench &b) { KELM::AnnualUpdate(b.pat, b.col, b.in, b.clk); };
+  sp.tol = 1.0e-15;
+  sp.control = "bgccol:cnstate.annsum_counter";
+  sp.control_min = 1.0e-12;
+  ReplaySpan(GetParam(), sp);
+}
+
 std::vector<std::string> Params() {
   auto p = BinaryPaths();
   if (p.empty()) p.push_back("");
@@ -2057,6 +2083,7 @@ INSTANTIATE_TEST_SUITE_P(Recordings, BgcGroupD, ::testing::ValuesIn(Params()));
 INSTANTIATE_TEST_SUITE_P(Recordings, BgcGroupE, ::testing::ValuesIn(Params()));
 INSTANTIATE_TEST_SUITE_P(Recordings, BgcGroupF, ::testing::ValuesIn(Params()));
 INSTANTIATE_TEST_SUITE_P(Recordings, BgcGroupG, ::testing::ValuesIn(Params()));
+INSTANTIATE_TEST_SUITE_P(Recordings, BgcGroupIAnnual, ::testing::ValuesIn(Params()));
 
 }  // namespace
 
