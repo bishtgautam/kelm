@@ -123,6 +123,7 @@ struct _p_kELM {
   // scratch (SoilLittDecompAlloc's locals, zsoi and each column's latitude
   // for alt_calc and UpdateDaylength). None restarted.
   BgcParams bgcPar;
+  static constexpr int BGC_NPFT = 25;  // ELM: pftvarcon mxpft + 1 (natural and generic crop PFTs)
   SoilLittDecompAllocData bgcLoc;
   struct BgcWork {
     Array1DReal zsoi;  // ELM: elm_varcon zsoi (NLEVGRND) [m], from naturalCol.thermal.zc_soi
@@ -326,6 +327,7 @@ struct _p_kELM {
     bgcColumn = BgcColumnData(numNaturalColumns, d);
     bgcIn = BgcInputs(numNaturalPatches, numNaturalColumns);
     bgcLoc = SoilLittDecompAllocData(numNaturalColumns, d);
+    bgcPar = BgcParams(d.nlevdecomp_full, BGC_NPFT);  // set by name (kELMSetBgcParam)
     bgcWork.zsoi = Array1DReal("bgcWork.zsoi", NLEVGRND);
     bgcWork.latc = Array1DReal("bgcWork.latc", numNaturalColumns);
     naturalPatch.photoCN.Allocate(numNaturalPatches);  // B7a: CanopyFluxes stores psn/lmr

@@ -138,6 +138,17 @@ KELM_EXTERN int kELMRunStepFailedKernel(kELMType elm);
 /// source) and errors[4] CH4 conservation counts. All 0 in SP mode.
 KELM_EXTERN void kELMGetBgcStepErrors(kELMType elm, int *errors, kELMErrorCode *status);
 
+/// BGC parameters, one at a time, by ELM's in-memory name (B7c; after
+/// kELMAllocateBgc): `phen%crit_dayl`, `vp%leafcn` (by PFT, 0:mxpft),
+/// `soc%smax` (by soil order, 0:nsoilorder), `share%Q10_hr`, ... The list is
+/// biogeochem/BgcParamsByName.cpp. Logicals and integers pass as doubles.
+/// KELM_ERR_INVALID_ARGUMENT for an unknown name, KELM_ERR_SIZE_MISMATCH for
+/// a wrong count.
+KELM_EXTERN void kELMSetBgcParam(kELMType elm, const char *name, const double *values, int n,
+                                 kELMErrorCode *status);
+/// After the last kELMSetBgcParam: the settings ELM derives (decomp cascade flags).
+KELM_EXTERN void kELMFinishBgcParams(kELMType elm, kELMErrorCode *status);
+
 /// Satellite phenology's monthly weights for a date (0-based months), as
 /// kELMRunStep forms them. For checks and drivers that need them alone.
 KELM_EXTERN void kELMPhenologyWeights(int month, int day, int *m1, int *m2, double *w1,

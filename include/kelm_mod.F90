@@ -9149,6 +9149,29 @@ module kelm_mod
       integer(c_int)     :: status
     end subroutine kELMGetBgcStepErrors_C
 
+    subroutine kELMSetBgcParam_C(elm, name, values, n, status) bind(C, name="kELMSetBgcParam")
+      import :: c_ptr, c_int, c_char, c_double
+      type(c_ptr), value     :: elm
+      character(kind=c_char) :: name(*)
+      real(c_double)         :: values(*)
+      integer(c_int), value  :: n
+      integer(c_int)         :: status
+    end subroutine kELMSetBgcParam_C
+
+    subroutine kELMAllocateBgc_C(elm, nlevdecomp, nlevdecomp_full, ndecomp_pools, ntrans, status) &
+        bind(C, name="kELMAllocateBgc")
+      import :: c_ptr, c_int
+      type(c_ptr), value    :: elm
+      integer(c_int), value :: nlevdecomp, nlevdecomp_full, ndecomp_pools, ntrans
+      integer(c_int)        :: status
+    end subroutine kELMAllocateBgc_C
+
+    subroutine kELMFinishBgcParams_C(elm, status) bind(C, name="kELMFinishBgcParams")
+      import :: c_ptr, c_int
+      type(c_ptr), value :: elm
+      integer(c_int)     :: status
+    end subroutine kELMFinishBgcParams_C
+
     ! Dust (ELM DUSTMod; src/biogeochem/DUST.cpp)
     subroutine kELMSetDustEmisScheme_C(elm, scheme, status) &
         bind(C, name="kELMSetDustEmisScheme")
@@ -17030,6 +17053,33 @@ contains
     integer(c_int), intent(out) :: errors(5), status
     call kELMGetBgcStepErrors_C(elm%ptr, errors, status)
   end subroutine kELMGetBgcStepErrors
+
+  !> One BGC parameter by ELM's in-memory name (src/biogeochem/BgcParamsByName.cpp):
+  !> a scalar (n = 1), a per-PFT array (0:mxpft) or a per-soil-order array.
+  subroutine kELMSetBgcParam(elm, name, values, status)
+    type(kELMType), intent(in) :: elm
+    character(len=*), intent(in) :: name
+    real(c_double), intent(in) :: values(:)
+    integer(c_int), intent(out) :: status
+    real(c_double) :: buf(size(values))
+    buf = values
+    call kELMSetBgcParam_C(elm%ptr, trim(name)//c_null_char, buf, int(size(values), c_int), status)
+  end subroutine kELMSetBgcParam
+
+  !> BGC mode: allocate the BGC containers (ELM's elm_varpar extents).
+  subroutine kELMAllocateBgc(elm, nlevdecomp, nlevdecomp_full, ndecomp_pools, ntrans, status)
+    type(kELMType), intent(in) :: elm
+    integer, intent(in) :: nlevdecomp, nlevdecomp_full, ndecomp_pools, ntrans
+    integer(c_int), intent(out) :: status
+    call kELMAllocateBgc_C(elm%ptr, int(nlevdecomp, c_int), int(nlevdecomp_full, c_int), &
+                           int(ndecomp_pools, c_int), int(ntrans, c_int), status)
+  end subroutine kELMAllocateBgc
+
+  subroutine kELMFinishBgcParams(elm, status)
+    type(kELMType), intent(in) :: elm
+    integer(c_int), intent(out) :: status
+    call kELMFinishBgcParams_C(elm%ptr, status)
+  end subroutine kELMFinishBgcParams
 
   subroutine kELMRestartFieldCount(elm, count, status)
     type(kELMType), intent(in) :: elm

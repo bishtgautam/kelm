@@ -6,6 +6,7 @@
 #include "main/ELMImpl.h"
 #include "main/AccumulImpl.h"
 #include "biogeochem/BgcInputsGather.h"
+#include "biogeochem/BgcParamsByName.h"
 #include "biogeochem/EcosystemDyn.h"
 #include "biogeophys/ActiveLayerImpl.h"
 #include "biogeophys/DaylengthImpl.h"
@@ -184,6 +185,28 @@ extern "C" {
 void kELMGetBgcStepErrors(kELMType elm, int *errors, kELMErrorCode *status) {
   if (!KELM::ValidateInputsWithData(elm, errors, status)) return;
   for (int i = 0; i < 5; ++i) errors[i] = elm->bgcStepErrors[i];
+  *status = KELM_SUCCESS;
+}
+
+void kELMSetBgcParam(kELMType elm, const char *name, const double *values, int n, kELMErrorCode *status) {
+  if (!KELM::ValidateInputsWithData(elm, values, status)) return;
+  if (name == nullptr || !elm->bgcAllocated) {
+    *status = KELM_ERR_INVALID_ARGUMENT;
+    return;
+  }
+  switch (KELM::SetBgcParam(elm->bgcPar, name, values, n)) {
+  case KELM::BGC_PARAM_OK: *status = KELM_SUCCESS; break;
+  case KELM::BGC_PARAM_SIZE: *status = KELM_ERR_SIZE_MISMATCH; break;
+  default: *status = KELM_ERR_INVALID_ARGUMENT; break;
+  }
+}
+
+void kELMFinishBgcParams(kELMType elm, kELMErrorCode *status) {
+  if (elm == nullptr || !elm->bgcAllocated) {
+    if (status) *status = KELM_ERR_INVALID_ARGUMENT;
+    return;
+  }
+  KELM::FinishBgcParams(elm->bgcPar);
   *status = KELM_SUCCESS;
 }
 

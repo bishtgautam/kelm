@@ -69,6 +69,7 @@
 #include "biogeophys/SoilMoistStressImpl.h"
 #include "biogeophys/ActiveLayerImpl.h"
 #include "biogeochem/BgcInputsGather.h"
+#include "biogeochem/BgcParamsByName.h"
 #include "main/SnowIndexing.h"
 #include "biogeophys/DaylengthImpl.h"
 #include "main/AccumulImpl.h"
@@ -3073,12 +3074,54 @@ std::map<std::string, std::vector<double>> S0ChainScales(const BgcRecording &rec
 /// from bgc_s0's containers alone (before CNZero), graded at bgc_s13 on
 /// every view. Inputs as in S3ToS13, plus FillGroupsABC. Negative control:
 /// Q10_mr * (1 + 1e-6).
-TEST_P(BgcChain, S0ToS13) {
-  BgcRecording rec(GetParam());
+/// Every BGC parameter by name (kELMSetBgcParam's path): each bgc_init
+/// label through SetBgcParam, then the recorded case's namelist settings
+/// ELM does not record. Unknown labels are returned (dimensions, crop and
+/// other parameters no ported kernel reads).
+KELM::BgcParams ParamsByName(const BgcRecording &rec, int nfull, std::vector<std::string> &unknown) {
+  KELM::BgcParams p(nfull, 25);  // ELM: mxpft + 1, as ELMImpl
+  for (const std::string &l : rec.r.labels()) {
+    if (l.compare(0, 9, "bgc_init:") != 0) continue;
+    const std::string name = l.substr(9);
+    const auto &r = rec.r.get(rec.init_ts, l);
+    std::vector<double> v;
+    if (r.ndims == 0) v.push_back(r.scalar);
+    else if (r.ndims == 1) v = r.data1d;
+    else if (r.ndims == -1) v.assign(r.idata.begin(), r.idata.end());
+    else v = r.data2d;
+    const auto st = KELM::SetBgcParam(p, name, v.data(), static_cast<int>(v.size()));
+    if (st == KELM::BGC_PARAM_UNKNOWN) unknown.push_back(name);
+    if (st == KELM::BGC_PARAM_SIZE) throw std::runtime_error("size of bgc_init:" + name);
+  }
+  // The recorded case's namelist (elm_varctl, ch4par_in): not recorded.
+  for (const auto &kv : std::vector<std::pair<const char *, double>>{{"use_nofire", 0.0},
+                                                                     {"no_frozen_nitrif_denitrif", 0.0},
+                                                                     {"fin_use_fsat", 1.0},
+                                                                     {"use_aereoxid_prog", 1.0}})
+    if (KELM::SetBgcParam(p, kv.first, &kv.second, 1) != KELM::BGC_PARAM_OK)
+      throw std::runtime_error(std::string("namelist ") + kv.first);
+  KELM::FinishBgcParams(p);
+  return p;
+}
+
+/// The chain below, with parameters from the test's fills (S0ToS13) or by
+/// name only (S0ToS13ParamsByName: every fill's parameter writes replaced).
+void ChainS0ToS13(const std::string &path, bool by_name) {
+  BgcRecording rec(path);
   const std::string t0 = "bgc_s0", t1 = "bgc_s13";
   const auto steps = rec.Steps(t0, t1);
   if (steps.empty() || !rec.Has(steps.front(), "bgc_s3:grc_pp%dayl"))
-    GTEST_SKIP() << "no " << t0 << "/" << t1 << " in " << GetParam();
+    GTEST_SKIP() << "no " << t0 << "/" << t1 << " in " << path;
+  std::vector<std::string> unknown;
+  KELM::BgcParams named;
+  if (by_name) {
+    named = ParamsByName(rec, static_cast<int>(rec.param("nlevdecomp_full")), unknown);
+    // Dimensions, crop, photosynthesis and other parameters no BGC kernel
+    // reads; KELM_BGC_DEBUG lists them.
+    std::cout << path << ": " << unknown.size() << " bgc_init labels are not BGC parameters\n";
+    if (std::getenv("KELM_BGC_DEBUG"))
+      for (const auto &u : unknown) std::cout << "  " << u << "\n";
+  }
   auto one = [&](int ts, bool control, Worst &w, std::vector<std::string> &failed, double tol, int &nerr) {
     Bench b(rec, ts, t0);
     LoadContainers(rec, ts, t0, b);
@@ -3094,17 +3137,22 @@ TEST_P(BgcChain, S0ToS13) {
     FillGroupE(rec, ts, b, 1.0);
     FillGroupF(rec, ts, b, 1.0);
     FillGroupG(rec, ts, b, 0.0);
+    if (by_name) b.par = named;  // shares named's views: q10_mr below is a scalar copy
     if (control) b.par.q10_mr *= 1.0 + 1.0e-6;
     KELM::EcosystemDynNoLeaching1(b.pat, b.col, b.loc, b.in, b.par, b.clk);
     KELM::EcosystemDynNoLeaching2(b.pat, b.col, b.in, b.par, b.clk);
     KELM::AnnualUpdate(b.pat, b.col, b.in, b.clk);
+    const KELM::BgcParams keep = b.par;
     FillCH4(rec, ts, b, 1.0);
+    if (by_name) b.par = keep;
     const auto n = KELM::CH4(b.pat, b.col, b.in, b.par, b.clk);
     nerr += n.ntran + n.nbal;
     FillGroupH(rec, ts, b, 1.0);
+    if (by_name) b.par = keep;
     KELM::EcosystemDynLeaching(b.pat, b.col, b.in, b.par, b.clk);
     if (rec.Has(ts, "bgc_s12:soilp")) {
       FillVegStruct(rec, ts, b, 1.0, false);
+      if (by_name) b.par = keep;
       KELM::VegStructUpdate(b.pat, b.in, b.par, b.clk);
     }
     const auto e = KELM::ColBalanceCheck(b.pat, b.col, b.in, b.clk);
@@ -3127,7 +3175,7 @@ TEST_P(BgcChain, S0ToS13) {
   std::vector<std::string> failed;
   int nerr = 0;
   for (int ts : steps) one(ts, false, w, failed, tol, nerr);
-  std::cout << GetParam() << ": chained bgc_s0..s13 over " << steps.size() << " steps, " << w.n << " values, "
+  std::cout << path << ": chained bgc_s0..s13 over " << steps.size() << " steps, " << w.n << " values, "
             << w.v.size() << " views graded, worst " << w.Max() << "\n";
   for (auto &kv : w.v)
     if (kv.second > 1.0e-14) std::cout << "  " << kv.first << " " << kv.second << "\n";
@@ -3141,6 +3189,12 @@ TEST_P(BgcChain, S0ToS13) {
   for (int ts : steps) one(ts, true, wc, fc, 1.0e300, nc);
   EXPECT_GT(wc.Max(), 1.0e-9) << "negative control (Q10_mr) moved nothing";
 }
+
+TEST_P(BgcChain, S0ToS13) { ChainS0ToS13(GetParam(), false); }
+
+/// B7c: the same chain with every parameter set by name, as the host sets
+/// them (kELMSetBgcParam), proving the name map covers what the kernels read.
+TEST_P(BgcChain, S0ToS13ParamsByName) { ChainS0ToS13(GetParam(), true); }
 
 // ------------------------------------------------- B7a: CN-only biophysics
 
