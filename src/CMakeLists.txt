@@ -22,6 +22,7 @@ set(KELM_SOURCES
     main/kELMLake.cpp
     main/kELMUrban.cpp
     main/kELMGlacier.cpp
+    biogeochem/BgcInputsGather.cpp
     biogeochem/DUST.cpp
     biogeochem/EcosystemDyn.cpp
 )

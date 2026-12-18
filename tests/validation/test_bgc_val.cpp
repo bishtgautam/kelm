@@ -68,6 +68,8 @@
 #include "biogeophys/HydrologyNoDrainageCNImpl.h"
 #include "biogeophys/SoilMoistStressImpl.h"
 #include "biogeophys/ActiveLayerImpl.h"
+#include "biogeochem/BgcInputsGather.h"
+#include "main/SnowIndexing.h"
 #include "biogeophys/DaylengthImpl.h"
 #include "main/AccumulImpl.h"
 #include "utils/DiagnosticReader.h"
@@ -3431,6 +3433,298 @@ INSTANTIATE_TEST_SUITE_P(Recordings, BgcBalance, ::testing::ValuesIn(Params()));
 INSTANTIATE_TEST_SUITE_P(Recordings, BgcGroupIAnnual, ::testing::ValuesIn(Params()));
 INSTANTIATE_TEST_SUITE_P(Recordings, BgcGroupKCH4, ::testing::ValuesIn(Params()));
 INSTANTIATE_TEST_SUITE_P(Recordings, BgcChain, ::testing::ValuesIn(Params()));
+/// GatherBgcInputs (B7a), wiring: every copied source gets a distinct mark
+/// (Fill) and must arrive, unchanged, in its own BgcInputs member, so a
+/// crossed wire or a member left out fails. The snow layers must arrive
+/// reversed into ELM order, the cell forcing by the column's gridcell, and
+/// the per-column day length and precipitation means by the patch's column.
+/// Synthetic: 3 columns on 2 cells, 5 patches; no recording needed.
+TEST(BgcInputsGather, EveryMemberFromItsSource) {
+  const int nc = 3, np = 5, ng = KELM::NLEVGRND, nsno = KELM::NLEVSNO;
+  KELM::NaturalColumnData col(nc);
+  KELM::NaturalPatchData pat(np);
+  pat.photoCN.Allocate(np);
+  pat.ch4cond.Allocate(np);
+  KELM::CellData cell(2);
+  KELM::BgcDims dims;
+  dims.nlevdecomp = dims.nlevdecomp_full = ng;
+  dims.ndecomp_pools = 7;
+  dims.ndecomp_cascade_transitions = 10;
+  KELM::BgcColumnData bc(nc, dims);
+  KELM::BgcInputs in(np, nc);
+  const auto &bp = bc.biophys;
+
+  struct R1 { KELM::Array1DReal src, dst; const char *name; };
+  struct I1 { KELM::Array1DI4 src, dst; const char *name; };
+  struct R2 { KELM::Array2DReal src, dst; const char *name; };
+  const R1 r1[] = {
+      {pat.wtcol, in.wtcol, "wtcol"}, {col.fsat, in.fsat, "fsat"},
+      {col.qflx_drain, in.qflx_drain, "qflx_drain"}, {col.qflx_surf, in.qflx_surf, "qflx_surf"},
+      {col.snowsoil.snow_depth, in.snow_depth, "snow_depth"}, {col.t_grnd, in.t_grnd, "t_grnd"},
+      {col.t_h2osfc, in.t_h2osfc, "t_h2osfc"}, {col.frac_h2osfc, in.frac_h2osfc, "frac_h2osfc"},
+      {col.h2osfc, in.h2osfc, "h2osfc"}, {col.zwt, in.zwt, "zwt"},
+      {col.zwt_perched, in.zwt_perched, "zwt_perched"},
+      {bp.altmax, in.altmax, "altmax"}, {bp.altmax_lastyear, in.altmax_lastyear, "altmax_lastyear"},
+      {bp.prec60d, in.prec60, "prec60"}, {bp.labp, in.labp, "labp"}, {bp.secp, in.secp, "secp"},
+      {bp.occp, in.occp, "occp"}, {bp.prip, in.prip, "prip"}, {bp.wttopounit, in.wttopounit, "wttopounit"},
+      {bc.ch4.finundated, in.finundated, "finundated"},
+      {pat.laisun, in.laisun, "laisun"}, {pat.laisha, in.laisha, "laisha"},
+      {pat.t_ref2m, in.t_ref2m, "t_ref2m"}, {pat.qflx_tran_veg, in.qflx_tran_veg, "qflx_tran_veg"},
+      {pat.forc_hgt_u_patch, in.forc_hgt_u_patch, "forc_hgt_u_patch"},
+      {pat.photoCN.psnsun, in.psnsun, "psnsun"}, {pat.photoCN.psnsha, in.psnsha, "psnsha"},
+      {pat.photoCN.lmrsun, in.lmrsun, "lmrsun"}, {pat.photoCN.lmrsha, in.lmrsha, "lmrsha"},
+      {pat.ch4cond.grnd_ch4_cond, in.grnd_ch4_cond_patch, "grnd_ch4_cond_patch"}};
+  const I1 i1[] = {
+      {col.col_pfti, in.col_pfirst, "col_pfirst"}, {col.col_npfts, in.col_npatches, "col_npatches"},
+      {pat.patch_itype, in.itype, "itype"}, {col.nlevbed, in.nlevbed, "nlevbed"},
+      {col.snowsoil.snl, in.snl, "snl"}, {bp.altmax_lastyear_indx, in.altmax_lastyear_indx, "altmax_lastyear_indx"},
+      {bp.isoilorder, in.isoilorder, "isoilorder"}, {pat.frac_veg_nosno, in.frac_veg_nosno, "frac_veg_nosno"}};
+  const R2 r2[] = {
+      {col.thermal.t_soisno_soi, in.t_soisno, "t_soisno"}, {col.snowsoil.h2osoi_liq_soi, in.h2osoi_liq, "h2osoi_liq"},
+      {col.snowsoil.h2osoi_ice_soi, in.h2osoi_ice, "h2osoi_ice"}, {col.h2osoi_vol, in.h2osoi_vol, "h2osoi_vol"},
+      {col.watsat, in.watsat, "watsat"}, {col.watfc, in.watfc, "watfc"}, {col.bsw, in.bsw, "bsw"},
+      {col.sucsat, in.sucsat, "sucsat"}, {col.smp, in.smp_l, "smp_l"}, {bp.bd, in.bd, "bd"},
+      {bp.cellorg, in.cellorg, "cellorg"},
+      {bc.ch4.unsat.o2stress, in.o2stress_unsat, "o2stress_unsat"}, {bc.ch4.sat.o2stress, in.o2stress_sat, "o2stress_sat"},
+      {bc.ch4.unsat.o2_decomp_depth, in.o2_decomp_depth_unsat, "o2_decomp_depth_unsat"},
+      {bc.ch4.sat.o2_decomp_depth, in.o2_decomp_depth_sat, "o2_decomp_depth_sat"},
+      {bc.ch4.unsat.conc_o2, in.conc_o2_unsat, "conc_o2_unsat"}, {bc.ch4.sat.conc_o2, in.conc_o2_sat, "conc_o2_sat"},
+      {pat.rootfr, in.rootfr, "rootfr"}, {pat.rootr_patch, in.rootr, "rootr"}};
+  int id = 0;
+  for (const auto &r : r1) Fill(r.src, ++id);
+  for (const auto &r : i1) Fill(r.src, ++id);
+  for (const auto &r : r2) Fill(r.src, ++id);
+  // Topology the gather indexes with: real values.
+  const std::vector<int> pcol = {0, 0, 1, 2, 2}, gcell = {0, 1, 1};
+  for (int p = 0; p < np; ++p) PutI(pat.patch_column, p, pcol[p]);
+  for (int c = 0; c < nc; ++c) PutI(col.col_gridcell, c, gcell[c]);
+  // Snow in kELM order (slot s = ELM layer -s), distinct per column and slot.
+  for (int c = 0; c < nc; ++c)
+    for (int s = 0; s < nsno; ++s) {
+      auto put = [&](const KELM::Array2DReal &v, double base) {
+        auto h = Kokkos::create_mirror_view(v);
+        Kokkos::deep_copy(h, v);
+        h(c, s) = base + 10.0 * c + s;
+        Kokkos::deep_copy(v, h);
+      };
+      put(col.snowsoil.t_soisno_sno, 250.0);
+      put(col.snowsoil.h2osoi_liq_sno, 1.0);
+      put(col.snowsoil.h2osoi_ice_sno, 2.0);
+      put(col.snowsoil.dz_sno, 3.0);
+    }
+  // Cells: forcing at a warm and a frozen cell; the day length per column.
+  const double T[2] = {296.7, 263.2}, Q[2] = {0.017, 0.0011}, P[2] = {98300.0, 85100.0},
+               U[2] = {0.5, -3.0}, V[2] = {0.5, 4.0}, RAIN[2] = {3.0e-5, 0.0},
+               SNOW[2] = {0.0, 1.0e-5}, LAT[2] = {-0.1221730476396031, 1.0};
+  for (int g = 0; g < 2; ++g) {
+    Put(cell.forc_t, g, T[g]); Put(cell.forc_q, g, Q[g]); Put(cell.forc_pbot, g, P[g]);
+    Put(cell.forc_u, g, U[g]); Put(cell.forc_v, g, V[g]); Put(cell.lat_rad, g, LAT[g]);
+    auto hr = Kokkos::create_mirror_view(cell.forc_rain);
+    auto hs = Kokkos::create_mirror_view(cell.forc_snow);
+    Kokkos::deep_copy(hr, cell.forc_rain); Kokkos::deep_copy(hs, cell.forc_snow);
+    hr(g) = RAIN[g]; hs(g) = SNOW[g];
+    Kokkos::deep_copy(cell.forc_rain, hr); Kokkos::deep_copy(cell.forc_snow, hs);
+  }
+  for (int c = 0; c < nc; ++c) {
+    Put(bp.dayl, c, 40000.0 + c); Put(bp.prev_dayl, c, 39000.0 + c); Put(bp.prec10d, c, 1.0e-5 * (c + 1));
+  }
+  const double co2 = 284.7;
+
+  KELM::GatherBgcInputs(in, col, pat, cell, bc, co2);
+
+  int checked = 0;
+  auto same = [&](const std::vector<double> &a, const std::vector<double> &b, const char *name) {
+    ASSERT_EQ(a.size(), b.size()) << name;
+    for (size_t i = 0; i < a.size(); ++i) ASSERT_EQ(a[i], b[i]) << name << " element " << i;
+    ++checked;
+  };
+  for (const auto &r : r1) {
+    const int n = static_cast<int>(r.src.extent(0));
+    same(Unload(r.dst, n, 1, 1), Unload(r.src, n, 1, 1), r.name);
+  }
+  for (const auto &r : i1) {
+    const int n = static_cast<int>(r.src.extent(0));
+    same(Unload(r.dst, n, 1, 1), Unload(r.src, n, 1, 1), r.name);
+  }
+  for (const auto &r : r2) {
+    const int n = static_cast<int>(r.src.extent(0));
+    same(Unload(r.dst, n, ng, 1), Unload(r.src, n, ng, 1), r.name);
+  }
+  same(Unload(in.patch_column, np, 1, 1), std::vector<double>(pcol.begin(), pcol.end()), "patch_column");
+  // Snow: BgcInputs slot k is ELM layer k-4, kELM slot 4-k.
+  {
+    const struct { KELM::Array2DReal v; double base; const char *name; } sn[] = {
+        {in.t_snow, 250.0, "t_snow"}, {in.h2osoi_liq_snow, 1.0, "h2osoi_liq_snow"},
+        {in.h2osoi_ice_snow, 2.0, "h2osoi_ice_snow"}, {in.dz_snow, 3.0, "dz_snow"}};
+    for (const auto &x : sn) {
+      std::vector<double> e;
+      for (int c = 0; c < nc; ++c)
+        for (int k = 0; k < nsno; ++k) e.push_back(x.base + 10.0 * c + KELM::ElmSnowSlot(k));
+      same(Unload(x.v, nc, nsno, 1), e, x.name);
+    }
+  }
+  // Forcing by gridcell, with ELM's import derivations written out here.
+  {
+    auto esat = [](double t) {  // ELM lnd_import_export, the polynomial in deg C
+      const double tc = std::min(50.0, std::max(-50.0, t - KELM::TFRZ));
+      const double *a;
+      static const double w[7] = {6.107799961, 4.436518521e-01, 1.428945805e-02, 2.650648471e-04,
+                                  3.031240396e-06, 2.034080948e-08, 6.136820929e-11};
+      static const double ice[7] = {6.109177956, 5.034698970e-01, 1.886013408e-02, 4.176223716e-04,
+                                    5.824720280e-06, 4.838803174e-08, 1.838826904e-10};
+      a = (t > KELM::TFRZ) ? w : ice;
+      return 100.0 * (a[0] + tc * (a[1] + tc * (a[2] + tc * (a[3] + tc * (a[4] + tc * (a[5] + tc * a[6]))))));
+    };
+    std::vector<double> et, erh, ewind, erain, esnow, epbot, epo2, epco2, elat, elatdeg;
+    for (int c = 0; c < nc; ++c) {
+      const int g = gcell[c];
+      const double e = esat(T[g]), qsat = 0.622 * e / (P[g] - 0.378 * e);
+      et.push_back(T[g]); erh.push_back(100.0 * (Q[g] / qsat));
+      ewind.push_back(std::sqrt(U[g] * U[g] + V[g] * V[g]));
+      erain.push_back(RAIN[g]); esnow.push_back(SNOW[g]); epbot.push_back(P[g]);
+      epo2.push_back(0.209 * P[g]); epco2.push_back(co2 * 1.e-6 * P[g]);
+      elat.push_back(LAT[g]); elatdeg.push_back(LAT[g] * 180.0 / KELM::RPI);
+    }
+    same(Unload(in.forc_t, nc, 1, 1), et, "forc_t");
+    same(Unload(in.forc_rh, nc, 1, 1), erh, "forc_rh");
+    same(Unload(in.forc_wind, nc, 1, 1), ewind, "forc_wind");
+    same(Unload(in.forc_rain, nc, 1, 1), erain, "forc_rain");
+    same(Unload(in.forc_snow, nc, 1, 1), esnow, "forc_snow");
+    same(Unload(in.forc_pbot, nc, 1, 1), epbot, "forc_pbot");
+    same(Unload(in.forc_po2, nc, 1, 1), epo2, "forc_po2");
+    same(Unload(in.forc_pco2, nc, 1, 1), epco2, "forc_pco2");
+    same(Unload(in.lat, nc, 1, 1), elat, "lat");
+    same(Unload(in.latdeg, nc, 1, 1), elatdeg, "latdeg");
+  }
+  // Per patch, by its column.
+  {
+    std::vector<double> ed, ep, e10;
+    for (int p = 0; p < np; ++p) {
+      ed.push_back(40000.0 + pcol[p]); ep.push_back(39000.0 + pcol[p]); e10.push_back(1.0e-5 * (pcol[p] + 1));
+    }
+    same(Unload(in.dayl, np, 1, 1), ed, "dayl");
+    same(Unload(in.prev_dayl, np, 1, 1), ep, "prev_dayl");
+    same(Unload(in.prec10, np, 1, 1), e10, "prec10");
+  }
+  std::cout << "GatherBgcInputs: " << checked << " BgcInputs members from their sources; not gathered "
+            << "(written into BgcInputs by others): btran2, soilpsi, wf, wf2, t_soi17cm (B7a kernels), "
+            << "forc_ndep, forc_pdep, forc_hdm, forc_lnfm (host streams, B7d)\n";
+}
+
+/// GatherBgcInputs (B7a) against ELM: the forcing ELM derives on import
+/// (rhbot, windbot, po2bot, pco2bot) and the column/patch maps, from the
+/// atm2lnd_vars forcing recorded at bgc_s0, graded against top_as/top_af and
+/// atm2lnd_vars at the same boundary; the soil layers of col_es%t_soisno,
+/// col_ws%h2osoi_liq/ice placed in kELM's split views and read back at
+/// ELM's soil offsets. CO2 is I1850's 284.7 ppmv.
+TEST_P(BgcBiophysicsCN, GatherBgcInputs) {
+  BgcRecording rec(GetParam());
+  const std::string s0 = "bgc_s0";
+  const int ng = KELM::NLEVGRND, nsno = KELM::NLEVSNO, ntot = nsno + ng;
+  Worst w;
+  int steps = 0;
+  for (int ts : rec.r.timesteps()) {
+    if (!rec.Has(ts, s0 + ":top_as%rhbot")) continue;
+    const auto &soilc = rec.i(ts, s0, "soilc");
+    const auto &pc = rec.i(ts, s0, "patch_column");
+    const int nc = static_cast<int>(soilc.size()), np = static_cast<int>(pc.size());
+    KELM::NaturalColumnData col(nc);
+    KELM::NaturalPatchData pat(np);
+    pat.photoCN.Allocate(np);
+    pat.ch4cond.Allocate(np);
+    KELM::CellData cell(1);
+    KELM::BgcDims dims;
+    dims.nlevdecomp = dims.nlevdecomp_full = ng;
+    dims.ndecomp_pools = 7;
+    dims.ndecomp_cascade_transitions = 10;
+    KELM::BgcColumnData bc(nc, dims);
+    KELM::BgcInputs in(np, nc);
+    for (int k = 0; k < np; ++k) PutI(pat.patch_column, k, pc[k] - 1);
+    auto g1 = [&](const char *lab) { return rec.d(ts, s0, lab)[0]; };
+    Put(cell.forc_t, 0, g1("atm2lnd_vars%forc_t_not_downscaled_grc"));
+    Put(cell.forc_q, 0, g1("atm2lnd_vars%forc_q_not_downscaled_grc"));
+    Put(cell.forc_pbot, 0, g1("atm2lnd_vars%forc_pbot_not_downscaled_grc"));
+    Put(cell.forc_u, 0, g1("atm2lnd_vars%forc_u_grc"));
+    Put(cell.forc_v, 0, g1("atm2lnd_vars%forc_v_grc"));
+    Put(cell.lat_rad, 0, rec.d(ts, s0, "grc_pp%lat")[0]);
+    {
+      auto hr = Kokkos::create_mirror_view(cell.forc_rain);
+      auto hs = Kokkos::create_mirror_view(cell.forc_snow);
+      hr(0) = g1("atm2lnd_vars%forc_rain_not_downscaled_grc");
+      hs(0) = g1("atm2lnd_vars%forc_snow_not_downscaled_grc");
+      Kokkos::deep_copy(cell.forc_rain, hr);
+      Kokkos::deep_copy(cell.forc_snow, hs);
+    }
+    // Soil layers into kELM's split views (ELM layer j -> index j-1).
+    const auto &Tv = rec.d2(ts, s0, "col_es%t_soisno");
+    const auto &Lv = rec.d2(ts, s0, "col_ws%h2osoi_liq");
+    const auto &Iv = rec.d2(ts, s0, "col_ws%h2osoi_ice");
+    for (int kc = 0; kc < nc; ++kc) {
+      std::vector<double> t(ng), l(ng), ic(ng);
+      for (int j = 0; j < ng; ++j) {
+        t[j] = Tv[kc * ntot + nsno + j]; l[j] = Lv[kc * ntot + nsno + j]; ic[j] = Iv[kc * ntot + nsno + j];
+      }
+      PutRow(col.thermal.t_soisno_soi, kc, t);
+      PutRow(col.snowsoil.h2osoi_liq_soi, kc, l);
+      PutRow(col.snowsoil.h2osoi_ice_soi, kc, ic);
+      Put(bc.biophys.dayl, kc, rec.d(ts, s0, "grc_pp%dayl")[0]);
+      Put(bc.biophys.prev_dayl, kc, rec.d(ts, s0, "grc_pp%prev_dayl")[0]);
+    }
+    // prec10d/prec60d are per topounit in ELM; recorded per patch.
+    {
+      std::vector<int> first(nc, -1);
+      for (int k = np - 1; k >= 0; --k) first[pc[k] - 1] = k;
+      for (int kc = 0; kc < nc; ++kc) {
+        Put(bc.biophys.prec10d, kc, rec.d(ts, s0, "top_af%prec10d")[first[kc]]);
+        Put(bc.biophys.prec60d, kc, rec.d(ts, s0, "top_af%prec60d")[first[kc]]);
+      }
+    }
+    KELM::GatherBgcInputs(in, col, pat, cell, bc, 284.7);
+    ++steps;
+    // Column forcing vs ELM's topounit values (recorded per patch: the column's first).
+    const auto tb = Unload(in.forc_t, nc, 1, 1), rh = Unload(in.forc_rh, nc, 1, 1),
+               wind = Unload(in.forc_wind, nc, 1, 1), rain = Unload(in.forc_rain, nc, 1, 1),
+               snow = Unload(in.forc_snow, nc, 1, 1), pbot = Unload(in.forc_pbot, nc, 1, 1),
+               po2 = Unload(in.forc_po2, nc, 1, 1), pco2 = Unload(in.forc_pco2, nc, 1, 1),
+               latdeg = Unload(in.latdeg, nc, 1, 1), prec60 = Unload(in.prec60, nc, 1, 1);
+    for (int kc = 0; kc < nc; ++kc) {
+      int k0 = -1;
+      for (int k = 0; k < np && k0 < 0; ++k) if (pc[k] - 1 == kc) k0 = k;
+      ASSERT_GE(k0, 0);
+      w.Add("forc_t", tb[kc], rec.d(ts, s0, "top_as%tbot")[k0]);
+      w.Add("forc_rh", rh[kc], rec.d(ts, s0, "top_as%rhbot")[k0]);
+      w.Add("forc_wind", wind[kc], rec.d(ts, s0, "top_as%windbot")[k0]);
+      w.AddScaled("forc_rain", rain[kc], rec.d(ts, s0, "top_af%rain")[k0], 1.0e-12);
+      w.AddScaled("forc_snow", snow[kc], rec.d(ts, s0, "top_af%snow")[k0], 1.0e-12);
+      w.Add("forc_pbot", pbot[kc], g1("atm2lnd_vars%forc_pbot_not_downscaled_grc"));
+      w.Add("forc_po2", po2[kc], g1("atm2lnd_vars%forc_po2_grc"));
+      w.Add("forc_pco2", pco2[kc], g1("atm2lnd_vars%forc_pco2_grc"));
+      w.Add("latdeg", latdeg[kc], rec.d(ts, s0, "grc_pp%latdeg")[k0]);
+      w.Add("prec60", prec60[kc], rec.d(ts, s0, "top_af%prec60d")[k0]);
+    }
+    // Patch values by the patch's column.
+    const auto dayl = Unload(in.dayl, np, 1, 1), prev = Unload(in.prev_dayl, np, 1, 1),
+               p10 = Unload(in.prec10, np, 1, 1);
+    for (int k = 0; k < np; ++k) {
+      w.Add("dayl", dayl[k], rec.d(ts, s0, "grc_pp%dayl")[k]);
+      w.Add("prev_dayl", prev[k], rec.d(ts, s0, "grc_pp%prev_dayl")[k]);
+      w.Add("prec10", p10[k], rec.d(ts, s0, "top_af%prec10d")[k]);
+    }
+    // Soil layers at ELM's offsets.
+    const auto T = Unload(in.t_soisno, nc, ng, 1), L = Unload(in.h2osoi_liq, nc, ng, 1),
+               I = Unload(in.h2osoi_ice, nc, ng, 1);
+    for (int kc = 0; kc < nc; ++kc)
+      for (int j = 0; j < ng; ++j) {
+        w.Add("t_soisno", T[kc * ng + j], Tv[kc * ntot + nsno + j]);
+        w.AddScaled("h2osoi_liq", L[kc * ng + j], Lv[kc * ntot + nsno + j], 1.0);
+        w.AddScaled("h2osoi_ice", I[kc * ng + j], Iv[kc * ntot + nsno + j], 1.0);
+      }
+  }
+  ASSERT_GT(steps, 0) << "no step with bgc_s0 forcing";
+  w.Print(GetParam() + ": GatherBgcInputs over " + std::to_string(steps) + " steps");
+  EXPECT_LT(w.Max(), 1.0e-13);
+}
+
 INSTANTIATE_TEST_SUITE_P(Recordings, BgcBiophysicsCN, ::testing::ValuesIn(Params()));
 
 }  // namespace

@@ -19,6 +19,7 @@
 #include "data_types/GlacierColumnData.h"
 #include "data_types/BgcPatchData.h"
 #include "data_types/BgcColumnData.h"
+#include "biogeochem/EcosystemDynData.h"
 #include "biogeochem/DUSTImpl.h"
 
 // Standalone kernel data structs kept for legacy standalone validation tests.
@@ -115,6 +116,9 @@ struct _p_kELM {
   // size 0, skipped by the restart) unless AllocateBgc ran.
   BgcPatchData  bgcPatch;
   BgcColumnData bgcColumn;
+  // The BGC drivers' inputs (B7a): owned copies, filled by GatherBgcInputs
+  // each step; not a registry container, never restarted (BgcInputsGather.h).
+  BgcInputs bgcIn;
   bool bgcAllocated = false;
   // Dust (ELM DUSTMod): the one-time constants and the emission scheme, the
   // natural surface's emission and dry deposition, and the other surfaces'
@@ -307,6 +311,7 @@ struct _p_kELM {
   void AllocateBgc(const BgcDims &d) {
     bgcPatch = BgcPatchData(numNaturalPatches, d);
     bgcColumn = BgcColumnData(numNaturalColumns, d);
+    bgcIn = BgcInputs(numNaturalPatches, numNaturalColumns);
     naturalPatch.photoCN.Allocate(numNaturalPatches);  // B7a: CanopyFluxes stores psn/lmr
     naturalPatch.ch4cond.Allocate(numNaturalPatches);  // B7a: the flux kernels store grnd_ch4_cond
     bgcAllocated = true;

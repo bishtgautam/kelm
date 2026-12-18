@@ -59,7 +59,11 @@ CONTAINERS = [
       'pf': 'veg_pf', 'cnstate': 'cnstate_vars', 'canopy': 'canopystate_vars'}),
     ('BgcColumnData.h', 'BgcColumnData', 'bgcColumn', 'bgccol',
      {'cs': 'col_cs', 'cf': 'col_cf', 'ns': 'col_ns', 'nf': 'col_nf', 'ps': 'col_ps',
-      'pf': 'col_pf', 'cnstate': 'cnstate_vars', 'ch4': 'ch4_vars'}),
+      'pf': 'col_pf', 'cnstate': 'cnstate_vars', 'ch4': 'ch4_vars',
+      # B7a biophysics state and statics: ELM keeps them in canopystate_vars,
+      # top_af, grc_pp, soilstate_vars, cnstate_vars and col_pp, none of which
+      # CNZero touches. None: not CNZero's, and not listed.
+      'biophys': None}),
 ]
 
 # ELM instance -> (file under elm/src, SetValues routine). CNZero calls these.
@@ -214,6 +218,8 @@ def generate(elm_src):
         for path, owner in reg.fields(structs, struct, ''):
             rec = path.split('.')[0]
             inst = inst_of[rec]
+            if inst is None:
+                continue
             view = path.split('.')[-1]
             names, ext = info[owner].get(view, ([], None))
             mine = [n for o, n in names if o == inst]

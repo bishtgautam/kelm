@@ -336,3 +336,12 @@ SCRATCH bgccol:cnstate.cropf bgccol:cnstate.lfwt bgccol:cnstate.fsr bgccol:cnsta
 SCRATCH bgccol:cnstate.lpop bgccol:cnstate.wtlf bgccol:cnstate.*trotr* bgccol:cnstate.baf_* bgccol:cnstate.fbac*
 SCRATCH bgccol:cnstate.farea_burned
 INIT    bgccol:cnstate.*_decomp_cascade
+# B7a biophysics state BGC reads. alt/alt_indx are recomputed by alt_calc at
+# the top of every step; the year's maxima, the running means and the day
+# length carry over (ELM restarts altmax*, the PREC10/PREC60 accumulators
+# and prev_dayl's history). The soil and P statics come from surface data.
+SCRATCH bgccol:biophys.alt bgccol:biophys.alt_indx
+STATE   bgccol:biophys.altmax* bgccol:biophys.prec??d bgccol:biophys.dayl bgccol:biophys.prev_dayl
+INIT    bgccol:biophys.bd bgccol:biophys.cellorg bgccol:biophys.isoilorder
+INIT    bgccol:biophys.labp bgccol:biophys.secp bgccol:biophys.occp bgccol:biophys.prip
+INIT    bgccol:biophys.wttopounit

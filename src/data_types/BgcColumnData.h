@@ -523,6 +523,72 @@ struct CH4Vars {
   }
 };
 
+/// The biophysical state BGC reads that SP mode never needed (B7a): the
+/// active layer (ELM ActiveLayerMod), the precipitation running means
+/// (ELM accumulators PREC10, PREC60) and the day length (ELM DaylengthMod),
+/// plus the soil and P statics the host seeds by name at init.
+///
+/// ELM holds prec10d/prec60d per topounit and dayl per gridcell; kELM has
+/// one topounit per cell and keeps them per natural column, each column
+/// computing its own cell's value, so every BGC-mode view stays in this
+/// container and none is allocated in SP mode.
+///
+/// Real views start at spval, as every BGC view does, so an unseeded one
+/// fails loudly: ELM's InitCold sets the active-layer state to 0 and
+/// InitDaylength the day length, and kELM's cold start must too (B7e).
+/// The layer indices start at 0, as ELM's do.
+// kELM-only: one record for the B7a biophysics state ELM spreads over canopystate_vars, top_af and grc_pp
+struct BgcBiophysColumn {
+  // ELM ActiveLayerMod :: alt_calc. Indices are ELM's 1-based layer numbers (0 = none).
+  DECLARE_DEVICE_VIEW(1DReal, alt)                  // ELM: canopystate_vars%alt_col — active layer thickness [m]
+  DECLARE_DEVICE_VIEW(1DReal, altmax)               // ELM: canopystate_vars%altmax_col — this year's maximum [m]
+  DECLARE_DEVICE_VIEW(1DReal, altmax_lastyear)      // ELM: canopystate_vars%altmax_lastyear_col — last year's maximum [m]
+  DECLARE_DEVICE_VIEW(1DReal, altmax_ever)          // ELM: canopystate_vars%altmax_ever_col — maximum ever (0 in spinup) [m]
+  DECLARE_DEVICE_VIEW(1DI4, alt_indx)               // ELM: canopystate_vars%alt_indx_col
+  DECLARE_DEVICE_VIEW(1DI4, altmax_indx)            // ELM: canopystate_vars%altmax_indx_col
+  DECLARE_DEVICE_VIEW(1DI4, altmax_lastyear_indx)   // ELM: canopystate_vars%altmax_lastyear_indx_col
+  DECLARE_DEVICE_VIEW(1DI4, altmax_ever_indx)       // ELM: canopystate_vars%altmax_ever_indx_col
+  // ELM accumulators (UpdateAccVars), of the column's topounit.
+  DECLARE_DEVICE_VIEW(1DReal, prec10d)              // ELM: top_af%prec10d — 10-day running mean precipitation [mm/s]
+  DECLARE_DEVICE_VIEW(1DReal, prec60d)              // ELM: top_af%prec60d — 60-day running mean precipitation [mm/s]
+  // ELM DaylengthMod, of the column's gridcell.
+  DECLARE_DEVICE_VIEW(1DReal, dayl)                 // ELM: grc_pp%dayl — day length [s]
+  DECLARE_DEVICE_VIEW(1DReal, prev_dayl)            // ELM: grc_pp%prev_dayl — previous step's day length [s]
+  // Statics, seeded by the host at init (surface data).
+  DECLARE_DEVICE_VIEW(2DReal, bd)                   // ELM: soilstate_vars%bd_col — bulk density [kg/m3] (n, NLEVGRND)
+  DECLARE_DEVICE_VIEW(2DReal, cellorg)              // ELM: soilstate_vars%cellorg_col — organic matter [kg/m3] (n, NLEVGRND)
+  DECLARE_DEVICE_VIEW(1DI4, isoilorder)             // ELM: cnstate_vars%isoilorder — soil order
+  DECLARE_DEVICE_VIEW(1DReal, labp)                 // ELM: cnstate_vars%labp_col — labile P [gP/m2]
+  DECLARE_DEVICE_VIEW(1DReal, secp)                 // ELM: cnstate_vars%secp_col — secondary P [gP/m2]
+  DECLARE_DEVICE_VIEW(1DReal, occp)                 // ELM: cnstate_vars%occp_col — occluded P [gP/m2]
+  DECLARE_DEVICE_VIEW(1DReal, prip)                 // ELM: cnstate_vars%prip_col — primary P [gP/m2]
+  DECLARE_DEVICE_VIEW(1DReal, wttopounit)           // ELM: col_pp%wttopounit — column weight in its topounit [-]
+
+  BgcBiophysColumn() = default;
+  explicit BgcBiophysColumn(int n) {
+    ALLOCATE_DEVICE_VIEW_SPVAL(alt, Array1DReal, n)
+    ALLOCATE_DEVICE_VIEW_SPVAL(altmax, Array1DReal, n)
+    ALLOCATE_DEVICE_VIEW_SPVAL(altmax_lastyear, Array1DReal, n)
+    ALLOCATE_DEVICE_VIEW_SPVAL(altmax_ever, Array1DReal, n)
+    ALLOCATE_DEVICE_VIEW_INT(alt_indx, Array1DI4, n)
+    ALLOCATE_DEVICE_VIEW_INT(altmax_indx, Array1DI4, n)
+    ALLOCATE_DEVICE_VIEW_INT(altmax_lastyear_indx, Array1DI4, n)
+    ALLOCATE_DEVICE_VIEW_INT(altmax_ever_indx, Array1DI4, n)
+    ALLOCATE_DEVICE_VIEW_SPVAL(prec10d, Array1DReal, n)
+    ALLOCATE_DEVICE_VIEW_SPVAL(prec60d, Array1DReal, n)
+    ALLOCATE_DEVICE_VIEW_SPVAL(dayl, Array1DReal, n)
+    ALLOCATE_DEVICE_VIEW_SPVAL(prev_dayl, Array1DReal, n)
+    ALLOCATE_DEVICE_VIEW_SPVAL(bd, Array2DReal, n, NLEVGRND)
+    ALLOCATE_DEVICE_VIEW_SPVAL(cellorg, Array2DReal, n, NLEVGRND)
+    ALLOCATE_DEVICE_VIEW_INT(isoilorder, Array1DI4, n)
+    ALLOCATE_DEVICE_VIEW_SPVAL(labp, Array1DReal, n)
+    ALLOCATE_DEVICE_VIEW_SPVAL(secp, Array1DReal, n)
+    ALLOCATE_DEVICE_VIEW_SPVAL(occp, Array1DReal, n)
+    ALLOCATE_DEVICE_VIEW_SPVAL(prip, Array1DReal, n)
+    ALLOCATE_DEVICE_VIEW_SPVAL(wttopounit, Array1DReal, n)
+  }
+};
+
 struct BgcColumnData {
   BgcDims dims;                  // kELM-only: the extents this container was allocated with
   ColCarbonState     cs;         // ELM: col_cs
@@ -533,12 +599,13 @@ struct BgcColumnData {
   ColPhosphorusFlux  pf;         // ELM: col_pf
   CNStateColumn      cnstate;    // ELM: cnstate_vars (column members)
   CH4Vars          ch4;        // ELM: ch4_vars (column members)
+  BgcBiophysColumn biophys;    // kELM-only: B7a biophysics state and statics (see BgcBiophysColumn)
 
   BgcColumnData() = default;
   BgcColumnData(int numColumns, const BgcDims &d)
       : dims(d), cs(numColumns, d), cf(numColumns, d), ns(numColumns, d),
         nf(numColumns, d), ps(numColumns, d), pf(numColumns, d),
-        cnstate(numColumns, d), ch4(numColumns) {}
+        cnstate(numColumns, d), ch4(numColumns), biophys(numColumns) {}
 };
 
 } // namespace KELM
