@@ -2031,5 +2031,5 @@ KELM_RESTART_FIELD("bgccol:cnstate.nfixation_prof", bgcColumn.cnstate.nfixation_
 KELM_RESTART_FIELD("bgccol:cnstate.ndep_prof", bgcColumn.cnstate.ndep_prof, NATCOL, SCRATCH)
 KELM_RESTART_FIELD("bgccol:cnstate.pdep_prof", bgcColumn.cnstate.pdep_prof, NATCOL, SCRATCH)
 KELM_RESTART_FIELD("bgccol:cnstate.scalaravg", bgcColumn.cnstate.scalaravg, NATCOL, STATE)
-KELM_RESTART_FIELD("bgccol:cnstate.rf_decomp_cascade", bgcColumn.cnstate.rf_decomp_cascade, NATCOL, SCRATCH)
-KELM_RESTART_FIELD("bgccol:cnstate.pathfrac_decomp_cascade", bgcColumn.cnstate.pathfrac_decomp_cascade, NATCOL, SCRATCH)
+KELM_RESTART_FIELD("bgccol:cnstate.rf_decomp_cascade", bgcColumn.cnstate.rf_decomp_cascade, NATCOL, INIT)
+KELM_RESTART_FIELD("bgccol:cnstate.pathfrac_decomp_cascade", bgcColumn.cnstate.pathfrac_decomp_cascade, NATCOL, INIT)

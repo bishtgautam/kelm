@@ -288,6 +288,122 @@ TEST_F(RestartRegistryTest, BgcAllocationShapesKindsAndRoundTrip) {
   EXPECT_EQ(cls("bgccol:cnstate.scalaravg"), KELM_RESTART_CLASS_STATE);
 }
 
+/// B3d: a BGC-mode restart closes on a standalone round trip. Model A holds
+/// distinct values in every BGC view; "writing" keeps what kelmRestMod.F90
+/// writes (every allocated STATE field, by name); a fresh model B "reads"
+/// it as kelmRestMod does (every allocated STATE field must be on the file
+/// with the same shape). Every STATE view then matches A bit-for-bit, the
+/// rest of B is untouched (SPVAL), and an SP-mode model writes no BGC field.
+TEST_F(RestartRegistryTest, BgcRestartRoundTrip) {
+  constexpr int NLEVD = 10, NLEVDF = 15, NPOOLS = 8, NTRANS = 9;
+  struct Field {
+    int n1, n2;
+    std::vector<double> v;
+  };
+  auto is_bgc = [](const std::string &nm) {
+    return nm.rfind("bgcpatch:", 0) == 0 || nm.rfind("bgccol:", 0) == 0;
+  };
+  auto cls_of = [&](kELMType m, int i) {
+    int c = 0;
+    kELMRestartFieldClass(m, i, &c, &ierr);
+    EXPECT_EQ(ierr, KELM_SUCCESS);
+    return c;
+  };
+  auto name_of = [&](kELMType m, int i, int &n1, int &n2) {
+    char buf[256];
+    int kind;
+    kELMRestartFieldInfo(m, i, buf, sizeof(buf), &n1, &n2, &kind, &ierr);
+    EXPECT_EQ(ierr, KELM_SUCCESS);
+    return std::string(buf);
+  };
+  // The writer: every allocated STATE field of model m, by name.
+  auto write = [&](kELMType m) {
+    std::vector<std::pair<std::string, Field>> file;
+    int n = 0;
+    kELMRestartFieldCount(m, &n, &ierr);
+    for (int i = 0; i < n; ++i) {
+      int n1, n2;
+      const std::string nm = name_of(m, i, n1, n2);
+      if (n1 == 0 || cls_of(m, i) != KELM_RESTART_CLASS_STATE) continue;
+      Field f{n1, n2, std::vector<double>(n1 * (n2 > 0 ? n2 : 1))};
+      kELMRestartFieldGet(m, i, f.v.data(), static_cast<int>(f.v.size()), &ierr);
+      EXPECT_EQ(ierr, KELM_SUCCESS) << nm;
+      file.emplace_back(nm, std::move(f));
+    }
+    return file;
+  };
+
+  // SP mode: no BGC field reaches the file.
+  for (const auto &kv : write(elm)) EXPECT_FALSE(is_bgc(kv.first)) << kv.first << " written in SP mode";
+
+  // Model A: every BGC view, of every class, distinct and not SPVAL.
+  kELMAllocateBgc(elm, NLEVD, NLEVDF, NPOOLS, NTRANS, &ierr);
+  ASSERT_EQ(ierr, KELM_SUCCESS);
+  const int n = count();
+  for (int i = 0; i < n; ++i) {
+    int n1, n2;
+    const std::string nm = name_of(elm, i, n1, n2);
+    if (!is_bgc(nm)) continue;
+    const int len = n1 * (n2 > 0 ? n2 : 1);
+    std::vector<double> in(len);
+    for (int k = 0; k < len; ++k) in[k] = 1.0 + 1.0e-3 * i + 1.0e-7 * k;
+    kELMRestartFieldSet(elm, i, in.data(), len, &ierr);
+    ASSERT_EQ(ierr, KELM_SUCCESS) << nm;
+  }
+  const auto file = write(elm);
+  int nbgc_state = 0;
+  for (const auto &kv : file) nbgc_state += is_bgc(kv.first);
+  EXPECT_EQ(nbgc_state, 60) << "BGC STATE fields written (B3b: 60)";
+
+  // Model B: fresh, BGC mode, read strictly by name.
+  kELMType b = nullptr;
+  kELMCreate(NC, NP, 0, &b, &ierr);
+  ASSERT_EQ(ierr, KELM_SUCCESS);
+  kELMAllocateBgc(b, NLEVD, NLEVDF, NPOOLS, NTRANS, &ierr);
+  ASSERT_EQ(ierr, KELM_SUCCESS);
+  int nb = 0;
+  kELMRestartFieldCount(b, &nb, &ierr);
+  ASSERT_EQ(nb, n);
+  int nread = 0;
+  for (int i = 0; i < nb; ++i) {
+    int n1, n2;
+    const std::string nm = name_of(b, i, n1, n2);
+    if (n1 == 0 || cls_of(b, i) != KELM_RESTART_CLASS_STATE) continue;
+    const Field *f = nullptr;
+    for (const auto &kv : file)
+      if (kv.first == nm) f = &kv.second;
+    ASSERT_NE(f, nullptr) << nm << " is not on the file";
+    ASSERT_EQ(f->n1, n1) << nm;
+    ASSERT_EQ(f->n2, n2) << nm;
+    kELMRestartFieldSet(b, i, f->v.data(), static_cast<int>(f->v.size()), &ierr);
+    ASSERT_EQ(ierr, KELM_SUCCESS) << nm;
+    ++nread;
+  }
+  EXPECT_EQ(nread, static_cast<int>(file.size()));
+
+  // Every BGC view of B: STATE equals A bit-for-bit; the rest is untouched.
+  int nstate = 0, nother = 0;
+  for (int i = 0; i < nb; ++i) {
+    int n1, n2;
+    const std::string nm = name_of(b, i, n1, n2);
+    if (!is_bgc(nm)) continue;
+    const int len = n1 * (n2 > 0 ? n2 : 1);
+    std::vector<double> va(len), vb(len);
+    kELMRestartFieldGet(elm, i, va.data(), len, &ierr);
+    kELMRestartFieldGet(b, i, vb.data(), len, &ierr);
+    if (cls_of(b, i) == KELM_RESTART_CLASS_STATE) {
+      ++nstate;
+      for (int k = 0; k < len; ++k) ASSERT_EQ(vb[k], va[k]) << nm << "[" << k << "]";
+    } else {
+      ++nother;
+      for (int k = 0; k < len; ++k) ASSERT_EQ(vb[k], 1.0e36) << nm << "[" << k << "] was read";
+    }
+  }
+  EXPECT_EQ(nstate, 60);
+  EXPECT_GE(nother, 140);
+  kELMDestroy(&b, &ierr);
+}
+
 TEST_F(RestartRegistryTest, BgcAllocationRejectsBadExtents) {
   kELMAllocateBgc(elm, 15, 10, 8, 9, &ierr);  // nlevdecomp_full < nlevdecomp
   EXPECT_EQ(ierr, KELM_ERR_INVALID_ARGUMENT);

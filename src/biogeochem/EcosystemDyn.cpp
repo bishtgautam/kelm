@@ -1,0 +1,679 @@
+/// @file EcosystemDyn.cpp
+/// BGC drivers on the containers (EcosystemDyn.h). One parallel_for per
+/// ELM subroutine; a column driver that needs its patches (DecompVertProfiles,
+/// Allocation1PlantNPDemand, PlantCNPAllocRD) loops over them inside the
+/// column, in patch order, which is ELM's p2c summation order.
+
+#include "biogeochem/EcosystemDyn.h"
+
+#include "biogeochem/MaintenanceRespImpl.h"
+#include "biogeochem/NitrogenDynamicsImpl.h"
+#include "biogeochem/PhosphorusDynamicsImpl.h"
+
+#include <Kokkos_Core.hpp>
+#include <stdexcept>
+
+namespace KELM {
+
+namespace {
+
+constexpr int NP = DECOMP_CN_NPOOLS, NT = DECOMP_CN_NTRANS;
+constexpr int MAXLEV = NLEVGRND;  // local arrays hold up to nlevdecomp_full levels
+
+/// Level row c of v into a[0..n).
+KOKKOS_INLINE_FUNCTION
+void GetLev(const Array2DReal &v, int c, int n, double *a) {
+  for (int j = 0; j < n; ++j) a[j] = v(c, j);
+}
+KOKKOS_INLINE_FUNCTION
+void PutLev(const Array2DReal &v, int c, int n, const double *a) {
+  for (int j = 0; j < n; ++j) v(c, j) = a[j];
+}
+/// Level-by-index block c of v into a[j * nk + k], the kernels' layout.
+KOKKOS_INLINE_FUNCTION
+void GetLevK(const Array3DReal &v, int c, int n, int nk, double *a) {
+  for (int j = 0; j < n; ++j)
+    for (int k = 0; k < nk; ++k) a[j * nk + k] = v(c, j, k);
+}
+KOKKOS_INLINE_FUNCTION
+void PutLevK(const Array3DReal &v, int c, int n, int nk, const double *a) {
+  for (int j = 0; j < n; ++j)
+    for (int k = 0; k < nk; ++k) v(c, j, k) = a[j * nk + k];
+}
+
+int NumColumns(const BgcColumnData &col) { return static_cast<int>(col.cf.lag_npp.extent(0)); }
+int NumPatches(const BgcPatchData &pat) { return static_cast<int>(pat.cf.leaf_mr.extent(0)); }
+
+/// The local arrays are sized for the CN cascade on NLEVGRND levels.
+void CheckDims(const BgcColumnData &col) {
+  const BgcDims &d = col.dims;
+  if (d.nlevdecomp_full > MAXLEV || d.nlevdecomp > d.nlevdecomp_full || d.ndecomp_pools != NP ||
+      d.ndecomp_cascade_transitions != NT)
+    throw std::runtime_error("kELM BGC drivers: dims beyond the CN cascade on NLEVGRND levels");
+}
+
+}  // namespace
+
+// --------------------------------------------------------------- group (a)
+
+void NitrogenDeposition(BgcColumnData &col, const BgcInputs &in) {
+  auto out = col.nf.nutrient.dep_to_smin;
+  auto forc = in.forc_ndep;
+  Kokkos::parallel_for("NitrogenDeposition", NumColumns(col), KOKKOS_LAMBDA(int c) {
+    out(c) = NitrogenDepositionColumn(forc(c));
+  });
+}
+
+void PhosphorusDeposition(BgcColumnData &col, const BgcInputs &in) {
+  auto out = col.pf.nutrient.dep_to_smin;
+  auto forc = in.forc_pdep;
+  Kokkos::parallel_for("PhosphorusDeposition", NumColumns(col), KOKKOS_LAMBDA(int c) {
+    out(c) = PhosphorusDepositionColumn(forc(c));
+  });
+}
+
+void NitrogenFixation(BgcColumnData &col, const BgcParams &p, const BgcClock &clk) {
+  auto out = col.nf.nfix_to_sminn;
+  auto lag = col.cf.lag_npp;
+  auto ann = col.cf.annsum_npp;
+  const double tc = p.nfix_timeconst, dayspyr = clk.dayspyr;
+  Kokkos::parallel_for("NitrogenFixation", NumColumns(col), KOKKOS_LAMBDA(int c) {
+    out(c) = NitrogenFixationColumn(tc, dayspyr, lag(c), ann(c));
+  });
+}
+
+void MaintenanceResp(BgcPatchData &pat, const BgcColumnData &col, const BgcInputs &in,
+                     const BgcParams &p) {
+  (void)col;
+  const VegCarbonFlux cf = pat.cf;
+  const VegCarbonState cs = pat.cs;
+  const VegNitrogenState ns = pat.ns;
+  const BgcInputs bi = in;
+  const auto pft = p.pft;
+  const double br_mr = p.br_mr, q10 = p.q10_mr;
+  // NLEVGRND, as a runtime count: with the constant, clang compiles the
+  // froot_mr sum differently and moves it by an ULP from the replay's.
+  const int ng = static_cast<int>(in.rootfr.extent(1));
+  Kokkos::parallel_for("MaintenanceResp", NumPatches(pat), KOKKOS_LAMBDA(int k) {
+    const int c = bi.patch_column(k);
+    const AllocPftParams &f = pft(bi.itype(k));
+    double tsoi[MAXLEV], rootfr[MAXLEV];
+    GetLev(bi.t_soisno, c, ng, tsoi);
+    GetLev(bi.rootfr, k, ng, rootfr);
+    double leaf_mr = cf.leaf_mr(k), froot_mr = cf.froot_mr(k), livestem_mr = cf.livestem_mr(k),
+           livecroot_mr = cf.livecroot_mr(k), grain_mr = cf.grain_mr(k), xr = cf.xr(k);
+    MaintenanceRespPatch(br_mr, q10, f.woody, /*iscft=*/false, f.br_xr, bi.frac_veg_nosno(k),
+                         bi.laisun(k), bi.laisha(k), bi.lmrsun(k), bi.lmrsha(k), bi.t_ref2m(k),
+                         cs.base.pool(k), ns.base.froot(k), ns.base.livestem(k),
+                         ns.base.livecroot(k), ns.base.grain(k), tsoi, rootfr, ng, leaf_mr,
+                         froot_mr, livestem_mr, livecroot_mr, grain_mr, xr);
+    cf.leaf_mr(k) = leaf_mr;
+    cf.froot_mr(k) = froot_mr;
+    cf.livestem_mr(k) = livestem_mr;
+    cf.livecroot_mr(k) = livecroot_mr;
+    cf.grain_mr(k) = grain_mr;
+    cf.xr(k) = xr;
+  });
+}
+
+// --------------------------------------------------------------- group (b)
+
+void DecompRateConstantsCN(BgcColumnData &col, const BgcInputs &in, const BgcParams &p,
+                           const BgcClock &clk) {
+  CheckDims(col);
+  const ColCarbonFlux cf = col.cf;
+  const auto scalaravg = col.cnstate.scalaravg;
+  const BgcInputs bi = in;
+  const DecompRateParamsCN dp = p.decomp;
+  const auto zsoi = p.zsoi;
+  const int spinup = p.spinup_state, year = clk.year;
+  const double dt = clk.dt;
+  const int nlev = col.dims.nlevdecomp, nfull = col.dims.nlevdecomp_full;
+  Kokkos::parallel_for("DecompRateConstantsCN", NumColumns(col), KOKKOS_LAMBDA(int c) {
+    double tsoi[MAXLEV], sucsat[MAXLEV], soilpsi[MAXLEV], o2u[MAXLEV], o2s[MAXLEV];
+    double tsc[MAXLEV], wsc[MAXLEV], osc[MAXLEV], sav[MAXLEV], dk[MAXLEV * NP];
+    GetLev(bi.t_soisno, c, nlev, tsoi);
+    GetLev(bi.sucsat, c, nlev, sucsat);
+    GetLev(bi.soilpsi, c, nlev, soilpsi);
+    GetLev(bi.o2stress_unsat, c, nlev, o2u);
+    GetLev(bi.o2stress_sat, c, nlev, o2s);
+    GetLev(scalaravg, c, nfull, sav);
+    DecompRateConstantsCNColumn(dp, spinup, year, dt, nlev, nfull, tsoi, sucsat, soilpsi, o2u, o2s,
+                                bi.finundated(c), zsoi.data(), tsc, wsc, osc, sav, dk);
+    PutLev(cf.t_scalar, c, nlev, tsc);
+    PutLev(cf.w_scalar, c, nlev, wsc);
+    PutLev(cf.o_scalar, c, nlev, osc);
+    PutLev(scalaravg, c, nfull, sav);
+    // decomp_k is allocated over transitions, as in ELM; the CN cascade
+    // fills its first ndecomp_pools entries.
+    for (int j = 0; j < nlev; ++j)
+      for (int q = 0; q < NP; ++q) cf.decomp_k(c, j, q) = dk[j * NP + q];
+  });
+}
+
+void DecompVertProfiles(BgcPatchData &pat, BgcColumnData &col, const BgcInputs &in,
+                        const BgcParams &p) {
+  CheckDims(col);
+  const CNStatePatch cp = pat.cnstate;
+  const CNStateColumn cc = col.cnstate;
+  const BgcInputs bi = in;
+  const VertProfileParams vp = p.vert;
+  const auto zsoi = p.zsoi, zisoi = p.zisoi, dz = p.dzsoi_decomp, beta = p.rootprof_beta;
+  const int nlev = col.dims.nlevdecomp, nfull = col.dims.nlevdecomp_full;
+  Kokkos::parallel_for("DecompVertProfiles", NumColumns(col), KOKKOS_LAMBDA(int c) {
+    const int nlevbed = bi.nlevbed(c), alt = bi.altmax_lastyear_indx(c);
+    double col_rootfr[MAXLEV];
+    for (int j = 0; j < nfull; ++j) col_rootfr[j] = 0.0;
+    const int p0 = bi.col_pfirst(c), p1 = p0 + bi.col_npatches(c);
+    for (int k = p0; k < p1; ++k) {
+      double rootfr[MAXLEV], cin[MAXLEV], lp[MAXLEV], fp[MAXLEV], crp[MAXLEV], sp[MAXLEV];
+      for (int j = 0; j < MAXLEV; ++j) rootfr[j] = 0.0;
+      GetLev(bi.rootfr, k, nlev, rootfr);
+      const int ivt = bi.itype(k);
+      DecompVertProfilesPatch(vp, ivt, beta(ivt), nlevbed, alt, nlev, nfull, zsoi.data(),
+                              zisoi.data(), dz.data(), rootfr, cin, lp, fp, crp, sp);
+      for (int j = 0; j < nlev; ++j) col_rootfr[j] = col_rootfr[j] + cin[j] * bi.wtcol(k);
+      PutLev(cp.leaf_prof, k, nfull, lp);
+      PutLev(cp.froot_prof, k, nfull, fp);
+      PutLev(cp.croot_prof, k, nfull, crp);
+      PutLev(cp.stem_prof, k, nfull, sp);
+    }
+    double nfp[MAXLEV], ndp[MAXLEV], pdp[MAXLEV];
+    DecompVertProfilesColumn(vp, nlevbed, alt, nlev, nfull, zsoi.data(), dz.data(), col_rootfr,
+                             nfp, ndp, pdp);
+    PutLev(cc.nfixation_prof, c, nfull, nfp);
+    PutLev(cc.ndep_prof, c, nfull, ndp);
+    PutLev(cc.pdep_prof, c, nfull, pdp);
+  });
+}
+
+void Allocation1PlantNPDemand(BgcPatchData &pat, BgcColumnData &col, const BgcInputs &in,
+                              const BgcParams &p, const BgcClock &clk) {
+  const BgcPatchData v = pat;
+  const auto col_ndemand = col.nf.nutrient.plant_demand;
+  const auto col_pdemand = col.pf.nutrient.plant_demand;
+  const BgcInputs bi = in;
+  const auto pft = p.pft;
+  const double dayscrecover = p.dayscrecover, dt = clk.dt;
+  Kokkos::parallel_for("Allocation1PlantNPDemand", NumColumns(col), KOKKOS_LAMBDA(int c) {
+    double ncol = 0.0, pcol = 0.0;
+    const int p0 = bi.col_pfirst(c), p1 = p0 + bi.col_npatches(c);
+    for (int k = p0; k < p1; ++k) {
+      NPDemandPatch s{};
+      s.psnsun = bi.psnsun(k);
+      s.psnsha = bi.psnsha(k);
+      s.laisun = bi.laisun(k);
+      s.laisha = bi.laisha(k);
+      s.leafc = v.cs.base.leaf(k);
+      s.xsmrpool = v.cs.xsmrpool(k);
+      s.leaf_mr = v.cf.leaf_mr(k);
+      s.froot_mr = v.cf.froot_mr(k);
+      s.livestem_mr = v.cf.livestem_mr(k);
+      s.livecroot_mr = v.cf.livecroot_mr(k);
+      s.grain_mr = v.cf.grain_mr(k);
+      s.annsum_npp = v.cf.annsum_npp(k);
+      s.retransn = v.ns.nutrient.retrans(k);
+      s.retransp = v.ps.nutrient.retrans(k);
+      s.annsum_potential_gpp = v.cnstate.annsum_potential_gpp(k);
+      s.annmax_retransn = v.cnstate.annmax_retransn(k);
+      s.annmax_retransp = v.cnstate.annmax_retransp(k);
+      s.tempsum_potential_gpp = v.cnstate.tempsum_potential_gpp(k);
+      s.tempmax_retransn = v.cnstate.tempmax_retransn(k);
+      s.tempmax_retransp = v.cnstate.tempmax_retransp(k);
+      s.xsmrpool_recover = v.cf.xsmrpool_recover(k);
+      s.cpool_to_xsmrpool = v.cf.cpool_to_xsmrpool(k);
+      TotalNPDemandPatch(pft(bi.itype(k)), dayscrecover, dt, s);
+      v.cnstate.tempsum_potential_gpp(k) = s.tempsum_potential_gpp;
+      v.cnstate.tempmax_retransn(k) = s.tempmax_retransn;
+      v.cnstate.tempmax_retransp(k) = s.tempmax_retransp;
+      v.cf.xsmrpool_recover(k) = s.xsmrpool_recover;
+      v.cf.cpool_to_xsmrpool(k) = s.cpool_to_xsmrpool;
+      v.cf.psnsun_to_cpool(k) = s.psnsun_to_cpool;
+      v.cf.psnshade_to_cpool(k) = s.psnshade_to_cpool;
+      v.cf.gpp_before_downreg(k) = s.gpp;
+      v.ns.benefit_pgpp_pleafc(k) = s.benefit_pgpp_pleafc;
+      v.cf.availc(k) = s.availc;
+      v.cf.leaf_curmr(k) = s.leaf_curmr;
+      v.cf.leaf_xsmr(k) = s.leaf_xsmr;
+      v.cf.froot_curmr(k) = s.froot_curmr;
+      v.cf.froot_xsmr(k) = s.froot_xsmr;
+      v.cf.livestem_curmr(k) = s.livestem_curmr;
+      v.cf.livestem_xsmr(k) = s.livestem_xsmr;
+      v.cf.livecroot_curmr(k) = s.livecroot_curmr;
+      v.cf.livecroot_xsmr(k) = s.livecroot_xsmr;
+      v.cf.grain_curmr(k) = s.grain_curmr;
+      v.cf.grain_xsmr(k) = s.grain_xsmr;
+      v.cnstate.c_allometry(k) = s.c_allometry;
+      v.cnstate.n_allometry(k) = s.n_allometry;
+      v.cnstate.p_allometry(k) = s.p_allometry;
+      v.nf.nutrient.plant_demand(k) = s.plant_ndemand;
+      v.pf.nutrient.plant_demand(k) = s.plant_pdemand;
+      v.nf.nutrient.avail_retrans(k) = s.avail_retransn;
+      v.pf.nutrient.avail_retrans(k) = s.avail_retransp;
+      v.nf.nutrient.retrans_to_pool(k) = s.retransn_to_npool;
+      v.pf.nutrient.retrans_to_pool(k) = s.retransp_to_ppool;
+      if (bi.wtcol(k) > 0.0) {  // ELM: subgridAveMod :: p2c_1d_filter
+        ncol = ncol + s.plant_ndemand * bi.wtcol(k);
+        pcol = pcol + s.plant_pdemand * bi.wtcol(k);
+      }
+    }
+    col_ndemand(c) = ncol;
+    col_pdemand(c) = pcol;
+  });
+}
+
+// --------------------------------------------------------------- group (c)
+
+void SoilLittDecompAllocPotential(BgcColumnData &col, SoilLittDecompAllocData &loc,
+                                  const BgcParams &p) {
+  CheckDims(col);
+  const BgcColumnData v = col;
+  const SoilLittDecompAllocData l = loc;
+  const DecompCascadeCon con = p.con;
+  const int nlev = col.dims.nlevdecomp;
+  Kokkos::parallel_for("SoilLittDecompAllocPotential", NumColumns(col), KOKKOS_LAMBDA(int c) {
+    double cpl[MAXLEV * NP], npl[MAXLEV * NP], ppl[MAXLEV * NP], dk[MAXLEV * NP];
+    double rf[MAXLEV * NT], pf[MAXLEV * NT];
+    double pmnf[MAXLEV * NT], pmpf[MAXLEV * NT], loss[MAXLEV * NT], cn[MAXLEV * NP],
+        cp[MAXLEV * NP], pimm[MAXLEV], pimmp[MAXLEV], gn[MAXLEV], gp[MAXLEV], phr[MAXLEV];
+    GetLevK(v.cs.base.decomp_pools_vr, c, nlev, NP, cpl);
+    GetLevK(v.ns.base.decomp_pools_vr, c, nlev, NP, npl);
+    GetLevK(v.ps.base.decomp_pools_vr, c, nlev, NP, ppl);
+    for (int j = 0; j < nlev; ++j)
+      for (int q = 0; q < NP; ++q) dk[j * NP + q] = v.cf.decomp_k(c, j, q);
+    GetLevK(v.cnstate.rf_decomp_cascade, c, nlev, NT, rf);
+    GetLevK(v.cnstate.pathfrac_decomp_cascade, c, nlev, NT, pf);
+    SoilLittDecompAllocPotentialColumn(con, nlev, cpl, npl, ppl, dk, rf, pf, pmnf, pmpf, loss, cn,
+                                       cp, pimm, pimmp, gn, gp, phr);
+    PutLevK(v.nf.nutrient.pmf_decomp_cascade, c, nlev, NT, pmnf);
+    PutLevK(v.pf.nutrient.pmf_decomp_cascade, c, nlev, NT, pmpf);
+    PutLevK(l.p_decomp_cpool_loss, c, nlev, NT, loss);
+    PutLevK(l.cn_decomp_pools, c, nlev, NP, cn);
+    PutLevK(l.cp_decomp_pools, c, nlev, NP, cp);
+    PutLev(v.nf.nutrient.potential_immob_vr, c, nlev, pimm);
+    PutLev(v.pf.nutrient.potential_immob_vr, c, nlev, pimmp);
+    PutLev(v.nf.nutrient.gross_min_vr, c, nlev, gn);
+    PutLev(v.pf.nutrient.gross_min_vr, c, nlev, gp);
+    PutLev(v.cf.phr_vr, c, nlev, phr);
+  });
+}
+
+void NitrifDenitrif(BgcColumnData &col, const BgcInputs &in, const BgcParams &p) {
+  CheckDims(col);
+  const BgcColumnData v = col;
+  const BgcInputs bi = in;
+  const NitrifDenitrifParams np = p.nitr;
+  const auto dzsoi = p.dzsoi_decomp;
+  const int nlev = col.dims.nlevdecomp;
+  Kokkos::parallel_for("NitrifDenitrif", NumColumns(col), KOKKOS_LAMBDA(int c) {
+    double watsat[MAXLEV], bd[MAXLEV], watfc[MAXLEV], bsw[MAXLEV], cellorg[MAXLEV],
+        sucsat[MAXLEV], soilpsi[MAXLEV], vol[MAXLEV], liq[MAXLEV], tsoi[MAXLEV], o2du[MAXLEV],
+        co2u[MAXLEV], o2ds[MAXLEV], co2s[MAXLEV], phr[MAXLEV], wsc[MAXLEV], tsc[MAXLEV],
+        nh4[MAXLEV], no3[MAXLEV];
+    GetLev(bi.watsat, c, nlev, watsat);
+    GetLev(bi.bd, c, nlev, bd);
+    GetLev(bi.watfc, c, nlev, watfc);
+    GetLev(bi.bsw, c, nlev, bsw);
+    GetLev(bi.cellorg, c, nlev, cellorg);
+    GetLev(bi.sucsat, c, nlev, sucsat);
+    GetLev(bi.soilpsi, c, nlev, soilpsi);
+    GetLev(bi.h2osoi_vol, c, nlev, vol);
+    GetLev(bi.h2osoi_liq, c, nlev, liq);
+    GetLev(bi.t_soisno, c, nlev, tsoi);
+    GetLev(bi.o2_decomp_depth_unsat, c, nlev, o2du);
+    GetLev(bi.conc_o2_unsat, c, nlev, co2u);
+    GetLev(bi.o2_decomp_depth_sat, c, nlev, o2ds);
+    GetLev(bi.conc_o2_sat, c, nlev, co2s);
+    GetLev(v.cf.phr_vr, c, nlev, phr);
+    GetLev(v.cf.w_scalar, c, nlev, wsc);
+    GetLev(v.cf.t_scalar, c, nlev, tsc);
+    GetLev(v.ns.smin_nh4_vr, c, nlev, nh4);
+    GetLev(v.ns.smin_no3_vr, c, nlev, no3);
+    // col_pp%dz: on soil columns it is dzsoi (initVertical), which equals
+    // dzsoi_decomp on the decomposing layers.
+    NitrifDenitrifIn nin{watsat, bd, watfc, bsw, cellorg, sucsat, soilpsi, vol, liq, tsoi,
+                         dzsoi.data(), o2du, co2u, o2ds, co2s, phr, wsc, tsc, nh4, no3,
+                         bi.finundated(c)};
+    double o[20][MAXLEV];
+    NitrifDenitrifOut no{o[0],  o[1],  o[2],  o[3],  o[4],  o[5],  o[6],  o[7],  o[8],  o[9],
+                         o[10], o[11], o[12], o[13], o[14], o[15], o[16], o[17], o[18], o[19]};
+    NitrifDenitrifColumn(np, nlev, nin, no);
+    const ColNitrogenFlux &nf = v.nf;
+    PutLev(nf.r_psi, c, nlev, o[0]);
+    PutLev(nf.anaerobic_frac, c, nlev, o[1]);
+    PutLev(nf.smin_no3_massdens_vr, c, nlev, o[2]);
+    PutLev(nf.k_nitr_t_vr, c, nlev, o[3]);
+    PutLev(nf.k_nitr_ph_vr, c, nlev, o[4]);
+    PutLev(nf.k_nitr_h2o_vr, c, nlev, o[5]);
+    PutLev(nf.k_nitr_vr, c, nlev, o[6]);
+    PutLev(nf.wfps_vr, c, nlev, o[7]);
+    PutLev(nf.fmax_denit_carbonsubstrate_vr, c, nlev, o[8]);
+    PutLev(nf.fmax_denit_nitrate_vr, c, nlev, o[9]);
+    PutLev(nf.f_denit_base_vr, c, nlev, o[10]);
+    PutLev(nf.diffus, c, nlev, o[11]);
+    PutLev(nf.ratio_k1, c, nlev, o[12]);
+    PutLev(nf.ratio_no3_co2, c, nlev, o[13]);
+    PutLev(nf.soil_co2_prod, c, nlev, o[14]);
+    PutLev(nf.fr_WFPS, c, nlev, o[15]);
+    PutLev(nf.soil_bulkdensity, c, nlev, o[16]);
+    PutLev(nf.pot_f_nit_vr, c, nlev, o[17]);
+    PutLev(nf.pot_f_denit_vr, c, nlev, o[18]);
+    PutLev(nf.n2_n2o_ratio_denit_vr, c, nlev, o[19]);
+  });
+}
+
+void Allocation2ResolveNPLimit(BgcColumnData &col, const BgcParams &p, const BgcClock &clk) {
+  CheckDims(col);
+  const BgcColumnData v = col;
+  const Alloc2Params ap = p.alloc2;
+  const auto dzsoi = p.dzsoi_decomp;
+  const double dt = clk.dt;
+  const int nlev = col.dims.nlevdecomp;
+  Kokkos::parallel_for("Allocation2ResolveNPLimit", NumColumns(col), KOKKOS_LAMBDA(int c) {
+    const ColNitrogenFlux &nf = v.nf;
+    const ColPhosphorusFlux &pf = v.pf;
+    double nh4[MAXLEV], no3[MAXLEV], solp[MAXLEV], nfix[MAXLEV], pimm[MAXLEV], pimmp[MAXLEV],
+        fnit[MAXLEV], fdenit[MAXLEV], n2n2o[MAXLEV], pmnf[MAXLEV * NT], pmpf[MAXLEV * NT];
+    GetLev(v.ns.smin_nh4_vr, c, nlev, nh4);
+    GetLev(v.ns.smin_no3_vr, c, nlev, no3);
+    GetLev(v.ps.solutionp_vr, c, nlev, solp);
+    GetLev(v.cnstate.nfixation_prof, c, nlev, nfix);
+    GetLev(nf.nutrient.potential_immob_vr, c, nlev, pimm);
+    GetLev(pf.nutrient.potential_immob_vr, c, nlev, pimmp);
+    GetLev(nf.pot_f_nit_vr, c, nlev, fnit);
+    GetLev(nf.pot_f_denit_vr, c, nlev, fdenit);
+    GetLev(nf.n2_n2o_ratio_denit_vr, c, nlev, n2n2o);
+    GetLevK(nf.nutrient.pmf_decomp_cascade, c, nlev, NT, pmnf);
+    GetLevK(pf.nutrient.pmf_decomp_cascade, c, nlev, NT, pmpf);
+    Alloc2In ain{dt, dzsoi.data(), nf.nutrient.plant_demand(c), pf.nutrient.plant_demand(c), nh4,
+                 no3, solp, nfix, pimm, pimmp, fnit, fdenit, n2n2o, pmnf, pmpf};
+    double lay[17][MAXLEV];
+    Alloc2Out o{};
+    o.col_plant_ndemand_vr = lay[0];
+    o.col_plant_pdemand_vr = lay[1];
+    o.actual_immob_nh4_vr = lay[2];
+    o.actual_immob_no3_vr = lay[3];
+    o.smin_nh4_to_plant_vr = lay[4];
+    o.smin_no3_to_plant_vr = lay[5];
+    o.f_nit_vr = lay[6];
+    o.f_denit_vr = lay[7];
+    o.f_n2o_nit_vr = lay[8];
+    o.f_n2o_denit_vr = lay[9];
+    o.supplement_to_sminn_vr = lay[10];
+    o.sminn_to_plant_vr = lay[11];
+    o.actual_immob_vr = lay[12];
+    o.fpi_vr = lay[13];
+    o.fpi_p_vr = lay[14];
+    o.actual_immob_p_vr = lay[15];
+    o.sminp_to_plant_vr = lay[16];
+    Allocation2ResolveNPLimitColumn(ap, nlev, NT, ain, o);
+    PutLev(nf.nutrient.col_plant_demand_vr, c, nlev, lay[0]);
+    PutLev(pf.nutrient.col_plant_demand_vr, c, nlev, lay[1]);
+    PutLev(nf.actual_immob_nh4_vr, c, nlev, lay[2]);
+    PutLev(nf.actual_immob_no3_vr, c, nlev, lay[3]);
+    PutLev(nf.smin_nh4_to_plant_vr, c, nlev, lay[4]);
+    PutLev(nf.smin_no3_to_plant_vr, c, nlev, lay[5]);
+    PutLev(nf.f_nit_vr, c, nlev, lay[6]);
+    PutLev(nf.f_denit_vr, c, nlev, lay[7]);
+    PutLev(nf.f_n2o_nit_vr, c, nlev, lay[8]);
+    PutLev(nf.f_n2o_denit_vr, c, nlev, lay[9]);
+    PutLev(nf.nutrient.supplement_to_smin_vr, c, nlev, lay[10]);
+    PutLev(nf.nutrient.smin_to_plant_vr, c, nlev, lay[11]);
+    PutLev(nf.nutrient.actual_immob_vr, c, nlev, lay[12]);
+    PutLev(v.cnstate.fpi_vr, c, nlev, lay[13]);
+    PutLev(v.cnstate.fpi_p_vr, c, nlev, lay[14]);
+    PutLev(pf.nutrient.actual_immob_vr, c, nlev, lay[15]);
+    PutLev(pf.nutrient.smin_to_plant_vr, c, nlev, lay[16]);
+    nf.nutrient.smin_to_plant(c) = o.sminn_to_plant;
+    pf.nutrient.smin_to_plant(c) = o.sminp_to_plant;
+    nf.nutrient.actual_immob(c) = o.actual_immob;
+    nf.nutrient.potential_immob(c) = o.potential_immob;
+    nf.actual_immob_no3(c) = o.actual_immob_no3;
+    nf.actual_immob_nh4(c) = o.actual_immob_nh4;
+    pf.nutrient.actual_immob(c) = o.actual_immob_p;
+    pf.nutrient.potential_immob(c) = o.potential_immob_p;
+    v.cnstate.fpg(c) = o.fpg;
+    v.cnstate.fpi(c) = o.fpi;
+    v.cnstate.fpg_p(c) = o.fpg_p;
+    v.cnstate.fpi_p(c) = o.fpi_p;
+  });
+}
+
+void SoilLittDecompAllocActual(BgcColumnData &col, SoilLittDecompAllocData &loc,
+                               const BgcParams &p) {
+  CheckDims(col);
+  const BgcColumnData v = col;
+  const SoilLittDecompAllocData l = loc;
+  const DecompCascadeCon con = p.con;
+  const int nlev = col.dims.nlevdecomp;
+  Kokkos::parallel_for("SoilLittDecompAllocActual", NumColumns(col), KOKKOS_LAMBDA(int c) {
+    double cpl[MAXLEV * NP], npl[MAXLEV * NP], ppl[MAXLEV * NP], rf[MAXLEV * NT],
+        cn[MAXLEV * NP], cp[MAXLEV * NP], fpi[MAXLEV], fpip[MAXLEV], phr[MAXLEV], wsc[MAXLEV];
+    double loss[MAXLEV * NT], pmnf[MAXLEV * NT], pmpf[MAXLEV * NT], hr[MAXLEV * NT],
+        ctr[MAXLEV * NT], ntr[MAXLEV * NT], ptr[MAXLEV * NT], smn[MAXLEV * NT], smp[MAXLEV * NT];
+    double netn[MAXLEV], netp[MAXLEV], gn[MAXLEV], gp[MAXLEV], fphr[MAXLEV];
+    GetLevK(v.cs.base.decomp_pools_vr, c, nlev, NP, cpl);
+    GetLevK(v.ns.base.decomp_pools_vr, c, nlev, NP, npl);
+    GetLevK(v.ps.base.decomp_pools_vr, c, nlev, NP, ppl);
+    GetLevK(v.cnstate.rf_decomp_cascade, c, nlev, NT, rf);
+    GetLevK(l.cn_decomp_pools, c, nlev, NP, cn);
+    GetLevK(l.cp_decomp_pools, c, nlev, NP, cp);
+    GetLev(v.cnstate.fpi_vr, c, nlev, fpi);
+    GetLev(v.cnstate.fpi_p_vr, c, nlev, fpip);
+    GetLev(v.cf.phr_vr, c, nlev, phr);
+    GetLev(v.cf.w_scalar, c, nlev, wsc);
+    GetLevK(l.p_decomp_cpool_loss, c, nlev, NT, loss);
+    GetLevK(v.nf.nutrient.pmf_decomp_cascade, c, nlev, NT, pmnf);
+    GetLevK(v.pf.nutrient.pmf_decomp_cascade, c, nlev, NT, pmpf);
+    GetLev(v.nf.nutrient.net_min_vr, c, nlev, netn);
+    GetLev(v.pf.nutrient.net_min_vr, c, nlev, netp);
+    SoilLittDecompAllocActualColumn(con, nlev, cpl, npl, ppl, rf, cn, cp, fpi, fpip, phr, wsc,
+                                    loss, pmnf, pmpf, hr, ctr, ntr, ptr, smn, smp, netn, netp, gn,
+                                    gp, fphr);
+    PutLevK(l.p_decomp_cpool_loss, c, nlev, NT, loss);
+    PutLevK(v.nf.nutrient.pmf_decomp_cascade, c, nlev, NT, pmnf);
+    PutLevK(v.pf.nutrient.pmf_decomp_cascade, c, nlev, NT, pmpf);
+    PutLevK(v.cf.decomp_cascade_hr_vr, c, nlev, NT, hr);
+    PutLevK(v.cf.base.decomp_cascade_transfer_vr, c, nlev, NT, ctr);
+    PutLevK(v.nf.base.decomp_cascade_transfer_vr, c, nlev, NT, ntr);
+    PutLevK(v.pf.base.decomp_cascade_transfer_vr, c, nlev, NT, ptr);
+    PutLevK(v.nf.nutrient.decomp_cascade_smin_flux_vr, c, nlev, NT, smn);
+    PutLevK(v.pf.nutrient.decomp_cascade_smin_flux_vr, c, nlev, NT, smp);
+    PutLev(v.nf.nutrient.net_min_vr, c, nlev, netn);
+    PutLev(v.pf.nutrient.net_min_vr, c, nlev, netp);
+    PutLev(v.nf.nutrient.gross_min_vr, c, nlev, gn);
+    PutLev(v.pf.nutrient.gross_min_vr, c, nlev, gp);
+    PutLev(v.cf.fphr, c, nlev, fphr);
+  });
+}
+
+void SoilLittDecompAlloc(BgcColumnData &col, SoilLittDecompAllocData &loc, const BgcInputs &in,
+                         const BgcParams &p, const BgcClock &clk) {
+  SoilLittDecompAllocPotential(col, loc, p);
+  NitrifDenitrif(col, in, p);
+  Allocation2ResolveNPLimit(col, p, clk);
+  SoilLittDecompAllocActual(col, loc, p);
+}
+
+void PlantCNPAllocRD(BgcPatchData &pat, BgcColumnData &col, const BgcInputs &in,
+                     const BgcParams &p) {
+  CheckDims(col);
+  const BgcPatchData v = pat;
+  const BgcColumnData w = col;
+  const BgcInputs bi = in;
+  const auto pft = p.pft;
+  const int nlev = col.dims.nlevdecomp;
+  Kokkos::parallel_for("PlantCNPAllocRD", NumColumns(col), KOKKOS_LAMBDA(int c) {
+    const double fpg = w.cnstate.fpg(c), fpg_p = w.cnstate.fpg_p(c);
+    double nup = 0.0, pup = 0.0, n_new = 0.0, p_new = 0.0;
+    const int p0 = bi.col_pfirst(c), p1 = p0 + bi.col_npatches(c);
+    for (int k = p0; k < p1; ++k) {
+      const int ivt = bi.itype(k);
+      const VegElementFlux &cb = v.cf.base, &nb = v.nf.base, &pb = v.pf.base;
+      DistributeNPatch s{};
+      s.annsum_npp = v.cf.annsum_npp(k);
+      s.plant_ndemand = v.nf.nutrient.plant_demand(k);
+      s.plant_pdemand = v.pf.nutrient.plant_demand(k);
+      s.fpg = fpg;
+      s.fpg_p = fpg_p;
+      s.c_allometry = v.cnstate.c_allometry(k);
+      s.n_allometry = v.cnstate.n_allometry(k);
+      s.p_allometry = v.cnstate.p_allometry(k);
+      s.npool = v.ns.base.pool(k);
+      s.ppool = v.ps.base.pool(k);
+      s.availc = v.cf.availc(k);
+      s.gpp = v.cf.gpp_before_downreg(k);
+      // In/out, and the outputs a PFT may leave unwritten (woody fluxes of
+      // a non-woody PFT, downreg where gpp <= 0) keep their values.
+      s.retransn_to_npool = v.nf.nutrient.retrans_to_pool(k);
+      s.retransp_to_ppool = v.pf.nutrient.retrans_to_pool(k);
+      s.psnsun_to_cpool = v.cf.psnsun_to_cpool(k);
+      s.psnshade_to_cpool = v.cf.psnshade_to_cpool(k);
+      s.downreg = v.cnstate.downreg(k);
+      s.sminn_to_npool = v.nf.nutrient.smin_to_pool(k);
+      s.sminp_to_ppool = v.pf.nutrient.smin_to_pool(k);
+      s.plant_nalloc = nb.plant_alloc(k);
+      s.plant_palloc = pb.plant_alloc(k);
+      s.plant_calloc = cb.plant_alloc(k);
+      s.excess_cflux = v.cf.excess_cflux(k);
+      s.cpool_to_gresp_storage = v.cf.cpool_to_gresp_storage(k);
+      s.cpool_to_leafc = cb.pool_to_leaf(k);
+      s.cpool_to_leafc_storage = cb.pool_to_leaf_storage(k);
+      s.cpool_to_frootc = cb.pool_to_froot(k);
+      s.cpool_to_frootc_storage = cb.pool_to_froot_storage(k);
+      s.cpool_to_livestemc = cb.pool_to_livestem(k);
+      s.cpool_to_livestemc_storage = cb.pool_to_livestem_storage(k);
+      s.cpool_to_deadstemc = cb.pool_to_deadstem(k);
+      s.cpool_to_deadstemc_storage = cb.pool_to_deadstem_storage(k);
+      s.cpool_to_livecrootc = cb.pool_to_livecroot(k);
+      s.cpool_to_livecrootc_storage = cb.pool_to_livecroot_storage(k);
+      s.cpool_to_deadcrootc = cb.pool_to_deadcroot(k);
+      s.cpool_to_deadcrootc_storage = cb.pool_to_deadcroot_storage(k);
+      s.npool_to_leafn = nb.pool_to_leaf(k);
+      s.npool_to_leafn_storage = nb.pool_to_leaf_storage(k);
+      s.npool_to_frootn = nb.pool_to_froot(k);
+      s.npool_to_frootn_storage = nb.pool_to_froot_storage(k);
+      s.npool_to_livestemn = nb.pool_to_livestem(k);
+      s.npool_to_livestemn_storage = nb.pool_to_livestem_storage(k);
+      s.npool_to_deadstemn = nb.pool_to_deadstem(k);
+      s.npool_to_deadstemn_storage = nb.pool_to_deadstem_storage(k);
+      s.npool_to_livecrootn = nb.pool_to_livecroot(k);
+      s.npool_to_livecrootn_storage = nb.pool_to_livecroot_storage(k);
+      s.npool_to_deadcrootn = nb.pool_to_deadcroot(k);
+      s.npool_to_deadcrootn_storage = nb.pool_to_deadcroot_storage(k);
+      s.ppool_to_leafp = pb.pool_to_leaf(k);
+      s.ppool_to_leafp_storage = pb.pool_to_leaf_storage(k);
+      s.ppool_to_frootp = pb.pool_to_froot(k);
+      s.ppool_to_frootp_storage = pb.pool_to_froot_storage(k);
+      s.ppool_to_livestemp = pb.pool_to_livestem(k);
+      s.ppool_to_livestemp_storage = pb.pool_to_livestem_storage(k);
+      s.ppool_to_deadstemp = pb.pool_to_deadstem(k);
+      s.ppool_to_deadstemp_storage = pb.pool_to_deadstem_storage(k);
+      s.ppool_to_livecrootp = pb.pool_to_livecroot(k);
+      s.ppool_to_livecrootp_storage = pb.pool_to_livecroot_storage(k);
+      s.ppool_to_deadcrootp = pb.pool_to_deadcroot(k);
+      s.ppool_to_deadcrootp_storage = pb.pool_to_deadcroot_storage(k);
+      // PlantCNPAlloc_RD's column uptake, before DistributeN_RD (itype != noveg).
+      if (ivt != 0) {
+        nup = nup + s.plant_ndemand * fpg * bi.wtcol(k);
+        pup = pup + s.plant_pdemand * fpg_p * bi.wtcol(k);
+      }
+      DistributeNRDPatch(pft(ivt), s);
+      if (bi.wtcol(k) > 0.0) {  // ELM: subgridAveMod :: p2c_1d_filter
+        n_new = n_new + s.sminn_to_npool * bi.wtcol(k);
+        p_new = p_new + s.sminp_to_ppool * bi.wtcol(k);
+      }
+      v.nf.nutrient.retrans_to_pool(k) = s.retransn_to_npool;
+      v.pf.nutrient.retrans_to_pool(k) = s.retransp_to_ppool;
+      v.cf.psnsun_to_cpool(k) = s.psnsun_to_cpool;
+      v.cf.psnshade_to_cpool(k) = s.psnshade_to_cpool;
+      v.cnstate.downreg(k) = s.downreg;
+      v.nf.nutrient.smin_to_pool(k) = s.sminn_to_npool;
+      v.pf.nutrient.smin_to_pool(k) = s.sminp_to_ppool;
+      nb.plant_alloc(k) = s.plant_nalloc;
+      pb.plant_alloc(k) = s.plant_palloc;
+      cb.plant_alloc(k) = s.plant_calloc;
+      v.cf.excess_cflux(k) = s.excess_cflux;
+      v.cf.cpool_to_gresp_storage(k) = s.cpool_to_gresp_storage;
+      cb.pool_to_leaf(k) = s.cpool_to_leafc;
+      cb.pool_to_leaf_storage(k) = s.cpool_to_leafc_storage;
+      cb.pool_to_froot(k) = s.cpool_to_frootc;
+      cb.pool_to_froot_storage(k) = s.cpool_to_frootc_storage;
+      cb.pool_to_livestem(k) = s.cpool_to_livestemc;
+      cb.pool_to_livestem_storage(k) = s.cpool_to_livestemc_storage;
+      cb.pool_to_deadstem(k) = s.cpool_to_deadstemc;
+      cb.pool_to_deadstem_storage(k) = s.cpool_to_deadstemc_storage;
+      cb.pool_to_livecroot(k) = s.cpool_to_livecrootc;
+      cb.pool_to_livecroot_storage(k) = s.cpool_to_livecrootc_storage;
+      cb.pool_to_deadcroot(k) = s.cpool_to_deadcrootc;
+      cb.pool_to_deadcroot_storage(k) = s.cpool_to_deadcrootc_storage;
+      nb.pool_to_leaf(k) = s.npool_to_leafn;
+      nb.pool_to_leaf_storage(k) = s.npool_to_leafn_storage;
+      nb.pool_to_froot(k) = s.npool_to_frootn;
+      nb.pool_to_froot_storage(k) = s.npool_to_frootn_storage;
+      nb.pool_to_livestem(k) = s.npool_to_livestemn;
+      nb.pool_to_livestem_storage(k) = s.npool_to_livestemn_storage;
+      nb.pool_to_deadstem(k) = s.npool_to_deadstemn;
+      nb.pool_to_deadstem_storage(k) = s.npool_to_deadstemn_storage;
+      nb.pool_to_livecroot(k) = s.npool_to_livecrootn;
+      nb.pool_to_livecroot_storage(k) = s.npool_to_livecrootn_storage;
+      nb.pool_to_deadcroot(k) = s.npool_to_deadcrootn;
+      nb.pool_to_deadcroot_storage(k) = s.npool_to_deadcrootn_storage;
+      pb.pool_to_leaf(k) = s.ppool_to_leafp;
+      pb.pool_to_leaf_storage(k) = s.ppool_to_leafp_storage;
+      pb.pool_to_froot(k) = s.ppool_to_frootp;
+      pb.pool_to_froot_storage(k) = s.ppool_to_frootp_storage;
+      pb.pool_to_livestem(k) = s.ppool_to_livestemp;
+      pb.pool_to_livestem_storage(k) = s.ppool_to_livestemp_storage;
+      pb.pool_to_deadstem(k) = s.ppool_to_deadstemp;
+      pb.pool_to_deadstem_storage(k) = s.ppool_to_deadstemp_storage;
+      pb.pool_to_livecroot(k) = s.ppool_to_livecrootp;
+      pb.pool_to_livecroot_storage(k) = s.ppool_to_livecrootp_storage;
+      pb.pool_to_deadcroot(k) = s.ppool_to_deadcrootp;
+      pb.pool_to_deadcroot_storage(k) = s.ppool_to_deadcrootp_storage;
+    }
+    w.nf.nutrient.plant_uptake_flux(c) = nup;
+    w.pf.nutrient.plant_uptake_flux(c) = pup;
+    double ns[MAXLEV], nh4[MAXLEV], no3[MAXLEV], ps[MAXLEV];
+    GetLev(w.nf.nutrient.smin_to_plant_vr, c, nlev, ns);
+    GetLev(w.nf.smin_nh4_to_plant_vr, c, nlev, nh4);
+    GetLev(w.nf.smin_no3_to_plant_vr, c, nlev, no3);
+    GetLev(w.pf.nutrient.smin_to_plant_vr, c, nlev, ps);
+    double nto = w.nf.nutrient.smin_to_plant(c), pto = w.pf.nutrient.smin_to_plant(c);
+    PlantCNPAllocRDRescaleColumn(nlev, n_new, p_new, nto, pto, ns, nh4, no3, ps);
+    w.nf.nutrient.smin_to_plant(c) = nto;
+    w.pf.nutrient.smin_to_plant(c) = pto;
+    PutLev(w.nf.nutrient.smin_to_plant_vr, c, nlev, ns);
+    PutLev(w.nf.smin_nh4_to_plant_vr, c, nlev, nh4);
+    PutLev(w.nf.smin_no3_to_plant_vr, c, nlev, no3);
+    PutLev(w.pf.nutrient.smin_to_plant_vr, c, nlev, ps);
+  });
+}
+
+void SoilLittDecompAlloc2Sums(BgcColumnData &col, const BgcParams &p) {
+  CheckDims(col);
+  const ColNutrientFlux n = col.nf.nutrient, q = col.pf.nutrient;
+  const auto dzsoi = p.dzsoi_decomp;
+  const int nlev = col.dims.nlevdecomp;
+  Kokkos::parallel_for("SoilLittDecompAlloc2Sums", NumColumns(col), KOKKOS_LAMBDA(int c) {
+    double netn[MAXLEV], gn[MAXLEV], netp[MAXLEV], gp[MAXLEV];
+    GetLev(n.net_min_vr, c, nlev, netn);
+    GetLev(n.gross_min_vr, c, nlev, gn);
+    GetLev(q.net_min_vr, c, nlev, netp);
+    GetLev(q.gross_min_vr, c, nlev, gp);
+    double a, b, e, f;
+    SoilLittDecompAlloc2SumsColumn(nlev, dzsoi.data(), netn, gn, netp, gp, a, b, e, f);
+    n.net_min(c) = a;
+    n.gross_min(c) = b;
+    q.net_min(c) = e;
+    q.gross_min(c) = f;
+  });
+}
+
+void SoilLittDecompAlloc2(BgcPatchData &pat, BgcColumnData &col, const BgcInputs &in,
+                          const BgcParams &p) {
+  PlantCNPAllocRD(pat, col, in, p);
+  SoilLittDecompAlloc2Sums(col, p);
+}
+
+}  // namespace KELM

@@ -287,4 +287,6 @@ SCRATCH bgccol:?f.*
 STATE   bgccol:cnstate.fpg bgccol:cnstate.fpg_p bgccol:cnstate.fpi_vr
 STATE   bgccol:cnstate.fpi_p_vr bgccol:cnstate.scalaravg
 SCRATCH bgccol:cnstate.fpi bgccol:cnstate.fpi_p bgccol:cnstate.*_prof
-SCRATCH bgccol:cnstate.*_decomp_cascade
+# The cascade's respired and path fractions: ELM sets them once, in
+# init_decompcascade_cn, and no step writes them.
+INIT    bgccol:cnstate.*_decomp_cascade
