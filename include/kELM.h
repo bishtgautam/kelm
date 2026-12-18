@@ -91,6 +91,9 @@ typedef struct {
   double declin;          ///< solar declination of this step [rad]: ELM's declin, at get_curr_calday() (day length)
   double co2_ppmv;        ///< atmospheric CO2 for photosynthesis [ppmv]
   double dayspyr;         ///< days in the current year (BGC; ELM get_days_per_year)
+  /// ELM's InitDaylength declinations (elm_initialize: the clock at init and
+  /// one step before it), read on bgc_first_step only.
+  double declin_init, declinm1_init;
   int nstep;              ///< step counter (photosynthesis t10 running mean)
   int month, day;         ///< date the step's satellite phenology is for
   int t10_period;         ///< steps in the 10-day running mean
@@ -2017,6 +2020,9 @@ KELM_EXTERN void kELMSetPhotoUniform(kELMType elm, const double *values,
 /// the SP branch (the default).
 KELM_EXTERN void kELMSetPhotoUseCN(kELMType elm, int use_cn, double q10_mr,
                                      kELMErrorCode *status);
+/// Set ELM's rsub_top_globalmax [mm/s] (pftvarcon; default 10 when the
+/// paramfile does not carry it).
+KELM_EXTERN void kELMSetRsubTopGlobalmax(kELMType elm, double value, kELMErrorCode *status);
 
 /// Set the nine PFT-varying photosynthesis parameters, broadcast per patch
 /// (P, 9), in order: c3psn, leafcn, flnr, fnitr, slatop, qe, theta_cj,

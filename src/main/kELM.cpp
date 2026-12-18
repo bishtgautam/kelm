@@ -2921,6 +2921,15 @@ void kELMSetPhotoUseCN(kELMType elm, int use_cn, double q10_mr,
   *status = KELM_SUCCESS;
 }
 
+// ELM: pftvarcon :: pftconrd reads rsub_top_globalmax from the paramfile,
+// 10 when it is absent (ELMImpl.h's default). SoilHydrology's drainage caps
+// rsub_top_max with it.
+void kELMSetRsubTopGlobalmax(kELMType elm, double value, kELMErrorCode *status) {
+  if (!KELM::ValidateInputs(elm, status)) return;
+  elm->rsub_top_globalmax = value;
+  *status = KELM_SUCCESS;
+}
+
 void kELMSetPhotoPftParams(kELMType elm, const double *values,
                             const int size[2], kELMErrorCode *status) {
   if (!KELM::ValidateInputsWithSize(elm, values, size, status)) return;

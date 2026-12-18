@@ -36,6 +36,7 @@ module kelm_mod
     real(c_double) :: declin = 0.0_c_double
     real(c_double) :: co2_ppmv = 0.0_c_double
     real(c_double) :: dayspyr = 365.0_c_double
+    real(c_double) :: declin_init = 0.0_c_double, declinm1_init = 0.0_c_double
     integer(c_int) :: nstep = 0
     integer(c_int) :: month = 1, day = 1
     integer(c_int) :: t10_period = 0
@@ -2809,6 +2810,14 @@ module kelm_mod
       integer(c_int), value :: enable
       integer(c_int)     :: status
     end subroutine kELMSetUsePhotosynthesis_C
+
+    subroutine kELMSetRsubTopGlobalmax_C(elm, value, status) &
+        bind(C, name="kELMSetRsubTopGlobalmax")
+      import :: c_ptr, c_int, c_double
+      type(c_ptr), value :: elm
+      real(c_double), value :: value
+      integer(c_int)     :: status
+    end subroutine kELMSetRsubTopGlobalmax_C
 
     subroutine kELMSetPhotoUseCN_C(elm, use_cn, q10_mr, status) &
         bind(C, name="kELMSetPhotoUseCN")
@@ -11668,6 +11677,13 @@ contains
   end subroutine kELMSetUsePhotosynthesis
 
   ! Photosynthesis' CN branch (BGC mode, nu_com 'RD'); use_cn 0 is SP.
+  subroutine kELMSetRsubTopGlobalmax(elm, value, status)
+    type(kELMType), intent(in) :: elm
+    real(c_double), intent(in) :: value
+    integer(c_int), intent(out) :: status
+    call kELMSetRsubTopGlobalmax_C(elm%ptr, value, status)
+  end subroutine kELMSetRsubTopGlobalmax
+
   subroutine kELMSetPhotoUseCN(elm, use_cn, q10_mr, status)
     type(kELMType), intent(in) :: elm
     integer(c_int), intent(in) :: use_cn

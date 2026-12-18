@@ -94,7 +94,11 @@ void BgcStepBegin(_p_kELM &e, const kELMStepInputs &in) {
   const auto dayl = bp.dayl, prev = bp.prev_dayl;
   const double declin = in.declin;
   const bool skip = in.bgc_first_step != 0;
+  const double dinit = in.declin_init, dinitm1 = in.declinm1_init;
   Kokkos::parallel_for("UpdateDaylength", nc, KOKKOS_LAMBDA(const int c) {
+    // ELM's InitDaylength runs at every initialization (dayl is not on its
+    // restart), and the first UpdateDaylength after it is skipped.
+    if (skip) InitDaylengthCell(c, latc, dinit, dinitm1, dayl, prev);
     UpdateDaylengthCell(c, latc, declin, skip, dayl, prev);
   });
   Kokkos::fence();
@@ -119,6 +123,22 @@ void BgcEcosystemDynNoLeachingStage(_p_kELM &e, const kELMStepInputs &in) {
   h.soilpsi = e.bgcIn.soilpsi;
   h.wf = e.bgcIn.wf;
   h.wf2 = e.bgcIn.wf2;
+  // ELM: HydrologyNoDrainageMod :: HydrologyNoDrainage (its tail) sets
+  // h2osoi_vol from the solved liquid and ice on every level. kELM's natural
+  // path sets it only at the top of the SoilWater solve and again in
+  // HydrologyDrainage, which is enough for SP (nothing reads it in between),
+  // but CH4 and the CN tail run in between: CH4's diffusivity and its
+  // water-table search read the pre-solve value (top-layer CH4 1% off ELM).
+  {
+    const auto liq = e.naturalCol.snowsoil.h2osoi_liq_soi, ice = e.naturalCol.snowsoil.h2osoi_ice_soi;
+    const auto dz = e.naturalCol.thermal.dz_soi;
+    const auto vol = e.naturalCol.h2osoi_vol;
+    const int nl = static_cast<int>(Kokkos::min(vol.extent(1), dz.extent(1)));
+    Kokkos::parallel_for("HydrologyNoDrainageH2osoiVol", e.numNaturalColumns, KOKKOS_LAMBDA(const int c) {
+      for (int j = 0; j < nl; ++j)
+        vol(c, j) = liq(c, j) / (dz(c, j) * DENH2O) + ice(c, j) / (dz(c, j) * DENICE);
+    });
+  }
   Kokkos::parallel_for("HydrologyNoDrainageCN", e.numNaturalColumns,
                        KOKKOS_LAMBDA(const int c) { HydrologyNoDrainageCNColumn(c, h); });
   Kokkos::fence();
