@@ -2206,8 +2206,9 @@ TEST_P(BgcGroupH, EcosystemDynLeaching) {
 // ----------------------------------------------------------- VegStructUpdate
 
 /// VegStructUpdate's PFT columns, its inputs at step ts and the old LAI/SAI.
-/// `sla_scale` scales slatop (the negative control).
-void FillVegStruct(const BgcRecording &rec, int ts, Bench &b, double sla_scale) {
+/// `sla_scale` scales slatop (the negative control). With `set_state`
+/// false, leafc and deadstemc are left as they are (a chained replay).
+void FillVegStruct(const BgcRecording &rec, int ts, Bench &b, double sla_scale, bool set_state = true) {
   b.par.fire.spinup_mortality_factor = rec.param("spinup_mortality_factor");
   b.clk.dt = rec.s(ts, "bgc_s11", "dt");
   const int npft = static_cast<int>(b.par.vegstruct_pft.extent(0));
@@ -2235,8 +2236,10 @@ void FillVegStruct(const BgcRecording &rec, int ts, Bench &b, double sla_scale) 
   const auto &soilp = rec.i(ts, s11, "soilp");
   const auto &hgt = rec.d(ts, "cantemp_out", "forc_hgt_u_patch");
   for (int k = 0; k < b.np; ++k) {
-    Put(b.pat.cs.base.leaf, k, rec.d(ts, s11, "veg_cs%leafc")[k]);
-    Put(b.pat.cs.base.deadstem, k, rec.d(ts, s11, "veg_cs%deadstemc")[k]);
+    if (set_state) {
+      Put(b.pat.cs.base.leaf, k, rec.d(ts, s11, "veg_cs%leafc")[k]);
+      Put(b.pat.cs.base.deadstem, k, rec.d(ts, s11, "veg_cs%deadstemc")[k]);
+    }
     Put(b.pat.canopy.tlai, k, rec.d(ts, s10, "canopystate_vars%tlai_patch")[k]);
     Put(b.pat.canopy.tsai, k, rec.d(ts, s10, "canopystate_vars%tsai_patch")[k]);
     Put(b.in.forc_hgt_u_patch, k, hgt[soilp[k] - 1]);
@@ -2598,6 +2601,138 @@ TEST_P(BgcGroupKCH4, CH4) {
 }
 
 
+// ------------------------------------------------------ chained bgc_s3..s13
+
+/// One step of the BGC after the CNZero/decomposition block, chained:
+/// groups (d) (e) (f) (g), AnnualUpdate, CH4, then (after ELM's
+/// HydrologyDrainage, which touches no BGC member) EcosystemDynLeaching,
+/// VegStructUpdate (on doalb steps, those with bgc_s12) and the balance
+/// checks, from bgc_s3's containers alone, graded at bgc_s13 on every view.
+/// Inputs from outside the containers are each group's, refilled before the
+/// Leaching block (its soil water is after drainage, CH4's before).
+/// Residuals are graded with the groups' scales and ChainScales. Negative control: lwtop *
+/// (1 + 1e-6) at the start of the chain.
+/// Scales the chained replay adds to the groups'. Two quantities are round-
+/// off residues once the inputs are kELM's own rather than ELM's:
+/// - The transport tendency is a difference of pools of ~1e3 over one step,
+///   and the leached integrals sum it to ~1e-21 from terms of ~1e-17. Each
+///   is graded on the pools' own scale, sum_j (|pool_vr| before and after
+///   the transport) dz / dt (per pool, and over every pool for som_leached
+///   and the column outputs): on a cold start pools appear within the step.
+/// - On a cold start, cpool is the residue of ~1e-8 inflow and outflow
+///   (2.8e-20). Its mortality flux is graded on ELM's mortality rate times
+///   the photosynthate inflow psn * dt (GroupDScales' cpool scale), and
+///   ctrunc, which receives it, on psn * dt.
+std::map<std::string, std::vector<double>> ChainScales(const BgcRecording &rec, int ts, const Bench &b) {
+  std::map<std::string, std::vector<double>> m;
+  const std::string s3 = "bgc_s3", s4 = "bgc_s4", s5 = "bgc_s5", s6 = "bgc_s6";
+  const double dt = rec.s(ts, s3, "dt");
+  const auto &dz = rec.param1("dzsoi_decomp");
+  for (const char *e : {"n", "p"}) {
+    std::vector<double> a, a5;
+    int n2 = 0, nq = 0, m2 = 0, mq = 0;
+    const std::string pools = std::string("col_") + e + "s%decomp_" + e + "pools_vr";
+    if (!Record(rec, ts, s4, pools, a, n2, nq) || !Record(rec, ts, s5, pools, a5, m2, mq)) continue;
+    const int nc = static_cast<int>(a.size()) / n2 / nq;
+    std::vector<double> per(nc * nq, 0.0), all(nc, 0.0);
+    for (int c = 0; c < nc; ++c)
+      for (int j = 0; j < n2 && j < static_cast<int>(dz.size()); ++j)
+        for (int q = 0; q < nq; ++q) {
+          const int i = (c * n2 + j) * nq + q;
+          const double x = (std::abs(a[i]) + std::abs(a5[i])) * dz[j] / dt;
+          per[c * nq + q] += x;
+          all[c] += x;
+        }
+    const std::string f = std::string("col_") + e + "f%";
+    m[f + "decomp_" + e + "pools_leached"] = per;
+    m[f + "som_" + e + "_leached"] = all;
+    m[f + e + "outputs"] = all;
+  }
+  const auto &ps = rec.d(ts, s3, "veg_cf%psnsun_to_cpool"), &ph = rec.d(ts, s3, "veg_cf%psnshade_to_cpool");
+  const auto &cp = rec.d(ts, s5, "veg_cs%cpool"), &mc = rec.d(ts, s6, "veg_cf%m_cpool_to_litter");
+  std::vector<double> psn(b.np), mort(b.np);
+  for (int k = 0; k < b.np; ++k) {
+    psn[k] = (ps[k] + ph[k]) * dt;
+    mort[k] = cp[k] != 0.0 ? std::abs(mc[k] / cp[k]) * psn[k] : 0.0;
+  }
+  m["veg_cs%ctrunc"] = psn;
+  m["veg_cf%m_cpool_to_litter"] = mort;
+  return m;
+}
+
+class BgcChain : public ::testing::TestWithParam<std::string> {};
+
+TEST_P(BgcChain, S3ToS13) {
+  BgcRecording rec(GetParam());
+  const std::string t0 = "bgc_s3", t1 = "bgc_s13";
+  const auto steps = rec.Steps(t0, t1);
+  if (steps.empty() || !rec.Has(steps.front(), "bgc_s3:grc_pp%dayl"))
+    GTEST_SKIP() << "no " << t0 << "/" << t1 << " in " << GetParam();
+  auto one = [&](int ts, bool control, Worst &w, std::vector<std::string> &failed, double tol, int &nerr) {
+    Bench b(rec, ts, t0);
+    LoadContainers(rec, ts, t0, b);
+    b.clk.dt = rec.s(ts, t0, "dt");
+    b.clk.dayspyr = rec.s(ts, t0, "dayspyr");
+    b.clk.year = static_cast<int>(rec.s(ts, t0, "year"));
+    b.clk.month = static_cast<int>(rec.s(ts, t0, "mon"));
+    b.clk.day = static_cast<int>(rec.s(ts, t0, "day"));
+    b.clk.secs = static_cast<int>(rec.s(ts, t0, "tod"));
+    b.clk.nstep = static_cast<int>(rec.s(ts, t0, "nstep"));
+    FillGroupD(rec, ts, b, 1.0);
+    if (control) b.par.phen.lwtop *= 1.0 + 1.0e-6;
+    KELM::EcosystemDynGroupD(b.pat, b.col, b.in, b.par, b.clk);
+    FillGroupE(rec, ts, b, 1.0);
+    KELM::SoilLittVertTransp(b.col, b.in, b.par, b.clk);
+    FillGroupF(rec, ts, b, 1.0);
+    KELM::EcosystemDynGroupF(b.pat, b.col, b.in, b.par, b.clk);
+    FillGroupG(rec, ts, b, 0.0);
+    KELM::EcosystemDynGroupG(b.pat, b.col, b.in, b.par, b.clk);
+    KELM::AnnualUpdate(b.pat, b.col, b.in, b.clk);
+    FillCH4(rec, ts, b, 1.0);
+    const auto n = KELM::CH4(b.pat, b.col, b.in, b.par, b.clk);
+    nerr += n.ntran + n.nbal;
+    FillGroupH(rec, ts, b, 1.0);
+    KELM::EcosystemDynLeaching(b.pat, b.col, b.in, b.par, b.clk);
+    if (rec.Has(ts, "bgc_s12:soilp")) {
+      FillVegStruct(rec, ts, b, 1.0, false);
+      KELM::VegStructUpdate(b.pat, b.in, b.par, b.clk);
+    }
+    const auto e = KELM::ColBalanceCheck(b.pat, b.col, b.in, b.clk);
+    nerr += e.ncol_c + e.ncol_n + e.ncol_p;
+    std::map<std::string, std::vector<double>> sc;
+    for (const auto &m : {GroupDScales(rec, ts, b), GroupEScales(rec, ts, b), GroupHScales(rec, ts, b),
+                          BalanceScales(rec, ts, b), CH4Scales(rec, ts, b), ChainScales(rec, ts, b)})
+      for (const auto &kv : m) {
+        auto &v = sc[kv.first];
+        if (v.empty()) v = kv.second;
+        else
+          for (size_t i = 0; i < v.size() && i < kv.second.size(); ++i)
+            v[i] = std::max(std::abs(v[i]), std::abs(kv.second[i]));
+      }
+    CompareContainers(rec, ts, t1, t0, b, w, failed, tol, sc);
+  };
+  // Measured worst over the seven windows: see the commit.
+  const double tol = 1.0e-12;
+  Worst w;
+  std::vector<std::string> failed;
+  int nerr = 0;
+  for (int ts : steps) one(ts, false, w, failed, tol, nerr);
+  std::cout << GetParam() << ": chained bgc_s3..s13 over " << steps.size() << " steps, " << w.n << " values, "
+            << w.v.size() << " views graded, worst " << w.Max() << "\n";
+  for (auto &kv : w.v)
+    if (kv.second > 1.0e-14) std::cout << "  " << kv.first << " " << kv.second << "\n";
+  EXPECT_TRUE(failed.empty()) << failed.size() << " views differ from ELM's " << t1;
+  EXPECT_LT(w.Max(), tol);
+  EXPECT_EQ(nerr, 0) << "ELM's endrun conditions fired";
+  Worst wc;
+  std::vector<std::string> fc;
+  int nc = 0;
+  for (int ts : steps) one(ts, true, wc, fc, 1.0e300, nc);
+  double moved = 0.0;
+  for (auto &kv : wc.v)
+    if (kv.first == "bgcpatch:cf.base.livestem_to_deadstem") moved = kv.second;
+  EXPECT_GT(moved, 1.0e-7) << "negative control did not move livestem_to_deadstem";
+}
 
 std::vector<std::string> Params() {
   auto p = BinaryPaths();
@@ -2617,6 +2752,7 @@ INSTANTIATE_TEST_SUITE_P(Recordings, BgcVegStruct, ::testing::ValuesIn(Params())
 INSTANTIATE_TEST_SUITE_P(Recordings, BgcBalance, ::testing::ValuesIn(Params()));
 INSTANTIATE_TEST_SUITE_P(Recordings, BgcGroupIAnnual, ::testing::ValuesIn(Params()));
 INSTANTIATE_TEST_SUITE_P(Recordings, BgcGroupKCH4, ::testing::ValuesIn(Params()));
+INSTANTIATE_TEST_SUITE_P(Recordings, BgcChain, ::testing::ValuesIn(Params()));
 
 }  // namespace
 
