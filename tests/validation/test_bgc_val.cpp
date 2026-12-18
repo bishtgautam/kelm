@@ -68,6 +68,8 @@
 #include "biogeophys/HydrologyNoDrainageCNImpl.h"
 #include "biogeophys/SoilMoistStressImpl.h"
 #include "biogeophys/ActiveLayerImpl.h"
+#include "biogeophys/DaylengthImpl.h"
+#include "main/AccumulImpl.h"
 #include "utils/DiagnosticReader.h"
 
 #include <Kokkos_Core.hpp>
@@ -3354,6 +3356,60 @@ TEST_P(BgcBiophysicsCN, ActiveLayer) {
           std::to_string(thawed_bottom) + ", control moved alt at " + std::to_string(ctl_moved));
   EXPECT_LT(w.Max(), 1.0e-14);
   EXPECT_EQ(ctl_moved, steps) << "the frozen-soil control did not move alt";
+}
+
+/// The BGC accumulators and day length (B7a). UpdateAccVars runs at the end
+/// of step ts on that step's topounit rain + snow, so bgc_s0 of ts+1 holds
+/// the means bgc_s0 of ts held, updated once: replayed through
+/// RunMeanUpdate (periods 10 and 60 days in steps). Day length: ELM's
+/// prev_dayl at ts+1 is its dayl at ts (UpdateDaylength's roll), replayed
+/// through UpdateDaylengthCell with the declination that reproduces dayl
+/// at ts+1 -- the recording has no declination, so this grades the roll,
+/// not Daylength (graded by the photosynthesis forcing replays). Negative
+/// control: precipitation * (1 + 1e-6).
+TEST_P(BgcBiophysicsCN, AccumulatorsAndDaylength) {
+  BgcRecording rec(GetParam());
+  Worst w;
+  int steps = 0, wet = 0;
+  double ctl = 0.0;
+  for (int ts : rec.r.timesteps()) {
+    if (!rec.Has(ts, "bgc_s0:top_af%prec10d") || !rec.Has(ts + 1, "bgc_s0:top_af%prec10d")) continue;
+    const std::string t = "bgc_s0";
+    const double dt = rec.s(ts, t, "dt");
+    const int nstep = static_cast<int>(rec.s(ts, t, "nstep"));
+    const double prec = rec.d(ts, t, "atm2lnd_vars%forc_rain_not_downscaled_grc")[0] +
+                        rec.d(ts, t, "atm2lnd_vars%forc_snow_not_downscaled_grc")[0];
+    if (prec > 0.0 && nstep > 0) ++wet;
+    const int p10 = static_cast<int>(10.0 * 86400.0 / dt), p60 = static_cast<int>(60.0 * 86400.0 / dt);
+    const double a10 = KELM::RunMeanUpdate(rec.d(ts, t, "top_af%prec10d")[0], prec, nstep, p10);
+    const double a60 = KELM::RunMeanUpdate(rec.d(ts, t, "top_af%prec60d")[0], prec, nstep, p60);
+    w.Add("prec10d", a10, rec.d(ts + 1, t, "top_af%prec10d")[0]);
+    w.Add("prec60d", a60, rec.d(ts + 1, t, "top_af%prec60d")[0]);
+    ctl = std::max(ctl, RelErr(KELM::RunMeanUpdate(rec.d(ts, t, "top_af%prec10d")[0], prec * (1.0 + 1.0e-6), nstep, p10),
+                               rec.d(ts + 1, t, "top_af%prec10d")[0]));
+
+    // Day length roll, on the device.
+    const double lat = rec.d(ts, t, "grc_pp%lat")[0];
+    const double dnext = rec.d(ts + 1, t, "grc_pp%dayl")[0];
+    // The declination whose day length is dnext (the inverse of Daylength).
+    const double decl = std::atan(-std::cos(dnext / (2.0 * 13750.9871)) / std::tan(lat));
+    KELM::Array1DReal vlat("lat", 1), vd("dayl", 1), vp("prev", 1);
+    PutAll(vlat, {lat});
+    PutAll(vd, {rec.d(ts, t, "grc_pp%dayl")[0]});
+    PutAll(vp, {rec.d(ts, t, "grc_pp%prev_dayl")[0]});
+    Kokkos::parallel_for("UpdateDaylength", 1, KOKKOS_LAMBDA(const int g) {
+      KELM::UpdateDaylengthCell(g, vlat, decl, false, vd, vp);
+    });
+    Kokkos::fence();
+    w.Add("prev_dayl", Unload(vp, 1, 1, 1)[0], rec.d(ts + 1, t, "grc_pp%prev_dayl")[0]);
+    w.AddScaled("dayl [s abs]", Unload(vd, 1, 1, 1)[0], dnext, 1.0e9);
+    ++steps;
+  }
+  ASSERT_GT(steps, 10);
+  w.Print(GetParam() + ": accumulators over " + std::to_string(steps) + " steps (" + std::to_string(wet) +
+          " with precipitation), control " + std::to_string(ctl));
+  EXPECT_LT(w.Max(), 1.0e-14);
+  if (wet > 0) EXPECT_GT(ctl, 1.0e-12) << "the precipitation control did not move prec10d";
 }
 
 std::vector<std::string> Params() {
