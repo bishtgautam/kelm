@@ -192,6 +192,7 @@ void CanopyFluxesPatch(int p,
   // BGC mode (B7a): the converged Photosynthesis outputs, kept like rssun.
   double psnsun_val = 0.0, psnsha_val = 0.0, lmrsun_val = 0.0, lmrsha_val = 0.0;
   double sv_psnsun = 0.0, sv_psnsha = 0.0, sv_lmrsun = 0.0, sv_lmrsha = 0.0;
+  double ch4cond_val = 0.0, sv_ch4cond = 0.0;  // ELM: CanopyFluxes grnd_ch4_cond (use_lch4)
   double num_iter_val = 0.0;
 
   // Last-iteration values (always updated)
@@ -247,6 +248,7 @@ void CanopyFluxesPatch(int p,
 
     const double rah_below = 1.0 / (csoilcn * uaf);
     const double raw_below = rah_below;
+    ch4cond_val = 1.0 / (raw_above + raw_below);
 
     // ── Stomatal resistance for this iterate ────────────────────────
     //
@@ -505,6 +507,7 @@ void CanopyFluxesPatch(int p,
         sv_rssha = rssha_val;
         sv_psnsun = psnsun_val; sv_psnsha = psnsha_val;
         sv_lmrsun = lmrsun_val; sv_lmrsha = lmrsha_val;
+        sv_ch4cond = ch4cond_val;
         num_iter_val = static_cast<double>(it + 2);
         // ELM drops a converged patch from the iteration filter, so it
         // iterates no further. Everything read after the loop is restored
@@ -559,6 +562,7 @@ void CanopyFluxesPatch(int p,
     psnsha_val    = sv_psnsha;
     lmrsun_val    = sv_lmrsun;
     lmrsha_val    = sv_lmrsha;
+    ch4cond_val   = sv_ch4cond;
   }
 
   // ================================================================
@@ -662,6 +666,7 @@ void CanopyFluxesPatch(int p,
 
   // ── BGC mode (B7a): ELM's photosyns_vars psn/lmr, as the converged
   // iteration's Photosynthesis calls left them ──
+  if (patch.ch4cond.grnd_ch4_cond.data() != nullptr) patch.ch4cond.grnd_ch4_cond(p) = ch4cond_val;
   if (usePhotosynthesis && patch.photoCN.psnsun.data() != nullptr) {
     patch.photoCN.psnsun(p) = psnsun_val;
     patch.photoCN.psnsha(p) = psnsha_val;

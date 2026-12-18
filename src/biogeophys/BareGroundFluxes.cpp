@@ -53,7 +53,7 @@ void ComputeBareGroundFluxes(_p_kELM &elm) {
           patch.q_ref2m(p)        = 0.0;
           patch.rh_ref2m(p)       = 0.0;
 
-          BareGroundFluxesPatch(p, col, patch);
+          BareGroundFluxesPatch(p, col, patch, patch.ch4cond.grnd_ch4_cond);
         }
       });
   Kokkos::fence();

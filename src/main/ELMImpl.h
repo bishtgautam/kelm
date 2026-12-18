@@ -308,6 +308,7 @@ struct _p_kELM {
     bgcPatch = BgcPatchData(numNaturalPatches, d);
     bgcColumn = BgcColumnData(numNaturalColumns, d);
     naturalPatch.photoCN.Allocate(numNaturalPatches);  // B7a: CanopyFluxes stores psn/lmr
+    naturalPatch.ch4cond.Allocate(numNaturalPatches);  // B7a: the flux kernels store grnd_ch4_cond
     bgcAllocated = true;
   }
 

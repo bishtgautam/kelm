@@ -98,8 +98,8 @@ protected:
   /// its converged psn/lmr, and grade them against the bgc_s0 boundary of
   /// the same step (nothing between CanopyFluxes and EcosystemDynNoLeaching1
   /// writes them). Returns the worst relative error, or -1 if not graded.
-  double bgc_photo_ = -1.0;
-  int bgc_graded_ = 0;
+  double bgc_photo_ = -1.0, bgc_cond_ = -1.0;
+  int bgc_graded_ = 0, bgc_cond_n_ = 0;
 
   void validate_timestep(int ts, bool photo = false, bool bgc = false) {
     auto inputs = reader().get_inputs("canflx", ts);
@@ -178,6 +178,28 @@ protected:
     kELMComputeCanopyFluxes(elm, DTIME, &ierr);
     ASSERT_EQ(ierr, KELM_SUCCESS);
 
+    if (bgc) {
+      // B7a: the CH4 model's ground conductance, against bgc_s0 of the same
+      // step (nothing between the flux kernels and EcosystemDyn writes it).
+      const auto &soilp = reader().get(ts, "bgc_s0:soilp").idata;
+      const auto &ref = reader().get(ts, "bgc_s0:ch4_vars%grnd_ch4_cond_patch").data1d;
+      std::vector<double> got(numNatPatch_);
+      kELMGetGrndCh4Cond(elm, got.data(), numNatPatch_, &ierr);
+      ASSERT_EQ(ierr, KELM_SUCCESS);
+      for (size_t k = 0; k < soilp.size(); ++k) {
+        int i = -1;
+        for (int n = 0; n < numNatPatch_; ++n)
+          if (natural_patch_idx_[n] == soilp[k] - 1) i = n;
+        ASSERT_GE(i, 0);
+        if (fvn_nat[i] == 0) continue;
+        const double e = ref[k], a = got[i];
+        const double r = (a == e) ? 0.0 : std::abs(a - e) / std::max(1.0e-30, std::abs(e));
+        bgc_cond_ = std::max(bgc_cond_, r);
+        ++bgc_cond_n_;
+        EXPECT_LT(r, RTOL) << "grnd_ch4_cond ts " << ts << " patch " << soilp[k]
+                           << ": kELM " << a << " ELM " << e;
+      }
+    }
     if (bgc) {
       const auto &soilp = reader().get(ts, "bgc_s0:soilp").idata;
       struct Q { const char *label; Getter1D get; };
@@ -303,7 +325,8 @@ TEST_F(CanFlxValidation, BgcConvergedPhotosynthesis) {
     psn_max = std::max(psn_max, m);
   }
   std::cout << "  " << steps << " steps (" << day << " with psnsun > 0, max " << psn_max << "), " << bgc_graded_
-            << " psn/lmr values, worst relative " << bgc_photo_ << "\n";
+            << " psn/lmr values, worst relative " << bgc_photo_ << "; grnd_ch4_cond "
+            << bgc_cond_n_ << " values, worst " << bgc_cond_ << "\n";
   EXPECT_GT(day, 10);
 }
 #else

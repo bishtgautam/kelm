@@ -40,7 +40,8 @@ template <class Col, class Patch>
 KOKKOS_INLINE_FUNCTION
 void BareGroundFluxesPatch(int p,
                            const Col &col,
-                           const Patch &patch) {
+                           const Patch &patch,
+                           const Array1DReal &grnd_ch4_cond = Array1DReal()) {
   using Kokkos::fmax;
   using Kokkos::fmin;
 
@@ -151,6 +152,8 @@ void BareGroundFluxesPatch(int p,
   const double ram = 1.0 / (ustar * ustar / um);
   const double rah = 1.0 / (temp1 * ustar);
   const double raw = 1.0 / (temp2 * ustar);
+  // BGC mode (B7a): the CH4 model's ground conductance (use_lch4).
+  if (grnd_ch4_cond.data() != nullptr) grnd_ch4_cond(p) = 1.0 / raw;
 
   const double raih = forc_rho * CPAIR / rah;
 
