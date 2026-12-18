@@ -151,13 +151,15 @@ kELMErrorCode ActivateIndex(_p_kELM &elm, size_t idx) {
     return KELM_ERR_INTERNAL;
   }
 
-  if (f.lake2d > 0 || f.glc2d > 0 || f.source2d.data() != nullptr) {
+  if (f.lake2d > 0 || f.glc2d > 0 || f.source2d.data() != nullptr || f.bgc_nlev > 0) {
     // Multi-level: the source's level extent is only known once allocated;
     // a lake-only field is on levlak, a glacier-only one on levgrnd.
     if (f.lake2d > 0) {
       f.nlev = NLEVLAK;
     } else if (f.glc2d > 0) {
       f.nlev = NLEVGRND;
+    } else if (f.bgc_nlev > 0) {
+      f.nlev = f.bgc_nlev;
     } else {
       if (static_cast<int>(f.source2d.extent(0)) < elm.numNaturalColumns ||
           f.source2d.extent(1) == 0) {
@@ -1734,6 +1736,10 @@ void HistoryAccumulate(_p_kELM &elm) {
       if (f.source2d.data() != nullptr) {
         k.ss0 = static_cast<long>(f.source2d.stride_0());
         k.ss1 = static_cast<long>(f.source2d.stride_1());
+      } else if (f.bgc_src != nullptr) {
+        k.src = f.bgc_src;
+        k.ss0 = f.bgc_s0;
+        k.ss1 = f.bgc_s1;
       }
       k.flag = static_cast<int>(f.avgflag);
       k.nlev = f.nlev;
@@ -1778,7 +1784,8 @@ void HistoryAccumulate(_p_kELM &elm) {
     HistKernel1D k;
     std::memset(&k, 0, sizeof(k));
     k.hbuf = f.hbuf.data();
-    k.src = f.source.data();
+    k.src = (f.bgc_src != nullptr) ? f.bgc_src : f.source.data();
+    k.sst = (f.bgc_src != nullptr) ? f.bgc_s0 : 1;
     // No natural source: an urban-only field (its natural value is unused).
     k.no_natural = (k.src == nullptr);
     k.src2 = f.source2.data();
@@ -1962,6 +1969,7 @@ void RunHistKernel1D(_p_kELM &elm, const Kokkos::View<HistKernel1D *> &k1, int n
           const AvgFlag flag = static_cast<AvgFlag>(k.flag);
           const LakeRule rule = static_cast<LakeRule>(k.rule);
           const UrbanRule urule = static_cast<UrbanRule>(k.urule);
+          const long sst = (k.sst > 0) ? k.sst : 1;
           Real val;
           if (k.no_natural) {
             val = 0.0;
@@ -1971,11 +1979,11 @@ void RunHistKernel1D(_p_kELM &elm, const Kokkos::View<HistKernel1D *> &k1, int n
             const int p0 = col_pfti(c);
             for (int pi = 0; pi < np; ++pi) {
               const int p = p0 + pi;
-              if (wtcol(p) > 0.0) acc += k.src[p] * wtcol(p);
+              if (wtcol(p) > 0.0) acc += k.src[p * sst] * wtcol(p);
             }
             val = acc;
           } else {
-            val = k.is_product ? k.src[c] * k.src2[c] : k.src[c];
+            val = k.is_product ? k.src[c * sst] * k.src2[c] : k.src[c * sst];
           }
           if (k.natural_zero) val = 0.0;
           if (k.cell_value) {

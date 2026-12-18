@@ -2377,7 +2377,8 @@ KELM_EXTERN void kELMAllocateCells(kELMType elm, int numCells, kELMErrorCode *st
 /// (elm_varpar nlevdecomp, nlevdecomp_full, ndecomp_pools,
 /// ndecomp_cascade_transitions). Views start at SPVAL, as ELM allocates them.
 /// Call once after kELMCreate, in BGC mode only: SP runs leave the
-/// containers empty, so their restart files are unchanged.
+/// containers empty, so their restart files are unchanged. It also registers
+/// the BGC history fields (B10), so call it before kELMHistoryActivateDefaults.
 KELM_EXTERN void kELMAllocateBgc(kELMType elm, int nlevdecomp, int nlevdecomp_full,
                                  int ndecomp_pools, int ndecomp_cascade_transitions,
                                  kELMErrorCode *status);

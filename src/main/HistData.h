@@ -104,6 +104,13 @@ struct HistFieldDef {
   // where the cell has no natural landunit.
   int nlev = 0;
   Array2DReal source2d;
+  // A BGC container view, possibly one pool/transition slice of it (B10):
+  // a raw pointer with element strides, since a slice of a LayoutRight view
+  // is strided. Set by RegisterBgcHistoryField (BgcHistory.cpp), after
+  // kELMAllocateBgc; the containers outlive the masterlist.
+  const Real *bgc_src = nullptr;
+  long bgc_s0 = 1, bgc_s1 = 0;
+  int bgc_nlev = 0;  // > 0: a (column, level) field
   Array2DReal hbuf2d;
   std::string levdim;  // the file's level dimension name, e.g. "levgrnd"
   // Lake-only multi-level field (1: t_lake, 2: lake_icefrac on levlak): the
@@ -176,6 +183,7 @@ struct HistKernel1D {
   int flag, rule, grule, urule;
   bool no_natural, is_product, patch_level, natural_zero, cell_value;
   bool lake_only, glc_only, urban_none, urban_only, urban_product, scaled;
+  long sst;  // src's element stride (a BGC slice); 0 means contiguous
 };
 struct HistKernel2D {
   Real *hbuf;

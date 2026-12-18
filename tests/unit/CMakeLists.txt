@@ -241,6 +241,11 @@ if(Python3_FOUND)
         add_test(NAME BgcCNZeroSync
                  COMMAND ${Python3_EXECUTABLE}
                          ${PROJECT_SOURCE_DIR}/tools/gen_bgc_cnzero.py --elm ${KELM_ELM_SRC} --check)
+        # The BGC history list is generated from ELM's hist_addfld calls
+        # through CNZero.inc's labels: fail if either changed without it.
+        add_test(NAME BgcHistorySync
+                 COMMAND ${Python3_EXECUTABLE}
+                         ${PROJECT_SOURCE_DIR}/tools/gen_bgc_history.py --elm ${KELM_ELM_SRC} --check)
     endif()
 endif()
 
@@ -296,3 +301,20 @@ target_link_libraries(test_glacier_surface
 )
 
 add_test(NAME GlacierSurfaceTests COMMAND test_glacier_surface)
+
+# BGC history (B10): registration after kELMAllocateBgc, SP unchanged,
+# sliced pool/transition sources, and the ELM h0 reference list.
+add_executable(test_bgc_history
+    test_bgc_history.cpp
+)
+
+target_link_libraries(test_bgc_history
+    kelm
+    kokkoscore
+    gtest
+)
+target_compile_definitions(test_bgc_history PRIVATE
+    KELM_BGC_H0_FIELDS="${PROJECT_SOURCE_DIR}/tools/bgc_h0_fields.txt"
+    KELM_BGC_HISTORY_INC="${PROJECT_SOURCE_DIR}/src/main/BgcHistory.inc")
+
+add_test(NAME BgcHistoryTests COMMAND test_bgc_history)

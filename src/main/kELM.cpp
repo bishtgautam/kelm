@@ -48,6 +48,7 @@ void ComputeCanopyTemperature(_p_kELM &elm);
 void ComputeBareGroundFluxes(_p_kELM &elm);
 void ComputeCanopyFluxes(_p_kELM &elm, const Real dtime);
 void RegisterAllHistoryFields(_p_kELM &elm); // History.cpp
+void RegisterBgcHistoryFields(_p_kELM &elm); // BgcHistory.cpp
 }
 
 // The public opaque handle points to the internal implementation struct.
@@ -4047,6 +4048,7 @@ void kELMAllocateBgc(kELMType elm, int nlevdecomp, int nlevdecomp_full,
     d.ndecomp_pools = ndecomp_pools;
     d.ndecomp_cascade_transitions = ndecomp_cascade_transitions;
     elm->AllocateBgc(d);
+    KELM::RegisterBgcHistoryFields(*elm);  // B10: BGC mode only
     *status = KELM_SUCCESS;
   } catch (...) { *status = KELM_ERR_INTERNAL; }
 }

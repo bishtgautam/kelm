@@ -1,0 +1,399 @@
+# ELM BGC h0 fields kELM SP does not write: name | dims | units | cell_methods | long_name
+# Read off brazil_bgc_nrm10.elm.h0.0051-01.nc (I1850CNPRDCTCBC, 1x1_brazil, normal mode).
+ACTUAL_IMMOB | time,lndgrid | gN/m^2/s | time: mean | actual N immobilization
+ACTUAL_IMMOB_P | time,lndgrid | gP/m^2/s | time: mean | actual P immobilization
+ADSORBTION_P | time,lndgrid | gP/m^2/s | time: mean | adsorb P flux
+AGNPP | time,lndgrid | gC/m^2/s | time: mean | aboveground NPP
+AGWDNPP | time,lndgrid | gC/m^2/s | time: mean | aboveground wood NPP
+ALT | time,lndgrid | m | time: mean | current active layer thickness
+ALTMAX | time,lndgrid | m | time: mean | maximum annual active layer thickness
+ALTMAX_LASTYEAR | time,lndgrid | m | time: mean | maximum prior year active layer thickness
+AR | time,lndgrid | gC/m^2/s | time: mean | autotrophic respiration (MR + GR)
+AVAILC | time,lndgrid | gC/m^2/s | time: mean | C flux available for allocation
+AVAIL_RETRANSP | time,lndgrid | gP/m^2/s | time: mean | P flux available from retranslocation pool
+BAF_CROP | time,lndgrid | proportion/sec | time: mean | fractional area burned for crop
+BAF_PEATF | time,lndgrid | proportion/sec | time: mean | fractional area burned in peatland
+BGNPP | time,lndgrid | gC/m^2/s | time: mean | belowground NPP
+BIOCHEM_PMIN | time,lndgrid | gP/m^2/s | time: mean | biochemical rate of P mineralization
+BIOCHEM_PMIN_TO_PLANT | time,lndgrid | gP/m^2/s | time: mean | plant uptake of biochemical P mineralization
+BTRAN_DAILY_MIN | time,lndgrid | unitless | time: mean | daily minimum of transpiration beta factor
+BUILDHEAT | time,lndgrid | W/m^2 | time: mean | heat flux from urban building interior to walls and roof
+CH4PROD | time,lndgrid | gC/m2/s | time: mean | Gridcell total production of CH4
+CH4_SURF_AERE_SAT | time,lndgrid | mol/m2/s | time: mean | aerenchyma surface CH4 flux for inundated area; (+ to atm)
+CH4_SURF_AERE_UNSAT | time,lndgrid | mol/m2/s | time: mean | aerenchyma surface CH4 flux for non-inundated area; (+ to atm)
+CH4_SURF_DIFF_SAT | time,lndgrid | mol/m2/s | time: mean | diffusive surface CH4 flux for inundated / lake area; (+ to atm)
+CH4_SURF_DIFF_UNSAT | time,lndgrid | mol/m2/s | time: mean | diffusive surface CH4 flux for non-inundated area; (+ to atm)
+CH4_SURF_EBUL_SAT | time,lndgrid | mol/m2/s | time: mean | ebullition surface CH4 flux for inundated / lake area; (+ to atm)
+CH4_SURF_EBUL_UNSAT | time,lndgrid | mol/m2/s | time: mean | ebullition surface CH4 flux for non-inundated area; (+ to atm)
+CMASS_BALANCE_ERROR | time,lndgrid | gC/m^2 | time: mean | Gridcell carbon mass balance error
+COL_PTRUNC | time,lndgrid | gP/m^2 | time: mean | column-level sink for P truncation
+CONC_CH4_SAT | time,levgrnd,lndgrid | mol/m3 | time: mean | CH4 soil Concentration for inundated / lake area
+CONC_CH4_UNSAT | time,levgrnd,lndgrid | mol/m3 | time: mean | CH4 soil Concentration for non-inundated area
+CONC_O2_SAT | time,levgrnd,lndgrid | mol/m3 | time: mean | O2 soil Concentration for inundated / lake area
+CONC_O2_UNSAT | time,levgrnd,lndgrid | mol/m3 | time: mean | O2 soil Concentration for non-inundated area
+CPOOL | time,lndgrid | gC/m^2 | time: mean | temporary photosynthate C pool
+CWDC | time,lndgrid | gC/m^2 | time: mean | CWD C
+CWDC_HR | time,lndgrid | gC/m^2/s | time: mean | coarse woody debris C heterotrophic respiration
+CWDC_LOSS | time,lndgrid | gC/m^2/s | time: mean | coarse woody debris C loss
+CWDC_TO_LITR2C | time,lndgrid | gC/m^2/s | time: mean | decomp. of coarse woody debris C to litter 2 C
+CWDC_TO_LITR3C | time,lndgrid | gC/m^2/s | time: mean | decomp. of coarse woody debris C to litter 3 C
+CWDC_vr | time,levdcmp,lndgrid | gC/m^3 | time: mean | CWD C (vertically resolved)
+CWDN | time,lndgrid | gN/m^2 | time: mean | CWD N
+CWDN_TO_LITR2N | time,lndgrid | gN/m^2 | time: mean | decomp. of coarse woody debris N to litter 2 N
+CWDN_TO_LITR3N | time,lndgrid | gN/m^2 | time: mean | decomp. of coarse woody debris N to litter 3 N
+CWDN_vr | time,levdcmp,lndgrid | gN/m^3 | time: mean | CWD N (vertically resolved)
+CWDP | time,lndgrid | gP/m^2 | time: mean | CWD P
+CWDP_TO_LITR2P | time,lndgrid | gP/m^2 | time: mean | decomp. of coarse woody debris P to litter 2 N
+CWDP_TO_LITR3P | time,lndgrid | gP/m^2 | time: mean | decomp. of coarse woody debris P to litter 3 N
+CWDP_vr | time,levdcmp,lndgrid | gP/m^3 | time: mean | CWD P (vertically resolved)
+DEADCROOTC | time,lndgrid | gC/m^2 | time: mean | dead coarse root C
+DEADCROOTN | time,lndgrid | gN/m^2 | time: mean | dead coarse root N
+DEADCROOTP | time,lndgrid | gP/m^2 | time: mean | dead coarse root P
+DEADSTEMC | time,lndgrid | gC/m^2 | time: mean | dead stem C
+DEADSTEMN | time,lndgrid | gN/m^2 | time: mean | dead stem N
+DEADSTEMP | time,lndgrid | gP/m^2 | time: mean | dead stem P
+DENIT | time,lndgrid | gN/m^2/s | time: mean | total rate of denitrification
+DESORPTION_P | time,lndgrid | gP/m^2/s | time: mean | desorp P flux
+DISPVEGC | time,lndgrid | gC/m^2 | time: mean | displayed veg carbon, excluding storage and cpool
+DISPVEGN | time,lndgrid | gN/m^2 | time: mean | displayed vegetation nitrogen
+DISPVEGP | time,lndgrid | gP/m^2 | time: mean | displayed vegetation phosphorus
+DWT_CONV_CFLUX_DRIBBLED | time,lndgrid | gC/m^2/s | time: mean | conversion C flux (immediate loss to atm), dribbled throughout the year
+DWT_CONV_CFLUX_GRC | time,lndgrid | gC/m^2/s | time: mean | conversion C flux (immediate loss to atm) (0 at all times except first timestep of year)
+DWT_CONV_NFLUX_GRC | time,lndgrid | gN/m^2/s | time: mean | conversion C flux (immediate loss to atm) (0 at all times except first timestep of year)
+DWT_CONV_PFLUX_GRC | time,lndgrid | gP/m^2/s | time: mean | conversion C flux (immediate loss to atm) (0 at all times except first timestep of year)
+DWT_SLASH_CFLUX | time,lndgrid | gC/m^2/s | time: mean | slash C flux to litter and CWD due to land use
+DWT_SLASH_NFLUX | time,lndgrid | gN/m^2/s | time: mean | slash N flux to litter and CWD due to land use
+DWT_SLASH_PFLUX | time,lndgrid | gP/m^2/s | time: mean | slash P flux to litter and CWD due to land use
+EFLX_LH_TOT_R | time,lndgrid | W/m^2 | time: mean | Rural total evaporation
+EFLX_LH_TOT_U | time,lndgrid | W/m^2 | time: mean | Urban total evaporation
+ER | time,lndgrid | gC/m^2/s | time: mean | total ecosystem respiration, autotrophic + heterotrophic
+FAREA_BURNED | time,lndgrid | proportion | time: mean | timestep fractional area burned
+FCH4 | time,lndgrid | kgC/m2/s | time: mean | Gridcell surface CH4 flux to atmosphere (+ to atm)
+FCH4TOCO2 | time,lndgrid | gC/m2/s | time: mean | Gridcell oxidation of CH4 to CO2
+FCH4_DFSAT | time,lndgrid | kgC/m2/s | time: mean | CH4 additional flux due to changing fsat, vegetated landunits only
+FGR12 | time,lndgrid | W/m^2 | time: mean | heat flux between soil layers 1 and 2
+FGR_R | time,lndgrid | W/m^2 | time: mean | Rural heat flux into soil/snow including snow melt and snow light transmission
+FGR_U | time,lndgrid | W/m^2 | time: mean | Urban heat flux into soil/snow including snow melt
+FINUNDATED | time,lndgrid | 1 | time: mean | fractional inundated area of vegetated columns
+FINUNDATED_LAG | time,lndgrid | 1 | time: mean | time-lagged inundated fraction of vegetated columns
+FIRA_R | time,lndgrid | W/m^2 | time: mean | Rural net infrared (longwave) radiation
+FIRE_R | time,lndgrid | W/m^2 | time: mean | Rural emitted infrared (longwave) radiation
+FIRE_U | time,lndgrid | W/m^2 | time: mean | Urban emitted infrared (longwave) radiation
+FPG | time,lndgrid | proportion | time: mean | fraction of potential gpp due to N limitation
+FPG_P | time,lndgrid | proportion | time: mean | fraction of potential gpp due to P limitation
+FPI | time,lndgrid | proportion | time: mean | fraction of potential immobilization of nitrogen
+FPI_P | time,lndgrid | proportion | time: mean | fraction of potential immobilization of phosphorus
+FPI_P_vr | time,levdcmp,lndgrid | proportion | time: mean | fraction of potential immobilization of phosphorus
+FPI_vr | time,levdcmp,lndgrid | proportion | time: mean | fraction of potential immobilization of nitrogen
+FPSN | time,lndgrid | umol/m2s | time: mean | photosynthesis
+FPSN_WC | time,lndgrid | umol/m2s | time: mean | Rubisco-limited photosynthesis
+FPSN_WJ | time,lndgrid | umol/m2s | time: mean | RuBP-limited photosynthesis
+FPSN_WP | time,lndgrid | umol/m2s | time: mean | Product-limited photosynthesis
+FROOTC | time,lndgrid | gC/m^2 | time: mean | fine root C
+FROOTC_ALLOC | time,lndgrid | gC/m^2/s | time: mean | fine root C allocation
+FROOTC_LOSS | time,lndgrid | gC/m^2/s | time: mean | fine root C loss
+FROOTN | time,lndgrid | gN/m^2 | time: mean | fine root N
+FROOTP | time,lndgrid | gP/m^2 | time: mean | fine root P
+FSA_R | time,lndgrid | W/m^2 | time: mean | Rural absorbed solar radiation
+FSA_U | time,lndgrid | W/m^2 | time: mean | Urban absorbed solar radiation
+FSDSNDLN | time,lndgrid | W/m^2 | time: mean | direct nir incident solar radiation at local noon
+FSDSVDLN | time,lndgrid | W/m^2 | time: mean | direct vis incident solar radiation at local noon
+FSDSVILN | time,lndgrid | W/m^2 | time: mean | diffuse vis incident solar radiation at local noon
+FSH_R | time,lndgrid | W/m^2 | time: mean | Rural sensible heat
+FSM | time,lndgrid | W/m^2 | time: mean | snow melt heat flux
+FSM_R | time,lndgrid | W/m^2 | time: mean | Rural snow melt heat flux
+FSM_U | time,lndgrid | W/m^2 | time: mean | Urban snow melt heat flux
+FSRNDLN | time,lndgrid | W/m^2 | time: mean | direct nir reflected solar radiation at local noon
+FSRVDLN | time,lndgrid | W/m^2 | time: mean | direct vis reflected solar radiation at local noon
+F_CO2_SOIL | time,lndgrid | gC/m^2/s | time: mean | total soil-atm. CO2 exchange
+F_CO2_SOIL_vr | time,levdcmp,lndgrid | gC/m^3/s | time: mean | total vertically resolved soil-atm. CO2 exchange
+F_DENIT | time,lndgrid | gN/m^2/s | time: mean | denitrification flux
+F_DENIT_vr | time,levdcmp,lndgrid | gN/m^3/s | time: mean | denitrification flux
+F_N2O_DENIT | time,lndgrid | gN/m^2/s | time: mean | denitrification N2O flux
+F_N2O_NIT | time,lndgrid | gN/m^2/s | time: mean | nitrification N2O flux
+F_NIT | time,lndgrid | gN/m^2/s | time: mean | nitrification flux
+F_NIT_vr | time,levdcmp,lndgrid | gN/m^3/s | time: mean | nitrification flux
+GC_HEAT1 | time,lndgrid | J/m^2 | time: mean | initial gridcell total heat content
+GC_ICE1 | time,lndgrid | mm | time: mean | initial gridcell total ice content
+GC_LIQ1 | time,lndgrid | mm | time: mean | initial gridcell total liq content
+GPP | time,lndgrid | gC/m^2/s | time: mean | gross primary production
+GR | time,lndgrid | gC/m^2/s | time: mean | total growth respiration
+GROSS_NMIN | time,lndgrid | gN/m^2/s | time: mean | gross rate of N mineralization
+GROSS_PMIN | time,lndgrid | gP/m^2/s | time: mean | gross rate of P mineralization
+HC | time,lndgrid | MJ/m2 | time: mean | heat content of soil/snow/lake
+HCSOI | time,lndgrid | MJ/m2 | time: mean | soil heat content
+HR | time,lndgrid | gC/m^2/s | time: mean | total heterotrophic respiration
+HR_vr | time,levdcmp,lndgrid | gC/m^3/s | time: mean | total vertically resolved heterotrophic respiration
+HTOP | time,lndgrid | m | time: mean | canopy top
+LABILEP | time,lndgrid | gP/m^2 | time: mean | soil Labile P
+LABILEP_TO_SECONDP | time,lndgrid | gP/m^2/s | time: mean | LABILE P TO SECONDARY MINERAL P
+LABILEP_vr | time,levdcmp,lndgrid | gp/m^3 | time: mean | soil labile P (vert. res.)
+LAND_UPTAKE | time,lndgrid | gC/m^2/s | time: mean | NEE minus LAND_USE_FLUX, negative for update
+LAND_USE_FLUX | time,lndgrid | gC/m^2/s | time: mean | total C emitted from land cover conversion and wood product pools
+LEAFC | time,lndgrid | gC/m^2 | time: mean | leaf C
+LEAFC_ALLOC | time,lndgrid | gC/m^2/s | time: mean | leaf C allocation
+LEAFC_LOSS | time,lndgrid | gC/m^2/s | time: mean | leaf C loss
+LEAFC_TO_LITTER | time,lndgrid | gC/m^2/s | time: mean | leaf C litterfall
+LEAFN | time,lndgrid | gN/m^2 | time: mean | leaf N
+LEAFP | time,lndgrid | gP/m^2 | time: mean | leaf P
+LEAF_MR | time,lndgrid | gC/m^2/s | time: mean | leaf maintenance respiration
+LFC2 | time,lndgrid | per sec | time: mean | conversion area fraction of BET and BDT that burned
+LITFALL | time,lndgrid | gC/m^2/s | time: mean | litterfall (leaves and fine roots)
+LITHR | time,lndgrid | gC/m^2/s | time: mean | litter heterotrophic respiration
+LITR1C | time,lndgrid | gC/m^2 | time: mean | LITR1 C
+LITR1C_TO_SOIL1C | time,lndgrid | gC/m^2/s | time: mean | decomp. of litter 1 C to soil 1 C
+LITR1C_vr | time,levdcmp,lndgrid | gC/m^3 | time: mean | LITR1 C (vertically resolved)
+LITR1N | time,lndgrid | gN/m^2 | time: mean | LITR1 N
+LITR1N_TNDNCY_VERT_TRANS | time,levdcmp,lndgrid | gN/m^3/s | time: mean | litter 1 N tendency due to vertical transport
+LITR1N_TO_SOIL1N | time,lndgrid | gN/m^2 | time: mean | decomp. of litter 1 N to soil 1 N
+LITR1N_vr | time,levdcmp,lndgrid | gN/m^3 | time: mean | LITR1 N (vertically resolved)
+LITR1P | time,lndgrid | gP/m^2 | time: mean | LITR1 P
+LITR1P_TNDNCY_VERT_TRANS | time,levdcmp,lndgrid | gP/m^3/s | time: mean | litter 1 P tendency due to vertical transport
+LITR1P_TO_SOIL1P | time,lndgrid | gP/m^2 | time: mean | decomp. of litter 1 P to soil 1 N
+LITR1P_vr | time,levdcmp,lndgrid | gP/m^3 | time: mean | LITR1 P (vertically resolved)
+LITR1_HR | time,lndgrid | gC/m^2/s | time: mean | Het. Resp. from litter 1
+LITR2C | time,lndgrid | gC/m^2 | time: mean | LITR2 C
+LITR2C_TO_SOIL2C | time,lndgrid | gC/m^2/s | time: mean | decomp. of litter 2 C to soil 2 C
+LITR2C_vr | time,levdcmp,lndgrid | gC/m^3 | time: mean | LITR2 C (vertically resolved)
+LITR2N | time,lndgrid | gN/m^2 | time: mean | LITR2 N
+LITR2N_TNDNCY_VERT_TRANS | time,levdcmp,lndgrid | gN/m^3/s | time: mean | litter 2 N tendency due to vertical transport
+LITR2N_TO_SOIL2N | time,lndgrid | gN/m^2 | time: mean | decomp. of litter 2 N to soil 2 N
+LITR2N_vr | time,levdcmp,lndgrid | gN/m^3 | time: mean | LITR2 N (vertically resolved)
+LITR2P | time,lndgrid | gP/m^2 | time: mean | LITR2 P
+LITR2P_TNDNCY_VERT_TRANS | time,levdcmp,lndgrid | gP/m^3/s | time: mean | litter 2 P tendency due to vertical transport
+LITR2P_TO_SOIL2P | time,lndgrid | gP/m^2 | time: mean | decomp. of litter 2 P to soil 2 N
+LITR2P_vr | time,levdcmp,lndgrid | gP/m^3 | time: mean | LITR2 P (vertically resolved)
+LITR2_HR | time,lndgrid | gC/m^2/s | time: mean | Het. Resp. from litter 2
+LITR3C | time,lndgrid | gC/m^2 | time: mean | LITR3 C
+LITR3C_TO_SOIL3C | time,lndgrid | gC/m^2/s | time: mean | decomp. of litter 3 C to soil 3 C
+LITR3C_vr | time,levdcmp,lndgrid | gC/m^3 | time: mean | LITR3 C (vertically resolved)
+LITR3N | time,lndgrid | gN/m^2 | time: mean | LITR3 N
+LITR3N_TNDNCY_VERT_TRANS | time,levdcmp,lndgrid | gN/m^3/s | time: mean | litter 3 N tendency due to vertical transport
+LITR3N_TO_SOIL3N | time,lndgrid | gN/m^2 | time: mean | decomp. of litter 3 N to soil 3 N
+LITR3N_vr | time,levdcmp,lndgrid | gN/m^3 | time: mean | LITR3 N (vertically resolved)
+LITR3P | time,lndgrid | gP/m^2 | time: mean | LITR3 P
+LITR3P_TNDNCY_VERT_TRANS | time,levdcmp,lndgrid | gP/m^3/s | time: mean | litter 3 P tendency due to vertical transport
+LITR3P_TO_SOIL3P | time,lndgrid | gP/m^2 | time: mean | decomp. of litter 3 P to soil 3 N
+LITR3P_vr | time,levdcmp,lndgrid | gP/m^3 | time: mean | LITR3 P (vertically resolved)
+LITR3_HR | time,lndgrid | gC/m^2/s | time: mean | Het. Resp. from litter 3
+LITTERC | time,lndgrid | gC/m^2 | time: mean | litter C
+LITTERC_HR | time,lndgrid | gC/m^2/s | time: mean | litter C heterotrophic respiration
+LITTERC_LOSS | time,lndgrid | gC/m^2/s | time: mean | litter C loss
+LIVECROOTC | time,lndgrid | gC/m^2 | time: mean | live coarse root C
+LIVECROOTN | time,lndgrid | gN/m^2 | time: mean | live coarse root N
+LIVECROOTP | time,lndgrid | gP/m^2 | time: mean | live coarse root P
+LIVESTEMC | time,lndgrid | gC/m^2 | time: mean | live stem C
+LIVESTEMN | time,lndgrid | gN/m^2 | time: mean | live stem N
+LIVESTEMP | time,lndgrid | gP/m^2 | time: mean | live stem P
+MR | time,lndgrid | gC/m^2/s | time: mean | maintenance respiration
+M_LITR1C_TO_LEACHING | time,lndgrid | gC/m^2/s | time: mean | litter 1 C leaching loss
+M_LITR2C_TO_LEACHING | time,lndgrid | gC/m^2/s | time: mean | litter 2 C leaching loss
+M_LITR3C_TO_LEACHING | time,lndgrid | gC/m^2/s | time: mean | litter 3 C leaching loss
+M_SOIL1C_TO_LEACHING | time,lndgrid | gC/m^2/s | time: mean | soil 1 C leaching loss
+M_SOIL2C_TO_LEACHING | time,lndgrid | gC/m^2/s | time: mean | soil 2 C leaching loss
+M_SOIL3C_TO_LEACHING | time,lndgrid | gC/m^2/s | time: mean | soil 3 C leaching loss
+M_SOIL4C_TO_LEACHING | time,lndgrid | gC/m^2/s | time: mean | soil 4 C leaching loss
+NBP | time,lndgrid | gC/m^2/s | time: mean | net biome production, includes fire, landuse, and harvest flux, positive for sink
+NDEPLOY | time,lndgrid | gN/m^2/s | time: mean | total N deployed in new growth
+NDEP_TO_SMINN | time,lndgrid | gN/m^2/s | time: mean | atmospheric N deposition to soil mineral N
+NEE | time,lndgrid | gC/m^2/s | time: mean | net ecosystem exchange of carbon, includes fire, landuse, harvest, and hrv_xsmrpool flux, positive for source
+NEM | time,lndgrid | gC/m2/s | time: mean | Gridcell net adjustment to NEE passed to atm. for methane production
+NEP | time,lndgrid | gC/m^2/s | time: mean | net ecosystem production, excludes fire, landuse, and harvest flux, positive for sink
+NET_NMIN | time,lndgrid | gN/m^2/s | time: mean | net rate of N mineralization
+NET_PMIN | time,lndgrid | gP/m^2/s | time: mean | net rate of P mineralization
+NFIRE | time,lndgrid | counts/km2/sec | time: mean | fire counts valid only in Reg.C
+NFIX_TO_SMINN | time,lndgrid | gN/m^2/s | time: mean | symbiotic/asymbiotic N fixation to soil mineral N
+NPP | time,lndgrid | gC/m^2/s | time: mean | net primary production
+OCCLP | time,lndgrid | gP/m^2 | time: mean | soil occluded P
+OCCLP_vr | time,levdcmp,lndgrid | gp/m^3 | time: mean | soil occluded P (vert. res.)
+O_SCALAR | time,levdcmp,lndgrid | 1 | time: mean | fraction by which decomposition is reduced due to anoxia
+PARVEGLN | time,lndgrid | W/m^2 | time: mean | absorbed par by vegetation at local noon
+PCH4 | time,lndgrid | Pa | time: mean | atmospheric partial pressure of CH4
+PCT_LANDUNIT | time,ltype,lndgrid | % | time: mean | % of each landunit on topounit
+PCT_NAT_PFT | time,natpft,lndgrid | % | time: mean | % of each PFT on the natural vegetation (i.e., soil) landunit
+PDEPLOY | time,lndgrid | gP/m^2/s | time: mean | total P deployed in new growth
+PDEP_TO_SMINP | time,lndgrid | gP/m^2/s | time: mean | atmospheric P deposition to soil mineral P
+PFT_FIRE_CLOSS | time,lndgrid | gC/m^2/s | time: mean | total patch-level fire C loss for non-peat fires outside land-type converted region
+PFT_FIRE_NLOSS | time,lndgrid | gN/m^2/s | time: mean | total pft-level fire N loss
+PLANT_CALLOC | time,lndgrid | gC/m^2/s | time: mean | total allocated C flux
+PLANT_NDEMAND | time,lndgrid | gN/m^2/s | time: mean | N flux required to support initial GPP
+PLANT_NDEMAND_COL | time,lndgrid | gN/m^2/s | time: mean | N flux required to support initial GPP
+PLANT_PALLOC | time,lndgrid | gP/m^2/s | time: mean | total allocated P flux
+PLANT_PDEMAND | time,lndgrid | gP/m^2/s | time: mean | P flux required to support initial GPP
+PLANT_PDEMAND_COL | time,lndgrid | gN/m^2/s | time: mean | P flux required to support initial GPP
+POTENTIAL_IMMOB | time,lndgrid | gN/m^2/s | time: mean | potential N immobilization
+POTENTIAL_IMMOB_P | time,lndgrid | gP/m^2/s | time: mean | potential P immobilization
+POT_F_DENIT | time,lndgrid | gN/m^2/s | time: mean | potential denitrification flux
+POT_F_NIT | time,lndgrid | gN/m^2/s | time: mean | potential nitrification flux
+PRIMP | time,lndgrid | gP/m^2 | time: mean | soil primary P
+PRIMP_TO_LABILEP | time,lndgrid | gP/m^2/s | time: mean | PRIMARY MINERAL P TO LABILE P
+PRIMP_vr | time,levdcmp,lndgrid | gp/m^3 | time: mean | soil primary P (vert. res.)
+PROD1P_LOSS | time,lndgrid | gP/m^2/s | time: mean | loss from 1-yr crop product pool
+PSNSHA | time,lndgrid | umolCO2/m^2/s | time: mean | shaded leaf photosynthesis
+PSNSHADE_TO_CPOOL | time,lndgrid | gC/m^2/s | time: mean | C fixation from shaded canopy
+PSNSUN | time,lndgrid | umolCO2/m^2/s | time: mean | sunlit leaf photosynthesis
+PSNSUN_TO_CPOOL | time,lndgrid | gC/m^2/s | time: mean | C fixation from sunlit canopy
+QOVER_LAG | time,lndgrid | mm/s | time: mean | time-lagged surface runoff for soil columns
+QRUNOFF_R | time,lndgrid | mm/s | time: mean | Rural total runoff
+QRUNOFF_U | time,lndgrid | mm/s | time: mean | Urban total runoff
+QSNOMELT_LYR | time,levsno,lndgrid | mm/s | time: mean | snow melt per snow layer
+RETRANSN | time,lndgrid | gN/m^2 | time: mean | plant pool of retranslocated N
+RETRANSN_TO_NPOOL | time,lndgrid | gN/m^2/s | time: mean | deployment of retranslocated N
+RETRANSP | time,lndgrid | gP/m^2 | time: mean | plant pool of retranslocated P
+RETRANSP_TO_PPOOL | time,lndgrid | gP/m^2/s | time: mean | deployment of retranslocated P
+RH2M_R | time,lndgrid | % | time: mean | Rural 2m specific humidity
+RH2M_U | time,lndgrid | % | time: mean | Urban 2m relative humidity
+RR | time,lndgrid | gC/m^2/s | time: mean | root respiration (fine root MR + total root GR)
+SCALARAVG_vr | time,levdcmp,lndgrid | fraction | time: mean | average of decomposition scalar
+SECONDP | time,lndgrid | gP/m^2 | time: mean | soil secondary P
+SECONDP_TO_LABILEP | time,lndgrid | gP/m^2/s | time: mean | SECONDARY MINERAL P TO LABILE P
+SECONDP_TO_OCCLP | time,lndgrid | gP/m^2/s | time: mean | SECONDARY MINERAL P TO OCCLUDED P
+SECONDP_vr | time,levdcmp,lndgrid | gp/m^3 | time: mean | soil secondary P (vert. res.)
+SMINN | time,lndgrid | gN/m^2 | time: mean | soil mineral N
+SMINN_TO_NPOOL | time,lndgrid | gN/m^2/s | time: mean | deployment of soil mineral N uptake
+SMINN_TO_PLANT | time,lndgrid | gN/m^2/s | time: mean | plant uptake of soil mineral N
+SMINN_TO_SOIL1N_L1 | time,lndgrid | gN/m^2 | time: mean | mineral N flux for decomp. of LITR1to SOIL1
+SMINN_TO_SOIL2N_L2 | time,lndgrid | gN/m^2 | time: mean | mineral N flux for decomp. of LITR2to SOIL2
+SMINN_TO_SOIL2N_S1 | time,lndgrid | gN/m^2 | time: mean | mineral N flux for decomp. of SOIL1to SOIL2
+SMINN_TO_SOIL3N_L3 | time,lndgrid | gN/m^2 | time: mean | mineral N flux for decomp. of LITR3to SOIL3
+SMINN_TO_SOIL3N_S2 | time,lndgrid | gN/m^2 | time: mean | mineral N flux for decomp. of SOIL2to SOIL3
+SMINN_TO_SOIL4N_S3 | time,lndgrid | gN/m^2 | time: mean | mineral N flux for decomp. of SOIL3to SOIL4
+SMINP | time,lndgrid | gP/m^2 | time: mean | soil mineral P
+SMINP_LEACHED | time,lndgrid | gP/m^2/s | time: mean | soil mineral P pool loss to leaching
+SMINP_TO_PLANT | time,lndgrid | gP/m^2/s | time: mean | plant uptake of soil mineral P
+SMINP_TO_PPOOL | time,lndgrid | gP/m^2/s | time: mean | deployment of soil mineral P uptake
+SMINP_TO_SOIL1P_L1 | time,lndgrid | gP/m^2 | time: mean | mineral P flux for decomp. of LITR1to SOIL1
+SMINP_TO_SOIL2P_L2 | time,lndgrid | gP/m^2 | time: mean | mineral P flux for decomp. of LITR2to SOIL2
+SMINP_TO_SOIL2P_S1 | time,lndgrid | gP/m^2 | time: mean | mineral P flux for decomp. of SOIL1to SOIL2
+SMINP_TO_SOIL3P_L3 | time,lndgrid | gP/m^2 | time: mean | mineral P flux for decomp. of LITR3to SOIL3
+SMINP_TO_SOIL3P_S2 | time,lndgrid | gP/m^2 | time: mean | mineral P flux for decomp. of SOIL2to SOIL3
+SMINP_TO_SOIL4P_S3 | time,lndgrid | gP/m^2 | time: mean | mineral P flux for decomp. of SOIL3to SOIL4
+SMINP_vr | time,levdcmp,lndgrid | gp/m^3 | time: mean | soil mineral P (vert. res.)
+SMIN_NH4 | time,lndgrid | gN/m^2 | time: mean | soil mineral NH4
+SMIN_NH4_vr | time,levdcmp,lndgrid | gN/m^3 | time: mean | soil mineral NH4 (vert. res.)
+SMIN_NO3 | time,lndgrid | gN/m^2 | time: mean | soil mineral NO3
+SMIN_NO3_LEACHED | time,lndgrid | gN/m^2/s | time: mean | soil NO3 pool loss to leaching
+SMIN_NO3_RUNOFF | time,lndgrid | gN/m^2/s | time: mean | soil NO3 pool loss to runoff
+SMIN_NO3_vr | time,levdcmp,lndgrid | gN/m^3 | time: mean | soil mineral NO3 (vert. res.)
+SNOINTABS | time,lndgrid | % | time: mean | Percent of incoming solar absorbed by lower snow layers
+SOIL1C | time,lndgrid | gC/m^2 | time: mean | SOIL1 C
+SOIL1C_TO_SOIL2C | time,lndgrid | gC/m^2/s | time: mean | decomp. of soil 1 C to soil 2 C
+SOIL1C_vr | time,levdcmp,lndgrid | gC/m^3 | time: mean | SOIL1 C (vertically resolved)
+SOIL1N | time,lndgrid | gN/m^2 | time: mean | SOIL1 N
+SOIL1N_TNDNCY_VERT_TRANS | time,levdcmp,lndgrid | gN/m^3/s | time: mean | soil 1 N tendency due to vertical transport
+SOIL1N_TO_SOIL2N | time,lndgrid | gN/m^2 | time: mean | decomp. of soil 1 N to soil 2 N
+SOIL1N_vr | time,levdcmp,lndgrid | gN/m^3 | time: mean | SOIL1 N (vertically resolved)
+SOIL1P | time,lndgrid | gP/m^2 | time: mean | SOIL1 P
+SOIL1P_TNDNCY_VERT_TRANS | time,levdcmp,lndgrid | gP/m^3/s | time: mean | soil 1 P tendency due to vertical transport
+SOIL1P_TO_SOIL2P | time,lndgrid | gP/m^2 | time: mean | decomp. of soil 1 P to soil 2 N
+SOIL1P_vr | time,levdcmp,lndgrid | gP/m^3 | time: mean | SOIL1 P (vertically resolved)
+SOIL1_HR | time,lndgrid | gC/m^2/s | time: mean | Het. Resp. from soil 1
+SOIL2C | time,lndgrid | gC/m^2 | time: mean | SOIL2 C
+SOIL2C_TO_SOIL3C | time,lndgrid | gC/m^2/s | time: mean | decomp. of soil 2 C to soil 3 C
+SOIL2C_vr | time,levdcmp,lndgrid | gC/m^3 | time: mean | SOIL2 C (vertically resolved)
+SOIL2N | time,lndgrid | gN/m^2 | time: mean | SOIL2 N
+SOIL2N_TNDNCY_VERT_TRANS | time,levdcmp,lndgrid | gN/m^3/s | time: mean | soil 2 N tendency due to vertical transport
+SOIL2N_TO_SOIL3N | time,lndgrid | gN/m^2 | time: mean | decomp. of soil 2 N to soil 3 N
+SOIL2N_vr | time,levdcmp,lndgrid | gN/m^3 | time: mean | SOIL2 N (vertically resolved)
+SOIL2P | time,lndgrid | gP/m^2 | time: mean | SOIL2 P
+SOIL2P_TNDNCY_VERT_TRANS | time,levdcmp,lndgrid | gP/m^3/s | time: mean | soil 2 P tendency due to vertical transport
+SOIL2P_TO_SOIL3P | time,lndgrid | gP/m^2 | time: mean | decomp. of soil 2 P to soil 3 N
+SOIL2P_vr | time,levdcmp,lndgrid | gP/m^3 | time: mean | SOIL2 P (vertically resolved)
+SOIL2_HR | time,lndgrid | gC/m^2/s | time: mean | Het. Resp. from soil 2
+SOIL3C | time,lndgrid | gC/m^2 | time: mean | SOIL3 C
+SOIL3C_TO_SOIL4C | time,lndgrid | gC/m^2/s | time: mean | decomp. of soil 3 C to soil 4 C
+SOIL3C_vr | time,levdcmp,lndgrid | gC/m^3 | time: mean | SOIL3 C (vertically resolved)
+SOIL3N | time,lndgrid | gN/m^2 | time: mean | SOIL3 N
+SOIL3N_TNDNCY_VERT_TRANS | time,levdcmp,lndgrid | gN/m^3/s | time: mean | soil 3 N tendency due to vertical transport
+SOIL3N_TO_SOIL4N | time,lndgrid | gN/m^2 | time: mean | decomp. of soil 3 N to soil 4 N
+SOIL3N_vr | time,levdcmp,lndgrid | gN/m^3 | time: mean | SOIL3 N (vertically resolved)
+SOIL3P | time,lndgrid | gP/m^2 | time: mean | SOIL3 P
+SOIL3P_TNDNCY_VERT_TRANS | time,levdcmp,lndgrid | gP/m^3/s | time: mean | soil 3 P tendency due to vertical transport
+SOIL3P_TO_SOIL4P | time,lndgrid | gP/m^2 | time: mean | decomp. of soil 3 P to soil 4 N
+SOIL3P_vr | time,levdcmp,lndgrid | gP/m^3 | time: mean | SOIL3 P (vertically resolved)
+SOIL3_HR | time,lndgrid | gC/m^2/s | time: mean | Het. Resp. from soil 3
+SOIL4C | time,lndgrid | gC/m^2 | time: mean | SOIL4 C
+SOIL4C_vr | time,levdcmp,lndgrid | gC/m^3 | time: mean | SOIL4 C (vertically resolved)
+SOIL4N | time,lndgrid | gN/m^2 | time: mean | SOIL4 N
+SOIL4N_TNDNCY_VERT_TRANS | time,levdcmp,lndgrid | gN/m^3/s | time: mean | soil 4 N tendency due to vertical transport
+SOIL4N_TO_SMINN | time,lndgrid | gN/m^2 | time: mean | mineral N flux for decomp. of SOIL4
+SOIL4N_vr | time,levdcmp,lndgrid | gN/m^3 | time: mean | SOIL4 N (vertically resolved)
+SOIL4P | time,lndgrid | gP/m^2 | time: mean | SOIL4 P
+SOIL4P_TNDNCY_VERT_TRANS | time,levdcmp,lndgrid | gP/m^3/s | time: mean | soil 4 P tendency due to vertical transport
+SOIL4P_TO_SMINP | time,lndgrid | gP/m^2 | time: mean | mineral P flux for decomp. of SOIL4
+SOIL4P_vr | time,levdcmp,lndgrid | gP/m^3 | time: mean | SOIL4 P (vertically resolved)
+SOIL4_HR | time,lndgrid | gC/m^2/s | time: mean | Het. Resp. from soil 4
+SOILC | time,lndgrid | gC/m^2 | time: mean | soil C
+SOILC_HR | time,lndgrid | gC/m^2/s | time: mean | soil C heterotrophic respiration
+SOILC_LOSS | time,lndgrid | gC/m^2/s | time: mean | soil C loss
+SOILPSI | time,levgrnd,lndgrid | MPa | time: mean | soil water potential in each soil layer
+SOLUTIONP | time,lndgrid | gP/m^2 | time: mean | soil solution P
+SOLUTIONP_vr | time,levdcmp,lndgrid | gp/m^3 | time: mean | soil solution P (vert. res.)
+SOMHR | time,lndgrid | gC/m^2/s | time: mean | soil organic matter heterotrophic respiration
+SOM_C_LEACHED | time,lndgrid | gC/m^2/s | time: mean | total flux of C from SOM pools due to leaching
+SR | time,lndgrid | gC/m^2/s | time: mean | total soil respiration (HR + root resp)
+STORVEGC | time,lndgrid | gC/m^2 | time: mean | stored vegetation carbon, excluding cpool
+STORVEGN | time,lndgrid | gN/m^2 | time: mean | stored vegetation nitrogen
+STORVEGP | time,lndgrid | gP/m^2 | time: mean | stored vegetation phosphorus
+SUPPLEMENT_TO_SMINN | time,lndgrid | gN/m^2/s | time: mean | supplemental N supply
+SUPPLEMENT_TO_SMINP | time,lndgrid | gP/m^2/s | time: mean | supplemental P supply
+SoilAlpha_U | time,lndgrid | 1 | time: mean | urban factor limiting ground evap
+TCS_MONTH_BEGIN | time,lndgrid | gC/m^2 | time: point | total carbon storage at the beginning of a month
+TCS_MONTH_END | time,lndgrid | gC/m^2 | time: point | total carbon storage at the end of a month
+TOTCOLC | time,lndgrid | gC/m^2 | time: mean | total column carbon, incl veg and cpool but excl product pools
+TOTCOLCH4 | time,lndgrid | gC/m2 | time: mean | total belowground CH4, (0 for non-lake special landunits)
+TOTCOLN | time,lndgrid | gN/m^2 | time: mean | total column-level N but excl product pools
+TOTCOLP | time,lndgrid | gP/m^2 | time: mean | total column-level P but excl product pools
+TOTECOSYSC | time,lndgrid | gC/m^2 | time: mean | total ecosystem carbon, incl veg but excl cpool but excl product pools
+TOTECOSYSN | time,lndgrid | gN/m^2 | time: mean | total ecosystem N but excl product pools
+TOTECOSYSP | time,lndgrid | gP/m^2 | time: mean | total ecosystem P but excl product pools
+TOTLITC | time,lndgrid | gC/m^2 | time: mean | total litter carbon
+TOTLITC_1m | time,lndgrid | gC/m^2 | time: mean | total litter carbon to 1 meter depth
+TOTLITN | time,lndgrid | gN/m^2 | time: mean | total litter N
+TOTLITP | time,lndgrid | gP/m^2 | time: mean | total litter P
+TOTLITP_1m | time,lndgrid | gP/m^2 | time: mean | total litter P to 1 meter
+TOTPFTC | time,lndgrid | gC/m^2 | time: mean | total patch-level carbon, including cpool
+TOTPFTN | time,lndgrid | gN/m^2 | time: mean | total PFT-level nitrogen
+TOTPFTP | time,lndgrid | gP/m^2 | time: mean | total PFT-level phosphorus
+TOTSOMC | time,lndgrid | gC/m^2 | time: mean | total soil organic matter carbon
+TOTSOMC_1m | time,lndgrid | gC/m^2 | time: mean | total soil organic matter carbon to 1 meter depth
+TOTSOMN | time,lndgrid | gN/m^2 | time: mean | total soil organic matter N
+TOTSOMP | time,lndgrid | gP/m^2 | time: mean | total soil organic matter P
+TOTSOMP_1m | time,lndgrid | gP/m^2 | time: mean | total soil organic matter P to 1 meter
+TOTVEGC | time,lndgrid | gC/m^2 | time: mean | total vegetation carbon, excluding cpool
+TOTVEGC_ABG | time,lndgrid | gC/m^2 | time: mean | total aboveground vegetation carbon, excluding cpool
+TOTVEGN | time,lndgrid | gN/m^2 | time: mean | total vegetation nitrogen
+TOTVEGP | time,lndgrid | gP/m^2 | time: mean | total vegetation phosphorus
+TREFMNAV | time,lndgrid | K | time: mean | daily minimum of average 2-m temperature
+TREFMNAV_R | time,lndgrid | K | time: mean | Rural daily minimum of average 2-m temperature
+TREFMNAV_U | time,lndgrid | K | time: mean | Urban daily minimum of average 2-m temperature
+TREFMXAV | time,lndgrid | K | time: mean | daily maximum of average 2-m temperature
+TREFMXAV_R | time,lndgrid | K | time: mean | Rural daily maximum of average 2-m temperature
+TREFMXAV_U | time,lndgrid | K | time: mean | Urban daily maximum of average 2-m temperature
+TSA_R | time,lndgrid | K | time: mean | Rural 2m air temperature
+TWS_MONTH_BEGIN | time,lndgrid | mm | time: point | total water storage at the beginning of a month
+TWS_MONTH_END | time,lndgrid | mm | time: point | total water storage at the end of a month
+T_SCALAR | time,levdcmp,lndgrid | 1 | time: mean | temperature inhibition of decomposition
+U10 | time,lndgrid | m/s | time: mean | 10-m wind
+U10WITHGUSTS | time,lndgrid | m/s | time: mean | 10-m wind with gustiness enhancement included
+VOLR | time,lndgrid | m3 | time: mean | river channel total water storage
+VOLRMCH | time,lndgrid | m3 | time: mean | river channel main channel water storage
+WF | time,lndgrid | proportion | time: mean | soil water as frac. of whc for top 0.05 m
+WOODC | time,lndgrid | gC/m^2 | time: mean | wood C
+WOODC_ALLOC | time,lndgrid | gC/m^2/s | time: mean | wood C eallocation
+WOODC_LOSS | time,lndgrid | gC/m^2/s | time: mean | wood C loss
+WOOD_HARVESTC | time,lndgrid | gC/m^2/s | time: mean | wood harvest carbon (to product pools)
+WOOD_HARVESTN | time,lndgrid | gN/m^2/s | time: mean | wood harvest N (to product pools)
+WTGQ | time,lndgrid | m/s | time: mean | surface tracer conductance
+W_SCALAR | time,levdcmp,lndgrid | 1 | time: mean | Moisture (dryness) inhibition of decomposition
+XR | time,lndgrid | gC/m^2/s | time: mean | total excess respiration
+XSMRPOOL | time,lndgrid | gC/m^2 | time: mean | temporary photosynthate C pool
+ZWT_CH4_UNSAT | time,lndgrid | m | time: mean | depth of water table for methane production used in non-inundated area
+cn_scalar | time,lndgrid |  | time: mean | N limitation factor
+cp_scalar | time,lndgrid |  | time: mean | P limitation factor
+leaf_npimbalance | time,lndgrid | gN/gP | time: mean | leaf np imbalance partial C partial P/partial C partial N
+nlim_m | time,lndgrid |  | time: mean | runmean N limitation factor
+o2_decomp_depth_unsat | time,levgrnd,lndgrid | mol/m3/2 | time: mean | o2_decomp_depth_unsat
+plim_m | time,lndgrid |  | time: mean | runmean P limitation factor
+water_scalar | time,lndgrid |  | time: mean | water limitation factor for plant dynamic allocation
+wlim_m | time,lndgrid |  | time: mean | runmean water limitation factor for plant dynamic allocation

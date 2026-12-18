@@ -15,6 +15,7 @@ set(KELM_SOURCES
     biogeophys/CanopyFluxes.cpp
     biogeophys/UrbanFluxes.cpp
     main/History.cpp
+    main/BgcHistory.cpp
     main/Lnd2Atm.cpp
     main/kELMDriver.cpp
     main/Restart.cpp
