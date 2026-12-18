@@ -1167,6 +1167,41 @@ void BgcSummary(BgcPatchData &pat, BgcColumnData &col, const BgcInputs &in, cons
   });
 }
 
+// The state half of BgcSummary: what elm_drv runs at the top of every step
+// (cnpvegsumm, begcnpbal) before the balance starts. No flux summary: those
+// update running sums and run once, at the end of the step.
+void BgcStateSummary(BgcPatchData &pat, BgcColumnData &col, const BgcInputs &in, const BgcParams &p) {
+  const BgcPatchData P = pat;
+  const BgcColumnData C = col;
+  const BgcInputs I = in;
+  auto dz = p.dzsoi_decomp;
+  auto zisoi = p.zisoi;
+  const int nlevdecomp = col.dims.nlevdecomp, npools = col.dims.ndecomp_pools;
+  Kokkos::parallel_for("veg_state_summary", NumPatches(pat), KOKKOS_LAMBDA(int k) {
+    VegCsSummaryPatch(k, P.cs);
+    VegNutrientStateSummaryPatch(k, P.ns.base, P.ns.nutrient);
+    VegNutrientStateSummaryPatch(k, P.ps.base, P.ps.nutrient);
+  });
+  Kokkos::parallel_for("veg_state_summary_p2c", NumColumns(col), KOKKOS_LAMBDA(int c) {
+    const int k0 = I.col_pfirst(c), np = I.col_npatches(c);
+    const auto &w = I.wtcol;
+    C.cs.base.totpft(c) = P2CColumn(k0, np, w, P.cs.base.totpft);
+    C.cs.base.totveg(c) = P2CColumn(k0, np, w, P.cs.base.totveg);
+    C.cs.totvegc_abg(c) = P2CColumn(k0, np, w, P.cs.totvegc_abg);
+    C.ns.plant_n_buffer(c) = P2CColumn(k0, np, w, P.ns.plant_n_buffer);
+    C.ns.base.totveg(c) = P2CColumn(k0, np, w, P.ns.base.totveg);
+    C.ns.base.totpft(c) = P2CColumn(k0, np, w, P.ns.base.totpft);
+    C.ps.base.totveg(c) = P2CColumn(k0, np, w, P.ps.base.totveg);
+    C.ps.base.totpft(c) = P2CColumn(k0, np, w, P.ps.base.totpft);
+  });
+  Kokkos::parallel_for("col_state_summary", NumColumns(col), KOKKOS_LAMBDA(int c) {
+    ColCsSummaryColumn(c, nlevdecomp, npools, dz, zisoi, C.cs);
+    ColNsSummaryColumn(c, nlevdecomp, npools, dz, zisoi, C.ns);
+    ColPsSummaryColumn(c, nlevdecomp, npools, dz, zisoi, C.ps);
+  });
+  Kokkos::fence();
+}
+
 void EcosystemDynLeaching(BgcPatchData &pat, BgcColumnData &col, const BgcInputs &in, const BgcParams &p,
                           const BgcClock &clk) {
   PhosphorusDynamicsLeaching(col, in, p, clk);

@@ -236,6 +236,9 @@ struct BgcBalanceErrors {
 };
 // ELM: EcosystemBalanceCheckMod :: BeginColCBalance, BeginColNBalance, BeginColPBalance
 void BeginColBalance(BgcColumnData &col);
+// ELM: elm_driver :: elm_drv (veg_cs/ns/ps%Summary with their p2c, then
+// col_cs/ns/ps%Summary, at the top of the step: state totals only)
+void BgcStateSummary(BgcPatchData &pat, BgcColumnData &col, const BgcInputs &in, const BgcParams &p);
 // ELM: EcosystemBalanceCheckMod :: ColCBalanceCheck, ColNBalanceCheck, ColPBalanceCheck
 BgcBalanceErrors ColBalanceCheck(BgcPatchData &pat, BgcColumnData &col, const BgcInputs &in, const BgcClock &clk);
 

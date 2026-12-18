@@ -83,6 +83,10 @@ void BgcStepBegin(_p_kELM &e, const kELMStepInputs &in) {
   Kokkos::parallel_for("AltCalc", nc, KOKKOS_LAMBDA(const int c) { AltCalcColumn(c, a); });
   Kokkos::fence();
 
+  // ELM's top-of-step state summaries (veg, p2c, column), then the balance.
+  // The p2c reads the patch weights and topology from bgcIn.
+  GatherBgcInputs(e.bgcIn, e.naturalCol, e.naturalPatch, e.cell, e.bgcColumn, in.co2_ppmv);
+  BgcStateSummary(e.bgcPatch, e.bgcColumn, e.bgcIn, e.bgcPar);
   BeginColBalance(e.bgcColumn);
 
   // UpdateDaylength: ELM per gridcell, kELM per natural column (BgcBiophysColumn).

@@ -3196,6 +3196,54 @@ TEST_P(BgcChain, S0ToS13) { ChainS0ToS13(GetParam(), false); }
 /// them (kELMSetBgcParam), proving the name map covers what the kernels read.
 TEST_P(BgcChain, S0ToS13ParamsByName) { ChainS0ToS13(GetParam(), true); }
 
+/// B7e: ELM's top-of-step state summaries (elm_drv cnpvegsumm/begcnpbal).
+/// From ELM's bgc_s0 pools with every state total zeroed, BgcStateSummary
+/// must give back ELM's bgc_s0 totals -- which is also how a kELM start
+/// from an ELM restart (which holds none of them) gets them.
+TEST_P(BgcChain, StateSummaryAtS0) {
+  BgcRecording rec(GetParam());
+  const auto steps = rec.Steps("bgc_s0", "bgc_s13");
+  if (steps.empty() || !rec.Has(steps.front(), "bgc_s3:grc_pp%dayl")) GTEST_SKIP() << "no bgc_s0/s13";
+  std::vector<std::string> unknown;
+  const KELM::BgcParams named = ParamsByName(rec, static_cast<int>(rec.param("nlevdecomp_full")), unknown);
+  auto zero = [](const KELM::Array1DReal &v) { Kokkos::deep_copy(v, 0.0); };
+  auto run = [&](int ts, double scale, Worst &w, std::vector<std::string> &failed, double tol) {
+    Bench b(rec, ts, "bgc_s0");
+    LoadContainers(rec, ts, "bgc_s0", b);
+    b.par = named;
+    for (const KELM::VegElementState *v : {&b.pat.cs.base, &b.pat.ns.base, &b.pat.ps.base}) {
+      zero(v->totveg); zero(v->dispveg); zero(v->storveg); zero(v->totpft);
+    }
+    zero(b.pat.cs.totvegc_abg);
+    zero(b.pat.cs.woodc);
+    for (const KELM::ColElementState *v : {&b.col.cs.base, &b.col.ns.base, &b.col.ps.base}) {
+      zero(v->totveg); zero(v->totlit); zero(v->totsom); zero(v->cwd); zero(v->totpft); zero(v->totcol);
+    }
+    zero(b.col.cs.totvegc_abg);
+    zero(b.col.ns.sminn);
+    if (scale != 1.0) {  // negative control: one leaf pool off by `scale`
+      auto h = Kokkos::create_mirror_view_and_copy(Kokkos::HostSpace(), b.pat.cs.base.leaf);
+      for (size_t k = 0; k < h.extent(0); ++k) h(k) *= scale;
+      Kokkos::deep_copy(b.pat.cs.base.leaf, h);
+    }
+    KELM::BgcStateSummary(b.pat, b.col, b.in, b.par);
+    CompareContainers(rec, ts, "bgc_s0", "bgc_s0", b, w, failed, tol);
+  };
+  const double tol = 1.0e-13;
+  Worst w;
+  std::vector<std::string> failed;
+  for (int ts : steps) run(ts, 1.0, w, failed, tol);
+  std::cout << GetParam() << ": state summary at bgc_s0 over " << steps.size() << " steps, worst " << w.Max()
+            << "\n";
+  for (auto &f : failed) std::cout << "  FAILED " << f << "\n";
+  EXPECT_TRUE(failed.empty());
+  EXPECT_LT(w.Max(), tol);
+  Worst wc;
+  std::vector<std::string> fc;
+  for (int ts : steps) run(ts, 1.0 + 1.0e-6, wc, fc, 1.0e300);
+  EXPECT_GT(wc.Max(), 1.0e-9) << "negative control (leaf C) moved no total";
+}
+
 // ------------------------------------------------- B7a: CN-only biophysics
 
 /// Copy a host vector into a 1-D view (its first v.extent(0) values).
