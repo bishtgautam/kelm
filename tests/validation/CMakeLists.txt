@@ -286,6 +286,7 @@ if(EXISTS "${CMAKE_CURRENT_SOURCE_DIR}/test_bgc_val.cpp")
     )
     target_compile_definitions(test_bgc_val PRIVATE
         "KELM_BGC_DIAG_BINARY_PATHS=\"${KELM_BGC_DIAG_BINARY_PATHS}\""
+        "KELM_SPINUP_EXIT_REF=\"${PROJECT_SOURCE_DIR}/tests/data/spinup_exit_ad50.bin\""
     )
     add_test(NAME test_bgc_val COMMAND test_bgc_val)
     set_tests_properties(test_bgc_val PROPERTIES SKIP_RETURN_CODE 77)

@@ -113,6 +113,11 @@ struct BgcInputs {
   DECLARE_DEVICE_VIEW(1DI4, altmax_lastyear_indx)  // ELM: canopystate_vars%altmax_lastyear_indx_col
   DECLARE_DEVICE_VIEW(1DReal, altmax)              // ELM: canopystate_vars%altmax_col [m]
   DECLARE_DEVICE_VIEW(1DI4, isoilorder)            // ELM: cnstate_vars%isoilorder (soil order, from the surface file)
+  // The surface file's soil P pools, read by the AD-exit transform (SpinupTransition).
+  DECLARE_DEVICE_VIEW(1DReal, labp)   // ELM: cnstate_vars%labp_col — labile P [gP/m2]
+  DECLARE_DEVICE_VIEW(1DReal, secp)   // ELM: cnstate_vars%secp_col — secondary P [gP/m2]
+  DECLARE_DEVICE_VIEW(1DReal, occp)   // ELM: cnstate_vars%occp_col — occluded P [gP/m2]
+  DECLARE_DEVICE_VIEW(1DReal, prip)   // ELM: cnstate_vars%prip_col — primary P [gP/m2]
   DECLARE_DEVICE_VIEW(1DReal, altmax_lastyear)     // ELM: canopystate_vars%altmax_lastyear_col [m]
   // FireArea's column inputs (the gridcell and topounit values of the column's).
   DECLARE_DEVICE_VIEW(1DReal, forc_t)      // ELM: top_as%tbot [K]
@@ -201,6 +206,10 @@ struct BgcInputs {
     ALLOCATE_DEVICE_VIEW_INT(altmax_lastyear_indx, Array1DI4, nc)
     ALLOCATE_DEVICE_VIEW(altmax, Array1DReal, nc)
     ALLOCATE_DEVICE_VIEW_INT(isoilorder, Array1DI4, nc)
+    ALLOCATE_DEVICE_VIEW(labp, Array1DReal, nc)
+    ALLOCATE_DEVICE_VIEW(secp, Array1DReal, nc)
+    ALLOCATE_DEVICE_VIEW(occp, Array1DReal, nc)
+    ALLOCATE_DEVICE_VIEW(prip, Array1DReal, nc)
     ALLOCATE_DEVICE_VIEW(altmax_lastyear, Array1DReal, nc)
     ALLOCATE_DEVICE_VIEW(forc_t, Array1DReal, nc)
     ALLOCATE_DEVICE_VIEW(forc_rh, Array1DReal, nc)

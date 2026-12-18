@@ -74,6 +74,7 @@
 #include <cmath>
 #include <cstdlib>
 #include <fstream>
+#include <fstream>
 #include <functional>
 #include <iostream>
 #include <map>
@@ -2367,6 +2368,185 @@ TEST_P(BgcVegStruct, CanopyHandOffToBiophysics) {
           std::to_string(graded) + " values, control " + std::to_string(ctl));
   EXPECT_LT(w.Max(), 1.0e-14);
   EXPECT_GT(ctl, 1.0e-7) << "the negative control did not move elai";
+}
+
+// ------------------------------------------------------------ spinup transition
+
+/// B8: ELM's AD exit, applied when an AD restart is read into a normal run.
+/// tests/data/spinup_exit_ad50.bin (tools/cut_spinup_transition.py) holds the
+/// year-50 AD restart's pools (spinup_before) and ELM's pools at the normal
+/// startup's first record (spinup_after, bgc_s0 of step 0), with the
+/// parameters. Checked by hand first: the restart's pools times ELM's
+/// multipliers equal spinup_after exactly. Not covered by the reference:
+/// spinup_mortality_factor is 1 there, so the dead-wood scaling is checked
+/// against a hand value (factor 3) instead; entering AD has no ELM reference
+/// and is checked as exit's inverse. Negative control: scalaravg * (1+1e-6).
+namespace {
+struct SpinupRef {
+  kelm::DiagnosticReader r;
+  explicit SpinupRef(const std::string &path) : r(path) {}
+  const kelm::DiagRecord &g(const std::string &l) const { return r.get(0, l); }
+  std::vector<double> v(const std::string &l) const {
+    const auto &x = g(l);
+    if (!x.data1d.empty()) return x.data1d;
+    if (!x.data2d.empty()) return x.data2d;
+    if (!x.idata.empty()) return std::vector<double>(x.idata.begin(), x.idata.end());
+    return {x.scalar};
+  }
+};
+
+struct SpinupBench {
+  KELM::BgcDims d;
+  int np = 0, nc = 0, nlev = 0;
+  KELM::BgcPatchData pat;
+  KELM::BgcColumnData col;
+  KELM::BgcInputs in;
+  KELM::BgcParams par;
+  SpinupBench(const SpinupRef &R, double scalaravg_scale) {
+    nc = static_cast<int>(R.v("spinup_after:soilc").size());
+    np = static_cast<int>(R.v("spinup_after:soilp").size());
+    nlev = static_cast<int>(R.v("spinup_before:col_cs%decomp_cpools_vr#1").size()) / nc;
+    d.nlevdecomp_full = nlev;
+    d.nlevdecomp = static_cast<int>(R.v("bgc_init:nlevdecomp")[0]);
+    d.ndecomp_pools = KELM::DECOMP_CN_NPOOLS;
+    d.ndecomp_cascade_transitions = KELM::DECOMP_CN_NTRANS;
+    pat = KELM::BgcPatchData(np, d);
+    col = KELM::BgcColumnData(nc, d);
+    in = KELM::BgcInputs(np, nc);
+    par = KELM::BgcParams(nlev, 1);
+    const auto sf = R.v("bgc_init:dcc%spinup_factor");
+    for (int q = 0; q < KELM::DECOMP_CN_NPOOLS; ++q) par.decomp.spinup_factor[q] = sf[q + 1];
+    const auto smax = R.v("bgc_init:soc%smax"), ks = R.v("bgc_init:soc%ks_sorption");
+    for (size_t o = 0; o < smax.size(); ++o) { par.so.smax[o] = smax[o]; par.so.ks_sorption[o] = ks[o]; }
+    par.fire.spinup_mortality_factor = R.v("bgc_init:spinup_mortality_factor")[0];
+    par.spinup_state = static_cast<int>(R.v("bgc_init:spinup_state")[0]);
+    const auto sa = R.v("spinup_after:cnstate_vars%scalaravg_col");
+    for (int c = 0; c < nc; ++c) {
+      std::vector<double> row(nlev);
+      for (int j = 0; j < nlev; ++j) row[j] = sa[c * nlev + j] * scalaravg_scale;
+      PutRow(col.cnstate.scalaravg, c, row);
+      PutI(in.isoilorder, c, static_cast<int>(R.v("spinup_after:cnstate_vars%isoilorder")[c]));
+      Put(in.labp, c, R.v("spinup_after:cnstate_vars%labp_col")[c]);
+      Put(in.secp, c, R.v("spinup_after:cnstate_vars%secp_col")[c]);
+      Put(in.occp, c, R.v("spinup_after:cnstate_vars%occp_col")[c]);
+      Put(in.prip, c, R.v("spinup_after:cnstate_vars%prip_col")[c]);
+    }
+    const KELM::Array3DReal pools[3] = {col.cs.base.decomp_pools_vr, col.ns.base.decomp_pools_vr,
+                                        col.ps.base.decomp_pools_vr};
+    for (int e = 0; e < 3; ++e)
+      for (int q = 0; q < KELM::DECOMP_CN_NPOOLS; ++q) {
+        const char el = "cnp"[e];
+        const auto a = R.v(std::string("spinup_before:col_") + el + "s%decomp_" + el + "pools_vr#" +
+                           std::to_string(q + 1));
+        for (int c = 0; c < nc; ++c)
+          for (int j = 0; j < nlev; ++j) Put3(pools[e], c, j, q, a[c * nlev + j]);
+      }
+    const KELM::Array2DReal minp[5] = {col.ps.solutionp_vr, col.ps.labilep_vr, col.ps.secondp_vr,
+                                       col.ps.occlp_vr, col.ps.primp_vr};
+    const char *mn[5] = {"solutionp_vr", "labilep_vr", "secondp_vr", "occlp_vr", "primp_vr"};
+    for (int m = 0; m < 5; ++m) {
+      const auto a = R.v(std::string("spinup_before:col_ps%") + mn[m]);
+      for (int c = 0; c < nc; ++c)
+        PutRow(minp[m], c, std::vector<double>(a.begin() + c * nlev, a.begin() + (c + 1) * nlev));
+    }
+    const KELM::Array1DReal ds[3] = {pat.cs.base.deadstem, pat.ns.base.deadstem, pat.ps.base.deadstem};
+    const KELM::Array1DReal dc[3] = {pat.cs.base.deadcroot, pat.ns.base.deadcroot, pat.ps.base.deadcroot};
+    const char *vt[3] = {"veg_cs%", "veg_ns%", "veg_ps%"};
+    for (int e = 0; e < 3; ++e) {
+      const char el = "cnp"[e];
+      const auto s = R.v(std::string("spinup_before:") + vt[e] + "deadstem" + el);
+      const auto r = R.v(std::string("spinup_before:") + vt[e] + "deadcroot" + el);
+      for (int k = 0; k < np; ++k) { Put(ds[e], k, s[k]); Put(dc[e], k, r[k]); }
+    }
+    const auto pp = R.v("spinup_before:veg_ps%ppool"), lp = R.v("spinup_before:veg_ps%leafp"),
+               ls = R.v("spinup_before:veg_ps%leafp_storage");
+    for (int k = 0; k < np; ++k) {
+      Put(pat.ps.base.pool, k, pp[k]);
+      Put(pat.ps.base.leaf, k, lp[k]);
+      Put(pat.ps.base.leaf_storage, k, ls[k]);
+    }
+  }
+};
+}  // namespace
+
+TEST(BgcSpinupTransition, ExitMatchesELM) {
+  const std::string path = KELM_SPINUP_EXIT_REF;
+  std::ifstream probe(path);
+  if (!probe) GTEST_SKIP() << "no " << path;
+  SpinupRef R(path);
+  Worst w;
+  double ctl = 0.0;
+  for (int pass = 0; pass < 2; ++pass) {
+    SpinupBench b(R, pass == 0 ? 1.0 : 1.0 + 1.0e-6);
+    ASSERT_EQ(b.par.spinup_state, 0);
+    ASSERT_EQ(KELM::SpinupTransition(b.pat, b.col, b.in, b.par, 1), 1);
+    const KELM::Array3DReal pools[3] = {b.col.cs.base.decomp_pools_vr, b.col.ns.base.decomp_pools_vr,
+                                        b.col.ps.base.decomp_pools_vr};
+    for (int e = 0; e < 3; ++e) {
+      const auto got = Unload(pools[e], b.nc, b.nlev, KELM::DECOMP_CN_NPOOLS);  // q, c, j
+      for (int q = 0; q < KELM::DECOMP_CN_NPOOLS; ++q) {
+        const char el = "cnp"[e];
+        const std::string lab = std::string("col_") + el + "s%decomp_" + el + "pools_vr#" + std::to_string(q + 1);
+        const auto exp = R.v("spinup_after:" + lab);
+        for (int c = 0; c < b.nc; ++c)
+          for (int j = 0; j < b.nlev; ++j) {
+            const double a = got[(q * b.nc + c) * b.nlev + j], x = exp[c * b.nlev + j];
+            if (pass == 0) w.Add(lab, a, x);
+            else ctl = std::max(ctl, RelErr(a, x));
+          }
+      }
+    }
+    if (pass == 1) continue;
+    const KELM::Array2DReal minp[5] = {b.col.ps.solutionp_vr, b.col.ps.labilep_vr, b.col.ps.secondp_vr,
+                                       b.col.ps.occlp_vr, b.col.ps.primp_vr};
+    const char *mn[5] = {"solutionp_vr", "labilep_vr", "secondp_vr", "occlp_vr", "primp_vr"};
+    for (int m = 0; m < 5; ++m) {
+      const auto got = Unload(minp[m], b.nc, b.nlev, 1);
+      const auto exp = R.v(std::string("spinup_after:col_ps%") + mn[m]);
+      for (int c = 0; c < b.nc; ++c)
+        for (int j = 0; j < b.nlev; ++j) w.Add(mn[m], got[c * b.nlev + j], exp[c * b.nlev + j]);
+    }
+    const KELM::Array1DReal vv[9] = {b.pat.cs.base.deadstem, b.pat.cs.base.deadcroot, b.pat.ns.base.deadstem,
+                                     b.pat.ns.base.deadcroot, b.pat.ps.base.deadstem, b.pat.ps.base.deadcroot,
+                                     b.pat.ps.base.pool,      b.pat.ps.base.leaf,     b.pat.ps.base.leaf_storage};
+    const char *vl[9] = {"veg_cs%deadstemc", "veg_cs%deadcrootc", "veg_ns%deadstemn", "veg_ns%deadcrootn",
+                         "veg_ps%deadstemp", "veg_ps%deadcrootp", "veg_ps%ppool",     "veg_ps%leafp",
+                         "veg_ps%leafp_storage"};
+    for (int m = 0; m < 9; ++m) {
+      const auto got = Unload(vv[m], b.np, 1, 1);
+      const auto exp = R.v(std::string("spinup_after:") + vl[m]);
+      for (int k = 0; k < b.np; ++k) w.Add(vl[m], got[k], exp[k]);
+    }
+  }
+  w.Print("AD exit (year-50 restart -> normal startup)");
+  EXPECT_LT(w.Max(), 1.0e-15);
+  EXPECT_GT(ctl, 1.0e-7) << "the negative control did not move the soil pools";
+}
+
+TEST(BgcSpinupTransition, DeadWoodFactorAndEnterInverse) {
+  const std::string path = KELM_SPINUP_EXIT_REF;
+  std::ifstream probe(path);
+  if (!probe) GTEST_SKIP() << "no " << path;
+  SpinupRef R(path);
+  SpinupBench b(R, 1.0);
+  b.par.fire.spinup_mortality_factor = 3.0;
+  const auto s0 = Unload(b.pat.cs.base.deadstem, b.np, 1, 1);
+  const auto p0 = Unload(b.col.cs.base.decomp_pools_vr, b.nc, b.nlev, KELM::DECOMP_CN_NPOOLS);
+  ASSERT_EQ(KELM::SpinupTransition(b.pat, b.col, b.in, b.par, 1), 1);  // exit
+  const auto s1 = Unload(b.pat.cs.base.deadstem, b.np, 1, 1);
+  for (int k = 0; k < b.np; ++k) EXPECT_EQ(s1[k], s0[k] * 3.0) << "deadstemc " << k;
+  b.par.spinup_state = 1;
+  ASSERT_EQ(KELM::SpinupTransition(b.pat, b.col, b.in, b.par, 0), 2);  // enter
+  const auto s2 = Unload(b.pat.cs.base.deadstem, b.np, 1, 1);
+  const auto p2 = Unload(b.col.cs.base.decomp_pools_vr, b.nc, b.nlev, KELM::DECOMP_CN_NPOOLS);
+  double worst = 0.0;
+  for (int k = 0; k < b.np; ++k) worst = std::max(worst, RelErr(s2[k], s0[k]));
+  for (size_t i = 0; i < p0.size(); ++i) worst = std::max(worst, RelErr(p2[i], p0[i]));
+  std::printf("enter(exit(x)) worst rel %.3g\n", worst);
+  EXPECT_LT(worst, 1.0e-15);
+  EXPECT_EQ(KELM::SpinupTransition(b.pat, b.col, b.in, b.par, 1), 0);  // equal states: nothing
+  b.par.spinup_state = 2;
+  EXPECT_EQ(KELM::SpinupTransition(b.pat, b.col, b.in, b.par, 0), -1);  // ELM endruns
 }
 
 // ------------------------------------------------------------ balance checks

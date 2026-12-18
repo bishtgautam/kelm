@@ -175,6 +175,19 @@ void EcosystemDynLeaching(BgcPatchData &pat, BgcColumnData &col, const BgcInputs
 // ELM: VegStructUpdateMod :: VegStructUpdate
 void VegStructUpdate(BgcPatchData &pat, const BgcInputs &in, const BgcParams &p, const BgcClock &clk);
 
+/// The AD spinup transition, applied when a restart (or finidat) written with
+/// spinup_state restart_spinup_state is read into a run with p.spinup_state.
+/// Returns 0 (states equal, nothing done), 1 (exit AD: restart 1, run 0),
+/// 2 (enter AD: restart 0, run 1) or -1 (another mismatch: ELM endruns).
+/// ELM applies it only at nstep 1, and on exit it requires the surface file's
+/// P pools (pdatasets_present): both are the host's checks.
+/// ELM: ColumnDataType :: col_cs_restart, col_ns_restart, col_ps_restart and
+/// VegetationDataType :: veg_cs_restart, veg_ns_restart, veg_ps_restart, the
+/// spinup_state /= restart_file_spinup_state branches (nu_com 'RD',
+/// use_vertsoilc; carbon isotopes off).
+int SpinupTransition(BgcPatchData &pat, BgcColumnData &col, const BgcInputs &in, const BgcParams &p,
+                     int restart_spinup_state);
+
 /// The canopy views the biophysics reads, for one surface's patches. Natural
 /// passes naturalPatch's; a crop surface would pass its own (B-13).
 struct CanopyBiophysicsViews {

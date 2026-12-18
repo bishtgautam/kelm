@@ -1191,6 +1191,76 @@ void VegStructUpdate(BgcPatchData &pat, const BgcInputs &in, const BgcParams &p,
   });
 }
 
+int SpinupTransition(BgcPatchData &pat, BgcColumnData &col, const BgcInputs &in, const BgcParams &p,
+                     int restart_spinup_state) {
+  if (p.spinup_state == restart_spinup_state) return 0;
+  int mode;
+  if (p.spinup_state == 0 && restart_spinup_state == 1) mode = 1;       // exit
+  else if (p.spinup_state == 1 && restart_spinup_state == 0) mode = 2;  // enter
+  else return -1;
+  const bool exitm = (mode == 1);
+  const BgcColumnData C = col;
+  const BgcPatchData P = pat;
+  const BgcInputs I = in;
+  const DecompRateParamsCN dec = p.decomp;
+  const SoilorderConParams so = p.so;
+  const int nlev = col.dims.nlevdecomp, npool = col.dims.ndecomp_pools;
+  const double smf = p.fire.spinup_mortality_factor;
+
+  // Decomposing pools, C/N/P: exit multiplies by spinup_factor (divided by
+  // scalaravg where the factor is > 1), enter by the inverse.
+  Kokkos::parallel_for("SpinupTransitionColumn", NumColumns(col), KOKKOS_LAMBDA(int c) {
+    for (int k = 0; k < npool; ++k)
+      for (int j = 0; j < nlev; ++j) {
+        double m;
+        if (exitm) {
+          m = dec.spinup_factor[k];
+          if (dec.spinup_factor[k] > 1.0) m = m / C.cnstate.scalaravg(c, j);
+        } else {
+          m = 1.0 / dec.spinup_factor[k];
+          if (dec.spinup_factor[k] > 1.0) m = m * C.cnstate.scalaravg(c, j);
+        }
+        C.cs.base.decomp_pools_vr(c, j, k) *= m;
+        C.ns.base.decomp_pools_vr(c, j, k) *= m;
+        C.ps.base.decomp_pools_vr(c, j, k) *= m;
+      }
+    // ELM: col_ps_restart, "soil phosphorus initialization when exit AD
+    // spinup" (nu_com 'RD', use_vertsoilc): every level from the surface
+    // file's top-50-cm pools, gP/m2 / 0.5 m. (ELM also builds a pinit_prof
+    // profile there, which the RD branch does not use.)
+    if (exitm) {
+      const int so_c = I.isoilorder(c);
+      const double smax_c = so.smax[so_c], ks_c = so.ks_sorption[so_c];
+      for (int j = 0; j < nlev; ++j) {
+        C.ps.solutionp_vr(c, j) = (I.labp(c) / 0.5 * ks_c) / (smax_c - I.labp(c) / 0.5);
+        C.ps.labilep_vr(c, j) = I.labp(c) / 0.5;
+        C.ps.secondp_vr(c, j) = I.secp(c) / 0.5;
+        C.ps.occlp_vr(c, j) = I.occp(c) / 0.5;
+        C.ps.primp_vr(c, j) = I.prip(c) / 0.5;
+      }
+    }
+  });
+
+  // Dead wood, C/N/P: exit multiplies by spinup_mortality_factor, enter
+  // divides. On exit under 'RD', the plant P pool is raised to leafp, else
+  // to leafp_storage, where it is below them (in that order, as ELM's
+  // if / else if).
+  Kokkos::parallel_for("SpinupTransitionPatch", NumPatches(pat), KOKKOS_LAMBDA(int i) {
+    const double m_veg = exitm ? smf : 1.0 / smf;
+    P.cs.base.deadstem(i) *= m_veg;
+    P.cs.base.deadcroot(i) *= m_veg;
+    P.ns.base.deadstem(i) *= m_veg;
+    P.ns.base.deadcroot(i) *= m_veg;
+    P.ps.base.deadstem(i) *= m_veg;
+    P.ps.base.deadcroot(i) *= m_veg;
+    if (exitm) {
+      if (P.ps.base.pool(i) < P.ps.base.leaf(i)) P.ps.base.pool(i) = P.ps.base.leaf(i);
+      else if (P.ps.base.pool(i) < P.ps.base.leaf_storage(i)) P.ps.base.pool(i) = P.ps.base.leaf_storage(i);
+    }
+  });
+  return mode;
+}
+
 void CanopyStateToBiophysics(const CanopyStatePatch &cs, const CanopyBiophysicsViews &out) {
   const CanopyStatePatch C = cs;
   const CanopyBiophysicsViews O = out;
