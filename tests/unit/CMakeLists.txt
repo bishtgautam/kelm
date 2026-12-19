@@ -57,6 +57,19 @@ target_link_libraries(test_photosyn_forcing
 
 add_test(NAME PhotosynForcingTests COMMAND test_photosyn_forcing)
 
+# Test executable for the frozen-soil pieces of the Richards solve
+add_executable(test_soil_water_movement
+    test_soil_water_movement.cpp
+)
+
+target_link_libraries(test_soil_water_movement
+    kelm
+    kokkoscore
+    gtest
+)
+
+add_test(NAME SoilWaterMovementTests COMMAND test_soil_water_movement)
+
 # Test executable for UrbanRadiation kernel
 add_executable(test_urban_radiation
     test_urban_radiation.cpp

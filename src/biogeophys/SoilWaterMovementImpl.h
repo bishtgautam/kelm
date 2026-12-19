@@ -130,6 +130,32 @@ inline void ComputeHydraulicProperties(const SoilWaterData &d) {
   Kokkos::fence();
 }
 
+/// Volumetric liquid water at the water table when it lies below the soil
+/// column: saturated, unless the first layer below the column is frozen. Then it
+/// is the liquid water that can coexist with ice at the temperature of the layer
+/// holding the water table. Below the deepest layer ELM has no temperature to
+/// use and keeps the bottom soil layer's liquid water.
+// ELM: SoilWaterMovementMod :: soilwater_zengdecker2009 (vwc_zwt)
+KOKKOS_INLINE_FUNCTION
+double AquiferLiquidWater(const SoilWaterData &d, const int c) {
+  const int jb = NLEVSOI - 1;  // bottom soil layer
+  const double watsat = d.watsat(c, jb);
+  if (d.t_soisno(c, NLEVSOI) >= TFRZ) return watsat;
+
+  for (int j = jb; j < NLEVGRND; ++j) {
+    if (d.zwt(c) <= d.zi(c, j + 1)) {
+      const double t = d.t_soisno(c, j);
+      const double sucsat = d.sucsat(c, jb);
+      const double smp =
+          Kokkos::fmax(sucsat, HFUS * (TFRZ - t) / (GRAV * t) * 1000.0);  // [mm]
+      const double vwc = watsat * Kokkos::pow(smp / sucsat, -1.0 / d.bsw(c, jb));
+      // Close to freezing, no more than the total water content allows
+      return Kokkos::fmin(vwc, 0.5 * (watsat + d.h2osoi_vol(c, jb)));
+    }
+  }
+  return Kokkos::fmax(d.h2osoi_liq(c, jb), 1.0e-6) / (d.dz(c, jb) * DENH2O);
+}
+
 // ============================================================================
 // Phase 3.2: Build Tridiagonal System
 // ============================================================================
@@ -270,8 +296,8 @@ inline void SetupHydrologyTridiagonal(const SoilWaterData &d, double dtime) {
         // applied. Recomputing it here would silently override that with a
         // uniform profile.
         //
-        // Consequence: watdry, watopt and the soil temperature are NOT
-        // needed by this solver, and are not carried in SoilWaterData.
+        // Consequence: watdry and watopt are NOT needed by this solver, and
+        // are not carried in SoilWaterData.
         for (int j = 0; j < nlevbed; ++j) {
           qflx_tran[j] = d.qflx_rootsoi(c, j);
         }
@@ -377,7 +403,7 @@ inline void SetupHydrologyTridiagonal(const SoilWaterData &d, double dtime) {
                 -(hk(c, j - 1) * dsmpdw[j] + num * dhkdw[j - 1]) / den;
 
             // Compute aquifer layer properties
-            const double vwc_zwt = watsat(c, j);
+            const double vwc_zwt = AquiferLiquidWater(d, c);
             const double vol_liq = Kokkos::fmax(h2osoi_liq(c, j), 1.0e-6) /
                                  (dz(c, j) * DENH2O);
             const double s_aquifer =

@@ -310,6 +310,7 @@ SoilWaterData BuildSoilWaterViewUrban(kELMType elm, const UrbanSurfaceRef &s) {
   d.h2osoi_ice   = s.snowsoil.h2osoi_ice_soi;
   d.h2osoi_vol   = s.water.h2osoi_vol;
   d.eff_porosity = s.soil.eff_porosity;
+  d.t_soisno     = s.thermal.t_soisno_soi;
 
   d.hk  = s.soil.hk;
   d.smp = s.soil.smp;

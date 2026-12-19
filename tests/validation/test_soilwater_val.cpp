@@ -91,6 +91,10 @@ protected:
     set_soi(elm, in, "h2osoi_liq", kELMSetH2osoiLiqSoi, &ierr);
     set_soi(elm, in, "h2osoi_ice", kELMSetH2osoiIceSoi, &ierr);
     set_soi(elm, in, "qflx_rootsoi", kELMSetQflxRootsoi, &ierr);
+    // ELM records the soil temperature only after the solve, which leaves it
+    // unchanged. It decides whether the aquifer is frozen.
+    auto wt = reader().get_inputs("watertable", ts);
+    set_soi(elm, wt, "t_soisno", kELMSetTSoisnoSoi, &ierr);
     set_col_1d(elm, in, {{"qflx_infl", kELMSetQflxInfl},
                          {"zwt", kELMSetZwt}});
 

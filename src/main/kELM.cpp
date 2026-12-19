@@ -3203,6 +3203,7 @@ KELM::SoilWaterData BuildSoilWaterView(kELMType elm, const KELM::ColumnSurfaceRe
   d.h2osoi_ice   = s.col.snowsoil.h2osoi_ice_soi;
   d.h2osoi_vol   = s.col.h2osoi_vol;
   d.eff_porosity = s.col.eff_porosity;
+  d.t_soisno     = s.col.thermal.t_soisno_soi;
 
   d.hk  = s.col.hk;
   d.smp = s.col.smp;
