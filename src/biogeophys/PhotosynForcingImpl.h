@@ -40,15 +40,19 @@ inline void ComputePhotosynForcing(const PhotosynForcingData &d) {
   using namespace PhotoForcCon;
   const double decl = d.declin;
   const double co2 = d.co2_ppmv;
-  // ELM's running mean: val = ((accper-1)*val + field)/accper, with the period
-  // ramping up over the first t10_period steps rather than starting full.
-  const int accper = (d.nstep < 1) ? 1
-                   : ((d.nstep < d.t10_period) ? d.nstep : d.t10_period);
-  const double acc = static_cast<double>(accper);
+  // ELM's running mean: val = ((accper-1)*val + field)/accper, accper =
+  // min(nstep, period). ELM updates at the END of each step from nstep 1 on
+  // (elm_driver: if (nstep > 0)); this runs at the START of the next step,
+  // where t_ref2m is still the previous step's. So step n applies the update of
+  // step n-1, and steps 0 and 1 use the initial value: nstep 0's t_ref2m never
+  // enters the mean.
+  const int prev = d.nstep - 1;
+  const bool update = prev >= 1;
+  const double acc = static_cast<double>((prev < d.t10_period) ? prev : d.t10_period);
 
   Kokkos::parallel_for(
       "PhotosynForcing", d.numPatches, KOKKOS_LAMBDA(const int p) {
-        d.t10(p) = ((acc - 1.0) * d.t10(p) + d.t_ref2m(p)) / acc;
+        if (update) d.t10(p) = ((acc - 1.0) * d.t10(p) + d.t_ref2m(p)) / acc;
 
         const double dayl = Daylength(d.lat_rad(p), decl);
         const double mx = d.max_dayl(p);

@@ -44,6 +44,19 @@ target_link_libraries(test_surface_radiation
 
 add_test(NAME SurfaceRadiationTests COMMAND test_surface_radiation)
 
+# Test executable for the photosynthesis forcing terms (t10 running mean)
+add_executable(test_photosyn_forcing
+    test_photosyn_forcing.cpp
+)
+
+target_link_libraries(test_photosyn_forcing
+    kelm
+    kokkoscore
+    gtest
+)
+
+add_test(NAME PhotosynForcingTests COMMAND test_photosyn_forcing)
+
 # Test executable for UrbanRadiation kernel
 add_executable(test_urban_radiation
     test_urban_radiation.cpp
