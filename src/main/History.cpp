@@ -1745,6 +1745,13 @@ void HistoryAccumulate(_p_kELM &elm) {
       k.nlev = f.nlev;
       k.cst = f.is_const;
       k.cval = f.const_val;
+      if (f.bgc_src != nullptr) {
+        k.patch_level = (f.level == HistLevel::PATCH_TO_COL);
+        k.cell_value = f.cell_value;
+        k.lake_zero = blend && f.lake_rule == LakeRule::ZERO;
+        k.glc_zero = gblend && f.glc_rule == GlacierRule::ZERO;
+        k.urb_zero = urb && f.urban_rule == UrbanRule::ZERO;
+      }
       // Lake-only profile: the cell's lake column, spval without one.
       k.lk2 = (f.lake2d > 0);
       k.have_lake = k.lk2 && blend;
@@ -1915,7 +1922,23 @@ void HistoryAccumulate(_p_kELM &elm) {
             v = (gk >= 0) ? k.gsrc[gk * k.gs0 + l * k.gs1] : SPVAL;
           } else {
             const bool no_nat = weights && !(wn(c) > 0.0);
-            v = no_nat ? SPVAL : k.src[c * k.ss0 + l * k.ss1];
+            if (no_nat && !k.cell_value) {
+              v = SPVAL;
+            } else if (k.patch_level) {
+              v = 0.0;
+              const int p0 = col_pfti(c), np = col_npfts(c);
+              for (int p = p0; p < p0 + np; ++p)
+                if (wtcol(p) > 0.0) v += k.src[p * k.ss0 + l * k.ss1] * wtcol(p);
+            } else {
+              v = k.src[c * k.ss0 + l * k.ss1];
+            }
+            // The landunits ELM writes 0 on, by weight (spval natural: left out).
+            Real zero = 0.0;
+            if (k.lake_zero && lake_of(c) >= 0) zero += wl(c);
+            if (k.glc_zero && glc_of2(c) >= 0) zero += wg(c);
+            if (k.urb_zero)
+              for (int j = uptr(c); j < uptr(c + 1); ++j) zero += wu(uidx(j));
+            if (zero > 0.0) v = (v == SPVAL) ? 0.0 : wn(c) * v / (wn(c) + zero);
           }
           Combine(k.hbuf[c * k.hs0 + l * k.hs1], v, static_cast<AvgFlag>(k.flag), nacs);
         });
@@ -2069,7 +2092,8 @@ void RunHistKernel1D(_p_kELM &elm, const Kokkos::View<HistKernel1D *> &k1, int n
               val = SPVAL;
             } else if (lk >= 0 || gk >= 0 || uden > 0.0) {
               Real num = 0.0, den = 0.0;
-              if (wn(c) > 0.0) { num = wn(c) * val; den = wn(c); }
+              // A missing natural value is left out, as ELM's p2g/c2g do.
+              if (wn(c) > 0.0 && val != SPVAL) { num = wn(c) * val; den = wn(c); }
               if (gk >= 0) {
                 Real gval = 0.0;
                 if (grule == GlacierRule::CONST) {

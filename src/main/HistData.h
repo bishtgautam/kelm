@@ -101,7 +101,8 @@ struct HistFieldDef {
   // hbuf2d its (column, level) accumulator; nlev is source2d's level extent,
   // set at activation. A multi-level field has no `source`/`hbuf`, takes the
   // natural column only (ELM's "vegetated landunits only"), and is spval
-  // where the cell has no natural landunit.
+  // where the cell has no natural landunit -- unless its rules count another
+  // landunit as 0 (BGC profiles), or it is a cell_value.
   int nlev = 0;
   Array2DReal source2d;
   // A BGC container view, possibly one pool/transition slice of it (B10):
@@ -192,6 +193,10 @@ struct HistKernel2D {
   double cval;
   int nlev, flag;
   bool cst, lk2, have_lake, gk2, have_glc;
+  bool patch_level;  // src is (patch, level): wtcol-weighted onto the column
+  bool cell_value;   // the natural column's value whatever the cell holds
+  // BGC profiles (bgc_h0_rules.txt): these landunits count as 0 in the mean.
+  bool lake_zero, glc_zero, urb_zero;
 };
 struct HistKernelConst {
   Real *hbuf;

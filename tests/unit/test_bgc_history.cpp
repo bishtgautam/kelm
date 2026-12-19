@@ -262,6 +262,51 @@ TEST_F(BgcHistoryTest, SlicesReadTheirPoolTransitionAndLevel) {
   EXPECT_EQ(nlev, 15);
 }
 
+// ELM counts lake, urban and glacier as 0 in most BGC fields, leaves them out
+// of others, and writes the N deposition alike everywhere (bgc_h0_rules.txt).
+// Column 0: half natural, half lake; column 1: all lake.
+TEST_F(BgcHistoryTest, SpecialLandunitsFollowElmsRules) {
+  AllocateBgc();
+  kELMAllocateLakeSurface(elm, NC, &ierr);
+  ASSERT_EQ(ierr, KELM_SUCCESS);
+  const int lake_of[NC] = {0, 1};
+  const double wn[NC] = {0.5, 0.0}, wl[NC] = {0.5, 1.0};
+  kELMHistorySetLandunitWeights(elm, lake_of, wn, wl, NC, &ierr);
+  ASSERT_EQ(ierr, KELM_SUCCESS);
+  SetField("bgcpatch:cf.gpp", [](int p) { return 1.0 + p; });
+  SetField("bgccol:cs.base.decomp_pools_vr", [](int) { return 8.0; });
+  SetField("bgccol:nf.nutrient.dep_to_smin", [](int) { return 3.0; });
+  SetField("bgccol:cnstate.fpi_vr", [](int) { return 0.6; });
+  SetField("bgcpatch:cnstate.croot_prof",
+           [](int i) { return 100.0 * (i / NLEVFULL) + (i % NLEVFULL); });
+  kELMHistoryActivateDefaults(elm, &ierr);
+  ASSERT_EQ(ierr, KELM_SUCCESS);
+  kELMHistoryActivate(elm, "CROOT_PROF", &ierr);  // off by default
+  ASSERT_EQ(ierr, KELM_SUCCESS);
+  kELMHistoryAccumulate(elm, &ierr);
+  ASSERT_EQ(ierr, KELM_SUCCESS);
+  kELMHistoryNormalize(elm, &ierr);
+  ASSERT_EQ(ierr, KELM_SUCCESS);
+  double v[NC];
+  kELMHistoryGetField(elm, "GPP", v, NC, &ierr);  // ZERO
+  EXPECT_DOUBLE_EQ(v[0], 0.5 * 1.75);
+  EXPECT_DOUBLE_EQ(v[1], 0.0);
+  kELMHistoryGetField(elm, "NDEP_TO_SMINN", v, NC, &ierr);  // CELL
+  EXPECT_DOUBLE_EQ(v[0], 3.0);
+  EXPECT_DOUBLE_EQ(v[1], 3.0);
+  std::vector<double> p(NC * NLEVFULL);
+  kELMHistoryGetField(elm, "SOIL1C_vr", p.data(), NC * NLEVFULL, &ierr);  // ZERO
+  EXPECT_DOUBLE_EQ(p[0], 4.0);
+  EXPECT_DOUBLE_EQ(p[1], 0.0);
+  kELMHistoryGetField(elm, "FPI_vr", p.data(), NC * NLEVFULL, &ierr);  // MISSING
+  EXPECT_DOUBLE_EQ(p[0], 0.6);
+  EXPECT_GT(p[1], 1.0e30);
+  // A patch profile is weighted onto its column: 0.25 * j + 0.75 * (100 + j).
+  kELMHistoryGetField(elm, "CROOT_PROF", p.data(), NC * NLEVFULL, &ierr);
+  ASSERT_EQ(ierr, KELM_SUCCESS);
+  EXPECT_DOUBLE_EQ(p[2 * NC], 0.5 * (0.25 * 2.0 + 0.75 * 102.0));
+}
+
 int main(int argc, char **argv) {
   ::testing::InitGoogleTest(&argc, argv);
   Kokkos::initialize(argc, argv);

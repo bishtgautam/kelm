@@ -58,10 +58,16 @@ BgcHistSource Slice2(const Array3DReal &v, int q) {
           static_cast<long>(v.stride_1()), static_cast<int>(v.extent(1))};
 }
 
+/// What ELM's field holds over the lake, urban and glacier landunits
+/// (tools/bgc_h0_rules.txt, read off ELM's h0): MISSING is left out of the
+/// cell mean, ZERO counts as 0, LAKE_ZERO is 0 over lake and missing over
+/// the others, CELL is the natural column's value everywhere.
+enum class BgcSurfaceRule { MISSING, ZERO, LAKE_ZERO, CELL };
+
 void RegisterBgcHistoryField(_p_kELM &elm, const char *name, HistLevel level,
                              const BgcHistSource &s, const char *levdim,
                              const char *units, const char *long_name,
-                             AvgFlag flag, bool default_active) {
+                             AvgFlag flag, BgcSurfaceRule rule, bool default_active) {
   if (elm.hist.by_name.count(name) != 0) {
     throw std::logic_error(std::string("RegisterBgcHistoryField: duplicate name ") + name);
   }
@@ -81,6 +87,14 @@ void RegisterBgcHistoryField(_p_kELM &elm, const char *name, HistLevel level,
   f.bgc_s1 = s.s1;
   f.bgc_nlev = s.nlev;
   if (s.nlev > 0) f.levdim = levdim;
+  if (rule == BgcSurfaceRule::ZERO) {
+    f.lake_rule = LakeRule::ZERO;
+    f.glc_rule = GlacierRule::ZERO;
+    f.urban_rule = UrbanRule::ZERO;
+  } else if (rule == BgcSurfaceRule::LAKE_ZERO) {
+    f.lake_rule = LakeRule::ZERO;
+  }
+  f.cell_value = (rule == BgcSurfaceRule::CELL);
   elm.hist.by_name[name] = elm.hist.masterlist.size();
   elm.hist.masterlist.push_back(std::move(f));
 }
@@ -91,19 +105,19 @@ void RegisterBgcHistoryField(_p_kELM &elm, const char *name, HistLevel level,
 /// an SP run's masterlist is unchanged. The host must allocate BGC before
 /// kelm_hist_init activates the defaults.
 void RegisterBgcHistoryFields(_p_kELM &elm) {
-#define KELM_BGC_HIST_1(name, level, view, q, units, ln, flag, act)                  \
+#define KELM_BGC_HIST_1(name, level, view, q, units, ln, flag, rule, act)            \
   RegisterBgcHistoryField(elm, name, HistLevel::level, Slice1(elm.view, q), "",      \
-                          units, ln, AvgFlag::flag, act);
-#define KELM_BGC_HIST_2(name, view, q, levdim, units, ln, flag, act)                 \
-  RegisterBgcHistoryField(elm, name, HistLevel::COL, Slice2(elm.view, q), levdim,    \
-                          units, ln, AvgFlag::flag, act);
+                          units, ln, AvgFlag::flag, BgcSurfaceRule::rule, act);
+#define KELM_BGC_HIST_2(name, level, view, q, levdim, units, ln, flag, rule, act)    \
+  RegisterBgcHistoryField(elm, name, HistLevel::level, Slice2(elm.view, q), levdim,  \
+                          units, ln, AvgFlag::flag, BgcSurfaceRule::rule, act);
 #define KELM_BGC_HIST_MISSING(name, elm_member, why)
 #include "main/BgcHistory.inc"
   // BGC-mode biophysics fields, outside the BGC types (by hand).
   // ELM: CanopyStateType :: InitHistory, HTOP when use_cn (htop_patch)
   RegisterBgcHistoryField(elm, "HTOP", HistLevel::PATCH_TO_COL,
                           Slice1(elm.bgcPatch.canopy.htop, -1), "", "m", "canopy top",
-                          AvgFlag::AVG, true);
+                          AvgFlag::AVG, BgcSurfaceRule::ZERO, true);
 #undef KELM_BGC_HIST_1
 #undef KELM_BGC_HIST_2
 #undef KELM_BGC_HIST_MISSING
