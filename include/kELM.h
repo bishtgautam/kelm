@@ -319,6 +319,14 @@ KELM_EXTERN void kELMSetSnicarAerosolOptics(kELMType elm,
                                               const double *ext_cff_aer,
                                               kELMErrorCode *status);
 
+/// ELM's MODAL_AER treatment of BC and OC in snow: 0 off (default), 1 on.
+KELM_EXTERN void kELMSetModalAer(kELMType elm, int on, kELMErrorCode *status);
+
+/// MODAL_AER: absorption enhancement of BC inside ice grains, (8 grain sizes,
+/// 5 bands) in C order. Must follow kELMSetSnicarOptics.
+KELM_EXTERN void kELMSetSnicarBcEnhancement(kELMType elm, const double *bcint_enh,
+                                             kELMErrorCode *status);
+
 KELM_EXTERN void kELMSetSnicarOptics(kELMType elm,
     const double *ss_alb_drc, const double *asm_prm_drc,
     const double *ext_cff_drc, const double *ss_alb_dfs,

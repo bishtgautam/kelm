@@ -50,8 +50,9 @@ void ComputeSnowWater(_p_kELM &elm, const Real dtime) {
   // Aerosol deposition into the top snow layer. ELM calls AerosolFluxes from
   // inside SnowWater (SnowHydrologyMod.F90:439), after the layer water update,
   // so the deposition lands on the layer SNICAR will see this step.
+  const bool modal_aer = elm.modalAer;
   Kokkos::parallel_for("AerosolFluxes", nc, KOKKOS_LAMBDA(const int c) {
-        AerosolFluxesColumn(c, col.snowsoil, dtime);
+        AerosolFluxesColumn(c, col.snowsoil, modal_aer, dtime);
       });
   Kokkos::fence();
 }
@@ -70,11 +71,12 @@ void ComputeSnowCompaction(_p_kELM &elm, const Real dtime) {
 // ELM: SnowHydrologyMod :: CombineSnowLayers + DivideSnowLayers (driver)
 void ComputeSnowLayers(_p_kELM &elm, const Real dtime) {
   const auto col = elm.naturalCol;
+  const bool modal_aer = elm.modalAer;
   Kokkos::parallel_for("SnowLayerCombineDivide", elm.numNaturalColumns,
       KOKKOS_LAMBDA(const int c) {
         CombineSnowLayersColumn(c, col.snowsoil, dtime,
                                 /*glacier=*/col.lun_itype(c) == ISTICE);
-        DivideSnowLayersColumn(c, col.snowsoil);
+        DivideSnowLayersColumn(c, col.snowsoil, modal_aer);
         AerosolMassesCappingColumn(c, col.snowsoil, col.qflx_snwcp_ice_col(c), dtime);
       });
   Kokkos::fence();

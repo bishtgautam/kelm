@@ -187,6 +187,19 @@ target_link_libraries(test_snow_conventions
 
 add_test(NAME SnowConventionTests COMMAND test_snow_conventions)
 
+# ELM's MODAL_AER treatment of carbon in snow (kelm_modal_aer), on and off
+add_executable(test_modal_aer
+    test_modal_aer.cpp
+)
+
+target_link_libraries(test_modal_aer
+    kelm
+    kokkoscore
+    gtest
+)
+
+add_test(NAME ModalAerTests COMMAND test_modal_aer)
+
 # TOP sub-grid topographic solar radiation: factors vs ELM, energy
 # conservation, identity when off
 add_executable(test_surface_albedo_top

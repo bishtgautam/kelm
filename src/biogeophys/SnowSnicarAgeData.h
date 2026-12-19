@@ -64,6 +64,7 @@ struct SnowAgeTables {
 struct SnowAgeData {
   int numCols;
   double dtime;   ///< [s]
+  bool modal_aer = false;   ///< ELM's MODAL_AER guard on dr_fresh
 
   // ── Inputs ───────────────────────────────────────────────────────
   /// Which of ELM's two column filters this column belongs to:

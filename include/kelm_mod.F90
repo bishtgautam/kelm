@@ -110,6 +110,21 @@ module kelm_mod
 
     ! --- Column-level setters (2-D real) ---
 
+    subroutine kELMSetModalAer_C(elm, on, status) bind(C, name="kELMSetModalAer")
+      import :: c_ptr, c_int
+      type(c_ptr), value    :: elm
+      integer(c_int), value :: on
+      integer(c_int)        :: status
+    end subroutine kELMSetModalAer_C
+
+    subroutine kELMSetSnicarBcEnhancement_C(elm, bcint_enh, status) &
+        bind(C, name="kELMSetSnicarBcEnhancement")
+      import :: c_ptr, c_int
+      type(c_ptr), value :: elm
+      type(c_ptr), value :: bcint_enh
+      integer(c_int)     :: status
+    end subroutine kELMSetSnicarBcEnhancement_C
+
     subroutine kELMSetSnicarAerosolOptics_C(elm, ss_alb, asm_prm, ext_cff, status) &
         bind(C, name="kELMSetSnicarAerosolOptics")
       import :: c_ptr, c_int
@@ -9277,6 +9292,20 @@ contains
     integer(c_int), intent(out) :: status
     call kELMSetFracSno_C(elm%ptr, c_loc(values), length, status)
   end subroutine kELMSetFracSno
+
+  subroutine kELMSetModalAer(elm, on, status)
+    type(kELMType), intent(in) :: elm
+    logical, intent(in) :: on
+    integer(c_int), intent(out) :: status
+    call kELMSetModalAer_C(elm%ptr, merge(1_c_int, 0_c_int, on), status)
+  end subroutine kELMSetModalAer
+
+  subroutine kELMSetSnicarBcEnhancement(elm, bcint_enh, status)
+    type(kELMType), intent(in) :: elm
+    real(c_double), target, intent(in) :: bcint_enh(*)
+    integer(c_int), intent(out) :: status
+    call kELMSetSnicarBcEnhancement_C(elm%ptr, c_loc(bcint_enh), status)
+  end subroutine kELMSetSnicarBcEnhancement
 
   subroutine kELMSetSnicarAerosolOptics(elm, ss_alb, asm_prm, ext_cff, status)
     type(kELMType), intent(in) :: elm

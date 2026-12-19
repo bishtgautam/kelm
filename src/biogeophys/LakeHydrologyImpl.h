@@ -19,6 +19,7 @@
 
 #include "main/Constants.h"
 #include "biogeophys/LakeHydrologyData.h"
+#include "biogeophys/AerosolImpl.h"
 
 #include <Kokkos_Core.hpp>
 #include <Kokkos_MathematicalFunctions.hpp>
@@ -219,16 +220,24 @@ void snowwater_column(int c, const LakeHydrologyData &d) {
 
   // ELM AerosolMod :: AerosolFluxes, called at the end of SnowWater: the
   // deposition goes into the TOP snow layer after the meltwater cascade
-  // (bulk mapping; MODAL_AER is not compiled in the twins).
+  // (d.modal_aer: ELM's MODAL_AER mapping; see AerosolImpl.h).
   if (aer) {
-    const double bc_phi = d.forc_aer(c, 0) + d.forc_aer(c, 2);
-    const double bc_pho = d.forc_aer(c, 1);
-    const double oc_phi = d.forc_aer(c, 3) + d.forc_aer(c, 5);
-    const double oc_pho = d.forc_aer(c, 4);
+    double bc_phi, bc_pho, oc_phi, oc_pho;
+    CarbonDepositionSplit(d.forc_aer(c, 0), d.forc_aer(c, 1), d.forc_aer(c, 2),
+                          d.modal_aer, bc_phi, bc_pho);
+    CarbonDepositionSplit(d.forc_aer(c, 3), d.forc_aer(c, 4), d.forc_aer(c, 5),
+                          d.modal_aer, oc_phi, oc_pho);
     const double dep[LAKE_NAER] = {bc_phi, bc_pho, oc_phi, oc_pho,
         d.forc_aer(c, 6) + d.forc_aer(c, 7), d.forc_aer(c, 8) + d.forc_aer(c, 9),
         d.forc_aer(c, 10) + d.forc_aer(c, 11), d.forc_aer(c, 12) + d.forc_aer(c, 13)};
     for (int q = 0; q < LAKE_NAER; ++q) lmss(d, q, c, jtop) += dep[q] * dt;
+    // ELM: SnowHydrologyMod :: SnowWater (MODAL_AER block), top layer only.
+    if (d.modal_aer) {
+      const double frc = SublimatedFraction(d.qflx_sub_snow(c), dt,
+          d.h2osoi_liq(c, jtop), d.h2osoi_ice(c, jtop));
+      TransferCarbonOutOfIce(frc, lmss(d, 0, c, jtop), lmss(d, 1, c, jtop));
+      TransferCarbonOutOfIce(frc, lmss(d, 2, c, jtop), lmss(d, 3, c, jtop));
+    }
   }
 }
 
@@ -544,7 +553,10 @@ void dividesnowlayers_column(int c, const LakeHydrologyData &d) {
         maer[q][1] += zaer;
       }
       dzsno[0] = 0.02 + lsadz;
-      rds[1] = rds[0];
+      rds[1] = d.modal_aer
+          ? (rds[1] * (swliq[1] + swice[1]) + rds[0] * (zwliq + zwice))
+            / (swliq[1] + swice[1] + zwliq + zwice)
+          : rds[0];
 
       double dz_c, wl_c, wi_c, t_c;
       combo(dzsno[1], swliq[1], swice[1], tsno[1],
@@ -590,7 +602,10 @@ void dividesnowlayers_column(int c, const LakeHydrologyData &d) {
         maer[q][2] += zaer;
       }
       dzsno[1] = 0.05 + lsadz;
-      rds[2] = rds[1];
+      rds[2] = d.modal_aer
+          ? (rds[2] * (swliq[2] + swice[2]) + rds[1] * (zwliq + zwice))
+            / (swliq[2] + swice[2] + zwliq + zwice)
+          : rds[1];
 
       double dz_c, wl_c, wi_c, t_c;
       combo(dzsno[2], swliq[2], swice[2], tsno[2],
@@ -635,7 +650,10 @@ void dividesnowlayers_column(int c, const LakeHydrologyData &d) {
         maer[q][3] += zaer;
       }
       dzsno[2] = 0.11 + lsadz;
-      rds[3] = rds[2];
+      rds[3] = d.modal_aer
+          ? (rds[3] * (swliq[3] + swice[3]) + rds[2] * (zwliq + zwice))
+            / (swliq[3] + swice[3] + zwliq + zwice)
+          : rds[2];
 
       double dz_c, wl_c, wi_c, t_c;
       combo(dzsno[3], swliq[3], swice[3], tsno[3],
@@ -680,7 +698,10 @@ void dividesnowlayers_column(int c, const LakeHydrologyData &d) {
         maer[q][4] += zaer;
       }
       dzsno[3] = 0.23 + lsadz;
-      rds[4] = rds[3];
+      rds[4] = d.modal_aer
+          ? (rds[4] * (swliq[4] + swice[4]) + rds[3] * (zwliq + zwice))
+            / (swliq[4] + swice[4] + zwliq + zwice)
+          : rds[3];
 
       double dz_c, wl_c, wi_c, t_c;
       combo(dzsno[4], swliq[4], swice[4], tsno[4],

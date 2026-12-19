@@ -103,7 +103,10 @@ void SnowAgeGrainColumn(const int c, const SnowAgeData &d,
     const double bst_drdt0 = t.drdt0(T_idx, Tgrd_idx, rhos_idx);
 
     // ── 1. Dry aging ──
-    const double dr_fresh = d.snw_rds(c, i) - SNW_RDS_MIN;
+    double dr_fresh = d.snw_rds(c, i) - SNW_RDS_MIN;
+    // ELM's MODAL_AER guard. It also aborts on dr_fresh < -1e-8, which a
+    // device kernel cannot; the radius is floored at SNW_RDS_MIN below.
+    if (d.modal_aer && Kokkos::fabs(dr_fresh) < 1.0e-8) dr_fresh = 0.0;
     double dr = (bst_drdt0
                  * Kokkos::pow(bst_tau / (dr_fresh + bst_tau), 1.0 / bst_kappa))
               * (dtime / 3600.0);

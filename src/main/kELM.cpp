@@ -217,6 +217,39 @@ void kELMSetSnicarAerosolOptics(kELMType elm, const double *ss_alb_aer,
   } catch (...) { *status = KELM_ERR_INTERNAL; }
 }
 
+/// Push the absorption enhancement of BC inside ice grains, (NICE_BCINT,
+/// NUMRAD_SNW) in C order, at MODAL_AER's fixed BC size. Never called without
+/// kelm_modal_aer: the table is then 1 and the optics are ELM's bulk ones.
+void kELMSetSnicarBcEnhancement(kELMType elm, const double *bcint_enh,
+                                 kELMErrorCode *status) {
+  if (elm == nullptr || status == nullptr) {
+    if (status) *status = KELM_ERR_INVALID_ARGUMENT;
+    return;
+  }
+  try {
+    if (!elm->snicarOpticsSet ||
+        !FillTable2D(elm->snicarOptics.bcint_enh, bcint_enh, KELM::NICE_BCINT,
+                     KELM::NUMRAD_SNW)) {
+      *status = KELM_ERR_INVALID_ARGUMENT;
+      return;
+    }
+    *status = KELM_SUCCESS;
+  } catch (...) { *status = KELM_ERR_INTERNAL; }
+}
+
+/// ELM's MODAL_AER treatment of BC and OC in snow, on or off (the default).
+/// The optics also need the modal tables (kELMSetSnicarAerosolOptics species
+/// 1-2 and kELMSetSnicarBcEnhancement).
+// kELM-only: ELM selects it at compile time (#ifdef MODAL_AER)
+void kELMSetModalAer(kELMType elm, int on, kELMErrorCode *status) {
+  if (elm == nullptr || status == nullptr) {
+    if (status) *status = KELM_ERR_INVALID_ARGUMENT;
+    return;
+  }
+  elm->modalAer = (on != 0);
+  *status = KELM_SUCCESS;
+}
+
 void kELMSetSnicarOptics(kELMType elm,
                           const double *ss_alb_drc, const double *asm_prm_drc,
                           const double *ext_cff_drc, const double *ss_alb_dfs,
@@ -4509,6 +4542,7 @@ void kELMSnowAgeGrainNatural(kELMType elm, kELMErrorCode *status) {
     auto &col = elm->naturalCol;
     const int nc = elm->numNaturalColumns;
     sa.dtime = elm->dtime;
+    sa.modal_aer = elm->modalAer;
 
     // Seed, reflecting the H7 snow arrays into ELM order.
     //

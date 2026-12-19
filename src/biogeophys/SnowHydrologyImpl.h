@@ -4,6 +4,7 @@
 /// @file SnowHydrologyImpl.h
 /// Natural-column SnowWater kernel, translated from SnowHydrologyMod.F90.
 
+#include "biogeophys/AerosolImpl.h"
 #include "main/Constants.h"
 #include "main/SnowIndexing.h"
 #include "data_types/SnowSoilColumnData.h"
@@ -306,12 +307,9 @@ void AerosolMassesCappingColumn(const int c, const SnowSoilColumnData &col,
 /// layer after deposition, and is not immediately washed out before radiative
 /// calculations are done".
 ///
-/// Only the bulk mapping is ported. ELM's `#ifdef MODAL_AER` branch permutes
-/// which forc_aer slots are hydrophillic and which hydrophobic; MODAL_AER is
-/// not defined in this build (checked in the case's cmake_macros), and
-/// porting a branch no configuration here compiles would be code nothing runs
-/// -- the class of defect this project keeps finding. If a modal build ever
-/// appears, this is where the second mapping goes.
+/// `modal_aer` selects ELM's MODAL_AER mapping (BGC compsets) over the bulk one
+/// (SP), and then the sublimation transfer that follows in SnowWater; see
+/// AerosolImpl.h.
 ///
 /// Note what is NOT here: aerosol scavenging, the transport of aerosol with
 /// meltwater between layers (S3). That is a separate and much smaller effect.
@@ -320,6 +318,7 @@ void AerosolMassesCappingColumn(const int c, const SnowSoilColumnData &col,
 // ELM: AerosolMod :: AerosolFluxes
 KOKKOS_INLINE_FUNCTION
 void AerosolFluxesColumn(const int c, const SnowSoilColumnData &col,
+                         const bool modal_aer,
                          const double dtime) {
   // ELM's AerosolMasses zeroes mss_* in every INACTIVE snow layer, every
   // step (AerosolMod.F90:154-171), which is what guarantees a slot is clean
@@ -358,18 +357,12 @@ void AerosolFluxesColumn(const int c, const SnowSoilColumnData &col,
   // layers has nowhere to put it, and ELM drops it on the floor the same way.
   if (col.snl(c) >= 0) return;
 
-  // Bulk mapping, ELM AerosolMod.F90:326-352. Indices are ELM's minus one.
-  const double bc_phidry = col.forc_aer(c, 0);
-  const double bc_phodry = col.forc_aer(c, 1);
-  const double bc_phiwet = col.forc_aer(c, 2);
-  const double oc_phidry = col.forc_aer(c, 3);
-  const double oc_phodry = col.forc_aer(c, 4);
-  const double oc_phiwet = col.forc_aer(c, 5);
-
-  const double flx_bc_dep_phi = bc_phidry + bc_phiwet;
-  const double flx_bc_dep_pho = bc_phodry;
-  const double flx_oc_dep_phi = oc_phidry + oc_phiwet;
-  const double flx_oc_dep_pho = oc_phodry;
+  // Indices are ELM's minus one.
+  double flx_bc_dep_phi, flx_bc_dep_pho, flx_oc_dep_phi, flx_oc_dep_pho;
+  CarbonDepositionSplit(col.forc_aer(c, 0), col.forc_aer(c, 1), col.forc_aer(c, 2),
+                        modal_aer, flx_bc_dep_phi, flx_bc_dep_pho);
+  CarbonDepositionSplit(col.forc_aer(c, 3), col.forc_aer(c, 4), col.forc_aer(c, 5),
+                        modal_aer, flx_oc_dep_phi, flx_oc_dep_pho);
 
   // Dust: wet and dry of each bin go to the same store, so they are summed
   // here rather than carried apart.
@@ -392,6 +385,14 @@ void AerosolFluxesColumn(const int c, const SnowSoilColumnData &col,
   col.mss_dst2(c, jtop) += flx_dst_dep_2 * dtime;
   col.mss_dst3(c, jtop) += flx_dst_dep_3 * dtime;
   col.mss_dst4(c, jtop) += flx_dst_dep_4 * dtime;
+
+  // Top layer only, as ELM.
+  if (modal_aer) {
+    const double frc = SublimatedFraction(col.qflx_sub_snow(c), dtime,
+        col.h2osoi_liq_sno(c, jtop), col.h2osoi_ice_sno(c, jtop));
+    TransferCarbonOutOfIce(frc, col.mss_bcphi(c, jtop), col.mss_bcpho(c, jtop));
+    TransferCarbonOutOfIce(frc, col.mss_ocphi(c, jtop), col.mss_ocpho(c, jtop));
+  }
 }
 
 /// CombineSnowLayers for natural (soil/crop) columns.
@@ -600,7 +601,8 @@ void CombineSnowLayersColumn(const int c, const SnowSoilColumnData &col,
 /// DivideSnowLayers for natural (non-lake) columns.
 // ELM: SnowHydrologyMod :: DivideSnowLayers
 KOKKOS_INLINE_FUNCTION
-void DivideSnowLayersColumn(const int c, const SnowSoilColumnData &col) {
+void DivideSnowLayersColumn(const int c, const SnowSoilColumnData &col,
+                            const bool modal_aer) {
   if (col.snl(c) >= 0) return;
   const double fsno = col.frac_sno_eff(c);
 
@@ -645,28 +647,17 @@ void DivideSnowLayersColumn(const int c, const SnowSoilColumnData &col) {
     propor = keep / dzsno[a];
     swice[a] *= propor; swliq[a] *= propor; dzsno[a] = keep;
     for (int q = 0; q < NAER; ++q) { aer[q][a] *= propor; aer[q][b] += zaer[q]; }
-    // Grain radius of the RECEIVING layer. ELM has two versions of this line
-    // (SnowHydrologyMod.F90:1374, :1490, :1608, :1724):
-    //
-    //   #ifdef MODAL_AER   rds(c,b) = mass-weighted blend of rds(b) and rds(a)
-    //   #else              rds(c,b) = rds(c,a)          <- a straight assignment
-    //
-    // kELM has no MODAL_AER symbol -- it cannot select, so it must hardcode
-    // whichever branch the twin actually compiles. MODAL_AER is set only for
-    // compsets matching `_ELM%[^_]*BC` (config_component.xml:21); the twin is
-    // `1850_DATM%QIA_ELM%SP_...` with ELM_CONFIG_OPTS `-phys elm`, so it is the
-    // ASSIGNMENT. This had hardcoded the blend -- the same mistake the aerosol
-    // deposition note 330 lines above warns against, and got right.
-    //
-    // The blend is not a small difference: the transferred sliver is ~1.5% of
-    // the receiving layer's mass, so it barely moves rds(b) while ELM replaces
-    // it outright. Interior grain radii ran 40-190 um coarse from the first
-    // cascade onward (ts 800 of the March probe: kELM [69, 226, 259, 236] vs
-    // ELM [71, 74, 74, 74]) -> low albedo -> the March melt excess.
-    //
-    // If a modal build ever appears, this is the second place that needs the
-    // other branch -- see the deposition note for the first.
-    rds[b] = rds[a];
+    // Grain radius of the RECEIVING layer. ELM compiles one of two versions:
+    // with MODAL_AER (BGC compsets) the mass-weighted mean of the two layers,
+    // without it (SP) a straight copy of layer a's radius. The moved sliver is
+    // ~1.5% of b's mass, so the two differ by 40-190 um: using the mean in SP
+    // once gave a March melt excess. b's water is its value before SnowCombo.
+    if (modal_aer) {
+      rds[b] = (rds[b] * (swliq[b] + swice[b]) + rds[a] * (zwliq + zwice))
+             / (swliq[b] + swice[b] + zwliq + zwice);
+    } else {
+      rds[b] = rds[a];
+    }
     SnowCombo(dzsno[b], swliq[b], swice[b], tsno[b], drr, zwliq, zwice, tsno[a]);
   };
 
