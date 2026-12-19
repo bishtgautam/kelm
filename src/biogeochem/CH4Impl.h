@@ -29,15 +29,34 @@ namespace ch4 {
 constexpr double RGASLATM = 0.0821;
 // ELM: elm_varcon catomw [g/mol]
 constexpr double CATOMW = 12.011;
+// The constant tables are local to functions: under CUDA a namespace-scope
+// constexpr array lives in host memory and device code cannot index it.
 // ELM: elm_varcon c_h_inv (CH4, O2, CO2) [K]
-constexpr double C_H_INV[3] = {1600.0, 1500.0, 2400.0};
+KOKKOS_INLINE_FUNCTION
+double CHInv(int s) {
+  constexpr double C_H_INV[3] = {1600.0, 1500.0, 2400.0};
+  return C_H_INV[s];
+}
 // ELM: elm_varcon kh_theta [L.atm/mol]
-constexpr double KH_THETA[3] = {714.29, 769.23, 29.4};
+KOKKOS_INLINE_FUNCTION
+double KhTheta(int s) {
+  constexpr double KH_THETA[3] = {714.29, 769.23, 29.4};
+  return KH_THETA[s];
+}
 // ELM: elm_varcon kh_tbase [K]
 constexpr double KH_TBASE = 298.0;
 // ELM: elm_varcon d_con_w (x 1e-9 later) and d_con_g [cm2/s]
-constexpr double D_CON_W[3][3] = {{0.9798, 0.02986, 0.0004381}, {1.172, 0.03443, 0.0005048}, {0.939, 0.02671, 0.0004095}};
-constexpr double D_CON_G[3][2] = {{0.1875, 0.0013}, {0.1759, 0.00117}, {0.1325, 0.0009}};
+KOKKOS_INLINE_FUNCTION
+double DConW(int s, int k) {
+  constexpr double D_CON_W[3][3] = {
+      {0.9798, 0.02986, 0.0004381}, {1.172, 0.03443, 0.0005048}, {0.939, 0.02671, 0.0004095}};
+  return D_CON_W[s][k];
+}
+KOKKOS_INLINE_FUNCTION
+double DConG(int s, int k) {
+  constexpr double D_CON_G[3][2] = {{0.1875, 0.0013}, {0.1759, 0.00117}, {0.1325, 0.0009}};
+  return D_CON_G[s][k];
+}
 // ELM: ch4_tran / SiteOxAere local smallnumber
 constexpr double SMALLNUMBER = 1.e-12;
 // ELM: ch4_tran local smallparameter = tiny(1._r8)
@@ -132,14 +151,14 @@ struct CH4ColumnIn {
 /// Henry's-law gas/liquid partition, ELM's (4.12)/(4.21) Wania form.
 KOKKOS_INLINE_FUNCTION
 double CH4KhCC(int s, double t) {
-  const double k_h_inv = Kokkos::exp(-ch4::C_H_INV[s] * (1.0 / t - 1.0 / ch4::KH_TBASE) + Kokkos::log(ch4::KH_THETA[s]));
+  const double k_h_inv = Kokkos::exp(-ch4::CHInv(s) * (1.0 / t - 1.0 / ch4::KH_TBASE) + Kokkos::log(ch4::KhTheta(s)));
   return t / k_h_inv * ch4::RGASLATM;
 }
 
 /// The liquid diffusivity polynomial of gas s at t_c (deg C), before 1e-9.
 KOKKOS_INLINE_FUNCTION
 double CH4DConW(int s, double t_c) {
-  return ch4::D_CON_W[s][0] + ch4::D_CON_W[s][1] * t_c + ch4::D_CON_W[s][2] * (t_c * t_c);
+  return ch4::DConW(s, 0) + ch4::DConW(s, 1) * t_c + ch4::DConW(s, 2) * (t_c * t_c);
 }
 
 /// ELM: TridiagonalMod :: Tridiagonal, one column, levels lbj..ubj, jtop = lbj.
@@ -353,7 +372,7 @@ void CH4SiteOxAere(bool is_vegetated, const CH4Params &q, const CH4ColumnIn &x, 
                    double annavg_bgnpp, double elai, double frootc, double poros_tiller, const Array2DReal &rootfr,
                    double grnd_ch4_cond, int sat, double *tranloss, double *aere, double *oxaere) {
   const double smallnumber = ch4::SMALLNUMBER;
-  const double diffus_aere = ch4::D_CON_G[0][0] * 1.e-4;
+  const double diffus_aere = ch4::DConG(0, 0) * 1.e-4;
   for (int j = 1; j <= q.nlevsoi; ++j) {
     const double t = x.t_soisno[j];
     if (q.transpirationloss && is_vegetated) {
@@ -391,7 +410,7 @@ void CH4SiteOxAere(bool is_vegetated, const CH4Params &q, const CH4ColumnIn &x, 
       aere[j] = aerecond * (f.conc_ch4(c, j - 1) / x.watsat[j] / k_h_cc - x.c_atm[0]) / x.dz[j];
       aere[j] = Kokkos::fmax(aere[j], 0.0);
       k_h_cc = CH4KhCC(1, t);
-      const double oxdiffus = diffus_aere * ch4::D_CON_G[1][0] / ch4::D_CON_G[0][0];
+      const double oxdiffus = diffus_aere * ch4::DConG(1, 0) / ch4::DConG(0, 0);
       aerecond = area_tiller * rootfr(p, j - 1) * oxdiffus / (x.z[j] * q.rob);
       aerecond = 1.0 / (1.0 / (aerecond + smallnumber) + 1.0 / (grnd_ch4_cond + smallnumber));
       oxaere[j] = -aerecond * (f.conc_o2(c, j - 1) / x.watsat[j] / k_h_cc - x.c_atm[1]) / x.dz[j];
@@ -451,7 +470,7 @@ void CH4EbulColumn(int c, int jwt, int sat, double dt, const CH4Params &q, const
     const double t = x.t_soisno[j];
     if (j > jwt && t > TFRZ) {
       const double k_h_inv =
-          Kokkos::exp(-ch4::C_H_INV[0] * (1.0 / t - 1.0 / ch4::KH_TBASE) + Kokkos::log(ch4::KH_THETA[0]));
+          Kokkos::exp(-ch4::CHInv(0) * (1.0 / t - 1.0 / ch4::KH_TBASE) + Kokkos::log(ch4::KhTheta(0)));
       const double k_h = 1.0 / k_h_inv;
       const double k_h_cc = t * k_h * ch4::RGASLATM;
       double pressure = x.forc_pbot + DENH2O * GRAV * (x.z[j] - x.zi[jwt]);
@@ -614,7 +633,7 @@ int CH4TranColumn(int c, int jwt, int sat, double dt, const CH4Params &q, const 
         double snowdiff;
         if (airfrac > 0.05) {
           const double f_a = airfrac / (airfrac + waterfrac);
-          snowdiff = (ch4::D_CON_G[s][0] + ch4::D_CON_G[s][1] * t_soisno_c) * 1.e-4 * Kokkos::pow(f_a, 10.0 / 3.0) /
+          snowdiff = (ch4::DConG(s, 0) + ch4::DConG(s, 1) * t_soisno_c) * 1.e-4 * Kokkos::pow(f_a, 10.0 / 3.0) /
                      ((airfrac + waterfrac) * (airfrac + waterfrac)) * q.scale_factor_gasdiff;
         } else {
           const double eps = waterfrac;
@@ -663,7 +682,7 @@ int CH4TranColumn(int c, int jwt, int sat, double dt, const CH4Params &q, const 
           om_frac = 1.0;
         }
         // gfortran folds x**2._r8 to x*x
-        diffus[j] = (ch4::D_CON_G[s][0] + ch4::D_CON_G[s][1] * t_soisno_c) * 1.e-4 *
+        diffus[j] = (ch4::DConG(s, 0) + ch4::DConG(s, 1) * t_soisno_c) * 1.e-4 *
                     (om_frac * Kokkos::pow(f_a, 10.0 / 3.0) / (x.watsat[j] * x.watsat[j]) +
                      (1.0 - om_frac) * (eps * eps) * Kokkos::pow(f_a, 3.0 / x.bsw[j])) *
                     q.scale_factor_gasdiff;
