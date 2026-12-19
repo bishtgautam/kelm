@@ -88,6 +88,26 @@ TEST(SoilWaterMovement, WaterTableBelowTheBedrockKeepsTheBottomLiquid) {
   EXPECT_NEAR(Aquifer(MakeColumn(9.0, 270.0)), 0.10, 1e-14);
 }
 
+/// Recharge with the water table in layer 3 and the given ice in layer 4.
+double Recharge(double vol_ice_next) {
+  auto d = MakeColumn(1.7, 272.0);
+  auto ice = Kokkos::create_mirror_view(d.h2osoi_ice);
+  Kokkos::deep_copy(ice, d.h2osoi_ice);
+  ice(0, 4) = vol_ice_next * DZ * KELM::DENICE;
+  Kokkos::deep_copy(d.h2osoi_ice, ice);
+  KELM::ComputeHydraulicProperties(d);
+  KELM::UpdateSoilWater(d, 1800.0);
+  auto q = Kokkos::create_mirror_view(d.qcharge);
+  Kokkos::deep_copy(q, d.qcharge);
+  return q(0);
+}
+
+TEST(SoilWaterMovement, RechargeImpedanceAveragesTheNextLayer) {
+  const double dry = Recharge(0.0), icy = Recharge(0.3);
+  ASSERT_NE(dry, 0.0);
+  EXPECT_NEAR(icy / dry, std::pow(10.0, -KELM::E_ICE * 0.5 * 0.3 / WATSAT), 1e-12);
+}
+
 } // namespace
 
 int main(int argc, char **argv) {

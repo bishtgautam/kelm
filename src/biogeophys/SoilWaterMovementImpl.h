@@ -615,12 +615,16 @@ inline void UpdateSoilWater(const SoilWaterData &d, double dtime) {
               Kokkos::fmax(h2osoi_vol(c, jwt_l) / watsat(c, jwt_l), 0.01);
           const double s1 = Kokkos::fmin(1.0, s_node);
 
-          // Compute ice impedance at jwt layer
-          const double vol_ice = Kokkos::fmin(
-              watsat(c, jwt_l),
-              h2osoi_ice(c, jwt_l) / (dz(c, jwt_l) * DENICE));
-          const double icefrac = Kokkos::fmin(1.0, vol_ice / watsat(c, jwt_l));
-          const double imped = ComputeIceImpedance(icefrac);
+          // ELM: imped(c, jwt(c)+1), the impedance at the interface below the
+          // layer: the mean ice fraction of that layer and the next one
+          const auto icefrac = [&](const int j) {
+            const double vol_ice = Kokkos::fmin(
+                watsat(c, j), h2osoi_ice(c, j) / (dz(c, j) * DENICE));
+            return Kokkos::fmin(1.0, vol_ice / watsat(c, j));
+          };
+          const int j_next = jwt_l + 1 < nlevbed ? jwt_l + 1 : nlevbed - 1;
+          const double imped =
+              ComputeIceImpedance(0.5 * (icefrac(jwt_l) + icefrac(j_next)));
 
           const double ka = imped * hksat(c, jwt_l) *
                           Kokkos::pow(s1, 2.0 * bsw(c, jwt_l) + 3.0);
