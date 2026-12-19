@@ -115,6 +115,20 @@ void shape_interp(int bnd, const double *Cg, const double *F07,
 } // namespace snicar_detail
 
 
+/// 0-based index of a grain radius [um] on the BC enhancement table. ELM's
+/// radius is an integer, so its divisions truncate; its nint() does nothing.
+// ELM: SnowSnicarMod :: SNICAR_AD_RT (idx_bcint_icerds)
+KOKKOS_INLINE_FUNCTION
+int BcIntIceIndex(const int snw_rds) {
+  int idx;
+  if (snw_rds < 125)      idx = snw_rds / 50;
+  else if (snw_rds < 175) idx = 2;
+  else                    idx = snw_rds / 250 + 2;
+  if (idx < 1)          idx = 1;
+  if (idx > NICE_BCINT) idx = NICE_BCINT;
+  return idx - 1;
+}
+
 /// Run SNICAR-AD for one column. Writes albout(c,:) and flx_abs(c,:,:).
 // ELM: SnowSnicarMod :: SNICAR_AD_RT
 KOKKOS_INLINE_FUNCTION
@@ -302,8 +316,11 @@ void SnicarAdRtColumn(const int c, const SnicarData &d,
         // NLEVSNO-1 soil-adjacent), the same index h2o_ice and rds use. The
         // H7 reflection happens once, where naturalCol's mss_* are copied
         // into mss_aer -- not here.
-        const double tau_aer = d.mss_aer(c, i, j) * aer_scale[i]
-                             * opt.ext_cff_mss_aer(j, bnd);
+        // BC inside the grains (species 0) absorbs more, by grain size.
+        const double ext_aer = (j == 0)
+            ? opt.ext_cff_mss_aer(j, bnd) * opt.bcint_enh(BcIntIceIndex(rds[i]), bnd)
+            : opt.ext_cff_mss_aer(j, bnd);
+        const double tau_aer = d.mss_aer(c, i, j) * aer_scale[i] * ext_aer;
         const double ss_aer = opt.ss_alb_aer(j, bnd);
         tau_sum   += tau_aer;
         omega_sum += tau_aer * ss_aer;

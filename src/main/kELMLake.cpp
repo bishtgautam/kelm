@@ -225,6 +225,7 @@ LakeTemperatureData BuildLakeTemperatureLakeView(::_p_kELM *e, double dtime) {
 LakeHydrologyData BuildLakeHydrologyLakeView(::_p_kELM *e, double dtime) {
   auto &c = e->lakeCol;
   LakeHydrologyData d;
+  d.modal_aer = e->modalAer;
   d.numCols = e->numLakeColumns;
   d.numPatches = e->numLakeColumns; // one patch per lake column
   d.numTopounits = e->numLakeColumns;
@@ -673,6 +674,7 @@ void kELMSnowAgeGrainLake(kELMType elm, kELMErrorCode *status) {
     auto sa = elm->lakeSnowAge;
     auto lc = elm->lakeCol;
     sa.dtime = elm->dtime;
+    sa.modal_aer = elm->modalAer;
     Kokkos::parallel_for("SeedLakeSnowAge", elm->numLakeColumns,
         KOKKOS_LAMBDA(const int c) {
           sa.snl(c)            = lc.snl(c);

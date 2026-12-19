@@ -135,6 +135,9 @@ struct LakeHydrologyData {
   DECLARE_DEVICE_VIEW(1DReal, eflx_grnd_lake)        // [W/m²]
 
   // ── Constructors ──
+  /// ELM's MODAL_AER treatment of BC and OC (kELMSetModalAer).
+  bool modal_aer = false;
+
   LakeHydrologyData() = default;
 
   explicit LakeHydrologyData(int nCols, int nPatches,

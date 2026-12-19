@@ -1712,6 +1712,7 @@ void UrbanSnowWater(_p_kELM &e, double dtime) {
   const UrbanSurfaceRef *R = dv.R;
   const int na = dv.na;
   {
+    const bool modal_aer = e.modalAer;
     Kokkos::parallel_for("UrbanSnowWater", NWET * na, KOKKOS_LAMBDA(const int i) {
       const UrbanSurfaceRef &r = R[WetSurface(i / na)];
       const int c = r.filter_urbanc(i % na);
@@ -1721,7 +1722,7 @@ void UrbanSnowWater(_p_kELM &e, double dtime) {
       r.snowsoil.qflx_dew_grnd(c)      = r.water.qflx_dew_grnd(p);
       r.snowsoil.qflx_evap_grnd_col(c) = r.water.qflx_evap_grnd(p);
       SnowWaterColumn(c, r.snowsoil, dtime);
-      AerosolFluxesColumn(c, r.snowsoil, dtime);
+      AerosolFluxesColumn(c, r.snowsoil, modal_aer, dtime);
     });
   }
   Kokkos::fence();
@@ -1831,6 +1832,7 @@ void UrbanSnowLayers(_p_kELM &e, double dtime) {
   const UrbanSurfaceRef *R = dv.R;
   const int na = dv.na;
   {
+    const bool modal_aer = e.modalAer;
     Kokkos::parallel_for("UrbanSnowLayers", NSURF * na, KOKKOS_LAMBDA(const int i) {
       const int s = i / na;
       const UrbanSurfaceRef &r = R[s];
@@ -1839,7 +1841,7 @@ void UrbanSnowLayers(_p_kELM &e, double dtime) {
       if (wet) {
         SnowCompactionColumn(c, r.snowsoil, dtime, /*soil=*/false);
         CombineSnowLayersColumn(c, r.snowsoil, dtime);
-        DivideSnowLayersColumn(c, r.snowsoil);
+        DivideSnowLayersColumn(c, r.snowsoil, modal_aer);
       }
 
       const int snl = r.snowsoil.snl(c);

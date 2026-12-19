@@ -831,6 +831,7 @@ void kELMComputeSoilFluxesGlacier(kELMType elm, kELMErrorCode *status) {
 void kELMComputeSnowWaterGlacier(kELMType elm, double dtime, kELMErrorCode *status) {
   Guard(elm, status, [&] {
     const auto g = elm->glacier;
+    const bool modal_aer = elm->modalAer;
     Kokkos::parallel_for("GlacierSnowWater", elm->numGlacierColumns,
         KOKKOS_LAMBDA(const int c) {
           g.snowsoil.qflx_sub_snow(c)      = g.qflx_sub_snow(c);
@@ -838,7 +839,7 @@ void kELMComputeSnowWaterGlacier(kELMType elm, double dtime, kELMErrorCode *stat
           g.snowsoil.qflx_dew_grnd(c)      = g.qflx_dew_grnd(c);
           g.snowsoil.qflx_evap_grnd_col(c) = g.qflx_evap_grnd(c);
           KELM::SnowWaterColumn(c, g.snowsoil, dtime);
-          KELM::AerosolFluxesColumn(c, g.snowsoil, dtime);
+          KELM::AerosolFluxesColumn(c, g.snowsoil, modal_aer, dtime);
         });
     Kokkos::fence();
   });
@@ -850,11 +851,12 @@ void kELMComputeSnowWaterGlacier(kELMType elm, double dtime, kELMErrorCode *stat
 void kELMComputeSnowLayersGlacier(kELMType elm, double dtime, kELMErrorCode *status) {
   Guard(elm, status, [&] {
     const auto g = elm->glacier;
+    const bool modal_aer = elm->modalAer;
     Kokkos::parallel_for("GlacierSnowLayers", elm->numGlacierColumns,
         KOKKOS_LAMBDA(const int c) {
           KELM::SnowCompactionColumn(c, g.snowsoil, dtime, /*soil=*/false);
           KELM::CombineSnowLayersColumn(c, g.snowsoil, dtime, /*glacier=*/true);
-          KELM::DivideSnowLayersColumn(c, g.snowsoil);
+          KELM::DivideSnowLayersColumn(c, g.snowsoil, modal_aer);
           KELM::AerosolMassesCappingColumn(c, g.snowsoil, g.qflx_snwcp_ice_col(c), dtime);
           const int snl = g.snowsoil.snl(c);
           const double t_ice1 = g.thermal.t_soisno_soi(c, 0);
@@ -909,6 +911,7 @@ void kELMSnowAgeGrainGlacier(kELMType elm, kELMErrorCode *status) {
     auto &sa = elm->glacierSnowAge;
     const auto g = elm->glacier;
     sa.dtime = elm->dtime;
+    sa.modal_aer = elm->modalAer;
     Kokkos::parallel_for("SeedGlacierSnowAge", elm->numGlacierColumns,
         KOKKOS_LAMBDA(const int c) {
           sa.snl(c)            = g.snowsoil.snl(c);

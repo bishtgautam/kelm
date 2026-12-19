@@ -230,6 +230,8 @@ struct _p_kELM {
   SnicarOptics  snicarOptics;
   SnowAgeTables snowAgeTables;
   bool snicarOpticsSet  = false;
+  /// ELM's MODAL_AER treatment of BC and OC in snow (kELMSetModalAer).
+  bool modalAer = false;
   bool snowAgeTablesSet = false;
   bool snicarScratchAllocated = false;
   /// Scratch, allocated once. SNICAR and SnowAge were validated against ELM

@@ -52,6 +52,9 @@ constexpr int SNW_RDS_MIN_TBL = 30;
 constexpr int SNW_RDS_MAX_TBL = 1500;
 constexpr int IDX_MIE_SNW_MX  = SNW_RDS_MAX_TBL - SNW_RDS_MIN_TBL + 1;  // 1471
 
+/// Snow grain sizes in the table of BC absorption enhancement (MODAL_AER).
+constexpr int NICE_BCINT = 8;
+
 // NUMRAD (2) and SNW_RDS_MIN (54.526) already live in Constants.h.
 /// Minimum snow mass for which RT is attempted [kg/m2].
 constexpr double MIN_SNW = 1.0e-30;
@@ -99,6 +102,10 @@ struct SnicarOptics {
   DECLARE_DEVICE_VIEW(2DR8, ss_alb_aer);       // single-scatter albedo
   DECLARE_DEVICE_VIEW(2DR8, asm_prm_aer);      // asymmetry parameter
   DECLARE_DEVICE_VIEW(2DR8, ext_cff_mss_aer);  // mass extinction [m2/kg]
+  /// Absorption enhancement of BC inside ice grains, (ice grain size, band).
+  /// 1 everywhere unless kelm_modal_aer, so the bulk optics are unchanged.
+  // ELM: SnowSnicarMod bcenh, at BC size index 2 (100 nm)
+  DECLARE_DEVICE_VIEW(2DR8, bcint_enh);
 
   SnicarOptics() = default;
 
@@ -112,6 +119,8 @@ struct SnicarOptics {
     ALLOCATE_DEVICE_VIEW(ss_alb_aer,      Array2DR8, NAER_SNW, NUMRAD_SNW)
     ALLOCATE_DEVICE_VIEW(asm_prm_aer,     Array2DR8, NAER_SNW, NUMRAD_SNW)
     ALLOCATE_DEVICE_VIEW(ext_cff_mss_aer, Array2DR8, NAER_SNW, NUMRAD_SNW)
+    ALLOCATE_DEVICE_VIEW_UNINIT(bcint_enh, Array2DR8, NICE_BCINT, NUMRAD_SNW)
+    Kokkos::deep_copy(bcint_enh, 1.0);
   }
 };
 
