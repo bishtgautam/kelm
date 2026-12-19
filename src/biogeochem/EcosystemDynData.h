@@ -277,7 +277,9 @@ struct BgcInputs {
     ALLOCATE_DEVICE_VIEW(dayl, Array1DReal, np)
     ALLOCATE_DEVICE_VIEW(prev_dayl, Array1DReal, np)
     ALLOCATE_DEVICE_VIEW(prec10, Array1DReal, np)
-    ALLOCATE_DEVICE_VIEW(btran2, Array1DReal, np)
+    // spval until CanopyFluxes first runs on the patch, as ELM allocates it:
+    // FireArea leaves such a patch (bare, or never leafed) out of wtlf.
+    ALLOCATE_DEVICE_VIEW_SPVAL(btran2, Array1DReal, np)
   }
 };
 

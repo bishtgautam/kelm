@@ -311,7 +311,9 @@ inline void ComputeCanopyTwoStream(const SurfaceAlbedoData &d) {
         d.fabd_sha_z(p) = 0.0; d.fabi_sha_z(p) = 0.0;
         d.vcmaxcintsun(p) = 0.0; d.vcmaxcintsha(p) = 0.0;
 
-        double elai_p = d.elai(p); if (elai_p < 0.05) elai_p = 0.0;
+        // No minimum LAI here: ELM's 0.05 cutoff is SatellitePhenology's (SP),
+        // which has already applied it. BGC's leaf area starts below it.
+        const double elai_p = d.elai(p);
         d.nrad(p) = 1;                       // nlevcan == 1 throughout
         d.tlai_z(p) = elai_p;
         if (elai_p > 0.0)
@@ -333,7 +335,7 @@ inline void ComputeCanopyTwoStream(const SurfaceAlbedoData &d) {
                            d.sinsl_sinas(g), tf);
         }
 
-        double esai_p = d.esai(p); if (esai_p < 0.05) esai_p = 0.0;
+        const double esai_p = d.esai(p);
         if (elai_p + esai_p <= 0.0) {
           for (int ib = 0; ib < NUMRAD; ++ib) {
             d.albd(p, ib) = d.albgrd(c, ib);
