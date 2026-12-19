@@ -212,6 +212,26 @@ void kELMGetBgcStepErrors(kELMType elm, int *errors, kELMErrorCode *status) {
   *status = KELM_SUCCESS;
 }
 
+void kELMBgcSpinupTransition(kELMType elm, int restart_spinup_state, int *mode, kELMErrorCode *status) {
+  if (!KELM::ValidateInputsWithData(elm, mode, status)) return;
+  if (!elm->bgcAllocated) {
+    *status = KELM_ERR_INVALID_ARGUMENT;
+    return;
+  }
+  // The exit reads the soil order and the surface file's P pools from
+  // BgcInputs, which the step's GatherBgcInputs has not filled yet.
+  const auto &bp = elm->bgcColumn.biophys;
+  const auto &in = elm->bgcIn;
+  Kokkos::deep_copy(in.isoilorder, bp.isoilorder);
+  Kokkos::deep_copy(in.labp, bp.labp);
+  Kokkos::deep_copy(in.secp, bp.secp);
+  Kokkos::deep_copy(in.occp, bp.occp);
+  Kokkos::deep_copy(in.prip, bp.prip);
+  *mode = KELM::SpinupTransition(elm->bgcPatch, elm->bgcColumn, in, elm->bgcPar, restart_spinup_state);
+  Kokkos::fence();
+  *status = *mode < 0 ? KELM_ERR_INVALID_ARGUMENT : KELM_SUCCESS;
+}
+
 void kELMSetBgcParam(kELMType elm, const char *name, const double *values, int n, kELMErrorCode *status) {
   if (!KELM::ValidateInputsWithData(elm, values, status)) return;
   if (name == nullptr || !elm->bgcAllocated) {

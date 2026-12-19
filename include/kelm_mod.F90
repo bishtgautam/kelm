@@ -9158,6 +9158,14 @@ module kelm_mod
       integer(c_int)     :: status
     end subroutine kELMGetBgcStepErrors_C
 
+    subroutine kELMBgcSpinupTransition_C(elm, restart_spinup_state, mode, status) &
+        bind(C, name="kELMBgcSpinupTransition")
+      import :: c_ptr, c_int
+      type(c_ptr), value    :: elm
+      integer(c_int), value :: restart_spinup_state
+      integer(c_int)        :: mode, status
+    end subroutine kELMBgcSpinupTransition_C
+
     subroutine kELMSetBgcParam_C(elm, name, values, n, status) bind(C, name="kELMSetBgcParam")
       import :: c_ptr, c_int, c_char, c_double
       type(c_ptr), value     :: elm
@@ -17078,6 +17086,18 @@ contains
     integer(c_int), intent(out) :: errors(5), status
     call kELMGetBgcStepErrors_C(elm%ptr, errors, status)
   end subroutine kELMGetBgcStepErrors
+
+  !> ELM's AD spinup enter/exit change of the pools after a restart or finidat
+  !> read (kELM.h): mode 0 nothing to do, 1 left AD, 2 entered AD.
+  subroutine kELMBgcSpinupTransition(elm, restart_spinup_state, mode, status)
+    type(kELMType), intent(in) :: elm
+    integer, intent(in) :: restart_spinup_state
+    integer, intent(out) :: mode
+    integer(c_int), intent(out) :: status
+    integer(c_int) :: m
+    call kELMBgcSpinupTransition_C(elm%ptr, int(restart_spinup_state, c_int), m, status)
+    mode = m
+  end subroutine kELMBgcSpinupTransition
 
   !> One BGC parameter by ELM's in-memory name (src/biogeochem/BgcParamsByName.cpp):
   !> a scalar (n = 1), a per-PFT array (0:mxpft) or a per-soil-order array.

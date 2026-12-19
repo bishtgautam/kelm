@@ -141,6 +141,15 @@ KELM_EXTERN int kELMRunStepFailedKernel(kELMType elm);
 /// source) and errors[4] CH4 conservation counts. All 0 in SP mode.
 KELM_EXTERN void kELMGetBgcStepErrors(kELMType elm, int *errors, kELMErrorCode *status);
 
+/// ELM's AD spinup enter/exit change of the pools, after a restart or finidat
+/// written with `restart_spinup_state` has been set (and the surface file's
+/// soil order and P pools pushed) and before the first step. The run's own
+/// state is the `spinup_state` parameter. `mode`: 0 states equal, nothing
+/// done; 1 left AD; 2 entered AD. KELM_ERR_INVALID_ARGUMENT for any other
+/// pair (ELM endruns) and outside BGC mode.
+KELM_EXTERN void kELMBgcSpinupTransition(kELMType elm, int restart_spinup_state, int *mode,
+                                         kELMErrorCode *status);
+
 /// BGC parameters, one at a time, by ELM's in-memory name (B7c; after
 /// kELMAllocateBgc): `phen%crit_dayl`, `vp%leafcn` (by PFT, 0:mxpft),
 /// `soc%smax` (by soil order, 0:nsoilorder), `share%Q10_hr`, ... The list is
