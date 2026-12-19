@@ -3438,6 +3438,11 @@ KELM_EXTERN void kELMRestartFieldClass(kELMType elm, int i, int *cls,
 /// bits somewhere (count = such fields), i.e. one no kernel has stored to.
 KELM_EXTERN void kELMRestartPoisonScratch(kELMType elm, int trap, int *count,
                                             kELMErrorCode *status);
+/// Rebuild the natural columns' h2osoi_vol from the restored liquid and ice,
+/// as ELM does on a restart read. It is not on the restart file, and the first
+/// step reads it (root stress, dust) before any kernel stores it. Call after a
+/// restart read, and after kELMRestartPoisonScratch.
+KELM_EXTERN void kELMRestartRebuildH2osoiVol(kELMType elm, kELMErrorCode *status);
 /// History steps accumulated since the last month-end reset (restart carries it).
 KELM_EXTERN int kELMHistoryGetNacs(kELMType elm, kELMErrorCode *status);
 KELM_EXTERN void kELMHistorySetNacs(kELMType elm, int nacs,

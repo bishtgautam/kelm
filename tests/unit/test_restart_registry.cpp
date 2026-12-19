@@ -426,6 +426,38 @@ TEST_F(RestartRegistryTest, BgcInputsBtran2IsTheRestartedView) {
   EXPECT_EQ(e.bgcIn.btran2.data(), e.bgcPatch.biophys.btran2.data());
 }
 
+/// h2osoi_vol is not on the restart file; after a read it must come from the
+/// restored liquid and ice, not keep its cold-start value.
+TEST_F(RestartRegistryTest, RebuildsH2osoiVolFromLiquidAndIce) {
+  const auto fill = [&](const std::string &name, double value) {
+    int n1, n2;
+    const int i = find(name);
+    ASSERT_GE(i, 0) << name;
+    info(i, n1, n2);
+    const std::vector<double> v(n1 * n2, value);
+    kELMRestartFieldSet(elm, i, v.data(), static_cast<int>(v.size()), &ierr);
+    ASSERT_EQ(ierr, KELM_SUCCESS) << name;
+  };
+  fill("natcol:h2osoi_vol", 0.15);
+  fill("natcol:thermal.dz_soi", 0.1);
+  fill("natcol:snowsoil.h2osoi_liq_soi", 20.0);  // 0.2 m3/m3
+  fill("natcol:snowsoil.h2osoi_ice_soi", 9.17);  // 0.1 m3/m3 at 917 kg/m3
+  kELMRestartRebuildH2osoiVol(elm, &ierr);
+  ASSERT_EQ(ierr, KELM_SUCCESS);
+
+  int n1, n2;
+  const int i = find("natcol:h2osoi_vol");
+  info(i, n1, n2);
+  ASSERT_EQ(n1, NC);
+  std::vector<double> vol(n1 * n2, 0.0);
+  kELMRestartFieldGet(elm, i, vol.data(), static_cast<int>(vol.size()), &ierr);
+  ASSERT_EQ(ierr, KELM_SUCCESS);
+  for (const double x : vol) EXPECT_NEAR(x, 0.3, 1e-12);
+
+  kELMRestartRebuildH2osoiVol(nullptr, &ierr);
+  EXPECT_EQ(ierr, KELM_ERR_INVALID_ARGUMENT);
+}
+
 TEST_F(RestartRegistryTest, BgcAllocationRejectsBadExtents) {
   kELMAllocateBgc(elm, 15, 10, 8, 9, &ierr);  // nlevdecomp_full < nlevdecomp
   EXPECT_EQ(ierr, KELM_ERR_INVALID_ARGUMENT);

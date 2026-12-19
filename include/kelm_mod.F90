@@ -8844,6 +8844,13 @@ module kelm_mod
       integer(c_int)        :: status
     end subroutine kELMRestartPoisonScratch_C
 
+    subroutine kELMRestartRebuildH2osoiVol_C(elm, status) &
+        bind(C, name="kELMRestartRebuildH2osoiVol")
+      import :: c_ptr, c_int
+      type(c_ptr), value :: elm
+      integer(c_int)     :: status
+    end subroutine kELMRestartRebuildH2osoiVol_C
+
     ! ---- Lake surface (Stage 6.5) ----
     subroutine kELMHistorySetLandunitWeights_C(elm, lake_of_natcol, wt_nat, &
         wt_lake, length, status) bind(C, name="kELMHistorySetLandunitWeights")
@@ -17156,6 +17163,13 @@ contains
     integer(c_int), intent(out) :: count, status
     call kELMRestartPoisonScratch_C(elm%ptr, trap, count, status)
   end subroutine kELMRestartPoisonScratch
+
+  !> Rebuild natural columns' h2osoi_vol from liquid and ice after a restart read.
+  subroutine kELMRestartRebuildH2osoiVol(elm, status)
+    type(kELMType), intent(in) :: elm
+    integer(c_int), intent(out) :: status
+    call kELMRestartRebuildH2osoiVol_C(elm%ptr, status)
+  end subroutine kELMRestartRebuildH2osoiVol
 
   !> i is 0-based, as in the C API.
   subroutine kELMRestartFieldInfo(elm, i, name, n1, n2, kind, status)

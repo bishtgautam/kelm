@@ -406,6 +406,28 @@ void kELMRestartPoisonScratch(kELMType elm, int trap, int *count,
   } catch (...) { *status = KELM_ERR_INTERNAL; }
 }
 
+// ELM: ColumnDataType :: col_ws_restart (flag == 'read', volumetric soil water)
+void kELMRestartRebuildH2osoiVol(kELMType elm, kELMErrorCode *status) {
+  if (elm == nullptr || status == nullptr) {
+    if (status) *status = KELM_ERR_INVALID_ARGUMENT;
+    return;
+  }
+  try {
+    const auto liq = elm->naturalCol.snowsoil.h2osoi_liq_soi;
+    const auto ice = elm->naturalCol.snowsoil.h2osoi_ice_soi;
+    const auto dz = elm->naturalCol.thermal.dz_soi;
+    const auto vol = elm->naturalCol.h2osoi_vol;
+    const int nl = static_cast<int>(Kokkos::min(vol.extent(1), dz.extent(1)));
+    Kokkos::parallel_for(
+        "RestartRebuildH2osoiVol", elm->numNaturalColumns, KOKKOS_LAMBDA(const int c) {
+          for (int j = 0; j < nl; ++j)
+            vol(c, j) = liq(c, j) / (dz(c, j) * KELM::DENH2O) + ice(c, j) / (dz(c, j) * KELM::DENICE);
+        });
+    Kokkos::fence();
+    *status = KELM_SUCCESS;
+  } catch (...) { *status = KELM_ERR_INTERNAL; }
+}
+
 int kELMHistoryGetNacs(kELMType elm, kELMErrorCode *status) {
   if (elm == nullptr || status == nullptr) {
     if (status) *status = KELM_ERR_INVALID_ARGUMENT;
