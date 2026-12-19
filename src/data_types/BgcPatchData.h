@@ -358,6 +358,22 @@ struct CanopyStatePatch {
   }
 };
 
+/// Patch biophysics state only BGC needs (BgcBiophysColumn's counterpart).
+// kELM-only: ELM keeps it in energyflux_vars
+struct BgcBiophysPatch {
+  // State, not scratch: a patch without leaves keeps the value of the last
+  // step its canopy ran, and FireArea reads it. BgcInputs::btran2 is this
+  // view (ELMImpl::AllocateBgc).
+  DECLARE_DEVICE_VIEW(1DReal, btran2)  // ELM: energyflux_vars%btran2_patch — root-zone wetness factor from total water [-]
+
+  BgcBiophysPatch() = default;
+  explicit BgcBiophysPatch(int n) {
+    // spval until CanopyFluxes first runs on the patch, as ELM allocates it:
+    // FireArea leaves such a patch (bare, or never leafed) out of wtlf.
+    ALLOCATE_DEVICE_VIEW_SPVAL(btran2, Array1DReal, n)
+  }
+};
+
 struct BgcPatchData {
   VegCarbonState     cs;       // ELM: veg_cs
   VegCarbonFlux      cf;       // ELM: veg_cf
@@ -367,11 +383,12 @@ struct BgcPatchData {
   VegPhosphorusFlux  pf;       // ELM: veg_pf
   CNStatePatch       cnstate;  // ELM: cnstate_vars (patch members)
   CanopyStatePatch   canopy;   // ELM: canopystate_vars (the members VegStructUpdate writes)
+  BgcBiophysPatch    biophys;  // ELM: energyflux_vars%btran2_patch
 
   BgcPatchData() = default;
   BgcPatchData(int numPatches, const BgcDims &d)
       : cs(numPatches), cf(numPatches), ns(numPatches), nf(numPatches),
-        ps(numPatches), pf(numPatches), cnstate(numPatches, d), canopy(numPatches) {}
+        ps(numPatches), pf(numPatches), cnstate(numPatches, d), canopy(numPatches), biophys(numPatches) {}
 };
 
 } // namespace KELM

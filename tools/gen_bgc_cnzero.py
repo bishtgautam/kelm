@@ -56,7 +56,8 @@ OUT = os.path.join(ROOT, 'src', 'biogeochem', 'CNZero.inc')
 CONTAINERS = [
     ('BgcPatchData.h', 'BgcPatchData', 'bgcPatch', 'bgcpatch',
      {'cs': 'veg_cs', 'cf': 'veg_cf', 'ns': 'veg_ns', 'nf': 'veg_nf', 'ps': 'veg_ps',
-      'pf': 'veg_pf', 'cnstate': 'cnstate_vars', 'canopy': 'canopystate_vars'}),
+      'pf': 'veg_pf', 'cnstate': 'cnstate_vars', 'canopy': 'canopystate_vars',
+      'biophys': None}),  # energyflux_vars%btran2_patch: no CNZero either
     ('BgcColumnData.h', 'BgcColumnData', 'bgcColumn', 'bgccol',
      {'cs': 'col_cs', 'cf': 'col_cf', 'ns': 'col_ns', 'nf': 'col_nf', 'ps': 'col_ps',
       'pf': 'col_pf', 'cnstate': 'cnstate_vars', 'ch4': 'ch4_vars',

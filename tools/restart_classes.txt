@@ -293,6 +293,8 @@ STATE   bgcpatch:cnstate.burndate
 # structure (canopystate_vars%Restart).
 STATE   bgcpatch:cnstate.htmx bgcpatch:cnstate.peaklai
 STATE   bgcpatch:canopy.*
+# EnergyFluxType Restart: a leafless patch keeps its last value, FireArea reads it.
+STATE   bgcpatch:biophys.btran2
 SCRATCH bgcpatch:cnstate.lfpftd
 SCRATCH bgcpatch:cnstate.*_prof
 # GapMortality (RD) recomputes it every step; not in cnstate_vars%Restart.

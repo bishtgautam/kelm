@@ -8,6 +8,7 @@
 /// re-runs tools/gen_restart_registry.py --check.
 
 #include "kELM.h"
+#include "main/ELMImpl.h"
 
 #include <Kokkos_Core.hpp>
 #include <gtest/gtest.h>
@@ -358,7 +359,7 @@ TEST_F(RestartRegistryTest, BgcRestartRoundTrip) {
   const auto file = write(elm);
   int nbgc_state = 0;
   for (const auto &kv : file) nbgc_state += is_bgc(kv.first);
-  EXPECT_EQ(nbgc_state, 218) << "BGC STATE fields written (B3b: 60; B4 (d): +65; (f): +9; (g): +12; (i): +3; (h): +27; VegStructUpdate: +9; balance: +1; CH4: +22; B7a biophys: +10)";
+  EXPECT_EQ(nbgc_state, 219) << "BGC STATE fields written (B3b: 60; B4 (d): +65; (f): +9; (g): +12; (i): +3; (h): +27; VegStructUpdate: +9; balance: +1; CH4: +22; B7a biophys: +10; btran2: +1)";
 
   // Model B: fresh, BGC mode, read strictly by name.
   kELMType b = nullptr;
@@ -406,9 +407,23 @@ TEST_F(RestartRegistryTest, BgcRestartRoundTrip) {
       for (int k = 0; k < len; ++k) ASSERT_EQ(vb[k], is_int ? 0.0 : 1.0e36) << nm << "[" << k << "] was read";
     }
   }
-  EXPECT_EQ(nstate, 218);
+  EXPECT_EQ(nstate, 219);
   EXPECT_GE(nother, 140);
   kELMDestroy(&b, &ierr);
+}
+
+/// btran2 is restarted from bgcPatch.biophys, and the drivers (root stress,
+/// FireArea) reach it through BgcInputs: both must be one view.
+TEST_F(RestartRegistryTest, BgcInputsBtran2IsTheRestartedView) {
+  KELM::_p_kELM e(NC, NP);
+  KELM::BgcDims d;
+  d.nlevdecomp = 10;
+  d.nlevdecomp_full = 15;
+  d.ndecomp_pools = 8;
+  d.ndecomp_cascade_transitions = 9;
+  e.AllocateBgc(d);
+  ASSERT_NE(e.bgcPatch.biophys.btran2.data(), nullptr);
+  EXPECT_EQ(e.bgcIn.btran2.data(), e.bgcPatch.biophys.btran2.data());
 }
 
 TEST_F(RestartRegistryTest, BgcAllocationRejectsBadExtents) {

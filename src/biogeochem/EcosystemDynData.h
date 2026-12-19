@@ -189,7 +189,7 @@ struct BgcInputs {
   DECLARE_DEVICE_VIEW(1DReal, dayl)          // ELM: grc_pp%dayl, of the patch's gridcell [s]
   DECLARE_DEVICE_VIEW(1DReal, prev_dayl)     // ELM: grc_pp%prev_dayl, of the patch's gridcell [s]
   DECLARE_DEVICE_VIEW(1DReal, prec10)        // ELM: top_af%prec10d, of the patch's topounit [mm/s]
-  DECLARE_DEVICE_VIEW(1DReal, btran2)        // ELM: energyflux_vars%btran2_patch
+  DECLARE_DEVICE_VIEW(1DReal, btran2)        // ELM: energyflux_vars%btran2_patch (in the model, bgcPatch.biophys.btran2, which is restarted)
 
   BgcInputs() = default;
   BgcInputs(int numPatches, int numColumns) {
@@ -277,8 +277,6 @@ struct BgcInputs {
     ALLOCATE_DEVICE_VIEW(dayl, Array1DReal, np)
     ALLOCATE_DEVICE_VIEW(prev_dayl, Array1DReal, np)
     ALLOCATE_DEVICE_VIEW(prec10, Array1DReal, np)
-    // spval until CanopyFluxes first runs on the patch, as ELM allocates it:
-    // FireArea leaves such a patch (bare, or never leafed) out of wtlf.
     ALLOCATE_DEVICE_VIEW_SPVAL(btran2, Array1DReal, np)
   }
 };

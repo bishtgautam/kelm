@@ -326,6 +326,7 @@ struct _p_kELM {
     bgcPatch = BgcPatchData(numNaturalPatches, d);
     bgcColumn = BgcColumnData(numNaturalColumns, d);
     bgcIn = BgcInputs(numNaturalPatches, numNaturalColumns);
+    bgcIn.btran2 = bgcPatch.biophys.btran2;  // one view: state, so it is restarted
     bgcLoc = SoilLittDecompAllocData(numNaturalColumns, d);
     bgcPar = BgcParams(d.nlevdecomp_full, BGC_NPFT);  // set by name (kELMSetBgcParam)
     bgcWork.zsoi = Array1DReal("bgcWork.zsoi", NLEVGRND);

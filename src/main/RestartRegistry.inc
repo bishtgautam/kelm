@@ -2332,6 +2332,7 @@ KELM_RESTART_FIELD("bgcpatch:canopy.hbot", bgcPatch.canopy.hbot, NATPATCH, STATE
 KELM_RESTART_FIELD("bgcpatch:canopy.elai", bgcPatch.canopy.elai, NATPATCH, STATE)
 KELM_RESTART_FIELD("bgcpatch:canopy.esai", bgcPatch.canopy.esai, NATPATCH, STATE)
 KELM_RESTART_FIELD("bgcpatch:canopy.frac_veg_nosno_alb", bgcPatch.canopy.frac_veg_nosno_alb, NATPATCH, STATE)
+KELM_RESTART_FIELD("bgcpatch:biophys.btran2", bgcPatch.biophys.btran2, NATPATCH, STATE)
 KELM_RESTART_FIELD("bgccol:cs.base.decomp_pools_vr", bgcColumn.cs.base.decomp_pools_vr, NATCOL, STATE)
 KELM_RESTART_FIELD("bgccol:cs.base.prod10", bgcColumn.cs.base.prod10, NATCOL, STATE)
 KELM_RESTART_FIELD("bgccol:cs.base.prod100", bgcColumn.cs.base.prod100, NATCOL, STATE)
