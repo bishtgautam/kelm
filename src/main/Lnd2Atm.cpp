@@ -50,6 +50,20 @@ void CopyBand(const Array2DReal &src, const Array1DReal &dst, int b) {
       "Lnd2AtmCopyBand", n, KOKKOS_LAMBDA(const int i) { dst(i) = src(i, b); });
 }
 
+/// ELM: lnd2atm's nee_grc source. ELM sends 0 in SP and, because
+/// initialization calls only lnd2atm_minimal, at init in BGC mode too, where
+/// col_cf%nee is still spval. CNZero clears nee every step, so a spval here
+/// can only mean that no BGC step has run.
+void Lnd2AtmCopyNee(_p_kELM &e) {
+  const auto dst = e.lnd2atm.nat_nee;
+  if (!e.bgcAllocated) return;   // SP: stays 0
+  const auto nee = e.bgcColumn.cf.nee;
+  Kokkos::parallel_for(
+      "Lnd2AtmCopyNee", e.numNaturalColumns, KOKKOS_LAMBDA(const int c) {
+        dst(c) = (nee(c) == SPVAL) ? 0.0 : nee(c);
+      });
+}
+
 Array1DReal Alloc(const char *label, int n) {
   return Array1DReal(Kokkos::view_alloc(Kokkos::WithoutInitializing, std::string(label)), n);
 }
@@ -91,6 +105,7 @@ void Lnd2AtmBuildTable(_p_kELM &e) {
   const int ng = glc ? e.numGlacierColumns : 0;
 
   d.out = Array1DReal("lnd2atm_out", static_cast<size_t>(L2A::NFIELD) * nc);
+  d.nat_nee = Array1DReal("lnd2atm_nat_nee", nc);   // zero
   for (int k = 0; k < 4; ++k) {
     d.nat_alb[k] = Alloc("lnd2atm_nat_alb", np);
     d.lake_alb[k] = Alloc("lnd2atm_lake_alb", nl);
@@ -198,6 +213,18 @@ void Lnd2AtmBuildTable(_p_kELM &e) {
       s.lake_rule = R::ZERO; s.urban_rule = U::ZERO; s.glc_rule = GlacierRule::ZERO;
       src[L2A::FLXDST1 + n] = s;
     }
+  }
+  // Net ecosystem exchange, c2g unity, in gC/m2/s [+ = to atm]; the Fortran
+  // side converts to kgCO2. ELM's InitCold sets nee to 0 on every special
+  // landunit and only soil (and crop) columns are summed, so lake, urban and
+  // glacier columns carry 0 into the mean. ELM adds nem_grc (net CH4
+  // correction) only when ch4offline is false; kELM has CH4 offline only, as
+  // ELM's default (the Fortran side refuses Fall_methane).
+  {
+    Source s;
+    s.nat = d.nat_nee; s.patch = false;
+    s.lake_rule = R::ZERO; s.urban_rule = U::ZERO; s.glc_rule = GlacierRule::ZERO;
+    src[L2A::NEE] = s;
   }
   // coszen_col: urban columns all carry their landunit's.
   {
@@ -367,6 +394,8 @@ void ComputeLnd2Atm(_p_kELM &e) {
   if (!d.built || d.lake != lake || d.urb != urb || d.glc != glc ||
       (e.useFinetopRad && !d.fsr_built))
     Lnd2AtmBuildTable(e);
+
+  Lnd2AtmCopyNee(e);
 
   // The albedo bands, this step's.
   for (int b = 0; b < 2; ++b) {

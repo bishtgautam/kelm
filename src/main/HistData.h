@@ -272,7 +272,7 @@ namespace L2A {
 enum : int {
   FIRE = 0, H2OSNO, ALBD_VIS, ALBD_NIR, ALBI_VIS, ALBI_NIR, TREF, QREF, RAM1,
   TAUX, TAUY, LH, SH, EVAP, FSA, QSUR, QSURP, QSUB, QSUBP, QGWL, QICE, COSZEN,
-  FV, U10, FLXDST1, FLXDST2, FLXDST3, FLXDST4, NFIELD
+  FV, U10, FLXDST1, FLXDST2, FLXDST3, FLXDST4, NEE, NFIELD
 };
 } // namespace L2A
 
@@ -290,6 +290,9 @@ struct Lnd2AtmData {
   // and each urban surface's patch (indexed by urban landunit).
   Array1DReal nat_alb[4], lake_alb[4], urb_alb[4][5];
   Array1DReal glc_alb[4];  // the glacier patches' (= columns')
+  // Natural columns' col_cf%nee [gC/m2/s], 0 in SP and before the first BGC
+  // step (Lnd2AtmCopyNee).
+  Array1DReal nat_nee;
   Kokkos::View<HistKernel1D *> k1d;
   // fineTOP only: the four reflected-solar cell means the apparent albedo
   // needs (ELM: lnd2atm_vars%fsr_{vis,nir}_{d,i}_grc), and their table.
