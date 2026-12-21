@@ -123,7 +123,10 @@ struct _p_kELM {
   // scratch (SoilLittDecompAlloc's locals, zsoi and each column's latitude
   // for alt_calc and UpdateDaylength). None restarted.
   BgcParams bgcPar;
-  static constexpr int BGC_NPFT = 25;  // ELM: pftvarcon mxpft + 1 (natural and generic crop PFTs)
+  // ELM: pftvarcon npft (mxpft + 1) -- the paramfile's pft dimension, set
+  // by the host (kELMSetNumPft) before AllocateBgc. 25 only for tests that
+  // never set it (the c211124 paramfile's count).
+  int numPft = 25;
   SoilLittDecompAllocData bgcLoc;
   struct BgcWork {
     Array1DReal zsoi;  // ELM: elm_varcon zsoi (NLEVGRND) [m], from naturalCol.thermal.zc_soi
@@ -261,8 +264,8 @@ struct _p_kELM {
   LakePersistentData   lakeState;  // persistent state aliased into each lake kernel
 
   // --- PFT parameters ---
-  Array1DReal z0mr_pft;           // (NUMPFT+1,) ratio roughness / htop
-  Array1DReal displar_pft;        // (NUMPFT+1,) ratio displacement / htop
+  Array1DReal z0mr_pft;           // ELM: pftcon%z0mr (0:mxpft) ratio roughness / htop; sized by its setter
+  Array1DReal displar_pft;        // ELM: pftcon%displar (0:mxpft) ratio displacement / htop; sized by its setter
 
   // --- Config scalars for the soil-hydrology kernels ---
   // origflag/h2osfcflag are ELM's elm_soilhydrology_inparm namelist pair
@@ -330,7 +333,7 @@ struct _p_kELM {
     bgcIn = BgcInputs(numNaturalPatches, numNaturalColumns);
     bgcIn.btran2 = bgcPatch.biophys.btran2;  // one view: state, so it is restarted
     bgcLoc = SoilLittDecompAllocData(numNaturalColumns, d);
-    bgcPar = BgcParams(d.nlevdecomp_full, BGC_NPFT);  // set by name (kELMSetBgcParam)
+    bgcPar = BgcParams(d.nlevdecomp_full, numPft);  // set by name (kELMSetBgcParam)
     bgcWork.zsoi = Array1DReal("bgcWork.zsoi", NLEVGRND);
     bgcWork.latc = Array1DReal("bgcWork.latc", numNaturalColumns);
     naturalPatch.photoCN.Allocate(numNaturalPatches);  // B7a: CanopyFluxes stores psn/lmr

@@ -1567,11 +1567,11 @@ KELM_EXTERN void kELMSetForcHgtPatch(kELMType elm, const double *values,
  *  Setters — PFT parameters (used by CanopyTemperature)
  * =================================================================== */
 
-/// Set PFT roughness/htop ratio (NUMPFT+1 = 17 values).
+/// Set PFT roughness/htop ratio, one value per paramfile PFT (0:mxpft).
 KELM_EXTERN void kELMSetZ0mrPft(kELMType elm, const double *values,
                                   int length, kELMErrorCode *status);
 
-/// Set PFT displacement/htop ratio (NUMPFT+1 = 17 values).
+/// Set PFT displacement/htop ratio, one value per paramfile PFT (0:mxpft).
 KELM_EXTERN void kELMSetDisplarPft(kELMType elm, const double *values,
                                      int length, kELMErrorCode *status);
 
@@ -2447,6 +2447,9 @@ KELM_EXTERN void kELMAllocateCells(kELMType elm, int numCells, kELMErrorCode *st
 /// Call once after kELMCreate, in BGC mode only: SP runs leave the
 /// containers empty, so their restart files are unchanged. It also registers
 /// the BGC history fields (B10), so call it before kELMHistoryActivateDefaults.
+/// The number of PFTs on the paramfile (ELM: pftvarcon npft = mxpft + 1),
+/// which sizes the BGC parameter tables. Call before kELMAllocateBgc.
+KELM_EXTERN void kELMSetNumPft(kELMType elm, int npft, kELMErrorCode *status);
 KELM_EXTERN void kELMAllocateBgc(kELMType elm, int nlevdecomp, int nlevdecomp_full,
                                  int ndecomp_pools, int ndecomp_cascade_transitions,
                                  kELMErrorCode *status);

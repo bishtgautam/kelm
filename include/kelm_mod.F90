@@ -9197,6 +9197,13 @@ module kelm_mod
       integer(c_int)         :: status
     end subroutine kELMSetBgcParam_C
 
+    subroutine kELMSetNumPft_C(elm, npft, status) bind(C, name="kELMSetNumPft")
+      import :: c_ptr, c_int
+      type(c_ptr), value    :: elm
+      integer(c_int), value :: npft
+      integer(c_int)        :: status
+    end subroutine kELMSetNumPft_C
+
     subroutine kELMAllocateBgc_C(elm, nlevdecomp, nlevdecomp_full, ndecomp_pools, ntrans, status) &
         bind(C, name="kELMAllocateBgc")
       import :: c_ptr, c_int
@@ -17146,6 +17153,14 @@ contains
     buf = values
     call kELMSetBgcParam_C(elm%ptr, trim(name)//c_null_char, buf, int(size(values), c_int), status)
   end subroutine kELMSetBgcParam
+
+  !> The paramfile's PFT count (ELM: pftvarcon npft); before kELMAllocateBgc.
+  subroutine kELMSetNumPft(elm, npft, status)
+    type(kELMType), intent(in) :: elm
+    integer, intent(in) :: npft
+    integer(c_int), intent(out) :: status
+    call kELMSetNumPft_C(elm%ptr, int(npft, c_int), status)
+  end subroutine kELMSetNumPft
 
   !> BGC mode: allocate the BGC containers (ELM's elm_varpar extents).
   subroutine kELMAllocateBgc(elm, nlevdecomp, nlevdecomp_full, ndecomp_pools, ntrans, status)

@@ -2151,12 +2151,19 @@ void kELMSetForcHgtPatch(kELMType elm, const double *values, int length,
 void kELMSetZ0mrPft(kELMType elm, const double *values, int length,
                      kELMErrorCode *status) {
   if (!KELM::ValidateInputsWithData(elm, values, status)) return;
+  // One entry per PFT on the paramfile: the view takes the caller's length.
+  if (length <= 0) { *status = KELM_ERR_INVALID_ARGUMENT; return; }
+  if (static_cast<int>(elm->z0mr_pft.extent(0)) != length)
+    elm->z0mr_pft = KELM::Array1DReal("z0mr_pft", length);
   KELM::SetView1D(elm->z0mr_pft, values, length, status);
 }
 
 void kELMSetDisplarPft(kELMType elm, const double *values, int length,
                         kELMErrorCode *status) {
   if (!KELM::ValidateInputsWithData(elm, values, status)) return;
+  if (length <= 0) { *status = KELM_ERR_INVALID_ARGUMENT; return; }
+  if (static_cast<int>(elm->displar_pft.extent(0)) != length)
+    elm->displar_pft = KELM::Array1DReal("displar_pft", length);
   KELM::SetView1D(elm->displar_pft, values, length, status);
 }
 
@@ -4103,6 +4110,15 @@ void kELMAllocateCells(kELMType elm, int numCells, kELMErrorCode *status) {
     elm->AllocateCells(numCells);
     *status = KELM_SUCCESS;
   } catch (...) { *status = KELM_ERR_INTERNAL; }
+}
+
+void kELMSetNumPft(kELMType elm, int npft, kELMErrorCode *status) {
+  if (elm == nullptr || status == nullptr || npft <= 0 || elm->bgcAllocated) {
+    if (status) *status = KELM_ERR_INVALID_ARGUMENT;
+    return;
+  }
+  elm->numPft = npft;
+  *status = KELM_SUCCESS;
 }
 
 void kELMAllocateBgc(kELMType elm, int nlevdecomp, int nlevdecomp_full,

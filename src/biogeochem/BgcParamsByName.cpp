@@ -251,10 +251,11 @@ const char *const kPftNames[] = {
     "fm_lstem",  "fm_lroot",   "fm_root",    "fm_droot",  "fm_other",  "slatop",    "dsladlai",
     "z0mr",      "displar",    "dwood",      "bendresist", "vegshape", "stocking",  "taper"};
 
-/// Set per-PFT member m (entries past the table's size are ELM's crop
-/// PFTs, which no table holds, and are dropped) (no prefix) in every table that holds it. Returns
-/// BGC_PARAM_UNKNOWN when no table does.
+/// Set per-PFT member m (no prefix) in every table that holds it. The
+/// tables hold every paramfile PFT (kELMSetNumPft), so more values than
+/// that is a size error. Returns BGC_PARAM_UNKNOWN when no table does.
 BgcParamStatus SetPft(BgcParams &p, const std::string &m, const double *v, int n) {
+  if (n > static_cast<int>(p.pft.extent(0))) return BGC_PARAM_SIZE;
   int hit = 0, bad = 0;
   auto a = [&](double AllocPftParams::*f) { ++hit; bad += SetPftField(p.pft, f, v, n); };
   auto ph = [&](double PhenologyPftParams::*f) { ++hit; bad += SetPftField(p.phen_pft, f, v, n); };
@@ -349,10 +350,10 @@ BgcParamStatus SetBgcParam(BgcParams &p, const std::string &name, const double *
   const std::string vname = name == "pft%rootprof_beta" ? "rootprof_beta" : name;
   for (const auto &w : Views(p))
     if (vname == w.name) {
-      // Levels: exactly the view's; PFTs: the table's first entries
-      // (ELM's pftvarcon is 0:mxpft, past the natural PFTs).
+      // Levels: exactly the view's; PFTs: at most one per paramfile PFT.
       const bool pft = vname == "rootprof_beta";
       if (!pft && n != static_cast<int>(w.v.extent(0))) return BGC_PARAM_SIZE;
+      if (pft && n > static_cast<int>(w.v.extent(0))) return BGC_PARAM_SIZE;
       auto h = Kokkos::create_mirror_view(w.v);
       Kokkos::deep_copy(h, w.v);
       for (int k = 0; k < n && k < static_cast<int>(w.v.extent(0)); ++k) h(k) = v[k];
