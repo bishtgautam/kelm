@@ -875,9 +875,61 @@ void HistoryDiagnosticsGlacier(_p_kELM &elm) {
   });
 }
 
+/// The natural-sized diagnostics, exchanged between the natural set and the
+/// crop surface's (crop plan C5).
+void SwapSoilDiag(HistoryData &a, HistoryData &b) {
+  using std::swap;
+  swap(a.dg_fsds, b.dg_fsds);
+  swap(a.dg_fsds_pp, b.dg_fsds_pp);
+  swap(a.dg_fsdsvd_pp, b.dg_fsdsvd_pp);
+  swap(a.dg_fsdsvi_pp, b.dg_fsdsvi_pp);
+  swap(a.dg_fsdsnd_pp, b.dg_fsdsnd_pp);
+  swap(a.dg_fsdsni_pp, b.dg_fsdsni_pp);
+  swap(a.dg_wind, b.dg_wind);
+  swap(a.dg_snowliq, b.dg_snowliq);
+  swap(a.dg_snowice, b.dg_snowice);
+  swap(a.dg_h2osno_top, b.dg_h2osno_top);
+  swap(a.dg_qsnofrz, b.dg_qsnofrz);
+  swap(a.dg_bc_col, b.dg_bc_col);
+  swap(a.dg_bc_top, b.dg_bc_top);
+  swap(a.dg_oc_col, b.dg_oc_col);
+  swap(a.dg_oc_top, b.dg_oc_top);
+  swap(a.dg_dst_col, b.dg_dst_col);
+  swap(a.dg_dst_top, b.dg_dst_top);
+  swap(a.dg_tsoi10, b.dg_tsoi10);
+  swap(a.dg_sw10, b.dg_sw10);
+  swap(a.dg_tg_r, b.dg_tg_r);
+}
+
+void HistoryDiagnosticsSoil(_p_kELM &elm);
+void HistoryDiagnosticsLake(_p_kELM &elm);
+
 void HistoryDiagnostics(_p_kELM &elm) {
   HistoryData &h = elm.hist;
   if (h.dg_wind.data() == nullptr) return;
+  HistoryDiagnosticsSoil(elm);
+  // The crop surface's, once its history sources exist (crop plan C5).
+  if (h.crop_diag && elm.cropStepActive && h.crop_col_ptr.size() > 0) {
+    elm.SwapSoilSurface();
+    SwapSoilDiag(h, *h.crop_diag);
+    try {
+      HistoryDiagnosticsSoil(elm);
+    } catch (...) {
+      SwapSoilDiag(h, *h.crop_diag);
+      elm.SwapSoilSurface();
+      throw;
+    }
+    SwapSoilDiag(h, *h.crop_diag);
+    elm.SwapSoilSurface();
+  }
+  HistoryDiagnosticsUrban(elm);
+  HistoryDiagnosticsGlacier(elm);
+  HistoryDiagnosticsLake(elm);
+}
+
+/// The natural (or, swapped in, crop) columns' and patches' diagnostics.
+void HistoryDiagnosticsSoil(_p_kELM &elm) {
+  HistoryData &h = elm.hist;
   const int np = static_cast<int>(h.dg_fsds.extent(0));
   {
     auto out = h.dg_fsds;
@@ -987,10 +1039,12 @@ void HistoryDiagnostics(_p_kELM &elm) {
     o_w10(c) = w10;
   });
 
-  // Lake columns. Snow slot j holds ELM layer j - NLEVSNO + 1, so the pack
-  // is slots snl + NLEVSNO .. NLEVSNO - 1 and its top is slot snl + NLEVSNO.
-  HistoryDiagnosticsUrban(elm);
-  HistoryDiagnosticsGlacier(elm);
+}
+
+/// Lake columns. Snow slot j holds ELM layer j - NLEVSNO + 1, so the pack
+/// is slots snl + NLEVSNO .. NLEVSNO - 1 and its top is slot snl + NLEVSNO.
+void HistoryDiagnosticsLake(_p_kELM &elm) {
+  HistoryData &h = elm.hist;
   const int nl = elm.lakeSurfaceAllocated ? elm.numLakeColumns : 0;
   if (nl <= 0) return;
   if (static_cast<int>(h.dg_lk_bc_col.extent(0)) != nl) {
@@ -1681,6 +1735,59 @@ void RegisterAllHistoryFields(_p_kELM &elm) {
   RegisterDustFields(elm);
 }
 
+void RegisterBgcHistoryFields(_p_kELM &elm);  // BgcHistory.cpp
+
+/// The crop surface's twin of every field's source (crop plan C5). The
+/// masterlist is built a second time, into a scratch HistoryData, with the
+/// crop containers swapped into the natural members and the crop surface's
+/// own diagnostics in place, so each field's crop source is whatever its
+/// natural registration reads, by construction. A source the swap does not
+/// change (a cell view, a shared constant) is not a crop value: it is left
+/// null and the crop landunit drops out of that field's mean.
+void RegisterCropHistorySources(_p_kELM &elm) {
+  HistoryData &h = elm.hist;
+  if (h.crop_diag) return;
+  // Register into a scratch list: swap the crop surface in, and the history
+  // state out so the registration's diagnostics allocation lands in `tmp`.
+  HistoryData tmp;
+  std::swap(h, tmp);   // h is now empty; tmp holds the live history
+  elm.SwapSoilSurface();
+  try {
+    RegisterAllHistoryFields(elm);
+    if (elm.bgcAllocated) RegisterBgcHistoryFields(elm);
+  } catch (...) {
+    elm.SwapSoilSurface();
+    std::swap(h, tmp);
+    throw;
+  }
+  elm.SwapSoilSurface();
+  std::swap(h, tmp);   // h is the live history again; tmp the crop list
+
+  // The scratch registration allocated crop-sized diagnostics (dg_) and
+  // pointed the dg-sourced fields at them: they become the crop surface's.
+  // A source is crop's only if it differs from the natural one: what the
+  // swap left alone is not the crop surface's.
+  for (auto &f : h.masterlist) {
+    const auto it = tmp.by_name.find(f.name);
+    if (it == tmp.by_name.end()) continue;
+    const HistFieldDef &g = tmp.masterlist[it->second];
+    const Array1DReal cs = g.source, cs2 = g.source2;
+    if (cs.data() != nullptr && cs.data() != f.source.data()) f.crop_source = cs;
+    if (cs2.data() != nullptr && cs2.data() != f.source2.data()) f.crop_source2 = cs2;
+    if (f.source2.data() != nullptr && f.crop_source2.data() == nullptr &&
+        f.crop_source.data() != nullptr)
+      f.crop_source2 = f.source2;   // a shared factor (a cell or constant view)
+    if (g.source2d.data() != nullptr && g.source2d.data() != f.source2d.data())
+      f.crop_source2d = g.source2d;
+    if (g.bgc_src != nullptr && g.bgc_src != f.bgc_src) {
+      f.crop_bgc_src = g.bgc_src;
+      f.crop_bgc_s0 = g.bgc_s0;
+      f.crop_bgc_s1 = g.bgc_s1;
+    }
+  }
+  h.crop_diag = std::make_shared<HistoryData>(std::move(tmp));
+}
+
 /// One call per step: three device kernels (multi-level, constant and all
 /// other fields), each over every active field of its kind. Never crosses
 /// to Fortran regardless of field count (Stage 3's crossing-minimization
@@ -1713,6 +1820,10 @@ void HistoryAccumulate(_p_kELM &elm) {
   const bool gblend = weights && elm.glacierSurfaceAllocated && elm.hist.wt_glc.size() > 0;
   Array1DReal wg = elm.hist.wt_glc;
   Array1DI4 glc_of2 = elm.hist.glc_of_natcol;
+  const bool crop = weights && elm.hist.crop_col_ptr.size() > 0;
+  Array1DI4 ccp = elm.hist.crop_col_ptr, cci = elm.hist.crop_col_idx;
+  Array1DI4 cpp = elm.hist.crop_pch_ptr, cpi = elm.hist.crop_pch_idx;
+  Array1DReal ccw = elm.hist.crop_col_wt, cpw = elm.hist.crop_pch_wt;
 
   // Level 2: the host work that builds the field tables (views resolved by
   // name, cached per field), apart from the kernels they feed.
@@ -1751,6 +1862,16 @@ void HistoryAccumulate(_p_kELM &elm) {
         k.lake_zero = blend && f.lake_rule == LakeRule::ZERO;
         k.glc_zero = gblend && f.glc_rule == GlacierRule::ZERO;
         k.urb_zero = urb && f.urban_rule == UrbanRule::ZERO;
+      }
+      // The crop surface's profile (crop plan C5).
+      if (crop && !f.is_const) {
+        if (f.crop_bgc_src != nullptr) {
+          k.csrc = f.crop_bgc_src; k.cs0 = f.crop_bgc_s0; k.cs1 = f.crop_bgc_s1;
+        } else if (f.crop_source2d.data() != nullptr) {
+          k.csrc = f.crop_source2d.data();
+          k.cs0 = static_cast<long>(f.crop_source2d.stride_0());
+          k.cs1 = static_cast<long>(f.crop_source2d.stride_1());
+        }
       }
       // Lake-only profile: the cell's lake column, spval without one.
       k.lk2 = (f.lake2d > 0);
@@ -1803,6 +1924,18 @@ void HistoryAccumulate(_p_kELM &elm) {
     k.cell_value = f.cell_value;
     k.cvu = (f.cell_value && elm.useFinetopRad && f.cell_value_urban.size() > 0)
                 ? f.cell_value_urban.data() : nullptr;
+    // The crop surface's twin (crop plan C5); none for a cell value.
+    if (crop && !f.cell_value) {
+      if (f.crop_bgc_src != nullptr) {
+        k.csrc = f.crop_bgc_src;
+        k.csst = f.crop_bgc_s0;
+      } else if (f.crop_source.data() != nullptr &&
+                 (f.source2.data() == nullptr || f.crop_source2.data() != nullptr)) {
+        k.csrc = f.crop_source.data();
+        k.csrc2 = f.crop_source2.data();
+        k.csst = 1;
+      }
+    }
 
     k.lake_only = (f.lake_rule == LakeRule::LAKE_ONLY_COL);
     const LakeRule rule = (blend || k.lake_only) ? f.lake_rule : LakeRule::NATURAL_ONLY;
@@ -1920,6 +2053,41 @@ void HistoryAccumulate(_p_kELM &elm) {
           } else if (k.gk2) {
             const int gk = k.have_glc ? glc_of2(c) : -1;
             v = (gk >= 0) ? k.gsrc[gk * k.gs0 + l * k.gs1] : SPVAL;
+          } else if (crop && !k.cell_value && ccp(c + 1) > ccp(c)) {
+            // A cell holding crop (crop plan C5): natural and crop profiles
+            // by weight, a missing natural value left out, then the
+            // landunits ELM writes 0 on.
+            Real num = 0.0, den = 0.0;
+            if (!weights || wn(c) > 0.0) {
+              Real nv;
+              if (k.patch_level) {
+                nv = 0.0;
+                const int p0 = col_pfti(c), np = col_npfts(c);
+                for (int p = p0; p < p0 + np; ++p)
+                  if (wtcol(p) > 0.0) nv += k.src[p * k.ss0 + l * k.ss1] * wtcol(p);
+              } else {
+                nv = k.src[c * k.ss0 + l * k.ss1];
+              }
+              if (nv != SPVAL) { num = wn(c) * nv; den = wn(c); }
+            }
+            if (k.csrc != nullptr) {
+              if (k.patch_level) {
+                for (int j = cpp(c); j < cpp(c + 1); ++j) {
+                  const Real cv = k.csrc[cpi(j) * k.cs0 + l * k.cs1];
+                  if (cv != SPVAL) { num += cpw(j) * cv; den += cpw(j); }
+                }
+              } else {
+                for (int j = ccp(c); j < ccp(c + 1); ++j) {
+                  const Real cv = k.csrc[cci(j) * k.cs0 + l * k.cs1];
+                  if (cv != SPVAL) { num += ccw(j) * cv; den += ccw(j); }
+                }
+              }
+            }
+            if (k.lake_zero && lake_of(c) >= 0) den += wl(c);
+            if (k.glc_zero && glc_of2(c) >= 0) den += wg(c);
+            if (k.urb_zero)
+              for (int j = uptr(c); j < uptr(c + 1); ++j) den += wu(uidx(j));
+            v = (den > 0.0) ? num / den : SPVAL;
           } else {
             const bool no_nat = weights && !(wn(c) > 0.0);
             if (no_nat && !k.cell_value) {
@@ -1952,7 +2120,8 @@ void HistoryAccumulate(_p_kELM &elm) {
         "HistoryAccumulateConst", static_cast<long>(ncf) * nc, KOKKOS_LAMBDA(const long i) {
           const int c = static_cast<int>(i % nc);
           const HistKernelConst &k = kcv(static_cast<int>(i / nc));
-          bool held = !k.nat_only || (wn(c) > 0.0) || (gblend && wg(c) > 0.0);
+          bool held = !k.nat_only || (wn(c) > 0.0) || (gblend && wg(c) > 0.0) ||
+                      (crop && ccp(c + 1) > ccp(c));
           if (!held && urb)
             for (int j = uptr(c); j < uptr(c + 1); ++j)
               if (wu(uidx(j)) > 0.0) held = true;
@@ -1982,6 +2151,12 @@ void RunHistKernel1D(_p_kELM &elm, const Kokkos::View<HistKernel1D *> &k1, int n
   const bool gblend = weights && elm.glacierSurfaceAllocated && elm.hist.wt_glc.size() > 0;
   Array1DI4 glc_of = elm.hist.glc_of_natcol;
   Array1DReal wg = elm.hist.wt_glc;
+  // The crop landunit (crop plan C5): the cell's active crop columns and
+  // patches, by their weight on the cell.
+  const bool crop = weights && elm.hist.crop_col_ptr.size() > 0;
+  Array1DI4 ccp = elm.hist.crop_col_ptr, cci = elm.hist.crop_col_idx;
+  Array1DI4 cpp = elm.hist.crop_pch_ptr, cpi = elm.hist.crop_pch_idx;
+  Array1DReal ccw = elm.hist.crop_col_wt, cpw = elm.hist.crop_pch_wt;
   const int nc = elm.numNaturalColumns;
   // Every other field: one thread per (field, column).
   if (n1 > 0 && nc > 0) {
@@ -2009,6 +2184,31 @@ void RunHistKernel1D(_p_kELM &elm, const Kokkos::View<HistKernel1D *> &k1, int n
             val = k.is_product ? k.src[c * sst] * k.src2[c] : k.src[c * sst];
           }
           if (k.natural_zero) val = 0.0;
+          // The crop landunit's share: its columns' (or patches') values by
+          // their weight on the cell, a missing value left out as ELM's
+          // c2g/p2g do. A natural_zero field counts crop as 0.
+          Real cnum = 0.0, cden = 0.0, ctot = 0.0;
+          if (crop) {
+            for (int j = ccp(c); j < ccp(c + 1); ++j) ctot += ccw(j);
+            if (k.natural_zero) {
+              cden = ctot;
+            } else if (k.csrc != nullptr && !k.lake_only && !k.glc_only && !k.urban_only) {
+              const long cst = (k.csst > 0) ? k.csst : 1;
+              if (k.patch_level) {
+                for (int j = cpp(c); j < cpp(c + 1); ++j) {
+                  const Real v = k.csrc[cpi(j) * cst];
+                  if (v != SPVAL) { cnum += cpw(j) * v; cden += cpw(j); }
+                }
+              } else {
+                for (int j = ccp(c); j < ccp(c + 1); ++j) {
+                  const int kc = cci(j);
+                  const Real v = (k.csrc2 != nullptr) ? k.csrc[kc * cst] * k.csrc2[kc]
+                                                      : k.csrc[kc * cst];
+                  if (v != SPVAL) { cnum += ccw(j) * v; cden += ccw(j); }
+                }
+              }
+            }
+          }
           if (k.cell_value) {
             if (k.cvu != nullptr && urb) {
               // ELM's p2g: every non-urban landunit holds the cell value,
@@ -2019,7 +2219,7 @@ void RunHistKernel1D(_p_kELM &elm, const Kokkos::View<HistKernel1D *> &k1, int n
                 if (w > 0.0) uden += w;
               }
               if (uden > 0.0) {
-                Real oden = wn(c);
+                Real oden = wn(c) + ctot;
                 if (blend) oden += wl(c);
                 if (gblend) oden += wg(c);
                 val = (oden * val + uden * k.cvu[c]) / (oden + uden);
@@ -2086,14 +2286,17 @@ void RunHistKernel1D(_p_kELM &elm, const Kokkos::View<HistKernel1D *> &k1, int n
             const int lk = (rule != LakeRule::NATURAL_ONLY) ? lake_of(c) : -1;
             const int gk = (gblend && grule != GlacierRule::NATURAL_ONLY && wg(c) > 0.0)
                                ? glc_of(c) : -1;
-            if (weights && lk < 0 && gk < 0 && !(uden > 0.0) && !(wn(c) > 0.0)) {
+            if (weights && lk < 0 && gk < 0 && !(uden > 0.0) && !(wn(c) > 0.0) &&
+                !(cden > 0.0)) {
               // No landunit of the cell holds a value (ELM: spval), e.g. a
               // natural-only field over a cell with no natural landunit.
               val = SPVAL;
-            } else if (lk >= 0 || gk >= 0 || uden > 0.0) {
+            } else if (lk >= 0 || gk >= 0 || uden > 0.0 || cden > 0.0) {
               Real num = 0.0, den = 0.0;
               // A missing natural value is left out, as ELM's p2g/c2g do.
               if (wn(c) > 0.0 && val != SPVAL) { num = wn(c) * val; den = wn(c); }
+              num += cnum;
+              den += cden;
               if (gk >= 0) {
                 Real gval = 0.0;
                 if (grule == GlacierRule::CONST) {
@@ -2209,6 +2412,56 @@ void kELMHistorySetGlacierWeights(kELMType elm, const int *glc_of_natcol,
     }
     Kokkos::deep_copy(h.glc_of_natcol, go);
     Kokkos::deep_copy(h.wt_glc, wg);
+    *status = KELM_SUCCESS;
+  } catch (...) { *status = KELM_ERR_INTERNAL; }
+}
+
+void kELMHistorySetCropWeights(kELMType elm, const int *col_ptr, const int *col_idx,
+                               const double *col_wt, int ncidx, const int *pch_ptr,
+                               const int *pch_idx, const double *pch_wt, int npidx,
+                               int length, kELMErrorCode *status) {
+  if (!KELM::ValidateInputsWithData(elm, col_ptr, status)) return;
+  if (!elm->cropAllocated || elm->hist.wt_nat.size() == 0 ||
+      length != elm->numNaturalColumns || pch_ptr == nullptr || ncidx < 0 || npidx < 0 ||
+      (ncidx > 0 && (col_idx == nullptr || col_wt == nullptr)) ||
+      (npidx > 0 && (pch_idx == nullptr || pch_wt == nullptr)) ||
+      col_ptr[0] != 0 || col_ptr[length] != ncidx || pch_ptr[0] != 0 ||
+      pch_ptr[length] != npidx) {
+    *status = KELM_ERR_INVALID_ARGUMENT;
+    return;
+  }
+  for (int i = 0; i < ncidx; ++i)
+    if (col_idx[i] < 0 || col_idx[i] >= elm->numCropColumns) {
+      *status = KELM_ERR_INVALID_ARGUMENT;
+      return;
+    }
+  for (int i = 0; i < npidx; ++i)
+    if (pch_idx[i] < 0 || pch_idx[i] >= elm->numCropPatches) {
+      *status = KELM_ERR_INVALID_ARGUMENT;
+      return;
+    }
+  try {
+    auto &h = elm->hist;
+    auto copy_i = [](KELM::Array1DI4 &v, const char *nm, const int *a, int n) {
+      v = KELM::Array1DI4(std::string(nm), n > 0 ? n : 1);
+      auto m = Kokkos::create_mirror_view(v);
+      for (int i = 0; i < n; ++i) m(i) = a[i];
+      Kokkos::deep_copy(v, m);
+    };
+    auto copy_r = [](KELM::Array1DReal &v, const char *nm, const double *a, int n) {
+      v = KELM::Array1DReal(std::string(nm), n > 0 ? n : 1);
+      auto m = Kokkos::create_mirror_view(v);
+      for (int i = 0; i < n; ++i) m(i) = a[i];
+      Kokkos::deep_copy(v, m);
+    };
+    KELM::RegisterCropHistorySources(*elm);
+    copy_i(h.crop_col_ptr, "hist_crop_col_ptr", col_ptr, length + 1);
+    copy_i(h.crop_col_idx, "hist_crop_col_idx", col_idx, ncidx);
+    copy_r(h.crop_col_wt, "hist_crop_col_wt", col_wt, ncidx);
+    copy_i(h.crop_pch_ptr, "hist_crop_pch_ptr", pch_ptr, length + 1);
+    copy_i(h.crop_pch_idx, "hist_crop_pch_idx", pch_idx, npidx);
+    copy_r(h.crop_pch_wt, "hist_crop_pch_wt", pch_wt, npidx);
+    elm->lnd2atm.built = false;   // the export's table gains the crop landunit
     *status = KELM_SUCCESS;
   } catch (...) { *status = KELM_ERR_INTERNAL; }
 }

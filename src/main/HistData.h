@@ -10,6 +10,7 @@
 
 #include "utils/DataTypes.h"
 
+#include <memory>
 #include <string>
 #include <unordered_map>
 #include <vector>
@@ -138,6 +139,14 @@ struct HistFieldDef {
   // value (ELM: urban patches' fsds_* come from the plane-parallel forcing):
   // that value per natural column, blended in by urban landunit weight.
   Array1DReal cell_value_urban;
+  // The crop surface's twin of the natural source (crop plan C5): the same
+  // field registered again with the crop containers swapped in
+  // (RegisterCropHistorySources). Null where the field has no crop value
+  // of its own (no natural source, or a source the swap does not change).
+  Array1DReal crop_source, crop_source2;
+  Array2DReal crop_source2d;
+  const Real *crop_bgc_src = nullptr;
+  long crop_bgc_s0 = 1, crop_bgc_s1 = 0;
   LakeRule lake_rule = LakeRule::NATURAL_ONLY;
   std::string lake_name;  // COL / LAKE_ONLY_COL: lakeCol field
   std::string lake_name2; // optional second factor, as source2
@@ -180,6 +189,8 @@ struct HistKernel1D {
   const Real *src, *src2, *lsrc, *lsrc2, *gsrc, *gsrc2, *uscale;
   const Real *usrc[5], *usrc2[5];
   const Real *cvu;  // cell_value fields: the urban landunits' value, or null
+  const Real *csrc, *csrc2;  // the crop surface's twin of src/src2, or null
+  long csst;                 // csrc's element stride; 0 means contiguous
   double lconst, gconst, uconst;
   int flag, rule, grule, urule;
   bool no_natural, is_product, patch_level, natural_zero, cell_value;
@@ -197,6 +208,8 @@ struct HistKernel2D {
   bool cell_value;   // the natural column's value whatever the cell holds
   // BGC profiles (bgc_h0_rules.txt): these landunits count as 0 in the mean.
   bool lake_zero, glc_zero, urb_zero;
+  const Real *csrc;  // the crop surface's twin of src, or null
+  long cs0, cs1;
 };
 struct HistKernelConst {
   Real *hbuf;
@@ -238,6 +251,13 @@ struct HistoryData {
   Array1DI4 urb_lun_ptr, urb_lun_idx;
   Array1DReal wt_urb_lun;
   Array1DReal urb_col_wt, urb_col_sf, urb_col_ss;
+  // Per natural column (= per cell), the cell's ACTIVE crop columns and
+  // patches as CSR lists (crop plan C5): crop_col_idx(crop_col_ptr(c) ..
+  // crop_col_ptr(c+1)-1) are packed crop columns, crop_col_wt their weight
+  // on the cell; likewise the patches. Crop is a vegetated landunit like the
+  // natural one, so it joins every field's soil value. Unset -> no crop.
+  Array1DI4 crop_col_ptr, crop_col_idx, crop_pch_ptr, crop_pch_idx;
+  Array1DReal crop_col_wt, crop_pch_wt;
 
   // History-only diagnostics, recomputed each step before accumulation from
   // state kELM already holds (HistoryDiagnostics in History.cpp). ELM
@@ -252,6 +272,10 @@ struct HistoryData {
   Array1DReal dg_bc_col, dg_bc_top, dg_oc_col, dg_oc_top, dg_dst_col, dg_dst_top;
   Array1DReal dg_tsoi10, dg_sw10; // col: top-10cm soil T and liq+ice
   Array1DReal dg_tg_r;       // col: top snow/soil layer T (ELM t_grnd_r)
+  // The crop surface's copies of the natural-sized diagnostics above (crop
+  // plan C5), held in a second HistoryData that only its dg_ members use;
+  // SwapSoilDiag exchanges the two sets around the crop pass.
+  std::shared_ptr<HistoryData> crop_diag;
   // Lake columns' counterparts, sized by the lake surface on first use:
   // snow aerosol mass over the pack and in its top layer.
   Array1DReal dg_lk_bc_col, dg_lk_bc_top, dg_lk_oc_col, dg_lk_oc_top;
@@ -295,6 +319,9 @@ struct Lnd2AtmData {
   // and each urban surface's patch (indexed by urban landunit).
   Array1DReal nat_alb[4], lake_alb[4], urb_alb[4][5];
   Array1DReal glc_alb[4];  // the glacier patches' (= columns')
+  Array1DReal crop_alb[4];  // the crop patches' (crop plan C5)
+  Array1DReal crop_nee;     // the crop columns' col_cf%nee
+  bool crop = false;
   // Natural columns' col_cf%nee [gC/m2/s], 0 in SP and before the first BGC
   // step (Lnd2AtmCopyNee).
   Array1DReal nat_nee;

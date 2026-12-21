@@ -62,6 +62,13 @@ void Lnd2AtmCopyNee(_p_kELM &e) {
       "Lnd2AtmCopyNee", e.numNaturalColumns, KOKKOS_LAMBDA(const int c) {
         dst(c) = (nee(c) == SPVAL) ? 0.0 : nee(c);
       });
+  if (!e.lnd2atm.crop) return;
+  const auto cdst = e.lnd2atm.crop_nee;
+  const auto cnee = e.cropBgcColumn.cf.nee;
+  Kokkos::parallel_for(
+      "Lnd2AtmCopyNeeCrop", e.numCropColumns, KOKKOS_LAMBDA(const int c) {
+        cdst(c) = (cnee(c) == SPVAL) ? 0.0 : cnee(c);
+      });
 }
 
 Array1DReal Alloc(const char *label, int n) {
@@ -85,6 +92,9 @@ struct Source {
   // ZERO is 0. lnd2atm averages over every landunit, glacier included.
   GlacierRule glc_rule = GlacierRule::ZERO;
   Array1DReal glc;
+  // Crop: the crop surface's twin of `nat` (crop plan C5), a vegetated
+  // landunit read exactly as the natural one.
+  Array1DReal crp;
 };
 
 } // namespace
@@ -103,13 +113,18 @@ void Lnd2AtmBuildTable(_p_kELM &e) {
   const int nl = lake ? e.numLakeColumns : 0;
   const int nu = urb ? e.numUrbanLandunits : 0;
   const int ng = glc ? e.numGlacierColumns : 0;
+  const bool crop = e.cropAllocated && e.hist.wt_nat.size() > 0 &&
+                    e.hist.crop_col_ptr.size() > 0;
+  const int ncp = crop ? e.numCropPatches : 0;
 
   d.out = Array1DReal("lnd2atm_out", static_cast<size_t>(L2A::NFIELD) * nc);
   d.nat_nee = Array1DReal("lnd2atm_nat_nee", nc);   // zero
+  d.crop_nee = Array1DReal("lnd2atm_crop_nee", crop ? e.numCropColumns : 0);
   for (int k = 0; k < 4; ++k) {
     d.nat_alb[k] = Alloc("lnd2atm_nat_alb", np);
     d.lake_alb[k] = Alloc("lnd2atm_lake_alb", nl);
     d.glc_alb[k] = Alloc("lnd2atm_glc_alb", ng);
+    d.crop_alb[k] = Alloc("lnd2atm_crop_alb", ncp);
     for (int s = 0; s < 5; ++s) d.urb_alb[k][s] = Alloc("lnd2atm_urb_alb", nu);
   }
 
@@ -233,6 +248,40 @@ void Lnd2AtmBuildTable(_p_kELM &e) {
                                 [&](UrbanSurfaceRef &) { return ucz; });
   }
 
+  // The crop landunit (crop plan C5): every field reads the crop surface's
+  // member twin of its natural source, as lnd2atm's p2g/c2g over soil and
+  // crop landunits alike.
+  if (crop) {
+    auto &CP = e.cropPatch;
+    auto &CC = e.cropCol;
+    auto twin = [&](int f, Array1DReal v) { src[f].crp = v; };
+    twin(L2A::FIRE, CP.eflx_lwrad_out);
+    twin(L2A::H2OSNO, CC.snowsoil.h2osno);
+    for (int k = 0; k < 4; ++k) twin(L2A::ALBD_VIS + k, d.crop_alb[k]);
+    twin(L2A::TREF, CP.t_ref2m);
+    twin(L2A::QREF, CP.q_ref2m);
+    twin(L2A::RAM1, CP.ram1);
+    twin(L2A::TAUX, CP.taux);
+    twin(L2A::TAUY, CP.tauy);
+    twin(L2A::LH, CP.eflx_lh_tot);
+    twin(L2A::SH, CP.eflx_sh_tot);
+    twin(L2A::EVAP, CC.qflx_evap_tot_col);
+    twin(L2A::FSA, CP.fsa);
+    twin(L2A::QSUR, CC.qflx_surf);
+    twin(L2A::QSURP, CC.qflx_h2osfc_surf);
+    twin(L2A::QSUB, CC.qflx_drain);
+    twin(L2A::QSUBP, CC.qflx_drain_perched);
+    twin(L2A::QGWL, CC.qflx_qrgwl);
+    twin(L2A::QICE, CC.qflx_snwcp_ice_col);
+    twin(L2A::FV, CP.fvdiag.fv);
+    twin(L2A::U10, CP.fvdiag.u10_elm);
+    twin(L2A::COSZEN, CC.coszen);
+    const Array1DReal cdst[4] = {e.cropAux.dust.flx_mss_vrt_dst1, e.cropAux.dust.flx_mss_vrt_dst2,
+                                 e.cropAux.dust.flx_mss_vrt_dst3, e.cropAux.dust.flx_mss_vrt_dst4};
+    for (int n = 0; n < 4; ++n) twin(L2A::FLXDST1 + n, cdst[n]);
+    twin(L2A::NEE, d.crop_nee);
+  }
+
   // fineTOP: reflected solar, for the apparent albedo (ELM's p2g urbanf).
   // The glacier column's (and its patch's) value for each field, from
   // lnd2atmMod's p2g/c2g over the glacier landunit. Its surface runoff,
@@ -269,6 +318,12 @@ void Lnd2AtmBuildTable(_p_kELM &e) {
                               [](UrbanSurfaceRef &u) { return u.energy.fsr_nir_d; }));
     fsrc.push_back(patchField(P.fsr_nir_i, LC.fsr_nir_i, S::URBANF,
                               [](UrbanSurfaceRef &u) { return u.energy.fsr_nir_i; }));
+    if (crop) {
+      fsrc[0].crp = e.cropPatch.fsr_vis_d;
+      fsrc[1].crp = e.cropPatch.fsr_vis_i;
+      fsrc[2].crp = e.cropPatch.fsr_nir_d;
+      fsrc[3].crp = e.cropPatch.fsr_nir_i;
+    }
     d.fsr_out = Array1DReal("lnd2atm_fsr_out", static_cast<size_t>(4) * nc);
   }
 
@@ -291,6 +346,7 @@ void Lnd2AtmBuildTable(_p_kELM &e) {
              : (s.scale == S::URBANS) ? e.hist.urb_col_ss.data()
              : nullptr;
     k.scaled = (k.uscale != nullptr);
+    if (crop) { k.csrc = s.crp.data(); k.csst = 1; }
     return k;
   };
   if (!fsrc.empty()) {
@@ -324,6 +380,7 @@ void Lnd2AtmBuildTable(_p_kELM &e) {
              : (s.scale == S::URBANS) ? e.hist.urb_col_ss.data()
              : nullptr;
     k.scaled = (k.uscale != nullptr);
+    if (crop) { k.csrc = s.crp.data(); k.csst = 1; }
   }
   d.k1d = Kokkos::View<HistKernel1D *>("lnd2atm_k1d", L2A::NFIELD);
   Kokkos::View<HistKernel1D *, Kokkos::HostSpace, Kokkos::MemoryTraits<Kokkos::Unmanaged>>
@@ -332,6 +389,7 @@ void Lnd2AtmBuildTable(_p_kELM &e) {
   d.lake = lake;
   d.urb = urb;
   d.glc = glc;
+  d.crop = crop;
   d.built = true;
 }
 
@@ -391,7 +449,9 @@ void ComputeLnd2Atm(_p_kELM &e) {
                    e.hist.urb_lun_ptr.size() > 0;
   const bool glc = e.glacierSurfaceAllocated && e.hist.wt_nat.size() > 0 &&
                    e.hist.wt_glc.size() > 0;
-  if (!d.built || d.lake != lake || d.urb != urb || d.glc != glc ||
+  const bool crop = e.cropAllocated && e.hist.wt_nat.size() > 0 &&
+                    e.hist.crop_col_ptr.size() > 0;
+  if (!d.built || d.lake != lake || d.urb != urb || d.glc != glc || d.crop != crop ||
       (e.useFinetopRad && !d.fsr_built))
     Lnd2AtmBuildTable(e);
 
@@ -408,6 +468,10 @@ void ComputeLnd2Atm(_p_kELM &e) {
     if (d.glc) {
       CopyBand(e.glacier.albd, d.glc_alb[b], b);
       CopyBand(e.glacier.albi, d.glc_alb[2 + b], b);
+    }
+    if (d.crop) {
+      CopyBand(e.cropPatch.albd, d.crop_alb[b], b);
+      CopyBand(e.cropPatch.albi, d.crop_alb[2 + b], b);
     }
     if (d.urb)
       for (int s = 0; s < 5; ++s) {
@@ -471,6 +535,14 @@ void kELMSeedEflxLwradOutColdStart(kELMType elm, double sb, kELMErrorCode *statu
       const double tg = nc.t_grnd(np.patch_column(p));
       np.eflx_lwrad_out(p) = sb * tg * tg * tg * tg;
     });
+    if (elm->cropAllocated) {
+      const auto cp = elm->cropPatch;
+      const auto cc = elm->cropCol;
+      Kokkos::parallel_for("ColdLwradCrop", elm->numCropPatches, KOKKOS_LAMBDA(const int p) {
+        const double tg = cc.t_grnd(cp.patch_column(p));
+        cp.eflx_lwrad_out(p) = sb * tg * tg * tg * tg;
+      });
+    }
     if (elm->lakeSurfaceAllocated) {
       const auto lc = elm->lakeCol;
       Kokkos::parallel_for("ColdLwradLake", elm->numLakeColumns, KOKKOS_LAMBDA(const int c) {

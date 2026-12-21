@@ -4285,18 +4285,23 @@ void kELMComputeForcingDerived(kELMType elm, double jday, double declin,
           });
     }
 
-    const auto nat = elm->naturalCol;
     const bool rho = (compute_rho != 0);
-    Kokkos::parallel_for("ForcingDerivedToNatural", elm->numNaturalColumns,
-        KOKKOS_LAMBDA(const int c) {
-          const int g = nat.col_gridcell(c);
-          nat.coszen(c) = cell.coszen(g);
-          if (finetop) {
-            nat.cosinc(c)    = cell.cosinc(g);
-            nat.cos_slope(c) = cell.cos_slope(g);
-          }
-          if (rho) nat.forc_rho_col(c) = cell.forc_rho(g);
-        });
+    // The natural columns, and the crop columns once seeded (crop plan C5).
+    auto toColumns = [&](const KELM::NaturalColumnData &nat, int n) {
+      Kokkos::parallel_for("ForcingDerivedToNatural", n,
+          KOKKOS_LAMBDA(const int c) {
+            const int g = nat.col_gridcell(c);
+            nat.coszen(c) = cell.coszen(g);
+            if (finetop) {
+              nat.cosinc(c)    = cell.cosinc(g);
+              nat.cos_slope(c) = cell.cos_slope(g);
+            }
+            if (rho) nat.forc_rho_col(c) = cell.forc_rho(g);
+          });
+    };
+    toColumns(elm->naturalCol, elm->numNaturalColumns);
+    if (elm->cropStepActive && elm->cropAllocated)
+      toColumns(elm->cropCol, elm->numCropColumns);
     // The glacier columns' cos(slope), refreshed with the natural copy (their
     // cell map also arrives with the forcing push). They read cosinc from the
     // cell directly.
@@ -4328,6 +4333,7 @@ void kELMSetUseFinetopRad(kELMType elm, int on, kELMErrorCode *status) {
   try {
     elm->useFinetopRad = (on != 0);
     elm->naturalCol.use_finetop = (on != 0);
+    elm->cropCol.use_finetop = (on != 0);   // crop plan C5 (allocated or not)
     if (on != 0) {
       const auto cell = elm->cell;
       Kokkos::parallel_for("FinetopCosSlope", cell.numCells,

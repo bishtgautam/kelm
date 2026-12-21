@@ -392,6 +392,7 @@ struct _p_kELM {
     cropAux.bgcWork.zsoi = Array1DReal("crop.bgcWork.zsoi", NLEVGRND);
     cropAux.bgcWork.latc = Array1DReal("crop.bgcWork.latc", nc);
     cropAux.dust = DustNaturalData(np, nc);
+    cropCol.use_finetop = naturalCol.use_finetop;
     cropAllocated = true;
   }
 

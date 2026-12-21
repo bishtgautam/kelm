@@ -3368,6 +3368,16 @@ KELM_EXTERN void kELMHistorySetUrbanWeights(kELMType elm, const int *lun_ptr,
                                               const double *col_ss, int nurb,
                                               int length,
                                               kELMErrorCode *status);
+/// The crop landunit's place in every history and lnd2atm cell mean (crop
+/// plan C5), per natural column (= per cell) as two CSR lists: the cell's
+/// active crop columns (packed, 0-based) with their weight on the cell, and
+/// likewise its active crop patches. Needs kELMAllocateCrop and the
+/// landunit weights (kELMHistorySetLandunitWeights) first.
+KELM_EXTERN void kELMHistorySetCropWeights(kELMType elm, const int *col_ptr, const int *col_idx,
+                               const double *col_wt, int ncidx, const int *pch_ptr,
+                               const int *pch_idx, const double *pch_wt, int npidx,
+                               int length, kELMErrorCode *status);
+
 
 /* ===================================================================
  *  The urban surface on the coupled path (plan Stage 6.7)

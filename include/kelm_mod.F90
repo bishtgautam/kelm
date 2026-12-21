@@ -8889,6 +8889,17 @@ module kelm_mod
       integer(c_int)        :: status
     end subroutine kELMHistorySetUrbanWeights_C
 
+    subroutine kELMHistorySetCropWeights_C(elm, col_ptr, col_idx, col_wt, ncidx, &
+        pch_ptr, pch_idx, pch_wt, npidx, length, status) &
+        bind(C, name="kELMHistorySetCropWeights")
+      import :: c_ptr, c_int, c_double
+      type(c_ptr), value    :: elm
+      integer(c_int)        :: col_ptr(*), col_idx(*), pch_ptr(*), pch_idx(*)
+      real(c_double)        :: col_wt(*), pch_wt(*)
+      integer(c_int), value :: ncidx, npidx, length
+      integer(c_int)        :: status
+    end subroutine kELMHistorySetCropWeights_C
+
     ! ---- Urban surface, coupled path (Stage 6.7) ----
     subroutine kELMUrbanBuildFilters_C(elm, status) bind(C, name="kELMUrbanBuildFilters")
       import :: c_ptr, c_int
@@ -17332,6 +17343,18 @@ contains
     call kELMHistorySetUrbanWeights_C(elm%ptr, lun_ptr, lun_idx, nidx, &
          wt_urb_lun, col_wt, col_sf, col_ss, nurb, length, status)
   end subroutine kELMHistorySetUrbanWeights
+
+  ! ---- Crop landunit in the cell means (crop plan C5) ----
+  subroutine kELMHistorySetCropWeights(elm, col_ptr, col_idx, col_wt, ncidx, &
+                                        pch_ptr, pch_idx, pch_wt, npidx, length, status)
+    type(kELMType), intent(in) :: elm
+    integer(c_int), intent(in) :: col_ptr(*), col_idx(*), pch_ptr(*), pch_idx(*)
+    integer(c_int), intent(in) :: ncidx, npidx, length
+    real(c_double), intent(in) :: col_wt(*), pch_wt(*)
+    integer(c_int), intent(out) :: status
+    call kELMHistorySetCropWeights_C(elm%ptr, col_ptr, col_idx, col_wt, ncidx, &
+         pch_ptr, pch_idx, pch_wt, npidx, length, status)
+  end subroutine kELMHistorySetCropWeights
 
   subroutine kELMUrbanBuildFilters(elm, status)
     type(kELMType), intent(in) :: elm
