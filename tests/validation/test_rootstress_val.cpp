@@ -100,10 +100,10 @@ protected:
       ASSERT_EQ(ierr, KELM_SUCCESS) << "frac_veg_nosno";
     }
     {
-      auto pc = get_int(in, "patch_column");
-      std::vector<int> nat(numNatPatch_);
-      for (int p = 0; p < numNatPatch_; ++p)
-        nat[p] = pc[natural_patch_idx_[p]] - 1;   // ELM is 1-based
+      // The DENSE natural column, not ELM's grid column: the two coincide
+      // only while every column up to the last natural one is natural
+      // (brazil); with crop columns before them (smallville) they do not.
+      std::vector<int> nat(patch_column_natural_);
       kELMSetPatchColumn(elm, nat.data(), numNatPatch_, &ierr);
       ASSERT_EQ(ierr, KELM_SUCCESS) << "patch_column";
     }
