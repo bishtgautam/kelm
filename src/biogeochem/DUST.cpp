@@ -116,6 +116,11 @@ void DustDryDepSurface(const char *label, int n, const Array1DI4 &gridcell,
 void ComputeDust(_p_kELM &e) {
   DustSoilSurface("DustNatural", e.numNaturalColumns, e.naturalCol, e.naturalPatch, e.cell,
                   e.dustNat, e.dustConst);
+  // The crop surface (crop plan C5): emission and dry deposition on crop
+  // patches, as on natural ones (ELM: soil and crop patches alike).
+  if (e.cropStepActive && e.cropAllocated && e.numCropColumns > 0)
+    DustSoilSurface("DustCrop", e.numCropColumns, e.cropCol, e.cropPatch, e.cell,
+                    e.cropAux.dust, e.dustConst);
   if (e.cell.forc_rho.data() == nullptr) return;  // standalone: natural only
   if (e.glacierSurfaceAllocated)
     DustDryDepSurface("DustDryDepGlacier", e.numGlacierColumns, e.glacier.col_gridcell, e.cell,

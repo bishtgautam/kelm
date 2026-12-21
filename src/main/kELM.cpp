@@ -4219,6 +4219,29 @@ void kELMAllocateCrop(kELMType elm, int numCropColumns, int numCropPatches,
   } catch (...) { *status = KELM_ERR_INTERNAL; }
 }
 
+void kELMSelectSoilSurface(kELMType elm, int surface, kELMErrorCode *status) {
+  if (elm == nullptr || status == nullptr ||
+      (surface != KELM_SOIL_SURFACE_NATURAL && surface != KELM_SOIL_SURFACE_CROP)) {
+    if (status) *status = KELM_ERR_INVALID_ARGUMENT;
+    return;
+  }
+  if (surface == KELM_SOIL_SURFACE_CROP && !elm->cropAllocated) {
+    *status = KELM_ERR_INVALID_ARGUMENT;
+    return;
+  }
+  if (elm->soilSurface != surface) elm->SwapSoilSurface();
+  *status = KELM_SUCCESS;
+}
+
+void kELMSetCropStepActive(kELMType elm, int on, kELMErrorCode *status) {
+  if (elm == nullptr || status == nullptr || (on != 0 && !elm->cropAllocated)) {
+    if (status) *status = KELM_ERR_INVALID_ARGUMENT;
+    return;
+  }
+  elm->cropStepActive = on != 0;
+  *status = KELM_SUCCESS;
+}
+
 /// Air density and the next radiation step's zenith angle, derived on the
 /// cell from its forcing and position; then the natural columns' copies
 /// (the natural kernels' inputs). The lake and urban surfaces read the

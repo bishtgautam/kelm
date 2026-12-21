@@ -38,6 +38,7 @@
 #include <Kokkos_Core.hpp>
 
 #include <memory>
+#include <utility>
 
 namespace KELM {
 
@@ -149,6 +150,26 @@ struct _p_kELM {
   BgcPatchData      cropBgcPatch;
   BgcColumnData     cropBgcColumn;
   bool cropAllocated = false;
+  // The crop surface's per-step work, the twins of the natural-sized
+  // members SwapSoilSurface exchanges (never restarted: not registry
+  // containers). Allocated with the crop surface or lazily, as natural's.
+  struct CropAux {
+    BgcInputs bgcIn;
+    SoilLittDecompAllocData bgcLoc;
+    BgcWork bgcWork;
+    DustNaturalData dust;
+    SnicarData snicarDir, snicarDif;
+    SnowAgeData snowAge;
+    bool snicarScratchAllocated = false;
+    SharedKernelMetadata shared;  // filters and per-call scratch over crop columns
+  } cropAux;
+  // Which soil surface the natural members hold now (crop plan C5, owner
+  // option (a)): 0 natural, 1 crop. Only SwapSoilSurface changes it; every
+  // public entry outside a seeding block or a crop stage sees 0.
+  int soilSurface = 0;
+  // The step runs each soil stage on crop too, once the host has seeded it
+  // (kELMSetCropStepActive).
+  bool cropStepActive = false;
   // Dust (ELM DUSTMod): the one-time constants and the emission scheme, the
   // natural surface's emission and dry deposition, and the other surfaces'
   // dry deposition. Per-step diagnostics, never restarted (DUSTData.h).
@@ -365,7 +386,52 @@ struct _p_kELM {
     cropPatch.ch4cond.Allocate(np);
     cropBgcPatch = BgcPatchData(np, bgcDims);
     cropBgcColumn = BgcColumnData(nc, bgcDims);
+    cropAux.bgcIn = BgcInputs(np, nc);
+    cropAux.bgcIn.btran2 = cropBgcPatch.biophys.btran2;  // one view, as natural's
+    cropAux.bgcLoc = SoilLittDecompAllocData(nc, bgcDims);
+    cropAux.bgcWork.zsoi = Array1DReal("crop.bgcWork.zsoi", NLEVGRND);
+    cropAux.bgcWork.latc = Array1DReal("crop.bgcWork.latc", nc);
+    cropAux.dust = DustNaturalData(np, nc);
     cropAllocated = true;
+  }
+
+  /// Exchange the natural soil surface's members with the crop surface's
+  /// (crop plan C5, owner option (a)). Every builder, setter and kernel that
+  /// reads naturalCol / naturalPatch / bgc* / the natural-sized scratch then
+  /// acts on crop, unchanged; a second call swaps back. Views are handles,
+  /// so this is O(members), no data moves. The surface-independent members
+  /// (cell, parameters, urban, lake, glacier, history) are not touched.
+  // kELM-only: ELM keeps all soil and crop columns in one array, by filter
+  void SwapSoilSurface() {
+    using std::swap;
+    swap(numNaturalColumns, numCropColumns);
+    swap(numNaturalPatches, numCropPatches);
+    swap(naturalCol, cropCol);
+    swap(naturalPatch, cropPatch);
+    swap(bgcPatch, cropBgcPatch);
+    swap(bgcColumn, cropBgcColumn);
+    swap(bgcIn, cropAux.bgcIn);
+    swap(bgcLoc, cropAux.bgcLoc);
+    swap(bgcWork, cropAux.bgcWork);
+    swap(dustNat, cropAux.dust);
+    swap(snicarDir, cropAux.snicarDir);
+    swap(snicarDif, cropAux.snicarDif);
+    swap(snowAge, cropAux.snowAge);
+    swap(snicarScratchAllocated, cropAux.snicarScratchAllocated);
+    swap(shared.numFilterNoLakeC, cropAux.shared.numFilterNoLakeC);
+    swap(shared.numFilterNoLakeP, cropAux.shared.numFilterNoLakeP);
+    swap(shared.numFilterHydrologyC, cropAux.shared.numFilterHydrologyC);
+    swap(shared.filter_nolakec, cropAux.shared.filter_nolakec);
+    swap(shared.filter_nolakep, cropAux.shared.filter_nolakep);
+    swap(shared.filter_hydrologyc, cropAux.shared.filter_hydrologyc);
+    swap(shared.t_grnd0, cropAux.shared.t_grnd0);
+    swap(shared.tinc, cropAux.shared.tinc);
+    swap(shared.egsmax, cropAux.shared.egsmax);
+    swap(shared.topsoil_evap_tot, cropAux.shared.topsoil_evap_tot);
+    swap(shared.egirat, cropAux.shared.egirat);
+    swap(shared.fact_out, cropAux.shared.fact_out);
+    swap(shared.fn_out, cropAux.shared.fn_out);
+    soilSurface = 1 - soilSurface;
   }
 
   /// Allocate cross-level forcing and active filters for shared kernels.

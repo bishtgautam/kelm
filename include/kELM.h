@@ -2460,6 +2460,18 @@ KELM_EXTERN void kELMAllocateBgc(kELMType elm, int nlevdecomp, int nlevdecomp_fu
 /// Other modes never call it, so their restart files are unchanged.
 KELM_EXTERN void kELMAllocateCrop(kELMType elm, int numCropColumns, int numCropPatches,
                                   kELMErrorCode *status);
+/// Crop mode (crop plan C5): which soil surface the natural setters, getters
+/// and registry names ("natcol:...") act on -- KELM_SOIL_SURFACE_NATURAL (0)
+/// or KELM_SOIL_SURFACE_CROP (1). The host seeds crop by selecting it,
+/// rerunning its natural seeding with the crop maps, and selecting natural
+/// again. Leave NATURAL selected outside such a block: the step, history,
+/// restart and export assume it. CROP needs kELMAllocateCrop.
+#define KELM_SOIL_SURFACE_NATURAL 0
+#define KELM_SOIL_SURFACE_CROP 1
+KELM_EXTERN void kELMSelectSoilSurface(kELMType elm, int surface, kELMErrorCode *status);
+/// Crop mode: run every soil stage of kELMRunStep on the crop surface too,
+/// after natural's (on = 1). Off by default. Needs kELMAllocateCrop.
+KELM_EXTERN void kELMSetCropStepActive(kELMType elm, int on, kELMErrorCode *status);
 /// Natural columns' and patches' forcing / static parameters from their cell.
 KELM_EXTERN void kELMGatherNaturalForcing(kELMType elm, kELMErrorCode *status);
 KELM_EXTERN void kELMGatherNaturalStatics(kELMType elm, kELMErrorCode *status);

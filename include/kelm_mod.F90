@@ -9219,6 +9219,20 @@ module kelm_mod
       integer(c_int)        :: status
     end subroutine kELMAllocateCrop_C
 
+    subroutine kELMSelectSoilSurface_C(elm, surface, status) bind(C, name="kELMSelectSoilSurface")
+      import :: c_ptr, c_int
+      type(c_ptr), value    :: elm
+      integer(c_int), value :: surface
+      integer(c_int)        :: status
+    end subroutine kELMSelectSoilSurface_C
+
+    subroutine kELMSetCropStepActive_C(elm, on, status) bind(C, name="kELMSetCropStepActive")
+      import :: c_ptr, c_int
+      type(c_ptr), value    :: elm
+      integer(c_int), value :: on
+      integer(c_int)        :: status
+    end subroutine kELMSetCropStepActive_C
+
     subroutine kELMFinishBgcParams_C(elm, status) bind(C, name="kELMFinishBgcParams")
       import :: c_ptr, c_int
       type(c_ptr), value :: elm
@@ -17185,6 +17199,25 @@ contains
     integer(c_int), intent(out) :: status
     call kELMAllocateCrop_C(elm%ptr, int(ncol, c_int), int(npatch, c_int), status)
   end subroutine kELMAllocateCrop
+
+  !> Crop mode: the soil surface natural setters act on (0 natural, 1 crop).
+  subroutine kELMSelectSoilSurface(elm, surface, status)
+    type(kELMType), intent(in) :: elm
+    integer, intent(in) :: surface
+    integer(c_int), intent(out) :: status
+    call kELMSelectSoilSurface_C(elm%ptr, int(surface, c_int), status)
+  end subroutine kELMSelectSoilSurface
+
+  !> Crop mode: run the step's soil stages on crop too.
+  subroutine kELMSetCropStepActive(elm, on, status)
+    type(kELMType), intent(in) :: elm
+    logical, intent(in) :: on
+    integer(c_int), intent(out) :: status
+    integer(c_int) :: ion
+    ion = 0
+    if (on) ion = 1
+    call kELMSetCropStepActive_C(elm%ptr, ion, status)
+  end subroutine kELMSetCropStepActive
 
   subroutine kELMFinishBgcParams(elm, status)
     type(kELMType), intent(in) :: elm
