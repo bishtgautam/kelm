@@ -3,9 +3,12 @@
 // LAI, SAI and canopy heights from the leaf and dead-stem carbon, on
 // albedo steps, after the BGC state updates.
 //
-// The prognostic-crop branch (iscft) is not ported: crop is unsupported
-// (init aborts), so no patch reaches it. The non-CFT crop SAI decay
-// (crop == 1) is kept.
+// The prognostic-crop branch (iscft: SAI from LAI, heights from ztopmx and
+// laimx, post-harvest stubble) is not ported yet: it reads crop state
+// (htmx, peaklai, harvdate) that arrives with crop phenology (crop plan
+// C7-C8). Until then CFT patches take the generic SAI decay below, so a
+// bare crop patch keeps SAI 0.05 where ELM's is 0. The non-CFT crop SAI
+// decay (crop == 1) is ELM's.
 #pragma once
 
 #include "data_types/BgcPatchData.h"
