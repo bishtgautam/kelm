@@ -68,7 +68,19 @@ CONTAINERS = [
     # columns. Unallocated (size 0, skipped) unless kELMAllocateBgc ran.
     ('BgcPatchData.h',         'BgcPatchData',         'bgcPatch',     'bgcpatch'),
     ('BgcColumnData.h',        'BgcColumnData',        'bgcColumn',    'bgccol'),
+    # The crop surface (crop plan C4): second instances of the natural and
+    # BGC types over the crop columns and patches. Unallocated (size 0,
+    # skipped) unless kELMAllocateCrop ran. Their restart classes are the
+    # natural containers' (CLASS_TAG): a crop column is a soil column.
+    ('NaturalColumnData.h',    'NaturalColumnData',    'cropCol',       'cropcol'),
+    ('NaturalPatchData.h',     'NaturalPatchData',     'cropPatch',     'croppatch'),
+    ('BgcPatchData.h',         'BgcPatchData',         'cropBgcPatch',  'cropbgcpatch'),
+    ('BgcColumnData.h',        'BgcColumnData',        'cropBgcColumn', 'cropbgccol'),
 ]
+# Tags whose views take their restart class from another tag's lines in
+# restart_classes.txt (same type, same physics, different entities).
+CLASS_TAG = {'cropcol': 'natcol', 'croppatch': 'natpatch',
+             'cropbgcpatch': 'bgcpatch', 'cropbgccol': 'bgccol'}
 # LakePersistentData (lakeState) is NOT here: since Stage 6.5 the coupled path
 # holds lake state in lakeCol, and lakeState serves only the
 # standalone replay tests, like the per-kernel *Data structs.
@@ -100,6 +112,12 @@ KIND_OF_EXTENT = {
     # indexed by natural patch and natural column.
     ('bgcpatch', 'n'):                     'NATPATCH',
     ('bgccol',   'n'):                     'NATCOL',
+    # The crop surface: the natural types' extents, over crop entities.
+    ('cropcol',      'numColumns'):        'CROPCOL',
+    ('cropcol',      'n'):                 'CROPCOL',
+    ('croppatch',    'numPatches'):        'CROPPATCH',
+    ('cropbgcpatch', 'n'):                 'CROPPATCH',
+    ('cropbgccol',   'n'):                 'CROPCOL',
 }
 
 # Views holding rank-local subgrid indices, whatever their extent.
@@ -222,12 +240,13 @@ def generate():
         for path, owner in fields(structs, struct, ''):
             k = kind_of(header, tag, path, ext[owner])
             name = f'{tag}:{path}'
+            cname = f'{CLASS_TAG.get(tag, tag)}:{path}'
             if k == 'TOPO':
                 cls = 'INIT'
             else:
                 cls = None
                 for i, (c, pat, _) in enumerate(rules):
-                    if fnmatch.fnmatchcase(name, pat):
+                    if fnmatch.fnmatchcase(cname, pat):
                         cls = c
                         used.add(i)
                         break

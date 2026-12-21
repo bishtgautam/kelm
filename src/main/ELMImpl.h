@@ -137,6 +137,18 @@ struct _p_kELM {
   // and conservation counts.
   int bgcStepErrors[5] = {0, 0, 0, 0, 0};
   bool bgcAllocated = false;
+  BgcDims bgcDims;  // the extents AllocateBgc used (the crop surface reuses them)
+  // The crop surface (crop plan §2.1, C4): second instances of the natural
+  // and BGC containers, one column and one patch per CFT per crop landunit,
+  // packed in host subgrid order. Empty unless AllocateCrop ran (crop mode).
+  // Crop-only members (CropPatchData) come with the crop physics (C7-C9).
+  int numCropColumns = 0;
+  int numCropPatches = 0;
+  NaturalColumnData cropCol;
+  NaturalPatchData  cropPatch;
+  BgcPatchData      cropBgcPatch;
+  BgcColumnData     cropBgcColumn;
+  bool cropAllocated = false;
   // Dust (ELM DUSTMod): the one-time constants and the emission scheme, the
   // natural surface's emission and dry deposition, and the other surfaces'
   // dry deposition. Per-step diagnostics, never restarted (DUSTData.h).
@@ -338,7 +350,22 @@ struct _p_kELM {
     bgcWork.latc = Array1DReal("bgcWork.latc", numNaturalColumns);
     naturalPatch.photoCN.Allocate(numNaturalPatches);  // B7a: CanopyFluxes stores psn/lmr
     naturalPatch.ch4cond.Allocate(numNaturalPatches);  // B7a: the flux kernels store grnd_ch4_cond
+    bgcDims = d;
     bgcAllocated = true;
+  }
+
+  /// Allocate the crop surface (crop mode, after AllocateBgc): the natural
+  /// and BGC container types over the crop columns and patches.
+  void AllocateCrop(int nc, int np) {
+    numCropColumns = nc;
+    numCropPatches = np;
+    cropCol = NaturalColumnData(nc);
+    cropPatch = NaturalPatchData(np);
+    cropPatch.photoCN.Allocate(np);
+    cropPatch.ch4cond.Allocate(np);
+    cropBgcPatch = BgcPatchData(np, bgcDims);
+    cropBgcColumn = BgcColumnData(nc, bgcDims);
+    cropAllocated = true;
   }
 
   /// Allocate cross-level forcing and active filters for shared kernels.

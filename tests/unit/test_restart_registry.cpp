@@ -458,6 +458,61 @@ TEST_F(RestartRegistryTest, RebuildsH2osoiVolFromLiquidAndIce) {
   EXPECT_EQ(ierr, KELM_ERR_INVALID_ARGUMENT);
 }
 
+/// Crop surface (crop plan C4): empty until kELMAllocateCrop; then every
+/// crop field is sized by its kind's count (CROPCOL / CROPPATCH), carries
+/// the class of its natural or BGC twin, and needs BGC first.
+TEST_F(RestartRegistryTest, CropAllocationKindsAndClasses) {
+  constexpr int NCC = 4, NCP = 4;
+  auto crop_tag = [](const std::string &nm) {
+    return nm.rfind("cropcol:", 0) == 0 || nm.rfind("croppatch:", 0) == 0 ||
+           nm.rfind("cropbgcpatch:", 0) == 0 || nm.rfind("cropbgccol:", 0) == 0;
+  };
+  int ncrop = 0;
+  for (int i = 0, n = count(); i < n; ++i) {
+    int n1, n2;
+    const std::string nm = info(i, n1, n2);
+    if (!crop_tag(nm)) continue;
+    ++ncrop;
+    EXPECT_EQ(n1, 0) << nm << " is allocated without kELMAllocateCrop";
+  }
+  EXPECT_GE(ncrop, 1000);
+
+  kELMAllocateCrop(elm, NCC, NCP, &ierr);  // before BGC: refused
+  EXPECT_EQ(ierr, KELM_ERR_INVALID_ARGUMENT);
+  kELMAllocateBgc(elm, 10, 15, 8, 9, &ierr);
+  ASSERT_EQ(ierr, KELM_SUCCESS);
+  kELMAllocateCrop(elm, NCC, NCP, &ierr);
+  ASSERT_EQ(ierr, KELM_SUCCESS);
+  kELMAllocateCrop(elm, NCC, NCP, &ierr);  // once only
+  EXPECT_EQ(ierr, KELM_ERR_INVALID_ARGUMENT);
+
+  int checked = 0;
+  for (int i = 0, n = count(); i < n; ++i) {
+    int n1, n2, kind;
+    const std::string nm = info(i, n1, n2, kind);
+    if (!crop_tag(nm) || n1 == 0) continue;
+    if (kind == KELM_RESTART_KIND_CROPCOL) { EXPECT_EQ(n1, NCC) << nm; ++checked; }
+    else if (kind == KELM_RESTART_KIND_CROPPATCH) { EXPECT_EQ(n1, NCP) << nm; ++checked; }
+    else EXPECT_EQ(kind, KELM_RESTART_KIND_TOPO) << nm;
+  }
+  EXPECT_GE(checked, 900);
+
+  auto cls = [&](const std::string &nm) {
+    int c = -1;
+    kELMRestartFieldClass(elm, find(nm), &c, &ierr);
+    EXPECT_EQ(ierr, KELM_SUCCESS) << nm;
+    return c;
+  };
+  for (const char *leaf : {"thermal.t_soisno_soi", "watsat", "t_soisno_p1", "col_gridcell"})
+    EXPECT_EQ(cls(std::string("cropcol:") + leaf), cls(std::string("natcol:") + leaf)) << leaf;
+  EXPECT_EQ(cls("croppatch:t_veg"), KELM_RESTART_CLASS_STATE);
+  EXPECT_EQ(cls("cropbgcpatch:cs.base.leaf"), cls("bgcpatch:cs.base.leaf"));
+  EXPECT_EQ(cls("cropbgccol:cs.base.decomp_pools_vr"), cls("bgccol:cs.base.decomp_pools_vr"));
+  int n1, n2, kind;
+  info(find("cropcol:col_gridcell"), n1, n2, kind);
+  EXPECT_EQ(kind, KELM_RESTART_KIND_TOPO);
+}
+
 TEST_F(RestartRegistryTest, BgcAllocationRejectsBadExtents) {
   kELMAllocateBgc(elm, 15, 10, 8, 9, &ierr);  // nlevdecomp_full < nlevdecomp
   EXPECT_EQ(ierr, KELM_ERR_INVALID_ARGUMENT);

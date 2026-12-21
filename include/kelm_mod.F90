@@ -9212,6 +9212,13 @@ module kelm_mod
       integer(c_int)        :: status
     end subroutine kELMAllocateBgc_C
 
+    subroutine kELMAllocateCrop_C(elm, ncol, npatch, status) bind(C, name="kELMAllocateCrop")
+      import :: c_ptr, c_int
+      type(c_ptr), value    :: elm
+      integer(c_int), value :: ncol, npatch
+      integer(c_int)        :: status
+    end subroutine kELMAllocateCrop_C
+
     subroutine kELMFinishBgcParams_C(elm, status) bind(C, name="kELMFinishBgcParams")
       import :: c_ptr, c_int
       type(c_ptr), value :: elm
@@ -17170,6 +17177,14 @@ contains
     call kELMAllocateBgc_C(elm%ptr, int(nlevdecomp, c_int), int(nlevdecomp_full, c_int), &
                            int(ndecomp_pools, c_int), int(ntrans, c_int), status)
   end subroutine kELMAllocateBgc
+
+  !> Crop mode: allocate the crop surface's containers (after kELMAllocateBgc).
+  subroutine kELMAllocateCrop(elm, ncol, npatch, status)
+    type(kELMType), intent(in) :: elm
+    integer, intent(in) :: ncol, npatch
+    integer(c_int), intent(out) :: status
+    call kELMAllocateCrop_C(elm%ptr, int(ncol, c_int), int(npatch, c_int), status)
+  end subroutine kELMAllocateCrop
 
   subroutine kELMFinishBgcParams(elm, status)
     type(kELMType), intent(in) :: elm

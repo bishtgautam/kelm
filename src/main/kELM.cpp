@@ -4203,6 +4203,22 @@ void kELMAllocateBgc(kELMType elm, int nlevdecomp, int nlevdecomp_full,
   } catch (...) { *status = KELM_ERR_INTERNAL; }
 }
 
+void kELMAllocateCrop(kELMType elm, int numCropColumns, int numCropPatches,
+                      kELMErrorCode *status) {
+  if (elm == nullptr || status == nullptr || numCropColumns <= 0 || numCropPatches <= 0) {
+    if (status) *status = KELM_ERR_INVALID_ARGUMENT;
+    return;
+  }
+  if (!elm->bgcAllocated || elm->cropAllocated) {  // crop needs BGC; once only
+    *status = KELM_ERR_INVALID_ARGUMENT;
+    return;
+  }
+  try {
+    elm->AllocateCrop(numCropColumns, numCropPatches);
+    *status = KELM_SUCCESS;
+  } catch (...) { *status = KELM_ERR_INTERNAL; }
+}
+
 /// Air density and the next radiation step's zenith angle, derived on the
 /// cell from its forcing and position; then the natural columns' copies
 /// (the natural kernels' inputs). The lake and urban surfaces read the

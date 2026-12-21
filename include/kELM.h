@@ -2453,6 +2453,13 @@ KELM_EXTERN void kELMSetNumPft(kELMType elm, int npft, kELMErrorCode *status);
 KELM_EXTERN void kELMAllocateBgc(kELMType elm, int nlevdecomp, int nlevdecomp_full,
                                  int ndecomp_pools, int ndecomp_cascade_transitions,
                                  kELMErrorCode *status);
+/// Crop mode (crop plan C4): allocate the crop surface -- cropCol/cropPatch
+/// (the natural types) and cropBgcPatch/cropBgcColumn (the BGC types) over
+/// numCropColumns columns and numCropPatches patches, one per CFT per crop
+/// landunit. Needs kELMAllocateBgc first (ELM's use_crop needs use_cn).
+/// Other modes never call it, so their restart files are unchanged.
+KELM_EXTERN void kELMAllocateCrop(kELMType elm, int numCropColumns, int numCropPatches,
+                                  kELMErrorCode *status);
 /// Natural columns' and patches' forcing / static parameters from their cell.
 KELM_EXTERN void kELMGatherNaturalForcing(kELMType elm, kELMErrorCode *status);
 KELM_EXTERN void kELMGatherNaturalStatics(kELMType elm, kELMErrorCode *status);
@@ -3414,7 +3421,9 @@ enum kELMRestartKind {
   /* 8 was KELM_RESTART_KIND_LAKEPATCH, merged into LAKECOL; kept unused
      so the later kinds keep their numbers. */
   KELM_RESTART_KIND_LANDUNIT = 9,
-  KELM_RESTART_KIND_GLCCOL = 10     /* glacier column (its one patch merged in) */
+  KELM_RESTART_KIND_GLCCOL = 10,    /* glacier column (its one patch merged in) */
+  KELM_RESTART_KIND_CROPCOL = 11,   /* crop column (crop plan C4), one per CFT per crop landunit */
+  KELM_RESTART_KIND_CROPPATCH = 12  /* crop patch, one per crop column */
 };
 KELM_EXTERN void kELMRestartFieldInfo(kELMType elm, int i, char *name,
                                         int namelen, int *n1, int *n2, int *kind,
