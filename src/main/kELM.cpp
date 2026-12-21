@@ -4449,6 +4449,13 @@ void kELMGatherNaturalForcing(kELMType elm, kELMErrorCode *status) {
   }
   try {
     GatherForcingSurface(elm, NaturalSurfaceRef(elm));
+    // The crop surface's copies too, once the host has seeded it (crop plan C5).
+    if (elm->cropStepActive && elm->cropAllocated && elm->numCropColumns > 0) {
+      elm->SwapSoilSurface();
+      try { GatherForcingSurface(elm, NaturalSurfaceRef(elm)); }
+      catch (...) { elm->SwapSoilSurface(); throw; }
+      elm->SwapSoilSurface();
+    }
     *status = KELM_SUCCESS;
   } catch (...) { *status = KELM_ERR_INTERNAL; }
 }
