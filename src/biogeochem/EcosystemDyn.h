@@ -29,7 +29,7 @@ namespace KELM {
 /// (col_pf zeroes potential_immob_p_vr, col_nf leaves potential_immob_vr), so
 /// the zeroing is per member, not per element base.
 // ELM: EcosystemDynMod :: EcosystemDynNoLeaching1 (the CNZero block)
-void CNZero(BgcPatchData &bgcPatch, BgcColumnData &bgcColumn);
+void CNZero(BgcPatchData &bgcPatch, BgcColumnData &bgcColumn, bool use_crop = false);
 
 // Group (a).
 // ELM: NitrogenDynamicsMod :: NitrogenDeposition
@@ -173,7 +173,8 @@ void EcosystemDynLeaching(BgcPatchData &pat, BgcColumnData &col, const BgcInputs
 // bgc_s11 -> bgc_s12, on albedo steps. dt stands for ELM's radiation step,
 // which equals the model step in the supported configuration.
 // ELM: VegStructUpdateMod :: VegStructUpdate
-void VegStructUpdate(BgcPatchData &pat, const BgcInputs &in, const BgcParams &p, const BgcClock &clk);
+void VegStructUpdate(BgcPatchData &pat, const BgcColumnData &col, const BgcInputs &in, const BgcParams &p,
+                     const BgcClock &clk);
 
 /// bgc_s0 -> bgc_s3 in ELM's order: CNZero, NitrogenDeposition,
 /// NitrogenFixation, MaintenanceResp, PhosphorusDeposition (s0 -> s1);

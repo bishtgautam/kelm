@@ -4239,6 +4239,7 @@ void kELMSetCropStepActive(kELMType elm, int on, kELMErrorCode *status) {
     return;
   }
   elm->cropStepActive = on != 0;
+  elm->bgcPar.use_crop = on != 0;
   *status = KELM_SUCCESS;
 }
 

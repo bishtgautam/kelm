@@ -94,7 +94,7 @@ void Zero3(const Array3DReal &v, int n, int m) {
 }
 }  // namespace
 
-void CNZero(BgcPatchData &bgcPatch, BgcColumnData &bgcColumn) {
+void CNZero(BgcPatchData &bgcPatch, BgcColumnData &bgcColumn, bool use_crop) {
   const BgcDims &dims = bgcColumn.dims;
   (void)bgcPatch;
 #define KELM_CNZERO_1(name, label, view) Zero1(view);
@@ -106,6 +106,19 @@ void CNZero(BgcPatchData &bgcPatch, BgcColumnData &bgcColumn) {
 #undef KELM_CNZERO_2
 #undef KELM_CNZERO_3
 #undef KELM_CNZERO_KEEP
+  // ELM's use_crop blocks of col_cf_setvalues and col_nf_setvalues, on
+  // every column. CNZero.inc is generated for use_crop = .false.
+  // (gen_bgc_cnzero.py CONFIG), which keeps these members. The veg_*
+  // crop_prog blocks zero grain fluxes, added with crop phenology (C7).
+  if (use_crop) {
+    const BgcColumnData &c = bgcColumn;
+    for (const Array1DReal &v : {c.cf.somc_fire, c.cf.base.product_loss, c.cf.sr, c.cf.litfire, c.cf.somfire,
+                                 c.cf.totfire, c.cf.nep, c.cf.nbp, c.cf.cwdc_loss, c.cf.base.som_erode,
+                                 c.cf.base.som_deposit, c.cf.base.som_yield})
+      Zero1(v);
+    Zero2(bgcColumn.nf.f_nit_vr, dims.nlevdecomp_full);
+    Zero2(bgcColumn.nf.f_denit_vr, dims.nlevdecomp_full);
+  }
 }
 
 // --------------------------------------------------------------- group (a)
@@ -1213,16 +1226,20 @@ void EcosystemDynLeaching(BgcPatchData &pat, BgcColumnData &col, const BgcInputs
 
 // --------------------------------------------------------------- VegStructUpdate
 
-void VegStructUpdate(BgcPatchData &pat, const BgcInputs &in, const BgcParams &p, const BgcClock &clk) {
+void VegStructUpdate(BgcPatchData &pat, const BgcColumnData &col, const BgcInputs &in, const BgcParams &p,
+                     const BgcClock &clk) {
   const BgcPatchData P = pat;
+  const BgcColumnData C = col;
   const BgcInputs I = in;
   auto pft = p.vegstruct_pft;
   const int spinup_state = p.spinup_state;
   const double smf = p.fire.spinup_mortality_factor, dt = clk.dt;
   Kokkos::parallel_for("VegStructUpdate", NumPatches(pat), KOKKOS_LAMBDA(int k) {
     const int ivt = I.itype(k);
+    // harvdate: crop phenology (C7) is not ported, so no crop is harvested yet.
     VegStructUpdatePatch(k, ivt, pft(ivt), spinup_state, smf, dt, P.cs.base.leaf(k), P.cs.base.deadstem(k),
-                         I.snow_depth(I.patch_column(k)), I.forc_hgt_u_patch(k), P.canopy);
+                         I.snow_depth(I.patch_column(k)), I.forc_hgt_u_patch(k), P.canopy, P.cnstate,
+                         VEGSTRUCT_NOT_HARVESTED, C.cnstate.farea_burned(I.patch_column(k)));
   });
 }
 
@@ -1423,7 +1440,7 @@ CH4StepCounts CH4(BgcPatchData &pat, BgcColumnData &col, const BgcInputs &in, co
 void EcosystemDynNoLeaching1(BgcPatchData &pat, BgcColumnData &col, SoilLittDecompAllocData &loc,
                              const BgcInputs &in, const BgcParams &p, const BgcClock &clk) {
   // bgc_s0 -> bgc_s1
-  CNZero(pat, col);
+  CNZero(pat, col, p.use_crop);
   NitrogenDeposition(col, in);
   NitrogenFixation(col, p, clk);
   MaintenanceResp(pat, col, in, p);

@@ -181,7 +181,7 @@ void BgcLeachingStage(_p_kELM &e, const BgcSurfaceRef &s, const kELMStepInputs &
 
 // ELM: elm_driver :: elm_drv (VegStructUpdate)
 void BgcVegStructStage(_p_kELM &e, const BgcSurfaceRef &s, const kELMStepInputs &in) {
-  VegStructUpdate(*s.bgcPatch, *s.bgcIn, e.bgcPar, BgcClockOf(in));
+  VegStructUpdate(*s.bgcPatch, *s.bgcColumn, *s.bgcIn, e.bgcPar, BgcClockOf(in));
   CanopyBiophysicsViews v;
   v.elai = s.patch.elai;
   v.esai = s.patch.esai;
@@ -287,16 +287,21 @@ void kELMSetBgcCellForcing(kELMType elm, const double *ndep, const double *pdep,
     h(g, 3) = lnfm[g];
   }
   Kokkos::deep_copy(f, h);
-  const auto gcell = elm->naturalCol.col_gridcell;
-  const auto in_ndep = elm->bgcIn.forc_ndep, in_pdep = elm->bgcIn.forc_pdep;
-  const auto in_hdm = elm->bgcIn.forc_hdm, in_lnfm = elm->bgcIn.forc_lnfm;
-  Kokkos::parallel_for("kELMSetBgcCellForcing", elm->numNaturalColumns, KOKKOS_LAMBDA(const int c) {
-    const int g = gcell(c);
-    in_ndep(c) = f(g, 0);
-    in_pdep(c) = f(g, 1);
-    in_hdm(c) = f(g, 2);
-    in_lnfm(c) = f(g, 3);
-  });
+  // The crop surface's columns too (crop plan C5): its BgcInputs is its own.
+  auto toColumns = [&f](const KELM::Array1DI4 &gcell, const KELM::BgcInputs &bi, int nc) {
+    const auto in_ndep = bi.forc_ndep, in_pdep = bi.forc_pdep;
+    const auto in_hdm = bi.forc_hdm, in_lnfm = bi.forc_lnfm;
+    Kokkos::parallel_for("kELMSetBgcCellForcing", nc, KOKKOS_LAMBDA(const int c) {
+      const int g = gcell(c);
+      in_ndep(c) = f(g, 0);
+      in_pdep(c) = f(g, 1);
+      in_hdm(c) = f(g, 2);
+      in_lnfm(c) = f(g, 3);
+    });
+  };
+  toColumns(elm->naturalCol.col_gridcell, elm->bgcIn, elm->numNaturalColumns);
+  if (elm->cropStepActive && elm->cropAllocated && elm->numCropColumns > 0)
+    toColumns(elm->cropCol.col_gridcell, elm->cropAux.bgcIn, elm->numCropColumns);
   Kokkos::fence();
   *status = KELM_SUCCESS;
 }

@@ -249,7 +249,8 @@ const char *const kPftNames[] = {
     "fr_flab",   "fr_fcel",    "fr_flig",    "needleleaf", "climatezone", "graminoid", "crop",
     "fsr_pft",   "fd_pft",     "cc_leaf",    "cc_lstem",  "cc_dstem",  "cc_other",  "fm_leaf",
     "fm_lstem",  "fm_lroot",   "fm_root",    "fm_droot",  "fm_other",  "slatop",    "dsladlai",
-    "z0mr",      "displar",    "dwood",      "bendresist", "vegshape", "stocking",  "taper"};
+    "z0mr",      "displar",    "dwood",      "bendresist", "vegshape", "stocking",  "taper",
+    "iscft",     "laimx",      "ztopmx",     "sai_lai"};
 
 /// Set per-PFT member m (no prefix) in every table that holds it. The
 /// tables hold every paramfile PFT (kELMSetNumPft), so more values than
@@ -323,6 +324,10 @@ BgcParamStatus SetPft(BgcParams &p, const std::string &m, const double *v, int n
   if (m == "vegshape") vs(&VegStructPftParams::vegshape);
   if (m == "stocking") vs(&VegStructPftParams::stocking);
   if (m == "taper") vs(&VegStructPftParams::taper);
+  if (m == "iscft") vs(&VegStructPftParams::iscft);
+  if (m == "laimx") vs(&VegStructPftParams::laimx);
+  if (m == "ztopmx") vs(&VegStructPftParams::ztopmx);
+  if (m == "sai_lai") vs(&VegStructPftParams::sai_lai);
   if (hit == 0) return BGC_PARAM_UNKNOWN;
   return bad ? BGC_PARAM_SIZE : BGC_PARAM_OK;
 }

@@ -45,6 +45,7 @@ struct BgcParams {
   double nfix_timeconst = 0.0;  // ELM: elm_varctl nfix_timeconst [days]
   double dayscrecover = 0.0;    // ELM: AllocParamsInst%dayscrecover [days]
   int spinup_state = 0;         // ELM: elm_varctl spinup_state (0 normal, 1 AD)
+  bool use_crop = false;        // ELM: elm_varctl use_crop (set with the crop step, crop plan C5)
   DecompRateParamsCN decomp{};  // decomp_rate_constants_cn
   VertProfileParams vert{};     // decomp_vertprofiles
   DecompCascadeCon con{};       // ELM: decomp_cascade_con

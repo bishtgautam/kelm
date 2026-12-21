@@ -2279,7 +2279,7 @@ TEST_P(BgcVegStruct, VegStructUpdate) {
     for (int pass = 0; pass < 2; ++pass) {
       Bench b(rec, ts, "bgc_s11");
       FillVegStruct(rec, ts, b, pass == 0 ? 1.0 : 1.0 + 1.0e-6);
-      KELM::VegStructUpdate(b.pat, b.in, b.par, b.clk);
+      KELM::VegStructUpdate(b.pat, b.col, b.in, b.par, b.clk);
       const KELM::Array1DReal views[] = {b.pat.canopy.tlai, b.pat.canopy.tsai, b.pat.canopy.htop, b.pat.canopy.elai};
       for (int m = 0; m < 4; ++m) {
         const auto a = Unload(views[m], b.np, 1, 1);
@@ -2341,7 +2341,7 @@ TEST_P(BgcVegStruct, CanopyHandOffToBiophysics) {
     for (int pass = 0; pass < 2; ++pass) {
       Bench b(rec, ts, "bgc_s11");
       FillVegStruct(rec, ts, b, pass == 0 ? 1.0 : 1.0 + 1.0e-6);
-      KELM::VegStructUpdate(b.pat, b.in, b.par, b.clk);
+      KELM::VegStructUpdate(b.pat, b.col, b.in, b.par, b.clk);
       KELM::CanopyBiophysicsViews v;
       v.elai = KELM::Array1DReal("elai", b.np);
       v.esai = KELM::Array1DReal("esai", b.np);
@@ -2949,7 +2949,7 @@ TEST_P(BgcChain, S3ToS13) {
     KELM::EcosystemDynLeaching(b.pat, b.col, b.in, b.par, b.clk);
     if (rec.Has(ts, "bgc_s12:soilp")) {
       FillVegStruct(rec, ts, b, 1.0, false);
-      KELM::VegStructUpdate(b.pat, b.in, b.par, b.clk);
+      KELM::VegStructUpdate(b.pat, b.col, b.in, b.par, b.clk);
     }
     const auto e = KELM::ColBalanceCheck(b.pat, b.col, b.in, b.clk);
     nerr += e.ncol_c + e.ncol_n + e.ncol_p;
@@ -3153,7 +3153,7 @@ void ChainS0ToS13(const std::string &path, bool by_name) {
     if (rec.Has(ts, "bgc_s12:soilp")) {
       FillVegStruct(rec, ts, b, 1.0, false);
       if (by_name) b.par = keep;
-      KELM::VegStructUpdate(b.pat, b.in, b.par, b.clk);
+      KELM::VegStructUpdate(b.pat, b.col, b.in, b.par, b.clk);
     }
     const auto e = KELM::ColBalanceCheck(b.pat, b.col, b.in, b.clk);
     nerr += e.ncol_c + e.ncol_n + e.ncol_p;
