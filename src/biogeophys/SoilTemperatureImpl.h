@@ -127,7 +127,7 @@ void SoilThermProp(
 
     // Heat capacity (de Vries 1963)
     cv[j] = d.csol(c, js) * (1.0 - ws) * dz_j
-          + ice_j * CPICE + liq_j * CPLIQ;
+          + (ice_j * CPICE + liq_j * CPLIQ);  // ELM's grouping
   }
 
   // Add h2osno to top soil cv when no explicit snow layers
@@ -414,7 +414,8 @@ void AssemblePentadiagonalMatrixEx(
       const double dzp = d.z(c, j + 1) - d.z(c, j);
       const double dzm = d.z(c, j) - d.z(c, j_above);
       const double tk_above = tk[j_above];
-      bmatrix[0][j] = -(1.0 - CNFAC) * fact[j] * frac_sno * tk_above / dzm;
+      // ELM's factor order (SetMatrix_SoilSnow): frac_sno first.
+      bmatrix[0][j] = -frac_sno * (1.0 - CNFAC) * fact[j] * tk_above / dzm;
       bmatrix[2][j] = 1.0 + (1.0 - CNFAC) * fact[j]
                      * (tk[j] / dzp + frac_sno * tk_above / dzm)
                      - (1.0 - frac_sno) * fact[j] * dhsdT_c;
@@ -615,6 +616,11 @@ void AssembleRHSVector(
 
 /// Build dense matrix from 5-band storage and solve via Gaussian elimination.
 /// Active rows are jtop..jbot (inclusive). Stack-allocated, GPU-safe.
+#ifdef KELM_VALIDATE_WITH_LAPACK
+extern "C" void dgbsv_(int *, int *, int *, int *, double *, int *, int *,
+                       double *, int *, int *);
+#endif
+
 // ELM: SoilTemperatureMod :: SolveTemperature
 KOKKOS_INLINE_FUNCTION
 void SolvePentadiagonal(
@@ -626,6 +632,30 @@ void SolvePentadiagonal(
   using namespace SoilTempCon;
   const int n = jbot - jtop + 1;
   if (n <= 0) return;
+#ifdef KELM_VALIDATE_WITH_LAPACK
+  // kELM-only, validation builds: solve with the host LAPACK's dgbsv, as ELM
+  // does (BandDiagonalMod). ELM's solution then depends on which LAPACK it
+  // links -- Accelerate's differs from reference LAPACK by ULPs -- so this is
+  // the only way to remove the solver from a bit-level comparison. Host only.
+  {
+    int nn = n, kl = 2, ku = 2, nrhs = 1, ldab = 7, ldb = n, info = 0;
+    int ipiv[MAXN];
+    double ab[7 * MAXN];
+    for (int q = 0; q < 7 * MAXN; ++q) ab[q] = 0.0;
+    for (int i = 0; i < n; ++i) {
+      const int j_abs = jtop + i;
+      // A(i,j) -> ab(kl+ku+i-j, j), column-major, 0-based.
+      ab[(kl + ku) + i * ldab] = bmatrix[2][j_abs];
+      if (i > 0)     ab[(kl + ku + 1) + (i - 1) * ldab] = bmatrix[1][j_abs];
+      if (i < n - 1) ab[(kl + ku - 1) + (i + 1) * ldab] = bmatrix[3][j_abs];
+      if (i > 1)     ab[(kl + ku + 2) + (i - 2) * ldab] = bmatrix[0][j_abs];
+      if (i < n - 2) ab[(kl + ku - 2) + (i + 2) * ldab] = bmatrix[4][j_abs];
+      x[j_abs] = rhs[j_abs];
+    }
+    dgbsv_(&nn, &kl, &ku, &nrhs, ab, &ldab, ipiv, x + jtop, &ldb, &info);
+    return;
+  }
+#endif
 
   // Build dense n×n matrix on stack
   double A[MAXN][MAXN];
@@ -1339,7 +1369,7 @@ void SoilThermPropUrban(
 
       // Heat capacity (de Vries 1963)
       cv[j] = d.csol(c, js) * (1.0 - ws) * dz_j
-            + ice_j * CPICE + liq_j * CPLIQ;
+            + (ice_j * CPICE + liq_j * CPLIQ);  // ELM's grouping
     }
   }
 

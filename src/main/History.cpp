@@ -785,7 +785,7 @@ void HistoryDiagnosticsUrban(_p_kELM &elm) {
       const int nsno = -snl(k);
       Real sl = 0.0, si = 0.0, bc = 0.0, oc = 0.0, ds = 0.0, fz = 0.0;
       if (hasfrz) for (int j = 0; j < NLEVSNO; ++j) fz += frz(k, j);
-      for (int j = 0; j < nsno; ++j) {
+      for (int j = nsno - 1; j >= 0; --j) {  // top layer first, as ELM sums
         sl += liq(k, j);
         si += ice(k, j);
         if (aer) {
@@ -838,7 +838,7 @@ void HistoryDiagnosticsGlacier(_p_kELM &elm) {
     const int nsno = -ss.snl(c);
     Real sl = 0.0, si = 0.0, bc = 0.0, oc = 0.0, ds = 0.0, fz = 0.0;
     for (int j = 0; j < NLEVSNO; ++j) fz += g.qflx_snofrz_lyr(c, j);
-    for (int j = 0; j < nsno; ++j) {
+    for (int j = nsno - 1; j >= 0; --j) {  // top layer first, as ELM sums
       sl += ss.h2osoi_liq_sno(c, j);
       si += ss.h2osoi_ice_sno(c, j);
       bc += ss.mss_bcphi(c, j) + ss.mss_bcpho(c, j);
@@ -985,15 +985,10 @@ void HistoryDiagnosticsSoil(_p_kELM &elm) {
   auto oci = elm.naturalCol.snowsoil.mss_ocphi, oco = elm.naturalCol.snowsoil.mss_ocpho;
   auto d1 = elm.naturalCol.snowsoil.mss_dst1, d2 = elm.naturalCol.snowsoil.mss_dst2;
   auto d3 = elm.naturalCol.snowsoil.mss_dst3, d4 = elm.naturalCol.snowsoil.mss_dst4;
-  auto zi = elm.naturalCol.thermal.zi_soi;
-  auto dz = elm.naturalCol.thermal.dz_soi;
   auto tsoi = elm.naturalCol.thermal.t_soisno_soi;
-  auto sliq = elm.naturalCol.snowsoil.h2osoi_liq_soi;
-  auto sice = elm.naturalCol.snowsoil.h2osoi_ice_soi;
-  auto nlevbed = elm.naturalCol.nlevbed;
   auto o_sl = h.dg_snowliq, o_si = h.dg_snowice, o_top = h.dg_h2osno_top, o_frz = h.dg_qsnofrz;
   auto o_bcc = h.dg_bc_col, o_bct = h.dg_bc_top, o_occ = h.dg_oc_col, o_oct = h.dg_oc_top;
-  auto o_dc = h.dg_dst_col, o_dt = h.dg_dst_top, o_t10 = h.dg_tsoi10, o_w10 = h.dg_sw10;
+  auto o_dc = h.dg_dst_col, o_dt = h.dg_dst_top;
   auto tsno = elm.naturalCol.snowsoil.t_soisno_sno;
   auto o_tgr = h.dg_tg_r;
   Kokkos::parallel_for("HistDiagCol", elm.numNaturalColumns, KOKKOS_LAMBDA(const int c) {
@@ -1001,7 +996,7 @@ void HistoryDiagnosticsSoil(_p_kELM &elm) {
     const int nsno = -snl(c);
     Real sl = 0.0, si = 0.0, bc = 0.0, oc = 0.0, ds = 0.0, fz = 0.0;
     for (int j = 0; j < NLEVSNO; ++j) fz += frz(c, j);
-    for (int j = 0; j < nsno; ++j) {
+    for (int j = nsno - 1; j >= 0; --j) {  // top layer first, as ELM sums
       sl += liq(c, j);
       si += ice(c, j);
       bc += bci(c, j) + bco(c, j);
@@ -1019,8 +1014,25 @@ void HistoryDiagnosticsSoil(_p_kELM &elm) {
     } else {
       o_top(c) = 0.0; o_bct(c) = 0.0; o_oct(c) = 0.0; o_dt(c) = 0.0;
     }
-    // ELM HydrologyNoDrainageMod: the top 10 cm, the straddling layer by
-    // its fraction above 0.1 m. zi_soi(c,j) is ELM's zi(j), j = 0 the surface.
+    o_tgr(c) = (nsno > 0) ? tsno(c, nsno - 1) : tsoi(c, 0);
+  });
+
+}
+
+/// TSOI_10CM and SOILWATER_10CM on the natural (or, swapped in, crop)
+/// columns: the top 10 cm, the straddling layer by its fraction above
+/// 0.1 m. zi_soi(c,j) is ELM's zi(j), j = 0 the surface.
+// ELM: HydrologyNoDrainageMod :: HydrologyNoDrainage (t_soi_10cm, h2osoi_liqice_10cm)
+void HistoryTopSoilSurface(_p_kELM &elm) {
+  HistoryData &h = elm.hist;
+  auto zi = elm.naturalCol.thermal.zi_soi;
+  auto dz = elm.naturalCol.thermal.dz_soi;
+  auto tsoi = elm.naturalCol.thermal.t_soisno_soi;
+  auto sliq = elm.naturalCol.snowsoil.h2osoi_liq_soi;
+  auto sice = elm.naturalCol.snowsoil.h2osoi_ice_soi;
+  auto nlevbed = elm.naturalCol.nlevbed;
+  auto o_t10 = h.dg_tsoi10, o_w10 = h.dg_sw10;
+  Kokkos::parallel_for("HistTopSoil", elm.numNaturalColumns, KOKKOS_LAMBDA(const int c) {
     Real t10 = 0.0, w10 = 0.0;
     for (int j = 1; j <= nlevbed(c); ++j) {
       Real fracl = -1.0;
@@ -1034,12 +1046,33 @@ void HistoryDiagnosticsSoil(_p_kELM &elm) {
         w10 += (sliq(c, j - 1) + sice(c, j - 1)) * fracl;
       }
     }
-    o_tgr(c) = (nsno > 0) ? tsno(c, nsno - 1) : tsoi(c, 0);
     o_t10(c) = t10 / 0.1;
     o_w10(c) = w10;
   });
-
 }
+
+} // namespace
+
+void HistoryTopSoil(_p_kELM &elm) {
+  HistoryData &h = elm.hist;
+  if (h.dg_sw10.data() == nullptr) return;
+  HistoryTopSoilSurface(elm);
+  if (h.crop_diag && elm.cropStepActive && h.crop_col_ptr.size() > 0) {
+    elm.SwapSoilSurface();
+    SwapSoilDiag(h, *h.crop_diag);
+    try {
+      HistoryTopSoilSurface(elm);
+    } catch (...) {
+      SwapSoilDiag(h, *h.crop_diag);
+      elm.SwapSoilSurface();
+      throw;
+    }
+    SwapSoilDiag(h, *h.crop_diag);
+    elm.SwapSoilSurface();
+  }
+}
+
+namespace {
 
 /// Lake columns. Snow slot j holds ELM layer j - NLEVSNO + 1, so the pack
 /// is slots snl + NLEVSNO .. NLEVSNO - 1 and its top is slot snl + NLEVSNO.

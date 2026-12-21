@@ -21,6 +21,7 @@
 #include "biogeophys/QSat.h"
 
 #include <Kokkos_Core.hpp>
+#include "utils/FortranPow.h"
 
 namespace KELM {
 
@@ -381,14 +382,14 @@ void CanopyFluxesPatch(int p,
     }
 
     // Fractionate ground-emitted longwave
-    const double lw_grnd = frac_sno * Kokkos::pow(t_top_snow, 4.0)
-        + (1.0 - frac_sno - frac_h2osfc) * Kokkos::pow(t_soil1, 4.0)
-        + frac_h2osfc * Kokkos::pow(t_h2osfc, 4.0);
+    const double lw_grnd = frac_sno * ElmPow4(t_top_snow)
+        + (1.0 - frac_sno - frac_h2osfc) * ElmPow4(t_soil1)
+        + frac_h2osfc * ElmPow4(t_h2osfc);
 
     // Newton-Raphson update for t_veg
-    dt_veg_val = (sabv + air + bir * Kokkos::pow(t_veg, 4.0)
+    dt_veg_val = (sabv + air + bir * ElmPow4(t_veg)
                   + cir * lw_grnd - efsh - efe)
-               / (-4.0 * bir * Kokkos::pow(t_veg, 3.0)
+               / (-4.0 * bir * ElmPow3(t_veg)
                   + dc1 * wtga
                   + dc2 * wtgaq * qsatldT);
 
@@ -401,7 +402,7 @@ void CanopyFluxesPatch(int p,
       const double safe_del = (del_val > 0.0) ? del_val : 1.0;
       dt_veg_val = DELMAX * dt_veg_val / safe_del;
       t_veg = tlbef + dt_veg_val;
-      err = sabv + air + bir * Kokkos::pow(tlbef, 3.0) * (tlbef + 4.0 * dt_veg_val)
+      err = sabv + air + bir * ElmPow3(tlbef) * (tlbef + 4.0 * dt_veg_val)
             + cir * lw_grnd
             - (efsh + dc1 * wtga * dt_veg_val)
             - (efe + dc2 * wtgaq * qsatldT * dt_veg_val);
@@ -570,9 +571,9 @@ void CanopyFluxesPatch(int p,
   // ================================================================
 
   // ── Ground-emitted longwave for post-iteration ────────────────────
-  const double lw_grnd_post = frac_sno * Kokkos::pow(t_top_snow, 4.0)
-      + (1.0 - frac_sno - frac_h2osfc) * Kokkos::pow(t_soil1, 4.0)
-      + frac_h2osfc * Kokkos::pow(t_h2osfc, 4.0);
+  const double lw_grnd_post = frac_sno * ElmPow4(t_top_snow)
+      + (1.0 - frac_sno - frac_h2osfc) * ElmPow4(t_soil1)
+      + frac_h2osfc * ElmPow4(t_h2osfc);
 
   // ── Ground fluxes ────────────────────────────────────────────────
   const double delt = wtal * t_grnd - wtl0 * t_veg - wta0 * thm;
@@ -627,19 +628,19 @@ void CanopyFluxesPatch(int p,
   if (finetop) {
     // ELM: CanopyFluxesMod :: CanopyFluxes (use_finetop_rad dlrad/ulrad)
     patch.dlrad(p) = (1.0 - emv) * emg * forc_lwrad
-        + emv * emg * SB * Kokkos::pow(tlbef, 3.0) * (tlbef + 4.0 * dt_veg_val) / cos_slope;
+        + emv * emg * SB * ElmPow3(tlbef) * (tlbef + 4.0 * dt_veg_val) / cos_slope;
 
     patch.ulrad(p) = ((1.0 - emg) * (1.0 - emv) * (1.0 - emv) * forc_lwrad
         + emv * (1.0 + (1.0 - emg) * (1.0 - emv))
-          * SB * Kokkos::pow(tlbef, 3.0) * (tlbef + 4.0 * dt_veg_val) / cos_slope
+          * SB * ElmPow3(tlbef) * (tlbef + 4.0 * dt_veg_val) / cos_slope
         + emg * (1.0 - emv) * SB * lw_grnd_post / cos_slope);
   } else {
   patch.dlrad(p) = (1.0 - emv) * emg * forc_lwrad
-      + emv * emg * SB * Kokkos::pow(tlbef, 3.0) * (tlbef + 4.0 * dt_veg_val);
+      + emv * emg * SB * ElmPow3(tlbef) * (tlbef + 4.0 * dt_veg_val);
 
   patch.ulrad(p) = (1.0 - emg) * (1.0 - emv) * (1.0 - emv) * forc_lwrad
       + emv * (1.0 + (1.0 - emg) * (1.0 - emv))
-        * SB * Kokkos::pow(tlbef, 3.0) * (tlbef + 4.0 * dt_veg_val)
+        * SB * ElmPow3(tlbef) * (tlbef + 4.0 * dt_veg_val)
       + emg * (1.0 - emv) * SB * lw_grnd_post;
   }
 

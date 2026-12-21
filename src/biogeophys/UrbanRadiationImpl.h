@@ -20,6 +20,7 @@
 #include "data_types/UrbanData.h"
 
 #include <Kokkos_Core.hpp>
+#include "utils/FortranPow.h"
 
 namespace KELM {
 
@@ -65,7 +66,7 @@ LWFluxes ComputeLWFluxes(const Real emissivity,
   LWFluxes f;
   f.absorbed  = emissivity * incoming;
   f.reflected = (1.0 - emissivity) * incoming;
-  f.emitted   = emissivity * SB * Kokkos::pow(temperature, 4.0);
+  f.emitted   = emissivity * SB * ElmPow4(temperature);
   return f;
 }
 
@@ -151,7 +152,7 @@ void UrbanLongwaveLandunit(const int l, const UrbanData& urban) {
   const Real vf_ww = urban.viewFactors.otherWallFromWall(l);
 
   // ── Roof: no canyon interaction ───────────────────────────────────
-  const Real lwup_roof = em_roof * SB * Kokkos::pow(t_roof, 4.0)
+  const Real lwup_roof = em_roof * SB * ElmPow4(t_roof)
                        + (1.0 - em_roof) * lwdown;
   urban.roof.energy.eflx_lwrad_out(l) = lwup_roof;
   urban.roof.energy.eflx_lwrad_net(l)    = lwup_roof - lwdown;

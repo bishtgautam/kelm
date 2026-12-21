@@ -24,6 +24,7 @@
 
 #include <Kokkos_Core.hpp>
 #include <cmath>
+#include "utils/FortranPow.h"
 
 namespace KELM {
 
@@ -218,13 +219,13 @@ static void SoilFluxes(SoilFluxesData &d) {
 
           double lw_grnd;
           if (snl_val < 0) {
-            lw_grnd = fse * tssbef_top * tssbef_top * tssbef_top * tssbef_top
-                    + (1.0 - fse - fh2o) * tssbef_soil * tssbef_soil * tssbef_soil * tssbef_soil
-                    + fh2o * t_h2osfc_b * t_h2osfc_b * t_h2osfc_b * t_h2osfc_b;
+            lw_grnd = fse * ElmPow4(tssbef_top)
+                    + (1.0 - fse - fh2o) * ElmPow4(tssbef_soil)
+                    + fh2o * ElmPow4(t_h2osfc_b);
           } else {
             // no snow: tssbef_top == tssbef_soil, but use weight formula
-            lw_grnd = (1.0 - fh2o) * tssbef_soil * tssbef_soil * tssbef_soil * tssbef_soil
-                    + fh2o * t_h2osfc_b * t_h2osfc_b * t_h2osfc_b * t_h2osfc_b;
+            lw_grnd = (1.0 - fh2o) * ElmPow4(tssbef_soil)
+                    + fh2o * ElmPow4(t_h2osfc_b);
           }
 
           // Non-urban ground heat flux (use_finetop_rad=false)
@@ -233,7 +234,7 @@ static void SoilFluxes(SoilFluxesData &d) {
               + d.dlrad(p)
               + (1 - d.frac_veg_nosno(p)) * emg_c * forc_lw
               - emg_c * SB * lw_grnd
-              - emg_c * SB * t_grnd0_c * t_grnd0_c * t_grnd0_c * (4.0 * tinc_c)
+              - emg_c * SB * ElmPow3(t_grnd0_c) * (4.0 * tinc_c)
               - (d.eflx_sh_grnd(p) + d.qflx_evap_soi(p) * htvp_c);
 
           if (is_rural) {
@@ -241,7 +242,7 @@ static void SoilFluxes(SoilFluxesData &d) {
           }
         } else {
           // Urban ground heat flux
-          eflx_lwrad_del = 4.0 * emg_c * SB * t_grnd0_c * t_grnd0_c * t_grnd0_c * tinc_c;
+          eflx_lwrad_del = 4.0 * emg_c * SB * ElmPow3(t_grnd0_c) * tinc_c;
 
           d.eflx_soil_grnd(p) =
               d.sabg(p) + d.dlrad(p)
@@ -347,19 +348,19 @@ static void SoilFluxes(SoilFluxesData &d) {
           const double t_h2osfc_b = d.t_h2osfc_bef(c);
           double lw_grnd;
           if (snl_val < 0) {
-            lw_grnd = fse * tssbef_top * tssbef_top * tssbef_top * tssbef_top
-                    + (1.0 - fse - fh2o) * tssbef_soil * tssbef_soil * tssbef_soil * tssbef_soil
-                    + fh2o * t_h2osfc_b * t_h2osfc_b * t_h2osfc_b * t_h2osfc_b;
+            lw_grnd = fse * ElmPow4(tssbef_top)
+                    + (1.0 - fse - fh2o) * ElmPow4(tssbef_soil)
+                    + fh2o * ElmPow4(t_h2osfc_b);
           } else {
-            lw_grnd = (1.0 - fh2o) * tssbef_soil * tssbef_soil * tssbef_soil * tssbef_soil
-                    + fh2o * t_h2osfc_b * t_h2osfc_b * t_h2osfc_b * t_h2osfc_b;
+            lw_grnd = (1.0 - fh2o) * ElmPow4(tssbef_soil)
+                    + fh2o * ElmPow4(t_h2osfc_b);
           }
 
           // use_finetop_rad = false
           d.eflx_lwrad_out(p) = d.ulrad(p)
               + (1 - d.frac_veg_nosno(p)) * (1.0 - emg_c) * forc_lw
               + (1 - d.frac_veg_nosno(p)) * emg_c * SB * lw_grnd
-              + 4.0 * emg_c * SB * t_grnd0_c * t_grnd0_c * t_grnd0_c * tinc_c;
+              + 4.0 * emg_c * SB * ElmPow3(t_grnd0_c) * tinc_c;
 
           d.eflx_lwrad_net(p) = d.eflx_lwrad_out(p) - forc_lw;
 
@@ -577,12 +578,12 @@ static void SoilFluxesNatural(SoilFluxesData &d) {
 
         double lw_grnd;
         if (snl_val < 0) {
-          lw_grnd = fse * tssbef_top * tssbef_top * tssbef_top * tssbef_top
-                  + (1.0 - fse - fh2o) * tssbef_soil * tssbef_soil * tssbef_soil * tssbef_soil
-                  + fh2o * t_h2osfc_b * t_h2osfc_b * t_h2osfc_b * t_h2osfc_b;
+          lw_grnd = fse * ElmPow4(tssbef_top)
+                  + (1.0 - fse - fh2o) * ElmPow4(tssbef_soil)
+                  + fh2o * ElmPow4(t_h2osfc_b);
         } else {
-          lw_grnd = (1.0 - fh2o) * tssbef_soil * tssbef_soil * tssbef_soil * tssbef_soil
-                  + fh2o * t_h2osfc_b * t_h2osfc_b * t_h2osfc_b * t_h2osfc_b;
+          lw_grnd = (1.0 - fh2o) * ElmPow4(tssbef_soil)
+                  + fh2o * ElmPow4(t_h2osfc_b);
         }
 
         if (d.use_finetop) {
@@ -593,7 +594,7 @@ static void SoilFluxesNatural(SoilFluxesData &d) {
               + d.dlrad(p)
               + (1 - d.frac_veg_nosno(p)) * emg_c * forc_lw
               - emg_c * SB * lw_grnd / cs
-              - emg_c * SB * t_grnd0_c * t_grnd0_c * t_grnd0_c * (4.0 * tinc_c) / cs
+              - emg_c * SB * ElmPow3(t_grnd0_c) * (4.0 * tinc_c) / cs
               - (d.eflx_sh_grnd(p) + d.qflx_evap_soi(p) * htvp_c);
         } else {
         d.eflx_soil_grnd(p) =
@@ -601,7 +602,7 @@ static void SoilFluxesNatural(SoilFluxesData &d) {
             + d.dlrad(p)
             + (1 - d.frac_veg_nosno(p)) * emg_c * forc_lw
             - emg_c * SB * lw_grnd
-            - emg_c * SB * t_grnd0_c * t_grnd0_c * t_grnd0_c * (4.0 * tinc_c)
+            - emg_c * SB * ElmPow3(t_grnd0_c) * (4.0 * tinc_c)
             - (d.eflx_sh_grnd(p) + d.qflx_evap_soi(p) * htvp_c);
         }
 
@@ -671,12 +672,12 @@ static void SoilFluxesNatural(SoilFluxesData &d) {
         {
           double lw_grnd2;
           if (snl_val < 0) {
-            lw_grnd2 = fse * tssbef_top * tssbef_top * tssbef_top * tssbef_top
-                    + (1.0 - fse - fh2o) * tssbef_soil * tssbef_soil * tssbef_soil * tssbef_soil
-                    + fh2o * t_h2osfc_b * t_h2osfc_b * t_h2osfc_b * t_h2osfc_b;
+            lw_grnd2 = fse * ElmPow4(tssbef_top)
+                    + (1.0 - fse - fh2o) * ElmPow4(tssbef_soil)
+                    + fh2o * ElmPow4(t_h2osfc_b);
           } else {
-            lw_grnd2 = (1.0 - fh2o) * tssbef_soil * tssbef_soil * tssbef_soil * tssbef_soil
-                    + fh2o * t_h2osfc_b * t_h2osfc_b * t_h2osfc_b * t_h2osfc_b;
+            lw_grnd2 = (1.0 - fh2o) * ElmPow4(tssbef_soil)
+                    + fh2o * ElmPow4(t_h2osfc_b);
           }
 
           if (d.use_finetop) {
@@ -685,12 +686,12 @@ static void SoilFluxesNatural(SoilFluxesData &d) {
             d.eflx_lwrad_out(p) = d.ulrad(p)
                 + (1 - d.frac_veg_nosno(p)) * (1.0 - emg_c) * forc_lw
                 + (1 - d.frac_veg_nosno(p)) * emg_c * SB * lw_grnd2 / cs
-                + 4.0 * emg_c * SB * t_grnd0_c * t_grnd0_c * t_grnd0_c * tinc_c / cs;
+                + 4.0 * emg_c * SB * ElmPow3(t_grnd0_c) * tinc_c / cs;
           } else {
           d.eflx_lwrad_out(p) = d.ulrad(p)
               + (1 - d.frac_veg_nosno(p)) * (1.0 - emg_c) * forc_lw
               + (1 - d.frac_veg_nosno(p)) * emg_c * SB * lw_grnd2
-              + 4.0 * emg_c * SB * t_grnd0_c * t_grnd0_c * t_grnd0_c * tinc_c;
+              + 4.0 * emg_c * SB * ElmPow3(t_grnd0_c) * tinc_c;
           }
 
           d.eflx_lwrad_net(p) = d.eflx_lwrad_out(p) - forc_lw;
@@ -925,7 +926,7 @@ void SoilFluxesUrbanColumn(const int c, const SoilFluxesData &d) {
 
     // ── Ground heat flux (urban) ──
     const double eflx_lwrad_del = 4.0 * emg_c * SB
-        * t_grnd0_c * t_grnd0_c * t_grnd0_c * tinc_c;
+        * ElmPow3(t_grnd0_c) * tinc_c;
 
     d.eflx_soil_grnd(p) =
         d.sabg(p) + d.dlrad(p)

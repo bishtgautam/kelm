@@ -47,6 +47,7 @@
 #include <Kokkos_Core.hpp>
 #include "utils/Timers.h"
 #include <vector>
+#include "utils/FortranPow.h"
 
 struct _p_kELM : public KELM::_p_kELM {
   using KELM::_p_kELM::_p_kELM;
@@ -1572,7 +1573,7 @@ void UrbanSoilTemperature(_p_kELM &e) {
           en.eflx_gnet(p) = gnet;
           en.eflx_anthro(p) = r.energy.eflx_wasteheat(p) + r.energy.eflx_traffic(p);
           const double tg = r.energy.t_grnd(c);
-          const double dlwrad_emit = 4.0 * r.energy.emg(c) * sb * tg * tg * tg;
+          const double dlwrad_emit = 4.0 * r.energy.emg(c) * sb * ElmPow3(tg);
           en.dgnetdT(p) = -r.energy.cgrnd(p) - dlwrad_emit;
           r.energy.hs_soil(c) = gnet;
           r.energy.hs_top_snow(c) = gnet;

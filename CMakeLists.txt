@@ -105,6 +105,16 @@ endif()
 if(SINGLE_PRECISION)
     add_compile_definitions(SINGLE_PRECISION)
 endif()
+
+# Round as ELM does: no fused multiply-add. Clang contracts a + b*c into one
+# FMA by default (-ffp-contract=on), even at -O0, while gfortran contracts
+# nothing at -O0 -- the optimization E3SM's gnu macros give ELM. One rounding
+# instead of two moves `cgrnds + htvp*cgrndl` by an ULP, enough to put t_grnd
+# on the other side of tfrz and flip SoilFluxes' frost/dew branch.
+option(KELM_FP_CONTRACT_OFF "Compile kELM C++ with -ffp-contract=off" ON)
+if(KELM_FP_CONTRACT_OFF AND CMAKE_CXX_COMPILER_ID MATCHES "Clang|GNU")
+    add_compile_options($<$<COMPILE_LANGUAGE:CXX>:-ffp-contract=off>)
+endif()
 if(LAYOUT_RIGHT)
     add_compile_definitions(LAYOUT_RIGHT)
 elseif(LAYOUT_LEFT)

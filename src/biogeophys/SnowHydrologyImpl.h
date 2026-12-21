@@ -225,7 +225,8 @@ void SnowCompactionColumn(const int c, const SnowSoilColumnData &col,
         ddz3 = Kokkos::fmax(0.0, Kokkos::fmin(1.0, (col.swe_old(c, ElmSnowSlot(j)) - wx) / wx));
         if ((col.swe_old(c, ElmSnowSlot(j)) - wx) > 0.0) {
           double wsum = 0.0;
-          for (int k = 0; k < -col.snl(c); ++k)
+          // ELM's sum(liq(snl+1:0) + ice(snl+1:0)): top layer first.
+          for (int k = -col.snl(c) - 1; k >= 0; --k)
             wsum += col.h2osoi_liq_sno(c, k) + col.h2osoi_ice_sno(c, k);
           const double smr = Kokkos::fmin(1.0, wsum / col.int_snow(c));
           const double fsno_melt =
@@ -485,12 +486,15 @@ void CombineSnowLayersColumn(const int c, const SnowSoilColumnData &col,
   }
 
   // ── Column totals over the surviving layers ──
+  // ELM sums from the top layer down, (h2osno + ice) + liq; the snow index is
+  // reversed here (slot 0 touches the soil), so the loop runs downward.
+  // Bottom-up, or ice + liq first, rounds differently.
   double h2osno = 0.0, snow_depth = 0.0, zwice = 0.0, zwliq = 0.0;
-  for (int sl = 0; sl < -col.snl(c); ++sl) {
-    h2osno     += col.h2osoi_ice_sno(c, sl) + col.h2osoi_liq_sno(c, sl);
-    snow_depth += col.dz_sno(c, sl);
-    zwice      += col.h2osoi_ice_sno(c, sl);
-    zwliq      += col.h2osoi_liq_sno(c, sl);
+  for (int sl = -col.snl(c) - 1; sl >= 0; --sl) {
+    h2osno     = h2osno + col.h2osoi_ice_sno(c, sl) + col.h2osoi_liq_sno(c, sl);
+    snow_depth = snow_depth + col.dz_sno(c, sl);
+    zwice      = zwice + col.h2osoi_ice_sno(c, sl);
+    zwliq      = zwliq + col.h2osoi_liq_sno(c, sl);
   }
   col.h2osno(c)     = h2osno;
   col.snow_depth(c) = snow_depth;

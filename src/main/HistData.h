@@ -367,6 +367,12 @@ void RunHistKernel1D(_p_kELM &elm, const Kokkos::View<HistKernel1D *> &k1, int n
                      int nacs, const Array1DI4 &col_npfts, const Array1DI4 &col_pfti,
                      const Array1DReal &wtcol);
 
+/// TSOI_10CM and SOILWATER_10CM, natural then crop. The step calls it where
+/// ELM computes them, at the end of HydrologyNoDrainage: HydrologyDrainage
+/// then moves the top layers' water (excess ice, saturation), which the
+/// history-time diagnostics would see. No-op before history is registered.
+void HistoryTopSoil(_p_kELM &elm);
+
 } // namespace KELM
 
 #endif // KELM_HIST_DATA_H

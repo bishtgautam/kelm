@@ -39,6 +39,25 @@ add_library(kelm STATIC ${KELM_SOURCES})
 # utils/Timers.h includes <mpi.h>, so every consumer of kELM's headers needs
 # MPI's include path -- not only builds that pass MPI compiler wrappers.
 target_link_libraries(kelm PUBLIC Kokkos::kokkos MPI::MPI_CXX)
+
+# Validation builds only: solve the soil temperature system with the host
+# LAPACK's dgbsv, as ELM does, so ELM's LAPACK no longer enters a bit-level
+# comparison. Host backends only. Under E3SM, set it by exporting
+# KELM_VALIDATE_WITH_LAPACK=1 before ./case.build --clean-all.
+set(_kelm_lapack_default OFF)
+if("$ENV{KELM_VALIDATE_WITH_LAPACK}")
+  set(_kelm_lapack_default ON)
+endif()
+option(KELM_VALIDATE_WITH_LAPACK "Soil temperature solve through LAPACK dgbsv" ${_kelm_lapack_default})
+if(KELM_VALIDATE_WITH_LAPACK)
+  if(Kokkos_ENABLE_CUDA OR Kokkos_ENABLE_HIP OR Kokkos_ENABLE_SYCL)
+    message(FATAL_ERROR "KELM_VALIDATE_WITH_LAPACK calls host LAPACK inside "
+      "the soil temperature kernel; it works only on host backends.")
+  endif()
+  find_package(LAPACK REQUIRED)
+  target_compile_definitions(kelm PUBLIC KELM_VALIDATE_WITH_LAPACK)
+  target_link_libraries(kelm PUBLIC ${LAPACK_LIBRARIES})
+endif()
 target_include_directories(kelm
     PUBLIC
     $<BUILD_INTERFACE:${PROJECT_SOURCE_DIR}/include>

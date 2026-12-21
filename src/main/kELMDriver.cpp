@@ -302,6 +302,8 @@ bool Phase2(Step &S) {
   // samples).
   if (S.active(KELM_K_SOILTEMP))
     if (!S.soil(KELM_K_SOILTEMP, [&](kELMErrorCode *s) { kELMUpdateGroundTemperatureNatural(h, s); })) return false;
+  // ELM: HydrologyNoDrainage's top-10-cm soil diagnostics, before drainage.
+  HistoryTopSoil(S.e);
   S.timerStop(KELM_TIMER_HYDRO_NODRAIN);
 
   S.timerStart(KELM_TIMER_HYLAKE);

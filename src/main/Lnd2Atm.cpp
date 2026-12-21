@@ -31,6 +31,7 @@
 #include <cstring>
 #include <stdexcept>
 #include <vector>
+#include "utils/FortranPow.h"
 
 // Complete the opaque handle type (same bridge as kELM.cpp / History.cpp).
 struct _p_kELM : public KELM::_p_kELM {
@@ -533,28 +534,28 @@ void kELMSeedEflxLwradOutColdStart(kELMType elm, double sb, kELMErrorCode *statu
     const auto nc = elm->naturalCol;
     Kokkos::parallel_for("ColdLwradNatural", elm->numNaturalPatches, KOKKOS_LAMBDA(const int p) {
       const double tg = nc.t_grnd(np.patch_column(p));
-      np.eflx_lwrad_out(p) = sb * tg * tg * tg * tg;
+      np.eflx_lwrad_out(p) = sb * KELM::ElmPow4(tg);
     });
     if (elm->cropAllocated) {
       const auto cp = elm->cropPatch;
       const auto cc = elm->cropCol;
       Kokkos::parallel_for("ColdLwradCrop", elm->numCropPatches, KOKKOS_LAMBDA(const int p) {
         const double tg = cc.t_grnd(cp.patch_column(p));
-        cp.eflx_lwrad_out(p) = sb * tg * tg * tg * tg;
+        cp.eflx_lwrad_out(p) = sb * KELM::ElmPow4(tg);
       });
     }
     if (elm->lakeSurfaceAllocated) {
       const auto lc = elm->lakeCol;
       Kokkos::parallel_for("ColdLwradLake", elm->numLakeColumns, KOKKOS_LAMBDA(const int c) {
         const double tg = lc.t_grnd(c);
-        lc.eflx_lwrad_out(c) = sb * tg * tg * tg * tg;
+        lc.eflx_lwrad_out(c) = sb * KELM::ElmPow4(tg);
       });
     }
     if (elm->glacierSurfaceAllocated) {
       const auto g = elm->glacier;
       Kokkos::parallel_for("ColdLwradGlacier", elm->numGlacierColumns, KOKKOS_LAMBDA(const int c) {
         const double tg = g.t_grnd(c);
-        g.eflx_lwrad_out(c) = sb * tg * tg * tg * tg;
+        g.eflx_lwrad_out(c) = sb * KELM::ElmPow4(tg);
       });
     }
     if (elm->urbanSurfaceAllocated) {
@@ -563,7 +564,7 @@ void kELMSeedEflxLwradOutColdStart(kELMType elm, double sb, kELMErrorCode *statu
         const auto en = r.energy;
         Kokkos::parallel_for("ColdLwradUrban", elm->numUrbanLandunits, KOKKOS_LAMBDA(const int k) {
           const double tg = en.t_grnd(k);
-          en.eflx_lwrad_out(k) = sb * tg * tg * tg * tg;
+          en.eflx_lwrad_out(k) = sb * KELM::ElmPow4(tg);
         });
       }
     }

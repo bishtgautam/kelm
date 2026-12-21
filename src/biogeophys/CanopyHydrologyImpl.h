@@ -472,8 +472,6 @@ void FracH2OSfcColumn(
   }
 
   constexpr Real min_h2osfc = 1.0e-8;
-  constexpr Real sqrt2      = 1.4142135623730951;  // sqrt(2)
-  constexpr Real inv_sqrt2pi = 0.3989422804014327; // 1/sqrt(2*pi)
 
   const Real h2osfc  = col.h2osfc(c);
   const Real h2osno  = col.snowsoil.h2osno(c);
@@ -488,19 +486,21 @@ void FracH2OSfcColumn(
     const Real sigma_safe = Kokkos::fmax(sigma, 1.0e-30);
 
     // Newton-Raphson: solve for d such that integral = h2osfc
+    // ELM's expression order, operand for operand: frac_h2osfc feeds
+    // t_grnd, and a last-bit change there flips SoilFluxes' frost/dew
+    // branch (t_grnd < tfrz) whenever the surface sits at freezing.
     Real d = 0.0;
     for (int k = 0; k < 10; ++k) {
-      const Real z = d / (sigma_safe * sqrt2);
-      const Real erf_val = Kokkos::erf(z);
+      const Real erf_val = Kokkos::erf(d / (sigma_safe * Kokkos::sqrt(2.0)));
       const Real fd = 0.5 * d * (1.0 + erf_val)
-                    + sigma_safe * inv_sqrt2pi * Kokkos::exp(-d * d / (2.0 * sigma_safe * sigma_safe))
+                    + sigma_safe / Kokkos::sqrt(2.0 * RPI) * Kokkos::exp(-(d * d) / (2.0 * (sigma_safe * sigma_safe)))
                     - h2osfc;
       Real dfdd = 0.5 * (1.0 + erf_val);
       if (Kokkos::fabs(dfdd) < 1.0e-30) dfdd = 1.0e-30;
       d = d - fd / dfdd;
     }
 
-    frac_h2osfc = 0.5 * (1.0 + Kokkos::erf(d / (sigma_safe * sqrt2)));
+    frac_h2osfc = 0.5 * (1.0 + Kokkos::erf(d / (sigma_safe * Kokkos::sqrt(2.0))));
   } else {
     // ELM moves a vanishing pond into the top soil layer
     // (CanopyHydrologyMod.F90:882-885). Its flux, qflx_h2osfc2topsoi,
