@@ -13,6 +13,7 @@
 #include "main/ELMImpl.h"
 #include "main/ColumnSurface.h"
 #include "biogeophys/CanopyHydrologyImpl.h"
+#include "biogeophys/IrrigationImpl.h"
 
 #include <Kokkos_Core.hpp>
 
@@ -31,11 +32,25 @@ void ComputeCanopyHydrology(_p_kELM &elm, const ColumnSurfaceRef &s, const Real 
   const auto patch = s.patch;
 
   // ── Step 1: Patch-level canopy interception ─────────────────────────
-  Kokkos::parallel_for(
-      "CanopyInterception", nPatches,
-      KOKKOS_LAMBDA(const int p) {
-        CanopyInterceptionPatch(p, col, patch, dtime);
-      });
+  // With irrigation (crop surface, C6) the water reaches the ground as rain,
+  // after the canopy, before the capping split (ELM's order).
+  if (s.crop != nullptr) {
+    const CropPatchData crop = *s.crop;
+    const bool irrigate = elm.irrigate;
+    const Real f_surf = elm.irrigFSurf, f_grd = elm.irrigFGrd;
+    Kokkos::parallel_for(
+        "CanopyInterceptionIrrig", nPatches,
+        KOKKOS_LAMBDA(const int p) {
+          const Real irr = IrrigationApplyPatch(p, patch, crop, irrigate, f_surf, f_grd);
+          CanopyInterceptionPatch(p, col, patch, dtime, irr);
+        });
+  } else {
+    Kokkos::parallel_for(
+        "CanopyInterception", nPatches,
+        KOKKOS_LAMBDA(const int p) {
+          CanopyInterceptionPatch(p, col, patch, dtime);
+        });
+  }
   Kokkos::fence();
 
   // ── Step 2: p2c weighted average for ground precipitation ───────────
@@ -46,6 +61,9 @@ void ComputeCanopyHydrology(_p_kELM &elm, const ColumnSurfaceRef &s, const Real 
         col.snowsoil.qflx_snow_grnd(c) = 0.0;
         col.snowsoil.qflx_rain_grnd(c) = 0.0;
         col.qflx_prec_grnd_col(c) = 0.0;
+        col.qflx_surf_irrig_col(c) = 0.0;
+        col.qflx_grnd_irrig_col(c) = 0.0;
+        col.qflx_irrig(c) = 0.0;
       });
   Kokkos::fence();
 
@@ -58,12 +76,22 @@ void ComputeCanopyHydrology(_p_kELM &elm, const ColumnSurfaceRef &s, const Real 
         const int c = patch.patch_column(p0);
         if (p0 > 0 && patch.patch_column(p0 - 1) == c) return;
         Real snow_grnd = 0.0, rain_grnd = 0.0, prec_grnd = 0.0;
+        Real surf_irrig = 0.0, grnd_irrig = 0.0, irrig = 0.0;
         for (int p = p0; p < nPatches && patch.patch_column(p) == c; ++p) {
           const Real wt = patch.wtcol(p);
           snow_grnd += patch.qflx_snow_grnd_patch(p) * wt;
           rain_grnd += patch.qflx_rain_grnd_patch(p) * wt;
           prec_grnd += patch.qflx_prec_grnd(p) * wt;
+          surf_irrig += patch.qflx_surf_irrig_patch(p) * wt;
+          grnd_irrig += patch.qflx_grnd_irrig_patch(p) * wt;
+          irrig += patch.qflx_irrig_patch(p) * wt;
         }
+        // Irrigation (C6): ELM p2c's the surface and ground parts here and
+        // qflx_irrig in elm_drv_patch2col, later in the same step from the
+        // same patch value. Zero on natural columns.
+        Kokkos::atomic_add(&col.qflx_surf_irrig_col(c), surf_irrig);
+        Kokkos::atomic_add(&col.qflx_grnd_irrig_col(c), grnd_irrig);
+        Kokkos::atomic_add(&col.qflx_irrig(c), irrig);
         Kokkos::atomic_add(&col.snowsoil.qflx_snow_grnd(c), snow_grnd);
         Kokkos::atomic_add(&col.snowsoil.qflx_rain_grnd(c), rain_grnd);
         // ELM p2c's this one in elm_drv_patch2col (elm_driver.F90:2002)

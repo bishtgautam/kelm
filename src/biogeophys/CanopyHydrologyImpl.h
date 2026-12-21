@@ -47,7 +47,8 @@ void CanopyInterceptionPatch(
     const int p,
     const NaturalColumnData &col,
     const NaturalPatchData &patch,
-    const Real dtime) {
+    const Real dtime,
+    const Real qflx_real_irrig = 0.0) {
 
   // Column for this patch
   const int c = patch.patch_column(p);
@@ -114,6 +115,9 @@ void CanopyInterceptionPatch(
     grnd_snow = through_snow + candrip * fracsnow;
     grnd_rain = through_rain + candrip * fracrain;
   }
+  // ELM: irrigation water directly onto the ground, bypassing the canopy
+  // (crop plan C6; 0 off the crop surface).
+  grnd_rain += qflx_real_irrig;
 
   const Real grnd_total = grnd_snow + grnd_rain;
 

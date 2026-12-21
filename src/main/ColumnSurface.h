@@ -39,6 +39,8 @@ struct ColumnSurfaceRef {
   // SNICAR and SnowAge scratch, sized for this surface's columns.
   SnicarData *snicarDir = nullptr, *snicarDif = nullptr;
   SnowAgeData *snowAge = nullptr;
+  // The crop surface's crop-only members (crop plan C6); nullptr on natural.
+  CropPatchData *crop = nullptr;
 };
 
 } // namespace KELM

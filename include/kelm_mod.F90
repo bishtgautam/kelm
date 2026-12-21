@@ -9244,6 +9244,17 @@ module kelm_mod
       integer(c_int)        :: status
     end subroutine kELMSetCropStepActive_C
 
+    subroutine kELMSetCropIrrigation_C(elm, irrigated, tz_offset, length, irrigate, status) &
+        bind(C, name="kELMSetCropIrrigation")
+      import :: c_ptr, c_int
+      type(c_ptr), value    :: elm
+      type(c_ptr), value    :: irrigated
+      type(c_ptr), value    :: tz_offset
+      integer(c_int), value :: length
+      integer(c_int), value :: irrigate
+      integer(c_int)        :: status
+    end subroutine kELMSetCropIrrigation_C
+
     subroutine kELMFinishBgcParams_C(elm, status) bind(C, name="kELMFinishBgcParams")
       import :: c_ptr, c_int
       type(c_ptr), value :: elm
@@ -17229,6 +17240,19 @@ contains
     if (on) ion = 1
     call kELMSetCropStepActive_C(elm%ptr, ion, status)
   end subroutine kELMSetCropStepActive
+
+  !> Crop irrigation inputs per crop patch (crop plan C6).
+  subroutine kELMSetCropIrrigation(elm, irrigated, tz_offset, length, irrigate, status)
+    type(kELMType), intent(in) :: elm
+    integer(c_int), target, intent(in) :: irrigated(*), tz_offset(*)
+    integer(c_int), intent(in) :: length
+    logical, intent(in) :: irrigate
+    integer(c_int), intent(out) :: status
+    integer(c_int) :: iirr
+    iirr = 0
+    if (irrigate) iirr = 1
+    call kELMSetCropIrrigation_C(elm%ptr, c_loc(irrigated), c_loc(tz_offset), length, iirr, status)
+  end subroutine kELMSetCropIrrigation
 
   subroutine kELMFinishBgcParams(elm, status)
     type(kELMType), intent(in) :: elm

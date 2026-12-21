@@ -132,16 +132,19 @@ inline void ColWaterBalanceCheckColumn(const BalanceCheckData &d) {
         const int g = d.col_gridcell(c);
 
         // ELM's errh2o, with the terms this configuration does not have
-        // dropped rather than carried as always-zero views: irrigation and
-        // over-supply (no crop/irrigation), the hillslope uphill/downhill
+        // dropped rather than carried as always-zero views: over-supply
+        // (two-way irrigation only), the hillslope uphill/downhill
         // pair and qflx_lateral (no hillslope hydrology), the river and
         // ocean drain terms (no two-way coupling), and qflx_ice_runoff_xs,
         // which ELM only populates under
         // use_firn_percolation_and_compaction -- false here, so excess
         // layer-1 ice always goes to qflx_snwcp_ice instead.
+        // Surface irrigation (crop plan C6): zero off the crop surface.
+        const Real surf_irrig =
+            (d.qflx_surf_irrig.data() != nullptr) ? d.qflx_surf_irrig(c) : 0.0;
         d.errh2o(c) =
             (d.endwb(c) - d.begwb(c)) -
-            (d.forc_rain(t) + d.forc_snow(t) + d.qflx_floodg(g) -
+            (d.forc_rain(t) + d.forc_snow(t) + d.qflx_floodg(g) + surf_irrig -
              d.qflx_evap_tot(c) - d.qflx_surf(c) - d.qflx_h2osfc_surf(c) -
              d.qflx_qrgwl(c) - d.qflx_drain(c) - d.qflx_drain_perched(c) -
              d.qflx_snwcp_ice(c) - d.qflx_lnd2ocn(c)) *

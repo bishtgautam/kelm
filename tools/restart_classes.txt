@@ -155,6 +155,13 @@ SCRATCH natpatch:parveg natpatch:fsr_* natpatch:fsds_* natpatch:errsoi_patch
 SCRATCH natpatch:rootr_patch
 
 # ---------------------------------------------------------------------------
+# Crop-only patch members (CropPatchData; crop plan C6-C9). ELM restarts
+# n_irrig_steps_left and irrig_rate (VegetationDataType veg_wf).
+# ---------------------------------------------------------------------------
+STATE   crop:n_irrig_steps_left crop:irrig_rate
+INIT    crop:irrigated crop:irrig_tz_offset
+
+# ---------------------------------------------------------------------------
 # Lake columns (the combined layout is the lake's master copy)
 # ---------------------------------------------------------------------------
 INIT    lakecol:lakedepth lakecol:lakefetch lakecol:etal lakecol:dz_lake

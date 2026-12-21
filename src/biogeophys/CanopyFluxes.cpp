@@ -8,6 +8,7 @@
 #include "main/ELMImpl.h"
 #include "main/ColumnSurface.h"
 #include "biogeophys/CanopyFluxesImpl.h"
+#include "biogeophys/IrrigationImpl.h"
 #include "utils/Timers.h"
 
 #include <Kokkos_Core.hpp>
@@ -31,6 +32,22 @@ void ComputeCanopyFluxes(_p_kELM &elm, const ColumnSurfaceRef &s, const Real dti
   // Captured by value: the lambda runs on device and cannot dereference elm.
   const bool usePhoto = elm.usePhotosynthesis;
   const PhotoUniform photoUniform = elm.photoUniform;
+
+  // Irrigation demand (crop plan C6), where ELM computes it: after the root
+  // stress (kELM's runs at the top of the step), before the aerodynamics.
+  // Crop surface only; at local 06:00 it restarts the day's irrigation.
+  if (s.crop != nullptr) {
+    KELM_TIMER("kELM::CanopyFluxes::IrrigationDemand", 1);
+    const CropPatchData crop = *s.crop;
+    const int time = elm.stepTod;
+    const int idt = static_cast<int>(dtime);
+    const Real firrig = elm.irrigFirrig;
+    Kokkos::parallel_for(
+        "IrrigationDemand", nPatches, KOKKOS_LAMBDA(const int p) {
+          if (patch.frac_veg_nosno(p) != 0)
+            IrrigationDemandPatch(p, col, patch, crop, time, idt, firrig);
+        });
+  }
 
   // ELM reduces the canopy displacement and roughness for sparse canopies
   // before starting the canopy-flux iteration.  These are persistent patch

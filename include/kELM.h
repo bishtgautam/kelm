@@ -2472,6 +2472,12 @@ KELM_EXTERN void kELMSelectSoilSurface(kELMType elm, int surface, kELMErrorCode 
 /// Crop mode: run every soil stage of kELMRunStep on the crop surface too,
 /// after natural's (on = 1). Off by default. Needs kELMAllocateCrop.
 KELM_EXTERN void kELMSetCropStepActive(kELMType elm, int on, kELMErrorCode *status);
+/// Crop irrigation inputs (crop plan C6), per crop patch: pftvarcon's
+/// irrigated(itype) (0/1) and the local-time offset nint(londeg/degpsec)
+/// [s], plus lnd_in's irrigate (water is added only when 1). Needs
+/// kELMAllocateCrop.
+KELM_EXTERN void kELMSetCropIrrigation(kELMType elm, const int *irrigated, const int *tz_offset,
+                                       int length, int irrigate, kELMErrorCode *status);
 /// Natural columns' and patches' forcing / static parameters from their cell.
 KELM_EXTERN void kELMGatherNaturalForcing(kELMType elm, kELMErrorCode *status);
 KELM_EXTERN void kELMGatherNaturalStatics(kELMType elm, kELMErrorCode *status);

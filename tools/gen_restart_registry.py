@@ -76,6 +76,9 @@ CONTAINERS = [
     ('NaturalPatchData.h',     'NaturalPatchData',     'cropPatch',     'croppatch'),
     ('BgcPatchData.h',         'BgcPatchData',         'cropBgcPatch',  'cropbgcpatch'),
     ('BgcColumnData.h',        'BgcColumnData',        'cropBgcColumn', 'cropbgccol'),
+    # Crop-only patch members (CP-9): irrigation state (C6), then the crop
+    # phenology, allocation and grain (C7-C9). Unallocated unless crop mode.
+    ('CropPatchData.h',        'CropPatchData',        'crop',          'crop'),
 ]
 # Tags whose views take their restart class from another tag's lines in
 # restart_classes.txt (same type, same physics, different entities).
@@ -118,6 +121,7 @@ KIND_OF_EXTENT = {
     ('croppatch',    'numPatches'):        'CROPPATCH',
     ('cropbgcpatch', 'n'):                 'CROPPATCH',
     ('cropbgccol',   'n'):                 'CROPCOL',
+    ('crop',         'n'):                 'CROPPATCH',
 }
 
 # Views holding rank-local subgrid indices, whatever their extent.

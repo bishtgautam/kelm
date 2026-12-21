@@ -3172,6 +3172,8 @@ KELM::ColumnSurfaceRef NaturalSurfaceRef(kELMType elm) {
   s.snicarDir = &elm->snicarDir;   // sized by EnsureSnicarScratch
   s.snicarDif = &elm->snicarDif;
   s.snowAge = &elm->snowAge;
+  // Selected (swapped in) crop surface: its crop-only members too.
+  s.crop = (elm->soilSurface == 1 && elm->cropAllocated) ? &elm->crop : nullptr;
   return s;
 }
 
@@ -3850,6 +3852,7 @@ KELM::BalanceCheckData BuildBalanceCheckView(kELMType elm, const KELM::ColumnSur
   d.forc_rain = elm->cell.forc_rain;
   d.forc_snow = elm->cell.forc_snow;
   d.qflx_floodg = elm->cell.qflx_floodg;
+  d.qflx_surf_irrig = s.col.qflx_surf_irrig_col;
   d.qflx_evap_tot = s.col.qflx_evap_tot_col;
   d.qflx_surf = s.col.qflx_surf;
   d.qflx_h2osfc_surf = s.col.qflx_h2osfc_surf;
@@ -4231,6 +4234,20 @@ void kELMSelectSoilSurface(kELMType elm, int surface, kELMErrorCode *status) {
   }
   if (elm->soilSurface != surface) elm->SwapSoilSurface();
   *status = KELM_SUCCESS;
+}
+
+void kELMSetCropIrrigation(kELMType elm, const int *irrigated, const int *tz_offset,
+                           int length, int irrigate, kELMErrorCode *status) {
+  if (elm == nullptr || status == nullptr || !elm->cropAllocated ||
+      length != elm->crop.irrigated.extent_int(0)) {
+    if (status) *status = KELM_ERR_INVALID_ARGUMENT;
+    return;
+  }
+  KELM::SetView1D(elm->crop.irrigated, irrigated, length, status);
+  if (*status != KELM_SUCCESS) return;
+  KELM::SetView1D(elm->crop.irrig_tz_offset, tz_offset, length, status);
+  if (*status != KELM_SUCCESS) return;
+  elm->irrigate = irrigate != 0;
 }
 
 void kELMSetCropStepActive(kELMType elm, int on, kELMErrorCode *status) {

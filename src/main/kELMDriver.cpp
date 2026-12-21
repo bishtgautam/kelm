@@ -367,6 +367,9 @@ bool Phase2(Step &S) {
 kELMErrorCode RunStep(_p_kELM &e, kELMType h, const kELMStepInputs &in) {
   Step S{e, h, in};
   e.stepFailedKernel = 0;
+  // ELM's secs_curr, the irrigation clock: cal_tod, the clock as it reads
+  // during the step (C6 probe: the 06:00-local start falls on ELM's step).
+  e.stepTod = in.cal_tod;
 
   // Root water stress: btran from this step's soil state, before any kernel.
   if (in.root_stress)

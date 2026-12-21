@@ -19,6 +19,7 @@
 #include "data_types/GlacierColumnData.h"
 #include "data_types/BgcPatchData.h"
 #include "data_types/BgcColumnData.h"
+#include "data_types/CropPatchData.h"
 #include "biogeochem/EcosystemDynData.h"
 #include "biogeochem/DUSTImpl.h"
 
@@ -142,14 +143,26 @@ struct _p_kELM {
   // The crop surface (crop plan §2.1, C4): second instances of the natural
   // and BGC containers, one column and one patch per CFT per crop landunit,
   // packed in host subgrid order. Empty unless AllocateCrop ran (crop mode).
-  // Crop-only members (CropPatchData) come with the crop physics (C7-C9).
+  // Crop-only members live in `crop` (CropPatchData, CP-9).
   int numCropColumns = 0;
   int numCropPatches = 0;
   NaturalColumnData cropCol;
   NaturalPatchData  cropPatch;
   BgcPatchData      cropBgcPatch;
   BgcColumnData     cropBgcColumn;
+  CropPatchData     crop;   // crop-only patch members, by crop patch (never swapped)
   bool cropAllocated = false;
+  // Irrigation (crop plan C6): ELM's one-way scheme. `irrigate` is lnd_in's
+  // (ELM elm_varctl irrigate): demand is computed either way, water is added
+  // only when it is on. firrig, f_surf, f_grd are ELM's defaults for
+  // firrig_data = .false. (surfrdMod), the only configuration supported.
+  bool irrigate = false;
+  Real irrigFirrig = 0.7;   // ELM: elm_varsur firrig
+  Real irrigFSurf  = 1.0;   // ELM: elm_varsur f_surf
+  Real irrigFGrd   = 0.0;   // ELM: elm_varsur f_grd
+  // ELM's secs_curr during the step [s] (kELMStepInputs::cal_tod), set by
+  // RunStep: the irrigation demand's clock.
+  int stepTod = 0;
   // The crop surface's per-step work, the twins of the natural-sized
   // members SwapSoilSurface exchanges (never restarted: not registry
   // containers). Allocated with the crop surface or lazily, as natural's.
@@ -386,6 +399,7 @@ struct _p_kELM {
     cropPatch.ch4cond.Allocate(np);
     cropBgcPatch = BgcPatchData(np, bgcDims);
     cropBgcColumn = BgcColumnData(nc, bgcDims);
+    crop = CropPatchData(np);
     cropAux.bgcIn = BgcInputs(np, nc);
     cropAux.bgcIn.btran2 = cropBgcPatch.biophys.btran2;  // one view, as natural's
     cropAux.bgcLoc = SoilLittDecompAllocData(nc, bgcDims);

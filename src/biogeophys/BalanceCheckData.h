@@ -60,6 +60,9 @@ struct BalanceCheckData {
   DECLARE_DEVICE_VIEW(1DReal, forc_rain)     // [topounit]
   DECLARE_DEVICE_VIEW(1DReal, forc_snow)     // [topounit]
   DECLARE_DEVICE_VIEW(1DReal, qflx_floodg)   // [gridcell]
+  // Irrigation added at the surface (crop plan C6; ELM qflx_surf_irrig_col).
+  // Optional: left empty on surfaces without irrigation (read as 0).
+  DECLARE_DEVICE_VIEW(1DReal, qflx_surf_irrig)
   DECLARE_DEVICE_VIEW(1DReal, qflx_evap_tot)
   DECLARE_DEVICE_VIEW(1DReal, qflx_surf)
   DECLARE_DEVICE_VIEW(1DReal, qflx_h2osfc_surf)

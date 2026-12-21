@@ -125,6 +125,12 @@ struct NaturalPatchData {
   DECLARE_DEVICE_VIEW(1DReal, qflx_snow_grnd_patch) // ELM: veg_wf%qflx_snow_grnd — per-patch [mm/s]
   DECLARE_DEVICE_VIEW(1DReal, fwet)                  // ELM: waterstate_vars%fwet_patch — [0–1]
   DECLARE_DEVICE_VIEW(1DReal, fdry)                  // ELM: waterstate_vars%fdry_patch — [0–1]
+  // Irrigation (crop plan C6, one-way): written on crop patches only; zero
+  // on natural ones, as ELM's (n_irrig_steps_left is 0 there).
+  DECLARE_DEVICE_VIEW(1DReal, qflx_irrig_patch)      // ELM: veg_wf%qflx_irrig_patch — irrigation demand applied [mm/s]
+  DECLARE_DEVICE_VIEW(1DReal, qflx_real_irrig_patch) // ELM: veg_wf%qflx_real_irrig_patch — water added [mm/s]
+  DECLARE_DEVICE_VIEW(1DReal, qflx_surf_irrig_patch) // ELM: veg_wf%qflx_surf_irrig_patch — from surface water [mm/s]
+  DECLARE_DEVICE_VIEW(1DReal, qflx_grnd_irrig_patch) // ELM: veg_wf%qflx_grnd_irrig_patch — from groundwater [mm/s]
 
   // ── CanopySunShadeFractions inputs ───────────────────────────────────
 
@@ -364,6 +370,10 @@ struct NaturalPatchData {
     ALLOCATE_DEVICE_VIEW(qflx_snow_grnd_patch, Array1DReal, numPatches)
     ALLOCATE_DEVICE_VIEW(fwet,                  Array1DReal, numPatches)
     ALLOCATE_DEVICE_VIEW(fdry,                  Array1DReal, numPatches)
+    ALLOCATE_DEVICE_VIEW(qflx_irrig_patch,      Array1DReal, numPatches)
+    ALLOCATE_DEVICE_VIEW(qflx_real_irrig_patch, Array1DReal, numPatches)
+    ALLOCATE_DEVICE_VIEW(qflx_surf_irrig_patch, Array1DReal, numPatches)
+    ALLOCATE_DEVICE_VIEW(qflx_grnd_irrig_patch, Array1DReal, numPatches)
 
     // CanopySunShadeFractions inputs
     ALLOCATE_DEVICE_VIEW(tlai_z,         Array1DReal, numPatches)

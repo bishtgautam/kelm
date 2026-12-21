@@ -301,6 +301,8 @@ struct NaturalColumnData {
   DECLARE_DEVICE_VIEW(1DReal, qflx_snwcp_liq_col) // ELM: col_wf%qflx_snwcp_liq — snow capping liquid (column) [mm/s]
   DECLARE_DEVICE_VIEW(1DReal, qflx_irrig)      // ELM: col_wf%qflx_irrig — irrigation flux [mm/s]
   DECLARE_DEVICE_VIEW(1DReal, f_surf_col)       // ELM: elm_varsur f_surf — surface flux factor
+  DECLARE_DEVICE_VIEW(1DReal, qflx_surf_irrig_col) // ELM: col_wf%qflx_surf_irrig — surface-water irrigation (p2c) [mm/s]
+  DECLARE_DEVICE_VIEW(1DReal, qflx_grnd_irrig_col) // ELM: col_wf%qflx_grnd_irrig — groundwater irrigation (p2c) [mm/s]
 
   // ── HydrologyDrainage outputs ────────────────────────────────────────
 
@@ -534,6 +536,8 @@ struct NaturalColumnData {
     ALLOCATE_DEVICE_VIEW(qflx_snwcp_liq_col, Array1DReal, numColumns)
     ALLOCATE_DEVICE_VIEW(qflx_irrig,      Array1DReal, numColumns)
     ALLOCATE_DEVICE_VIEW(f_surf_col,       Array1DReal, numColumns)
+    ALLOCATE_DEVICE_VIEW(qflx_surf_irrig_col, Array1DReal, numColumns)
+    ALLOCATE_DEVICE_VIEW(qflx_grnd_irrig_col, Array1DReal, numColumns)
 
     // ── HydrologyDrainage outputs ──
     ALLOCATE_DEVICE_VIEW(h2osoi_vol,      Array2DReal, numColumns, NLEVGRND)

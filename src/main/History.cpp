@@ -647,9 +647,8 @@ void RegisterLakeRulesLate(_p_kELM &elm) {
     for (const auto &m : urban_pp)
       elm.hist.masterlist[elm.hist.by_name.at(m.first)].cell_value_urban = m.second;
   }
-  // Irrigation: spval over lake.
-  for (const char *n : {"QIRRIG_GRND", "QIRRIG_SURF"})
-    elm.hist.masterlist[elm.hist.by_name.at(n)].const_natural_only = true;
+  // Irrigation: QIRRIG_GRND/SURF are spval over lake (the default
+  // NATURAL_ONLY lake rule; RegisterAllHistoryFields sets the others).
 }
 
 /// Glacier rules (glacier plan, G5), read off ELM's h0 over the 100% glacier
@@ -1161,8 +1160,10 @@ void RegisterElmDefaultFields(_p_kELM &elm) {
                        "runoff from river flooding", true);
   RegisterHistoryField(elm, "DEFICIT", HistLevel::COL, nc.qflx_deficit, "mm/s",
                        "runoff supply deficit", true);
-  RegisterHistoryField(elm, "QIRRIG_REAL", HistLevel::COL, nc.qflx_irrig, "mm/s",
-                       "actual water added through irrigation (surface + ground)", true);
+  // Irrigation (crop plan C6): ELM's patch fields, zero on natural patches
+  // (n_irrig_steps_left is 0 there); the crop landunit's from the crop swap.
+  RegisterHistoryField(elm, "QIRRIG_REAL", HistLevel::PATCH_TO_COL, npch.qflx_real_irrig_patch,
+                       "mm/s", "actual water added through irrigation (surface + ground)", true);
   RegisterHistoryField(elm, "ZBOT", HistLevel::PATCH_TO_COL, npch.forc_hgt_patch, "m",
                        "atmospheric reference height", true);
   RegisterHistoryField(elm, "PCO2", HistLevel::PATCH_TO_COL, npch.cair, "Pa",
@@ -1184,12 +1185,21 @@ void RegisterElmDefaultFields(_p_kELM &elm) {
                      "ice dynamic land cover change conversion runoff flux");
   RegisterConstField(elm, "QFLX_LIQ_DYNBAL", 0.0, "mm/s",
                      "liq dynamic land cover change conversion runoff flux");
-  RegisterConstField(elm, "QIRRIG_GRND", 0.0, "mm/s", "Groundwater irrigation");
-  RegisterConstField(elm, "QIRRIG_SURF", 0.0, "mm/s", "Surface water irrigation");
-  RegisterConstField(elm, "QIRRIG_ORIG", 0.0, "mm/s",
-                     "Original total irrigation water demand (surface + ground)");
-  RegisterConstField(elm, "QIRRIG_WM", 0.0, "mm/s",
-                     "Surface water irrigation demand sent to MOSART/WM");
+  RegisterHistoryField(elm, "QIRRIG_GRND", HistLevel::PATCH_TO_COL, npch.qflx_grnd_irrig_patch,
+                       "mm/s", "Groundwater irrigation", true);
+  RegisterHistoryField(elm, "QIRRIG_SURF", HistLevel::PATCH_TO_COL, npch.qflx_surf_irrig_patch,
+                       "mm/s", "Surface water irrigation", true);
+  RegisterHistoryField(elm, "QIRRIG_ORIG", HistLevel::PATCH_TO_COL, npch.qflx_irrig_patch,
+                       "mm/s", "Original total irrigation water demand (surface + ground)", true);
+  RegisterHistoryField(elm, "QIRRIG_WM", HistLevel::COL, nc.qflx_irr_demand, "mm/s",
+                       "Surface water irrigation demand sent to MOSART/WM", true);
+  // Over the other surfaces, what these were as constants: ELM's 0 over
+  // urban and glacier; over lake missing for SURF/GRND, 0 for ORIG/WM.
+  for (const char *n : {"QIRRIG_GRND", "QIRRIG_SURF", "QIRRIG_ORIG", "QIRRIG_WM"}) {
+    SetUrbanRule(elm, n, U::ZERO);
+    SetGlacierRule(elm, n, GlacierRule::ZERO);
+  }
+  for (const char *n : {"QIRRIG_ORIG", "QIRRIG_WM"}) SetLakeRule(elm, n, L::ZERO);
   RegisterConstField(elm, "SUPPLY", 0.0, "mm/s", "runoff supply for land use");
   // Glacier-only (ELM l2g_scale_type 'ice'): no natural source; the glacier
   // rule takes the glacier's value, spval where a cell has no glacier
