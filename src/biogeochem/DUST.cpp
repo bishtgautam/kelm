@@ -27,22 +27,19 @@ namespace KELM {
 
 namespace {
 
-/// Emission and dry deposition on every natural patch, one column at a
-/// time: the landunit's mean VAI first (a natural landunit is one column),
-/// then each of its patches.
-// ELM: DUSTMod :: DustEmission, DustDryDep (natural patches)
-void DustNatural(_p_kELM &e) {
-  const int nc = e.numNaturalColumns;
+/// Emission and dry deposition on every patch of a soil surface (natural;
+/// crop next, crop plan C3), one column at a time: the landunit's mean VAI
+/// first (a natural or crop landunit's column is the landunit for this
+/// purpose), then each of its patches.
+// ELM: DUSTMod :: DustEmission, DustDryDep (soil and crop patches)
+void DustSoilSurface(const char *label, int nc, const NaturalColumnData &col,
+                     const NaturalPatchData &pch, const CellData &cell,
+                     const DustNaturalData &d, const DustConstants k) {
   if (nc <= 0) return;
-  const auto col = e.naturalCol;
-  const auto pch = e.naturalPatch;
-  const auto cell = e.cell;
-  const auto d = e.dustNat;
-  const DustConstants k = e.dustConst;
   const bool forcing = cell.forc_rho.data() != nullptr;
   Kokkos::View<int> bad("dust_bad");
 
-  Kokkos::parallel_for("DustNatural", nc, KOKKOS_LAMBDA(const int c) {
+  Kokkos::parallel_for(label, nc, KOKKOS_LAMBDA(const int c) {
     const int p0 = col.col_pfti(c), np = col.col_npfts(c);
     // ELM: tlai_lu, the wtlunit-weighted mean tlai+tsai over the landunit's
     // active patches of nonzero weight (wtlunit == wtcol on a natural
@@ -117,7 +114,8 @@ void DustDryDepSurface(const char *label, int n, const Array1DI4 &gridcell,
 } // namespace
 
 void ComputeDust(_p_kELM &e) {
-  DustNatural(e);
+  DustSoilSurface("DustNatural", e.numNaturalColumns, e.naturalCol, e.naturalPatch, e.cell,
+                  e.dustNat, e.dustConst);
   if (e.cell.forc_rho.data() == nullptr) return;  // standalone: natural only
   if (e.glacierSurfaceAllocated)
     DustDryDepSurface("DustDryDepGlacier", e.numGlacierColumns, e.glacier.col_gridcell, e.cell,

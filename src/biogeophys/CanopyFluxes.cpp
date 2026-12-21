@@ -6,6 +6,7 @@
 /// Invoked from the C API via kELMComputeCanopyFluxes().
 
 #include "main/ELMImpl.h"
+#include "main/ColumnSurface.h"
 #include "biogeophys/CanopyFluxesImpl.h"
 #include "utils/Timers.h"
 
@@ -19,10 +20,14 @@ namespace KELM {
 /// initialisation of shared fields).  Then computes the full kernel
 /// only for vegetated patches (frac_veg_nosno != 0).
 // ELM: CanopyFluxesMod :: CanopyFluxes (driver)
-void ComputeCanopyFluxes(_p_kELM &elm, const Real dtime) {
-  const int nPatches = elm.numNaturalPatches;
-  const auto col   = elm.naturalCol;
-  const auto patch = elm.naturalPatch;
+void ComputeCanopyFluxes(_p_kELM &elm, const ColumnSurfaceRef &s, const Real dtime) {
+  // The phase-1 flux kernels read the NLEVTOT t_soisno mirror for the top
+  // snow layer. CanopyHydrology may have just created that layer in this
+  // same step, writing only t_soisno_sno, so refresh first (G5).
+  ::RefreshCombinedFromSplitCol(s.col, s.nc);
+  const int nPatches = s.np;
+  const auto col   = s.col;
+  const auto patch = s.patch;
   // Captured by value: the lambda runs on device and cannot dereference elm.
   const bool usePhoto = elm.usePhotosynthesis;
   const PhotoUniform photoUniform = elm.photoUniform;

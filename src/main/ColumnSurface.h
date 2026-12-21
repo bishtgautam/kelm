@@ -33,11 +33,40 @@ struct ColumnSurfaceRef {
   // Per-call kernel temporaries, sized for this surface's columns.
   Array1DR8 t_grnd0, tinc, egsmax, topsoil_evap_tot, egirat;
   Array2DR8 fact_out, fn_out;
+  // BGC mode: this surface's BGC driver inputs (btran2 is written by the
+  // root stress); nullptr in SP mode.
+  BgcInputs *bgcIn = nullptr;
+  // SNICAR and SnowAge scratch, sized for this surface's columns.
+  SnicarData *snicarDir = nullptr, *snicarDif = nullptr;
+  SnowAgeData *snowAge = nullptr;
 };
 
 } // namespace KELM
 
 KELM::ColumnSurfaceRef NaturalSurfaceRef(kELMType elm);
+
+/// The natural column kernels on a surface (crop plan C3). The C API
+/// ...Natural entry points call them with NaturalSurfaceRef(elm).
+void SoilWaterSurface(kELMType elm, const KELM::ColumnSurfaceRef &s, double dtime);
+void SurfaceRunoffInfiltrationSurface(kELMType elm, const KELM::ColumnSurfaceRef &s);
+void RootWaterUpdateSurface(kELMType elm, const KELM::ColumnSurfaceRef &s);
+void BeginWaterBalanceSurface(kELMType elm, const KELM::ColumnSurfaceRef &s);
+void WaterBalanceCheckSurface(kELMType elm, const KELM::ColumnSurfaceRef &s);
+void WaterTableSurface(kELMType elm, const KELM::ColumnSurfaceRef &s);
+void HydrologyDrainageSurface(kELMType elm, const KELM::ColumnSurfaceRef &s);
+void SoilTemperatureSurface(kELMType elm, const KELM::ColumnSurfaceRef &s);   // scratch sized by the caller
+void SoilFluxesSurface(kELMType elm, const KELM::ColumnSurfaceRef &s);        // scratch sized by the caller
+void UpdateGroundTemperatureSurface(kELMType elm, const KELM::ColumnSurfaceRef &s);
+void SatellitePhenologySurface(kELMType elm, const KELM::ColumnSurfaceRef &s, int first_month,
+                               int second_month, double wt_first, double wt_second);
+void GroundHeatFluxSurface(kELMType elm, const KELM::ColumnSurfaceRef &s);
+void SoilMoistStressSurface(kELMType elm, const KELM::ColumnSurfaceRef &s);
+void GatherForcingSurface(kELMType elm, const KELM::ColumnSurfaceRef &s);
+void GatherStaticsSurface(kELMType elm, const KELM::ColumnSurfaceRef &s);
+void SnowAgeGrainSurface(kELMType elm, const KELM::ColumnSurfaceRef &s);   // needs SNICAR tables and scratch
+void SurfaceAlbedoSurface(kELMType elm, const KELM::ColumnSurfaceRef &s);  // SNICAR scratch sized if tables
+void PhotosynForcingSurface(kELMType elm, const KELM::ColumnSurfaceRef &s, int nstep, int t10_period,
+                            double declin, double co2_ppmv);
 
 KELM::SoilWaterData BuildSoilWaterView(kELMType elm, const KELM::ColumnSurfaceRef &s);
 KELM::SoilTemperatureData BuildSoilTemperatureView(kELMType elm, const KELM::ColumnSurfaceRef &s);

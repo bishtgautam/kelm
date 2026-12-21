@@ -11,6 +11,7 @@
 /// Invoked from the C API via kELMComputeCanopyHydrology().
 
 #include "main/ELMImpl.h"
+#include "main/ColumnSurface.h"
 #include "biogeophys/CanopyHydrologyImpl.h"
 
 #include <Kokkos_Core.hpp>
@@ -23,11 +24,11 @@ namespace KELM {
 /// @param elm   Top-level kELM model object
 /// @param dtime Timestep length [s]
 // ELM: CanopyHydrologyMod :: CanopyHydrology (driver)
-void ComputeCanopyHydrology(_p_kELM &elm, const Real dtime) {
-  const int nPatches = elm.numNaturalPatches;
-  const int nColumns = elm.numNaturalColumns;
-  const auto col   = elm.naturalCol;
-  const auto patch = elm.naturalPatch;
+void ComputeCanopyHydrology(_p_kELM &elm, const ColumnSurfaceRef &s, const Real dtime) {
+  const int nPatches = s.np;
+  const int nColumns = s.nc;
+  const auto col   = s.col;
+  const auto patch = s.patch;
 
   // ── Step 1: Patch-level canopy interception ─────────────────────────
   Kokkos::parallel_for(

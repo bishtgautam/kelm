@@ -1,17 +1,18 @@
 /// Natural-column SnowWater orchestration.
 
 #include "main/ELMImpl.h"
+#include "main/ColumnSurface.h"
 #include "biogeophys/SnowHydrologyImpl.h"
 
 #include <Kokkos_Core.hpp>
 
 namespace KELM {
 // ELM: SnowHydrologyMod :: SnowWater (driver)
-void ComputeSnowWater(_p_kELM &elm, const Real dtime) {
-  const auto col = elm.naturalCol;
-  const auto patch = elm.naturalPatch;
-  const int nc = elm.numNaturalColumns;
-  const int np = elm.numNaturalPatches;
+void ComputeSnowWater(_p_kELM &elm, const ColumnSurfaceRef &s, const Real dtime) {
+  const auto col = s.col;
+  const auto patch = s.patch;
+  const int nc = s.nc;
+  const int np = s.np;
 
   Kokkos::parallel_for("SnowWater_zero_column_fluxes", nc,
       KOKKOS_LAMBDA(const int c) {
@@ -58,9 +59,9 @@ void ComputeSnowWater(_p_kELM &elm, const Real dtime) {
 }
 
 // ELM: SnowHydrologyMod :: SnowCompaction (driver)
-void ComputeSnowCompaction(_p_kELM &elm, const Real dtime) {
-  const auto col = elm.naturalCol;
-  Kokkos::parallel_for("SnowCompaction", elm.numNaturalColumns,
+void ComputeSnowCompaction(_p_kELM &elm, const ColumnSurfaceRef &s, const Real dtime) {
+  const auto col = s.col;
+  Kokkos::parallel_for("SnowCompaction", s.nc,
       KOKKOS_LAMBDA(const int c) {
         SnowCompactionColumn(c, col.snowsoil, dtime,
                              /*soil=*/col.lun_itype(c) != ISTICE);
@@ -69,10 +70,10 @@ void ComputeSnowCompaction(_p_kELM &elm, const Real dtime) {
 }
 
 // ELM: SnowHydrologyMod :: CombineSnowLayers + DivideSnowLayers (driver)
-void ComputeSnowLayers(_p_kELM &elm, const Real dtime) {
-  const auto col = elm.naturalCol;
+void ComputeSnowLayers(_p_kELM &elm, const ColumnSurfaceRef &s, const Real dtime) {
+  const auto col = s.col;
   const bool modal_aer = elm.modalAer;
-  Kokkos::parallel_for("SnowLayerCombineDivide", elm.numNaturalColumns,
+  Kokkos::parallel_for("SnowLayerCombineDivide", s.nc,
       KOKKOS_LAMBDA(const int c) {
         CombineSnowLayersColumn(c, col.snowsoil, dtime,
                                 /*glacier=*/col.lun_itype(c) == ISTICE);

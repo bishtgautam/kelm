@@ -297,11 +297,11 @@ bool Phase2(Step &S) {
   // before HydrologyDrainage (elm_driver: ecosysdyn, then CH4).
   if (S.bgcOn()) {
     S.timerStart(KELM_TIMER_ECOSYSDYN);
-    if (!S.bgc(KELM_K_BGC, [&] { BgcEcosystemDynNoLeachingStage(S.e, S.in); })) return false;
+    if (!S.bgc(KELM_K_BGC, [&] { BgcEcosystemDynNoLeachingStage(S.e, NaturalBgcSurface(S.e), S.in); })) return false;
     S.timerStop(KELM_TIMER_ECOSYSDYN);
   }
   if (S.ch4On())
-    if (!S.bgc(KELM_K_CH4, [&] { BgcCH4Stage(S.e, S.in); })) return false;
+    if (!S.bgc(KELM_K_CH4, [&] { BgcCH4Stage(S.e, NaturalBgcSurface(S.e), S.in); })) return false;
 
   S.timerStart(KELM_TIMER_HYDRO_DRAIN);
   if (S.active(KELM_K_HYDRODRAIN))
@@ -321,7 +321,7 @@ bool Phase2(Step &S) {
 
   // BGC, bgc_s10 -> bgc_s11: EcosystemDynLeaching after HydrologyDrainage.
   if (S.bgcOn())
-    if (!S.bgc(KELM_K_BGC, [&] { BgcLeachingStage(S.e, S.in); })) return false;
+    if (!S.bgc(KELM_K_BGC, [&] { BgcLeachingStage(S.e, NaturalBgcSurface(S.e), S.in); })) return false;
 
   // ELM checks the balance once hydrology has finished (elm_driver.F90).
   S.timerStart(KELM_TIMER_BALCHK);
@@ -353,7 +353,7 @@ kELMErrorCode RunStep(_p_kELM &e, kELMType h, const kELMStepInputs &in) {
   // BGC: alt_calc, the column C/N/P balance's start, UpdateDaylength, before
   // the biophysics (elm_driver's order).
   if (S.bgcOn())
-    if (!S.bgc(KELM_K_BGC, [&] { BgcStepBegin(e, in); })) return S.st;
+    if (!S.bgc(KELM_K_BGC, [&] { BgcStepErrorsReset(e); BgcStepBegin(e, NaturalBgcSurface(e), in); })) return S.st;
 
   // Photosynthesis inputs before the first kernel block: CanopyFluxes, in
   // it, consumes them.
@@ -382,8 +382,8 @@ kELMErrorCode RunStep(_p_kELM &e, kELMType h, const kELMStepInputs &in) {
   // of SatellitePhenology), then the column C/N/P balance.
   if (S.bgcOn()) {
     if (in.doalb)
-      if (!S.bgc(KELM_K_BGC, [&] { BgcVegStructStage(e, in); })) return S.st;
-    if (!S.bgc(KELM_K_BGC, [&] { BgcBalanceStage(e, in); })) return S.st;
+      if (!S.bgc(KELM_K_BGC, [&] { BgcVegStructStage(e, NaturalBgcSurface(e), in); })) return S.st;
+    if (!S.bgc(KELM_K_BGC, [&] { BgcBalanceStage(e, NaturalBgcSurface(e), in); })) return S.st;
   }
 
   // Phenology then SurfaceAlbedo, at the end of the step and gated on doalb,
@@ -416,7 +416,7 @@ kELMErrorCode RunStep(_p_kELM &e, kELMType h, const kELMStepInputs &in) {
   // BGC: the precipitation running means, after the step (ELM's
   // UpdateAccVars, called after elm_drv when nstep > 0).
   if (S.bgcOn())
-    if (!S.bgc(KELM_K_BGC, [&] { BgcStepEnd(e, in); })) return S.st;
+    if (!S.bgc(KELM_K_BGC, [&] { BgcStepEnd(e, NaturalBgcSurface(e), in); })) return S.st;
   return KELM_SUCCESS;
 }
 

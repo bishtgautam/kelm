@@ -34,19 +34,37 @@ BgcClock BgcClockOf(const kELMStepInputs &in) {
   return clk;
 }
 
+BgcSurfaceRef NaturalBgcSurface(_p_kELM &e) {
+  BgcSurfaceRef s;
+  s.col = e.naturalCol;
+  s.patch = e.naturalPatch;
+  s.nc = e.numNaturalColumns;
+  s.np = e.numNaturalPatches;
+  s.bgcPatch = &e.bgcPatch;
+  s.bgcColumn = &e.bgcColumn;
+  s.bgcIn = &e.bgcIn;
+  s.bgcLoc = &e.bgcLoc;
+  s.work = &e.bgcWork;
+  return s;
+}
+
+void BgcStepErrorsReset(_p_kELM &e) {
+  for (int &n : e.bgcStepErrors) n = 0;
+}
+
 namespace {
 
-/// Each natural column's cell latitude, and zsoi from the node depths of
+/// Each surface column's cell latitude, and zsoi from the node depths of
 /// the first natural column (ELM's zsoi; every natural column has it).
-void RefreshBgcWork(_p_kELM &e) {
-  const auto gcell = e.naturalCol.col_gridcell;
+void RefreshBgcWork(_p_kELM &e, const BgcSurfaceRef &s) {
+  const auto gcell = s.col.col_gridcell;
   const auto lat = e.cell.lat_rad;
-  const auto latc = e.bgcWork.latc;
-  Kokkos::parallel_for("BgcWork:latc", e.numNaturalColumns, KOKKOS_LAMBDA(const int c) {
+  const auto latc = s.work->latc;
+  Kokkos::parallel_for("BgcWork:latc", s.nc, KOKKOS_LAMBDA(const int c) {
     latc(c) = lat(gcell(c));
   });
-  const auto zc = e.naturalCol.thermal.zc_soi;
-  const auto zsoi = e.bgcWork.zsoi;
+  const auto zc = s.col.thermal.zc_soi;
+  const auto zsoi = s.work->zsoi;
   Kokkos::parallel_for("BgcWork:zsoi", NLEVGRND, KOKKOS_LAMBDA(const int j) { zsoi(j) = zc(0, j); });
   Kokkos::fence();
 }
@@ -54,12 +72,11 @@ void RefreshBgcWork(_p_kELM &e) {
 } // namespace
 
 // ELM: elm_driver :: elm_drv (alt_calc, BeginColCBalance, UpdateDaylength)
-void BgcStepBegin(_p_kELM &e, const kELMStepInputs &in) {
-  for (int &n : e.bgcStepErrors) n = 0;
+void BgcStepBegin(_p_kELM &e, const BgcSurfaceRef &s, const kELMStepInputs &in) {
   const BgcClock clk = BgcClockOf(in);
-  RefreshBgcWork(e);
-  const BgcBiophysColumn &bp = e.bgcColumn.biophys;
-  const int nc = e.numNaturalColumns;
+  RefreshBgcWork(e, s);
+  const BgcBiophysColumn &bp = s.bgcColumn->biophys;
+  const int nc = s.nc;
 
   // alt_calc, on the soil temperature the previous step left. ELM rolls the
   // year's maximum at the first step of 1 January (north) or 1 July (south):
@@ -69,9 +86,9 @@ void BgcStepBegin(_p_kELM &e, const kELMStepInputs &in) {
   const bool first = clk.dt > 0.0 && clk.secs / static_cast<int>(clk.dt) == 1;
   a.reset_north = first && clk.month == 1 && clk.day == 1;
   a.reset_south = first && clk.month == 7 && clk.day == 1;
-  a.t_soisno = e.naturalCol.thermal.t_soisno_soi;
-  a.zsoi = e.bgcWork.zsoi;
-  a.lat = e.bgcWork.latc;
+  a.t_soisno = s.col.thermal.t_soisno_soi;
+  a.zsoi = s.work->zsoi;
+  a.lat = s.work->latc;
   a.alt = bp.alt;
   a.altmax = bp.altmax;
   a.altmax_lastyear = bp.altmax_lastyear;
@@ -85,12 +102,12 @@ void BgcStepBegin(_p_kELM &e, const kELMStepInputs &in) {
 
   // ELM's top-of-step state summaries (veg, p2c, column), then the balance.
   // The p2c reads the patch weights and topology from bgcIn.
-  GatherBgcInputs(e.bgcIn, e.naturalCol, e.naturalPatch, e.cell, e.bgcColumn, in.co2_ppmv);
-  BgcStateSummary(e.bgcPatch, e.bgcColumn, e.bgcIn, e.bgcPar);
-  BeginColBalance(e.bgcColumn);
+  GatherBgcInputs(*s.bgcIn, s.col, s.patch, e.cell, *s.bgcColumn, in.co2_ppmv);
+  BgcStateSummary(*s.bgcPatch, *s.bgcColumn, *s.bgcIn, e.bgcPar);
+  BeginColBalance(*s.bgcColumn);
 
   // UpdateDaylength: ELM per gridcell, kELM per natural column (BgcBiophysColumn).
-  const auto latc = e.bgcWork.latc;
+  const auto latc = s.work->latc;
   const auto dayl = bp.dayl, prev = bp.prev_dayl;
   const double declin = in.declin;
   const bool skip = in.bgc_first_step != 0;
@@ -105,24 +122,24 @@ void BgcStepBegin(_p_kELM &e, const kELMStepInputs &in) {
 }
 
 // ELM: elm_driver :: elm_drv (HydrologyNoDrainage's use_cn tail, EcosystemDynNoLeaching1, EcosystemDynNoLeaching2, AnnualUpdate)
-void BgcEcosystemDynNoLeachingStage(_p_kELM &e, const kELMStepInputs &in) {
+void BgcEcosystemDynNoLeachingStage(_p_kELM &e, const BgcSurfaceRef &s, const kELMStepInputs &in) {
   const BgcClock clk = BgcClockOf(in);
   // HydrologyNoDrainage's CN tail: t_soi17cm, soilpsi, wf, wf2, into bgcIn.
   HydrologyNoDrainageCNData h;
-  h.t_soisno = e.naturalCol.thermal.t_soisno_soi;
-  h.dz = e.naturalCol.thermal.dz_soi;
-  h.zi = e.naturalCol.thermal.zi_soi;
-  h.zc = e.naturalCol.thermal.zc_soi;
-  h.h2osoi_liq = e.naturalCol.snowsoil.h2osoi_liq_soi;
-  h.h2osoi_vol = e.naturalCol.h2osoi_vol;
-  h.watsat = e.naturalCol.watsat;
-  h.sucsat = e.naturalCol.sucsat;
-  h.bsw = e.naturalCol.bsw;
-  h.nlevbed = e.naturalCol.nlevbed;
-  h.t_soi17cm = e.bgcIn.t_soi17cm;
-  h.soilpsi = e.bgcIn.soilpsi;
-  h.wf = e.bgcIn.wf;
-  h.wf2 = e.bgcIn.wf2;
+  h.t_soisno = s.col.thermal.t_soisno_soi;
+  h.dz = s.col.thermal.dz_soi;
+  h.zi = s.col.thermal.zi_soi;
+  h.zc = s.col.thermal.zc_soi;
+  h.h2osoi_liq = s.col.snowsoil.h2osoi_liq_soi;
+  h.h2osoi_vol = s.col.h2osoi_vol;
+  h.watsat = s.col.watsat;
+  h.sucsat = s.col.sucsat;
+  h.bsw = s.col.bsw;
+  h.nlevbed = s.col.nlevbed;
+  h.t_soi17cm = s.bgcIn->t_soi17cm;
+  h.soilpsi = s.bgcIn->soilpsi;
+  h.wf = s.bgcIn->wf;
+  h.wf2 = s.bgcIn->wf2;
   // ELM: HydrologyNoDrainageMod :: HydrologyNoDrainage (its tail) sets
   // h2osoi_vol from the solved liquid and ice on every level. kELM's natural
   // path sets it only at the top of the SoilWater solve and again in
@@ -130,70 +147,70 @@ void BgcEcosystemDynNoLeachingStage(_p_kELM &e, const kELMStepInputs &in) {
   // but CH4 and the CN tail run in between: CH4's diffusivity and its
   // water-table search read the pre-solve value (top-layer CH4 1% off ELM).
   {
-    const auto liq = e.naturalCol.snowsoil.h2osoi_liq_soi, ice = e.naturalCol.snowsoil.h2osoi_ice_soi;
-    const auto dz = e.naturalCol.thermal.dz_soi;
-    const auto vol = e.naturalCol.h2osoi_vol;
+    const auto liq = s.col.snowsoil.h2osoi_liq_soi, ice = s.col.snowsoil.h2osoi_ice_soi;
+    const auto dz = s.col.thermal.dz_soi;
+    const auto vol = s.col.h2osoi_vol;
     const int nl = static_cast<int>(Kokkos::min(vol.extent(1), dz.extent(1)));
-    Kokkos::parallel_for("HydrologyNoDrainageH2osoiVol", e.numNaturalColumns, KOKKOS_LAMBDA(const int c) {
+    Kokkos::parallel_for("HydrologyNoDrainageH2osoiVol", s.nc, KOKKOS_LAMBDA(const int c) {
       for (int j = 0; j < nl; ++j)
         vol(c, j) = liq(c, j) / (dz(c, j) * DENH2O) + ice(c, j) / (dz(c, j) * DENICE);
     });
   }
-  Kokkos::parallel_for("HydrologyNoDrainageCN", e.numNaturalColumns,
+  Kokkos::parallel_for("HydrologyNoDrainageCN", s.nc,
                        KOKKOS_LAMBDA(const int c) { HydrologyNoDrainageCNColumn(c, h); });
   Kokkos::fence();
 
-  GatherBgcInputs(e.bgcIn, e.naturalCol, e.naturalPatch, e.cell, e.bgcColumn, in.co2_ppmv);
-  EcosystemDynNoLeaching1(e.bgcPatch, e.bgcColumn, e.bgcLoc, e.bgcIn, e.bgcPar, clk);
-  EcosystemDynNoLeaching2(e.bgcPatch, e.bgcColumn, e.bgcIn, e.bgcPar, clk);
-  AnnualUpdate(e.bgcPatch, e.bgcColumn, e.bgcIn, clk);
+  GatherBgcInputs(*s.bgcIn, s.col, s.patch, e.cell, *s.bgcColumn, in.co2_ppmv);
+  EcosystemDynNoLeaching1(*s.bgcPatch, *s.bgcColumn, *s.bgcLoc, *s.bgcIn, e.bgcPar, clk);
+  EcosystemDynNoLeaching2(*s.bgcPatch, *s.bgcColumn, *s.bgcIn, e.bgcPar, clk);
+  AnnualUpdate(*s.bgcPatch, *s.bgcColumn, *s.bgcIn, clk);
 }
 
 // ELM: elm_driver :: elm_drv (CH4)
-void BgcCH4Stage(_p_kELM &e, const kELMStepInputs &in) {
-  const CH4StepCounts n = CH4(e.bgcPatch, e.bgcColumn, e.bgcIn, e.bgcPar, BgcClockOf(in));
-  e.bgcStepErrors[3] = n.ntran;
-  e.bgcStepErrors[4] = n.nbal;
+void BgcCH4Stage(_p_kELM &e, const BgcSurfaceRef &s, const kELMStepInputs &in) {
+  const CH4StepCounts n = CH4(*s.bgcPatch, *s.bgcColumn, *s.bgcIn, e.bgcPar, BgcClockOf(in));
+  e.bgcStepErrors[3] += n.ntran;
+  e.bgcStepErrors[4] += n.nbal;
 }
 
 // ELM: elm_driver :: elm_drv (EcosystemDynLeaching)
-void BgcLeachingStage(_p_kELM &e, const kELMStepInputs &in) {
-  GatherBgcInputs(e.bgcIn, e.naturalCol, e.naturalPatch, e.cell, e.bgcColumn, in.co2_ppmv);
-  EcosystemDynLeaching(e.bgcPatch, e.bgcColumn, e.bgcIn, e.bgcPar, BgcClockOf(in));
+void BgcLeachingStage(_p_kELM &e, const BgcSurfaceRef &s, const kELMStepInputs &in) {
+  GatherBgcInputs(*s.bgcIn, s.col, s.patch, e.cell, *s.bgcColumn, in.co2_ppmv);
+  EcosystemDynLeaching(*s.bgcPatch, *s.bgcColumn, *s.bgcIn, e.bgcPar, BgcClockOf(in));
 }
 
 // ELM: elm_driver :: elm_drv (VegStructUpdate)
-void BgcVegStructStage(_p_kELM &e, const kELMStepInputs &in) {
-  VegStructUpdate(e.bgcPatch, e.bgcIn, e.bgcPar, BgcClockOf(in));
+void BgcVegStructStage(_p_kELM &e, const BgcSurfaceRef &s, const kELMStepInputs &in) {
+  VegStructUpdate(*s.bgcPatch, *s.bgcIn, e.bgcPar, BgcClockOf(in));
   CanopyBiophysicsViews v;
-  v.elai = e.naturalPatch.elai;
-  v.esai = e.naturalPatch.esai;
-  v.tlai = e.naturalPatch.tlai;
-  v.tsai = e.naturalPatch.tsai;
-  v.htop = e.naturalPatch.htop;
-  v.frac_veg_nosno = e.naturalPatch.frac_veg_nosno;
-  v.active = e.naturalPatch.phen_active;
-  CanopyStateToBiophysics(e.bgcPatch.canopy, v);
+  v.elai = s.patch.elai;
+  v.esai = s.patch.esai;
+  v.tlai = s.patch.tlai;
+  v.tsai = s.patch.tsai;
+  v.htop = s.patch.htop;
+  v.frac_veg_nosno = s.patch.frac_veg_nosno;
+  v.active = s.patch.phen_active;
+  CanopyStateToBiophysics(s.bgcPatch->canopy, v);
 }
 
 // ELM: elm_driver :: elm_drv (ColCBalanceCheck, ColNBalanceCheck, ColPBalanceCheck)
-void BgcBalanceStage(_p_kELM &e, const kELMStepInputs &in) {
-  const BgcBalanceErrors b = ColBalanceCheck(e.bgcPatch, e.bgcColumn, e.bgcIn, BgcClockOf(in));
-  e.bgcStepErrors[0] = b.ncol_c;
-  e.bgcStepErrors[1] = b.ncol_n;
-  e.bgcStepErrors[2] = b.ncol_p;
+void BgcBalanceStage(_p_kELM &e, const BgcSurfaceRef &s, const kELMStepInputs &in) {
+  const BgcBalanceErrors b = ColBalanceCheck(*s.bgcPatch, *s.bgcColumn, *s.bgcIn, BgcClockOf(in));
+  e.bgcStepErrors[0] += b.ncol_c;
+  e.bgcStepErrors[1] += b.ncol_n;
+  e.bgcStepErrors[2] += b.ncol_p;
 }
 
 // ELM: accumulMod :: update_accum_field via elm_driver UpdateAccVars (prec10d, prec60d)
-void BgcStepEnd(_p_kELM &e, const kELMStepInputs &in) {
+void BgcStepEnd(_p_kELM &e, const BgcSurfaceRef &s, const kELMStepInputs &in) {
   const int nstep = in.nstep;
   if (nstep <= 0 || in.dtime <= 0.0) return;  // ELM: UpdateAccVars only when nstep > 0
   const int p10 = static_cast<int>(10.0 * 86400.0 / in.dtime);
   const int p60 = static_cast<int>(60.0 * 86400.0 / in.dtime);
-  const auto gcell = e.naturalCol.col_gridcell;
+  const auto gcell = s.col.col_gridcell;
   const auto rain = e.cell.forc_rain, snow = e.cell.forc_snow;
-  const auto prec10d = e.bgcColumn.biophys.prec10d, prec60d = e.bgcColumn.biophys.prec60d;
-  Kokkos::parallel_for("UpdateAccVars:prec", e.numNaturalColumns, KOKKOS_LAMBDA(const int c) {
+  const auto prec10d = s.bgcColumn->biophys.prec10d, prec60d = s.bgcColumn->biophys.prec60d;
+  Kokkos::parallel_for("UpdateAccVars:prec", s.nc, KOKKOS_LAMBDA(const int c) {
     const int g = gcell(c);
     const double prec = rain(g) + snow(g);  // ELM: top_af%rain + top_af%snow
     prec10d(c) = RunMeanUpdate(prec10d(c), prec, nstep, p10);

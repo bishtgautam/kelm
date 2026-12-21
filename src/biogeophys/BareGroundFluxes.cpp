@@ -6,6 +6,7 @@
 /// Invoked from the C API via kELMComputeBareGroundFluxes().
 
 #include "main/ELMImpl.h"
+#include "main/ColumnSurface.h"
 #include "biogeophys/BareGroundFluxesImpl.h"
 
 #include <Kokkos_Core.hpp>
@@ -19,10 +20,14 @@ namespace KELM {
 /// cgrnd, eflx_sh_tot, qflx_evap_tot).  Then computes the full kernel
 /// only for bare-ground patches (frac_veg_nosno == 0).
 // ELM: BareGroundFluxesMod :: BareGroundFluxes (driver)
-void ComputeBareGroundFluxes(_p_kELM &elm) {
-  const int nPatches = elm.numNaturalPatches;
-  const auto col   = elm.naturalCol;
-  const auto patch = elm.naturalPatch;
+void ComputeBareGroundFluxes(_p_kELM &elm, const ColumnSurfaceRef &s) {
+  // The phase-1 flux kernels read the NLEVTOT t_soisno mirror for the top
+  // snow layer. CanopyHydrology may have just created that layer in this
+  // same step, writing only t_soisno_sno, so refresh first (G5).
+  ::RefreshCombinedFromSplitCol(s.col, s.nc);
+  const int nPatches = s.np;
+  const auto col   = s.col;
+  const auto patch = s.patch;
 
   // Zero and compute outputs only for bare-ground patches.
   // Vegetated patches are left untouched (CanopyFluxes handles them).

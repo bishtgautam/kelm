@@ -35,18 +35,18 @@
 
 // Forward declarations — implemented in SurfaceRadiation.cpp / UrbanRadiation.cpp / CanopyHydrology.cpp / CanopySunShadeFractions.cpp / CanopyTemperature.cpp / CanopyFluxes.cpp
 namespace KELM {
-void ComputeSurfaceRadiation(_p_kELM &elm);
+void ComputeSurfaceRadiation(_p_kELM &elm, const ColumnSurfaceRef &s);
 void ComputeUrbanRadiation(_p_kELM &elm);
 void ComputeUrbanFluxes(_p_kELM &elm);
 void ComputeUrbanAlbedo(_p_kELM &elm);
-void ComputeCanopyHydrology(_p_kELM &elm, const Real dtime);
-void ComputeSnowWater(_p_kELM &elm, const Real dtime);
-void ComputeSnowCompaction(_p_kELM &elm, const Real dtime);
-void ComputeSnowLayers(_p_kELM &elm, const Real dtime);
-void ComputeCanopySunShadeFractions(_p_kELM &elm);
-void ComputeCanopyTemperature(_p_kELM &elm);
-void ComputeBareGroundFluxes(_p_kELM &elm);
-void ComputeCanopyFluxes(_p_kELM &elm, const Real dtime);
+void ComputeCanopyHydrology(_p_kELM &elm, const ColumnSurfaceRef &s, const Real dtime);
+void ComputeSnowWater(_p_kELM &elm, const ColumnSurfaceRef &s, const Real dtime);
+void ComputeSnowCompaction(_p_kELM &elm, const ColumnSurfaceRef &s, const Real dtime);
+void ComputeSnowLayers(_p_kELM &elm, const ColumnSurfaceRef &s, const Real dtime);
+void ComputeCanopySunShadeFractions(_p_kELM &elm, const ColumnSurfaceRef &s);
+void ComputeCanopyTemperature(_p_kELM &elm, const ColumnSurfaceRef &s);
+void ComputeBareGroundFluxes(_p_kELM &elm, const ColumnSurfaceRef &s);
+void ComputeCanopyFluxes(_p_kELM &elm, const ColumnSurfaceRef &s, const Real dtime);
 void RegisterAllHistoryFields(_p_kELM &elm); // History.cpp
 void RegisterBgcHistoryFields(_p_kELM &elm); // BgcHistory.cpp
 }
@@ -957,7 +957,7 @@ void kELMComputeSurfaceRadiation(kELMType elm, kELMErrorCode *status) {
     return;
   }
   try {
-    KELM::ComputeSurfaceRadiation(*elm);
+    KELM::ComputeSurfaceRadiation(*elm, NaturalSurfaceRef(elm));
     *status = KELM_SUCCESS;
   } catch (...) {
     *status = KELM_ERR_INTERNAL;
@@ -1614,7 +1614,7 @@ void kELMComputeCanopyHydrology(kELMType elm, double dtime,
     return;
   }
   try {
-    KELM::ComputeCanopyHydrology(*elm, dtime);
+    KELM::ComputeCanopyHydrology(*elm, NaturalSurfaceRef(elm), dtime);
     *status = KELM_SUCCESS;
   } catch (...) {
     *status = KELM_ERR_INTERNAL;
@@ -1628,7 +1628,7 @@ void kELMComputeSnowWater(kELMType elm, double dtime,
     return;
   }
   try {
-    KELM::ComputeSnowWater(*elm, dtime);
+    KELM::ComputeSnowWater(*elm, NaturalSurfaceRef(elm), dtime);
     *status = KELM_SUCCESS;
   } catch (...) {
     *status = KELM_ERR_INTERNAL;
@@ -1642,7 +1642,7 @@ void kELMComputeSnowCompaction(kELMType elm, double dtime,
     return;
   }
   try {
-    KELM::ComputeSnowCompaction(*elm, dtime);
+    KELM::ComputeSnowCompaction(*elm, NaturalSurfaceRef(elm), dtime);
     *status = KELM_SUCCESS;
   } catch (...) {
     *status = KELM_ERR_INTERNAL;
@@ -1656,7 +1656,7 @@ void kELMComputeSnowLayers(kELMType elm, double dtime,
     return;
   }
   try {
-    KELM::ComputeSnowLayers(*elm, dtime);
+    KELM::ComputeSnowLayers(*elm, NaturalSurfaceRef(elm), dtime);
     *status = KELM_SUCCESS;
   } catch (...) {
     *status = KELM_ERR_INTERNAL;
@@ -1679,22 +1679,7 @@ void kELMUpdateGroundTemperatureNatural(kELMType elm,
     return;
   }
   try {
-    const auto col = elm->naturalCol;
-    Kokkos::parallel_for("UpdateGroundTemperature", elm->numNaturalColumns,
-        KOKKOS_LAMBDA(const int c) {
-          const int snl = col.snowsoil.snl(c);
-          const double fh = col.frac_h2osfc(c);
-          const double t_soil1 = col.thermal.t_soisno_soi(c, 0);
-          const double t_ssw = col.t_h2osfc(c);
-          if (snl < 0) {
-            const double fs = col.snowsoil.frac_sno_eff(c);
-            const double t_top = col.snowsoil.t_soisno_sno(c, -snl - 1);   // H7 top
-            col.t_grnd(c) = fs * t_top + (1.0 - fs - fh) * t_soil1 + fh * t_ssw;
-          } else {
-            col.t_grnd(c) = (1.0 - fh) * t_soil1 + fh * t_ssw;
-          }
-        });
-    Kokkos::fence();
+    UpdateGroundTemperatureSurface(elm, NaturalSurfaceRef(elm));
     *status = KELM_SUCCESS;
   } catch (...) {
     *status = KELM_ERR_INTERNAL;
@@ -1799,7 +1784,7 @@ void kELMComputeCanopySunShadeFractions(kELMType elm,
     return;
   }
   try {
-    KELM::ComputeCanopySunShadeFractions(*elm);
+    KELM::ComputeCanopySunShadeFractions(*elm, NaturalSurfaceRef(elm));
     *status = KELM_SUCCESS;
   } catch (...) {
     *status = KELM_ERR_INTERNAL;
@@ -2567,12 +2552,9 @@ void kELMComputeCanopyTemperature(kELMType elm, kELMErrorCode *status) {
     return;
   }
   try {
-    // The phase-1 flux kernels read the NLEVTOT t_soisno mirror for the
-    // top snow layer. CanopyHydrology may have just created that layer in
-    // this same step, writing only t_soisno_sno, so refresh first (G5).
+    // The driver refreshes the NLEVTOT mirror first (G5).
     KELM_TIMER("kELM::CanopyTemperature::Natural", 1);
-    RefreshCombinedFromSplit(elm);
-    KELM::ComputeCanopyTemperature(*elm);
+    KELM::ComputeCanopyTemperature(*elm, NaturalSurfaceRef(elm));
     *status = KELM_SUCCESS;
   } catch (...) {
     *status = KELM_ERR_INTERNAL;
@@ -2858,11 +2840,8 @@ void kELMComputeBareGroundFluxes(kELMType elm, kELMErrorCode *status) {
     return;
   }
   try {
-    // The phase-1 flux kernels read the NLEVTOT t_soisno mirror for the
-    // top snow layer. CanopyHydrology may have just created that layer in
-    // this same step, writing only t_soisno_sno, so refresh first (G5).
-    RefreshCombinedFromSplit(elm);
-    KELM::ComputeBareGroundFluxes(*elm);
+    // The driver refreshes the NLEVTOT mirror first (G5).
+    KELM::ComputeBareGroundFluxes(*elm, NaturalSurfaceRef(elm));
     *status = KELM_SUCCESS;
   } catch (...) {
     *status = KELM_ERR_INTERNAL;
@@ -3152,14 +3131,8 @@ void kELMComputeCanopyFluxes(kELMType elm, double dtime,
     return;
   }
   try {
-    // The phase-1 flux kernels read the NLEVTOT t_soisno mirror for the
-    // top snow layer. CanopyHydrology may have just created that layer in
-    // this same step, writing only t_soisno_sno, so refresh first (G5).
-    {
-      KELM_TIMER("kELM::CanopyFluxes::RefreshCombined", 1);
-      RefreshCombinedFromSplit(elm);
-    }
-    KELM::ComputeCanopyFluxes(*elm, dtime);
+    // The driver refreshes the NLEVTOT mirror first (G5).
+    KELM::ComputeCanopyFluxes(*elm, NaturalSurfaceRef(elm), dtime);
     *status = KELM_SUCCESS;
   } catch (...) {
     *status = KELM_ERR_INTERNAL;
@@ -3195,7 +3168,147 @@ KELM::ColumnSurfaceRef NaturalSurfaceRef(kELMType elm) {
   s.egirat = elm->shared.egirat;
   s.fact_out = elm->shared.fact_out;
   s.fn_out = elm->shared.fn_out;
+  s.bgcIn = elm->bgcAllocated ? &elm->bgcIn : nullptr;
+  s.snicarDir = &elm->snicarDir;   // sized by EnsureSnicarScratch
+  s.snicarDif = &elm->snicarDif;
+  s.snowAge = &elm->snowAge;
   return s;
+}
+
+/* The natural column kernels on any vegetated surface (crop plan C3): each
+ * C API ...Natural entry point passes NaturalSurfaceRef(elm). */
+void SoilWaterSurface(kELMType elm, const KELM::ColumnSurfaceRef &s, double dtime) {
+    auto d = BuildSoilWaterView(elm, s);
+    KELM::ComputeHydraulicProperties(d);
+    KELM::SetupHydrologyTridiagonal(d, dtime);
+    KELM::SolveHydrologyTridiagonal(d);
+    KELM::UpdateSoilWater(d, dtime);
+}
+
+void SurfaceRunoffInfiltrationSurface(kELMType elm, const KELM::ColumnSurfaceRef &s) {
+    auto d = BuildSurfaceRunoffInfiltrationView(elm, s);
+    KELM::SurfaceRunoffInfiltration(d);
+}
+
+void RootWaterUpdateSurface(kELMType elm, const KELM::ColumnSurfaceRef &s) {
+    auto d = BuildRootWaterUpdateView(elm, s);
+    KELM::RootWaterUpdate(d);
+}
+
+void BeginWaterBalanceSurface(kELMType elm, const KELM::ColumnSurfaceRef &s) {
+    auto d = BuildBalanceCheckView(elm, s);
+    KELM::BeginColWaterBalanceColumn(d);
+}
+
+void WaterBalanceCheckSurface(kELMType elm, const KELM::ColumnSurfaceRef &s) {
+    auto d = BuildBalanceCheckView(elm, s);
+    KELM::ColWaterBalanceCheckColumn(d);
+}
+
+void WaterTableSurface(kELMType elm, const KELM::ColumnSurfaceRef &s) {
+    auto d = BuildSoilHydrologyView(elm, s);
+    KELM::WaterTableColumn(d);
+    // ELM ends WaterTable with the condensation renewal of the top soil
+    // layer (SoilHydrologyMod.F90:1140), after the Richards solve.
+    auto r = BuildSurfaceRunoffInfiltrationView(elm, s);
+    KELM::RenewTopSoilCondensation(r);
+}
+
+void HydrologyDrainageSurface(kELMType elm, const KELM::ColumnSurfaceRef &s) {
+    // ELM calls Drainage first thing in HydrologyDrainageMod (line 151),
+    // before the volume/end-water-balance/flux-adjustment passes below.
+    auto sh = BuildSoilHydrologyView(elm, s);
+    KELM::DrainageColumn(sh);
+    auto d = BuildHydrologyDrainageView(elm, s);
+    KELM::HydrologyDrainageNatural(d);
+}
+
+void SoilTemperatureSurface(kELMType elm, const KELM::ColumnSurfaceRef &s) {
+  const int nc = s.nc;
+  ExpandSoilTemperatureState(s);
+  auto d = BuildSoilTemperatureView(elm, s);
+  Kokkos::parallel_for("SoilTemperatureNatural", nc,
+      KOKKOS_LAMBDA(const int c) {
+        KELM::SoilTemperatureNonUrban(c, d);
+      });
+  Kokkos::fence();
+  CollapseSoilTemperatureState(s);
+}
+
+void SoilFluxesSurface(kELMType elm, const KELM::ColumnSurfaceRef &s) {
+  RefreshCombinedFromSplitCol(s.col, s.nc);
+  auto d = BuildSoilFluxesView(elm, s);
+  d.use_finetop = elm->useFinetopRad;      // fineTOP: non-urban only
+  d.cos_slope   = s.col.cos_slope;
+  KELM::SoilFluxesNatural(d);
+}
+
+void UpdateGroundTemperatureSurface(kELMType elm, const KELM::ColumnSurfaceRef &s) {
+  (void)elm;
+    const auto col = s.col;
+    Kokkos::parallel_for("UpdateGroundTemperature", s.nc,
+        KOKKOS_LAMBDA(const int c) {
+          const int snl = col.snowsoil.snl(c);
+          const double fh = col.frac_h2osfc(c);
+          const double t_soil1 = col.thermal.t_soisno_soi(c, 0);
+          const double t_ssw = col.t_h2osfc(c);
+          if (snl < 0) {
+            const double fs = col.snowsoil.frac_sno_eff(c);
+            const double t_top = col.snowsoil.t_soisno_sno(c, -snl - 1);   // H7 top
+            col.t_grnd(c) = fs * t_top + (1.0 - fs - fh) * t_soil1 + fh * t_ssw;
+          } else {
+            col.t_grnd(c) = (1.0 - fh) * t_soil1 + fh * t_ssw;
+          }
+        });
+    Kokkos::fence();
+}
+
+void SatellitePhenologySurface(kELMType elm, const KELM::ColumnSurfaceRef &s, int first_month,
+                               int second_month, double wt_first, double wt_second) {
+  (void)elm;
+    KELM::PhenologyData d;
+    d.numPatches   = s.np;
+    d.first_month  = first_month;
+    d.second_month = second_month;
+    d.wt_first     = wt_first;
+    d.wt_second    = wt_second;
+    d.monthly_lai  = s.patch.monthly_lai;
+    d.monthly_sai  = s.patch.monthly_sai;
+    d.monthly_htop = s.patch.monthly_htop;
+    d.monthly_hbot = s.patch.monthly_hbot;
+    d.phen_active  = s.patch.phen_active;
+    d.patch_column = s.patch.patch_column;
+    d.woody        = s.patch.woody;
+    d.snow_depth   = s.col.snowsoil.snow_depth;
+    d.frac_sno     = s.col.snowsoil.frac_sno;
+    d.elai = s.patch.elai;
+    d.esai = s.patch.esai;
+    d.htop = s.patch.htop;
+    d.tlai = s.patch.tlai;
+    d.tsai = s.patch.tsai;
+    d.frac_veg_nosno = s.patch.frac_veg_nosno;
+    KELM::SatellitePhenology(d);
+}
+
+void PhotosynForcingSurface(kELMType elm, const KELM::ColumnSurfaceRef &s, int nstep, int t10_period,
+                            double declin, double co2_ppmv) {
+  (void)elm;
+    KELM::PhotosynForcingData d;
+    d.numPatches = s.np;
+    d.nstep = nstep;
+    d.t10_period = t10_period;
+    d.declin = declin;
+    d.co2_ppmv = co2_ppmv;
+    d.patch_column = s.patch.patch_column;
+    d.lat_rad   = s.patch.lat_rad;
+    d.max_dayl  = s.patch.max_dayl;
+    d.t_ref2m   = s.patch.t_ref2m;
+    d.forc_pbot = s.col.forc_pbot_col;
+    d.t10         = s.patch.t10;
+    d.dayl_factor = s.patch.dayl_factor;
+    d.oair        = s.patch.oair;
+    d.cair        = s.patch.cair;
+    KELM::ComputePhotosynForcing(d);
 }
 
 void RefreshCombinedFromSplitCol(const KELM::NaturalColumnData &c0, int nc) {
@@ -3929,11 +4042,7 @@ void kELMComputeSoilWaterNatural(kELMType elm, double dtime,
     return;
   }
   try {
-    auto d = BuildSoilWaterView(elm, NaturalSurfaceRef(elm));
-    KELM::ComputeHydraulicProperties(d);
-    KELM::SetupHydrologyTridiagonal(d, dtime);
-    KELM::SolveHydrologyTridiagonal(d);
-    KELM::UpdateSoilWater(d, dtime);
+    SoilWaterSurface(elm, NaturalSurfaceRef(elm), dtime);
     *status = KELM_SUCCESS;
   } catch (...) { *status = KELM_ERR_INTERNAL; }
 }
@@ -3944,16 +4053,9 @@ void kELMComputeSoilTemperatureNatural(kELMType elm, kELMErrorCode *status) {
     return;
   }
   try {
+    // The surface reference carries the scratch, so size it first.
     elm->shared.EnsureKernelTemporaries(elm->numNaturalColumns);
-    const int nc = elm->numNaturalColumns;
-    ExpandSoilTemperatureState(NaturalSurfaceRef(elm));
-    auto d = BuildSoilTemperatureView(elm, NaturalSurfaceRef(elm));
-    Kokkos::parallel_for("SoilTemperatureNatural", nc,
-        KOKKOS_LAMBDA(const int c) {
-          KELM::SoilTemperatureNonUrban(c, d);
-        });
-    Kokkos::fence();
-    CollapseSoilTemperatureState(NaturalSurfaceRef(elm));
+    SoilTemperatureSurface(elm, NaturalSurfaceRef(elm));
     *status = KELM_SUCCESS;
   } catch (...) { *status = KELM_ERR_INTERNAL; }
 }
@@ -3966,11 +4068,7 @@ void kELMComputeSoilFluxesNatural(kELMType elm, kELMErrorCode *status) {
   try {
     KELM_TIMER("kELM::SoilFluxes::Natural", 1);
     elm->shared.EnsureKernelTemporaries(elm->numNaturalColumns);
-    RefreshCombinedFromSplit(elm);
-    auto d = BuildSoilFluxesView(elm, NaturalSurfaceRef(elm));
-    d.use_finetop = elm->useFinetopRad;      // fineTOP: natural (non-urban) only
-    d.cos_slope   = elm->naturalCol.cos_slope;
-    KELM::SoilFluxesNatural(d);
+    SoilFluxesSurface(elm, NaturalSurfaceRef(elm));
     *status = KELM_SUCCESS;
   } catch (...) { *status = KELM_ERR_INTERNAL; }
 }
@@ -3981,41 +4079,40 @@ void kELMComputeSurfaceRunoffInfiltration(kELMType elm, kELMErrorCode *status) {
     return;
   }
   try {
-    auto d = BuildSurfaceRunoffInfiltrationView(elm, NaturalSurfaceRef(elm));
-    KELM::SurfaceRunoffInfiltration(d);
+    SurfaceRunoffInfiltrationSurface(elm, NaturalSurfaceRef(elm));
     *status = KELM_SUCCESS;
   } catch (...) { *status = KELM_ERR_INTERNAL; }
 }
 
-static KELM::RootStressData BuildRootStressNaturalView(kELMType elm) {
+static KELM::RootStressData BuildRootStressView(kELMType elm, const KELM::ColumnSurfaceRef &s) {
   KELM::RootStressData d;
-  d.numPatches = elm->numNaturalPatches;
+  d.numPatches = s.np;
   d.tc_stress  = elm->rootStressTcStress;
   d.btran0     = 0.0;
 
-  d.patch_column = elm->naturalPatch.patch_column;
-  d.patch_itype  = elm->naturalPatch.patch_itype;
-  d.rootfr       = elm->naturalPatch.rootfr;
-  d.smpsc        = elm->naturalPatch.smpsc;
-  d.smpso        = elm->naturalPatch.smpso;
+  d.patch_column = s.patch.patch_column;
+  d.patch_itype  = s.patch.patch_itype;
+  d.rootfr       = s.patch.rootfr;
+  d.smpsc        = s.patch.smpsc;
+  d.smpso        = s.patch.smpso;
 
-  d.h2osoi_liq = elm->naturalCol.snowsoil.h2osoi_liq_soi;
-  d.h2osoi_ice = elm->naturalCol.snowsoil.h2osoi_ice_soi;
-  d.dz         = elm->naturalCol.thermal.dz_soi;
-  d.t_soisno   = elm->naturalCol.t_soisno;   // NLEVTOT; kernel offsets by NLEVSNO
-  d.frac_veg_nosno = elm->naturalPatch.frac_veg_nosno;
-  d.watsat     = elm->naturalCol.watsat_soi;
-  d.bsw        = elm->naturalCol.bsw;
-  d.sucsat     = elm->naturalCol.sucsat;
-  d.nlevbed    = elm->naturalCol.nlevbed;
+  d.h2osoi_liq = s.col.snowsoil.h2osoi_liq_soi;
+  d.h2osoi_ice = s.col.snowsoil.h2osoi_ice_soi;
+  d.dz         = s.col.thermal.dz_soi;
+  d.t_soisno   = s.col.t_soisno;   // NLEVTOT; kernel offsets by NLEVSNO
+  d.frac_veg_nosno = s.patch.frac_veg_nosno;
+  d.watsat     = s.col.watsat_soi;
+  d.bsw        = s.col.bsw;
+  d.sucsat     = s.col.sucsat;
+  d.nlevbed    = s.col.nlevbed;
 
-  d.rootr = elm->naturalPatch.rootr_patch;
-  d.btran = elm->naturalPatch.btran;
+  d.rootr = s.patch.rootr_patch;
+  d.btran = s.patch.btran;
   // BGC mode (B7b): the second stress index, from total water, into the
   // BGC drivers' inputs.
-  if (elm->bgcAllocated) {
-    d.h2osoi_vol = elm->naturalCol.h2osoi_vol;
-    d.btran2 = elm->bgcIn.btran2;
+  if (s.bgcIn != nullptr) {
+    d.h2osoi_vol = s.col.h2osoi_vol;
+    d.btran2 = s.bgcIn->btran2;
   }
   return d;
 }
@@ -4043,28 +4140,7 @@ void kELMComputeSatellitePhenologyNatural(kELMType elm, int first_month, int sec
     return;
   }
   try {
-    KELM::PhenologyData d;
-    d.numPatches   = elm->numNaturalPatches;
-    d.first_month  = first_month;
-    d.second_month = second_month;
-    d.wt_first     = wt_first;
-    d.wt_second    = wt_second;
-    d.monthly_lai  = elm->naturalPatch.monthly_lai;
-    d.monthly_sai  = elm->naturalPatch.monthly_sai;
-    d.monthly_htop = elm->naturalPatch.monthly_htop;
-    d.monthly_hbot = elm->naturalPatch.monthly_hbot;
-    d.phen_active  = elm->naturalPatch.phen_active;
-    d.patch_column = elm->naturalPatch.patch_column;
-    d.woody        = elm->naturalPatch.woody;
-    d.snow_depth   = elm->naturalCol.snowsoil.snow_depth;
-    d.frac_sno     = elm->naturalCol.snowsoil.frac_sno;
-    d.elai = elm->naturalPatch.elai;
-    d.esai = elm->naturalPatch.esai;
-    d.htop = elm->naturalPatch.htop;
-    d.tlai = elm->naturalPatch.tlai;
-    d.tsai = elm->naturalPatch.tsai;
-    d.frac_veg_nosno = elm->naturalPatch.frac_veg_nosno;
-    KELM::SatellitePhenology(d);
+    SatellitePhenologySurface(elm, NaturalSurfaceRef(elm), first_month, second_month, wt_first, wt_second);
     *status = KELM_SUCCESS;
   } catch (...) {
     *status = KELM_ERR_INTERNAL;
@@ -4079,22 +4155,7 @@ void kELMComputePhotosynForcingNatural(kELMType elm, int nstep, int t10_period,
     return;
   }
   try {
-    KELM::PhotosynForcingData d;
-    d.numPatches = elm->numNaturalPatches;
-    d.nstep = nstep;
-    d.t10_period = t10_period;
-    d.declin = declin;
-    d.co2_ppmv = co2_ppmv;
-    d.patch_column = elm->naturalPatch.patch_column;
-    d.lat_rad   = elm->naturalPatch.lat_rad;
-    d.max_dayl  = elm->naturalPatch.max_dayl;
-    d.t_ref2m   = elm->naturalPatch.t_ref2m;
-    d.forc_pbot = elm->naturalCol.forc_pbot_col;
-    d.t10         = elm->naturalPatch.t10;
-    d.dayl_factor = elm->naturalPatch.dayl_factor;
-    d.oair        = elm->naturalPatch.oair;
-    d.cair        = elm->naturalPatch.cair;
-    KELM::ComputePhotosynForcing(d);
+    PhotosynForcingSurface(elm, NaturalSurfaceRef(elm), nstep, t10_period, declin, co2_ppmv);
     *status = KELM_SUCCESS;
   } catch (...) {
     *status = KELM_ERR_INTERNAL;
@@ -4287,6 +4348,58 @@ void kELMTopographicEffectsOnRadiation(kELMType elm, double jday, double declin,
   } catch (...) { *status = KELM_ERR_INTERNAL; }
 }
 
+} // extern "C"
+
+/// A surface's per-column and per-patch forcing copies, from their cell.
+// kELM-only: ELM's soil kernels read the topounit's forcing
+void GatherForcingSurface(kELMType elm, const KELM::ColumnSurfaceRef &s) {
+  const auto cell = elm->cell;
+  const auto col = s.col;
+  const auto pch = s.patch;
+  Kokkos::parallel_for("GatherNaturalForcingCol", s.nc,
+      KOKKOS_LAMBDA(const int c) {
+        const int g = col.col_gridcell(c);
+        col.snowsoil.forc_t_col(c) = cell.forc_t(g);
+        col.forc_pbot_col(c)  = cell.forc_pbot(g);
+        col.forc_q_col(c)     = cell.forc_q(g);
+        col.forc_lwrad_col(c) = cell.forc_lwrad(g);
+        col.forc_u_col(c)     = cell.forc_u(g);
+        col.forc_v_col(c)     = cell.forc_v(g);
+        col.forc_th_col(c)    = cell.forc_th(g);
+        for (int a = 0; a < KELM::NFORCAER; ++a) col.snowsoil.forc_aer(c, a) = cell.forc_aer(g, a);
+      });
+  Kokkos::parallel_for("GatherNaturalForcingPatch", s.np,
+      KOKKOS_LAMBDA(const int p) {
+        const int g = col.col_gridcell(pch.patch_column(p));
+        pch.forc_t(p)         = cell.forc_t(g);
+        pch.forc_rain(p)      = cell.forc_rain(g);
+        pch.forc_snow(p)      = cell.forc_snow(g);
+        pch.forc_hgt_patch(p) = cell.forc_hgt(g);
+        for (int b = 0; b < KELM::NUMRAD; ++b) {
+          pch.forc_solad(p, b) = cell.forc_solad(g, b);
+          pch.forc_solai(p, b) = cell.forc_solai(g, b);
+        }
+      });
+  Kokkos::fence();
+}
+
+void GatherStaticsSurface(kELMType elm, const KELM::ColumnSurfaceRef &s) {
+  const auto cell = elm->cell;
+  const auto col = s.col;
+  Kokkos::parallel_for("GatherNaturalStatics", s.nc,
+      KOKKOS_LAMBDA(const int c) {
+        const int g = col.col_gridcell(c);
+        col.topo_slope(c)  = cell.topo_slope(g);
+        col.wtfact(c)      = cell.wtfact(g);
+        col.snowsoil.n_melt(c) = cell.n_melt(g);
+        col.micro_sigma(c) = cell.micro_sigma(g);
+        col.smpmin(c)      = cell.smpmin(g);
+      });
+  Kokkos::fence();
+}
+
+extern "C" {
+
 /// The natural columns' and patches' forcing (their kernels' inputs), from
 /// their cell.
 // kELM-only: ELM's natural kernels read the topounit's forcing
@@ -4296,34 +4409,7 @@ void kELMGatherNaturalForcing(kELMType elm, kELMErrorCode *status) {
     return;
   }
   try {
-    const auto cell = elm->cell;
-    const auto col = elm->naturalCol;
-    const auto pch = elm->naturalPatch;
-    Kokkos::parallel_for("GatherNaturalForcingCol", elm->numNaturalColumns,
-        KOKKOS_LAMBDA(const int c) {
-          const int g = col.col_gridcell(c);
-          col.snowsoil.forc_t_col(c) = cell.forc_t(g);
-          col.forc_pbot_col(c)  = cell.forc_pbot(g);
-          col.forc_q_col(c)     = cell.forc_q(g);
-          col.forc_lwrad_col(c) = cell.forc_lwrad(g);
-          col.forc_u_col(c)     = cell.forc_u(g);
-          col.forc_v_col(c)     = cell.forc_v(g);
-          col.forc_th_col(c)    = cell.forc_th(g);
-          for (int a = 0; a < KELM::NFORCAER; ++a) col.snowsoil.forc_aer(c, a) = cell.forc_aer(g, a);
-        });
-    Kokkos::parallel_for("GatherNaturalForcingPatch", elm->numNaturalPatches,
-        KOKKOS_LAMBDA(const int p) {
-          const int g = col.col_gridcell(pch.patch_column(p));
-          pch.forc_t(p)         = cell.forc_t(g);
-          pch.forc_rain(p)      = cell.forc_rain(g);
-          pch.forc_snow(p)      = cell.forc_snow(g);
-          pch.forc_hgt_patch(p) = cell.forc_hgt(g);
-          for (int b = 0; b < KELM::NUMRAD; ++b) {
-            pch.forc_solad(p, b) = cell.forc_solad(g, b);
-            pch.forc_solai(p, b) = cell.forc_solai(g, b);
-          }
-        });
-    Kokkos::fence();
+    GatherForcingSurface(elm, NaturalSurfaceRef(elm));
     *status = KELM_SUCCESS;
   } catch (...) { *status = KELM_ERR_INTERNAL; }
 }
@@ -4335,84 +4421,73 @@ void kELMGatherNaturalStatics(kELMType elm, kELMErrorCode *status) {
     return;
   }
   try {
-    const auto cell = elm->cell;
-    const auto col = elm->naturalCol;
-    Kokkos::parallel_for("GatherNaturalStatics", elm->numNaturalColumns,
-        KOKKOS_LAMBDA(const int c) {
-          const int g = col.col_gridcell(c);
-          col.topo_slope(c)  = cell.topo_slope(g);
-          col.wtfact(c)      = cell.wtfact(g);
-          col.snowsoil.n_melt(c) = cell.n_melt(g);
-          col.micro_sigma(c) = cell.micro_sigma(g);
-          col.smpmin(c)      = cell.smpmin(g);
-        });
-    Kokkos::fence();
+    GatherStaticsSurface(elm, NaturalSurfaceRef(elm));
     *status = KELM_SUCCESS;
   } catch (...) { *status = KELM_ERR_INTERNAL; }
 }
 
-static KELM::SurfaceAlbedoData BuildSurfaceAlbedoNaturalView(kELMType elm) {
+static KELM::SurfaceAlbedoData BuildSurfaceAlbedoView(kELMType elm, const KELM::ColumnSurfaceRef &s) {
   KELM::SurfaceAlbedoData d;
-  d.numCols    = elm->numNaturalColumns;
-  d.numPatches = elm->numNaturalPatches;
+  d.numCols    = s.nc;
+  d.numPatches = s.np;
 
-  d.coszen     = elm->naturalCol.coszen;
+  d.coszen     = s.col.coszen;
   // fineTOP: SoilAlbedo, SNICAR and TwoStream see the incidence on the slope.
   d.use_finetop = elm->useFinetopRad;
-  d.cosinc      = elm->useFinetopRad ? elm->naturalCol.cosinc : elm->naturalCol.coszen;
-  d.cos_slope   = elm->naturalCol.cos_slope;
-  d.soil_color = elm->naturalCol.soil_color;
+  d.cosinc      = elm->useFinetopRad ? s.col.cosinc : s.col.coszen;
+  d.cos_slope   = s.col.cos_slope;
+  d.soil_color = s.col.soil_color;
   d.use_surfdata_soil_albedo = elm->useSurfdataSoilAlbedo;
-  d.albsat_col = elm->naturalCol.albsat_col;
-  d.albdry_col = elm->naturalCol.albdry_col;
-  d.h2osoi_vol = elm->naturalCol.h2osoi_vol;
-  d.frac_sno   = elm->naturalCol.snowsoil.frac_sno;
-  d.h2osno     = elm->naturalCol.snowsoil.h2osno;
+  d.albsat_col = s.col.albsat_col;
+  d.albdry_col = s.col.albdry_col;
+  d.h2osoi_vol = s.col.h2osoi_vol;
+  d.frac_sno   = s.col.snowsoil.frac_sno;
+  d.h2osno     = s.col.snowsoil.h2osno;
 
-  d.patch_column = elm->naturalPatch.patch_column;
-  d.elai  = elm->naturalPatch.elai;
-  d.esai  = elm->naturalPatch.esai;
-  d.t_veg = elm->naturalPatch.t_veg;
-  d.fwet  = elm->naturalPatch.fwet;
-  d.rhol  = elm->naturalPatch.rhol;
-  d.rhos  = elm->naturalPatch.rhos;
-  d.taul  = elm->naturalPatch.taul;
-  d.taus  = elm->naturalPatch.taus;
-  d.xl    = elm->naturalPatch.xl;
+  d.patch_column = s.patch.patch_column;
+  d.elai  = s.patch.elai;
+  d.esai  = s.patch.esai;
+  d.t_veg = s.patch.t_veg;
+  d.fwet  = s.patch.fwet;
+  d.rhol  = s.patch.rhol;
+  d.rhos  = s.patch.rhos;
+  d.taul  = s.patch.taul;
+  d.taus  = s.patch.taus;
+  d.xl    = s.patch.xl;
 
-  d.albsod = elm->naturalCol.albsod;
-  d.albsoi = elm->naturalCol.albsoi;
-  d.albgrd = elm->naturalCol.albgrd;
-  d.albgri = elm->naturalCol.albgri;
+  d.albsod = s.col.albsod;
+  d.albsoi = s.col.albsoi;
+  d.albgrd = s.col.albgrd;
+  d.albgri = s.col.albgri;
   // The snow-only albedos SurfaceRadiation reads for sabg_snow. Seeded to
   // ELM's 0.6 cold-start constant by kelm_kokkos_seed_albedo and, until
   // 2026-09-03, written by nothing thereafter -- see SurfaceAlbedoData.h.
-  d.albsnd_hst = elm->naturalCol.albsnd_hst;
-  d.albsni_hst = elm->naturalCol.albsni_hst;
+  d.albsnd_hst = s.col.albsnd_hst;
+  d.albsni_hst = s.col.albsni_hst;
 
-  d.albd = elm->naturalPatch.albd;
-  d.albi = elm->naturalPatch.albi;
-  d.fabd = elm->naturalPatch.fabd;
-  d.fabi = elm->naturalPatch.fabi;
-  d.ftdd = elm->naturalPatch.ftdd;
-  d.ftid = elm->naturalPatch.ftid;
-  d.ftii = elm->naturalPatch.ftii;
-  d.nrad = elm->naturalPatch.nrad;
-  d.tlai_z = elm->naturalPatch.tlai_z;
-  d.fsun_z = elm->naturalPatch.fsun_z;
-  d.fabd_sun_z = elm->naturalPatch.fabd_sun_z;
-  d.fabi_sun_z = elm->naturalPatch.fabi_sun_z;
-  d.fabd_sha_z = elm->naturalPatch.fabd_sha_z;
-  d.fabi_sha_z = elm->naturalPatch.fabi_sha_z;
-  d.vcmaxcintsun = elm->naturalPatch.vcmaxcintsun;
-  d.vcmaxcintsha = elm->naturalPatch.vcmaxcintsha;
+  d.albd = s.patch.albd;
+  d.albi = s.patch.albi;
+  d.fabd = s.patch.fabd;
+  d.fabi = s.patch.fabi;
+  d.ftdd = s.patch.ftdd;
+  d.ftid = s.patch.ftid;
+  d.ftii = s.patch.ftii;
+  d.nrad = s.patch.nrad;
+  d.tlai_z = s.patch.tlai_z;
+  d.fsun_z = s.patch.fsun_z;
+  d.fabd_sun_z = s.patch.fabd_sun_z;
+  d.fabi_sun_z = s.patch.fabi_sun_z;
+  d.fabd_sha_z = s.patch.fabd_sha_z;
+  d.fabi_sha_z = s.patch.fabi_sha_z;
+  d.vcmaxcintsun = s.patch.vcmaxcintsun;
+  d.vcmaxcintsha = s.patch.vcmaxcintsha;
 
   // TOP (ELM: use_top_solar_rad): the cell's terrain and the next radiation
   // step's solar geometry, recorded by kELMComputeForcingDerived.
   d.use_top        = elm->useTopSolarRad;
   d.jday           = elm->orbJday;
   d.declin         = elm->orbDeclin;
-  d.col_gridcell   = elm->naturalCol.col_gridcell;
+  d.col_gridcell   = s.col.col_gridcell;
   d.lat_rad        = elm->cell.lat_rad;
   d.lon_rad        = elm->cell.lon_rad;
   d.stdev_elev     = elm->cell.stdev_elev;
@@ -4475,9 +4550,9 @@ void EnsureSnicarScratch(kELMType elm) {
 
 /// Fill one SnicarData from column state, reflecting the H7 snow arrays into
 /// ELM order. albsfc is albsoi, which is what ELM passes for both flavours.
-void SeedSnicar(kELMType elm, KELM::SnicarData &sd) {
-  auto &col = elm->naturalCol;
-  const int nc = elm->numNaturalColumns;
+void SeedSnicar(kELMType elm, const KELM::ColumnSurfaceRef &s, KELM::SnicarData &sd) {
+  auto &col = s.col;
+  const int nc = s.nc;
   // fineTOP: ELM passes cosinc_col, and scales the snow mass to the slope.
   const bool finetop = elm->useFinetopRad;
   sd.use_finetop = finetop;
@@ -4514,11 +4589,11 @@ void SeedSnicar(kELMType elm, KELM::SnicarData &sd) {
 /// Scatter SNICAR's per-layer absorbed flux into the four column views
 /// SurfaceRadiation reads. Those are ELM-ordered (C, NLEVSNO+1), the same
 /// layout SnicarData::flx_abs uses, so no reflection here.
-void HarvestSnicar(kELMType elm) {
-  auto &col = elm->naturalCol;
-  auto &dir = elm->snicarDir;
-  auto &dif = elm->snicarDif;
-  const int nc = elm->numNaturalColumns;
+void HarvestSnicar(const KELM::ColumnSurfaceRef &s) {
+  auto &col = s.col;
+  auto &dir = *s.snicarDir;
+  auto &dif = *s.snicarDif;
+  const int nc = s.nc;
   Kokkos::parallel_for("HarvestSnicar", nc, KOKKOS_LAMBDA(const int c) {
     // Weight by (1 - snow albedo), as ELM does at SurfaceAlbedoMod.F90:772-777
     // for subgridflag /= 0 -- the branch this configuration compiles.
@@ -4547,17 +4622,12 @@ void HarvestSnicar(kELMType elm) {
 
 } // namespace
 
-void kELMSnowAgeGrainNatural(kELMType elm, kELMErrorCode *status) {
-  if (elm == nullptr || status == nullptr) {
-    if (status) *status = KELM_ERR_INVALID_ARGUMENT;
-    return;
-  }
-  if (!elm->snicarReady()) { *status = KELM_SUCCESS; return; }  // no tables: no-op
-  try {
-    EnsureSnicarScratch(elm);
-    auto &sa  = elm->snowAge;
-    auto &col = elm->naturalCol;
-    const int nc = elm->numNaturalColumns;
+} // extern "C"
+
+void SnowAgeGrainSurface(kELMType elm, const KELM::ColumnSurfaceRef &s) {
+    auto &sa  = *s.snowAge;
+    auto &col = s.col;
+    const int nc = s.nc;
     sa.dtime = elm->dtime;
     sa.modal_aer = elm->modalAer;
 
@@ -4607,6 +4677,43 @@ void kELMSnowAgeGrainNatural(kELMType elm, kELMErrorCode *status) {
         col.snowsoil.snw_rds(c, j) = sa.snw_rds(c, KELM::ElmSnowSlot(j));
     });
     Kokkos::fence();
+}
+
+void SurfaceAlbedoSurface(kELMType elm, const KELM::ColumnSurfaceRef &s) {
+  auto d = BuildSurfaceAlbedoView(elm, s);
+
+  if (elm->snicarReady()) {
+    // SNICAR needs the SOIL albedo as its underlying surface, so the soil
+    // pass has to complete before it runs and the ground combine after.
+    KELM::ComputeSoilAlbedo(d);
+    SeedSnicar(elm, s, *s.snicarDir);
+    SeedSnicar(elm, s, *s.snicarDif);
+    KELM::SnicarAdRt(*s.snicarDir, elm->snicarOptics);
+    KELM::SnicarAdRt(*s.snicarDif, elm->snicarOptics);
+    HarvestSnicar(s);
+    d.use_snicar = true;
+    d.albsnd = s.snicarDir->albout;
+    d.albsni = s.snicarDif->albout;
+    KELM::ComputeGroundAlbedo(d);
+    KELM::ComputeSnowAlbedoHistory(d);
+    KELM::ComputeCanopyTwoStream(d);
+  } else {
+    KELM::ComputeSurfaceAlbedo(d);
+    KELM::ComputeSnowAlbedoHistory(d);
+  }
+}
+
+extern "C" {
+
+void kELMSnowAgeGrainNatural(kELMType elm, kELMErrorCode *status) {
+  if (elm == nullptr || status == nullptr) {
+    if (status) *status = KELM_ERR_INVALID_ARGUMENT;
+    return;
+  }
+  if (!elm->snicarReady()) { *status = KELM_SUCCESS; return; }  // no tables: no-op
+  try {
+    EnsureSnicarScratch(elm);
+    SnowAgeGrainSurface(elm, NaturalSurfaceRef(elm));
     *status = KELM_SUCCESS;
   } catch (...) {
     *status = KELM_ERR_INTERNAL;
@@ -4619,81 +4726,78 @@ void kELMComputeSurfaceAlbedoNatural(kELMType elm, kELMErrorCode *status) {
     return;
   }
   try {
-    auto d = BuildSurfaceAlbedoNaturalView(elm);
-
-    if (elm->snicarReady()) {
-      // SNICAR needs the SOIL albedo as its underlying surface, so the soil
-      // pass has to complete before it runs and the ground combine after.
-      KELM::ComputeSoilAlbedo(d);
-      EnsureSnicarScratch(elm);
-      SeedSnicar(elm, elm->snicarDir);
-      SeedSnicar(elm, elm->snicarDif);
-      KELM::SnicarAdRt(elm->snicarDir, elm->snicarOptics);
-      KELM::SnicarAdRt(elm->snicarDif, elm->snicarOptics);
-      HarvestSnicar(elm);
-      d.use_snicar = true;
-      d.albsnd = elm->snicarDir.albout;
-      d.albsni = elm->snicarDif.albout;
-      KELM::ComputeGroundAlbedo(d);
-      KELM::ComputeSnowAlbedoHistory(d);
-      KELM::ComputeCanopyTwoStream(d);
-    } else {
-      KELM::ComputeSurfaceAlbedo(d);
-      KELM::ComputeSnowAlbedoHistory(d);
-    }
+    if (elm->snicarReady()) EnsureSnicarScratch(elm);
+    SurfaceAlbedoSurface(elm, NaturalSurfaceRef(elm));
     *status = KELM_SUCCESS;
   } catch (...) {
     *status = KELM_ERR_INTERNAL;
   }
 }
 
-static KELM::GroundHeatFluxData BuildGroundHeatFluxNaturalView(kELMType elm) {
+static KELM::GroundHeatFluxData BuildGroundHeatFluxView(kELMType elm, const KELM::ColumnSurfaceRef &s) {
   KELM::GroundHeatFluxData d;
-  d.numCols = elm->numNaturalColumns;
+  d.numCols = s.nc;
   d.sb      = elm->groundHeatFluxSb;
   d.use_finetop = elm->useFinetopRad;   // fineTOP: natural (non-urban) only
-  d.cos_slope   = elm->naturalCol.cos_slope;
+  d.cos_slope   = s.col.cos_slope;
 
-  d.npfts      = elm->naturalCol.col_npfts;
-  d.pfti       = elm->naturalCol.col_pfti;
-  d.snl        = elm->naturalCol.snowsoil.snl;
-  d.emg        = elm->naturalCol.emg;
-  d.htvp       = elm->naturalCol.htvp;
-  d.t_grnd     = elm->naturalCol.t_grnd;
-  d.t_h2osfc   = elm->naturalCol.t_h2osfc;
-  d.forc_lwrad = elm->naturalCol.forc_lwrad_col;
-  d.t_soisno   = elm->naturalCol.t_soisno;
+  d.npfts      = s.col.col_npfts;
+  d.pfti       = s.col.col_pfti;
+  d.snl        = s.col.snowsoil.snl;
+  d.emg        = s.col.emg;
+  d.htvp       = s.col.htvp;
+  d.t_grnd     = s.col.t_grnd;
+  d.t_h2osfc   = s.col.t_h2osfc;
+  d.forc_lwrad = s.col.forc_lwrad_col;
+  d.t_soisno   = s.col.t_soisno;
 
-  d.wtcol          = elm->naturalPatch.wtcol;
-  d.frac_veg_nosno = elm->naturalPatch.frac_veg_nosno;
-  d.patch_active   = elm->naturalPatch.patch_active;
-  d.sabg_soil      = elm->naturalPatch.sabg_soil;
-  d.sabg_snow  = elm->naturalPatch.sabg_snow;
-  d.sabg_chk   = elm->naturalPatch.sabg_chk;
-  d.frac_sno_eff = elm->naturalCol.snowsoil.frac_sno_eff;
-  d.dlrad          = elm->naturalPatch.dlrad;
-  d.cgrnd          = elm->naturalPatch.cgrnd;
-  d.eflx_sh_soil   = elm->naturalPatch.eflx_sh_soil;
-  d.eflx_sh_snow   = elm->naturalPatch.eflx_sh_snow;
-  d.eflx_sh_h2osfc = elm->naturalPatch.eflx_sh_h2osfc;
-  d.qflx_ev_soil   = elm->naturalPatch.qflx_ev_soil;
-  d.qflx_ev_snow   = elm->naturalPatch.qflx_ev_snow;
-  d.qflx_ev_h2osfc = elm->naturalPatch.qflx_ev_h2osfc;
-  d.sabg_lyr       = elm->naturalPatch.sabg_lyr;
+  d.wtcol          = s.patch.wtcol;
+  d.frac_veg_nosno = s.patch.frac_veg_nosno;
+  d.patch_active   = s.patch.patch_active;
+  d.sabg_soil      = s.patch.sabg_soil;
+  d.sabg_snow  = s.patch.sabg_snow;
+  d.sabg_chk   = s.patch.sabg_chk;
+  d.frac_sno_eff = s.col.snowsoil.frac_sno_eff;
+  d.dlrad          = s.patch.dlrad;
+  d.cgrnd          = s.patch.cgrnd;
+  d.eflx_sh_soil   = s.patch.eflx_sh_soil;
+  d.eflx_sh_snow   = s.patch.eflx_sh_snow;
+  d.eflx_sh_h2osfc = s.patch.eflx_sh_h2osfc;
+  d.qflx_ev_soil   = s.patch.qflx_ev_soil;
+  d.qflx_ev_snow   = s.patch.qflx_ev_snow;
+  d.qflx_ev_h2osfc = s.patch.qflx_ev_h2osfc;
+  d.sabg_lyr       = s.patch.sabg_lyr;
 
-  d.hs_soil      = elm->naturalCol.hs_soil;
-  d.hs_top_snow  = elm->naturalCol.hs_top_snow;
-  d.hs_h2osfc    = elm->naturalCol.hs_h2osfc;
-  d.dhsdT        = elm->naturalCol.dhsdT;
-  d.sabg_lyr_col = elm->naturalCol.sabg_lyr_col;
+  d.hs_soil      = s.col.hs_soil;
+  d.hs_top_snow  = s.col.hs_top_snow;
+  d.hs_h2osfc    = s.col.hs_h2osfc;
+  d.dhsdT        = s.col.dhsdT;
+  d.sabg_lyr_col = s.col.sabg_lyr_col;
 
-  d.t_ssbef           = elm->naturalCol.t_ssbef;
-  d.qflx_top_soil     = elm->naturalCol.snowsoil.qflx_top_soil;
-  d.qflx_rain_grnd    = elm->naturalCol.snowsoil.qflx_rain_grnd;
-  d.qflx_tran_veg     = elm->naturalPatch.qflx_tran_veg;
-  d.qflx_tran_veg_col = elm->naturalCol.qflx_tran_veg_col;
+  d.t_ssbef           = s.col.t_ssbef;
+  d.qflx_top_soil     = s.col.snowsoil.qflx_top_soil;
+  d.qflx_rain_grnd    = s.col.snowsoil.qflx_rain_grnd;
+  d.qflx_tran_veg     = s.patch.qflx_tran_veg;
+  d.qflx_tran_veg_col = s.col.qflx_tran_veg_col;
   return d;
 }
+
+} // extern "C"
+
+void GroundHeatFluxSurface(kELMType elm, const KELM::ColumnSurfaceRef &s) {
+  RefreshCombinedFromSplitCol(s.col, s.nc);
+  auto d = BuildGroundHeatFluxView(elm, s);
+  KELM::ComputeGroundHeatFluxAndDeriv(d);
+  KELM::ComputePreSoilTemperature(d);
+}
+
+void SoilMoistStressSurface(kELMType elm, const KELM::ColumnSurfaceRef &s) {
+  RefreshCombinedFromSplitCol(s.col, s.nc);
+  auto d = BuildRootStressView(elm, s);
+  KELM::CalcRootMoistStress(d);
+}
+
+extern "C" {
 
 void kELMComputeGroundHeatFluxAndDerivNatural(kELMType elm, kELMErrorCode *status) {
   if (elm == nullptr || status == nullptr) {
@@ -4701,10 +4805,7 @@ void kELMComputeGroundHeatFluxAndDerivNatural(kELMType elm, kELMErrorCode *statu
     return;
   }
   try {
-    RefreshCombinedFromSplit(elm);
-    auto d = BuildGroundHeatFluxNaturalView(elm);
-    KELM::ComputeGroundHeatFluxAndDeriv(d);
-    KELM::ComputePreSoilTemperature(d);
+    GroundHeatFluxSurface(elm, NaturalSurfaceRef(elm));
     *status = KELM_SUCCESS;
   } catch (...) {
     *status = KELM_ERR_INTERNAL;
@@ -4727,9 +4828,7 @@ void kELMComputeSoilMoistStressNatural(kELMType elm, kELMErrorCode *status) {
     return;
   }
   try {
-    RefreshCombinedFromSplit(elm);
-    auto d = BuildRootStressNaturalView(elm);
-    KELM::CalcRootMoistStress(d);
+    SoilMoistStressSurface(elm, NaturalSurfaceRef(elm));
     *status = KELM_SUCCESS;
   } catch (...) {
     *status = KELM_ERR_INTERNAL;
@@ -4742,8 +4841,7 @@ void kELMComputeRootWaterUpdateNatural(kELMType elm, kELMErrorCode *status) {
     return;
   }
   try {
-    auto d = BuildRootWaterUpdateView(elm, NaturalSurfaceRef(elm));
-    KELM::RootWaterUpdate(d);
+    RootWaterUpdateSurface(elm, NaturalSurfaceRef(elm));
     *status = KELM_SUCCESS;
   } catch (...) { *status = KELM_ERR_INTERNAL; }
 }
@@ -4754,8 +4852,7 @@ void kELMComputeBeginWaterBalanceNatural(kELMType elm, kELMErrorCode *status) {
     return;
   }
   try {
-    auto d = BuildBalanceCheckView(elm, NaturalSurfaceRef(elm));
-    KELM::BeginColWaterBalanceColumn(d);
+    BeginWaterBalanceSurface(elm, NaturalSurfaceRef(elm));
     *status = KELM_SUCCESS;
   } catch (...) { *status = KELM_ERR_INTERNAL; }
 }
@@ -4776,8 +4873,7 @@ void kELMComputeWaterBalanceCheckNatural(kELMType elm, kELMErrorCode *status) {
     return;
   }
   try {
-    auto d = BuildBalanceCheckView(elm, NaturalSurfaceRef(elm));
-    KELM::ColWaterBalanceCheckColumn(d);
+    WaterBalanceCheckSurface(elm, NaturalSurfaceRef(elm));
     *status = KELM_SUCCESS;
   } catch (...) { *status = KELM_ERR_INTERNAL; }
 }
@@ -4788,12 +4884,7 @@ void kELMComputeWaterTableNatural(kELMType elm, kELMErrorCode *status) {
     return;
   }
   try {
-    auto d = BuildSoilHydrologyView(elm, NaturalSurfaceRef(elm));
-    KELM::WaterTableColumn(d);
-    // ELM ends WaterTable with the condensation renewal of the top soil
-    // layer (SoilHydrologyMod.F90:1140), after the Richards solve.
-    auto r = BuildSurfaceRunoffInfiltrationView(elm, NaturalSurfaceRef(elm));
-    KELM::RenewTopSoilCondensation(r);
+    WaterTableSurface(elm, NaturalSurfaceRef(elm));
     *status = KELM_SUCCESS;
   } catch (...) { *status = KELM_ERR_INTERNAL; }
 }
@@ -4804,12 +4895,7 @@ void kELMComputeHydrologyDrainageNatural(kELMType elm, kELMErrorCode *status) {
     return;
   }
   try {
-    // ELM calls Drainage first thing in HydrologyDrainageMod (line 151),
-    // before the volume/end-water-balance/flux-adjustment passes below.
-    auto sh = BuildSoilHydrologyView(elm, NaturalSurfaceRef(elm));
-    KELM::DrainageColumn(sh);
-    auto d = BuildHydrologyDrainageView(elm, NaturalSurfaceRef(elm));
-    KELM::HydrologyDrainageNatural(d);
+    HydrologyDrainageSurface(elm, NaturalSurfaceRef(elm));
     *status = KELM_SUCCESS;
   } catch (...) { *status = KELM_ERR_INTERNAL; }
 }
