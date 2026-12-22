@@ -8,12 +8,10 @@
 ///
 /// Per-patch KOKKOS_INLINE_FUNCTIONs on the crop surface: index p is a crop
 /// patch, the index of cropBgcPatch and of CropPatchData. They run only on
-/// ELM's pcropp filter (CropPatchData::pcrop). Literals, their precision
+/// ELM's pcropp and ppercropp filters (CropPatchData::pcrop, ppercrop). Literals, their precision
 /// and the order of operations follow ELM: a Fortran default-real literal
 /// (0.84, Hparam = 0.0093) is the float nearest it, and x**r with a real
 /// exponent is pow(x, r), which gfortran does not fold for r /= 2.
-///
-/// Not here: perennial crops (crop plan C9a).
 
 #include "biogeochem/CropImpl.h"
 #include "data_types/BgcPatchData.h"
@@ -68,9 +66,13 @@ void CropAccumulatorsPatch(int p, const CropPatchData &cr, const CropPftParams &
   if (nstep % ptref == 0) cr.trefav(p) = cr.trefav(p) / ptref;
   const double trefav = (nstep % ptref != 0) ? SPVAL : cr.trefav(p);
   const bool end_cd = secs == 0;  // ELM: is_end_curr_day
-  if (trefav != SPVAL) cr.t_ref2m_min_inst(p) = Kokkos::fmin(trefav, cr.t_ref2m_min_inst(p));
+  if (trefav != SPVAL) {
+    cr.t_ref2m_max_inst(p) = Kokkos::fmax(trefav, cr.t_ref2m_max_inst(p));
+    cr.t_ref2m_min_inst(p) = Kokkos::fmin(trefav, cr.t_ref2m_min_inst(p));
+  }
   if (end_cd) {
     cr.t_ref2m_min(p) = cr.t_ref2m_min_inst(p);
+    cr.t_ref2m_max_inst(p) = -SPVAL;
     cr.t_ref2m_min_inst(p) = SPVAL;
   } else if (secs == dtime) {
     cr.t_ref2m_min(p) = SPVAL;
@@ -553,6 +555,117 @@ void CropPhenologyPatch(int p, const CropPatchData &cr, const BgcPatchData &pat,
   }
 }
 
+/// Planting, onset (after a soil GDD sum, or an air one for sugarcane),
+/// the fertilizer window and senescence, on albedo steps. A perennial is
+/// planted once and stays in its offset period until onset. jday, latdeg,
+/// leafcn, leafcp, leaf_long, froot_long as in CropPhenologyPatch; t_soi3 is
+/// ELM's soil layer 3. ELM's 1./6. is a single-precision expression.
+// ELM: PhenologyMod :: PerennialCropPhenology (one ppercropp patch)
+KOKKOS_INLINE_FUNCTION
+void PerennialCropPhenologyPatch(int p, const CropPatchData &cr, const BgcPatchData &pat, const CropPftParams &pft,
+                                 double leafcn, double leafcp, double leaf_long, double froot_long, double latdeg,
+                                 int jday, double dt, double dayspyr, double fracday, double t10, double t_soi3,
+                                 bool fan_to_bgc_crop) {
+  const double ndays_on = 20.0;
+  const CNStatePatch &cn = pat.cnstate;
+  const bool nh = latdeg > 0.0;
+  const int minplantjday = static_cast<int>(nh ? pft.minplantjday_nh : pft.minplantjday_sh);
+  const int maxplantjday = static_cast<int>(nh ? pft.maxplantjday_nh : pft.maxplantjday_sh);
+  const bool sugarcane = pft.sugarcane != 0.0;
+
+  cn.bglfr_leaf(p) = 0.0;
+  cn.bglfr_froot(p) = 0.0;
+  cn.bgtr(p) = 0.0;
+  cn.lgsf(p) = 0.0;
+  cr.crpyld(p) = 0.0;
+  cr.dmyield(p) = 0.0;
+
+  if (!cr.croplive(p)) {
+    if (t10 != SPVAL && cr.t_a10min(p) != SPVAL && t10 > pft.planttemp && cr.t_a10min(p) > pft.minplanttemp &&
+        jday >= minplantjday && jday <= maxplantjday) {
+      cr.croplive(p) = 1;
+      cr.gddmaturity(p) = pft.hybgdd;
+      cn.offset_flag(p) = 1.0;
+      cn.offset_counter(p) = dt;
+      cr.harvdate(p) = CROP_NOT_HARVESTED;
+      cr.harvday(p) = CROP_NOT_HARVESTED;
+      CropPlantSeed(p, cr, pat, leafcn, leafcp, dt);
+    }
+  }
+
+  if (cr.croplive(p)) {
+    if (cn.onset_flag(p) == 1.0) {
+      cn.onset_counter(p) = cn.onset_counter(p) - dt;
+      if (cr.nf.fert_counter(p) <= 0.0) {
+        cr.nf.synthfert(p) = 0.0;
+        cr.nf.manure(p) = 0.0;
+        cr.pf.fert_p(p) = 0.0;
+      } else {
+        cr.nf.fert_counter(p) = cr.nf.fert_counter(p) - dt;
+      }
+      // senescence: harvest this step
+      if (cn.onset_counter(p) <= 0.0 && (t10 != SPVAL && t10 < pft.senestemp)) {
+        cn.onset_flag(p) = 0.0;
+        cn.onset_counter(p) = 0.0;
+        cn.offset_flag(p) = 1.0;
+        cn.onset_gdd(p) = 0.0;
+        cn.offset_counter(p) = dt;
+        if (cr.harvdate(p) >= CROP_NOT_HARVESTED) cr.harvdate(p) = jday;
+        if (cr.harvday(p) >= CROP_NOT_HARVESTED) cr.harvday(p) = jday;
+        cr.croplive(p) = 0;
+        cn.bglfr_leaf(p) = 1.0 / (leaf_long * dayspyr * PHEN_SECSPDAY);
+        cn.bglfr_froot(p) = 1.0 / (froot_long * dayspyr * PHEN_SECSPDAY);
+      }
+    }
+
+    if (sugarcane) {
+      // ELM's test: the maximum's reset value is -spval, which passes it.
+      if (cr.t_ref2m_min_inst(p) != SPVAL && cr.t_ref2m_max_inst(p) != SPVAL)
+        cn.onset_gdd(p) = cn.onset_gdd(p) +
+                          (Kokkos::fmax(((cr.t_ref2m_min_inst(p) + cr.t_ref2m_max_inst(p)) / 2.0) -
+                                            (pft.baset + 273.15),
+                                        0.0)) *
+                              fracday;
+    }
+
+    if (cn.offset_flag(p) == 1.0) {
+      if (!sugarcane) {
+        if (cn.onset_gddflag(p) == 0.0) {
+          cn.onset_gddflag(p) = 1.0;
+          cn.onset_gdd(p) = 0.0;
+        }
+        if (cn.onset_gddflag(p) == 1.0 && t_soi3 > PHEN_TKFRZ)
+          cn.onset_gdd(p) = cn.onset_gdd(p) + (t_soi3 - PHEN_TKFRZ) * fracday;
+      }
+      if (cr.nyrs_crop_active(p) == 0)
+        cr.huileaf(p) = pft.lfemerg * cr.gddmaturity(p);
+      else
+        cr.huileaf(p) = pft.lfemerg * cr.gddmaturity(p) * static_cast<double>(1.0f / 6.0f);
+      if ((sugarcane && cn.onset_gdd(p) > cr.huileaf(p)) || (!sugarcane && cn.onset_gdd(p) > pft.gddmin)) {
+        cn.onset_flag(p) = 1.0;
+        cn.offset_flag(p) = 0.0;
+        cr.harvdate(p) = CROP_NOT_HARVESTED;
+        cr.harvday(p) = CROP_NOT_HARVESTED;
+        cn.onset_gddflag(p) = 0.0;
+        cn.onset_counter(p) = pft.min_days_senes * PHEN_SECSPDAY;
+        cr.nf.fert_counter(p) = ndays_on * PHEN_SECSPDAY;
+        cr.pf.fert_p(p) = cr.fertphosp(p) / cr.nf.fert_counter(p);
+        cr.nf.synthfert(p) = cr.fertnitro(p) / cr.nf.fert_counter(p);
+        if (!fan_to_bgc_crop)
+          cr.nf.manure(p) = (pft.manunitro * 1000.0) / cr.nf.fert_counter(p);
+        else
+          cr.nf.manure(p) = 0.0;
+      }
+    }
+  } else {
+    CropRevertSeed(p, cr, pat, leafcn, leafcp, dt);
+    cn.onset_counter(p) = 0.0;
+    pat.cs.base.leaf_xfer(p) = 0.0;
+    pat.ns.base.leaf_xfer(p) = pat.cs.base.leaf_xfer(p) / leafcn;
+    pat.ps.base.leaf_xfer(p) = pat.cs.base.leaf_xfer(p) / leafcp;
+  }
+}
+
 /// The harvest's yield and its fluxes to the 1-year product pool.
 // ELM: PhenologyMod :: CNCropHarvest (one pcropp patch)
 KOKKOS_INLINE_FUNCTION
@@ -578,6 +691,46 @@ void CNCropHarvestPatch(int p, const CropPatchData &cr, const BgcPatchData &pat,
     cr.pf.base.hrv_leaf_to_prod1(p) = pft.presharv * ((t1 * ps.leaf(p)) + pf.pool_to_leaf(p));
     cr.pf.base.hrv_livestem_to_prod1(p) = pft.presharv * ((t1 * ps.livestem(p)) + pf.pool_to_livestem(p));
     cr.pf.base.hrv_grain_to_prod1(p) = t1 * cr.ps.base.grain(p) + ppool_to_grainp;
+  }
+}
+
+/// A perennial's yield and its harvest fluxes to the 1-year product pool:
+/// leaf and stem, and sugarcane's grain (sucrose) pool.
+// ELM: PhenologyMod :: CNPerennialCropHarvest (one ppercropp patch)
+KOKKOS_INLINE_FUNCTION
+void CNPerennialCropHarvestPatch(int p, const CropPatchData &cr, const BgcPatchData &pat, const CropPftParams &pft,
+                                 double dt) {
+  const double cgrain = 0.447;
+  const double p01 = static_cast<double>(0.01f);  // ELM: a default-real 0.01
+  const CNStatePatch &cn = pat.cnstate;
+  if (cn.offset_flag(p) == 1.0 && cn.offset_counter(p) == dt) {
+    const double t1 = 1.0 / dt;
+    const bool sugarcane = pft.sugarcane != 0.0;
+    const VegElementState &cs = pat.cs.base, &ns = pat.ns.base, &ps = pat.ps.base;
+    const VegElementFlux &cf = pat.cf.base, &nf = pat.nf.base, &pf = pat.pf.base;
+    if (sugarcane) {
+      const double grainc = cr.cs.base.grain(p), cpool_to_grainc = cr.cf.base.pool_to_grain(p);
+      cr.crpyld(p) = (grainc + cpool_to_grainc * dt) * pft.fyield * pft.convfact / (cgrain * 1000);
+      cr.dmyield(p) = (grainc + cpool_to_grainc * dt) * pft.fyield * p01 / cgrain;
+    } else {
+      cr.crpyld(p) = pft.presharv *
+                     (cs.leaf(p) + cf.pool_to_leaf(p) * dt + cs.livestem(p) + cf.pool_to_livestem(p) * dt) *
+                     pft.convfact / (cgrain * 1000);
+      cr.dmyield(p) = pft.presharv *
+                      (cs.leaf(p) + cf.pool_to_leaf(p) * dt + cs.livestem(p) + cf.pool_to_livestem(p) * dt) * p01 /
+                      cgrain;
+    }
+    cr.cf.base.hrv_leaf_to_prod1(p) = pft.presharv * ((t1 * cs.leaf(p)) + cf.pool_to_leaf(p));
+    cr.cf.base.hrv_livestem_to_prod1(p) = pft.presharv * ((t1 * cs.livestem(p)) + cf.pool_to_livestem(p));
+    cr.nf.base.hrv_leaf_to_prod1(p) = pft.presharv * ((t1 * ns.leaf(p)) + nf.pool_to_leaf(p));
+    cr.nf.base.hrv_livestem_to_prod1(p) = pft.presharv * ((t1 * ns.livestem(p)) + nf.pool_to_livestem(p));
+    cr.pf.base.hrv_leaf_to_prod1(p) = pft.presharv * ((t1 * ps.leaf(p)) + pf.pool_to_leaf(p));
+    cr.pf.base.hrv_livestem_to_prod1(p) = pft.presharv * ((t1 * ps.livestem(p)) + pf.pool_to_livestem(p));
+    if (sugarcane) {
+      cr.cf.base.hrv_grain_to_prod1(p) = t1 * cr.cs.base.grain(p) + cr.cf.base.pool_to_grain(p);
+      cr.nf.base.hrv_grain_to_prod1(p) = t1 * cr.ns.base.grain(p) + cr.nf.base.pool_to_grain(p);
+      cr.pf.base.hrv_grain_to_prod1(p) = t1 * cr.ps.base.grain(p) + cr.pf.base.pool_to_grain(p);
+    }
   }
 }
 

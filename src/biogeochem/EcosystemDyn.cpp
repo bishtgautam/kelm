@@ -182,7 +182,7 @@ void NitrogenFert(const BgcInputs &in, const CropBgcRef &crop) {
     cc.fert_to_sminn(c) = P2CColumn(k0, np, bi.wtcol, cr.nf.synthfert);
     cc.fert_to_sminn(c) = cc.fert_to_sminn(c) + P2CColumn(k0, np, bi.wtcol, cr.nf.manure);
     for (int k = k0; k < k0 + np; ++k)
-      if (cr.pcrop(k) != 0) cr.nf.nfertilization(k) = cr.nf.synthfert(k) + cr.nf.manure(k);
+      if (cr.pcrop(k) != 0 || cr.ppercrop(k) != 0) cr.nf.nfertilization(k) = cr.nf.synthfert(k) + cr.nf.manure(k);
   });
 }
 
@@ -377,6 +377,8 @@ void Allocation1PlantNPDemand(BgcPatchData &pat, BgcColumnData &col, const BgcIn
         a.leafc = v.cs.base.leaf(k);
         a.livestemc = v.cs.base.livestem(k);
         a.frootc = v.cs.base.froot(k);
+        a.onset_gdd = v.cnstate.onset_gdd(k);
+        a.nyrs_crop_active = cr.nyrs_crop_active(k);
         a.aleafi = cr.aleafi(k);
         a.astemi = cr.astemi(k);
         a.aleaf = cr.aleaf(k);
@@ -911,6 +913,7 @@ void Phenology(BgcPatchData &pat, const BgcInputs &in, const BgcParams &p, const
     const CropPftParams &cp = crop_pft(itype(k));
     const bool woody = a.woody >= 1.0;
     const bool pcrop = crop_on && cr.pcrop(k) != 0;
+    const bool ppercrop = crop_on && cr.ppercrop(k) != 0;
     // ELM soil layer 3.
     const double t3 = t_soisno(c, 2), psi3 = soilpsi(c, 2);
     PhenologyClimatePatch(k, P.cnstate, t_ref2m(k), fracday, dayspyr);
@@ -927,8 +930,12 @@ void Phenology(BgcPatchData &pat, const BgcInputs &in, const BgcParams &p, const
                            jday, kmo, mcsec, dt, dayspyr, I.t10(k), t_ref2m(k), I.snow_depth(c), I.wf2(c),
                            I.forc_rain(c), /*fan_to_bgc_crop=*/false);
     }
+    if (ppercrop && doalb)
+      PerennialCropPhenologyPatch(k, cr, P, cp, a.leafcn, a.leafcp, pp.leaf_long, pp.froot_long, I.latdeg(c), jday, dt,
+                                  dayspyr, fracday, I.t10(k), t3, /*fan_to_bgc_crop=*/false);
     CNOnsetGrowthPatch(k, P, woody, dt, use_crop && cp.percrop == 1.0);
     if (pcrop) CNCropHarvestPatch(k, cr, P, cp, dt);
+    if (ppercrop) CNPerennialCropHarvestPatch(k, cr, P, cp, dt);
     if (crop_on && cp.iscft == 1.0)
       CNOffsetLitterfallCropPatch(k, cr, P, cp, dt);
     else
@@ -1729,7 +1736,7 @@ void CropIncrementYear(const CropBgcRef &crop, const BgcClock &clk) {
   if (!(clk.month == 1 && clk.day == 1 && clk.secs == 0) || clk.nstep == 0) return;
   const CropPatchData cr = crop.patch;
   Kokkos::parallel_for("CropIncrementYear", static_cast<int>(cr.pcrop.extent(0)), KOKKOS_LAMBDA(int k) {
-    if (cr.pcrop(k) != 0) cr.nyrs_crop_active(k) = cr.nyrs_crop_active(k) + 1;
+    if (cr.pcrop(k) != 0 || cr.ppercrop(k) != 0) cr.nyrs_crop_active(k) = cr.nyrs_crop_active(k) + 1;
   });
 }
 
@@ -1743,7 +1750,7 @@ void CNCropHarvestPftToColumn(const BgcInputs &in, const CropBgcRef &crop) {
   Kokkos::parallel_for("CNCropHarvestPftToColumn", static_cast<int>(cc.c.hrv_crop_to_prod1.extent(0)),
                        KOKKOS_LAMBDA(int c) {
     // ELM sums active patches; an inactive one's harvest fluxes are CNZero's
-    // 0 (CNCropHarvest runs on pcropp only), which adds nothing.
+    // 0 (the harvests run on pcropp and ppercropp only), which adds nothing.
     for (int k = pfirst(c); k < pfirst(c) + npatch(c); ++k) {
       CropHarvestPftToColumnElement(c, k, wtcol(k), cr.cf.base, cc.c);
       CropHarvestPftToColumnElement(c, k, wtcol(k), cr.nf.base, cc.n);

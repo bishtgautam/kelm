@@ -51,6 +51,10 @@ struct CropPftParams {
   double scereal = 0.0;        // kELM-only: 1 for ELM's nscereal or nscerealirrig
   double soybean = 0.0;        // kELM-only: 1 for ELM's nsoybean or nsoybeanirrig
   double nsoybean = 0.0;       // kELM-only: 1 for ELM's nsoybean alone (TotalNPDemand does not test nsoybeanirrig)
+  // Perennial crops.
+  double senestemp = 0.0;      // ELM: pftvarcon senestemp — 10-day mean temperature below which a perennial senesces [K]
+  double min_days_senes = 0.0; // ELM: pftvarcon min_days_senes — minimum days from onset to senescence
+  double sugarcane = 0.0;      // kELM-only: 1 for ELM's nsugarcane or nsugarcaneirrig
   // Allocation (C8).
   double arooti = 0.0;         // ELM: pftvarcon arooti — root allocation at emergence
   double arootf = 0.0;         // ELM: pftvarcon arootf — root allocation at maturity

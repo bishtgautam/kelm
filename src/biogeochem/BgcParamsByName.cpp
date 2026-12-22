@@ -264,6 +264,7 @@ const char *const kPftNames[] = {
     "mxmat",     "baset",      "mxtmp",      "manunitro", "presharv",  "fyield",    "convfact",
     "minplantjday_nh", "minplantjday_sh", "maxplantjday_nh", "maxplantjday_sh",
     "crop_wcereal", "crop_corn", "crop_scereal", "crop_soybean", "crop_nsoybean",
+    "senestemp", "min_days_senes", "crop_sugarcane",
     // Crop allocation (crop plan C8): CropPftParams.
     "arooti", "arootf", "aleaff", "astemf", "fleafi", "bfact", "declfact",
     "allconsl", "allconss", "fleafcn", "ffrootcn", "fstemcn", "graincn", "graincp"};
@@ -340,7 +341,7 @@ BgcParamStatus SetPft(BgcParams &p, const std::string &m, const double *v, int n
   if (m == "vegshape") vs(&VegStructPftParams::vegshape);
   if (m == "stocking") vs(&VegStructPftParams::stocking);
   if (m == "taper") vs(&VegStructPftParams::taper);
-  if (m == "iscft") { vs(&VegStructPftParams::iscft); cr(&CropPftParams::iscft); }
+  if (m == "iscft") { fi(&FirePftParams::iscft); vs(&VegStructPftParams::iscft); cr(&CropPftParams::iscft); }
   if (m == "laimx") vs(&VegStructPftParams::laimx);
   if (m == "ztopmx") vs(&VegStructPftParams::ztopmx);
   if (m == "sai_lai") vs(&VegStructPftParams::sai_lai);
@@ -368,6 +369,9 @@ BgcParamStatus SetPft(BgcParams &p, const std::string &m, const double *v, int n
   if (m == "crop_scereal") cr(&CropPftParams::scereal);
   if (m == "crop_soybean") cr(&CropPftParams::soybean);
   if (m == "crop_nsoybean") cr(&CropPftParams::nsoybean);
+  if (m == "senestemp") cr(&CropPftParams::senestemp);
+  if (m == "min_days_senes") cr(&CropPftParams::min_days_senes);
+  if (m == "crop_sugarcane") cr(&CropPftParams::sugarcane);
   if (m == "arooti") cr(&CropPftParams::arooti);
   if (m == "arootf") cr(&CropPftParams::arootf);
   if (m == "aleaff") cr(&CropPftParams::aleaff);

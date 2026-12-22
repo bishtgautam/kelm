@@ -62,6 +62,7 @@ struct FirePftParams {
   double climatezone = 0.0;  // ELM: veg_vp%climatezone
   double graminoid = 0.0;    // ELM: veg_vp%graminoid
   double crop = 0.0;         // ELM: veg_vp%crop
+  double iscft = 0.0;        // ELM: pftvarcon iscft (a perennial crop has crop = 0)
   double fsr_pft = 0.0;      // ELM: pftvarcon fsr_pft [m/s]
   double fd_pft = 0.0;       // ELM: pftvarcon fd_pft [hr]
   double cc_leaf = 0.0;      // ELM: veg_vp%cc_leaf
@@ -81,6 +82,16 @@ struct FirePftParams {
   double fr_fcel = 0.0;      // ELM: veg_vp%fr_fcel
   double fr_flig = 0.0;      // ELM: veg_vp%fr_flig
 };
+
+/// ELM's crop test in FireMod: crop == 1 .or. iscft.
+// kELM-only: an expression ELM repeats in FireArea and FireFluxes
+KOKKOS_INLINE_FUNCTION
+bool FireIsCrop(const FirePftParams &pp) { return pp.crop == 1 || pp.iscft == 1; }
+
+/// ELM's non-crop test in FireMod: crop == 0 .and. .not. iscft.
+// kELM-only: an expression ELM repeats in FireArea and FireFluxes
+KOKKOS_INLINE_FUNCTION
+bool FireIsNatural(const FirePftParams &pp) { return pp.crop == 0 && pp.iscft != 1; }
 
 /// One column's forcing and biophysical inputs to FireArea.
 // kELM-only: the gridcell, topounit and column values ELM's FireArea reads
@@ -145,13 +156,13 @@ void FireAreaColumn(int c, int k0, int np, const BgcPatchData &pat, const BgcCol
   cn.lfwt(c) = 0.0;
   for (int k = k0; k < k0 + np; ++k) {
     const FirePftParams &pp = fire_pft(itype(k));
-    if (pp.crop == 1) cn.cropf(c) = cn.cropf(c) + wtcol(k);
-    if (itype(k) != FIRE_NOVEG && pp.crop == 0) cn.lfwt(c) = cn.lfwt(c) + wtcol(k);
+    if (FireIsCrop(pp)) cn.cropf(c) = cn.cropf(c) + wtcol(k);
+    if (itype(k) != FIRE_NOVEG && FireIsNatural(pp)) cn.lfwt(c) = cn.lfwt(c) + wtcol(k);
   }
   col.cs.fuelc_crop(c) = 0.0;
   for (int k = k0; k < k0 + np; ++k) {
     const FirePftParams &pp = fire_pft(itype(k));
-    if (pp.crop == 1 && wtcol(k) > 0.0 && col.cs.leafc(c) > 0.0) {
+    if (FireIsCrop(pp) && wtcol(k) > 0.0 && col.cs.leafc(c) > 0.0) {
       col.cs.fuelc_crop(c) =
           col.cs.fuelc_crop(c) +
           (pat.cs.base.leaf(k) + pat.cs.base.leaf_storage(k) + pat.cs.base.leaf_xfer(k)) * wtcol(k) / cn.cropf(c) +
@@ -172,7 +183,7 @@ void FireAreaColumn(int c, int k0, int np, const BgcPatchData &pat, const BgcCol
   for (int k = k0; k < k0 + np; ++k) {
     const FirePftParams &pp = fire_pft(itype(k));
     const double wt = wtcol(k);
-    if (pp.crop == 0 && cn.cropf(c) < 1.0) {
+    if (FireIsNatural(pp) && cn.cropf(c) < 1.0) {
       // ELM aborts on a NaN btran2 here; a device kernel cannot.
       if (btran2(k) != SPVAL) {
         if (btran2(k) <= 1.0) {
@@ -234,7 +245,7 @@ void FireAreaColumn(int c, int k0, int np, const BgcPatchData &pat, const BgcCol
   for (int k = k0; k < k0 + np; ++k) {
     const FirePftParams &pp = fire_pft(itype(k));
     const double hdmlf = fo.forc_hdm;
-    if (fo.forc_t >= FIRE_TKFRZ && pp.crop == 1 && clk.kmo == cn.abm_lf(c) && fo.forc_rain + fo.forc_snow == 0.0 &&
+    if (fo.forc_t >= FIRE_TKFRZ && FireIsCrop(pp) && clk.kmo == cn.abm_lf(c) && fo.forc_rain + fo.forc_snow == 0.0 &&
         cnp.burndate(k) >= 999 && wtcol(k) > 0.0) {
       const double fhd = 0.04 + 0.96 * Kokkos::exp(-1.0 * FIRE_PI * Kokkos::pow(hdmlf / 350.0, 0.5));
       const double fgdp = 0.01 + 0.99 * Kokkos::exp(-1.0 * FIRE_PI * (gdp / 10.0));
@@ -313,7 +324,7 @@ void FireAreaColumn(int c, int k0, int np, const BgcPatchData &pat, const BgcCol
 // kELM-only: the first statements of ELM's FireFluxes patch loop (no transient land cover)
 KOKKOS_INLINE_FUNCTION
 double FireFluxesFraction(int c, const FirePftParams &pp, const CNStateColumn &cn) {
-  if (pp.crop == 0 && cn.cropf(c) < 1.0) return (cn.farea_burned(c) - cn.baf_crop(c)) / (1.0 - cn.cropf(c));
+  if (FireIsNatural(pp) && cn.cropf(c) < 1.0) return (cn.farea_burned(c) - cn.baf_crop(c)) / (1.0 - cn.cropf(c));
   if (cn.cropf(c) > 0.0) return cn.baf_crop(c) / cn.cropf(c);
   return 0.0;
 }

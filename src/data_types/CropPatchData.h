@@ -169,11 +169,13 @@ struct CropPatchData {
 
   // -- which patches the crop model runs on (C7).
   DECLARE_DEVICE_VIEW(1DI4, pcrop)  // ELM: filterMod filter%pcropp — 1 on an active prognostic annual crop patch
+  DECLARE_DEVICE_VIEW(1DI4, ppercrop)  // ELM: filterMod filter%ppercropp — 1 on an active prognostic perennial crop patch
 
   // -- 2-m temperature accumulators ELM keeps on veg_es under crop_prog (C7).
   DECLARE_DEVICE_VIEW(1DReal, trefav)            // ELM: accumulMod TREFAV_VALUE — hourly mean 2-m temperature, summed within the hour [K]
   DECLARE_DEVICE_VIEW(1DReal, t_ref2m_min)       // ELM: veg_es%t_ref2m_min — daily minimum of the hourly mean 2-m temperature [K]
   DECLARE_DEVICE_VIEW(1DReal, t_ref2m_min_inst)  // ELM: veg_es%t_ref2m_min_inst — running minimum within the day [K]
+  DECLARE_DEVICE_VIEW(1DReal, t_ref2m_max_inst)  // ELM: veg_es%t_ref2m_max_inst — running maximum within the day [K]
   DECLARE_DEVICE_VIEW(1DReal, t_a5min)           // ELM: veg_es%t_a5min — 5-day running mean of t_ref2m_min (TDM5) [K]
   DECLARE_DEVICE_VIEW(1DReal, t_a10min)          // ELM: veg_es%t_a10min — 10-day running mean of t_ref2m_min (TDM10) [K]
   DECLARE_DEVICE_VIEW(1DReal, gdd0)              // ELM: veg_es%gdd0 — growing degree-days base 0C [ddays]
@@ -258,10 +260,13 @@ struct CropPatchData {
     ALLOCATE_DEVICE_VIEW_INT(n_irrig_steps_left, Array1DI4, n)
     ALLOCATE_DEVICE_VIEW(irrig_rate, Array1DReal, n)
     ALLOCATE_DEVICE_VIEW_INT(pcrop, Array1DI4, n)
+    ALLOCATE_DEVICE_VIEW_INT(ppercrop, Array1DI4, n)
     // Accumulators at their init_value (TREFAV, GDD*: 0; TDM5/TDM10: TKFRZ).
     ALLOCATE_DEVICE_VIEW(trefav, Array1DReal, n)
     ALLOCATE_DEVICE_VIEW_SPVAL(t_ref2m_min, Array1DReal, n)
     ALLOCATE_DEVICE_VIEW_SPVAL(t_ref2m_min_inst, Array1DReal, n)
+    ALLOCATE_DEVICE_VIEW_UNINIT(t_ref2m_max_inst, Array1DReal, n)
+    Kokkos::deep_copy(t_ref2m_max_inst, -SPVAL);
     ALLOCATE_DEVICE_VIEW_UNINIT(t_a5min, Array1DReal, n)
     Kokkos::deep_copy(t_a5min, CROP_TKFRZ);
     ALLOCATE_DEVICE_VIEW_UNINIT(t_a10min, Array1DReal, n)

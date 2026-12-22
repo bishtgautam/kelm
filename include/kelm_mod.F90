@@ -9255,11 +9255,12 @@ module kelm_mod
       integer(c_int)        :: status
     end subroutine kELMSetCropIrrigation_C
 
-    subroutine kELMSetCropPhenologyInputs_C(elm, pcrop, fertnitro, fertphosp, length, status) &
+    subroutine kELMSetCropPhenologyInputs_C(elm, pcrop, ppercrop, fertnitro, fertphosp, length, status) &
         bind(C, name="kELMSetCropPhenologyInputs")
       import :: c_ptr, c_int
       type(c_ptr), value    :: elm
       type(c_ptr), value    :: pcrop
+      type(c_ptr), value    :: ppercrop
       type(c_ptr), value    :: fertnitro
       type(c_ptr), value    :: fertphosp
       integer(c_int), value :: length
@@ -17266,13 +17267,14 @@ contains
   end subroutine kELMSetCropIrrigation
 
   !> Crop phenology inputs per crop patch (crop plan C7).
-  subroutine kELMSetCropPhenologyInputs(elm, pcrop, fertnitro, fertphosp, length, status)
+  subroutine kELMSetCropPhenologyInputs(elm, pcrop, ppercrop, fertnitro, fertphosp, length, status)
     type(kELMType), intent(in) :: elm
-    integer(c_int), target, intent(in) :: pcrop(*)
+    integer(c_int), target, intent(in) :: pcrop(*), ppercrop(*)
     real(c_double), target, intent(in) :: fertnitro(*), fertphosp(*)
     integer(c_int), intent(in) :: length
     integer(c_int), intent(out) :: status
-    call kELMSetCropPhenologyInputs_C(elm%ptr, c_loc(pcrop), c_loc(fertnitro), c_loc(fertphosp), length, status)
+    call kELMSetCropPhenologyInputs_C(elm%ptr, c_loc(pcrop), c_loc(ppercrop), c_loc(fertnitro), c_loc(fertphosp), &
+        length, status)
   end subroutine kELMSetCropPhenologyInputs
 
   subroutine kELMFinishBgcParams(elm, status)

@@ -10,8 +10,8 @@
 ///
 /// Scalar KOKKOS_INLINE_FUNCTIONs on ELM's own inputs, graded by
 /// test_bgc_val (bgc_s1 -> bgc_s2). Configuration covered: nu_com = 'RD',
-/// natural PFTs and annual prognostic crops (crop plan C8; the perennial
-/// branch, percrop = 1, is C9a's), no C13/C14,
+/// natural PFTs and prognostic crops, annual and
+/// perennial (percrop = 1), no C13/C14,
 /// no PFLOTRAN (the RD uptake profiles calc_nuptake_prof/calc_puptake_prof
 /// feed only PFLOTRAN in this routine, so they are not computed here).
 ///
@@ -98,6 +98,8 @@ struct CropAllocPatch {
   double huileaf, huigrain, gddmaturity; // ELM: cnstate_vars%huileaf_patch, huigrain_patch, gddmaturity_patch
   double vf, cphase;                     // ELM: crop_vars%vf_patch, cphase_patch
   double leafc, livestemc, frootc;       // ELM: veg_cs%leafc, livestemc, frootc
+  double onset_gdd;                      // ELM: cnstate_vars%onset_gdd_patch
+  int nyrs_crop_active;                  // ELM: crop_vars%nyrs_crop_active_patch
   // In/out: kept where a branch does not set them.
   double aleafi, astemi, aleaf, astem;   // ELM: cnstate_vars%aleafi_patch, astemi_patch, aleaf_patch, astem_patch
   double aroot, arepr;                   // ELM: AllocationMod aroot, arepr
@@ -167,6 +169,45 @@ void CropAllocCoefficients(const CropPftParams &f, double leafcn, double livewdc
   }
 }
 
+/// The allocation coefficients of a live perennial crop: sugarcane by
+/// relative maturity, the grasses as an annual before grain fill. ELM's
+/// 0.6 is a single-precision literal.
+// ELM: AllocationMod :: TotalNPDemand (the croplive .and. percrop == 1 block)
+KOKKOS_INLINE_FUNCTION
+void PerennialCropAllocCoefficients(const CropPftParams &f, CropAllocPatch &a) {
+  if (f.sugarcane != 0.0) {
+    // ELM: TotalNPDemand rootd, sf1, ipf1, ecf2, ipf2, sf3, ipf3, ecf4, ipf4
+    const double rootd = 0.3, sf1 = 0.02, ipf1 = 1.0, ecf2 = 0.065, ipf2 = 10.0;
+    const double sf3 = 0.006, ipf3 = 5.0, ecf4 = 0.017, ipf4 = 10.0;
+    const double rmat = 100.0 * (a.onset_gdd / a.gddmaturity);
+    double aerial;
+    if (a.nyrs_crop_active == 0)
+      aerial = (1.0 - f.arootf) *
+               Kokkos::fmin(1.0, (1 - Kokkos::exp(-(rootd * static_cast<double>(0.6f) * rmat))));
+    else
+      aerial = (1.0 - f.arootf) * Kokkos::fmin(1.0, (1 - Kokkos::exp(-(rootd * rmat))));
+    a.aroot = 1.0 - aerial;
+    const double af1 = Kokkos::fmax(0.0, (rmat * sf1) - (ipf1 * sf1));
+    const double af2 = Kokkos::fmax(0.0, (1.0 - Kokkos::exp(-((rmat * ecf2) - (ipf2 * ecf2)))));
+    a.astem = Kokkos::fmin((1.0 - f.aleaff - f.arootf), (aerial * Kokkos::fmax(af1, af2)));
+    a.aleaf = Kokkos::fmax(1.e-5, (aerial - a.astem));
+    const double sipf3 = ipf1 + (100.0 - ipf1) * (ipf3 / 100.0);
+    const double sipf4 = ipf2 + (100.0 - ipf2) * (ipf4 / 100.0);
+    const double af3 = Kokkos::fmax(0.0, (rmat * sf3) - (sipf3 * sf3));
+    const double af4 = Kokkos::fmax(0.0, (1.0 - Kokkos::exp(-((rmat * ecf4) - (sipf4 * ecf4)))));
+    a.arepr = a.astem * Kokkos::fmax(0.0, Kokkos::fmax(af3, af4));
+    a.astem = a.astem - a.arepr;
+  } else {
+    a.arepr = 0.0;
+    a.aroot = Kokkos::fmax(
+        0.0, Kokkos::fmin(1.0, f.arooti - (f.arooti - f.arootf) * Kokkos::fmin(1.0, a.hui / a.gddmaturity)));
+    const double fleaf = f.fleafi * (Kokkos::exp(-f.bfact) - Kokkos::exp(-f.bfact * a.hui / a.gddmaturity)) /
+                         (Kokkos::exp(-f.bfact) - 1);
+    a.aleaf = Kokkos::fmax(1.e-5, (1.0 - a.aroot) * fleaf);
+    a.astem = 1.0 - a.arepr - a.aleaf - a.aroot;
+  }
+}
+
 /// Potential GPP, maintenance-respiration split, allometry and plant N/P
 /// demand of one soil patch. iscft: a prognostic crop patch; cp and a (read
 /// only then) are its crop parameters and members.
@@ -225,8 +266,11 @@ void TotalNPDemandPatch(const AllocPftParams &f, double dayscrecover, double dt,
   const double cpl = f.leafcp, cpfr = f.frootcp, cplw = f.livewdcp, cpdw = f.deadwdcp;
   double f5 = 0.0;
   if (iscft) {
-    if (a.croplive) {  // percrop == 0; the perennial branch is C9a's
-      CropAllocCoefficients(cp, f.leafcn, f.livewdcn, f.frootcn, dt, a);
+    if (a.croplive) {
+      if (cp.percrop == 1.0)
+        PerennialCropAllocCoefficients(cp, a);
+      else
+        CropAllocCoefficients(cp, f.leafcn, f.livewdcn, f.frootcn, dt, a);
       f1 = a.aroot / a.aleaf;
       f3 = a.astem / a.aleaf;
       f5 = a.arepr / a.aleaf;

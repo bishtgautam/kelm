@@ -162,7 +162,7 @@ STATE   crop:n_irrig_steps_left crop:irrig_rate
 INIT    crop:irrigated crop:irrig_tz_offset
 # Crop climate and CropType state (C7): ELM restarts all of them
 # (veg_es TDM*/GDD*/TREFAV accumulators, t_ref2m_min*, gdd*20; crop_vars).
-STATE   crop:trefav crop:t_ref2m_min crop:t_ref2m_min_inst crop:t_a5min crop:t_a10min
+STATE   crop:trefav crop:t_ref2m_min crop:t_ref2m_min_inst crop:t_ref2m_max_inst crop:t_a5min crop:t_a10min
 STATE   crop:gdd0 crop:gdd8 crop:gdd10 crop:gdd020 crop:gdd820 crop:gdd1020
 STATE   crop:nyrs_crop_active crop:croplive crop:cropplant crop:harvdate
 STATE   crop:gddplant crop:gddtsoi crop:vf crop:cphase crop:cvt crop:cvp
@@ -171,7 +171,7 @@ STATE   crop:lt50 crop:wdd crop:accfsurv crop:countfsurv crop:fsurv crop:tcrown
 STATE   crop:rateh crop:rated crop:rater crop:rates
 STATE   crop:xt crop:xp crop:xt_bar crop:xp_bar crop:prev_xt_bar crop:prev_xp_bar
 STATE   crop:p2ETo crop:p2ETo_bar crop:prev_p2ETo_bar crop:P2E_rm crop:ETo
-INIT    crop:pcrop crop:fertnitro crop:fertphosp
+INIT    crop:pcrop crop:ppercrop crop:fertnitro crop:fertphosp
 # cnstate_vars' crop members and the fertilizer state: ELM restarts them.
 STATE   crop:idop crop:gddmaturity crop:huileaf crop:huigrain crop:cumvd crop:hdidx
 STATE   crop:nf.fert_counter crop:nf.synthfert crop:nf.manure crop:pf.fert_p

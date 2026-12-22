@@ -2479,11 +2479,11 @@ KELM_EXTERN void kELMSetCropStepActive(kELMType elm, int on, kELMErrorCode *stat
 KELM_EXTERN void kELMSetCropIrrigation(kELMType elm, const int *irrigated, const int *tz_offset,
                                        int length, int irrigate, kELMErrorCode *status);
 /// Crop phenology inputs (crop plan C7), per crop patch: ELM's pcropp
-/// filter (1 on an active prognostic annual crop patch) and the season's
-/// fertilizer, fert_cft and fert_p_cft of the patch's cell and type [g/m2].
+/// and ppercropp filters (1 on an active prognostic annual / perennial crop
+/// patch) and the season's fertilizer, fert_cft and fert_p_cft of the patch's cell and type [g/m2].
 /// Needs kELMAllocateCrop.
-KELM_EXTERN void kELMSetCropPhenologyInputs(kELMType elm, const int *pcrop, const double *fertnitro,
-                                            const double *fertphosp, int length, kELMErrorCode *status);
+KELM_EXTERN void kELMSetCropPhenologyInputs(kELMType elm, const int *pcrop, const int *ppercrop,
+                                            const double *fertnitro, const double *fertphosp, int length, kELMErrorCode *status);
 /// Natural columns' and patches' forcing / static parameters from their cell.
 KELM_EXTERN void kELMGatherNaturalForcing(kELMType elm, kELMErrorCode *status);
 KELM_EXTERN void kELMGatherNaturalStatics(kELMType elm, kELMErrorCode *status);
