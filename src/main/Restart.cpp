@@ -292,6 +292,25 @@ const RestartField *FieldAt(_p_kELM &elm, int i, RestartField &scratch) {
 
 } // namespace
 
+namespace KELM {
+/// One soil surface's volumetric soil water, from its liquid and ice.
+// ELM: ColumnDataType :: col_ws_restart (flag == 'read', volumetric soil water)
+void RebuildH2osoiVol(const NaturalColumnData &col, int nc) {
+  if (nc <= 0) return;
+  const auto liq = col.snowsoil.h2osoi_liq_soi;
+  const auto ice = col.snowsoil.h2osoi_ice_soi;
+  const auto dz = col.thermal.dz_soi;
+  const auto vol = col.h2osoi_vol;
+  const int nl = static_cast<int>(Kokkos::min(vol.extent(1), dz.extent(1)));
+  Kokkos::parallel_for(
+      "RestartRebuildH2osoiVol", nc, KOKKOS_LAMBDA(const int c) {
+        for (int j = 0; j < nl; ++j)
+          vol(c, j) = liq(c, j) / (dz(c, j) * DENH2O) + ice(c, j) / (dz(c, j) * DENICE);
+      });
+  Kokkos::fence();
+}
+} // namespace KELM
+
 extern "C" {
 
 void kELMRestartFieldCount(kELMType elm, int *count, kELMErrorCode *status) {
@@ -437,17 +456,8 @@ void kELMRestartRebuildH2osoiVol(kELMType elm, kELMErrorCode *status) {
     return;
   }
   try {
-    const auto liq = elm->naturalCol.snowsoil.h2osoi_liq_soi;
-    const auto ice = elm->naturalCol.snowsoil.h2osoi_ice_soi;
-    const auto dz = elm->naturalCol.thermal.dz_soi;
-    const auto vol = elm->naturalCol.h2osoi_vol;
-    const int nl = static_cast<int>(Kokkos::min(vol.extent(1), dz.extent(1)));
-    Kokkos::parallel_for(
-        "RestartRebuildH2osoiVol", elm->numNaturalColumns, KOKKOS_LAMBDA(const int c) {
-          for (int j = 0; j < nl; ++j)
-            vol(c, j) = liq(c, j) / (dz(c, j) * KELM::DENH2O) + ice(c, j) / (dz(c, j) * KELM::DENICE);
-        });
-    Kokkos::fence();
+    KELM::RebuildH2osoiVol(elm->naturalCol, elm->numNaturalColumns);
+    if (elm->cropAllocated) KELM::RebuildH2osoiVol(elm->cropCol, elm->numCropColumns);
     *status = KELM_SUCCESS;
   } catch (...) { *status = KELM_ERR_INTERNAL; }
 }
