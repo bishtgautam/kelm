@@ -567,7 +567,7 @@ void CNCropHarvestPatch(int p, const CropPatchData &cr, const BgcPatchData &pat,
   if (cn.offset_flag(p) == 1.0 && cn.offset_counter(p) == dt) {
     const double t1 = 1.0 / dt;
     const double cpool_to_grainc = 0.0, npool_to_grainn = 0.0, ppool_to_grainp = 0.0;  // C8
-    const double grainc = pat.cs.base.grain(p);
+    const double grainc = cr.cs.base.grain(p);
     cr.crpyld(p) = (grainc + cpool_to_grainc * dt) * pft.fyield * pft.convfact / (cgrain * 1000);
     cr.dmyield(p) = (grainc + cpool_to_grainc * dt) * pft.fyield * static_cast<double>(0.01f) / cgrain;
     const VegElementState &cs = pat.cs.base, &ns = pat.ns.base, &ps = pat.ps.base;
@@ -577,10 +577,10 @@ void CNCropHarvestPatch(int p, const CropPatchData &cr, const BgcPatchData &pat,
     cr.cf.base.hrv_grain_to_prod1(p) = t1 * grainc + cpool_to_grainc;
     cr.nf.base.hrv_leaf_to_prod1(p) = pft.presharv * ((t1 * ns.leaf(p)) + nf.pool_to_leaf(p));
     cr.nf.base.hrv_livestem_to_prod1(p) = pft.presharv * ((t1 * ns.livestem(p)) + nf.pool_to_livestem(p));
-    cr.nf.base.hrv_grain_to_prod1(p) = t1 * ns.grain(p) + npool_to_grainn;
+    cr.nf.base.hrv_grain_to_prod1(p) = t1 * cr.ns.base.grain(p) + npool_to_grainn;
     cr.pf.base.hrv_leaf_to_prod1(p) = pft.presharv * ((t1 * ps.leaf(p)) + pf.pool_to_leaf(p));
     cr.pf.base.hrv_livestem_to_prod1(p) = pft.presharv * ((t1 * ps.livestem(p)) + pf.pool_to_livestem(p));
-    cr.pf.base.hrv_grain_to_prod1(p) = t1 * ps.grain(p) + ppool_to_grainp;
+    cr.pf.base.hrv_grain_to_prod1(p) = t1 * cr.ps.base.grain(p) + ppool_to_grainp;
   }
 }
 
@@ -625,10 +625,11 @@ void CNOffsetLitterfallCropPatch(int p, const CropPatchData &cr, const BgcPatchD
 /// The harvest's removal from the crop's live pools, one element.
 // ELM: CarbonStateUpdate2Mod :: CarbonStateUpdate2h (and N, P), the iscft block
 KOKKOS_INLINE_FUNCTION
-void CropHarvestStateUpdate2h(int p, double dt, const VegElementState &s, const CropElementFlux &f) {
+void CropHarvestStateUpdate2h(int p, double dt, const VegElementState &s, const CropElementState &cr,
+                              const CropElementFlux &f) {
   s.livestem(p) = s.livestem(p) - f.hrv_livestem_to_prod1(p) * dt;
   s.leaf(p) = s.leaf(p) - f.hrv_leaf_to_prod1(p) * dt;
-  s.grain(p) = s.grain(p) - f.hrv_grain_to_prod1(p) * dt;
+  cr.grain(p) = cr.grain(p) - f.hrv_grain_to_prod1(p) * dt;
 }
 
 /// The crop's live stem litter onto its column at level j, one element,

@@ -18,9 +18,13 @@ constexpr double CROP_TKFRZ = 273.15;
 /// struct, the same type for C, N and P.
 // kELM-only: ELM keeps these on veg_cs/ns/ps and veg_cf/nf/pf of every patch
 struct CropElementState {
+  DECLARE_DEVICE_VIEW(1DReal, grain)             // ELM: veg_cs%grainc, veg_ns%grainn, veg_ps%grainp — grain pool [g/m2]
   DECLARE_DEVICE_VIEW(1DReal, cropseed_deficit)  // ELM: veg_cs%cropseedc_deficit, veg_ns%cropseedn_deficit, veg_ps%cropseedp_deficit — seed used, to be repaid (negative) [g/m2]
   CropElementState() = default;
-  explicit CropElementState(int n) { ALLOCATE_DEVICE_VIEW(cropseed_deficit, Array1DReal, n) }
+  explicit CropElementState(int n) {
+    ALLOCATE_DEVICE_VIEW(grain, Array1DReal, n)
+    ALLOCATE_DEVICE_VIEW(cropseed_deficit, Array1DReal, n)
+  }
 };
 
 // kELM-only: ELM keeps these on veg_cf/nf/pf of every patch
@@ -60,8 +64,16 @@ struct CropPhosphorusState { CropElementState base; CropPhosphorusState() = defa
 struct CropCarbonFlux {
   CropElementFlux base;
   DECLARE_DEVICE_VIEW(1DReal, xsmrpool_to_atm)  // ELM: veg_cf%xsmrpool_to_atm — excess MR pool sent to the atmosphere after harvest [gC/m2/s]
+  DECLARE_DEVICE_VIEW(1DReal, grain_mr)     // ELM: veg_cf%grain_mr — grain maintenance respiration [gC/m2/s]
+  DECLARE_DEVICE_VIEW(1DReal, grain_curmr)  // ELM: veg_cf%grain_curmr — grain MR from current GPP [gC/m2/s]
+  DECLARE_DEVICE_VIEW(1DReal, grain_xsmr)   // ELM: veg_cf%grain_xsmr — grain MR from storage [gC/m2/s]
   CropCarbonFlux() = default;
-  explicit CropCarbonFlux(int n) : base(n) { ALLOCATE_DEVICE_VIEW(xsmrpool_to_atm, Array1DReal, n) }
+  explicit CropCarbonFlux(int n) : base(n) {
+    ALLOCATE_DEVICE_VIEW(xsmrpool_to_atm, Array1DReal, n)
+    ALLOCATE_DEVICE_VIEW(grain_mr, Array1DReal, n)
+    ALLOCATE_DEVICE_VIEW(grain_curmr, Array1DReal, n)
+    ALLOCATE_DEVICE_VIEW(grain_xsmr, Array1DReal, n)
+  }
 };
 
 // kELM-only: the crop part of ELM's veg_nf
@@ -116,7 +128,7 @@ struct CropColumnData {
 /// Natural patches never carry them. Allocated with the crop surface
 /// (kELMAllocateCrop); empty otherwise, so the restart writer and reader
 /// skip it. Irrigation (C6), then the crop climate and phenology state and
-/// the crop parts of the C/N/P records (C7); the grain pools follow with C8.
+/// the crop parts of the C/N/P records (C7), the grain pools among them (CP-11).
 ///
 /// Allocation values are ELM's cold-start values (veg_es_init, CropType
 /// InitAllocate, and the accumulators' init_value in init_acc_buffer_veg_es

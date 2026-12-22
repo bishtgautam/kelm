@@ -177,6 +177,8 @@ STATE   crop:idop crop:gddmaturity crop:huileaf crop:huigrain crop:cumvd crop:hd
 STATE   crop:nf.fert_counter crop:nf.synthfert crop:nf.manure crop:pf.fert_p
 # Seed deficit: restarted (veg_cs/ns/ps cropseed*_deficit); the column one is
 # its p2c, recomputed in the state summary.
+# Grain pools (veg_cs/ns/ps grain*): restarted.
+STATE   crop:cs.base.grain crop:ns.base.grain crop:ps.base.grain
 STATE   crop:cs.base.cropseed_deficit crop:ns.base.cropseed_deficit crop:ps.base.cropseed_deficit
 SCRATCH cropcolumn:c.cropseed_deficit cropcolumn:n.cropseed_deficit cropcolumn:p.cropseed_deficit
 # Crop fluxes: zeroed by CNZero every step, set and read within it.

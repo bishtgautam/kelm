@@ -52,7 +52,6 @@ struct VegElementState {
   DECLARE_DEVICE_VIEW(1DReal, froot)      // ELM: veg_cs%frootc, veg_ns%frootn, veg_ps%frootp — fine root pool
   DECLARE_DEVICE_VIEW(1DReal, livestem)   // ELM: veg_cs%livestemc, veg_ns%livestemn, veg_ps%livestemp — live stem pool
   DECLARE_DEVICE_VIEW(1DReal, livecroot)  // ELM: veg_cs%livecrootc, veg_ns%livecrootn, veg_ps%livecrootp — live coarse root pool
-  DECLARE_DEVICE_VIEW(1DReal, grain)      // ELM: veg_cs%grainc, veg_ns%grainn, veg_ps%grainp — grain pool (crop; 0 on non-crop patches)
   DECLARE_DEVICE_VIEW(1DReal, pool)       // ELM: veg_cs%cpool, veg_ns%npool, veg_ps%ppool — temporary plant pool (photosynthate C; available N, P)
   DECLARE_DEVICE_VIEW(1DReal, leaf_storage) // ELM: veg_cs%leafc_storage, veg_ns%leafn_storage, veg_ps%leafp_storage — storage pool
   DECLARE_DEVICE_VIEW(1DReal, leaf_xfer) // ELM: veg_cs%leafc_xfer, veg_ns%leafn_xfer, veg_ps%leafp_xfer — transfer pool
@@ -80,7 +79,6 @@ struct VegElementState {
     ALLOCATE_DEVICE_VIEW_SPVAL(froot,     Array1DReal, n)
     ALLOCATE_DEVICE_VIEW_SPVAL(livestem,  Array1DReal, n)
     ALLOCATE_DEVICE_VIEW_SPVAL(livecroot, Array1DReal, n)
-    ALLOCATE_DEVICE_VIEW_SPVAL(grain,     Array1DReal, n)
     ALLOCATE_DEVICE_VIEW_SPVAL(pool,      Array1DReal, n)
     ALLOCATE_DEVICE_VIEW_SPVAL(leaf_storage, Array1DReal, n)
     ALLOCATE_DEVICE_VIEW_SPVAL(leaf_xfer, Array1DReal, n)

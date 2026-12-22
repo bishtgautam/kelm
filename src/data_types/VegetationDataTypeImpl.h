@@ -51,7 +51,7 @@ void VegCfSummaryPatch(int p, const VegCarbonFlux &cf, bool iscft, const CropCar
   cf.livestem_mr(p) = cf.livestem_curmr(p) + cf.livestem_xsmr(p);
   cf.livecroot_mr(p) = cf.livecroot_curmr(p) + cf.livecroot_xsmr(p);
   cf.mr(p) = cf.leaf_mr(p) + cf.froot_mr(p) + cf.livestem_mr(p) + cf.livecroot_mr(p);
-  if (iscft) cf.mr(p) = cf.mr(p) + cf.grain_mr(p);
+  if (iscft) cf.mr(p) = cf.mr(p) + cr.grain_mr(p);
   cf.current_gr(p) = cf.cpool_leaf_gr(p) + cf.cpool_froot_gr(p) + cf.cpool_livestem_gr(p) + cf.cpool_deadstem_gr(p) +
                      cf.cpool_livecroot_gr(p) + cf.cpool_deadcroot_gr(p);
   cf.transfer_gr(p) = cf.transfer_leaf_gr(p) + cf.transfer_froot_gr(p) + cf.transfer_livestem_gr(p) +
@@ -105,19 +105,18 @@ void VegCfSummaryPatch(int p, const VegCarbonFlux &cf, bool iscft, const CropCar
   if (iscft) cf.woodc_loss(p) = cf.woodc_loss(p) + cr.base.hrv_grain_to_prod1(p) + cr.base.hrv_livestem_to_prod1(p);
 }
 
-/// Non-crop patches (no grain pools).
 // ELM: VegetationDataType :: veg_cs_Summary (the patch loop)
 KOKKOS_INLINE_FUNCTION
-/// iscft: a prognostic crop patch; its grain pool counts as displayed C
-/// (grain storage and transfer are C8's).
-void VegCsSummaryPatch(int p, const VegCarbonState &cs, bool iscft) {
+/// iscft: a prognostic crop patch; its grain pool (cr, read only then)
+/// counts as displayed C (grain storage and transfer are C8's).
+void VegCsSummaryPatch(int p, const VegCarbonState &cs, bool iscft, const CropElementState &cr) {
   const VegElementState &s = cs.base;
   s.dispveg(p) = s.leaf(p) + s.froot(p) + s.livestem(p) + s.deadstem(p) + s.livecroot(p) + s.deadcroot(p);
   s.storveg(p) = s.pool(p) + s.leaf_storage(p) + s.froot_storage(p) + s.livestem_storage(p) + s.deadstem_storage(p) +
                  s.livecroot_storage(p) + s.deadcroot_storage(p) + s.leaf_xfer(p) + s.froot_xfer(p) +
                  s.livestem_xfer(p) + s.deadstem_xfer(p) + s.livecroot_xfer(p) + s.deadcroot_xfer(p) +
                  cs.gresp_storage(p) + cs.gresp_xfer(p);
-  if (iscft) s.dispveg(p) = s.dispveg(p) + s.grain(p);
+  if (iscft) s.dispveg(p) = s.dispveg(p) + cr.grain(p);
   s.totveg(p) = s.dispveg(p) + s.storveg(p);
   s.totpft(p) = s.totveg(p) + cs.xsmrpool(p) + s.trunc(p);
   cs.woodc(p) = s.deadstem(p) + s.livestem(p) + s.deadcroot(p) + s.livecroot(p);
@@ -125,16 +124,17 @@ void VegCsSummaryPatch(int p, const VegCarbonState &cs, bool iscft) {
                       s.livestem_xfer(p) + s.deadstem(p) + s.deadstem_storage(p) + s.deadstem_xfer(p);
 }
 
-/// N or P, non-crop patches.
+/// N or P; iscft and cr as in VegCsSummaryPatch.
 // ELM: VegetationDataType :: veg_ns_Summary, veg_ps_Summary (the patch loop)
 KOKKOS_INLINE_FUNCTION
-void VegNutrientStateSummaryPatch(int p, const VegElementState &s, const VegNutrientState &n, bool iscft) {
+void VegNutrientStateSummaryPatch(int p, const VegElementState &s, const VegNutrientState &n, bool iscft,
+                                  const CropElementState &cr) {
   s.dispveg(p) = s.leaf(p) + s.froot(p) + s.livestem(p) + s.deadstem(p) + s.livecroot(p) + s.deadcroot(p);
   s.storveg(p) = s.leaf_storage(p) + s.froot_storage(p) + s.livestem_storage(p) + s.deadstem_storage(p) +
                  s.livecroot_storage(p) + s.deadcroot_storage(p) + s.leaf_xfer(p) + s.froot_xfer(p) +
                  s.livestem_xfer(p) + s.deadstem_xfer(p) + s.livecroot_xfer(p) + s.deadcroot_xfer(p) + s.pool(p) +
                  n.retrans(p);
-  if (iscft) s.dispveg(p) = s.dispveg(p) + s.grain(p);
+  if (iscft) s.dispveg(p) = s.dispveg(p) + cr.grain(p);
   s.totveg(p) = s.dispveg(p) + s.storveg(p);
   s.totpft(p) = s.totveg(p) + s.trunc(p);
 }

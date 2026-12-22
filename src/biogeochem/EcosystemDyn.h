@@ -42,7 +42,7 @@ void NitrogenFixation(BgcColumnData &col, const BgcParams &p, const BgcClock &cl
 /// leaf/froot/livestem/livecroot/grain_mr and xr are in/out (CNZero's 0).
 // ELM: MaintenanceRespMod :: MaintenanceResp
 void MaintenanceResp(BgcPatchData &pat, const BgcColumnData &col, const BgcInputs &in,
-                     const BgcParams &p);
+                     const BgcParams &p, const CropBgcRef &crop = CropBgcRef());
 
 // Group (b).
 // ELM: DecompCascadeCNMod :: decomp_rate_constants_cn
@@ -53,7 +53,7 @@ void DecompVertProfiles(BgcPatchData &pat, BgcColumnData &col, const BgcInputs &
                         const BgcParams &p);
 // ELM: AllocationMod :: Allocation1_PlantNPDemand
 void Allocation1PlantNPDemand(BgcPatchData &pat, BgcColumnData &col, const BgcInputs &in,
-                              const BgcParams &p, const BgcClock &clk);
+                              const BgcParams &p, const BgcClock &clk, const CropBgcRef &crop = CropBgcRef());
 
 // Group (c).
 // ELM: SoilLittDecompMod :: SoilLittDecompAlloc (potential fluxes, before nitrif_denitrif)

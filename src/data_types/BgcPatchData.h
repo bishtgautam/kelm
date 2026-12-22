@@ -81,17 +81,14 @@ struct VegCarbonFlux {
   DECLARE_DEVICE_VIEW(1DReal, froot_mr)                // ELM: veg_cf%froot_mr — fine root maintenance respiration
   DECLARE_DEVICE_VIEW(1DReal, livestem_mr)             // ELM: veg_cf%livestem_mr — live stem maintenance respiration
   DECLARE_DEVICE_VIEW(1DReal, livecroot_mr)            // ELM: veg_cf%livecroot_mr — live coarse root maintenance respiration
-  DECLARE_DEVICE_VIEW(1DReal, grain_mr)                // ELM: veg_cf%grain_mr — grain maintenance respiration (crop; 0 on non-crop patches)
   DECLARE_DEVICE_VIEW(1DReal, leaf_curmr)              // ELM: veg_cf%leaf_curmr — leaf MR from current GPP
   DECLARE_DEVICE_VIEW(1DReal, froot_curmr)             // ELM: veg_cf%froot_curmr — fine root MR from current GPP
   DECLARE_DEVICE_VIEW(1DReal, livestem_curmr)          // ELM: veg_cf%livestem_curmr — live stem MR from current GPP
   DECLARE_DEVICE_VIEW(1DReal, livecroot_curmr)         // ELM: veg_cf%livecroot_curmr — live coarse root MR from current GPP
-  DECLARE_DEVICE_VIEW(1DReal, grain_curmr)             // ELM: veg_cf%grain_curmr — grain MR from current GPP
   DECLARE_DEVICE_VIEW(1DReal, leaf_xsmr)               // ELM: veg_cf%leaf_xsmr — leaf MR from storage
   DECLARE_DEVICE_VIEW(1DReal, froot_xsmr)              // ELM: veg_cf%froot_xsmr — fine root MR from storage
   DECLARE_DEVICE_VIEW(1DReal, livestem_xsmr)           // ELM: veg_cf%livestem_xsmr — live stem MR from storage
   DECLARE_DEVICE_VIEW(1DReal, livecroot_xsmr)          // ELM: veg_cf%livecroot_xsmr — live coarse root MR from storage
-  DECLARE_DEVICE_VIEW(1DReal, grain_xsmr)              // ELM: veg_cf%grain_xsmr — grain MR from storage
   DECLARE_DEVICE_VIEW(1DReal, gresp_storage_to_xfer) // ELM: veg_cf%gresp_storage_to_xfer — growth respiration storage to transfer
   DECLARE_DEVICE_VIEW(1DReal, prev_leafc_to_litter) // ELM: veg_cf%prev_leafc_to_litter — leaf C litterfall of the previous step
   DECLARE_DEVICE_VIEW(1DReal, prev_frootc_to_litter) // ELM: veg_cf%prev_frootc_to_litter — fine root C litterfall of the previous step
@@ -162,17 +159,14 @@ struct VegCarbonFlux {
     ALLOCATE_DEVICE_VIEW_SPVAL(froot_mr,               Array1DReal, n)
     ALLOCATE_DEVICE_VIEW_SPVAL(livestem_mr,            Array1DReal, n)
     ALLOCATE_DEVICE_VIEW_SPVAL(livecroot_mr,           Array1DReal, n)
-    ALLOCATE_DEVICE_VIEW_SPVAL(grain_mr,               Array1DReal, n)
     ALLOCATE_DEVICE_VIEW_SPVAL(leaf_curmr,             Array1DReal, n)
     ALLOCATE_DEVICE_VIEW_SPVAL(froot_curmr,            Array1DReal, n)
     ALLOCATE_DEVICE_VIEW_SPVAL(livestem_curmr,         Array1DReal, n)
     ALLOCATE_DEVICE_VIEW_SPVAL(livecroot_curmr,        Array1DReal, n)
-    ALLOCATE_DEVICE_VIEW_SPVAL(grain_curmr,            Array1DReal, n)
     ALLOCATE_DEVICE_VIEW_SPVAL(leaf_xsmr,              Array1DReal, n)
     ALLOCATE_DEVICE_VIEW_SPVAL(froot_xsmr,             Array1DReal, n)
     ALLOCATE_DEVICE_VIEW_SPVAL(livestem_xsmr,          Array1DReal, n)
     ALLOCATE_DEVICE_VIEW_SPVAL(livecroot_xsmr,         Array1DReal, n)
-    ALLOCATE_DEVICE_VIEW_SPVAL(grain_xsmr,             Array1DReal, n)
     ALLOCATE_DEVICE_VIEW_SPVAL(gresp_storage_to_xfer, Array1DReal, n)
     ALLOCATE_DEVICE_VIEW_SPVAL(prev_leafc_to_litter, Array1DReal, n)
     ALLOCATE_DEVICE_VIEW_SPVAL(prev_frootc_to_litter, Array1DReal, n)

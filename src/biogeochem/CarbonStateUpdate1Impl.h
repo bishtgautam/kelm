@@ -107,7 +107,7 @@ void CarbonStateUpdate1Patch(int p, const BgcPatchData &pat, bool woody, double 
   }
   if (iscft) {
     s.pool(p) = s.pool(p) - cf.livestem_curmr(p) * dt;
-    s.pool(p) = s.pool(p) - cf.grain_curmr(p) * dt;
+    s.pool(p) = s.pool(p) - cr.cf.grain_curmr(p) * dt;
   }
   s.pool(p) = s.pool(p) - cf.xr(p) * dt;
   cs.xsmrpool(p) = cs.xsmrpool(p) + cf.cpool_to_xsmrpool(p) * dt;
@@ -120,7 +120,7 @@ void CarbonStateUpdate1Patch(int p, const BgcPatchData &pat, bool woody, double 
   }
   if (iscft) {
     cs.xsmrpool(p) = cs.xsmrpool(p) - cf.livestem_xsmr(p) * dt;
-    cs.xsmrpool(p) = cs.xsmrpool(p) - cf.grain_xsmr(p) * dt;
+    cs.xsmrpool(p) = cs.xsmrpool(p) - cr.cf.grain_xsmr(p) * dt;
     if (cr.harvdate(p) < CROP_NOT_HARVESTED) {  // beginning at harvest, send to atm
       cr.cf.xsmrpool_to_atm(p) = cr.cf.xsmrpool_to_atm(p) + cs.xsmrpool(p) / dt;
       cs.xsmrpool(p) = cs.xsmrpool(p) - cr.cf.xsmrpool_to_atm(p) * dt;

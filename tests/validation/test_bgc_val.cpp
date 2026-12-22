@@ -260,6 +260,7 @@ struct Bench {
   KELM::BgcParams par;
   KELM::BgcClock clk;
   KELM::SoilLittDecompAllocData loc;
+  KELM::CropBgcRef crop;  // on; its branches are taken where the PFT is iscft
 
   Bench(const BgcRecording &rec, int ts, const std::string &tag) {
     const bool has_full = rec.Has(rec.init_ts, "bgc_init:nlevdecomp_full");
@@ -277,6 +278,9 @@ struct Bench {
     col = KELM::BgcColumnData(nc, dims);
     in = KELM::BgcInputs(np, nc);
     loc = KELM::SoilLittDecompAllocData(nc, dims);
+    crop.on = true;
+    crop.patch = KELM::CropPatchData(np);
+    crop.column = KELM::CropColumnData(nc);
     // Topology: a column's patches must be contiguous, as in ELM.
     pcol.assign(np, -1);
     std::vector<int> first(nc, -1), count(nc, 0);
@@ -448,9 +452,9 @@ void FillMr(const BgcRecording &rec, int ts, Bench &b) {
     Put(b.pat.ns.base.froot, k, rec.d(ts, s0, "veg_ns%frootn")[k]);
     Put(b.pat.ns.base.livestem, k, rec.d(ts, s0, "veg_ns%livestemn")[k]);
     Put(b.pat.ns.base.livecroot, k, rec.d(ts, s0, "veg_ns%livecrootn")[k]);
-    Put(b.pat.ns.base.grain, k, rec.d(ts, s0, "veg_ns%grainn")[k]);
+    Put(b.crop.patch.ns.base.grain, k, rec.d(ts, s0, "veg_ns%grainn")[k]);
     for (const auto &v : {b.pat.cf.leaf_mr, b.pat.cf.froot_mr, b.pat.cf.livestem_mr,
-                          b.pat.cf.livecroot_mr, b.pat.cf.grain_mr, b.pat.cf.xr})
+                          b.pat.cf.livecroot_mr, b.crop.patch.cf.grain_mr, b.pat.cf.xr})
       Put(v, k, 0.0);  // CNZero
   }
 }
@@ -494,14 +498,14 @@ TEST_P(BgcGroupA, DepositionFixationMaintenanceResp) {
     }
     // Patches.
     FillMr(rec, ts, b);
-    KELM::MaintenanceResp(b.pat, b.col, b.in, b.par);
+    KELM::MaintenanceResp(b.pat, b.col, b.in, b.par, b.crop);
     const KELM::VegCarbonFlux &cf = b.pat.cf;
     for (int k = 0; k < b.np; ++k) {
       w.Add("leaf_mr", Get(cf.leaf_mr, k), rec.d(ts, "bgc_s1", "veg_cf%leaf_mr")[k]);
       w.Add("froot_mr", Get(cf.froot_mr, k), rec.d(ts, "bgc_s1", "veg_cf%froot_mr")[k]);
       w.Add("livestem_mr", Get(cf.livestem_mr, k), rec.d(ts, "bgc_s1", "veg_cf%livestem_mr")[k]);
       w.Add("livecroot_mr", Get(cf.livecroot_mr, k), rec.d(ts, "bgc_s1", "veg_cf%livecroot_mr")[k]);
-      w.Add("grain_mr", Get(cf.grain_mr, k), rec.d(ts, "bgc_s1", "veg_cf%grain_mr")[k]);
+      w.Add("grain_mr", Get(b.crop.patch.cf.grain_mr, k), rec.d(ts, "bgc_s1", "veg_cf%grain_mr")[k]);
       w.Add("xr", Get(cf.xr, k), rec.d(ts, "bgc_s1", "veg_cf%xr")[k]);
     }
   }
@@ -517,7 +521,7 @@ TEST_P(BgcGroupA, DepositionFixationMaintenanceResp) {
     Bench b(rec, ts, "bgc_s0");
     FillMr(rec, ts, b);
     b.par.q10_mr = q10 * (1.0 + 1.0e-6);
-    KELM::MaintenanceResp(b.pat, b.col, b.in, b.par);
+    KELM::MaintenanceResp(b.pat, b.col, b.in, b.par, b.crop);
     for (int k = 0; k < b.np; ++k)
       moved = std::max(moved, RelErr(Get(b.pat.cf.froot_mr, k), rec.d(ts, "bgc_s1", "veg_cf%froot_mr")[k]));
     if (moved > 100.0 * RTOL) break;
@@ -868,7 +872,7 @@ TEST_P(BgcGroupB, Allocation1PlantNPDemand) {
       Put(p.cf.froot_mr, k, in(s1, "veg_cf%froot_mr"));
       Put(p.cf.livestem_mr, k, in(s1, "veg_cf%livestem_mr"));
       Put(p.cf.livecroot_mr, k, in(s1, "veg_cf%livecroot_mr"));
-      Put(p.cf.grain_mr, k, in(s1, "veg_cf%grain_mr"));
+      Put(b.crop.patch.cf.grain_mr, k, in(s1, "veg_cf%grain_mr"));
       Put(p.cf.annsum_npp, k, in(s1, "veg_cf%annsum_npp"));
       Put(p.ns.nutrient.retrans, k, in(s1, "veg_ns%retransn"));
       Put(p.ps.nutrient.retrans, k, in(s1, "veg_ps%retransp"));
@@ -881,7 +885,7 @@ TEST_P(BgcGroupB, Allocation1PlantNPDemand) {
       Put(p.cf.xsmrpool_recover, k, in(s1, "veg_cf%xsmrpool_recover"));
       Put(p.cf.cpool_to_xsmrpool, k, in(s1, "veg_cf%cpool_to_xsmrpool"));
     }
-    KELM::Allocation1PlantNPDemand(b.pat, b.col, b.in, b.par, b.clk);
+    KELM::Allocation1PlantNPDemand(b.pat, b.col, b.in, b.par, b.clk, b.crop);
     for (int k = 0; k < b.np; ++k) {
       ++n;
       if (Get(p.cs.xsmrpool, k) < 0.0) ++xsmr_neg;
@@ -898,12 +902,12 @@ TEST_P(BgcGroupB, Allocation1PlantNPDemand) {
       g("curmr", p.cf.froot_curmr, "veg_cf%froot_curmr");
       g("curmr", p.cf.livestem_curmr, "veg_cf%livestem_curmr");
       g("curmr", p.cf.livecroot_curmr, "veg_cf%livecroot_curmr");
-      g("curmr", p.cf.grain_curmr, "veg_cf%grain_curmr");
+      g("curmr", b.crop.patch.cf.grain_curmr, "veg_cf%grain_curmr");
       g("xsmr", p.cf.leaf_xsmr, "veg_cf%leaf_xsmr");
       g("xsmr", p.cf.froot_xsmr, "veg_cf%froot_xsmr");
       g("xsmr", p.cf.livestem_xsmr, "veg_cf%livestem_xsmr");
       g("xsmr", p.cf.livecroot_xsmr, "veg_cf%livecroot_xsmr");
-      g("xsmr", p.cf.grain_xsmr, "veg_cf%grain_xsmr");
+      g("xsmr", b.crop.patch.cf.grain_xsmr, "veg_cf%grain_xsmr");
       g("xsmrpool_recover", p.cf.xsmrpool_recover, "veg_cf%xsmrpool_recover");
       g("cpool_to_xsmrpool", p.cf.cpool_to_xsmrpool, "veg_cf%cpool_to_xsmrpool");
       g("c_allometry", p.cnstate.c_allometry, "cnstate_vars%c_allometry_patch");
