@@ -8,7 +8,8 @@
 ///   3. a field ELM registers inactive is registered inactive;
 ///   4. a pool or transition slice reads its own pool/transition, at the
 ///      right level, and a patch field is the wtcol mean (the strided
-///      sources BgcHistory.cpp hands the kernels).
+///      sources BgcHistory.cpp hands the kernels);
+///   5. the crop fields (kELMHistoryRegisterCropFields) follow ELM's rules.
 
 #include <kELM.h>
 
@@ -305,6 +306,67 @@ TEST_F(BgcHistoryTest, SpecialLandunitsFollowElmsRules) {
   kELMHistoryGetField(elm, "CROOT_PROF", p.data(), NC * NLEVFULL, &ierr);
   ASSERT_EQ(ierr, KELM_SUCCESS);
   EXPECT_DOUBLE_EQ(p[2 * NC], 0.5 * (0.25 * 2.0 + 0.75 * 102.0));
+}
+
+// ELM's crop_prog fields (crop plan C10). Column 0 is half natural, half crop
+// (one crop column, two patches of cell weight 0.2 and 0.3); column 1 is
+// natural. A yield is missing off crop and before the harvest; a fertilizer
+// rate is 0 on natural patches.
+TEST_F(BgcHistoryTest, CropFieldsFollowElmsRules) {
+  const double spval = 1.0e36;
+  kELMHistoryRegisterCropFields(elm, &ierr);
+  EXPECT_EQ(ierr, KELM_ERR_INVALID_ARGUMENT) << "crop fields need BGC";
+  AllocateBgc();
+  kELMAllocateCrop(elm, 1, 2, &ierr);
+  ASSERT_EQ(ierr, KELM_SUCCESS);
+  const int no_lake[NC] = {-1, -1};
+  const double wn[NC] = {0.5, 1.0}, wl[NC] = {0.0, 0.0};
+  kELMHistorySetLandunitWeights(elm, no_lake, wn, wl, NC, &ierr);
+  ASSERT_EQ(ierr, KELM_SUCCESS);
+  const int cptr[NC + 1] = {0, 1, 1}, cidx[1] = {0}, pptr[NC + 1] = {0, 2, 2}, pidx[2] = {0, 1};
+  const double cwt[1] = {0.5}, pwt[2] = {0.2, 0.3};
+  kELMHistorySetCropWeights(elm, cptr, cidx, cwt, 1, pptr, pidx, pwt, 2, NC, &ierr);
+  ASSERT_EQ(ierr, KELM_SUCCESS);
+  kELMHistoryRegisterCropFields(elm, &ierr);
+  ASSERT_EQ(ierr, KELM_SUCCESS);
+  kELMHistoryRegisterCropFields(elm, &ierr);
+  EXPECT_EQ(ierr, KELM_ERR_INVALID_ARGUMENT) << "registered twice";
+  for (const char *n : {"DMYIELD", "HARVESTDAY", "NSYNTHFERT", "FERT_TO_SMINN"}) {
+    kELMHistoryActivate(elm, n, &ierr);
+    ASSERT_EQ(ierr, KELM_SUCCESS) << n;
+  }
+  SetField("crop:nf.synthfert", [](int p) { return 1.0 + p; });
+  SetField("cropcolumn:fert_to_sminn", [](int) { return 4.0; });
+  SetField("crop:dmyield", [=](int) { return spval; });
+  SetField("crop:harvday", [](int) { return 999.0; });
+  kELMHistoryAccumulate(elm, &ierr);
+  ASSERT_EQ(ierr, KELM_SUCCESS);
+  // Patch 0 is harvested. ELM's maximum stays missing once a sample was, so
+  // this interval has no yield; the minimum harvest day shows at once.
+  SetField("crop:dmyield", [=](int p) { return p == 0 ? 6.0 : spval; });
+  SetField("crop:harvday", [](int p) { return p == 0 ? 240.0 : 999.0; });
+  kELMHistoryAccumulate(elm, &ierr);
+  ASSERT_EQ(ierr, KELM_SUCCESS);
+  kELMHistoryNormalize(elm, &ierr);
+  double v[NC];
+  kELMHistoryGetField(elm, "DMYIELD", v, NC, &ierr);
+  EXPECT_DOUBLE_EQ(v[0], spval);
+  EXPECT_DOUBLE_EQ(v[1], spval);
+  kELMHistoryGetField(elm, "HARVESTDAY", v, NC, &ierr);
+  EXPECT_DOUBLE_EQ(v[0], (0.2 * 240.0 + 0.3 * 999.0) / 0.5);
+  EXPECT_DOUBLE_EQ(v[1], spval);
+  kELMHistoryGetField(elm, "NSYNTHFERT", v, NC, &ierr);
+  EXPECT_DOUBLE_EQ(v[0], 0.2 * 1.0 + 0.3 * 2.0);
+  EXPECT_DOUBLE_EQ(v[1], 0.0);
+  kELMHistoryGetField(elm, "FERT_TO_SMINN", v, NC, &ierr);
+  EXPECT_DOUBLE_EQ(v[0], 0.5 * 4.0);
+  EXPECT_DOUBLE_EQ(v[1], 0.0);
+  // The next interval starts from the harvested state.
+  kELMHistoryReset(elm, &ierr);
+  kELMHistoryAccumulate(elm, &ierr);
+  kELMHistoryNormalize(elm, &ierr);
+  kELMHistoryGetField(elm, "DMYIELD", v, NC, &ierr);
+  EXPECT_DOUBLE_EQ(v[0], 6.0);
 }
 
 int main(int argc, char **argv) {

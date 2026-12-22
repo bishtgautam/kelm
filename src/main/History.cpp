@@ -527,6 +527,7 @@ void RegisterUrbanRules(_p_kELM &elm) {
   for (const char *n : {"URBAN_AC", "URBAN_HEAT", "WASTEHEAT", "HEAT_FROM_AC"}) {
     elm.hist.masterlist[elm.hist.by_name.at(n)].natural_zero = true;
     SetLakeRule(elm, n, LakeRule::ZERO);
+    SetGlacierRule(elm, n, GlacierRule::ZERO);
   }
   SetUrbanRule(elm, "TG_U", R::URBAN_ONLY_COL, S::URBANS, "t_grnd");
   SetUrbanRule(elm, "TSA_U", R::URBAN_ONLY_PATCH, S::UNITY, "t_ref2m");
@@ -1831,6 +1832,193 @@ void RegisterCropHistorySources(_p_kELM &elm) {
   h.crop_diag = std::make_shared<HistoryData>(std::move(tmp));
 }
 
+int HistFieldNlev(const HistFieldDef &f) {
+  // The level extent is only known once the source is allocated; a lake-only
+  // field is on levlak, a glacier-only one on levgrnd.
+  if (f.lake2d > 0) return NLEVLAK;
+  if (f.glc2d > 0) return NLEVGRND;
+  if (f.bgc_nlev > 0) return f.bgc_nlev;
+  return (f.source2d.data() != nullptr) ? static_cast<int>(f.source2d.extent(1)) : 0;
+}
+
+/// A multi-level field as the kernels see it: its views on every surface and
+/// its rules. hbuf is the h0 accumulator, or null for a field only the
+/// subgrid tape carries. Host only.
+HistKernel2D BuildHistKernel2D(_p_kELM &elm, HistFieldDef &f) {
+  const bool weights = elm.hist.wt_nat.size() > 0;
+  const bool blend = elm.lakeSurfaceAllocated && weights;
+  const bool gblend = weights && elm.glacierSurfaceAllocated && elm.hist.wt_glc.size() > 0;
+  const bool urb = weights && elm.hist.urb_lun_ptr.size() > 0;
+  const bool crop = weights && elm.hist.crop_col_ptr.size() > 0;
+  // Multi-level: the natural column's profile, spval where the cell
+  // has no natural landunit (ELM: vegetated landunits only).
+  HistKernel2D k;
+  std::memset(&k, 0, sizeof(k));
+  k.hbuf = f.hbuf2d.data();
+  if (f.hbuf2d.data() != nullptr) {
+    k.hs0 = static_cast<long>(f.hbuf2d.stride_0());
+    k.hs1 = static_cast<long>(f.hbuf2d.stride_1());
+  }
+  k.src = f.source2d.data();
+  if (f.source2d.data() != nullptr) {
+    k.ss0 = static_cast<long>(f.source2d.stride_0());
+    k.ss1 = static_cast<long>(f.source2d.stride_1());
+  } else if (f.bgc_src != nullptr) {
+    k.src = f.bgc_src;
+    k.ss0 = f.bgc_s0;
+    k.ss1 = f.bgc_s1;
+  }
+  k.flag = static_cast<int>(f.avgflag);
+  k.nlev = f.nlev;
+  k.cst = f.is_const;
+  k.cval = f.const_val;
+  if (f.bgc_src != nullptr) {
+    k.patch_level = (f.level == HistLevel::PATCH_TO_COL);
+    k.cell_value = f.cell_value;
+    k.lake_zero = blend && f.lake_rule == LakeRule::ZERO;
+    k.glc_zero = gblend && f.glc_rule == GlacierRule::ZERO;
+    k.urb_zero = urb && f.urban_rule == UrbanRule::ZERO;
+  }
+  // The crop surface's profile (crop plan C5).
+  if (crop && !f.is_const) {
+    if (f.crop_bgc_src != nullptr) {
+      k.csrc = f.crop_bgc_src; k.cs0 = f.crop_bgc_s0; k.cs1 = f.crop_bgc_s1;
+    } else if (f.crop_source2d.data() != nullptr) {
+      k.csrc = f.crop_source2d.data();
+      k.cs0 = static_cast<long>(f.crop_source2d.stride_0());
+      k.cs1 = static_cast<long>(f.crop_source2d.stride_1());
+    }
+  }
+  // Lake-only profile: the cell's lake column, spval without one.
+  k.lk2 = (f.lake2d > 0);
+  k.have_lake = k.lk2 && blend;
+  if (k.have_lake) {
+    Array2DReal l = (f.lake2d == 1) ? elm.lakeCol.t_lake : elm.lakeCol.lake_icefrac;
+    k.lsrc = l.data();
+    k.ls0 = static_cast<long>(l.stride_0());
+    k.ls1 = static_cast<long>(l.stride_1());
+  }
+  // Glacier-only profile: the cell's glacier column, spval without one.
+  k.gk2 = (f.glc2d > 0);
+  k.have_glc = k.gk2 && gblend;
+  if (k.have_glc) {
+    Array2DReal g = (f.glc2d == 1) ? elm.glacier.thermal.t_soisno_soi
+                  : (f.glc2d == 2) ? elm.glacier.snowsoil.h2osoi_liq_soi
+                                   : elm.glacier.snowsoil.h2osoi_ice_soi;
+    k.gsrc = g.data();
+    k.gs0 = static_cast<long>(g.stride_0());
+    k.gs1 = static_cast<long>(g.stride_1());
+  }
+  return k;
+}
+
+/// A single-level field as the kernels see it (as BuildHistKernel2D).
+HistKernel1D BuildHistKernel1D(_p_kELM &elm, HistFieldDef &f) {
+  const bool weights = elm.hist.wt_nat.size() > 0;
+  const bool blend = elm.lakeSurfaceAllocated && weights;
+  const bool gblend = weights && elm.glacierSurfaceAllocated && elm.hist.wt_glc.size() > 0;
+  const bool urb = weights && elm.hist.urb_lun_ptr.size() > 0;
+  const bool crop = weights && elm.hist.crop_col_ptr.size() > 0;
+  HistKernel1D k;
+  std::memset(&k, 0, sizeof(k));
+  k.hbuf = f.hbuf.data();
+  k.src = (f.bgc_src != nullptr) ? f.bgc_src : f.source.data();
+  k.sst = (f.bgc_src != nullptr) ? f.bgc_s0 : 1;
+  // No natural source: an urban-only field (its natural value is unused).
+  k.no_natural = (k.src == nullptr);
+  k.off_crop = f.off_crop;
+  k.src2 = f.source2.data();
+  k.is_product = (k.src2 != nullptr);
+  k.flag = static_cast<int>(f.avgflag);
+  k.patch_level = (f.level == HistLevel::PATCH_TO_COL);
+  k.natural_zero = f.natural_zero;
+  k.cell_value = f.cell_value;
+  k.cvu = (f.cell_value && elm.useFinetopRad && f.cell_value_urban.size() > 0)
+              ? f.cell_value_urban.data() : nullptr;
+  // The crop surface's twin (crop plan C5); none for a cell value.
+  if (crop && !f.cell_value) {
+    if (f.crop_bgc_src != nullptr) {
+      k.csrc = f.crop_bgc_src;
+      k.csst = f.crop_bgc_s0;
+    } else if (f.crop_source.data() != nullptr &&
+               (f.source2.data() == nullptr || f.crop_source2.data() != nullptr)) {
+      k.csrc = f.crop_source.data();
+      k.csrc2 = f.crop_source2.data();
+      k.csst = 1;
+    }
+  }
+
+  k.lake_only = (f.lake_rule == LakeRule::LAKE_ONLY_COL);
+  const LakeRule rule = (blend || k.lake_only) ? f.lake_rule : LakeRule::NATURAL_ONLY;
+  k.rule = static_cast<int>(rule);
+  if (blend && rule != LakeRule::NATURAL_ONLY && rule != LakeRule::ZERO &&
+      rule != LakeRule::CONST) {
+    if (f.lake_cache_rule != static_cast<int>(rule)) {
+      f.lake_cache = LakeView(elm, rule, f.lake_name);
+      f.lake_cache2 = f.lake_name2.empty() ? Array1DReal()
+                                           : LakeView(elm, rule, f.lake_name2);
+      f.lake_cache_rule = static_cast<int>(rule);
+    }
+    k.lsrc = f.lake_cache.data();
+    k.lsrc2 = f.lake_cache2.data();
+  }
+  k.lconst = f.lake_const;
+
+  k.glc_only = (f.glc_rule == GlacierRule::GLACIER_ONLY_COL);
+  const GlacierRule grule = (gblend || k.glc_only) ? f.glc_rule : GlacierRule::NATURAL_ONLY;
+  k.grule = static_cast<int>(grule);
+  if (gblend && (grule == GlacierRule::COL || grule == GlacierRule::GLACIER_ONLY_COL)) {
+    if (f.glc_cache_rule != static_cast<int>(grule)) {
+      f.glc_cache = GlacierView(elm, f.glc_name);
+      f.glc_cache2 = f.glc_name2.empty() ? Array1DReal() : GlacierView(elm, f.glc_name2);
+      f.glc_cache_rule = static_cast<int>(grule);
+    }
+    k.gsrc = f.glc_cache.data();
+    k.gsrc2 = f.glc_cache2.data();
+  }
+  k.gconst = f.glc_const;
+
+  // Until the urban step runs, an urban landunit holds only its cold start:
+  // every rule that would read it is UNSET (spval), never a stale value.
+  const UrbanRule urule = (elm.urbanPhysicsOn || f.urban_rule == UrbanRule::NATURAL_ONLY)
+                              ? f.urban_rule : UrbanRule::UNSET;
+  k.urule = static_cast<int>(urule);
+  // From the field's own rule, not urule: an urban-only field is spval
+  // without an urban value (no urban landunit, or urban physics off), never
+  // its natural placeholder. The urban views load only once urule is live.
+  // A field with no urban rule is spval on every urban column in ELM (the
+  // global f09 urban100 run matches ELM's missing cells exactly), and ELM's
+  // c2g skips spval columns: the urban landunits drop out of the cell mean.
+  // Only before the urban step runs is the whole cell's value unknown.
+  k.urban_none = (f.urban_rule == UrbanRule::UNSET);
+  k.urban_only = (f.urban_rule == UrbanRule::URBAN_ONLY_COL ||
+                  f.urban_rule == UrbanRule::URBAN_ONLY_PATCH);
+  const bool urban_live = (urule == UrbanRule::URBAN_ONLY_COL ||
+                           urule == UrbanRule::URBAN_ONLY_PATCH);
+  k.urban_product = !f.urban_name2.empty();
+  if (urb && (urule == UrbanRule::COL || urule == UrbanRule::PATCH ||
+              urban_live)) {
+    if (f.urban_cache_rule != static_cast<int>(urule)) {
+      for (int s = 0; s < 5; ++s) {
+        f.urban_cache[s] = UrbanView(elm, urule, f.urban_name, s);
+        f.urban_cache2[s] = k.urban_product ? UrbanView(elm, urule, f.urban_name2, s)
+                                            : Array1DReal();
+      }
+      f.urban_cache_rule = static_cast<int>(urule);
+    }
+    for (int s = 0; s < 5; ++s) {
+      k.usrc[s] = f.urban_cache[s].data();
+      k.usrc2[s] = f.urban_cache2[s].data();
+    }
+  }
+  k.uscale = (f.urban_scale == UrbanScale::URBANF) ? elm.hist.urb_col_sf.data()
+           : (f.urban_scale == UrbanScale::URBANS) ? elm.hist.urb_col_ss.data()
+           : nullptr;
+  k.scaled = (k.uscale != nullptr);
+  k.uconst = f.urban_const;
+  return k;
+}
+
 /// One call per step: three device kernels (multi-level, constant and all
 /// other fields), each over every active field of its kind. Never crosses
 /// to Fortran regardless of field count (Stage 3's crossing-minimization
@@ -1879,65 +2067,8 @@ void HistoryAccumulate(_p_kELM &elm) {
   for (size_t idx : elm.hist.active) {
     HistFieldDef &f = elm.hist.masterlist[idx];
     if (f.nlev > 0) {
-      // Multi-level: the natural column's profile, spval where the cell
-      // has no natural landunit (ELM: vegetated landunits only).
-      HistKernel2D k;
-      std::memset(&k, 0, sizeof(k));
-      k.hbuf = f.hbuf2d.data();
-      k.hs0 = static_cast<long>(f.hbuf2d.stride_0());
-      k.hs1 = static_cast<long>(f.hbuf2d.stride_1());
-      k.src = f.source2d.data();
-      if (f.source2d.data() != nullptr) {
-        k.ss0 = static_cast<long>(f.source2d.stride_0());
-        k.ss1 = static_cast<long>(f.source2d.stride_1());
-      } else if (f.bgc_src != nullptr) {
-        k.src = f.bgc_src;
-        k.ss0 = f.bgc_s0;
-        k.ss1 = f.bgc_s1;
-      }
-      k.flag = static_cast<int>(f.avgflag);
-      k.nlev = f.nlev;
-      k.cst = f.is_const;
-      k.cval = f.const_val;
-      if (f.bgc_src != nullptr) {
-        k.patch_level = (f.level == HistLevel::PATCH_TO_COL);
-        k.cell_value = f.cell_value;
-        k.lake_zero = blend && f.lake_rule == LakeRule::ZERO;
-        k.glc_zero = gblend && f.glc_rule == GlacierRule::ZERO;
-        k.urb_zero = urb && f.urban_rule == UrbanRule::ZERO;
-      }
-      // The crop surface's profile (crop plan C5).
-      if (crop && !f.is_const) {
-        if (f.crop_bgc_src != nullptr) {
-          k.csrc = f.crop_bgc_src; k.cs0 = f.crop_bgc_s0; k.cs1 = f.crop_bgc_s1;
-        } else if (f.crop_source2d.data() != nullptr) {
-          k.csrc = f.crop_source2d.data();
-          k.cs0 = static_cast<long>(f.crop_source2d.stride_0());
-          k.cs1 = static_cast<long>(f.crop_source2d.stride_1());
-        }
-      }
-      // Lake-only profile: the cell's lake column, spval without one.
-      k.lk2 = (f.lake2d > 0);
-      k.have_lake = k.lk2 && blend;
-      if (k.have_lake) {
-        Array2DReal l = (f.lake2d == 1) ? elm.lakeCol.t_lake : elm.lakeCol.lake_icefrac;
-        k.lsrc = l.data();
-        k.ls0 = static_cast<long>(l.stride_0());
-        k.ls1 = static_cast<long>(l.stride_1());
-      }
-      // Glacier-only profile: the cell's glacier column, spval without one.
-      k.gk2 = (f.glc2d > 0);
-      k.have_glc = k.gk2 && gblend;
-      if (k.have_glc) {
-        Array2DReal g = (f.glc2d == 1) ? elm.glacier.thermal.t_soisno_soi
-                      : (f.glc2d == 2) ? elm.glacier.snowsoil.h2osoi_liq_soi
-                                       : elm.glacier.snowsoil.h2osoi_ice_soi;
-        k.gsrc = g.data();
-        k.gs0 = static_cast<long>(g.stride_0());
-        k.gs1 = static_cast<long>(g.stride_1());
-      }
+      t2.push_back(BuildHistKernel2D(elm, f));
       if (f.nlev > maxlev) maxlev = f.nlev;
-      t2.push_back(k);
       continue;
     }
     if (f.is_const) {
@@ -1947,108 +2078,12 @@ void HistoryAccumulate(_p_kELM &elm) {
       k.flag = static_cast<int>(f.avgflag);
       k.cval = f.const_val;
       // const_natural_only: spval in a cell holding neither natural nor
-      // urban weight (ELM: missing over lake, 0 over urban).
+      // crop weight (ELM: missing over lake, urban and glacier).
       k.nat_only = f.const_natural_only && weights;
       tc.push_back(k);
       continue;
     }
-    HistKernel1D k;
-    std::memset(&k, 0, sizeof(k));
-    k.hbuf = f.hbuf.data();
-    k.src = (f.bgc_src != nullptr) ? f.bgc_src : f.source.data();
-    k.sst = (f.bgc_src != nullptr) ? f.bgc_s0 : 1;
-    // No natural source: an urban-only field (its natural value is unused).
-    k.no_natural = (k.src == nullptr);
-    k.src2 = f.source2.data();
-    k.is_product = (k.src2 != nullptr);
-    k.flag = static_cast<int>(f.avgflag);
-    k.patch_level = (f.level == HistLevel::PATCH_TO_COL);
-    k.natural_zero = f.natural_zero;
-    k.cell_value = f.cell_value;
-    k.cvu = (f.cell_value && elm.useFinetopRad && f.cell_value_urban.size() > 0)
-                ? f.cell_value_urban.data() : nullptr;
-    // The crop surface's twin (crop plan C5); none for a cell value.
-    if (crop && !f.cell_value) {
-      if (f.crop_bgc_src != nullptr) {
-        k.csrc = f.crop_bgc_src;
-        k.csst = f.crop_bgc_s0;
-      } else if (f.crop_source.data() != nullptr &&
-                 (f.source2.data() == nullptr || f.crop_source2.data() != nullptr)) {
-        k.csrc = f.crop_source.data();
-        k.csrc2 = f.crop_source2.data();
-        k.csst = 1;
-      }
-    }
-
-    k.lake_only = (f.lake_rule == LakeRule::LAKE_ONLY_COL);
-    const LakeRule rule = (blend || k.lake_only) ? f.lake_rule : LakeRule::NATURAL_ONLY;
-    k.rule = static_cast<int>(rule);
-    if (blend && rule != LakeRule::NATURAL_ONLY && rule != LakeRule::ZERO &&
-        rule != LakeRule::CONST) {
-      if (f.lake_cache_rule != static_cast<int>(rule)) {
-        f.lake_cache = LakeView(elm, rule, f.lake_name);
-        f.lake_cache2 = f.lake_name2.empty() ? Array1DReal()
-                                             : LakeView(elm, rule, f.lake_name2);
-        f.lake_cache_rule = static_cast<int>(rule);
-      }
-      k.lsrc = f.lake_cache.data();
-      k.lsrc2 = f.lake_cache2.data();
-    }
-    k.lconst = f.lake_const;
-
-    k.glc_only = (f.glc_rule == GlacierRule::GLACIER_ONLY_COL);
-    const GlacierRule grule = (gblend || k.glc_only) ? f.glc_rule : GlacierRule::NATURAL_ONLY;
-    k.grule = static_cast<int>(grule);
-    if (gblend && (grule == GlacierRule::COL || grule == GlacierRule::GLACIER_ONLY_COL)) {
-      if (f.glc_cache_rule != static_cast<int>(grule)) {
-        f.glc_cache = GlacierView(elm, f.glc_name);
-        f.glc_cache2 = f.glc_name2.empty() ? Array1DReal() : GlacierView(elm, f.glc_name2);
-        f.glc_cache_rule = static_cast<int>(grule);
-      }
-      k.gsrc = f.glc_cache.data();
-      k.gsrc2 = f.glc_cache2.data();
-    }
-    k.gconst = f.glc_const;
-
-    // Until the urban step runs, an urban landunit holds only its cold start:
-    // every rule that would read it is UNSET (spval), never a stale value.
-    const UrbanRule urule = (elm.urbanPhysicsOn || f.urban_rule == UrbanRule::NATURAL_ONLY)
-                                ? f.urban_rule : UrbanRule::UNSET;
-    k.urule = static_cast<int>(urule);
-    // From the field's own rule, not urule: an urban-only field is spval
-    // without an urban value (no urban landunit, or urban physics off), never
-    // its natural placeholder. The urban views load only once urule is live.
-    // A field with no urban rule is spval on every urban column in ELM (the
-    // global f09 urban100 run matches ELM's missing cells exactly), and ELM's
-    // c2g skips spval columns: the urban landunits drop out of the cell mean.
-    // Only before the urban step runs is the whole cell's value unknown.
-    k.urban_none = (f.urban_rule == UrbanRule::UNSET);
-    k.urban_only = (f.urban_rule == UrbanRule::URBAN_ONLY_COL ||
-                    f.urban_rule == UrbanRule::URBAN_ONLY_PATCH);
-    const bool urban_live = (urule == UrbanRule::URBAN_ONLY_COL ||
-                             urule == UrbanRule::URBAN_ONLY_PATCH);
-    k.urban_product = !f.urban_name2.empty();
-    if (urb && (urule == UrbanRule::COL || urule == UrbanRule::PATCH ||
-                urban_live)) {
-      if (f.urban_cache_rule != static_cast<int>(urule)) {
-        for (int s = 0; s < 5; ++s) {
-          f.urban_cache[s] = UrbanView(elm, urule, f.urban_name, s);
-          f.urban_cache2[s] = k.urban_product ? UrbanView(elm, urule, f.urban_name2, s)
-                                              : Array1DReal();
-        }
-        f.urban_cache_rule = static_cast<int>(urule);
-      }
-      for (int s = 0; s < 5; ++s) {
-        k.usrc[s] = f.urban_cache[s].data();
-        k.usrc2[s] = f.urban_cache2[s].data();
-      }
-    }
-    k.uscale = (f.urban_scale == UrbanScale::URBANF) ? elm.hist.urb_col_sf.data()
-             : (f.urban_scale == UrbanScale::URBANS) ? elm.hist.urb_col_ss.data()
-             : nullptr;
-    k.scaled = (k.uscale != nullptr);
-    k.uconst = f.urban_const;
-    t1.push_back(k);
+    t1.push_back(BuildHistKernel1D(elm, f));
   }
   // Send a table to the device only when it changed: its views and rules
   // hold still from step to step (the first step, and urban physics turning
@@ -2163,11 +2198,7 @@ void HistoryAccumulate(_p_kELM &elm) {
         "HistoryAccumulateConst", static_cast<long>(ncf) * nc, KOKKOS_LAMBDA(const long i) {
           const int c = static_cast<int>(i % nc);
           const HistKernelConst &k = kcv(static_cast<int>(i / nc));
-          bool held = !k.nat_only || (wn(c) > 0.0) || (gblend && wg(c) > 0.0) ||
-                      (crop && ccp(c + 1) > ccp(c));
-          if (!held && urb)
-            for (int j = uptr(c); j < uptr(c + 1); ++j)
-              if (wu(uidx(j)) > 0.0) held = true;
+          const bool held = !k.nat_only || wn(c) > 0.0 || (crop && ccp(c + 1) > ccp(c));
           Combine(k.hbuf[c], held ? k.cval : SPVAL, static_cast<AvgFlag>(k.flag), nacs);
         });
   }
@@ -2175,6 +2206,7 @@ void HistoryAccumulate(_p_kELM &elm) {
   // Every other field: one thread per (field, column).
   RunHistKernel1D(elm, elm.hist.k1d, static_cast<int>(t1.size()), nacs, col_npfts, col_pfti,
                   wtcol);
+  HistorySubgridAccumulate(elm);
   elm.hist.nacs += 1;
 }
 
@@ -2213,7 +2245,7 @@ void RunHistKernel1D(_p_kELM &elm, const Kokkos::View<HistKernel1D *> &k1, int n
           const long sst = (k.sst > 0) ? k.sst : 1;
           Real val;
           if (k.no_natural) {
-            val = 0.0;
+            val = (k.off_crop == 2) ? SPVAL : 0.0;
           } else if (k.patch_level) {
             Real acc = 0.0;
             const int np = col_npfts(c);
@@ -2509,6 +2541,19 @@ void kELMHistorySetCropWeights(kELMType elm, const int *col_ptr, const int *col_
   } catch (...) { *status = KELM_ERR_INTERNAL; }
 }
 
+void kELMHistoryRegisterCropFields(kELMType elm, kELMErrorCode *status) {
+  if (!KELM::ValidateInputs(elm, status)) return;
+  // Once, in BGC mode (crop needs it), before the subgrid tape names fields.
+  if (!elm->bgcAllocated || elm->hist.by_name.count("DMYIELD") != 0) {
+    *status = KELM_ERR_INVALID_ARGUMENT;
+    return;
+  }
+  try {
+    KELM::RegisterCropOnlyFields(*elm);
+    *status = KELM_SUCCESS;
+  } catch (...) { *status = KELM_ERR_INTERNAL; }
+}
+
 void kELMHistorySetUrbanWeights(kELMType elm, const int *lun_ptr,
                                  const int *lun_idx, int nidx,
                                  const double *wt_urb_lun, const double *col_wt,
@@ -2711,6 +2756,7 @@ void kELMHistoryReset(kELMType elm, kELMErrorCode *status) {
         Kokkos::deep_copy(f.hbuf, 0.0);
       }
     }
+    KELM::HistorySubgridReset(*elm);
     elm->hist.nacs = 0;
     *status = KELM_SUCCESS;
   } catch (...) {

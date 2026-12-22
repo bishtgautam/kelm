@@ -15,6 +15,8 @@
 #include <unordered_map>
 #include <vector>
 
+#include "main/Constants.h"
+
 namespace KELM {
 
 /// Native subgrid level a field is accumulated at — ELM's type1d/type1d_out.
@@ -129,8 +131,8 @@ struct HistFieldDef {
   // lake/urban blending.
   bool is_const = false;
   double const_val = 0.0;
-  // A constant ELM reports as missing over lake: spval in a cell with
-  // neither a natural nor an urban landunit.
+  // A constant ELM holds on soil and crop only: missing over lake, urban
+  // and glacier, and in a cell with neither natural nor crop weight.
   bool const_natural_only = false;
   // A cell value ELM writes on every landunit alike (the atmospheric
   // forcing): the natural column's copy in every cell, no blending.
@@ -147,6 +149,9 @@ struct HistFieldDef {
   Array2DReal crop_source2d;
   const Real *crop_bgc_src = nullptr;
   long crop_bgc_s0 = 1, crop_bgc_s1 = 0;
+  // A field only the crop surface holds (RegisterCropOnlyFields), by what
+  // ELM's natural patches hold: 0 not such a field, 1 zero, 2 missing.
+  int off_crop = 0;
   LakeRule lake_rule = LakeRule::NATURAL_ONLY;
   std::string lake_name;  // COL / LAKE_ONLY_COL: lakeCol field
   std::string lake_name2; // optional second factor, as source2
@@ -194,6 +199,7 @@ struct HistKernel1D {
   double lconst, gconst, uconst;
   int flag, rule, grule, urule;
   bool no_natural, is_product, patch_level, natural_zero, cell_value;
+  int off_crop;  // HistFieldDef::off_crop
   bool lake_only, glc_only, urban_none, urban_only, urban_product, scaled;
   long sst;  // src's element stride (a BGC slice); 0 means contiguous
 };
@@ -218,6 +224,34 @@ struct HistKernelConst {
   bool nat_only;
 };
 
+/// The surface a subgrid-tape entry lives on (kELMHistSurface in kELM.h);
+/// urban surface s (roof, sunlit wall, ...) is HIST_SURF_URBAN + s, indexed by
+/// packed urban landunit.
+enum : int { HIST_SURF_NATURAL = 0, HIST_SURF_CROP = 1, HIST_SURF_LAKE = 2,
+             HIST_SURF_GLACIER = 3, HIST_SURF_URBAN = 4 };
+
+/// One field of the subgrid tape h1: a masterlist entry accumulated on every
+/// column or patch. buf and cnt are (entry, level), level 0 only for a
+/// single-level field; cnt counts the entry's own samples, as ELM's nacs(k,j),
+/// since an entry whose value is missing is not sampled.
+struct HistSubField {
+  size_t idx = 0;      // masterlist index
+  bool patch = false;  // on the patch dimension, else the column one
+  int nlev = 0;
+  Array2DReal buf, cnt;
+};
+
+/// The subgrid tape (HistorySubgrid.cpp). ELM's columns and patches in ELM's
+/// order: the surface holding each, its index there, its cell, and whether
+/// ELM has it active. A patch also carries its column's index.
+struct HistorySubgridData {
+  bool layout_set = false;
+  int ncol = 0, npatch = 0;
+  Array1DI4 col_surf, col_idx, col_cell, col_active;
+  Array1DI4 pch_surf, pch_idx, pch_colidx, pch_cell, pch_active;
+  std::vector<HistSubField> fields;
+};
+
 /// Per-model history state: the masterlist and which of it is active.
 struct HistoryData {
   // The fused kernels' field tables: host copies as last sent, and the
@@ -233,6 +267,7 @@ struct HistoryData {
   std::unordered_map<std::string, size_t> by_name;
   std::vector<size_t> active; // masterlist indices currently accumulating
   int nacs = 0;                // steps accumulated since the last reset
+  HistorySubgridData sub;      // the per-column/per-patch tape, h1
   // Per natural column (= per cell): the cell's lake column (packed, -1 for
   // none) and the two landunit weights on the cell. Unset -> natural only.
   Array1DI4 lake_of_natcol;
@@ -337,7 +372,8 @@ struct Lnd2AtmData {
 /// per-field switch. `nacs` is the count of steps already accumulated
 /// (0 on the first step of a new interval), needed so the first MAX/MIN
 /// sample isn't compared against a stale hbuf left over from the previous,
-/// already-reset interval.
+/// already-reset interval. A missing sample sets MAX and MIN to missing, as in
+/// ELM: MIN recovers at the next valid sample, MAX stays missing.
 KOKKOS_INLINE_FUNCTION
 void Combine(Real &hbuf, Real val, AvgFlag flag, int nacs) {
   switch (flag) {
@@ -351,7 +387,7 @@ void Combine(Real &hbuf, Real val, AvgFlag flag, int nacs) {
     hbuf = (nacs == 0) ? val : Kokkos::max(hbuf, val);
     break;
   case AvgFlag::MIN:
-    hbuf = (nacs == 0) ? val : Kokkos::min(hbuf, val);
+    hbuf = (nacs == 0 || val == SPVAL) ? val : Kokkos::min(hbuf, val);
     break;
   }
 }
@@ -366,6 +402,21 @@ struct _p_kELM;
 void RunHistKernel1D(_p_kELM &elm, const Kokkos::View<HistKernel1D *> &k1, int n1,
                      int nacs, const Array1DI4 &col_npfts, const Array1DI4 &col_pfti,
                      const Array1DReal &wtcol);
+
+/// A field's kernel table entry: its views on every surface and its rules
+/// (History.cpp). Shared by h0 and the subgrid tape.
+HistKernel1D BuildHistKernel1D(_p_kELM &elm, HistFieldDef &f);
+HistKernel2D BuildHistKernel2D(_p_kELM &elm, HistFieldDef &f);
+
+/// A field's level count, 0 for a single-level one. Its views are allocated.
+int HistFieldNlev(const HistFieldDef &f);
+
+/// ELM's crop_prog history fields (BgcHistory.cpp), by kELMHistoryRegisterCropFields.
+void RegisterCropOnlyFields(_p_kELM &elm);
+
+/// The subgrid tape's step and reset (HistorySubgrid.cpp); called by h0's.
+void HistorySubgridAccumulate(_p_kELM &elm);
+void HistorySubgridReset(_p_kELM &elm);
 
 /// TSOI_10CM and SOILWATER_10CM, natural then crop. The step calls it where
 /// ELM computes them, at the end of HydrologyNoDrainage: HydrologyDrainage

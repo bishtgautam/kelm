@@ -21,6 +21,7 @@
 #include <Kokkos_Core.hpp>
 #include <cmath>
 #include <gtest/gtest.h>
+#include <string>
 #include <limits>
 #include <vector>
 
@@ -72,6 +73,9 @@ protected:
 
   void SetUp() override {
     kELMCreate(NC, NP, 0, &elm, &ierr);
+    ASSERT_EQ(ierr, KELM_SUCCESS);
+    // The radiation diagnostics read each column's cell forcing.
+    kELMAllocateCells(elm, 1, &ierr);
     ASSERT_EQ(ierr, KELM_SUCCESS);
 
     int patch_column[NP] = {0, 0, 1, 1};
@@ -287,6 +291,96 @@ TEST_F(HistoryTest, GetFieldOnInactiveFieldFails) {
   double tg[NC];
   kELMHistoryGetField(elm, "TG", tg, NC, &ierr);
   EXPECT_EQ(ierr, KELM_ERR_INVALID_ARGUMENT);
+}
+
+// The subgrid tape h1 (HistorySubgrid.cpp). The host's order differs from the
+// containers' (column 1's entries first), a third column stands for a
+// zero-weight one no surface holds, and patch 3 is inactive and NaN. Each
+// entry keeps its own value, an inactive one is spval, and an entry missing on
+// one step averages over the steps it had.
+TEST_F(HistoryTest, SubgridTapeKeepsEachEntry) {
+  const double spval = 1.0e36;
+  const int csurf[3] = {0, 0, 0}, cidx[3] = {1, 0, 0}, ccell[3] = {1, 0, 0}, cact[3] = {1, 1, 0};
+  const int psurf[4] = {0, 0, 0, 0}, pidx[4] = {2, 3, 0, 1}, pcol[4] = {0, 0, 1, 1},
+            pact[4] = {1, 0, 1, 1};
+  kELMHistorySubgridActivate(elm, "TV", &ierr);
+  EXPECT_EQ(ierr, KELM_ERR_INVALID_ARGUMENT) << "a field before the layout";
+  const int bad[3] = {2, 0, 0};   // column index out of range
+  kELMHistorySubgridSetLayout(elm, 3, csurf, bad, ccell, cact, 4, psurf, pidx, pcol, pact, &ierr);
+  EXPECT_EQ(ierr, KELM_ERR_INVALID_ARGUMENT);
+  kELMHistorySubgridSetLayout(elm, 3, csurf, cidx, ccell, cact, 4, psurf, pidx, pcol, pact, &ierr);
+  ASSERT_EQ(ierr, KELM_SUCCESS);
+  for (const char *n : {"TV", "TG", "SNOWDP"}) {
+    kELMHistorySubgridActivate(elm, n, &ierr);
+    ASSERT_EQ(ierr, KELM_SUCCESS) << n;
+  }
+  kELMHistorySubgridActivate(elm, "TV", &ierr);
+  EXPECT_EQ(ierr, KELM_ERR_INVALID_ARGUMENT) << "named twice";
+  ASSERT_EQ(kELMHistorySubgridCount(elm, &ierr), 3);
+  char name[32], units[32], ln[128], lev[16];
+  int is_patch, nlev, avgflag;
+  kELMHistorySubgridInfo(elm, 0, name, 32, units, 32, ln, 128, lev, 16, &is_patch, &nlev,
+                         &avgflag, &ierr);
+  ASSERT_EQ(ierr, KELM_SUCCESS);
+  EXPECT_STREQ(name, "TV");
+  EXPECT_EQ(is_patch, 1);
+  kELMHistorySubgridInfo(elm, 1, name, 32, units, 32, ln, 128, lev, 16, &is_patch, &nlev,
+                         &avgflag, &ierr);
+  EXPECT_EQ(is_patch, 0);
+
+  kELMHistoryAccumulate(elm, &ierr);   // no h0 field is active: h1 stands alone
+  ASSERT_EQ(ierr, KELM_SUCCESS);
+  const double nan = std::numeric_limits<double>::quiet_NaN();
+  double t_veg[NP] = {spval, 296.0, 307.0, nan};
+  kELMSetTVeg(elm, t_veg, NP, &ierr);
+  kELMHistoryAccumulate(elm, &ierr);
+  ASSERT_EQ(ierr, KELM_SUCCESS);
+
+  double tv[4], tg[3], sd[3];
+  kELMHistorySubgridGet(elm, 0, tv, 4, &ierr);
+  ASSERT_EQ(ierr, KELM_SUCCESS);
+  EXPECT_DOUBLE_EQ(tv[0], 306.0);
+  EXPECT_DOUBLE_EQ(tv[1], spval);
+  EXPECT_DOUBLE_EQ(tv[2], 290.0);   // one sample: the missing step is not counted
+  EXPECT_DOUBLE_EQ(tv[3], 294.0);
+  kELMHistorySubgridGet(elm, 1, tg, 3, &ierr);
+  EXPECT_DOUBLE_EQ(tg[0], 310.0);
+  EXPECT_DOUBLE_EQ(tg[1], 300.0);
+  EXPECT_DOUBLE_EQ(tg[2], spval);
+  kELMHistorySubgridGet(elm, 2, sd, 3, &ierr);
+  EXPECT_DOUBLE_EQ(sd[0], 1.0);
+  EXPECT_DOUBLE_EQ(sd[1], 0.2);
+
+  // Restart: the sums and each entry's own count cross the registry.
+  int nf = 0, n1, n2, kind, found = 0;
+  kELMRestartFieldCount(elm, &nf, &ierr);
+  std::vector<double> sum(4), cnt(4);
+  int isum = -1, icnt = -1;
+  for (int i = 0; i < nf; ++i) {
+    char f[128];
+    kELMRestartFieldInfo(elm, i, f, 128, &n1, &n2, &kind, &ierr);
+    ASSERT_EQ(ierr, KELM_SUCCESS);
+    if (std::string(f).rfind("hist1", 0) != 0) continue;
+    ++found;
+    const bool tvf = std::string(f).find("TV") != std::string::npos;
+    EXPECT_EQ(kind, tvf ? KELM_RESTART_KIND_SUBPATCH : KELM_RESTART_KIND_SUBCOL) << f;
+    if (std::string(f) == "hist1:TV") isum = i;
+    if (std::string(f) == "hist1_n:TV") icnt = i;
+  }
+  EXPECT_EQ(found, 6);
+  ASSERT_TRUE(isum >= 0 && icnt >= 0);
+  kELMRestartFieldGet(elm, isum, sum.data(), 4, &ierr);
+  kELMRestartFieldGet(elm, icnt, cnt.data(), 4, &ierr);
+  EXPECT_DOUBLE_EQ(cnt[2], 1.0);
+  EXPECT_DOUBLE_EQ(cnt[3], 2.0);
+  kELMHistoryReset(elm, &ierr);
+  kELMHistorySubgridGet(elm, 0, tv, 4, &ierr);
+  EXPECT_DOUBLE_EQ(tv[0], spval);
+  kELMRestartFieldSet(elm, isum, sum.data(), 4, &ierr);
+  kELMRestartFieldSet(elm, icnt, cnt.data(), 4, &ierr);
+  kELMHistorySubgridGet(elm, 0, tv, 4, &ierr);
+  EXPECT_DOUBLE_EQ(tv[0], 306.0);
+  EXPECT_DOUBLE_EQ(tv[3], 294.0);
 }
 
 // Main function to initialize Kokkos and run tests

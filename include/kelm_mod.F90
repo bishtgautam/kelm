@@ -8745,6 +8745,52 @@ module kelm_mod
       integer(c_int)        :: status
     end subroutine kELMHistoryActiveLevDim_C
 
+    subroutine kELMHistorySubgridSetLayout_C(elm, ncol, col_surf, col_idx, col_cell, &
+        col_active, npatch, pch_surf, pch_idx, pch_col, pch_active, status) &
+        bind(C, name="kELMHistorySubgridSetLayout")
+      import :: c_ptr, c_int
+      type(c_ptr), value         :: elm
+      integer(c_int), value      :: ncol, npatch
+      integer(c_int), intent(in) :: col_surf(*), col_idx(*), col_cell(*), col_active(*)
+      integer(c_int), intent(in) :: pch_surf(*), pch_idx(*), pch_col(*), pch_active(*)
+      integer(c_int)             :: status
+    end subroutine kELMHistorySubgridSetLayout_C
+
+    subroutine kELMHistorySubgridActivate_C(elm, name, status) &
+        bind(C, name="kELMHistorySubgridActivate")
+      import :: c_ptr, c_int, c_char
+      type(c_ptr), value                 :: elm
+      character(kind=c_char), intent(in) :: name(*)
+      integer(c_int)                     :: status
+    end subroutine kELMHistorySubgridActivate_C
+
+    function kELMHistorySubgridCount_C(elm, status) result(n) &
+        bind(C, name="kELMHistorySubgridCount")
+      import :: c_ptr, c_int
+      type(c_ptr), value :: elm
+      integer(c_int)     :: status
+      integer(c_int)     :: n
+    end function kELMHistorySubgridCount_C
+
+    subroutine kELMHistorySubgridInfo_C(elm, i, name, name_len, units, units_len, &
+        long_name, long_name_len, levdim, levdim_len, is_patch, nlev, avgflag, status) &
+        bind(C, name="kELMHistorySubgridInfo")
+      import :: c_ptr, c_int, c_char
+      type(c_ptr), value                  :: elm
+      integer(c_int), value               :: i, name_len, units_len, long_name_len, levdim_len
+      character(kind=c_char), intent(out) :: name(*), units(*), long_name(*), levdim(*)
+      integer(c_int)                      :: is_patch, nlev, avgflag, status
+    end subroutine kELMHistorySubgridInfo_C
+
+    subroutine kELMHistorySubgridGet_C(elm, i, values, length, status) &
+        bind(C, name="kELMHistorySubgridGet")
+      import :: c_ptr, c_int, c_double
+      type(c_ptr), value          :: elm
+      integer(c_int), value       :: i, length
+      real(c_double), intent(out) :: values(*)
+      integer(c_int)              :: status
+    end subroutine kELMHistorySubgridGet_C
+
     subroutine kELMHistoryAccumulate_C(elm, status) &
         bind(C, name="kELMHistoryAccumulate")
       import :: c_ptr, c_int
@@ -8900,6 +8946,23 @@ module kelm_mod
       integer(c_int)        :: status
     end subroutine kELMHistorySetCropWeights_C
 
+    subroutine kELMSetCropLandunits_C(elm, col_landunit, wtlunit, length, status) &
+        bind(C, name="kELMSetCropLandunits")
+      import :: c_ptr, c_int, c_double
+      type(c_ptr), value     :: elm
+      integer(c_int), intent(in) :: col_landunit(*)
+      real(c_double), intent(in) :: wtlunit(*)
+      integer(c_int), value  :: length
+      integer(c_int)         :: status
+    end subroutine kELMSetCropLandunits_C
+
+    subroutine kELMHistoryRegisterCropFields_C(elm, status) &
+        bind(C, name="kELMHistoryRegisterCropFields")
+      import :: c_ptr, c_int
+      type(c_ptr), value     :: elm
+      integer(c_int)         :: status
+    end subroutine kELMHistoryRegisterCropFields_C
+
     ! ---- Urban surface, coupled path (Stage 6.7) ----
     subroutine kELMUrbanBuildFilters_C(elm, status) bind(C, name="kELMUrbanBuildFilters")
       import :: c_ptr, c_int
@@ -8946,16 +9009,6 @@ module kelm_mod
     subroutine kELMComputeWaterTableUrban_C(elm, status) bind(C, name="kELMComputeWaterTableUrban")
       import :: c_ptr, c_int
       type(c_ptr), value     :: elm
-    subroutine kELMSetCropLandunits_C(elm, col_landunit, wtlunit, length, status) &
-        bind(C, name="kELMSetCropLandunits")
-      import :: c_ptr, c_int, c_double
-      type(c_ptr), value     :: elm
-      integer(c_int), intent(in) :: col_landunit(*)
-      real(c_double), intent(in) :: wtlunit(*)
-      integer(c_int), value  :: length
-      integer(c_int)         :: status
-    end subroutine kELMSetCropLandunits_C
-
       integer(c_int)         :: status
     end subroutine kELMComputeWaterTableUrban_C
 
@@ -17096,6 +17149,60 @@ contains
     end if
   end subroutine kELMHistoryActiveLevDim
 
+  ! The subgrid history tape (kELM.h, kELMHistorySubgrid*).
+  subroutine kELMHistorySubgridSetLayout(elm, ncol, col_surf, col_idx, col_cell, &
+      col_active, npatch, pch_surf, pch_idx, pch_col, pch_active, status)
+    type(kELMType), intent(in)  :: elm
+    integer(c_int), intent(in)  :: ncol, npatch
+    integer(c_int), intent(in)  :: col_surf(:), col_idx(:), col_cell(:), col_active(:)
+    integer(c_int), intent(in)  :: pch_surf(:), pch_idx(:), pch_col(:), pch_active(:)
+    integer(c_int), intent(out) :: status
+    call kELMHistorySubgridSetLayout_C(elm%ptr, ncol, col_surf, col_idx, col_cell, &
+        col_active, npatch, pch_surf, pch_idx, pch_col, pch_active, status)
+  end subroutine kELMHistorySubgridSetLayout
+
+  subroutine kELMHistorySubgridActivate(elm, name, status)
+    type(kELMType), intent(in)   :: elm
+    character(len=*), intent(in) :: name
+    integer(c_int), intent(out)  :: status
+    call kELMHistorySubgridActivate_C(elm%ptr, trim(name)//c_null_char, status)
+  end subroutine kELMHistorySubgridActivate
+
+  function kELMHistorySubgridCount(elm, status) result(n)
+    type(kELMType), intent(in)  :: elm
+    integer(c_int), intent(out) :: status
+    integer(c_int) :: n
+    n = kELMHistorySubgridCount_C(elm%ptr, status)
+  end function kELMHistorySubgridCount
+
+  subroutine kELMHistorySubgridInfo(elm, i, name, units, long_name, levdim, is_patch, &
+      nlev, avgflag, status)
+    type(kELMType), intent(in)    :: elm
+    integer(c_int), intent(in)    :: i
+    character(len=*), intent(out) :: name, units, long_name, levdim
+    integer(c_int), intent(out)   :: is_patch, nlev, avgflag, status
+    character(kind=c_char, len=len(name)+1)      :: cname
+    character(kind=c_char, len=len(units)+1)     :: cunits
+    character(kind=c_char, len=len(long_name)+1) :: clong
+    character(kind=c_char, len=len(levdim)+1)    :: clev
+    name = ' '; units = ' '; long_name = ' '; levdim = ' '
+    call kELMHistorySubgridInfo_C(elm%ptr, i, cname, len(cname), cunits, len(cunits), &
+        clong, len(clong), clev, len(clev), is_patch, nlev, avgflag, status)
+    if (status /= KELM_SUCCESS) return
+    name      = cname(1:index(cname, c_null_char)-1)
+    units     = cunits(1:index(cunits, c_null_char)-1)
+    long_name = clong(1:index(clong, c_null_char)-1)
+    levdim    = clev(1:index(clev, c_null_char)-1)
+  end subroutine kELMHistorySubgridInfo
+
+  subroutine kELMHistorySubgridGet(elm, i, values, length, status)
+    type(kELMType), intent(in)  :: elm
+    integer(c_int), intent(in)  :: i, length
+    real(c_double), intent(out) :: values(*)
+    integer(c_int), intent(out) :: status
+    call kELMHistorySubgridGet_C(elm%ptr, i, values, length, status)
+  end subroutine kELMHistorySubgridGet
+
   subroutine kELMHistoryAccumulate(elm, status)
     type(kELMType), intent(in) :: elm
     integer(c_int), intent(out) :: status
@@ -17413,6 +17520,20 @@ contains
          pch_ptr, pch_idx, pch_wt, npidx, length, status)
   end subroutine kELMHistorySetCropWeights
 
+  subroutine kELMSetCropLandunits(elm, col_landunit, wtlunit, length, status)
+    type(kELMType), intent(in)  :: elm
+    integer(c_int), intent(in)  :: col_landunit(*), length
+    real(c_double), intent(in)  :: wtlunit(*)
+    integer(c_int), intent(out) :: status
+    call kELMSetCropLandunits_C(elm%ptr, col_landunit, wtlunit, length, status)
+  end subroutine kELMSetCropLandunits
+
+  subroutine kELMHistoryRegisterCropFields(elm, status)
+    type(kELMType), intent(in)  :: elm
+    integer(c_int), intent(out) :: status
+    call kELMHistoryRegisterCropFields_C(elm%ptr, status)
+  end subroutine kELMHistoryRegisterCropFields
+
   subroutine kELMUrbanBuildFilters(elm, status)
     type(kELMType), intent(in) :: elm
     integer(c_int), intent(out) :: status
@@ -17512,14 +17633,6 @@ contains
     integer(c_int), intent(out) :: status
     call kELMComputeSurfaceRunoffInfiltrationUrban_C(elm%ptr, status)
   end subroutine kELMComputeSurfaceRunoffInfiltrationUrban
-
-  subroutine kELMSetCropLandunits(elm, col_landunit, wtlunit, length, status)
-    type(kELMType), intent(in)  :: elm
-    integer(c_int), intent(in)  :: col_landunit(*), length
-    real(c_double), intent(in)  :: wtlunit(*)
-    integer(c_int), intent(out) :: status
-    call kELMSetCropLandunits_C(elm%ptr, col_landunit, wtlunit, length, status)
-  end subroutine kELMSetCropLandunits
 
   subroutine kELMComputeHydrologyDrainageUrban(elm, status)
     type(kELMType), intent(in) :: elm

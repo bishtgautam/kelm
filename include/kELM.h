@@ -3398,6 +3398,11 @@ KELM_EXTERN void kELMHistorySetCropWeights(kELMType elm, const int *col_ptr, con
                                const int *pch_idx, const double *pch_wt, int npidx,
                                int length, kELMErrorCode *status);
 
+/// Adds ELM's crop_prog history fields (yield, planting and harvest days,
+/// fertilizer, seed deficits, grain; crop plan C10) to the masterlist. BGC
+/// mode, once, on every rank of a crop run, after kELMAllocateCrop and before
+/// any field is activated.
+KELM_EXTERN void kELMHistoryRegisterCropFields(kELMType elm, kELMErrorCode *status);
 
 /* ===================================================================
  *  The urban surface on the coupled path (plan Stage 6.7)
@@ -3465,7 +3470,9 @@ enum kELMRestartKind {
   KELM_RESTART_KIND_LANDUNIT = 9,
   KELM_RESTART_KIND_GLCCOL = 10,    /* glacier column (its one patch merged in) */
   KELM_RESTART_KIND_CROPCOL = 11,   /* crop column (crop plan C4), one per CFT per crop landunit */
-  KELM_RESTART_KIND_CROPPATCH = 12  /* crop patch, one per crop column */
+  KELM_RESTART_KIND_CROPPATCH = 12, /* crop patch, one per crop column */
+  KELM_RESTART_KIND_SUBCOL = 13,    /* every ELM column (the h1 tape) */
+  KELM_RESTART_KIND_SUBPATCH = 14   /* every ELM patch (the h1 tape) */
 };
 KELM_EXTERN void kELMRestartFieldInfo(kELMType elm, int i, char *name,
                                         int namelen, int *n1, int *n2, int *kind,
@@ -3509,6 +3516,44 @@ KELM_EXTERN void kELMRestartRebuildH2osoiVol(kELMType elm, kELMErrorCode *status
 KELM_EXTERN int kELMHistoryGetNacs(kELMType elm, kELMErrorCode *status);
 KELM_EXTERN void kELMHistorySetNacs(kELMType elm, int nacs,
                                       kELMErrorCode *status);
+
+/// The subgrid tape h1: masterlist fields accumulated per column or per patch,
+/// ELM's hist_dov2xy = .false. (HistorySubgrid.cpp). It shares h0's interval:
+/// kELMHistoryAccumulate steps it and kELMHistoryReset clears it.
+///
+/// kELMHistorySubgridSetLayout gives ELM's columns and patches in ELM's order,
+/// zero-weight ones included, once, before any field is activated: the surface
+/// holding each entry (kELMHistSurface), its 0-based index on that surface
+/// (urban: the packed urban landunit), a column's cell, a patch's position in
+/// this column list, and ELM's active flag.
+enum kELMHistSurface {
+  KELM_HIST_SURF_NATURAL = 0,
+  KELM_HIST_SURF_CROP = 1,
+  KELM_HIST_SURF_LAKE = 2,
+  KELM_HIST_SURF_GLACIER = 3,
+  KELM_HIST_SURF_URBAN = 4  /* + 0..4: roof, sunlit wall, shaded wall, impervious road, pervious road */
+};
+KELM_EXTERN void kELMHistorySubgridSetLayout(kELMType elm, int ncol, const int *col_surf,
+                                               const int *col_idx, const int *col_cell,
+                                               const int *col_active, int npatch,
+                                               const int *pch_surf, const int *pch_idx,
+                                               const int *pch_col, const int *pch_active,
+                                               kELMErrorCode *status);
+/// Add a masterlist field; unknown or repeated names are invalid.
+KELM_EXTERN void kELMHistorySubgridActivate(kELMType elm, const char *name,
+                                              kELMErrorCode *status);
+KELM_EXTERN int kELMHistorySubgridCount(kELMType elm, kELMErrorCode *status);
+/// Field i: strings NUL-terminated; is_patch 1 on patches, 0 on columns; nlev
+/// 0 for a single level; avgflag 0 mean, 1 instantaneous, 2 maximum, 3 minimum.
+KELM_EXTERN void kELMHistorySubgridInfo(kELMType elm, int i, char *name, int name_len,
+                                          char *units, int units_len, char *long_name,
+                                          int long_name_len, char *levdim, int levdim_len,
+                                          int *is_patch, int *nlev, int *avgflag,
+                                          kELMErrorCode *status);
+/// Field i's interval value per entry (spval where never sampled), level-major:
+/// values[l*n + entry]. The accumulators are left as they are.
+KELM_EXTERN void kELMHistorySubgridGet(kELMType elm, int i, double *values, int length,
+                                         kELMErrorCode *status);
 
 /// Units string of the i-th active field. Same buffer contract as
 /// kELMHistoryActiveName.

@@ -123,4 +123,117 @@ void RegisterBgcHistoryFields(_p_kELM &elm) {
 #undef KELM_BGC_HIST_MISSING
 }
 
+namespace {
+
+/// What ELM's crop fields hold off the crop landunit, read off ELM's cold
+/// start (InitCold and SetValues of each type). ZERO: 0 on every other
+/// landunit. SOIL_ZERO: 0 on natural patches, missing on the special
+/// landunits. CROP_ONLY: missing everywhere but on crop.
+enum class CropOnlyRule { ZERO, SOIL_ZERO, CROP_ONLY };
+
+void RegisterCropOnlyField(_p_kELM &elm, const char *name, HistLevel level,
+                           const Array1DReal &v, const char *units,
+                           const char *long_name, CropOnlyRule rule,
+                           bool default_active, AvgFlag flag = AvgFlag::AVG) {
+  HistFieldDef f;
+  f.name = name;
+  f.units = units;
+  f.long_name = long_name;
+  f.level = level;
+  f.avgflag = flag;
+  f.default_active = default_active;
+  if (v.data() != nullptr) {   // null on a rank without a crop cell
+    f.crop_bgc_src = v.data();
+    f.crop_bgc_s0 = static_cast<long>(v.stride_0());
+  }
+  f.off_crop = (rule == CropOnlyRule::CROP_ONLY) ? 2 : 1;
+  if (rule == CropOnlyRule::ZERO) {
+    f.lake_rule = LakeRule::ZERO;
+    f.glc_rule = GlacierRule::ZERO;
+    f.urban_rule = UrbanRule::ZERO;
+  }
+  elm.hist.by_name[name] = elm.hist.masterlist.size();
+  elm.hist.masterlist.push_back(std::move(f));
+}
+
+} // namespace
+
+/// The fields ELM adds under crop_prog, and the ones only a crop patch gives
+/// a value (crop plan C10). Their members live in the crop containers, so
+/// the host asks for them in a crop run (kELMHistoryRegisterCropFields), on
+/// every rank: the file is written collectively, so the field list may not
+/// depend on whether the rank owns a crop cell. Units, flags, long names and
+/// defaults are ELM's.
+void RegisterCropOnlyFields(_p_kELM &elm) {
+  // ELM zeroes these over the lake, urban and glacier columns only under
+  // use_crop; without crop they stay missing there (tools/bgc_h0_rules.txt).
+  // ELM: ColumnDataType :: col_cf_setvalues, col_nf_setvalues (if (use_crop))
+  for (const char *n : {"SOMC_FIRE", "PRODUCT_CLOSS", "SR", "LITFIRE", "SOMFIRE", "TOTFIRE",
+                        "NEP", "NBP", "CWDC_LOSS", "SOMC_ERO", "SOMC_DEP", "SOMC_YLD",
+                        "F_NIT_vr", "F_DENIT_vr"}) {
+    const auto it = elm.hist.by_name.find(n);
+    if (it == elm.hist.by_name.end()) continue;
+    HistFieldDef &f = elm.hist.masterlist[it->second];
+    f.lake_rule = LakeRule::ZERO;
+    f.glc_rule = GlacierRule::ZERO;
+    f.urban_rule = UrbanRule::ZERO;
+  }
+  const CropPatchData &cp = elm.crop;
+  const CropColumnData &cc = elm.cropColumn;
+  const HistLevel P = HistLevel::PATCH_TO_COL, C = HistLevel::COL;
+  const CropOnlyRule Z = CropOnlyRule::ZERO, S = CropOnlyRule::SOIL_ZERO,
+                     X = CropOnlyRule::CROP_ONLY;
+  // ELM: VegetationDataType :: veg_cs_init, veg_ns_init, veg_ps_init
+  RegisterCropOnlyField(elm, "GRAINC", P, cp.cs.base.grain, "gC/m^2", "grain C", Z, false);
+  RegisterCropOnlyField(elm, "GRAINN", P, cp.ns.base.grain, "gN/m^2", "grain N", Z, false);
+  RegisterCropOnlyField(elm, "GRAINP", P, cp.ps.base.grain, "gP/m^2", "grain P", Z, false);
+  RegisterCropOnlyField(elm, "CROPSEEDC_DEFICIT", P, cp.cs.base.cropseed_deficit, "gC/m^2",
+                        "C used for crop seed that needs to be repaid", Z, true);
+  RegisterCropOnlyField(elm, "CROPSEEDN_DEFICIT", P, cp.ns.base.cropseed_deficit, "gN/m^2",
+                        "N used for crop seed that needs to be repaid", Z, true);
+  RegisterCropOnlyField(elm, "CROPSEEDP_DEFICIT", P, cp.ps.base.cropseed_deficit, "gP/m^2",
+                        "P used for crop seed that needs to be repaid", Z, true);
+  // ELM: VegetationDataType :: veg_nf_init, veg_pf_init
+  RegisterCropOnlyField(elm, "NSYNTHFERT", P, cp.nf.synthfert, "gN/m^2/s",
+                        "Synthetic fertilizer N added", Z, true);
+  RegisterCropOnlyField(elm, "NMANURE", P, cp.nf.manure, "gN/m^2/s",
+                        "Manure added according to the ELM default", Z, true);
+  RegisterCropOnlyField(elm, "NFERTILIZATION", P, cp.nf.nfertilization, "gN/m^2/s",
+                        "Total fertilizer N added", Z, true);
+  RegisterCropOnlyField(elm, "SOYFIXN", P, cp.nf.soyfixn, "gN/m^2/s", "soybean fixation", Z,
+                        true);
+  RegisterCropOnlyField(elm, "FERT_COUNTER", P, cp.nf.fert_counter, "seconds",
+                        "time left to fertilize", S, true);
+  RegisterCropOnlyField(elm, "FERT_P", P, cp.pf.fert_p, "gP/m^2/s", "fertilizer P added", Z,
+                        true);
+  // ELM: ColumnDataType :: col_nf_init, col_pf_init
+  RegisterCropOnlyField(elm, "FERT_TO_SMINN", C, cc.fert_to_sminn, "gN/m^2/s",
+                        "fertilizer to soil mineral N", Z, true);
+  RegisterCropOnlyField(elm, "SOYFIXN_TO_SMINN", C, cc.soyfixn_to_sminn, "gN/m^2/s",
+                        "Soybean fixation to soil mineral N", Z, true);
+  RegisterCropOnlyField(elm, "FERT_TO_LABILEP", C, cc.fert_p_to_sminp, "gP/m^2/s",
+                        "fertilizer to soil mineral P", Z, true);
+  // ELM: CropType :: InitHistory
+  RegisterCropOnlyField(elm, "CRPYLD", P, cp.crpyld, "bu/acre", "Crop yield (bu/acre)", X, true,
+                        AvgFlag::MAX);
+  RegisterCropOnlyField(elm, "DMYIELD", P, cp.dmyield, "t/ha", "Crop yield (t/ha)", X, true,
+                        AvgFlag::MAX);
+  RegisterCropOnlyField(elm, "PLANTMONTH", P, cp.plantmonth, "1", "Month of planting", X, true,
+                        AvgFlag::MAX);
+  RegisterCropOnlyField(elm, "PLANTDAY", P, cp.plantday, "doy", "Date of planting", X, true,
+                        AvgFlag::MIN);
+  RegisterCropOnlyField(elm, "HARVESTDAY", P, cp.harvday, "doy", "Date of harvest", X, true,
+                        AvgFlag::MIN);
+  // ELM: VegetationDataType :: veg_pf_init, FERT_P_COUNTER. ELM never changes
+  // fert_p_counter from its 0: the fertilizer clock is fert_counter for P too.
+  HistFieldDef f;
+  f.name = "FERT_P_COUNTER";
+  f.units = "seconds";
+  f.long_name = "time left to fertilize";
+  f.level = P;
+  f.default_active = f.is_const = f.const_natural_only = true;
+  elm.hist.by_name[f.name] = elm.hist.masterlist.size();
+  elm.hist.masterlist.push_back(f);
+}
+
 } // namespace KELM

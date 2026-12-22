@@ -221,12 +221,31 @@ void OnFpe(int) {
 }
 
 /// The full list for this model right now is the static containers, then one
-/// "hist:<NAME>" accumulator per active history field, in activation order.
+/// "hist:<NAME>" accumulator per active history field, in activation order,
+/// then the subgrid tape's "hist1:<NAME>" sums and "hist1_n:<NAME>" counts.
 /// Field indices run over that list; it is never materialized (a copy of the
 /// static part per call made every lookup O(registry), and the per-step
 /// urban trace makes hundreds of lookups a step).
 int FieldCount(_p_kELM &elm) {
-  return static_cast<int>(StaticFields().size() + elm.hist.active.size());
+  return static_cast<int>(StaticFields().size() + elm.hist.active.size() +
+                          2 * elm.hist.sub.fields.size());
+}
+
+/// Subgrid-tape field h/2's sum (h even) or sample count (h odd).
+RestartField HistSubgridField(_p_kELM &elm, size_t h) {
+  const size_t k = h / 2;
+  const bool count = (h % 2) == 1;
+  const KELM::HistSubField &f = elm.hist.sub.fields[k];
+  RestartField r;
+  r.name = (count ? "hist1_n:" : "hist1:") + elm.hist.masterlist[f.idx].name;
+  r.kind = f.patch ? KELM_RESTART_KIND_SUBPATCH : KELM_RESTART_KIND_SUBCOL;
+  auto view = [k, count](_p_kELM &e) {
+    return count ? e.hist.sub.fields[k].cnt : e.hist.sub.fields[k].buf;
+  };
+  r.extents = [view](_p_kELM &e, int &n1, int &n2) { Extents(view(e), n1, n2); };
+  r.get = [view](_p_kELM &e, double *buf) { CopyOut(view(e), buf); };
+  r.set = [view](_p_kELM &e, const double *buf) { CopyIn(view(e), buf); };
+  return r;
 }
 
 /// The h-th active history accumulator as a registry field.
@@ -261,6 +280,11 @@ const RestartField *FieldAt(_p_kELM &elm, int i, RestartField &scratch) {
   const int h = i - ns;
   if (h >= 0 && h < static_cast<int>(elm.hist.active.size())) {
     scratch = HistField(elm, static_cast<size_t>(h));
+    return &scratch;
+  }
+  const int h1 = h - static_cast<int>(elm.hist.active.size());
+  if (h1 >= 0 && h1 < static_cast<int>(2 * elm.hist.sub.fields.size())) {
+    scratch = HistSubgridField(elm, static_cast<size_t>(h1));
     return &scratch;
   }
   return nullptr;
