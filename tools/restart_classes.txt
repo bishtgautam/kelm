@@ -179,6 +179,11 @@ STATE   crop:nf.fert_counter crop:nf.synthfert crop:nf.manure crop:pf.fert_p
 # its p2c, recomputed in the state summary.
 # Grain pools (veg_cs/ns/ps grain*): restarted.
 STATE   crop:cs.base.grain crop:ns.base.grain crop:ps.base.grain
+STATE   crop:cs.base.grain_storage crop:ns.base.grain_storage crop:ps.base.grain_storage
+# Allocation coefficients kept across steps (C8); aroot and arepr are set
+# before they are read in the same step (AllocationMod module arrays).
+STATE   crop:aleaf crop:aleafi crop:astem crop:astemi crop:grain_flag
+SCRATCH crop:aroot crop:arepr
 STATE   crop:cs.base.cropseed_deficit crop:ns.base.cropseed_deficit crop:ps.base.cropseed_deficit
 SCRATCH cropcolumn:c.cropseed_deficit cropcolumn:n.cropseed_deficit cropcolumn:p.cropseed_deficit
 # Crop fluxes: zeroed by CNZero every step, set and read within it.

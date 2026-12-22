@@ -73,13 +73,13 @@ void SoilLittDecompAlloc(BgcColumnData &col, SoilLittDecompAllocData &loc, const
                          const BgcParams &p, const BgcClock &clk);
 // ELM: AllocationMod :: PlantCNPAlloc_RD (DistributeN_RD per patch, the column rescale)
 void PlantCNPAllocRD(BgcPatchData &pat, BgcColumnData &col, const BgcInputs &in,
-                     const BgcParams &p);
+                     const BgcParams &p, const CropBgcRef &crop = CropBgcRef());
 // ELM: SoilLittDecompMod :: SoilLittDecompAlloc2 (the column sums)
 void SoilLittDecompAlloc2Sums(BgcColumnData &col, const BgcParams &p);
 /// PlantCNPAllocRD, then the sums.
 // ELM: SoilLittDecompMod :: SoilLittDecompAlloc2
 void SoilLittDecompAlloc2(BgcPatchData &pat, BgcColumnData &col, const BgcInputs &in,
-                          const BgcParams &p);
+                          const BgcParams &p, const CropBgcRef &crop = CropBgcRef());
 
 // Group (d), bgc_s3 -> bgc_s4, in EcosystemDynNoLeaching2's order.
 /// Phenology's per-patch subroutines in ELM's order (climate, evergreen,
@@ -90,7 +90,8 @@ void SoilLittDecompAlloc2(BgcPatchData &pat, BgcColumnData &col, const BgcInputs
 void Phenology(BgcPatchData &pat, const BgcInputs &in, const BgcParams &p, const BgcClock &clk,
                const CropBgcRef &crop = CropBgcRef());
 // ELM: GrowthRespMod :: GrowthResp
-void GrowthResp(BgcPatchData &pat, const BgcInputs &in, const BgcParams &p);
+void GrowthResp(BgcPatchData &pat, const BgcInputs &in, const BgcParams &p,
+                const CropBgcRef &crop = CropBgcRef());
 /// veg_cf%rr per patch, then its p2c into col_cf%rr (patches with wtcol > 0).
 // ELM: VegetationDataType :: veg_cf_summary_rr
 void VegCfSummaryRr(BgcPatchData &pat, BgcColumnData &col, const BgcInputs &in);
@@ -130,7 +131,7 @@ void SoilLittVertTransp(BgcColumnData &col, const BgcInputs &in, const BgcParams
 /// onto the column (CNGapPftToColumn; gap_mortality_* are in/out, CNZero's 0).
 // ELM: GapMortalityMod :: GapMortality
 void GapMortality(BgcPatchData &pat, BgcColumnData &col, const BgcInputs &in, const BgcParams &p,
-                  const BgcClock &clk);
+                  const BgcClock &clk, const CropBgcRef &crop = CropBgcRef());
 /// C, N and P (column, then patch). The harvest updates (StateUpdate2h)
 /// are the identity without harvest and are not ported.
 // ELM: CarbonStateUpdate2Mod :: CarbonStateUpdate2, NitrogenStateUpdate2Mod :: NitrogenStateUpdate2, PhosphorusStateUpdate2Mod :: PhosphorusStateUpdate2
@@ -155,13 +156,14 @@ void FireFluxes(BgcPatchData &pat, BgcColumnData &col, const BgcInputs &in, cons
 // ELM: CarbonStateUpdate3Mod :: CarbonStateUpdate3
 void CarbonStateUpdate3(BgcPatchData &pat, BgcColumnData &col, const BgcClock &clk);
 // ELM: VegetationDataType :: veg_cf_summary_for_ch4
-void VegCfSummaryForCh4(BgcPatchData &pat);
+void VegCfSummaryForCh4(BgcPatchData &pat, const BgcInputs &in, const BgcParams &p,
+                        const CropBgcRef &crop = CropBgcRef());
 // ELM: ColumnDataType :: col_cf_summary_for_ch4
 void ColCfSummaryForCh4(BgcColumnData &col, const BgcParams &p);
 /// Group (g) in ELM's order.
 // ELM: EcosystemDynMod :: EcosystemDynNoLeaching2 (from FireArea to col_cf_summary_for_ch4)
 void EcosystemDynGroupG(BgcPatchData &pat, BgcColumnData &col, const BgcInputs &in, const BgcParams &p,
-                        const BgcClock &clk);
+                        const BgcClock &clk, const CropBgcRef &crop = CropBgcRef());
 
 // Group (h), bgc_s10 -> bgc_s11: EcosystemDynLeaching, in ELM's order.
 // ELM: PhosphorusDynamicsMod :: PhosphorusWeathering .. PhosphorusBiochemMin, NitrogenDynamicsMod ::
@@ -171,7 +173,8 @@ void PhosphorusDynamicsLeaching(BgcColumnData &col, const BgcInputs &in, const B
 void NutrientStateUpdate3(BgcPatchData &pat, BgcColumnData &col, const BgcInputs &in, const BgcParams &p,
                           const BgcClock &clk);
 // ELM: PrecisionControlMod :: PrecisionControl
-void PrecisionControl(BgcPatchData &pat, BgcColumnData &col);
+void PrecisionControl(BgcPatchData &pat, BgcColumnData &col, const BgcInputs &in, const BgcParams &p,
+                      const CropBgcRef &crop = CropBgcRef());
 // ELM: VegetationDataType :: veg_cf_summary_for_ch4, veg_cf/cs/nf/ns/pf/ps_Summary; ColumnDataType ::
 // col_cf/cs/nf/ns/pf/ps_Summary
 void BgcSummary(BgcPatchData &pat, BgcColumnData &col, const BgcInputs &in, const BgcParams &p, const BgcClock &clk,
@@ -236,7 +239,7 @@ void CanopyStateToBiophysics(const CanopyStatePatch &cs, const CanopyBiophysicsV
 /// ELM's endrun conditions as counts: ch4_tran's sink-over-source checks and
 /// the driver's conservation check (skipped where totcolch4 was spval).
 CH4StepCounts CH4(BgcPatchData &pat, BgcColumnData &col, const BgcInputs &in, const BgcParams &p,
-                  const BgcClock &clk);
+                  const BgcClock &clk, const CropBgcRef &crop = CropBgcRef());
 
 // The C/N/P column balance checks. BeginColBalance runs at the top of the
 // step (before the biophysics); ColBalanceCheck at bgc_s12 -> bgc_s13. ELM

@@ -10,13 +10,16 @@
 ///
 /// Scalar KOKKOS_INLINE_FUNCTIONs on ELM's own inputs, graded by
 /// test_bgc_val (bgc_s1 -> bgc_s2). Configuration covered: nu_com = 'RD',
-/// no crop (iscft is .false.; the crop phase block is not ported), no C13/C14,
+/// natural PFTs and annual prognostic crops (crop plan C8; the perennial
+/// branch, percrop = 1, is C9a's), no C13/C14,
 /// no PFLOTRAN (the RD uptake profiles calc_nuptake_prof/calc_puptake_prof
 /// feed only PFLOTRAN in this routine, so they are not computed here).
 ///
 /// Literals follow ELM, quirks included: the stem_leaf == -1 allometry is
 /// written with default-real literals (2.7, 1.0, 0.004, 300.0), so 2.7 and
 /// 0.004 are single-precision values promoted to double.
+
+#include "biogeochem/CropImpl.h"
 
 #include <Kokkos_Core.hpp>
 
@@ -86,12 +89,91 @@ struct NPDemandPatch {
   double retransn_to_npool, retransp_to_ppool;      // ELM: veg_nf%retransn_to_npool, veg_pf%retransp_to_ppool
 };
 
+/// The crop members of TotalNPDemand and DistributeN_RD for one patch.
+struct CropAllocPatch {
+  // Inputs.
+  bool croplive;                         // ELM: crop_vars%croplive_patch
+  int peaklai;                           // ELM: cnstate_vars%peaklai_patch
+  double hui, leafout;                   // ELM: crop_vars%gddplant_patch, gddtsoi_patch
+  double huileaf, huigrain, gddmaturity; // ELM: cnstate_vars%huileaf_patch, huigrain_patch, gddmaturity_patch
+  double vf, cphase;                     // ELM: crop_vars%vf_patch, cphase_patch
+  double leafc, livestemc, frootc;       // ELM: veg_cs%leafc, livestemc, frootc
+  // In/out: kept where a branch does not set them.
+  double aleafi, astemi, aleaf, astem;   // ELM: cnstate_vars%aleafi_patch, astemi_patch, aleaf_patch, astem_patch
+  double aroot, arepr;                   // ELM: AllocationMod aroot, arepr
+  double grain_flag;                     // ELM: cnstate_vars%grain_flag_patch
+  double leafn_to_retransn, livestemn_to_retransn, frootn_to_retransn;  // ELM: veg_nf%*n_to_retransn
+  // DistributeN_RD outputs.
+  double cpool_to_grainc, cpool_to_grainc_storage;  // ELM: veg_cf%cpool_to_grainc, cpool_to_grainc_storage
+  double npool_to_grainn, npool_to_grainn_storage;  // ELM: veg_nf%npool_to_grainn, npool_to_grainn_storage
+  double ppool_to_grainp, ppool_to_grainp_storage;  // ELM: veg_pf%ppool_to_grainp, ppool_to_grainp_storage
+};
+
+/// The allocation coefficients of a live annual crop by phenology phase,
+/// and the one-time move of tissue N to the retranslocation pool at grain
+/// fill. leafcn, livewdcn, frootcn are AllocPftParams'.
+// ELM: AllocationMod :: TotalNPDemand (the croplive .and. percrop == 0 block)
+KOKKOS_INLINE_FUNCTION
+void CropAllocCoefficients(const CropPftParams &f, double leafcn, double livewdcn, double frootcn, double dt,
+                           CropAllocPatch &a) {
+  constexpr int max_lai = 1;       // ELM: TotalNPDemand max_lai
+  constexpr double cphase_gf = 3;  // ELM: TotalNPDemand cphase_gf
+  const bool wcereal = f.wcereal != 0.0;
+  if (a.leafout >= a.huileaf && a.hui < a.huigrain) {  // phase 2: emergence to leaf decline
+    a.arepr = 0.0;
+    a.aroot = Kokkos::fmax(
+        0.0, Kokkos::fmin(1.0, f.arooti - (f.arooti - f.arootf) * Kokkos::fmin(1.0, a.hui / a.gddmaturity)));
+    if (a.peaklai == max_lai) {
+      a.aleaf = 1.e-5;
+    } else {
+      const double fleaf = f.fleafi * (Kokkos::exp(-f.bfact) - Kokkos::exp(-f.bfact * a.hui / a.huigrain)) /
+                           (Kokkos::exp(-f.bfact) - 1);
+      a.aleaf = Kokkos::fmax(1.e-5, (1.0 - a.aroot) * fleaf);
+    }
+    a.astem = 1.0 - a.arepr - a.aleaf - a.aroot;
+    a.astemi = a.astem;
+    a.aleafi = a.aleaf;
+    a.grain_flag = 0.0;
+    if (a.peaklai == max_lai && wcereal) a.astemi = 0.8;
+  } else if (a.hui >= a.huigrain) {  // phase 3: grain fill
+    a.aroot = Kokkos::fmax(
+        0.0, Kokkos::fmin(1.0, f.arooti - (f.arooti - f.arootf) * Kokkos::fmin(1.0, a.hui / a.gddmaturity)));
+    const double decline =
+        Kokkos::fmin((a.hui - a.huigrain) / ((a.gddmaturity * f.declfact) - a.huigrain), 1.0);
+    if (a.astemi > f.astemf)
+      a.astem = Kokkos::fmax(0.0, Kokkos::fmax(f.astemf, a.astem * (1.0 - Kokkos::pow(decline, f.allconss))));
+    if (a.aleafi > f.aleaff)
+      a.aleaf = Kokkos::fmax(1.e-5, Kokkos::fmax(f.aleaff, a.aleaf * (1.0 - Kokkos::pow(decline, f.allconsl))));
+    if (f.nsoybean == 0.0 || a.astem == f.astemf || a.peaklai == max_lai) {
+      if (a.grain_flag == 0.0) {
+        const double t1 = 1 / dt;
+        a.leafn_to_retransn = t1 * ((a.leafc / leafcn) - (a.leafc / f.fleafcn));
+        a.livestemn_to_retransn = t1 * ((a.livestemc / livewdcn) - (a.livestemc / f.fstemcn));
+        a.frootn_to_retransn = 0.0;
+        if (f.ffrootcn > 0.0) a.frootn_to_retransn = t1 * ((a.frootc / frootcn) - (a.frootc / f.ffrootcn));
+        a.grain_flag = 1.0;
+      }
+    }
+    a.arepr = 1.0 - a.aroot - a.astem - a.aleaf;
+    if (a.cphase == cphase_gf && wcereal) {
+      a.arepr = a.arepr * a.vf;
+      a.aroot = 1.0 - a.aleaf - a.astem - a.arepr;
+    }
+  } else {  // before emergence
+    a.aleaf = 1.e-5;
+    a.astem = 0.0;
+    a.aroot = 0.0;
+    a.arepr = 0.0;
+  }
+}
+
 /// Potential GPP, maintenance-respiration split, allometry and plant N/P
-/// demand of one soil patch (non-crop).
+/// demand of one soil patch. iscft: a prognostic crop patch; cp and a (read
+/// only then) are its crop parameters and members.
 // ELM: AllocationMod :: TotalNPDemand
 KOKKOS_INLINE_FUNCTION
-void TotalNPDemandPatch(const AllocPftParams &f, double dayscrecover, double dt,
-                        NPDemandPatch &s) {
+void TotalNPDemandPatch(const AllocPftParams &f, double dayscrecover, double dt, NPDemandPatch &s, bool iscft,
+                        const CropPftParams &cp, CropAllocPatch &a) {
   constexpr double secspday = 86400.0;  // ELM: elm_varcon secspday
   s.psnsun_to_cpool = s.psnsun * s.laisun * 12.011e-6;
   s.psnshade_to_cpool = s.psnsha * s.laisha * 12.011e-6;
@@ -99,7 +181,11 @@ void TotalNPDemandPatch(const AllocPftParams &f, double dayscrecover, double dt,
   s.benefit_pgpp_pleafc = Kokkos::fmax(s.gpp / Kokkos::fmax(s.leafc, 1e-20), 0.0);
 
   double mr = s.leaf_mr + s.froot_mr;
-  if (f.woody >= 1.0) mr = mr + s.livestem_mr + s.livecroot_mr;
+  if (f.woody >= 1.0) {
+    mr = mr + s.livestem_mr + s.livecroot_mr;
+  } else if (iscft) {
+    if (a.croplive) mr = mr + s.livestem_mr + s.grain_mr;
+  }
   s.availc = s.gpp - mr;
   double curmr_ratio;
   if (mr > 0.0 && s.availc < 0.0) {
@@ -130,19 +216,38 @@ void TotalNPDemandPatch(const AllocPftParams &f, double dayscrecover, double dt,
     s.cpool_to_xsmrpool = s.xsmrpool_recover;
   }
 
-  const double f1 = f.froot_leaf;
+  double f1 = f.froot_leaf;
   const double f2 = f.croot_stem;
-  const double f3 = AllocStemLeafRatio(f.stem_leaf, s.annsum_npp);
+  double f3 = AllocStemLeafRatio(f.stem_leaf, s.annsum_npp);
   const double f4 = f.flivewd;
-  const double g1 = f.grperc;
+  double g1 = f.grperc;
   const double cnl = f.leafcn, cnfr = f.frootcn, cnlw = f.livewdcn, cndw = f.deadwdcn;
   const double cpl = f.leafcp, cpfr = f.frootcp, cplw = f.livewdcp, cpdw = f.deadwdcp;
+  double f5 = 0.0;
+  if (iscft) {
+    if (a.croplive) {  // percrop == 0; the perennial branch is C9a's
+      CropAllocCoefficients(cp, f.leafcn, f.livewdcn, f.frootcn, dt, a);
+      f1 = a.aroot / a.aleaf;
+      f3 = a.astem / a.aleaf;
+      f5 = a.arepr / a.aleaf;
+    } else {
+      f1 = 0.0;
+      f3 = 0.0;
+    }
+    g1 = 0.25;
+  }
 
   if (f.woody >= 1.0) {
     s.c_allometry = (1.0 + g1) * (1.0 + f1 + f3 * (1.0 + f2));
     s.n_allometry = 1.0 / cnl + f1 / cnfr + (f3 * f4 * (1.0 + f2)) / cnlw +
                     (f3 * (1.0 - f4) * (1.0 + f2)) / cndw;
     s.p_allometry = 1.0 / cpl + f1 / cpfr + (f3 * f4 * (1.0 + f2)) / cplw +
+                    (f3 * (1.0 - f4) * (1.0 + f2)) / cpdw;
+  } else if (iscft) {
+    s.c_allometry = (1.0 + g1) * (1.0 + f1 + f5 + f3 * (1.0 + f2));
+    s.n_allometry = 1.0 / cnl + f1 / cnfr + f5 / cp.graincn + (f3 * f4 * (1.0 + f2)) / cnlw +
+                    (f3 * (1.0 - f4) * (1.0 + f2)) / cndw;
+    s.p_allometry = 1.0 / cpl + f1 / cpfr + f5 / cp.graincp + (f3 * f4 * (1.0 + f2)) / cplw +
                     (f3 * (1.0 - f4) * (1.0 + f2)) / cpdw;
   } else {
     s.c_allometry = 1.0 + g1 + f1 + f1 * g1;
@@ -156,7 +261,11 @@ void TotalNPDemandPatch(const AllocPftParams &f, double dayscrecover, double dt,
   s.tempmax_retransn = Kokkos::fmax(s.tempmax_retransn, s.retransn);
   s.tempmax_retransp = Kokkos::fmax(s.tempmax_retransp, s.retransp);
 
-  if (s.annsum_potential_gpp > 0.0) {
+  // Crops draw on the retranslocation pool only during grain fill.
+  if (iscft && a.grain_flag == 1.0) {
+    s.avail_retransn = s.plant_ndemand;
+    s.avail_retransp = s.plant_pdemand;
+  } else if (!iscft && s.annsum_potential_gpp > 0.0) {
     s.avail_retransn = (s.annmax_retransn / 2.0) * (s.gpp / s.annsum_potential_gpp) / dt;
     s.avail_retransp = (s.annmax_retransp / 2.0) * (s.gpp / s.annsum_potential_gpp) / dt;
   } else {
@@ -452,8 +561,7 @@ void Allocation2ResolveNPLimitColumn(const Alloc2Params &p, int nlevdecomp, int 
 
 // ---------------------------------------------------------------------------
 // Allocation phase 3, B4 group (c): PlantCNPAlloc_RD and DistributeN_RD,
-// CNP, non-crop (iscft is .false.: the crop and grain branches are not
-// ported), no C13/C14.
+// CNP, no C13/C14.
 
 /// One soil patch through DistributeN_RD: inputs, in/out, outputs.
 struct DistributeNPatch {
@@ -489,19 +597,33 @@ struct DistributeNPatch {
 
 /// Allocation of one soil patch's C, N and P to its tissues, after the
 /// soil competition (fpg, fpg_p). Woody tissue fluxes are written only for
-/// woody PFTs, as in ELM.
+/// woody PFTs and prognostic crops, grain fluxes for crops, as in ELM.
+/// iscft, cp and a as in TotalNPDemandPatch.
 // ELM: AllocationMod :: DistributeN_RD
 KOKKOS_INLINE_FUNCTION
-void DistributeNRDPatch(const AllocPftParams &f, DistributeNPatch &s) {
-  const double f1 = f.froot_leaf;
+void DistributeNRDPatch(const AllocPftParams &f, DistributeNPatch &s, bool iscft, const CropPftParams &cp,
+                        CropAllocPatch &a) {
+  double f1 = f.froot_leaf;
   const double f2 = f.croot_stem;
-  const double f3 = AllocStemLeafRatio(f.stem_leaf, s.annsum_npp);
+  double f3 = AllocStemLeafRatio(f.stem_leaf, s.annsum_npp);
   const double f4 = f.flivewd;
-  const double g1 = f.grperc;
+  double g1 = f.grperc;
   const double g2 = f.grpnow;
   const double cnl = f.leafcn, cnfr = f.frootcn, cnlw = f.livewdcn, cndw = f.deadwdcn;
   const double cpl = f.leafcp, cpfr = f.frootcp, cplw = f.livewdcp, cpdw = f.deadwdcp;
   const double fcur = f.fcur;
+  double f5 = 0.0;
+  if (iscft) {
+    if (a.croplive) {
+      f1 = a.aroot / a.aleaf;
+      f3 = a.astem / a.aleaf;
+      f5 = a.arepr / a.aleaf;
+    } else {
+      f1 = 0.0;
+      f3 = 0.0;
+    }
+    g1 = 0.25;
+  }
   if (f.nstor > 1e-6) {
     s.sminn_to_npool = s.plant_ndemand * Kokkos::fmin(s.fpg, s.fpg_p);
     s.sminp_to_ppool = s.plant_pdemand * Kokkos::fmin(s.fpg, s.fpg_p);
@@ -546,7 +668,8 @@ void DistributeNRDPatch(const AllocPftParams &f, DistributeNPatch &s) {
   s.cpool_to_frootc = nlc * f1 * fcur;
   s.cpool_to_frootc_storage = nlc * f1 * (1.0 - fcur);
   const bool woody = f.woody >= 1.0;
-  if (woody) {
+  const bool stems = woody || iscft;  // ELM writes the same eight statements under each
+  if (stems) {
     s.cpool_to_livestemc = nlc * f3 * f4 * fcur;
     s.cpool_to_livestemc_storage = nlc * f3 * f4 * (1.0 - fcur);
     s.cpool_to_deadstemc = nlc * f3 * (1.0 - f4) * fcur;
@@ -556,11 +679,15 @@ void DistributeNRDPatch(const AllocPftParams &f, DistributeNPatch &s) {
     s.cpool_to_deadcrootc = nlc * f2 * f3 * (1.0 - f4) * fcur;
     s.cpool_to_deadcrootc_storage = nlc * f2 * f3 * (1.0 - f4) * (1.0 - fcur);
   }
+  if (iscft) {
+    a.cpool_to_grainc = nlc * f5 * fcur;
+    a.cpool_to_grainc_storage = nlc * f5 * (1.0 - fcur);
+  }
   s.npool_to_leafn = (nlc / cnl) * fcur;
   s.npool_to_leafn_storage = (nlc / cnl) * (1.0 - fcur);
   s.npool_to_frootn = (nlc * f1 / cnfr) * fcur;
   s.npool_to_frootn_storage = (nlc * f1 / cnfr) * (1.0 - fcur);
-  if (woody) {
+  if (stems) {
     s.npool_to_livestemn = (nlc * f3 * f4 / cnlw) * fcur;
     s.npool_to_livestemn_storage = (nlc * f3 * f4 / cnlw) * (1.0 - fcur);
     s.npool_to_deadstemn = (nlc * f3 * (1.0 - f4) / cndw) * fcur;
@@ -570,11 +697,15 @@ void DistributeNRDPatch(const AllocPftParams &f, DistributeNPatch &s) {
     s.npool_to_deadcrootn = (nlc * f2 * f3 * (1.0 - f4) / cndw) * fcur;
     s.npool_to_deadcrootn_storage = (nlc * f2 * f3 * (1.0 - f4) / cndw) * (1.0 - fcur);
   }
+  if (iscft) {
+    a.npool_to_grainn = (nlc * f5 / cp.graincn) * fcur;
+    a.npool_to_grainn_storage = (nlc * f5 / cp.graincn) * (1.0 - fcur);
+  }
   s.ppool_to_leafp = (nlc / cpl) * fcur;
   s.ppool_to_leafp_storage = (nlc / cpl) * (1.0 - fcur);
   s.ppool_to_frootp = (nlc * f1 / cpfr) * fcur;
   s.ppool_to_frootp_storage = (nlc * f1 / cpfr) * (1.0 - fcur);
-  if (woody) {
+  if (stems) {
     s.ppool_to_livestemp = (nlc * f3 * f4 / cplw) * fcur;
     s.ppool_to_livestemp_storage = (nlc * f3 * f4 / cplw) * (1.0 - fcur);
     s.ppool_to_deadstemp = (nlc * f3 * (1.0 - f4) / cpdw) * fcur;
@@ -584,12 +715,20 @@ void DistributeNRDPatch(const AllocPftParams &f, DistributeNPatch &s) {
     s.ppool_to_deadcrootp = (nlc * f2 * f3 * (1.0 - f4) / cpdw) * fcur;
     s.ppool_to_deadcrootp_storage = (nlc * f2 * f3 * (1.0 - f4) / cpdw) * (1.0 - fcur);
   }
+  if (iscft) {
+    a.ppool_to_grainp = (nlc * f5 / cp.graincp) * fcur;
+    a.ppool_to_grainp_storage = (nlc * f5 / cp.graincp) * (1.0 - fcur);
+  }
   double gresp_storage = s.cpool_to_leafc_storage + s.cpool_to_frootc_storage;
   if (woody) {
     gresp_storage = gresp_storage + s.cpool_to_livestemc_storage;
     gresp_storage = gresp_storage + s.cpool_to_deadstemc_storage;
     gresp_storage = gresp_storage + s.cpool_to_livecrootc_storage;
     gresp_storage = gresp_storage + s.cpool_to_deadcrootc_storage;
+  }
+  if (iscft) {
+    gresp_storage = gresp_storage + s.cpool_to_livestemc_storage;
+    gresp_storage = gresp_storage + a.cpool_to_grainc_storage;
   }
   s.cpool_to_gresp_storage = gresp_storage * g1 * (1.0 - g2);
 }

@@ -263,7 +263,10 @@ const char *const kPftNames[] = {
     "percrop",   "planttemp",  "minplanttemp", "gddmin",  "hybgdd",    "lfemerg",   "grnfill",
     "mxmat",     "baset",      "mxtmp",      "manunitro", "presharv",  "fyield",    "convfact",
     "minplantjday_nh", "minplantjday_sh", "maxplantjday_nh", "maxplantjday_sh",
-    "crop_wcereal", "crop_corn", "crop_scereal", "crop_soybean"};
+    "crop_wcereal", "crop_corn", "crop_scereal", "crop_soybean", "crop_nsoybean",
+    // Crop allocation (crop plan C8): CropPftParams.
+    "arooti", "arootf", "aleaff", "astemf", "fleafi", "bfact", "declfact",
+    "allconsl", "allconss", "fleafcn", "ffrootcn", "fstemcn", "graincn", "graincp"};
 
 /// Set per-PFT member m (no prefix) in every table that holds it. The
 /// tables hold every paramfile PFT (kELMSetNumPft), so more values than
@@ -365,6 +368,21 @@ BgcParamStatus SetPft(BgcParams &p, const std::string &m, const double *v, int n
   if (m == "crop_corn") cr(&CropPftParams::corn);
   if (m == "crop_scereal") cr(&CropPftParams::scereal);
   if (m == "crop_soybean") cr(&CropPftParams::soybean);
+  if (m == "crop_nsoybean") cr(&CropPftParams::nsoybean);
+  if (m == "arooti") cr(&CropPftParams::arooti);
+  if (m == "arootf") cr(&CropPftParams::arootf);
+  if (m == "aleaff") cr(&CropPftParams::aleaff);
+  if (m == "astemf") cr(&CropPftParams::astemf);
+  if (m == "fleafi") cr(&CropPftParams::fleafi);
+  if (m == "bfact") cr(&CropPftParams::bfact);
+  if (m == "declfact") cr(&CropPftParams::declfact);
+  if (m == "allconsl") cr(&CropPftParams::allconsl);
+  if (m == "allconss") cr(&CropPftParams::allconss);
+  if (m == "fleafcn") cr(&CropPftParams::fleafcn);
+  if (m == "ffrootcn") cr(&CropPftParams::ffrootcn);
+  if (m == "fstemcn") cr(&CropPftParams::fstemcn);
+  if (m == "graincn") cr(&CropPftParams::graincn);
+  if (m == "graincp") cr(&CropPftParams::graincp);
   if (hit == 0) return BGC_PARAM_UNKNOWN;
   return bad ? BGC_PARAM_SIZE : BGC_PARAM_OK;
 }

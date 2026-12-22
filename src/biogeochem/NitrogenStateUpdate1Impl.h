@@ -140,6 +140,10 @@ void VegNutrientStateUpdate1(int p, bool woody, double dt, const VegElementState
     s.livestem(p) = s.livestem(p) + f.pool_to_livestem(p) * dt;
     s.pool(p) = s.pool(p) - f.pool_to_livestem_storage(p) * dt;
     s.livestem_storage(p) = s.livestem_storage(p) + f.pool_to_livestem_storage(p) * dt;
+    s.pool(p) = s.pool(p) - cf.pool_to_grain(p) * dt;
+    cs.grain(p) = cs.grain(p) + cf.pool_to_grain(p) * dt;
+    s.pool(p) = s.pool(p) - cf.pool_to_grain_storage(p) * dt;
+    cs.grain_storage(p) = cs.grain_storage(p) + cf.pool_to_grain_storage(p) * dt;
   }
   s.leaf_storage(p) = s.leaf_storage(p) - f.leaf_storage_to_xfer(p) * dt;
   s.leaf_xfer(p) = s.leaf_xfer(p) + f.leaf_storage_to_xfer(p) * dt;

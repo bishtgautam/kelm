@@ -182,7 +182,7 @@ void BgcEcosystemDynNoLeachingStage(_p_kELM &e, const BgcSurfaceRef &s, const kE
 
 // ELM: elm_driver :: elm_drv (CH4)
 void BgcCH4Stage(_p_kELM &e, const BgcSurfaceRef &s, const kELMStepInputs &in) {
-  const CH4StepCounts n = CH4(*s.bgcPatch, *s.bgcColumn, *s.bgcIn, e.bgcPar, BgcClockOf(in));
+  const CH4StepCounts n = CH4(*s.bgcPatch, *s.bgcColumn, *s.bgcIn, e.bgcPar, BgcClockOf(in), s.crop);
   e.bgcStepErrors[3] += n.ntran;
   e.bgcStepErrors[4] += n.nbal;
 }

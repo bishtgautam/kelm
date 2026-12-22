@@ -4,7 +4,7 @@
 /// @file GapMortalityImpl.h
 /// Background (gap) mortality and its litter onto the column (ELM
 /// GapMortalityMod), kELM BGC plan B4 group (f). nu_com = 'RD' (the rate
-/// comes from mortality_rate_soilorder); no crop (iscft is .false.).
+/// comes from mortality_rate_soilorder).
 
 #include "biogeochem/PhenologyImpl.h"
 #include "data_types/BgcColumnData.h"
@@ -44,14 +44,15 @@ void MortalityRateSoilorderPatch(int p, const CNStatePatch &cn, const GapMortali
   }
 }
 
-/// The mortality fluxes every element has, rate m [1/s].
+/// The mortality fluxes every element has, rate m [1/s]. leaf_stem: false
+/// on a prognostic crop patch that is not live, which loses no leaf or
+/// live stem here.
 // kELM-only: the per-element statements of ELM's GapMortality
 KOKKOS_INLINE_FUNCTION
 void GapMortalityElement(int p, double m, bool spinup, double smf, const VegElementState &s,
-                         const VegElementFlux &f) {
-  // not iscft
-  f.m_leaf_to_litter(p) = s.leaf(p) * m;
-  f.m_livestem_to_litter(p) = s.livestem(p) * m;
+                         const VegElementFlux &f, bool leaf_stem) {
+  f.m_leaf_to_litter(p) = leaf_stem ? s.leaf(p) * m : 0.0;
+  f.m_livestem_to_litter(p) = leaf_stem ? s.livestem(p) * m : 0.0;
   f.m_froot_to_litter(p) = s.froot(p) * m;
   f.m_deadstem_to_litter(p) = s.deadstem(p) * m;
   f.m_livecroot_to_litter(p) = s.livecroot(p) * m;
@@ -75,22 +76,24 @@ void GapMortalityElement(int p, double m, bool spinup, double smf, const VegElem
   f.m_deadcroot_xfer_to_litter(p) = s.deadcroot_xfer(p) * m;
 }
 
-/// r_mort_cal must be set (MortalityRateSoilorderPatch).
+/// r_mort_cal must be set (MortalityRateSoilorderPatch). iscft: a
+/// prognostic crop patch; croplive its crop_vars%croplive_patch.
 // ELM: GapMortalityMod :: GapMortality (the patch loop)
 KOKKOS_INLINE_FUNCTION
 void GapMortalityPatch(int p, const BgcPatchData &pat, const GapMortalityParams &gp, int spinup_state,
-                       double dayspyr) {
+                       double dayspyr, bool iscft, bool croplive) {
+  const bool leaf_stem = !iscft || croplive;
   const double am = pat.cnstate.r_mort_cal(p);  // nu_com == 'RD'
   const double m = am / (dayspyr * PHEN_SECSPDAY);
   const bool spinup = spinup_state >= 1;
   const double smf = gp.spinup_mortality_factor;
-  GapMortalityElement(p, m, spinup, smf, pat.cs.base, pat.cf.base);
+  GapMortalityElement(p, m, spinup, smf, pat.cs.base, pat.cf.base, leaf_stem);
   pat.cf.m_gresp_storage_to_litter(p) = pat.cs.gresp_storage(p) * m;
   pat.cf.m_gresp_xfer_to_litter(p) = pat.cs.gresp_xfer(p) * m;
-  GapMortalityElement(p, m, spinup, smf, pat.ns.base, pat.nf.base);
-  pat.nf.nutrient.m_retrans_to_litter(p) = pat.ns.nutrient.retrans(p) * m;  // not iscft
-  GapMortalityElement(p, m, spinup, smf, pat.ps.base, pat.pf.base);
-  pat.pf.nutrient.m_retrans_to_litter(p) = pat.ps.nutrient.retrans(p) * m;
+  GapMortalityElement(p, m, spinup, smf, pat.ns.base, pat.nf.base, leaf_stem);
+  pat.nf.nutrient.m_retrans_to_litter(p) = iscft ? 0.0 : pat.ns.nutrient.retrans(p) * m;
+  GapMortalityElement(p, m, spinup, smf, pat.ps.base, pat.pf.base, leaf_stem);
+  pat.pf.nutrient.m_retrans_to_litter(p) = iscft ? 0.0 : pat.ps.nutrient.retrans(p) * m;
 }
 
 /// Leaf and fine-root litter split, and stems and coarse roots to CWD: the

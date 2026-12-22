@@ -22,7 +22,7 @@ constexpr double CROP_CST = 283.0;  // cold-season temperature threshold [K]
 constexpr int CROP_NOT_PLANTED = 999;
 constexpr int CROP_NOT_HARVESTED = 999;
 
-/// The pftvarcon crop parameters the crop phenology reads, by itype.
+/// The pftvarcon crop parameters the crop phenology and allocation read, by itype.
 /// min/maxplantjday are CropPhenologyInit's int(get_calday(MMDD, 0)) per
 /// hemisphere (index 0 north, 1 south), computed on the host.
 // kELM-only: ELM pftvarcon module variables, by itype
@@ -50,6 +50,22 @@ struct CropPftParams {
   double corn = 0.0;           // kELM-only: 1 for ELM's ncorn or ncornirrig
   double scereal = 0.0;        // kELM-only: 1 for ELM's nscereal or nscerealirrig
   double soybean = 0.0;        // kELM-only: 1 for ELM's nsoybean or nsoybeanirrig
+  double nsoybean = 0.0;       // kELM-only: 1 for ELM's nsoybean alone (TotalNPDemand does not test nsoybeanirrig)
+  // Allocation (C8).
+  double arooti = 0.0;         // ELM: pftvarcon arooti — root allocation at emergence
+  double arootf = 0.0;         // ELM: pftvarcon arootf — root allocation at maturity
+  double aleaff = 0.0;         // ELM: pftvarcon aleaff — final leaf allocation
+  double astemf = 0.0;         // ELM: pftvarcon astemf — final stem allocation
+  double fleafi = 0.0;         // ELM: pftvarcon fleafi — leaf share of the non-root allocation at emergence
+  double bfact = 0.0;          // ELM: pftvarcon bfact — exponent of the leaf allocation curve
+  double declfact = 0.0;       // ELM: pftvarcon declfact — shift of the end of the leaf and stem decline
+  double allconsl = 0.0;       // ELM: pftvarcon allconsl — power of the leaf decline
+  double allconss = 0.0;       // ELM: pftvarcon allconss — power of the stem decline
+  double fleafcn = 0.0;        // ELM: pftvarcon fleafcn — leaf C:N during grain fill [gC/gN]
+  double ffrootcn = 0.0;       // ELM: pftvarcon ffrootcn — fine root C:N during grain fill (0: no retranslocation) [gC/gN]
+  double fstemcn = 0.0;        // ELM: pftvarcon fstemcn — stem C:N during grain fill [gC/gN]
+  double graincn = 0.0;        // ELM: pftvarcon graincn — grain C:N [gC/gN]
+  double graincp = 0.0;        // ELM: pftvarcon graincp — grain C:P [gC/gP]
 };
 
 /// Reference evapotranspiration of one step [mm].

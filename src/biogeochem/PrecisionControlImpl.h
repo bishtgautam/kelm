@@ -4,12 +4,13 @@
 /// @file PrecisionControlImpl.h
 /// Truncation of tiny C, N and P pools into the trunc sinks (ELM
 /// PrecisionControlMod), kELM BGC plan B4 group (h). Bulk C only (no
-/// C13/C14), no crop (the grain and xsmrpool tests are crop-only), no BeTR,
+/// C13/C14), no BeTR,
 /// nu_com = 'RD' (the ECA block and its negative-pool aborts are skipped).
 
 #include "biogeochem/DecompCascadeCNImpl.h"
 #include "data_types/BgcColumnData.h"
 #include "data_types/BgcPatchData.h"
+#include "data_types/CropPatchData.h"
 
 #include <Kokkos_Core.hpp>
 
@@ -47,9 +48,10 @@ void TruncatePool(int p, const Array1DReal &pool, double crit, double &sink) {
   }
 }
 
+/// iscft: a prognostic crop patch; cr (used only then) its crop members.
 // ELM: PrecisionControlMod :: PrecisionControl (the patch loop)
 KOKKOS_INLINE_FUNCTION
-void PrecisionControlPatch(int p, const BgcPatchData &pat) {
+void PrecisionControlPatch(int p, const BgcPatchData &pat, bool iscft, const CropPatchData &cr) {
   const VegElementState &c = pat.cs.base, &n = pat.ns.base, &q = pat.ps.base;
   double pc = 0.0, pn = 0.0, pp = 0.0;
   TruncatePlantPool(p, c.leaf, n.leaf, q.leaf, pc, pn, pp);
@@ -58,6 +60,11 @@ void PrecisionControlPatch(int p, const BgcPatchData &pat) {
   TruncatePlantPool(p, c.froot, n.froot, q.froot, pc, pn, pp);
   TruncatePlantPool(p, c.froot_storage, n.froot_storage, q.froot_storage, pc, pn, pp);
   TruncatePlantPool(p, c.froot_xfer, n.froot_xfer, q.froot_xfer, pc, pn, pp);
+  if (iscft) {
+    const CropElementState &gc = cr.cs.base, &gn = cr.ns.base, &gp = cr.ps.base;
+    TruncatePlantPool(p, gc.grain, gn.grain, gp.grain, pc, pn, pp);
+    TruncatePlantPool(p, gc.grain_storage, gn.grain_storage, gp.grain_storage, pc, pn, pp);
+  }
   TruncatePlantPool(p, c.livestem, n.livestem, q.livestem, pc, pn, pp);
   TruncatePlantPool(p, c.livestem_storage, n.livestem_storage, q.livestem_storage, pc, pn, pp);
   TruncatePlantPool(p, c.livestem_xfer, n.livestem_xfer, q.livestem_xfer, pc, pn, pp);
@@ -73,6 +80,7 @@ void PrecisionControlPatch(int p, const BgcPatchData &pat) {
   TruncatePool(p, pat.cs.gresp_storage, precision_control::ccrit, pc);
   TruncatePool(p, pat.cs.gresp_xfer, precision_control::ccrit, pc);
   TruncatePool(p, c.pool, precision_control::ccrit, pc);
+  if (iscft) TruncatePool(p, pat.cs.xsmrpool, precision_control::ccrit, pc);
   TruncatePool(p, pat.ns.nutrient.retrans, precision_control::ncrit, pn);
   TruncatePool(p, pat.ps.nutrient.retrans, precision_control::pcrit, pp);
   TruncatePool(p, n.pool, precision_control::ncrit, pn);

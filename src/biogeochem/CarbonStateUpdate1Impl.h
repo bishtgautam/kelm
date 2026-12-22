@@ -61,7 +61,7 @@ void CarbonStateUpdate1Column(int c, const BgcColumnData &col, const DecompCasca
 // ELM: CarbonStateUpdate1Mod :: CarbonStateUpdate1 (the patch loop)
 KOKKOS_INLINE_FUNCTION
 /// iscft: a prognostic crop patch (crop surface only); cr is then the crop
-/// container. The grain terms are crop plan C8's.
+/// container.
 void CarbonStateUpdate1Patch(int p, const BgcPatchData &pat, bool woody, double dt, bool iscft,
                              const CropPatchData &cr) {
   const VegElementState &s = pat.cs.base;
@@ -157,6 +157,10 @@ void CarbonStateUpdate1Patch(int p, const BgcPatchData &pat, bool woody, double 
     s.livestem(p) = s.livestem(p) + f.pool_to_livestem(p) * dt;
     s.pool(p) = s.pool(p) - f.pool_to_livestem_storage(p) * dt;
     s.livestem_storage(p) = s.livestem_storage(p) + f.pool_to_livestem_storage(p) * dt;
+    s.pool(p) = s.pool(p) - cr.cf.base.pool_to_grain(p) * dt;
+    cr.cs.base.grain(p) = cr.cs.base.grain(p) + cr.cf.base.pool_to_grain(p) * dt;
+    s.pool(p) = s.pool(p) - cr.cf.base.pool_to_grain_storage(p) * dt;
+    cr.cs.base.grain_storage(p) = cr.cs.base.grain_storage(p) + cr.cf.base.pool_to_grain_storage(p) * dt;
   }
   s.pool(p) = s.pool(p) - cf.cpool_leaf_gr(p) * dt;
   s.pool(p) = s.pool(p) - cf.cpool_froot_gr(p) * dt;
@@ -166,7 +170,10 @@ void CarbonStateUpdate1Patch(int p, const BgcPatchData &pat, bool woody, double 
     s.pool(p) = s.pool(p) - cf.cpool_livecroot_gr(p) * dt;
     s.pool(p) = s.pool(p) - cf.cpool_deadcroot_gr(p) * dt;
   }
-  if (iscft) s.pool(p) = s.pool(p) - cf.cpool_livestem_gr(p) * dt;
+  if (iscft) {
+    s.pool(p) = s.pool(p) - cf.cpool_livestem_gr(p) * dt;
+    s.pool(p) = s.pool(p) - cr.cf.cpool_grain_gr(p) * dt;
+  }
   cs.gresp_xfer(p) = cs.gresp_xfer(p) - cf.transfer_leaf_gr(p) * dt;
   cs.gresp_xfer(p) = cs.gresp_xfer(p) - cf.transfer_froot_gr(p) * dt;
   if (woody) {
@@ -184,7 +191,10 @@ void CarbonStateUpdate1Patch(int p, const BgcPatchData &pat, bool woody, double 
     s.pool(p) = s.pool(p) - cf.cpool_livecroot_storage_gr(p) * dt;
     s.pool(p) = s.pool(p) - cf.cpool_deadcroot_storage_gr(p) * dt;
   }
-  if (iscft) s.pool(p) = s.pool(p) - cf.cpool_livestem_storage_gr(p) * dt;
+  if (iscft) {
+    s.pool(p) = s.pool(p) - cf.cpool_livestem_storage_gr(p) * dt;
+    s.pool(p) = s.pool(p) - cr.cf.cpool_grain_storage_gr(p) * dt;
+  }
   s.pool(p) = s.pool(p) - cf.cpool_to_gresp_storage(p) * dt;
   cs.gresp_storage(p) = cs.gresp_storage(p) + cf.cpool_to_gresp_storage(p) * dt;
   s.leaf_storage(p) = s.leaf_storage(p) - f.leaf_storage_to_xfer(p) * dt;

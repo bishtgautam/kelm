@@ -15,20 +15,26 @@ constexpr int CROP_HUGE_INT = 2147483647;
 constexpr double CROP_TKFRZ = 273.15;
 
 /// Crop-only members ELM has once per element (R6a, CP-11): one base
-/// struct, the same type for C, N and P.
+/// struct, the same type for C, N and P. ELM's grain transfer pools
+/// (grain*_xfer) and the fluxes grain*_xfer_to_grain*, grain*_storage_to_xfer
+/// and grain*_to_food have no member: ELM never sets them but to 0.
 // kELM-only: ELM keeps these on veg_cs/ns/ps and veg_cf/nf/pf of every patch
 struct CropElementState {
   DECLARE_DEVICE_VIEW(1DReal, grain)             // ELM: veg_cs%grainc, veg_ns%grainn, veg_ps%grainp — grain pool [g/m2]
+  DECLARE_DEVICE_VIEW(1DReal, grain_storage)     // ELM: veg_cs%grainc_storage, veg_ns%grainn_storage, veg_ps%grainp_storage — grain storage pool [g/m2]
   DECLARE_DEVICE_VIEW(1DReal, cropseed_deficit)  // ELM: veg_cs%cropseedc_deficit, veg_ns%cropseedn_deficit, veg_ps%cropseedp_deficit — seed used, to be repaid (negative) [g/m2]
   CropElementState() = default;
   explicit CropElementState(int n) {
     ALLOCATE_DEVICE_VIEW(grain, Array1DReal, n)
+    ALLOCATE_DEVICE_VIEW(grain_storage, Array1DReal, n)
     ALLOCATE_DEVICE_VIEW(cropseed_deficit, Array1DReal, n)
   }
 };
 
 // kELM-only: ELM keeps these on veg_cf/nf/pf of every patch
 struct CropElementFlux {
+  DECLARE_DEVICE_VIEW(1DReal, pool_to_grain)          // ELM: veg_cf%cpool_to_grainc, veg_nf%npool_to_grainn, veg_pf%ppool_to_grainp — allocation to grain [g/m2/s]
+  DECLARE_DEVICE_VIEW(1DReal, pool_to_grain_storage)  // ELM: veg_cf%cpool_to_grainc_storage, veg_nf%npool_to_grainn_storage, veg_pf%ppool_to_grainp_storage — allocation to grain storage [g/m2/s]
   DECLARE_DEVICE_VIEW(1DReal, crop_seed_to_leaf)      // ELM: veg_cf%crop_seedc_to_leaf, veg_nf%crop_seedn_to_leaf, veg_pf%crop_seedp_to_leaf — seed source to leaf transfer [g/m2/s]
   DECLARE_DEVICE_VIEW(1DReal, livestem_to_litter)     // ELM: veg_cf%livestemc_to_litter, veg_nf%livestemn_to_litter, veg_pf%livestemp_to_litter — live stem litterfall at harvest [g/m2/s]
   DECLARE_DEVICE_VIEW(1DReal, hrv_leaf_to_prod1)      // ELM: veg_cf%hrv_leafc_to_prod1c, veg_nf%hrv_leafn_to_prod1n, veg_pf%hrv_leafp_to_prod1p — leaf harvested to the 1-year product pool [g/m2/s]
@@ -37,6 +43,8 @@ struct CropElementFlux {
   DECLARE_DEVICE_VIEW(1DReal, hrv_crop_to_prod1)      // ELM: veg_cf%hrv_cropc_to_prod1c, veg_nf%hrv_cropn_to_prod1n, veg_pf%hrv_cropp_to_prod1p — total crop harvest [g/m2/s]
   CropElementFlux() = default;
   explicit CropElementFlux(int n) {
+    ALLOCATE_DEVICE_VIEW(pool_to_grain, Array1DReal, n)
+    ALLOCATE_DEVICE_VIEW(pool_to_grain_storage, Array1DReal, n)
     ALLOCATE_DEVICE_VIEW(crop_seed_to_leaf, Array1DReal, n)
     ALLOCATE_DEVICE_VIEW(livestem_to_litter, Array1DReal, n)
     ALLOCATE_DEVICE_VIEW(hrv_leaf_to_prod1, Array1DReal, n)
@@ -67,12 +75,16 @@ struct CropCarbonFlux {
   DECLARE_DEVICE_VIEW(1DReal, grain_mr)     // ELM: veg_cf%grain_mr — grain maintenance respiration [gC/m2/s]
   DECLARE_DEVICE_VIEW(1DReal, grain_curmr)  // ELM: veg_cf%grain_curmr — grain MR from current GPP [gC/m2/s]
   DECLARE_DEVICE_VIEW(1DReal, grain_xsmr)   // ELM: veg_cf%grain_xsmr — grain MR from storage [gC/m2/s]
+  DECLARE_DEVICE_VIEW(1DReal, cpool_grain_gr)          // ELM: veg_cf%cpool_grain_gr — grain growth respiration [gC/m2/s]
+  DECLARE_DEVICE_VIEW(1DReal, cpool_grain_storage_gr)  // ELM: veg_cf%cpool_grain_storage_gr — growth respiration of grain sent to storage [gC/m2/s]
   CropCarbonFlux() = default;
   explicit CropCarbonFlux(int n) : base(n) {
     ALLOCATE_DEVICE_VIEW(xsmrpool_to_atm, Array1DReal, n)
     ALLOCATE_DEVICE_VIEW(grain_mr, Array1DReal, n)
     ALLOCATE_DEVICE_VIEW(grain_curmr, Array1DReal, n)
     ALLOCATE_DEVICE_VIEW(grain_xsmr, Array1DReal, n)
+    ALLOCATE_DEVICE_VIEW(cpool_grain_gr, Array1DReal, n)
+    ALLOCATE_DEVICE_VIEW(cpool_grain_storage_gr, Array1DReal, n)
   }
 };
 
@@ -205,6 +217,16 @@ struct CropPatchData {
   DECLARE_DEVICE_VIEW(1DReal, cumvd)       // ELM: cnstate_vars%cumvd_patch — cumulative vernalization days
   DECLARE_DEVICE_VIEW(1DReal, hdidx)       // ELM: cnstate_vars%hdidx_patch — cold hardening index
 
+  // -- allocation coefficients (C8). ELM's aroot and arepr are AllocationMod
+  // module arrays, set by TotalNPDemand and read by DistributeN_RD.
+  DECLARE_DEVICE_VIEW(1DReal, aleafi)      // ELM: cnstate_vars%aleafi_patch — leaf allocation coefficient saved from phase 2
+  DECLARE_DEVICE_VIEW(1DReal, astemi)      // ELM: cnstate_vars%astemi_patch — stem allocation coefficient saved from phase 2
+  DECLARE_DEVICE_VIEW(1DReal, aleaf)       // ELM: cnstate_vars%aleaf_patch — leaf allocation coefficient
+  DECLARE_DEVICE_VIEW(1DReal, astem)       // ELM: cnstate_vars%astem_patch — stem allocation coefficient
+  DECLARE_DEVICE_VIEW(1DReal, aroot)       // ELM: AllocationMod aroot — root allocation coefficient
+  DECLARE_DEVICE_VIEW(1DReal, arepr)       // ELM: AllocationMod arepr — reproductive allocation coefficient
+  DECLARE_DEVICE_VIEW(1DReal, grain_flag)  // ELM: cnstate_vars%grain_flag_patch — 1 once grain fill has moved tissue N to retransn
+
   // -- per-patch fertilizer inputs (CropType InitCold, from the surface file).
   DECLARE_DEVICE_VIEW(1DReal, fertnitro)   // ELM: crop_vars%fertnitro_patch — N fertilizer for the season (fert_cft) [gN/m2/yr]
   DECLARE_DEVICE_VIEW(1DReal, fertphosp)   // ELM: crop_vars%fertphosp_patch — P fertilizer for the season (fert_p_cft) [gP/m2/yr]
@@ -282,6 +304,13 @@ struct CropPatchData {
     ALLOCATE_DEVICE_VIEW(huigrain, Array1DReal, n)
     ALLOCATE_DEVICE_VIEW_SPVAL(cumvd, Array1DReal, n)
     ALLOCATE_DEVICE_VIEW_SPVAL(hdidx, Array1DReal, n)
+    ALLOCATE_DEVICE_VIEW_SPVAL(aleafi, Array1DReal, n)
+    ALLOCATE_DEVICE_VIEW_SPVAL(astemi, Array1DReal, n)
+    ALLOCATE_DEVICE_VIEW_SPVAL(aleaf, Array1DReal, n)
+    ALLOCATE_DEVICE_VIEW_SPVAL(astem, Array1DReal, n)
+    ALLOCATE_DEVICE_VIEW_SPVAL(aroot, Array1DReal, n)
+    ALLOCATE_DEVICE_VIEW_SPVAL(arepr, Array1DReal, n)
+    ALLOCATE_DEVICE_VIEW(grain_flag, Array1DReal, n)
     ALLOCATE_DEVICE_VIEW(fertnitro, Array1DReal, n)
     ALLOCATE_DEVICE_VIEW(fertphosp, Array1DReal, n)
   }

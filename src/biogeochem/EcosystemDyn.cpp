@@ -127,13 +127,15 @@ void CNZero(BgcPatchData &bgcPatch, BgcColumnData &bgcColumn, bool use_crop, con
   if (crop.on) {
     const CropPatchData &cr = crop.patch;
     for (const CropElementFlux *f : {&cr.cf.base, &cr.nf.base, &cr.pf.base})
-      for (const Array1DReal &v : {f->crop_seed_to_leaf, f->livestem_to_litter, f->hrv_leaf_to_prod1,
+      for (const Array1DReal &v : {f->pool_to_grain, f->pool_to_grain_storage, f->crop_seed_to_leaf, f->livestem_to_litter, f->hrv_leaf_to_prod1,
                                    f->hrv_livestem_to_prod1, f->hrv_grain_to_prod1, f->hrv_crop_to_prod1})
         Zero1(v);
     Zero1(cr.cf.xsmrpool_to_atm);
     Zero1(cr.cf.grain_mr);
     Zero1(cr.cf.grain_curmr);
     Zero1(cr.cf.grain_xsmr);
+    Zero1(cr.cf.cpool_grain_gr);
+    Zero1(cr.cf.cpool_grain_storage_gr);
     Zero1(cr.nf.nutrient.froot_to_retrans);
     Zero1(cr.pf.nutrient.froot_to_retrans);
     Zero1(crop.column.c.hrv_crop_to_prod1);
@@ -287,6 +289,7 @@ void Allocation1PlantNPDemand(BgcPatchData &pat, BgcColumnData &col, const BgcIn
   const auto col_pdemand = col.pf.nutrient.plant_demand;
   const BgcInputs bi = in;
   const auto pft = p.pft;
+  auto crop_pft = p.crop_pft;
   const double dayscrecover = p.dayscrecover, dt = clk.dt;
   Kokkos::parallel_for("Allocation1PlantNPDemand", NumColumns(col), KOKKOS_LAMBDA(int c) {
     double ncol = 0.0, pcol = 0.0;
@@ -315,7 +318,45 @@ void Allocation1PlantNPDemand(BgcPatchData &pat, BgcColumnData &col, const BgcIn
       s.tempmax_retransp = v.cnstate.tempmax_retransp(k);
       s.xsmrpool_recover = v.cf.xsmrpool_recover(k);
       s.cpool_to_xsmrpool = v.cf.cpool_to_xsmrpool(k);
-      TotalNPDemandPatch(pft(bi.itype(k)), dayscrecover, dt, s);
+      const bool iscft = crop_on && crop_pft(bi.itype(k)).iscft == 1.0;
+      CropAllocPatch a{};
+      if (iscft) {
+        a.croplive = cr.croplive(k) != 0;
+        a.peaklai = v.cnstate.peaklai(k);
+        a.hui = cr.gddplant(k);
+        a.leafout = cr.gddtsoi(k);
+        a.huileaf = cr.huileaf(k);
+        a.huigrain = cr.huigrain(k);
+        a.gddmaturity = cr.gddmaturity(k);
+        a.vf = cr.vf(k);
+        a.cphase = cr.cphase(k);
+        a.leafc = v.cs.base.leaf(k);
+        a.livestemc = v.cs.base.livestem(k);
+        a.frootc = v.cs.base.froot(k);
+        a.aleafi = cr.aleafi(k);
+        a.astemi = cr.astemi(k);
+        a.aleaf = cr.aleaf(k);
+        a.astem = cr.astem(k);
+        a.aroot = cr.aroot(k);
+        a.arepr = cr.arepr(k);
+        a.grain_flag = cr.grain_flag(k);
+        a.leafn_to_retransn = v.nf.nutrient.leaf_to_retrans(k);
+        a.livestemn_to_retransn = v.nf.nutrient.livestem_to_retrans(k);
+        a.frootn_to_retransn = cr.nf.nutrient.froot_to_retrans(k);
+      }
+      TotalNPDemandPatch(pft(bi.itype(k)), dayscrecover, dt, s, iscft, crop_pft(bi.itype(k)), a);
+      if (iscft) {
+        cr.aleafi(k) = a.aleafi;
+        cr.astemi(k) = a.astemi;
+        cr.aleaf(k) = a.aleaf;
+        cr.astem(k) = a.astem;
+        cr.aroot(k) = a.aroot;
+        cr.arepr(k) = a.arepr;
+        cr.grain_flag(k) = a.grain_flag;
+        v.nf.nutrient.leaf_to_retrans(k) = a.leafn_to_retransn;
+        v.nf.nutrient.livestem_to_retrans(k) = a.livestemn_to_retransn;
+        cr.nf.nutrient.froot_to_retrans(k) = a.frootn_to_retransn;
+      }
       v.cnstate.tempsum_potential_gpp(k) = s.tempsum_potential_gpp;
       v.cnstate.tempmax_retransn(k) = s.tempmax_retransn;
       v.cnstate.tempmax_retransp(k) = s.tempmax_retransp;
@@ -591,8 +632,11 @@ void SoilLittDecompAlloc(BgcColumnData &col, SoilLittDecompAllocData &loc, const
 }
 
 void PlantCNPAllocRD(BgcPatchData &pat, BgcColumnData &col, const BgcInputs &in,
-                     const BgcParams &p) {
+                     const BgcParams &p, const CropBgcRef &crop) {
   CheckDims(col);
+  const bool crop_on = crop.on;
+  const CropPatchData cr = crop.patch;
+  auto crop_pft = p.crop_pft;
   const BgcPatchData v = pat;
   const BgcColumnData w = col;
   const BgcInputs bi = in;
@@ -673,7 +717,24 @@ void PlantCNPAllocRD(BgcPatchData &pat, BgcColumnData &col, const BgcInputs &in,
         nup = nup + s.plant_ndemand * fpg * bi.wtcol(k);
         pup = pup + s.plant_pdemand * fpg_p * bi.wtcol(k);
       }
-      DistributeNRDPatch(pft(ivt), s);
+      const bool iscft = crop_on && crop_pft(ivt).iscft == 1.0;
+      CropAllocPatch a{};
+      if (iscft) {
+        a.croplive = cr.croplive(k) != 0;
+        a.aleaf = cr.aleaf(k);
+        a.astem = cr.astem(k);
+        a.aroot = cr.aroot(k);
+        a.arepr = cr.arepr(k);
+      }
+      DistributeNRDPatch(pft(ivt), s, iscft, crop_pft(ivt), a);
+      if (iscft) {
+        cr.cf.base.pool_to_grain(k) = a.cpool_to_grainc;
+        cr.cf.base.pool_to_grain_storage(k) = a.cpool_to_grainc_storage;
+        cr.nf.base.pool_to_grain(k) = a.npool_to_grainn;
+        cr.nf.base.pool_to_grain_storage(k) = a.npool_to_grainn_storage;
+        cr.pf.base.pool_to_grain(k) = a.ppool_to_grainp;
+        cr.pf.base.pool_to_grain_storage(k) = a.ppool_to_grainp_storage;
+      }
       if (bi.wtcol(k) > 0.0) {  // ELM: subgridAveMod :: p2c_1d_filter
         n_new = n_new + s.sminn_to_npool * bi.wtcol(k);
         p_new = p_new + s.sminp_to_ppool * bi.wtcol(k);
@@ -766,8 +827,8 @@ void SoilLittDecompAlloc2Sums(BgcColumnData &col, const BgcParams &p) {
 }
 
 void SoilLittDecompAlloc2(BgcPatchData &pat, BgcColumnData &col, const BgcInputs &in,
-                          const BgcParams &p) {
-  PlantCNPAllocRD(pat, col, in, p);
+                          const BgcParams &p, const CropBgcRef &crop) {
+  PlantCNPAllocRD(pat, col, in, p, crop);
   SoilLittDecompAlloc2Sums(col, p);
 }
 
@@ -834,13 +895,16 @@ void Phenology(BgcPatchData &pat, const BgcInputs &in, const BgcParams &p, const
   if (crop_on) CNCropHarvestPftToColumn(in, crop);
 }
 
-void GrowthResp(BgcPatchData &pat, const BgcInputs &in, const BgcParams &p) {
+void GrowthResp(BgcPatchData &pat, const BgcInputs &in, const BgcParams &p, const CropBgcRef &crop) {
+  const bool crop_on = crop.on;
+  const CropCarbonFlux ccf = crop.patch.cf;
+  auto crop_pft = p.crop_pft;
   auto pft = p.pft;
   auto itype = in.itype;
   const VegCarbonFlux cf = pat.cf;
   Kokkos::parallel_for("GrowthResp", NumPatches(pat), KOKKOS_LAMBDA(int k) {
     const AllocPftParams &a = pft(itype(k));
-    GrowthRespPatch(k, cf, a.woody >= 1.0, a.grperc, a.grpnow);
+    GrowthRespPatch(k, cf, a.woody >= 1.0, a.grperc, a.grpnow, crop_on && crop_pft(itype(k)).iscft == 1.0, ccf);
   });
 }
 
@@ -961,7 +1025,7 @@ void PhosphorusStateUpdate1(BgcPatchData &pat, BgcColumnData &col, const BgcInpu
 void EcosystemDynGroupD(BgcPatchData &pat, BgcColumnData &col, const BgcInputs &in, const BgcParams &p,
                         const BgcClock &clk, const CropBgcRef &crop) {
   Phenology(pat, in, p, clk, crop);
-  GrowthResp(pat, in, p);
+  GrowthResp(pat, in, p, crop);
   VegCfSummaryRr(pat, col, in);
   CarbonStateUpdate0(pat, clk);
   CNLitterToColumn(pat, col, in, p, crop);
@@ -1000,7 +1064,10 @@ void SoilLittVertTransp(BgcColumnData &col, const BgcInputs &in, const BgcParams
 // --------------------------------------------------------------- group (f)
 
 void GapMortality(BgcPatchData &pat, BgcColumnData &col, const BgcInputs &in, const BgcParams &p,
-                  const BgcClock &clk) {
+                  const BgcClock &clk, const CropBgcRef &crop) {
+  const bool crop_on = crop.on;
+  const CropPatchData cr = crop.patch;
+  auto crop_pft = p.crop_pft;
   auto gapm_pft = p.gapm_pft;
   auto phen_pft = p.phen_pft;
   auto itype = in.itype;
@@ -1018,7 +1085,8 @@ void GapMortality(BgcPatchData &pat, BgcColumnData &col, const BgcInputs &in, co
     MortalityRateSoilorderPatch(k, P.cnstate, gapm_pft(itype(k)), gp, isoilorder(pcol(k)));
   });
   Kokkos::parallel_for("GapMortality", NumPatches(pat), KOKKOS_LAMBDA(int k) {
-    GapMortalityPatch(k, P, gp, spinup_state, dayspyr);
+    const bool iscft = crop_on && crop_pft(itype(k)).iscft == 1.0;
+    GapMortalityPatch(k, P, gp, spinup_state, dayspyr, iscft, iscft && cr.croplive(k) != 0);
   });
   const int nlevdecomp = col.dims.nlevdecomp;
   // ELM loops levels, then the column's patches in order.
@@ -1093,7 +1161,7 @@ void CropHarvestPools(BgcColumnData &col, const BgcClock &clk, const CropBgcRef 
 
 void EcosystemDynGroupF(BgcPatchData &pat, BgcColumnData &col, const BgcInputs &in, const BgcParams &p,
                         const BgcClock &clk, const CropBgcRef &crop) {
-  GapMortality(pat, col, in, p, clk);
+  GapMortality(pat, col, in, p, clk, crop);
   StateUpdate2(pat, col, clk, in, p, crop);
   WoodProducts(col, clk);
   CropHarvestPools(col, clk, crop);
@@ -1157,9 +1225,15 @@ void CarbonStateUpdate3(BgcPatchData &pat, BgcColumnData &col, const BgcClock &c
                        KOKKOS_LAMBDA(int k) { CarbonStateUpdate3Patch(k, P, dt); });
 }
 
-void VegCfSummaryForCh4(BgcPatchData &pat) {
+void VegCfSummaryForCh4(BgcPatchData &pat, const BgcInputs &in, const BgcParams &p, const CropBgcRef &crop) {
   const VegCarbonFlux cf = pat.cf;
-  Kokkos::parallel_for("veg_cf_summary_for_ch4", NumPatches(pat), KOKKOS_LAMBDA(int k) { VegCfSummaryForCh4Patch(k, cf); });
+  const bool crop_on = crop.on;
+  const CropElementFlux crf = crop.patch.cf.base;
+  auto crop_pft = p.crop_pft;
+  auto itype = in.itype;
+  Kokkos::parallel_for("veg_cf_summary_for_ch4", NumPatches(pat), KOKKOS_LAMBDA(int k) {
+    VegCfSummaryForCh4Patch(k, cf, crop_on && crop_pft(itype(k)).iscft == 1.0, crf);
+  });
 }
 
 void ColCfSummaryForCh4(BgcColumnData &col, const BgcParams &p) {
@@ -1172,11 +1246,11 @@ void ColCfSummaryForCh4(BgcColumnData &col, const BgcParams &p) {
 }
 
 void EcosystemDynGroupG(BgcPatchData &pat, BgcColumnData &col, const BgcInputs &in, const BgcParams &p,
-                        const BgcClock &clk) {
+                        const BgcClock &clk, const CropBgcRef &crop) {
   FireArea(pat, col, in, p, clk);
   FireFluxes(pat, col, in, p, clk);
   CarbonStateUpdate3(pat, col, clk);
-  VegCfSummaryForCh4(pat);
+  VegCfSummaryForCh4(pat, in, p, crop);
   ColCfSummaryForCh4(col, p);
 }
 
@@ -1223,11 +1297,18 @@ void NutrientStateUpdate3(BgcPatchData &pat, BgcColumnData &col, const BgcInputs
   });
 }
 
-void PrecisionControl(BgcPatchData &pat, BgcColumnData &col) {
+void PrecisionControl(BgcPatchData &pat, BgcColumnData &col, const BgcInputs &in, const BgcParams &p,
+                      const CropBgcRef &crop) {
+  const bool crop_on = crop.on;
+  const CropPatchData cr = crop.patch;
+  auto crop_pft = p.crop_pft;
+  auto itype = in.itype;
   const BgcPatchData P = pat;
   const BgcColumnData C = col;
   const int nfull = col.dims.nlevdecomp_full, npools = col.dims.ndecomp_pools;
-  Kokkos::parallel_for("PrecisionControlPatch", NumPatches(pat), KOKKOS_LAMBDA(int k) { PrecisionControlPatch(k, P); });
+  Kokkos::parallel_for("PrecisionControlPatch", NumPatches(pat), KOKKOS_LAMBDA(int k) {
+    PrecisionControlPatch(k, P, crop_on && crop_pft(itype(k)).iscft == 1.0, cr);
+  });
   Kokkos::parallel_for("PrecisionControlColumn", NumColumns(col),
                        KOKKOS_LAMBDA(int c) { PrecisionControlColumn(c, nfull, npools, C); });
 }
@@ -1249,7 +1330,7 @@ void BgcSummary(BgcPatchData &pat, BgcColumnData &col, const BgcInputs &in, cons
   const int ntrans = col.dims.ndecomp_cascade_transitions;
   Kokkos::parallel_for("veg_summary", NumPatches(pat), KOKKOS_LAMBDA(int k) {
     const bool iscft = crop_on && crop_pft(I.itype(k)).iscft == 1.0;
-    VegCfSummaryForCh4Patch(k, P.cf);
+    VegCfSummaryForCh4Patch(k, P.cf, iscft, cr.cf.base);
     VegCfSummaryPatch(k, P.cf, iscft, cr.cf);
     VegCsSummaryPatch(k, P.cs, iscft, cr.cs.base);
     VegNutrientFluxSummaryPatch(k, P.nf.base, P.nf.nutrient, crop_on, cr.nf.base);
@@ -1336,7 +1417,7 @@ void EcosystemDynLeaching(BgcPatchData &pat, BgcColumnData &col, const BgcInputs
                           const BgcClock &clk, const CropBgcRef &crop) {
   PhosphorusDynamicsLeaching(col, in, p, clk);
   NutrientStateUpdate3(pat, col, in, p, clk);
-  PrecisionControl(pat, col);
+  PrecisionControl(pat, col, in, p, crop);
   ColCfSummaryForCh4(col, p);
   BgcSummary(pat, col, in, p, clk, crop);
 }
@@ -1490,7 +1571,7 @@ void AnnualUpdate(BgcPatchData &pat, BgcColumnData &col, const BgcInputs &in, co
 // --------------------------------------------------------------- group (k)
 
 CH4StepCounts CH4(BgcPatchData &pat, BgcColumnData &col, const BgcInputs &in, const BgcParams &prm,
-                  const BgcClock &clk) {
+                  const BgcClock &clk, const CropBgcRef &crop) {
   const BgcPatchData P = pat;
   const BgcColumnData C = col;
   const BgcInputs I = in;
@@ -1501,10 +1582,15 @@ CH4StepCounts CH4(BgcPatchData &pat, BgcColumnData &col, const BgcInputs &in, co
   const double dt = clk.dt, dayspyr = clk.dayspyr;
   const int nc = NumColumns(col);
 
-  // ELM's ch4_annualupdate newrun: any column's annsum_counter at spval
+  // ELM's ch4_annualupdate newrun: any active column's annsum_counter at
+  // spval. ELM never sets it on a 0-weight crop column, which is inactive.
+  const bool crop_on = crop.on;
   int nnew = 0;
   Kokkos::parallel_reduce(
-      "CH4NewRun", nc, KOKKOS_LAMBDA(int c, int &k) { k += C.ch4.annsum_counter(c) == SPVAL ? 1 : 0; }, nnew);
+      "CH4NewRun", nc, KOKKOS_LAMBDA(int c, int &k) {
+        k += C.ch4.annsum_counter(c) == SPVAL && (!crop_on || I.wttopounit(c) > 0.0) ? 1 : 0;
+      },
+      nnew);
   const bool newrun = nnew > 0;
 
   CH4StepCounts n;
@@ -1571,7 +1657,7 @@ void EcosystemDynNoLeaching1(BgcPatchData &pat, BgcColumnData &col, SoilLittDeco
   Allocation1PlantNPDemand(pat, col, in, p, clk, crop);
   // bgc_s2 -> bgc_s3
   SoilLittDecompAlloc(col, loc, in, p, clk);
-  SoilLittDecompAlloc2(pat, col, in, p);
+  SoilLittDecompAlloc2(pat, col, in, p, crop);
 }
 
 // ELM: EcosystemDynMod :: EcosystemDynNoLeaching2 (from Phenology to the CH4 summaries)
@@ -1580,7 +1666,7 @@ void EcosystemDynNoLeaching2(BgcPatchData &pat, BgcColumnData &col, const BgcInp
   EcosystemDynGroupD(pat, col, in, p, clk, crop);  // bgc_s3 -> bgc_s4
   SoilLittVertTransp(col, in, p, clk);             // bgc_s4 -> bgc_s5
   EcosystemDynGroupF(pat, col, in, p, clk, crop);  // bgc_s5 -> bgc_s6
-  EcosystemDynGroupG(pat, col, in, p, clk);  // bgc_s6 -> bgc_s7
+  EcosystemDynGroupG(pat, col, in, p, clk, crop);  // bgc_s6 -> bgc_s7
 }
 
 // --------------------------------------------------------------- crop (crop plan C7)

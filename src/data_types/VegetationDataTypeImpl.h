@@ -12,13 +12,15 @@
 
 namespace KELM {
 
-/// No crop: the grain terms (crop_prog and iscft) are never added.
+/// iscft: a prognostic crop patch, whose grain allocation (crf, read only
+/// then) counts as aboveground NPP.
 // ELM: VegetationDataType :: veg_cf_summary_for_ch4 (the patch loop)
 KOKKOS_INLINE_FUNCTION
-void VegCfSummaryForCh4Patch(int p, const VegCarbonFlux &cf) {
+void VegCfSummaryForCh4Patch(int p, const VegCarbonFlux &cf, bool iscft, const CropElementFlux &crf) {
   const VegElementFlux &v = cf.base;
   cf.agnpp(p) = v.pool_to_leaf(p) + v.leaf_xfer_to_leaf(p) + v.pool_to_livestem(p) + v.livestem_xfer_to_livestem(p) +
                 v.pool_to_deadstem(p) + v.deadstem_xfer_to_deadstem(p);
+  if (iscft) cf.agnpp(p) = cf.agnpp(p) + crf.pool_to_grain(p);
   cf.bgnpp(p) = v.pool_to_froot(p) + v.froot_xfer_to_froot(p) + v.pool_to_livecroot(p) +
                 v.livecroot_xfer_to_livecroot(p) + v.pool_to_deadcroot(p) + v.deadcroot_xfer_to_deadcroot(p);
   cf.agwdnpp(p) =
@@ -41,8 +43,7 @@ double P2CColumn(int k0, int np, const Array1DReal &wtcol, const Array1DReal &v)
 /// adding them changes no sum.
 // ELM: VegetationDataType :: veg_cf_Summary (the patch loop, isotope 'bulk')
 KOKKOS_INLINE_FUNCTION
-/// iscft: a prognostic crop patch (crop plan C7), cr its crop members. The
-/// grain growth respiration terms are C8's.
+/// iscft: a prognostic crop patch (crop plan C7), cr its crop members.
 void VegCfSummaryPatch(int p, const VegCarbonFlux &cf, bool iscft, const CropCarbonFlux &cr) {
   const VegElementFlux &v = cf.base;
   cf.gpp(p) = cf.psnsun_to_cpool(p) + cf.psnshade_to_cpool(p);
@@ -59,6 +60,10 @@ void VegCfSummaryPatch(int p, const VegCarbonFlux &cf, bool iscft, const CropCar
   cf.storage_gr(p) = cf.cpool_leaf_storage_gr(p) + cf.cpool_froot_storage_gr(p) + cf.cpool_livestem_storage_gr(p) +
                      cf.cpool_deadstem_storage_gr(p) + cf.cpool_livecroot_storage_gr(p) +
                      cf.cpool_deadcroot_storage_gr(p);
+  if (iscft) {
+    cf.current_gr(p) = cf.current_gr(p) + cr.cpool_grain_gr(p);
+    cf.storage_gr(p) = cf.storage_gr(p) + cr.cpool_grain_storage_gr(p);
+  }
   cf.gr(p) = cf.current_gr(p) + cf.transfer_gr(p) + cf.storage_gr(p);
   if (iscft)
     cf.ar(p) = cf.mr(p) + cf.gr(p) + cf.xr(p) + cr.xsmrpool_to_atm(p);
@@ -90,7 +95,7 @@ void VegCfSummaryPatch(int p, const VegCarbonFlux &cf, bool iscft, const CropCar
                      v.m_livecroot_storage_to_fire(p) + v.m_livecroot_xfer_to_fire(p) + v.m_deadcroot_to_fire(p) +
                      v.m_deadcroot_storage_to_fire(p) + v.m_deadcroot_xfer_to_fire(p) + cf.m_gresp_storage_to_fire(p) +
                      cf.m_gresp_xfer_to_fire(p) + v.m_pool_to_fire(p);
-  if (iscft) cf.litfall(p) = cf.litfall(p) + cr.base.livestem_to_litter(p);  // + grainc_to_food (C8)
+  if (iscft) cf.litfall(p) = cf.litfall(p) + cr.base.livestem_to_litter(p);  // ELM adds grainc_to_food, always 0
   cf.frootc_alloc(p) = v.froot_xfer_to_froot(p) + v.pool_to_froot(p);
   cf.frootc_loss(p) = v.m_froot_to_litter(p) + v.m_froot_to_fire(p) + v.m_froot_to_litter_fire(p) + v.froot_to_litter(p);
   cf.leafc_alloc(p) = v.leaf_xfer_to_leaf(p) + v.pool_to_leaf(p);
@@ -107,8 +112,8 @@ void VegCfSummaryPatch(int p, const VegCarbonFlux &cf, bool iscft, const CropCar
 
 // ELM: VegetationDataType :: veg_cs_Summary (the patch loop)
 KOKKOS_INLINE_FUNCTION
-/// iscft: a prognostic crop patch; its grain pool (cr, read only then)
-/// counts as displayed C (grain storage and transfer are C8's).
+/// iscft: a prognostic crop patch; its grain pools (cr, read only then)
+/// count as displayed and stored C.
 void VegCsSummaryPatch(int p, const VegCarbonState &cs, bool iscft, const CropElementState &cr) {
   const VegElementState &s = cs.base;
   s.dispveg(p) = s.leaf(p) + s.froot(p) + s.livestem(p) + s.deadstem(p) + s.livecroot(p) + s.deadcroot(p);
@@ -116,7 +121,10 @@ void VegCsSummaryPatch(int p, const VegCarbonState &cs, bool iscft, const CropEl
                  s.livecroot_storage(p) + s.deadcroot_storage(p) + s.leaf_xfer(p) + s.froot_xfer(p) +
                  s.livestem_xfer(p) + s.deadstem_xfer(p) + s.livecroot_xfer(p) + s.deadcroot_xfer(p) +
                  cs.gresp_storage(p) + cs.gresp_xfer(p);
-  if (iscft) s.dispveg(p) = s.dispveg(p) + cr.grain(p);
+  if (iscft) {
+    s.dispveg(p) = s.dispveg(p) + cr.grain(p);
+    s.storveg(p) = s.storveg(p) + cr.grain_storage(p);
+  }
   s.totveg(p) = s.dispveg(p) + s.storveg(p);
   s.totpft(p) = s.totveg(p) + cs.xsmrpool(p) + s.trunc(p);
   cs.woodc(p) = s.deadstem(p) + s.livestem(p) + s.deadcroot(p) + s.livecroot(p);
@@ -134,7 +142,10 @@ void VegNutrientStateSummaryPatch(int p, const VegElementState &s, const VegNutr
                  s.livecroot_storage(p) + s.deadcroot_storage(p) + s.leaf_xfer(p) + s.froot_xfer(p) +
                  s.livestem_xfer(p) + s.deadstem_xfer(p) + s.livecroot_xfer(p) + s.deadcroot_xfer(p) + s.pool(p) +
                  n.retrans(p);
-  if (iscft) s.dispveg(p) = s.dispveg(p) + cr.grain(p);
+  if (iscft) {
+    s.dispveg(p) = s.dispveg(p) + cr.grain(p);
+    s.storveg(p) = s.storveg(p) + cr.grain_storage(p);
+  }
   s.totveg(p) = s.dispveg(p) + s.storveg(p);
   s.totpft(p) = s.totveg(p) + s.trunc(p);
 }
