@@ -4266,6 +4266,34 @@ void kELMSetCropPhenologyInputs(kELMType elm, const int *pcrop, const int *pperc
   KELM::SetView1D(elm->crop.fertphosp, fertphosp, length, status);
 }
 
+void kELMSetCropLandunits(kELMType elm, const int *col_landunit, const double *wtlunit,
+                          int length, kELMErrorCode *status) {
+  if (elm == nullptr || status == nullptr || !elm->cropAllocated || col_landunit == nullptr ||
+      wtlunit == nullptr || length != elm->numCropColumns) {
+    if (status) *status = KELM_ERR_INVALID_ARGUMENT;
+    return;
+  }
+  int nl = 0;
+  for (int c = 0; c < length; ++c) {
+    // Packed by landunit: 0, 0, ..., 1, 1, ...
+    if (col_landunit[c] != nl - 1 && col_landunit[c] != nl) {
+      *status = KELM_ERR_INVALID_ARGUMENT;
+      return;
+    }
+    nl = col_landunit[c] + 1;
+  }
+  try {
+    auto &a = elm->cropAux;
+    a.numLandunits = nl;
+    a.col_landunit = KELM::Array1DI4("cropAux.col_landunit", length);
+    a.wtlunit = KELM::Array1DReal("cropAux.wtlunit", length);
+    a.tlai_lu = KELM::Array1DReal("cropAux.tlai_lu", nl);
+    KELM::SetView1D(a.col_landunit, col_landunit, length, status);
+    if (*status != KELM_SUCCESS) return;
+    KELM::SetView1D(a.wtlunit, wtlunit, length, status);
+  } catch (...) { *status = KELM_ERR_INTERNAL; }
+}
+
 void kELMSetCropStepActive(kELMType elm, int on, kELMErrorCode *status) {
   if (elm == nullptr || status == nullptr || (on != 0 && !elm->cropAllocated)) {
     if (status) *status = KELM_ERR_INVALID_ARGUMENT;

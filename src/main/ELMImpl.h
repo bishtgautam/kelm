@@ -176,6 +176,12 @@ struct _p_kELM {
     SnowAgeData snowAge;
     bool snicarScratchAllocated = false;
     SharedKernelMetadata shared;  // filters and per-call scratch over crop columns
+    // The crop landunits (kELMSetCropLandunits): each crop column's landunit,
+    // packed, and its weight on it; tlai_lu is DustEmission's landunit mean.
+    int numLandunits = 0;
+    Array1DI4 col_landunit;  // ELM: col_pp%landunit, packed over crop landunits
+    Array1DReal wtlunit;     // ELM: col_pp%wtlunit
+    Array1DReal tlai_lu;     // ELM: DustEmission local tlai_lu
   } cropAux;
   // Which soil surface the natural members hold now (crop plan C5, owner
   // option (a)): 0 natural, 1 crop. Only SwapSoilSurface changes it; every

@@ -2472,6 +2472,14 @@ KELM_EXTERN void kELMSelectSoilSurface(kELMType elm, int surface, kELMErrorCode 
 /// Crop mode: run every soil stage of kELMRunStep on the crop surface too,
 /// after natural's (on = 1). Off by default. Needs kELMAllocateCrop.
 KELM_EXTERN void kELMSetCropStepActive(kELMType elm, int on, kELMErrorCode *status);
+
+/// Each crop column's landunit (packed, 0-based, columns of one landunit
+/// together) and its weight on that landunit. ELM's dust emission takes the
+/// mean leaf and stem area over the whole landunit, not the column's own.
+/// Needed before a step runs dust on crop.
+KELM_EXTERN void kELMSetCropLandunits(kELMType elm, const int *col_landunit,
+                                      const double *wtlunit, int length,
+                                      kELMErrorCode *status);
 /// Crop irrigation inputs (crop plan C6), per crop patch: pftvarcon's
 /// irrigated(itype) (0/1) and the local-time offset nint(londeg/degpsec)
 /// [s], plus lnd_in's irrigate (water is added only when 1). Needs

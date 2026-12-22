@@ -8946,6 +8946,16 @@ module kelm_mod
     subroutine kELMComputeWaterTableUrban_C(elm, status) bind(C, name="kELMComputeWaterTableUrban")
       import :: c_ptr, c_int
       type(c_ptr), value     :: elm
+    subroutine kELMSetCropLandunits_C(elm, col_landunit, wtlunit, length, status) &
+        bind(C, name="kELMSetCropLandunits")
+      import :: c_ptr, c_int, c_double
+      type(c_ptr), value     :: elm
+      integer(c_int), intent(in) :: col_landunit(*)
+      real(c_double), intent(in) :: wtlunit(*)
+      integer(c_int), value  :: length
+      integer(c_int)         :: status
+    end subroutine kELMSetCropLandunits_C
+
       integer(c_int)         :: status
     end subroutine kELMComputeWaterTableUrban_C
 
@@ -17502,6 +17512,14 @@ contains
     integer(c_int), intent(out) :: status
     call kELMComputeSurfaceRunoffInfiltrationUrban_C(elm%ptr, status)
   end subroutine kELMComputeSurfaceRunoffInfiltrationUrban
+
+  subroutine kELMSetCropLandunits(elm, col_landunit, wtlunit, length, status)
+    type(kELMType), intent(in)  :: elm
+    integer(c_int), intent(in)  :: col_landunit(*), length
+    real(c_double), intent(in)  :: wtlunit(*)
+    integer(c_int), intent(out) :: status
+    call kELMSetCropLandunits_C(elm%ptr, col_landunit, wtlunit, length, status)
+  end subroutine kELMSetCropLandunits
 
   subroutine kELMComputeHydrologyDrainageUrban(elm, status)
     type(kELMType), intent(in) :: elm

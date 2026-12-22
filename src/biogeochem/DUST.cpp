@@ -27,16 +27,19 @@ namespace KELM {
 
 namespace {
 
-/// Emission and dry deposition on every patch of a soil surface (natural;
-/// crop next, crop plan C3), one column at a time: the landunit's mean VAI
-/// first (a natural or crop landunit's column is the landunit for this
-/// purpose), then each of its patches.
+/// Emission and dry deposition on every patch of a soil surface (natural or
+/// crop), one column at a time: the landunit's mean VAI first, then each of
+/// its patches. A natural landunit is its one column. A crop landunit holds a
+/// column per crop, so its mean comes in as `tlai_crop`, by `lun`.
 // ELM: DUSTMod :: DustEmission, DustDryDep (soil and crop patches)
 void DustSoilSurface(const char *label, int nc, const NaturalColumnData &col,
                      const NaturalPatchData &pch, const CellData &cell,
-                     const DustNaturalData &d, const DustConstants k) {
+                     const DustNaturalData &d, const DustConstants k,
+                     const Array1DI4 &lun = Array1DI4(),
+                     const Array1DReal &tlai_crop = Array1DReal()) {
   if (nc <= 0) return;
   const bool forcing = cell.forc_rho.data() != nullptr;
+  const bool crop = lun.data() != nullptr;
   Kokkos::View<int> bad("dust_bad");
 
   Kokkos::parallel_for(label, nc, KOKKOS_LAMBDA(const int c) {
@@ -45,10 +48,14 @@ void DustSoilSurface(const char *label, int nc, const NaturalColumnData &col,
     // active patches of nonzero weight (wtlunit == wtcol on a natural
     // landunit, which has one column).
     double sumwt = 0.0, tlai_lu = SPVAL;
-    for (int p = p0; p < p0 + np; ++p)
-      DustVaiAccumulate(pch.patch_active(p) != 0, pch.wtcol(p), pch.tlai(p) + pch.tsai(p),
-                        tlai_lu, sumwt);
-    if (!DustVaiFinish(sumwt, tlai_lu)) bad() = 1;
+    if (crop) {
+      tlai_lu = tlai_crop(lun(c));
+    } else {
+      for (int p = p0; p < p0 + np; ++p)
+        DustVaiAccumulate(pch.patch_active(p) != 0, pch.wtcol(p), pch.tlai(p) + pch.tsai(p),
+                          tlai_lu, sumwt);
+      if (!DustVaiFinish(sumwt, tlai_lu)) bad() = 1;
+    }
 
     const int g = col.col_gridcell(c);
     const double forc_rho = forcing ? cell.forc_rho(g) : col.forc_rho_col(c);
@@ -92,6 +99,36 @@ void DustSoilSurface(const char *label, int nc, const NaturalColumnData &col,
   if (h == 2) throw std::runtime_error("DustEmission: lnd_frc_mbl outside [0, 1]");
 }
 
+/// Every crop landunit's mean VAI, over all its columns' patches in ELM's
+/// patch order.
+// ELM: DUSTMod :: DustEmission (tlai_lu loop, crop landunits)
+void DustCropVai(_p_kELM &e) {
+  const auto &a = e.cropAux;
+  if (a.numLandunits == 0) throw std::logic_error("dust on crop needs kELMSetCropLandunits");
+  const NaturalColumnData col = e.cropCol;
+  const NaturalPatchData pch = e.cropPatch;
+  const Array1DI4 lun = a.col_landunit;
+  const Array1DReal wt = a.wtlunit, vai = a.tlai_lu;
+  const int nc = e.numCropColumns;
+  int bad = 0;
+  Kokkos::parallel_reduce("DustCropVai", a.numLandunits, KOKKOS_LAMBDA(const int l, int &err) {
+    double sumwt = 0.0, tlai_lu = SPVAL;
+    // The landunit's columns are contiguous, landunits in column order.
+    int lo = 0, hi = nc;
+    while (lo < hi) {
+      const int mid = (lo + hi) / 2;
+      if (lun(mid) < l) lo = mid + 1; else hi = mid;
+    }
+    for (int c = lo; c < nc && lun(c) == l; ++c)
+      for (int p = col.col_pfti(c); p < col.col_pfti(c) + col.col_npfts(c); ++p)
+        DustVaiAccumulate(pch.patch_active(p) != 0, wt(c) * pch.wtcol(p),
+                          pch.tlai(p) + pch.tsai(p), tlai_lu, sumwt);
+    if (!DustVaiFinish(sumwt, tlai_lu)) err += 1;
+    vai(l) = tlai_lu;
+  }, bad);
+  if (bad > 0) throw std::runtime_error("DustEmission: sumwt is greater than 1.0");
+}
+
 /// Dry deposition on n entities of a surface other than natural, from
 /// their cell's forcing and their own fv and ram1.
 // ELM: DUSTMod :: DustDryDep (glacier, lake and urban patches)
@@ -118,9 +155,11 @@ void ComputeDust(_p_kELM &e) {
                   e.dustNat, e.dustConst);
   // The crop surface (crop plan C5): emission and dry deposition on crop
   // patches, as on natural ones (ELM: soil and crop patches alike).
-  if (e.cropStepActive && e.cropAllocated && e.numCropColumns > 0)
+  if (e.cropStepActive && e.cropAllocated && e.numCropColumns > 0) {
+    DustCropVai(e);
     DustSoilSurface("DustCrop", e.numCropColumns, e.cropCol, e.cropPatch, e.cell,
-                    e.cropAux.dust, e.dustConst);
+                    e.cropAux.dust, e.dustConst, e.cropAux.col_landunit, e.cropAux.tlai_lu);
+  }
   if (e.cell.forc_rho.data() == nullptr) return;  // standalone: natural only
   if (e.glacierSurfaceAllocated)
     DustDryDepSurface("DustDryDepGlacier", e.numGlacierColumns, e.glacier.col_gridcell, e.cell,
