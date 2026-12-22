@@ -3083,7 +3083,7 @@ std::map<std::string, std::vector<double>> S0ChainScales(const BgcRecording &rec
 /// ELM does not record. Unknown labels are returned (dimensions, crop and
 /// other parameters no ported kernel reads).
 KELM::BgcParams ParamsByName(const BgcRecording &rec, int nfull, std::vector<std::string> &unknown) {
-  KELM::BgcParams p(nfull, 25);  // ELM: mxpft + 1, as ELMImpl
+  KELM::BgcParams p(nfull, 51);  // ELM: 0:mxpft with mxpft = 50, crops too
   for (const std::string &l : rec.r.labels()) {
     if (l.compare(0, 9, "bgc_init:") != 0) continue;
     const std::string name = l.substr(9);

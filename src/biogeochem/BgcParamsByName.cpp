@@ -272,7 +272,6 @@ const char *const kPftNames[] = {
 /// tables hold every paramfile PFT (kELMSetNumPft), so more values than
 /// that is a size error. Returns BGC_PARAM_UNKNOWN when no table does.
 BgcParamStatus SetPft(BgcParams &p, const std::string &m, const double *v, int n) {
-  if (n > static_cast<int>(p.pft.extent(0))) return BGC_PARAM_SIZE;
   int hit = 0, bad = 0;
   auto a = [&](double AllocPftParams::*f) { ++hit; bad += SetPftField(p.pft, f, v, n); };
   auto ph = [&](double PhenologyPftParams::*f) { ++hit; bad += SetPftField(p.phen_pft, f, v, n); };
@@ -383,7 +382,10 @@ BgcParamStatus SetPft(BgcParams &p, const std::string &m, const double *v, int n
   if (m == "fstemcn") cr(&CropPftParams::fstemcn);
   if (m == "graincn") cr(&CropPftParams::graincn);
   if (m == "graincp") cr(&CropPftParams::graincp);
+  // Unknown first: a PFT x level array no table holds (ELM's
+  // KM_MINSURF_P_vr) is not a size error.
   if (hit == 0) return BGC_PARAM_UNKNOWN;
+  if (n > static_cast<int>(p.pft.extent(0))) return BGC_PARAM_SIZE;
   return bad ? BGC_PARAM_SIZE : BGC_PARAM_OK;
 }
 
