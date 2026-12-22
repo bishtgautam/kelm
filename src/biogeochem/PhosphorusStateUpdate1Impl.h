@@ -22,8 +22,10 @@ void PhosphorusStateUpdate1Column(int c, const BgcColumnData &col, const DecompC
 
 // ELM: PhosphorusStateUpdate1Mod :: PhosphorusStateUpdate1 (the patch loop)
 KOKKOS_INLINE_FUNCTION
-void PhosphorusStateUpdate1Patch(int p, const BgcPatchData &pat, bool woody, double dt) {
-  VegNutrientStateUpdate1(p, woody, dt, pat.ps.base, pat.ps.nutrient, pat.pf.base, pat.pf.nutrient);
+void PhosphorusStateUpdate1Patch(int p, const BgcPatchData &pat, bool woody, double dt, bool iscft,
+                                 const CropPatchData &cr) {
+  VegNutrientStateUpdate1(p, woody, dt, pat.ps.base, pat.ps.nutrient, pat.pf.base, pat.pf.nutrient, iscft,
+                          cr.ps.base, cr.pf.base, cr.pf.nutrient);
 }
 
 }  // namespace KELM

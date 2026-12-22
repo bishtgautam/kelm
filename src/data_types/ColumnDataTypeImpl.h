@@ -93,12 +93,14 @@ void ColElementStateSummary(int c, int nlevdecomp, int npools, const Array1DReal
 // ELM: ColumnDataType :: col_cs_Summary (one column)
 KOKKOS_INLINE_FUNCTION
 void ColCsSummaryColumn(int c, int nlevdecomp, int npools, const Array1DReal &dz, const Array1DReal &zisoi,
-                        const ColCarbonState &cs) {
+                        const ColCarbonState &cs,
+                        bool use_crop = false, double cropseed_deficit = 0.0) {
   const ColElementState &s = cs.base;
   ColElementStateSummary(c, nlevdecomp, npools, dz, zisoi, s);
   const double totprodc = s.prod10(c) + s.prod100(c) + s.prod1(c);
   s.totecosys(c) = s.cwd(c) + s.totlit(c) + s.totsom(c) + totprodc + s.totveg(c);
   s.totcol(c) = s.totpft(c) + s.cwd(c) + s.totlit(c) + s.totsom(c) + totprodc + s.trunc(c);
+  if (use_crop) s.totcol(c) = s.totcol(c) + cropseed_deficit;
   cs.totabgc(c) = totprodc + s.trunc(c) + s.totpft(c);
 }
 
@@ -106,7 +108,8 @@ void ColCsSummaryColumn(int c, int nlevdecomp, int npools, const Array1DReal &dz
 // ELM: ColumnDataType :: col_ns_Summary (one column)
 KOKKOS_INLINE_FUNCTION
 void ColNsSummaryColumn(int c, int nlevdecomp, int npools, const Array1DReal &dz, const Array1DReal &zisoi,
-                        const ColNitrogenState &ns) {
+                        const ColNitrogenState &ns,
+                        bool use_crop = false, double cropseed_deficit = 0.0) {
   const ColElementState &s = ns.base;
   ns.smin_no3(c) = 0.0;
   ns.smin_nh4(c) = 0.0;
@@ -121,6 +124,7 @@ void ColNsSummaryColumn(int c, int nlevdecomp, int npools, const Array1DReal &dz
   s.totecosys(c) = s.cwd(c) + s.totlit(c) + s.totsom(c) + ns.sminn(c) + totprodn + s.totveg(c);
   s.totcol(c) = s.totpft(c) + s.cwd(c) + s.totlit(c) + s.totsom(c) + ns.sminn(c) + totprodn + s.trunc(c) +
                 ns.plant_n_buffer(c);
+  if (use_crop) s.totcol(c) = s.totcol(c) + cropseed_deficit;
   ns.totabgn(c) = s.totpft(c) + totprodn + s.trunc(c) + ns.plant_n_buffer(c);
   ns.totblgn(c) = s.cwd(c) + s.totlit(c) + s.totsom(c) + ns.sminn(c);
 }
@@ -129,7 +133,8 @@ void ColNsSummaryColumn(int c, int nlevdecomp, int npools, const Array1DReal &dz
 // ELM: ColumnDataType :: col_ps_Summary (one column)
 KOKKOS_INLINE_FUNCTION
 void ColPsSummaryColumn(int c, int nlevdecomp, int npools, const Array1DReal &dz, const Array1DReal &zisoi,
-                        const ColPhosphorusState &ps) {
+                        const ColPhosphorusState &ps,
+                        bool use_crop = false, double cropseed_deficit = 0.0) {
   const ColElementState &s = ps.base;
   ps.solutionp(c) = 0.0;
   ps.labilep(c) = 0.0;
@@ -152,6 +157,7 @@ void ColPsSummaryColumn(int c, int nlevdecomp, int npools, const Array1DReal &dz
                    ps.primp(c) + ps.occlp(c) + totprodp + s.totveg(c);
   s.totcol(c) = s.totpft(c) + s.cwd(c) + s.totlit(c) + s.totsom(c) + totprodp + ps.solutionp(c) + ps.labilep(c) +
                 ps.secondp(c) + s.trunc(c);
+  if (use_crop) s.totcol(c) = s.totcol(c) + cropseed_deficit;
 }
 
 /// The flux totals ELM's col_cf/col_nf/col_pf_Summary share. ELM adds the

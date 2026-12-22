@@ -87,6 +87,10 @@ void GatherBgcInputs(const BgcInputs &in, const NaturalColumnData &col,
   Copy(in.laisun, pat.laisun);
   Copy(in.laisha, pat.laisha);
   Copy(in.t_ref2m, pat.t_ref2m);
+  Copy(in.t10, pat.t10);
+  Copy(in.fsa, pat.fsa);
+  Copy(in.eflx_lwrad_net, pat.eflx_lwrad_net);
+  Copy(in.eflx_soil_grnd, pat.eflx_soil_grnd);
   Copy(in.rootfr, pat.rootfr);
   Copy(in.rootr, pat.rootr_patch);
   Copy(in.qflx_tran_veg, pat.qflx_tran_veg);

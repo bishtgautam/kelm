@@ -346,11 +346,11 @@ void CNStressDecidPhenologyPatch(int p, const BgcPatchData &pat, const Phenology
 
 // ELM: PhenologyMod :: CNOnsetGrowth
 KOKKOS_INLINE_FUNCTION
-void CNOnsetGrowthPatch(int p, const BgcPatchData &pat, bool woody, double dt) {
+/// perennial_crop: use_crop and percrop == 1 (ELM's second t1 = 1/dt test).
+void CNOnsetGrowthPatch(int p, const BgcPatchData &pat, bool woody, double dt, bool perennial_crop = false) {
   const CNStatePatch &cn = pat.cnstate;
   if (cn.onset_flag(p) == 1.0) {
-    // use_crop is .false.
-    const double t1 = (cn.onset_counter(p) == dt) ? 1.0 / dt : 2.0 / (cn.onset_counter(p));
+    const double t1 = (cn.onset_counter(p) == dt || perennial_crop) ? 1.0 / dt : 2.0 / (cn.onset_counter(p));
     PhenologyXferRate(p, woody, t1, pat.cs.base, pat.cf.base);
     PhenologyXferRate(p, woody, t1, pat.ns.base, pat.nf.base);
     PhenologyXferRate(p, woody, t1, pat.ps.base, pat.pf.base);

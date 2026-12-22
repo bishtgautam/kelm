@@ -151,6 +151,7 @@ struct _p_kELM {
   BgcPatchData      cropBgcPatch;
   BgcColumnData     cropBgcColumn;
   CropPatchData     crop;   // crop-only patch members, by crop patch (never swapped)
+  CropColumnData    cropColumn;  // crop-only column members, by crop column (never swapped)
   bool cropAllocated = false;
   // Irrigation (crop plan C6): ELM's one-way scheme. `irrigate` is lnd_in's
   // (ELM elm_varctl irrigate): demand is computed either way, water is added
@@ -400,6 +401,7 @@ struct _p_kELM {
     cropBgcPatch = BgcPatchData(np, bgcDims);
     cropBgcColumn = BgcColumnData(nc, bgcDims);
     crop = CropPatchData(np);
+    cropColumn = CropColumnData(nc);
     cropAux.bgcIn = BgcInputs(np, nc);
     cropAux.bgcIn.btran2 = cropBgcPatch.biophys.btran2;  // one view, as natural's
     cropAux.bgcLoc = SoilLittDecompAllocData(nc, bgcDims);

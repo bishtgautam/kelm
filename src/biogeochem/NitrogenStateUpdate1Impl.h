@@ -13,6 +13,7 @@
 #include "biogeochem/CarbonStateUpdate1Impl.h"
 #include "data_types/BgcColumnData.h"
 #include "data_types/BgcPatchData.h"
+#include "data_types/CropPatchData.h"
 
 #include <Kokkos_Core.hpp>
 
@@ -61,8 +62,10 @@ void LitterSourceSinkUpdate1(int c, int j, const ColElementFlux &f, double dt) {
 /// The plant update of one patch for N or P, in ELM's statement order.
 // kELM-only: the patch loop ELM repeats in NitrogenStateUpdate1 and PhosphorusStateUpdate1
 KOKKOS_INLINE_FUNCTION
+/// iscft: a prognostic crop patch; cs/cf/cn are then its crop members.
 void VegNutrientStateUpdate1(int p, bool woody, double dt, const VegElementState &s, const VegNutrientState &sn,
-                             const VegElementFlux &f, const VegNutrientFlux &fn) {
+                             const VegElementFlux &f, const VegNutrientFlux &fn, bool iscft,
+                             const CropElementState &cs, const CropElementFlux &cf, const CropNutrientFlux &cn) {
   s.leaf(p) = s.leaf(p) + f.leaf_xfer_to_leaf(p) * dt;
   s.leaf_xfer(p) = s.leaf_xfer(p) - f.leaf_xfer_to_leaf(p) * dt;
   s.froot(p) = s.froot(p) + f.froot_xfer_to_froot(p) * dt;
@@ -77,6 +80,10 @@ void VegNutrientStateUpdate1(int p, bool woody, double dt, const VegElementState
     s.deadcroot(p) = s.deadcroot(p) + f.deadcroot_xfer_to_deadcroot(p) * dt;
     s.deadcroot_xfer(p) = s.deadcroot_xfer(p) - f.deadcroot_xfer_to_deadcroot(p) * dt;
   }
+  if (iscft) {
+    s.livestem(p) = s.livestem(p) + f.livestem_xfer_to_livestem(p) * dt;
+    s.livestem_xfer(p) = s.livestem_xfer(p) - f.livestem_xfer_to_livestem(p) * dt;
+  }
   s.leaf(p) = s.leaf(p) - f.leaf_to_litter(p) * dt;
   s.froot(p) = s.froot(p) - f.froot_to_litter(p) * dt;
   s.leaf(p) = s.leaf(p) - fn.leaf_to_retrans(p) * dt;
@@ -90,6 +97,14 @@ void VegNutrientStateUpdate1(int p, bool woody, double dt, const VegElementState
     s.deadcroot(p) = s.deadcroot(p) + f.livecroot_to_deadcroot(p) * dt;
     s.livecroot(p) = s.livecroot(p) - fn.livecroot_to_retrans(p) * dt;
     sn.retrans(p) = sn.retrans(p) + fn.livecroot_to_retrans(p) * dt;
+  }
+  if (iscft) {
+    s.froot(p) = s.froot(p) - cn.froot_to_retrans(p) * dt;
+    sn.retrans(p) = sn.retrans(p) + cn.froot_to_retrans(p) * dt;
+    s.livestem(p) = s.livestem(p) - cf.livestem_to_litter(p) * dt;
+    s.livestem(p) = s.livestem(p) - fn.livestem_to_retrans(p) * dt;
+    sn.retrans(p) = sn.retrans(p) + fn.livestem_to_retrans(p) * dt;
+    cs.cropseed_deficit(p) = cs.cropseed_deficit(p) - cf.crop_seed_to_leaf(p) * dt;
   }
   s.pool(p) = s.pool(p) + fn.smin_to_pool(p) * dt;
   s.pool(p) = s.pool(p) + fn.retrans_to_pool(p) * dt;
@@ -120,6 +135,12 @@ void VegNutrientStateUpdate1(int p, bool woody, double dt, const VegElementState
     s.pool(p) = s.pool(p) - f.pool_to_deadcroot_storage(p) * dt;
     s.deadcroot_storage(p) = s.deadcroot_storage(p) + f.pool_to_deadcroot_storage(p) * dt;
   }
+  if (iscft) {
+    s.pool(p) = s.pool(p) - f.pool_to_livestem(p) * dt;
+    s.livestem(p) = s.livestem(p) + f.pool_to_livestem(p) * dt;
+    s.pool(p) = s.pool(p) - f.pool_to_livestem_storage(p) * dt;
+    s.livestem_storage(p) = s.livestem_storage(p) + f.pool_to_livestem_storage(p) * dt;
+  }
   s.leaf_storage(p) = s.leaf_storage(p) - f.leaf_storage_to_xfer(p) * dt;
   s.leaf_xfer(p) = s.leaf_xfer(p) + f.leaf_storage_to_xfer(p) * dt;
   s.froot_storage(p) = s.froot_storage(p) - f.froot_storage_to_xfer(p) * dt;
@@ -133,6 +154,10 @@ void VegNutrientStateUpdate1(int p, bool woody, double dt, const VegElementState
     s.livecroot_xfer(p) = s.livecroot_xfer(p) + f.livecroot_storage_to_xfer(p) * dt;
     s.deadcroot_storage(p) = s.deadcroot_storage(p) - f.deadcroot_storage_to_xfer(p) * dt;
     s.deadcroot_xfer(p) = s.deadcroot_xfer(p) + f.deadcroot_storage_to_xfer(p) * dt;
+  }
+  if (iscft) {
+    s.livestem_storage(p) = s.livestem_storage(p) - f.livestem_storage_to_xfer(p) * dt;
+    s.livestem_xfer(p) = s.livestem_xfer(p) + f.livestem_storage_to_xfer(p) * dt;
   }
 }
 
@@ -165,8 +190,10 @@ void NitrogenStateUpdate1Column(int c, const BgcColumnData &col, const DecompCas
 
 // ELM: NitrogenStateUpdate1Mod :: NitrogenStateUpdate1 (the patch loop)
 KOKKOS_INLINE_FUNCTION
-void NitrogenStateUpdate1Patch(int p, const BgcPatchData &pat, bool woody, double dt) {
-  VegNutrientStateUpdate1(p, woody, dt, pat.ns.base, pat.ns.nutrient, pat.nf.base, pat.nf.nutrient);
+void NitrogenStateUpdate1Patch(int p, const BgcPatchData &pat, bool woody, double dt, bool iscft,
+                               const CropPatchData &cr) {
+  VegNutrientStateUpdate1(p, woody, dt, pat.ns.base, pat.ns.nutrient, pat.nf.base, pat.nf.nutrient, iscft,
+                          cr.ns.base, cr.nf.base, cr.nf.nutrient);
 }
 
 }  // namespace KELM

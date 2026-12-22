@@ -7,13 +7,121 @@
 
 namespace KELM {
 
+/// Months in ELM's CropPlantDate monthly records (crop_vars%xt_patch, ...).
+constexpr int CROP_NMON = 12;
+/// ELM's huge(1): CropType's allocation value of harvdate_patch.
+constexpr int CROP_HUGE_INT = 2147483647;
+// ELM: shr_const_mod SHR_CONST_TKFRZ
+constexpr double CROP_TKFRZ = 273.15;
+
+/// Crop-only members ELM has once per element (R6a, CP-11): one base
+/// struct, the same type for C, N and P.
+// kELM-only: ELM keeps these on veg_cs/ns/ps and veg_cf/nf/pf of every patch
+struct CropElementState {
+  DECLARE_DEVICE_VIEW(1DReal, cropseed_deficit)  // ELM: veg_cs%cropseedc_deficit, veg_ns%cropseedn_deficit, veg_ps%cropseedp_deficit — seed used, to be repaid (negative) [g/m2]
+  CropElementState() = default;
+  explicit CropElementState(int n) { ALLOCATE_DEVICE_VIEW(cropseed_deficit, Array1DReal, n) }
+};
+
+// kELM-only: ELM keeps these on veg_cf/nf/pf of every patch
+struct CropElementFlux {
+  DECLARE_DEVICE_VIEW(1DReal, crop_seed_to_leaf)      // ELM: veg_cf%crop_seedc_to_leaf, veg_nf%crop_seedn_to_leaf, veg_pf%crop_seedp_to_leaf — seed source to leaf transfer [g/m2/s]
+  DECLARE_DEVICE_VIEW(1DReal, livestem_to_litter)     // ELM: veg_cf%livestemc_to_litter, veg_nf%livestemn_to_litter, veg_pf%livestemp_to_litter — live stem litterfall at harvest [g/m2/s]
+  DECLARE_DEVICE_VIEW(1DReal, hrv_leaf_to_prod1)      // ELM: veg_cf%hrv_leafc_to_prod1c, veg_nf%hrv_leafn_to_prod1n, veg_pf%hrv_leafp_to_prod1p — leaf harvested to the 1-year product pool [g/m2/s]
+  DECLARE_DEVICE_VIEW(1DReal, hrv_livestem_to_prod1)  // ELM: veg_cf%hrv_livestemc_to_prod1c, veg_nf%hrv_livestemn_to_prod1n, veg_pf%hrv_livestemp_to_prod1p — live stem harvested [g/m2/s]
+  DECLARE_DEVICE_VIEW(1DReal, hrv_grain_to_prod1)     // ELM: veg_cf%hrv_grainc_to_prod1c, veg_nf%hrv_grainn_to_prod1n, veg_pf%hrv_grainp_to_prod1p — grain harvested [g/m2/s]
+  DECLARE_DEVICE_VIEW(1DReal, hrv_crop_to_prod1)      // ELM: veg_cf%hrv_cropc_to_prod1c, veg_nf%hrv_cropn_to_prod1n, veg_pf%hrv_cropp_to_prod1p — total crop harvest [g/m2/s]
+  CropElementFlux() = default;
+  explicit CropElementFlux(int n) {
+    ALLOCATE_DEVICE_VIEW(crop_seed_to_leaf, Array1DReal, n)
+    ALLOCATE_DEVICE_VIEW(livestem_to_litter, Array1DReal, n)
+    ALLOCATE_DEVICE_VIEW(hrv_leaf_to_prod1, Array1DReal, n)
+    ALLOCATE_DEVICE_VIEW(hrv_livestem_to_prod1, Array1DReal, n)
+    ALLOCATE_DEVICE_VIEW(hrv_grain_to_prod1, Array1DReal, n)
+    ALLOCATE_DEVICE_VIEW(hrv_crop_to_prod1, Array1DReal, n)
+  }
+};
+
+/// Crop-only nutrient (N and P) flux members.
+// kELM-only: ELM keeps these on veg_nf/veg_pf of every patch
+struct CropNutrientFlux {
+  DECLARE_DEVICE_VIEW(1DReal, froot_to_retrans)  // ELM: veg_nf%frootn_to_retransn, veg_pf%frootp_to_retransp — fine root nutrient to the retranslocation pool [g/m2/s]
+  CropNutrientFlux() = default;
+  explicit CropNutrientFlux(int n) { ALLOCATE_DEVICE_VIEW(froot_to_retrans, Array1DReal, n) }
+};
+
+// kELM-only: the crop part of ELM's veg_cs
+struct CropCarbonState { CropElementState base; CropCarbonState() = default; explicit CropCarbonState(int n) : base(n) {} };
+// kELM-only: the crop part of ELM's veg_ns
+struct CropNitrogenState { CropElementState base; CropNitrogenState() = default; explicit CropNitrogenState(int n) : base(n) {} };
+// kELM-only: the crop part of ELM's veg_ps
+struct CropPhosphorusState { CropElementState base; CropPhosphorusState() = default; explicit CropPhosphorusState(int n) : base(n) {} };
+// kELM-only: the crop part of ELM's veg_cf
+struct CropCarbonFlux {
+  CropElementFlux base;
+  DECLARE_DEVICE_VIEW(1DReal, xsmrpool_to_atm)  // ELM: veg_cf%xsmrpool_to_atm — excess MR pool sent to the atmosphere after harvest [gC/m2/s]
+  CropCarbonFlux() = default;
+  explicit CropCarbonFlux(int n) : base(n) { ALLOCATE_DEVICE_VIEW(xsmrpool_to_atm, Array1DReal, n) }
+};
+
+// kELM-only: the crop part of ELM's veg_nf
+struct CropNitrogenFlux {
+  CropElementFlux base;
+  CropNutrientFlux nutrient;
+  DECLARE_DEVICE_VIEW(1DReal, fert_counter)  // ELM: veg_nf%fert_counter — fertilizer seconds left (> 0: fertilize) [s]
+  DECLARE_DEVICE_VIEW(1DReal, synthfert)     // ELM: veg_nf%synthfert — synthetic N fertilizer applied each step [gN/m2/s]
+  DECLARE_DEVICE_VIEW(1DReal, manure)        // ELM: veg_nf%manure — manure N applied each step [gN/m2/s]
+  CropNitrogenFlux() = default;
+  explicit CropNitrogenFlux(int n) : base(n), nutrient(n) {
+    ALLOCATE_DEVICE_VIEW(fert_counter, Array1DReal, n)
+    ALLOCATE_DEVICE_VIEW(synthfert, Array1DReal, n)
+    ALLOCATE_DEVICE_VIEW(manure, Array1DReal, n)
+  }
+};
+
+// kELM-only: the crop part of ELM's veg_pf
+struct CropPhosphorusFlux {
+  CropElementFlux base;
+  CropNutrientFlux nutrient;
+  DECLARE_DEVICE_VIEW(1DReal, fert_p)  // ELM: veg_pf%fert_p — P fertilizer applied each step [gP/m2/s]
+  CropPhosphorusFlux() = default;
+  explicit CropPhosphorusFlux(int n) : base(n), nutrient(n) { ALLOCATE_DEVICE_VIEW(fert_p, Array1DReal, n) }
+};
+
+/// Crop-only column members ELM has once per element (R6a).
+// kELM-only: ELM keeps these on col_cs/ns/ps and col_cf/nf/pf of every column
+struct CropColElement {
+  DECLARE_DEVICE_VIEW(1DReal, cropseed_deficit)   // ELM: col_cs%cropseedc_deficit, col_ns%cropseedn_deficit, col_ps%cropseedp_deficit — p2c of the patch seed deficit [g/m2]
+  DECLARE_DEVICE_VIEW(1DReal, hrv_crop_to_prod1)  // ELM: col_cf%hrv_cropc_to_prod1c, col_nf%hrv_cropn_to_prod1n, col_pf%hrv_cropp_to_prod1p — crop harvest to the 1-year product pool [g/m2/s]
+  CropColElement() = default;
+  explicit CropColElement(int n) {
+    ALLOCATE_DEVICE_VIEW(cropseed_deficit, Array1DReal, n)
+    ALLOCATE_DEVICE_VIEW(hrv_crop_to_prod1, Array1DReal, n)
+  }
+};
+
+/// The crop-only column container (CP-9), indexed by crop column, the same
+/// index as cropCol. Allocated with the crop surface; never swapped.
+// kELM-only: ELM keeps these on every column (col_cs, col_cf, ...), unused off crop
+struct CropColumnData {
+  CropColElement c;  // carbon
+  CropColElement n;  // nitrogen
+  CropColElement p;  // phosphorus
+  CropColumnData() = default;
+  explicit CropColumnData(int nc) : c(nc), n(nc), p(nc) {}
+};
+
 /// The crop-only patch container (crop plan CP-9): members ELM has only on
 /// crop patches, indexed by crop patch, the same index as cropPatch.
 /// Natural patches never carry them. Allocated with the crop surface
 /// (kELMAllocateCrop); empty otherwise, so the restart writer and reader
-/// skip it. The irrigation members come first (crop plan C6); CropType, the
-/// cnstate crop fields and the grain pools follow with C7-C9.
-// kELM-only: ELM keeps these on every patch (veg_wf, crop_vars), zero off crop
+/// skip it. Irrigation (C6), then the crop climate and phenology state and
+/// the crop parts of the C/N/P records (C7); the grain pools follow with C8.
+///
+/// Allocation values are ELM's cold-start values (veg_es_init, CropType
+/// InitAllocate, and the accumulators' init_value in init_acc_buffer_veg_es
+/// and CropType InitAccBuffer), so a cold start needs no seeding.
+// kELM-only: ELM keeps these on every patch (veg_wf, veg_es, crop_vars), unused off crop
 struct CropPatchData {
   // -- irrigation (C6): one-way, ELM's tw_irr = .false. The fluxes it
   // produces are on every patch in ELM (veg_wf, zero off crop), so they live
@@ -23,12 +131,147 @@ struct CropPatchData {
   DECLARE_DEVICE_VIEW(1DI4, n_irrig_steps_left)  // ELM: veg_wf%n_irrig_steps_left — steps left to irrigate today
   DECLARE_DEVICE_VIEW(1DReal, irrig_rate)        // ELM: veg_wf%irrig_rate — current irrigation rate [mm/s]
 
+  // -- which patches the crop model runs on (C7).
+  DECLARE_DEVICE_VIEW(1DI4, pcrop)  // ELM: filterMod filter%pcropp — 1 on an active prognostic annual crop patch
+
+  // -- 2-m temperature accumulators ELM keeps on veg_es under crop_prog (C7).
+  DECLARE_DEVICE_VIEW(1DReal, trefav)            // ELM: accumulMod TREFAV_VALUE — hourly mean 2-m temperature, summed within the hour [K]
+  DECLARE_DEVICE_VIEW(1DReal, t_ref2m_min)       // ELM: veg_es%t_ref2m_min — daily minimum of the hourly mean 2-m temperature [K]
+  DECLARE_DEVICE_VIEW(1DReal, t_ref2m_min_inst)  // ELM: veg_es%t_ref2m_min_inst — running minimum within the day [K]
+  DECLARE_DEVICE_VIEW(1DReal, t_a5min)           // ELM: veg_es%t_a5min — 5-day running mean of t_ref2m_min (TDM5) [K]
+  DECLARE_DEVICE_VIEW(1DReal, t_a10min)          // ELM: veg_es%t_a10min — 10-day running mean of t_ref2m_min (TDM10) [K]
+  DECLARE_DEVICE_VIEW(1DReal, gdd0)              // ELM: veg_es%gdd0 — growing degree-days base 0C [ddays]
+  DECLARE_DEVICE_VIEW(1DReal, gdd8)              // ELM: veg_es%gdd8 — growing degree-days base 8C [ddays]
+  DECLARE_DEVICE_VIEW(1DReal, gdd10)             // ELM: veg_es%gdd10 — growing degree-days base 10C [ddays]
+  DECLARE_DEVICE_VIEW(1DReal, gdd020)            // ELM: veg_es%gdd020 — 20-year mean of gdd0 [ddays]
+  DECLARE_DEVICE_VIEW(1DReal, gdd820)            // ELM: veg_es%gdd820 — 20-year mean of gdd8 [ddays]
+  DECLARE_DEVICE_VIEW(1DReal, gdd1020)           // ELM: veg_es%gdd1020 — 20-year mean of gdd10 [ddays]
+
+  // -- CropType (crop_vars).
+  DECLARE_DEVICE_VIEW(1DI4, nyrs_crop_active)  // ELM: crop_vars%nyrs_crop_active_patch — years this crop patch has been active
+  DECLARE_DEVICE_VIEW(1DI4, croplive)          // ELM: crop_vars%croplive_patch — 1 if planted and not harvested
+  DECLARE_DEVICE_VIEW(1DI4, cropplant)         // ELM: crop_vars%cropplant_patch — 1 if planted this year
+  DECLARE_DEVICE_VIEW(1DI4, harvdate)          // ELM: crop_vars%harvdate_patch — harvest day of year (>= 999: not harvested)
+  DECLARE_DEVICE_VIEW(1DReal, gddplant)        // ELM: crop_vars%gddplant_patch — GDD since planting (GDDPLANT) [ddays]
+  DECLARE_DEVICE_VIEW(1DReal, gddtsoi)         // ELM: crop_vars%gddtsoi_patch — GDD since planting, top two soil layers (GDDTSOI) [ddays]
+  DECLARE_DEVICE_VIEW(1DReal, vf)              // ELM: crop_vars%vf_patch — vernalization factor [-]
+  DECLARE_DEVICE_VIEW(1DReal, cphase)          // ELM: crop_vars%cphase_patch — phenology phase (1 planted .. 4 harvested)
+  DECLARE_DEVICE_VIEW(1DReal, cvt)             // ELM: crop_vars%cvt_patch — coefficient of variation of the monthly temperature [-]
+  DECLARE_DEVICE_VIEW(1DReal, cvp)             // ELM: crop_vars%cvp_patch — coefficient of variation of the monthly precipitation [-]
+  DECLARE_DEVICE_VIEW(1DReal, plantmonth)      // ELM: crop_vars%plantmonth_patch — month to plant
+  DECLARE_DEVICE_VIEW(1DReal, plantday)        // ELM: crop_vars%plantday_patch — planting day of year
+  DECLARE_DEVICE_VIEW(1DReal, harvday)         // ELM: crop_vars%harvday_patch — harvest day of year
+  DECLARE_DEVICE_VIEW(1DReal, crpyld)          // ELM: crop_vars%crpyld_patch — harvested yield [bu/acre]
+  DECLARE_DEVICE_VIEW(1DReal, dmyield)         // ELM: crop_vars%dmyield_patch — harvested dry matter [t/ha]
+  DECLARE_DEVICE_VIEW(1DReal, lt50)            // ELM: crop_vars%lt50_patch — lethal temperature for 50% damage [C]
+  DECLARE_DEVICE_VIEW(1DReal, wdd)             // ELM: crop_vars%wdd_patch — winter cereal weighted degree days
+  DECLARE_DEVICE_VIEW(1DReal, accfsurv)        // ELM: crop_vars%accfsurv_patch — accumulated winter cereal survival rate
+  DECLARE_DEVICE_VIEW(1DReal, countfsurv)      // ELM: crop_vars%countfsurv_patch — count of accfsurv's terms
+  DECLARE_DEVICE_VIEW(1DReal, fsurv)           // ELM: crop_vars%fsurv_patch — winter cereal survival rate [-]
+  DECLARE_DEVICE_VIEW(1DReal, tcrown)          // ELM: crop_vars%tcrown_patch — crown temperature [C]
+  DECLARE_DEVICE_VIEW(1DReal, rateh)           // ELM: crop_vars%rateh_patch — tolerance gained by cold hardening
+  DECLARE_DEVICE_VIEW(1DReal, rated)           // ELM: crop_vars%rated_patch — tolerance lost by dehardening
+  DECLARE_DEVICE_VIEW(1DReal, rater)           // ELM: crop_vars%rater_patch — tolerance lost by respiration under snow
+  DECLARE_DEVICE_VIEW(1DReal, rates)           // ELM: crop_vars%rates_patch — tolerance lost by low temperature
+  DECLARE_DEVICE_VIEW(2DReal, xt)              // ELM: crop_vars%xt_patch — monthly mean temperature (n, 12) [K]
+  DECLARE_DEVICE_VIEW(2DReal, xp)              // ELM: crop_vars%xp_patch — monthly precipitation (n, 12) [mm]
+  DECLARE_DEVICE_VIEW(2DReal, xt_bar)          // ELM: crop_vars%xt_bar_patch — exponentially weighted mean of xt (n, 12)
+  DECLARE_DEVICE_VIEW(2DReal, xp_bar)          // ELM: crop_vars%xp_bar_patch — exponentially weighted mean of xp (n, 12)
+  DECLARE_DEVICE_VIEW(2DReal, prev_xt_bar)     // ELM: crop_vars%prev_xt_bar_patch — last year's xt_bar (n, 12)
+  DECLARE_DEVICE_VIEW(2DReal, prev_xp_bar)     // ELM: crop_vars%prev_xp_bar_patch — last year's xp_bar (n, 12)
+  DECLARE_DEVICE_VIEW(2DReal, p2ETo)           // ELM: crop_vars%p2ETo_patch — precipitation : reference ET (n, 12)
+  DECLARE_DEVICE_VIEW(2DReal, p2ETo_bar)       // ELM: crop_vars%p2ETo_bar_patch — exponentially weighted mean of p2ETo (n, 12)
+  DECLARE_DEVICE_VIEW(2DReal, prev_p2ETo_bar)  // ELM: crop_vars%prev_p2ETo_bar_patch — last year's p2ETo_bar (n, 12)
+  DECLARE_DEVICE_VIEW(2DReal, P2E_rm)          // ELM: crop_vars%P2E_rm_patch — 4-month running sum of p2ETo_bar (n, 12)
+  DECLARE_DEVICE_VIEW(2DReal, ETo)             // ELM: crop_vars%ETo_patch — monthly reference ET (n, 12) [mm]
+
+  // -- cnstate_vars' crop members.
+  DECLARE_DEVICE_VIEW(1DI4, idop)          // ELM: cnstate_vars%idop_patch — planting day of year
+  DECLARE_DEVICE_VIEW(1DReal, gddmaturity) // ELM: cnstate_vars%gddmaturity_patch — GDD needed to harvest [ddays]
+  DECLARE_DEVICE_VIEW(1DReal, huileaf)     // ELM: cnstate_vars%huileaf_patch — heat units from planting to leaf emergence [ddays]
+  DECLARE_DEVICE_VIEW(1DReal, huigrain)    // ELM: cnstate_vars%huigrain_patch — heat units from planting to grain fill [ddays]
+  DECLARE_DEVICE_VIEW(1DReal, cumvd)       // ELM: cnstate_vars%cumvd_patch — cumulative vernalization days
+  DECLARE_DEVICE_VIEW(1DReal, hdidx)       // ELM: cnstate_vars%hdidx_patch — cold hardening index
+
+  // -- per-patch fertilizer inputs (CropType InitCold, from the surface file).
+  DECLARE_DEVICE_VIEW(1DReal, fertnitro)   // ELM: crop_vars%fertnitro_patch — N fertilizer for the season (fert_cft) [gN/m2/yr]
+  DECLARE_DEVICE_VIEW(1DReal, fertphosp)   // ELM: crop_vars%fertphosp_patch — P fertilizer for the season (fert_p_cft) [gP/m2/yr]
+
+  // -- the crop parts of the C/N/P records (R6a).
+  CropCarbonState cs;
+  CropNitrogenState ns;
+  CropPhosphorusState ps;
+  CropCarbonFlux cf;
+  CropNitrogenFlux nf;
+  CropPhosphorusFlux pf;
+
   CropPatchData() = default;
-  explicit CropPatchData(int n) {
+  explicit CropPatchData(int n) : cs(n), ns(n), ps(n), cf(n), nf(n), pf(n) {
     ALLOCATE_DEVICE_VIEW_INT(irrigated, Array1DI4, n)
     ALLOCATE_DEVICE_VIEW_INT(irrig_tz_offset, Array1DI4, n)
     ALLOCATE_DEVICE_VIEW_INT(n_irrig_steps_left, Array1DI4, n)
     ALLOCATE_DEVICE_VIEW(irrig_rate, Array1DReal, n)
+    ALLOCATE_DEVICE_VIEW_INT(pcrop, Array1DI4, n)
+    // Accumulators at their init_value (TREFAV, GDD*: 0; TDM5/TDM10: TKFRZ).
+    ALLOCATE_DEVICE_VIEW(trefav, Array1DReal, n)
+    ALLOCATE_DEVICE_VIEW_SPVAL(t_ref2m_min, Array1DReal, n)
+    ALLOCATE_DEVICE_VIEW_SPVAL(t_ref2m_min_inst, Array1DReal, n)
+    ALLOCATE_DEVICE_VIEW_UNINIT(t_a5min, Array1DReal, n)
+    Kokkos::deep_copy(t_a5min, CROP_TKFRZ);
+    ALLOCATE_DEVICE_VIEW_UNINIT(t_a10min, Array1DReal, n)
+    Kokkos::deep_copy(t_a10min, CROP_TKFRZ);
+    ALLOCATE_DEVICE_VIEW(gdd0, Array1DReal, n)
+    ALLOCATE_DEVICE_VIEW(gdd8, Array1DReal, n)
+    ALLOCATE_DEVICE_VIEW(gdd10, Array1DReal, n)
+    ALLOCATE_DEVICE_VIEW_SPVAL(gdd020, Array1DReal, n)
+    ALLOCATE_DEVICE_VIEW_SPVAL(gdd820, Array1DReal, n)
+    ALLOCATE_DEVICE_VIEW_SPVAL(gdd1020, Array1DReal, n)
+    ALLOCATE_DEVICE_VIEW_INT(nyrs_crop_active, Array1DI4, n)
+    ALLOCATE_DEVICE_VIEW_INT(croplive, Array1DI4, n)
+    ALLOCATE_DEVICE_VIEW_INT(cropplant, Array1DI4, n)
+    ALLOCATE_DEVICE_VIEW_UNINIT(harvdate, Array1DI4, n)
+    Kokkos::deep_copy(harvdate, CROP_HUGE_INT);
+    ALLOCATE_DEVICE_VIEW(gddplant, Array1DReal, n)
+    ALLOCATE_DEVICE_VIEW(gddtsoi, Array1DReal, n)
+    ALLOCATE_DEVICE_VIEW(vf, Array1DReal, n)
+    ALLOCATE_DEVICE_VIEW(cphase, Array1DReal, n)
+    ALLOCATE_DEVICE_VIEW_SPVAL(cvt, Array1DReal, n)
+    ALLOCATE_DEVICE_VIEW_SPVAL(cvp, Array1DReal, n)
+    ALLOCATE_DEVICE_VIEW_SPVAL(plantmonth, Array1DReal, n)
+    ALLOCATE_DEVICE_VIEW_SPVAL(plantday, Array1DReal, n)
+    ALLOCATE_DEVICE_VIEW_SPVAL(harvday, Array1DReal, n)
+    ALLOCATE_DEVICE_VIEW_SPVAL(crpyld, Array1DReal, n)
+    ALLOCATE_DEVICE_VIEW_SPVAL(dmyield, Array1DReal, n)
+    ALLOCATE_DEVICE_VIEW_SPVAL(lt50, Array1DReal, n)
+    ALLOCATE_DEVICE_VIEW_SPVAL(wdd, Array1DReal, n)
+    ALLOCATE_DEVICE_VIEW_SPVAL(accfsurv, Array1DReal, n)
+    ALLOCATE_DEVICE_VIEW_SPVAL(countfsurv, Array1DReal, n)
+    ALLOCATE_DEVICE_VIEW_SPVAL(fsurv, Array1DReal, n)
+    ALLOCATE_DEVICE_VIEW_SPVAL(tcrown, Array1DReal, n)
+    ALLOCATE_DEVICE_VIEW_SPVAL(rateh, Array1DReal, n)
+    ALLOCATE_DEVICE_VIEW_SPVAL(rated, Array1DReal, n)
+    ALLOCATE_DEVICE_VIEW_SPVAL(rater, Array1DReal, n)
+    ALLOCATE_DEVICE_VIEW_SPVAL(rates, Array1DReal, n)
+    ALLOCATE_DEVICE_VIEW_SPVAL(xt, Array2DReal, n, CROP_NMON)
+    ALLOCATE_DEVICE_VIEW_SPVAL(xp, Array2DReal, n, CROP_NMON)
+    ALLOCATE_DEVICE_VIEW_SPVAL(xt_bar, Array2DReal, n, CROP_NMON)
+    ALLOCATE_DEVICE_VIEW_SPVAL(xp_bar, Array2DReal, n, CROP_NMON)
+    ALLOCATE_DEVICE_VIEW_SPVAL(prev_xt_bar, Array2DReal, n, CROP_NMON)
+    ALLOCATE_DEVICE_VIEW_SPVAL(prev_xp_bar, Array2DReal, n, CROP_NMON)
+    ALLOCATE_DEVICE_VIEW_SPVAL(p2ETo, Array2DReal, n, CROP_NMON)
+    ALLOCATE_DEVICE_VIEW_SPVAL(p2ETo_bar, Array2DReal, n, CROP_NMON)
+    ALLOCATE_DEVICE_VIEW_SPVAL(prev_p2ETo_bar, Array2DReal, n, CROP_NMON)
+    ALLOCATE_DEVICE_VIEW_SPVAL(P2E_rm, Array2DReal, n, CROP_NMON)
+    ALLOCATE_DEVICE_VIEW_SPVAL(ETo, Array2DReal, n, CROP_NMON)
+    ALLOCATE_DEVICE_VIEW_UNINIT(idop, Array1DI4, n)
+    Kokkos::deep_copy(idop, CROP_HUGE_INT);
+    ALLOCATE_DEVICE_VIEW_SPVAL(gddmaturity, Array1DReal, n)
+    ALLOCATE_DEVICE_VIEW_SPVAL(huileaf, Array1DReal, n)
+    ALLOCATE_DEVICE_VIEW(huigrain, Array1DReal, n)
+    ALLOCATE_DEVICE_VIEW_SPVAL(cumvd, Array1DReal, n)
+    ALLOCATE_DEVICE_VIEW_SPVAL(hdidx, Array1DReal, n)
+    ALLOCATE_DEVICE_VIEW(fertnitro, Array1DReal, n)
+    ALLOCATE_DEVICE_VIEW(fertphosp, Array1DReal, n)
   }
 };
 

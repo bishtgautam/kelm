@@ -29,6 +29,8 @@
 #include "biogeochem/PhosphorusDynamicsImpl.h"
 #include "biogeochem/SoilLittVertTranspImpl.h"
 #include "biogeochem/VegStructUpdateImpl.h"
+#include "biogeochem/CropImpl.h"
+#include "data_types/CropPatchData.h"
 #include "biogeochem/CH4Impl.h"
 #include "biogeochem/SoilLittDecompImpl.h"
 #include "biogeochem/VerticalProfileImpl.h"
@@ -68,6 +70,7 @@ struct BgcParams {
   Kokkos::View<VegStructPftParams *> vegstruct_pft;  // ELM: veg_vp / pftvarcon, by itype (VegStructUpdate)
   CH4Params ch4;                                   // ELM: CH4ParamsInst, CH4varcon, ParamsShareInst (CH4)
   Kokkos::View<CH4PftParams *> ch4_pft;            // ELM: veg_vp, by itype (ch4_aere)
+  Kokkos::View<CropPftParams *> crop_pft;          // ELM: pftvarcon crop parameters, by itype (crop plan C7)
 
   BgcParams() = default;
   /// Allocates the arrays: nfull = nlevdecomp_full, npft = mxpft + 1.
@@ -82,7 +85,18 @@ struct BgcParams {
     fire_pft = Kokkos::View<FirePftParams *>("fire_pft", npft);
     vegstruct_pft = Kokkos::View<VegStructPftParams *>("vegstruct_pft", npft);
     ch4_pft = Kokkos::View<CH4PftParams *>("ch4_pft", npft);
+    crop_pft = Kokkos::View<CropPftParams *>("crop_pft", npft);
   }
+};
+
+/// The crop surface's crop-only containers, handed to the BGC drivers while
+/// the crop surface is swapped in (crop plan C7). `on` is false for the
+/// natural surface, and every crop branch is then skipped.
+// kELM-only: ELM reaches crop_vars and the crop members of veg_cs etc. through module instances
+struct CropBgcRef {
+  bool on = false;
+  CropPatchData patch;    // by crop patch: the index of the BgcPatchData passed with it
+  CropColumnData column;  // by crop column
 };
 
 /// The step's clock.
@@ -94,6 +108,8 @@ struct BgcClock {
   int day = 0;           // ELM: get_curr_date day (timeinfoMod day_curr)
   int secs = 0;          // ELM: get_curr_date tod (timeinfoMod secs_curr) [s]
   int nstep = 0;         // ELM: get_nstep (timeinfoMod nstep_mod)
+  int jday = 0;          // ELM: timeinfoMod jday_mod = int(get_curr_calday()), day of year (no-leap)
+  bool doalb = false;    // ELM: elm_driver doalb (CropPhenology runs on albedo steps)
 };
 
 /// Inputs from outside BGC: subgrid topology, forcing and biophysical state.
@@ -191,6 +207,11 @@ struct BgcInputs {
   DECLARE_DEVICE_VIEW(1DReal, prev_dayl)     // ELM: grc_pp%prev_dayl, of the patch's gridcell [s]
   DECLARE_DEVICE_VIEW(1DReal, prec10)        // ELM: top_af%prec10d, of the patch's topounit [mm/s]
   DECLARE_DEVICE_VIEW(1DReal, btran2)        // ELM: energyflux_vars%btran2_patch (in the model, bgcPatch.biophys.btran2, which is restarted)
+  // Crop phenology inputs (crop plan C7), read on crop patches only.
+  DECLARE_DEVICE_VIEW(1DReal, t10)             // ELM: veg_es%t_a10 — 10-day running mean of the 2-m temperature [K]
+  DECLARE_DEVICE_VIEW(1DReal, fsa)             // ELM: solarabs_vars%fsa_patch — absorbed solar radiation [W/m2]
+  DECLARE_DEVICE_VIEW(1DReal, eflx_lwrad_net)  // ELM: veg_ef%eflx_lwrad_net — net longwave radiation [W/m2]
+  DECLARE_DEVICE_VIEW(1DReal, eflx_soil_grnd)  // ELM: veg_ef%eflx_soil_grnd — soil heat flux [W/m2]
 
   BgcInputs() = default;
   BgcInputs(int numPatches, int numColumns) {
@@ -279,6 +300,10 @@ struct BgcInputs {
     ALLOCATE_DEVICE_VIEW(prev_dayl, Array1DReal, np)
     ALLOCATE_DEVICE_VIEW(prec10, Array1DReal, np)
     ALLOCATE_DEVICE_VIEW_SPVAL(btran2, Array1DReal, np)
+    ALLOCATE_DEVICE_VIEW(t10, Array1DReal, np)
+    ALLOCATE_DEVICE_VIEW(fsa, Array1DReal, np)
+    ALLOCATE_DEVICE_VIEW(eflx_lwrad_net, Array1DReal, np)
+    ALLOCATE_DEVICE_VIEW(eflx_soil_grnd, Array1DReal, np)
   }
 };
 

@@ -240,6 +240,14 @@ int SetPftField(const Kokkos::View<CH4PftParams *> &t, double CH4PftParams::*m, 
   return 0;
 }
 
+int SetPftField(const Kokkos::View<CropPftParams *> &t, double CropPftParams::*m, const double *v, int n) {
+  auto h = Kokkos::create_mirror_view(t);
+  Kokkos::deep_copy(h, t);
+  for (int i = 0; i < n && i < static_cast<int>(t.extent(0)); ++i) h(i).*m = v[i];
+  Kokkos::deep_copy(t, h);
+  return 0;
+}
+
 /// ELM's per-PFT names (veg_vp / pftvarcon member, without the prefix).
 const char *const kPftNames[] = {
     "woody",     "froot_leaf", "croot_stem", "stem_leaf", "flivewd",   "grperc",    "leafcn",
@@ -250,7 +258,12 @@ const char *const kPftNames[] = {
     "fsr_pft",   "fd_pft",     "cc_leaf",    "cc_lstem",  "cc_dstem",  "cc_other",  "fm_leaf",
     "fm_lstem",  "fm_lroot",   "fm_root",    "fm_droot",  "fm_other",  "slatop",    "dsladlai",
     "z0mr",      "displar",    "dwood",      "bendresist", "vegshape", "stocking",  "taper",
-    "iscft",     "laimx",      "ztopmx",     "sai_lai"};
+    "iscft",     "laimx",      "ztopmx",     "sai_lai",
+    // Crop phenology (crop plan C7): CropPftParams.
+    "percrop",   "planttemp",  "minplanttemp", "gddmin",  "hybgdd",    "lfemerg",   "grnfill",
+    "mxmat",     "baset",      "mxtmp",      "manunitro", "presharv",  "fyield",    "convfact",
+    "minplantjday_nh", "minplantjday_sh", "maxplantjday_nh", "maxplantjday_sh",
+    "crop_wcereal", "crop_corn", "crop_scereal", "crop_soybean"};
 
 /// Set per-PFT member m (no prefix) in every table that holds it. The
 /// tables hold every paramfile PFT (kELMSetNumPft), so more values than
@@ -264,6 +277,7 @@ BgcParamStatus SetPft(BgcParams &p, const std::string &m, const double *v, int n
   auto fi = [&](double FirePftParams::*f) { ++hit; bad += SetPftField(p.fire_pft, f, v, n); };
   auto vs = [&](double VegStructPftParams::*f) { ++hit; bad += SetPftField(p.vegstruct_pft, f, v, n); };
   auto c4 = [&](double CH4PftParams::*f) { ++hit; bad += SetPftField(p.ch4_pft, f, v, n); };
+  auto cr = [&](double CropPftParams::*f) { ++hit; bad += SetPftField(p.crop_pft, f, v, n); };
   // AllocPftParams
   if (m == "woody") { a(&AllocPftParams::woody); g(&GapMortalityPftParams::woody); fi(&FirePftParams::woody); vs(&VegStructPftParams::woody); }
   if (m == "froot_leaf") a(&AllocPftParams::froot_leaf);
@@ -324,10 +338,33 @@ BgcParamStatus SetPft(BgcParams &p, const std::string &m, const double *v, int n
   if (m == "vegshape") vs(&VegStructPftParams::vegshape);
   if (m == "stocking") vs(&VegStructPftParams::stocking);
   if (m == "taper") vs(&VegStructPftParams::taper);
-  if (m == "iscft") vs(&VegStructPftParams::iscft);
+  if (m == "iscft") { vs(&VegStructPftParams::iscft); cr(&CropPftParams::iscft); }
   if (m == "laimx") vs(&VegStructPftParams::laimx);
   if (m == "ztopmx") vs(&VegStructPftParams::ztopmx);
   if (m == "sai_lai") vs(&VegStructPftParams::sai_lai);
+  // CropPftParams
+  if (m == "percrop") cr(&CropPftParams::percrop);
+  if (m == "planttemp") cr(&CropPftParams::planttemp);
+  if (m == "minplanttemp") cr(&CropPftParams::minplanttemp);
+  if (m == "gddmin") cr(&CropPftParams::gddmin);
+  if (m == "hybgdd") cr(&CropPftParams::hybgdd);
+  if (m == "lfemerg") cr(&CropPftParams::lfemerg);
+  if (m == "grnfill") cr(&CropPftParams::grnfill);
+  if (m == "mxmat") cr(&CropPftParams::mxmat);
+  if (m == "baset") cr(&CropPftParams::baset);
+  if (m == "mxtmp") cr(&CropPftParams::mxtmp);
+  if (m == "manunitro") cr(&CropPftParams::manunitro);
+  if (m == "presharv") cr(&CropPftParams::presharv);
+  if (m == "fyield") cr(&CropPftParams::fyield);
+  if (m == "convfact") cr(&CropPftParams::convfact);
+  if (m == "minplantjday_nh") cr(&CropPftParams::minplantjday_nh);
+  if (m == "minplantjday_sh") cr(&CropPftParams::minplantjday_sh);
+  if (m == "maxplantjday_nh") cr(&CropPftParams::maxplantjday_nh);
+  if (m == "maxplantjday_sh") cr(&CropPftParams::maxplantjday_sh);
+  if (m == "crop_wcereal") cr(&CropPftParams::wcereal);
+  if (m == "crop_corn") cr(&CropPftParams::corn);
+  if (m == "crop_scereal") cr(&CropPftParams::scereal);
+  if (m == "crop_soybean") cr(&CropPftParams::soybean);
   if (hit == 0) return BGC_PARAM_UNKNOWN;
   return bad ? BGC_PARAM_SIZE : BGC_PARAM_OK;
 }

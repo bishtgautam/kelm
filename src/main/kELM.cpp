@@ -4250,6 +4250,20 @@ void kELMSetCropIrrigation(kELMType elm, const int *irrigated, const int *tz_off
   elm->irrigate = irrigate != 0;
 }
 
+void kELMSetCropPhenologyInputs(kELMType elm, const int *pcrop, const double *fertnitro,
+                                const double *fertphosp, int length, kELMErrorCode *status) {
+  if (elm == nullptr || status == nullptr || !elm->cropAllocated || pcrop == nullptr || fertnitro == nullptr ||
+      fertphosp == nullptr || length != elm->crop.pcrop.extent_int(0)) {
+    if (status) *status = KELM_ERR_INVALID_ARGUMENT;
+    return;
+  }
+  KELM::SetView1D(elm->crop.pcrop, pcrop, length, status);
+  if (*status != KELM_SUCCESS) return;
+  KELM::SetView1D(elm->crop.fertnitro, fertnitro, length, status);
+  if (*status != KELM_SUCCESS) return;
+  KELM::SetView1D(elm->crop.fertphosp, fertphosp, length, status);
+}
+
 void kELMSetCropStepActive(kELMType elm, int on, kELMErrorCode *status) {
   if (elm == nullptr || status == nullptr || (on != 0 && !elm->cropAllocated)) {
     if (status) *status = KELM_ERR_INVALID_ARGUMENT;

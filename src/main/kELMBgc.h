@@ -30,6 +30,7 @@ struct BgcSurfaceRef {
   BgcInputs *bgcIn = nullptr;
   SoilLittDecompAllocData *bgcLoc = nullptr;
   decltype(KELM::_p_kELM::bgcWork) *work = nullptr;
+  CropBgcRef crop;  // the crop-only containers, on while the crop surface is swapped in (crop plan C7)
 };
 
 BgcSurfaceRef NaturalBgcSurface(_p_kELM &e);

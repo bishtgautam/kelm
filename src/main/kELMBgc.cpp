@@ -31,6 +31,11 @@ BgcClock BgcClockOf(const kELMStepInputs &in) {
   clk.day = in.cal_day;
   clk.secs = in.cal_tod;
   clk.nstep = in.nstep;
+  // ELM: jday_mod = get_curr_calday(), truncated: the no-leap day of year
+  // of the step's end, 1 on 1 January.
+  static const int cumdays[12] = {0, 31, 59, 90, 120, 151, 181, 212, 243, 273, 304, 334};
+  clk.jday = (in.cal_month >= 1 && in.cal_month <= 12) ? cumdays[in.cal_month - 1] + in.cal_day : 0;
+  clk.doalb = in.doalb != 0;
   return clk;
 }
 
@@ -45,6 +50,13 @@ BgcSurfaceRef NaturalBgcSurface(_p_kELM &e) {
   s.bgcIn = &e.bgcIn;
   s.bgcLoc = &e.bgcLoc;
   s.work = &e.bgcWork;
+  // The crop surface is swapped into the natural members (SwapSoilSurface);
+  // its crop-only containers are never swapped.
+  if (e.soilSurface == 1 && e.cropAllocated) {
+    s.crop.on = true;
+    s.crop.patch = e.crop;
+    s.crop.column = e.cropColumn;
+  }
   return s;
 }
 
@@ -103,7 +115,7 @@ void BgcStepBegin(_p_kELM &e, const BgcSurfaceRef &s, const kELMStepInputs &in) 
   // ELM's top-of-step state summaries (veg, p2c, column), then the balance.
   // The p2c reads the patch weights and topology from bgcIn.
   GatherBgcInputs(*s.bgcIn, s.col, s.patch, e.cell, *s.bgcColumn, in.co2_ppmv);
-  BgcStateSummary(*s.bgcPatch, *s.bgcColumn, *s.bgcIn, e.bgcPar);
+  BgcStateSummary(*s.bgcPatch, *s.bgcColumn, *s.bgcIn, e.bgcPar, s.crop);
   BeginColBalance(*s.bgcColumn);
 
   // UpdateDaylength: ELM per gridcell, kELM per natural column (BgcBiophysColumn).
@@ -161,8 +173,10 @@ void BgcEcosystemDynNoLeachingStage(_p_kELM &e, const BgcSurfaceRef &s, const kE
   Kokkos::fence();
 
   GatherBgcInputs(*s.bgcIn, s.col, s.patch, e.cell, *s.bgcColumn, in.co2_ppmv);
-  EcosystemDynNoLeaching1(*s.bgcPatch, *s.bgcColumn, *s.bgcLoc, *s.bgcIn, e.bgcPar, clk);
-  EcosystemDynNoLeaching2(*s.bgcPatch, *s.bgcColumn, *s.bgcIn, e.bgcPar, clk);
+  // ELM: elm_drv calls CropIncrementYear at the top of ecosysdyn.
+  CropIncrementYear(s.crop, clk);
+  EcosystemDynNoLeaching1(*s.bgcPatch, *s.bgcColumn, *s.bgcLoc, *s.bgcIn, e.bgcPar, clk, s.crop);
+  EcosystemDynNoLeaching2(*s.bgcPatch, *s.bgcColumn, *s.bgcIn, e.bgcPar, clk, s.crop);
   AnnualUpdate(*s.bgcPatch, *s.bgcColumn, *s.bgcIn, clk);
 }
 
@@ -176,12 +190,12 @@ void BgcCH4Stage(_p_kELM &e, const BgcSurfaceRef &s, const kELMStepInputs &in) {
 // ELM: elm_driver :: elm_drv (EcosystemDynLeaching)
 void BgcLeachingStage(_p_kELM &e, const BgcSurfaceRef &s, const kELMStepInputs &in) {
   GatherBgcInputs(*s.bgcIn, s.col, s.patch, e.cell, *s.bgcColumn, in.co2_ppmv);
-  EcosystemDynLeaching(*s.bgcPatch, *s.bgcColumn, *s.bgcIn, e.bgcPar, BgcClockOf(in));
+  EcosystemDynLeaching(*s.bgcPatch, *s.bgcColumn, *s.bgcIn, e.bgcPar, BgcClockOf(in), s.crop);
 }
 
 // ELM: elm_driver :: elm_drv (VegStructUpdate)
 void BgcVegStructStage(_p_kELM &e, const BgcSurfaceRef &s, const kELMStepInputs &in) {
-  VegStructUpdate(*s.bgcPatch, *s.bgcColumn, *s.bgcIn, e.bgcPar, BgcClockOf(in));
+  VegStructUpdate(*s.bgcPatch, *s.bgcColumn, *s.bgcIn, e.bgcPar, BgcClockOf(in), s.crop);
   CanopyBiophysicsViews v;
   v.elai = s.patch.elai;
   v.esai = s.patch.esai;
@@ -217,6 +231,14 @@ void BgcStepEnd(_p_kELM &e, const BgcSurfaceRef &s, const kELMStepInputs &in) {
     prec60d(c) = RunMeanUpdate(prec60d(c), prec, nstep, p60);
   });
   Kokkos::fence();
+  // veg_es's crop accumulators and CropType's UpdateAccVars (crop plan C7),
+  // on the step-end 2-m temperature and soil temperature.
+  if (s.crop.on) {
+    GatherBgcInputs(*s.bgcIn, s.col, s.patch, e.cell, *s.bgcColumn, in.co2_ppmv);
+    CropUpdateAccVars(*s.bgcIn, s.crop, s.col.thermal.t_soisno_soi, s.col.thermal.dz_soi, e.bgcPar,
+                      BgcClockOf(in));
+    Kokkos::fence();
+  }
 }
 
 } // namespace KELM
