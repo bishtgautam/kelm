@@ -39,6 +39,16 @@ void NitrogenDeposition(BgcColumnData &col, const BgcInputs &in);
 void PhosphorusDeposition(BgcColumnData &col, const BgcInputs &in);
 // ELM: NitrogenDynamicsMod :: NitrogenFixation
 void NitrogenFixation(BgcColumnData &col, const BgcParams &p, const BgcClock &clk);
+/// Crop fertilizer (N with manure, and P) to the column, from the rates
+/// CropPhenology set in the previous step. ELM's FAN branches are not ported.
+// ELM: NitrogenDynamicsMod :: NitrogenFert
+void NitrogenFert(const BgcInputs &in, const CropBgcRef &crop);
+// ELM: PhosphorusDynamicsMod :: PhosphorusFert
+void PhosphorusFert(const BgcInputs &in, const CropBgcRef &crop);
+/// Soybean N fixation, then its p2c.
+// ELM: NitrogenDynamicsMod :: CNSoyfix
+void CNSoyfix(const BgcPatchData &pat, const BgcColumnData &col, const BgcInputs &in, const BgcParams &p,
+              const CropBgcRef &crop);
 /// leaf/froot/livestem/livecroot/grain_mr and xr are in/out (CNZero's 0).
 // ELM: MaintenanceRespMod :: MaintenanceResp
 void MaintenanceResp(BgcPatchData &pat, const BgcColumnData &col, const BgcInputs &in,
@@ -259,7 +269,8 @@ void BeginColBalance(BgcColumnData &col);
 void BgcStateSummary(BgcPatchData &pat, BgcColumnData &col, const BgcInputs &in, const BgcParams &p,
     const CropBgcRef &crop = CropBgcRef());
 // ELM: EcosystemBalanceCheckMod :: ColCBalanceCheck, ColNBalanceCheck, ColPBalanceCheck
-BgcBalanceErrors ColBalanceCheck(BgcPatchData &pat, BgcColumnData &col, const BgcInputs &in, const BgcClock &clk);
+BgcBalanceErrors ColBalanceCheck(BgcPatchData &pat, BgcColumnData &col, const BgcInputs &in, const BgcClock &clk,
+                                 const CropBgcRef &crop = CropBgcRef());
 
 // Group (i), bgc_s7 -> bgc_s8.
 // ELM: AnnualUpdateMod :: AnnualUpdate

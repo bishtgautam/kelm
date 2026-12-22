@@ -172,6 +172,50 @@ void NitrogenFixation(BgcColumnData &col, const BgcParams &p, const BgcClock &cl
   });
 }
 
+void NitrogenFert(const BgcInputs &in, const CropBgcRef &crop) {
+  if (!crop.on) return;
+  const CropPatchData cr = crop.patch;
+  const CropColumnData cc = crop.column;
+  const BgcInputs bi = in;
+  Kokkos::parallel_for("NitrogenFert", static_cast<int>(cc.fert_to_sminn.extent(0)), KOKKOS_LAMBDA(int c) {
+    const int k0 = bi.col_pfirst(c), np = bi.col_npatches(c);
+    cc.fert_to_sminn(c) = P2CColumn(k0, np, bi.wtcol, cr.nf.synthfert);
+    cc.fert_to_sminn(c) = cc.fert_to_sminn(c) + P2CColumn(k0, np, bi.wtcol, cr.nf.manure);
+    for (int k = k0; k < k0 + np; ++k)
+      if (cr.pcrop(k) != 0) cr.nf.nfertilization(k) = cr.nf.synthfert(k) + cr.nf.manure(k);
+  });
+}
+
+void PhosphorusFert(const BgcInputs &in, const CropBgcRef &crop) {
+  if (!crop.on) return;
+  const CropPatchData cr = crop.patch;
+  const CropColumnData cc = crop.column;
+  const BgcInputs bi = in;
+  Kokkos::parallel_for("PhosphorusFert", static_cast<int>(cc.fert_p_to_sminp.extent(0)), KOKKOS_LAMBDA(int c) {
+    cc.fert_p_to_sminp(c) = P2CColumn(bi.col_pfirst(c), bi.col_npatches(c), bi.wtcol, cr.pf.fert_p);
+  });
+}
+
+void CNSoyfix(const BgcPatchData &pat, const BgcColumnData &col, const BgcInputs &in, const BgcParams &p,
+              const CropBgcRef &crop) {
+  if (!crop.on) return;
+  const CropPatchData cr = crop.patch;
+  const CropColumnData cc = crop.column;
+  const BgcInputs bi = in;
+  const auto crop_pft = p.crop_pft;
+  const auto fpg = col.cnstate.fpg;
+  const auto sminn = col.ns.sminn;
+  const auto plant_ndemand = pat.nf.nutrient.plant_demand;
+  Kokkos::parallel_for("CNSoyfix", static_cast<int>(cc.soyfixn_to_sminn.extent(0)), KOKKOS_LAMBDA(int c) {
+    const int k0 = bi.col_pfirst(c), np = bi.col_npatches(c);
+    for (int k = k0; k < k0 + np; ++k)
+      cr.nf.soyfixn(k) =
+          CNSoyfixPatch(crop_pft(bi.itype(k)).nsoybean == 1.0 && cr.croplive(k) != 0, fpg(c), plant_ndemand(k),
+                        bi.wf(c), sminn(c), cr.gddplant(k), cr.gddmaturity(k));
+    cc.soyfixn_to_sminn(c) = P2CColumn(k0, np, bi.wtcol, cr.nf.soyfixn);
+  });
+}
+
 void MaintenanceResp(BgcPatchData &pat, const BgcColumnData &col, const BgcInputs &in,
                      const BgcParams &p, const CropBgcRef &crop) {
   (void)col;
@@ -989,12 +1033,13 @@ void NitrogenStateUpdate1(BgcPatchData &pat, BgcColumnData &col, const BgcInputs
   const DecompCascadeCon con = p.con;
   const int nlevdecomp = col.dims.nlevdecomp, ntrans = col.dims.ndecomp_cascade_transitions;
   const double dt = clk.dt;
+  const bool crop_on = crop.on;
+  const CropColumnData cc = crop.column;
   Kokkos::parallel_for("NitrogenStateUpdate1Column", NumColumns(col),
-                       KOKKOS_LAMBDA(int c) { NitrogenStateUpdate1Column(c, C, con, nlevdecomp, ntrans, dt); });
+                       KOKKOS_LAMBDA(int c) { NitrogenStateUpdate1Column(c, C, con, nlevdecomp, ntrans, dt, crop_on, cc); });
   auto pft = p.pft;
   auto itype = in.itype;
   const BgcPatchData P = pat;
-  const bool crop_on = crop.on;
   const CropPatchData cr = crop.patch;
   auto crop_pft = p.crop_pft;
   Kokkos::parallel_for("NitrogenStateUpdate1Patch", NumPatches(pat), KOKKOS_LAMBDA(int k) {
@@ -1009,12 +1054,13 @@ void PhosphorusStateUpdate1(BgcPatchData &pat, BgcColumnData &col, const BgcInpu
   const DecompCascadeCon con = p.con;
   const int nlevdecomp = col.dims.nlevdecomp, ntrans = col.dims.ndecomp_cascade_transitions;
   const double dt = clk.dt;
+  const bool crop_on = crop.on;
+  const CropColumnData cc = crop.column;
   Kokkos::parallel_for("PhosphorusStateUpdate1Column", NumColumns(col),
-                       KOKKOS_LAMBDA(int c) { PhosphorusStateUpdate1Column(c, C, con, nlevdecomp, ntrans, dt); });
+                       KOKKOS_LAMBDA(int c) { PhosphorusStateUpdate1Column(c, C, con, nlevdecomp, ntrans, dt, crop_on, cc); });
   auto pft = p.pft;
   auto itype = in.itype;
   const BgcPatchData P = pat;
-  const bool crop_on = crop.on;
   const CropPatchData cr = crop.patch;
   auto crop_pft = p.crop_pft;
   Kokkos::parallel_for("PhosphorusStateUpdate1Patch", NumPatches(pat), KOKKOS_LAMBDA(int k) {
@@ -1538,7 +1584,10 @@ void BeginColBalance(BgcColumnData &col) {
   });
 }
 
-BgcBalanceErrors ColBalanceCheck(BgcPatchData &pat, BgcColumnData &col, const BgcInputs &in, const BgcClock &clk) {
+BgcBalanceErrors ColBalanceCheck(BgcPatchData &pat, BgcColumnData &col, const BgcInputs &in, const BgcClock &clk,
+                                 const CropBgcRef &crop) {
+  const bool crop_on = crop.on;
+  const CropColumnData cc = crop.column;
   const BgcPatchData P = pat;
   const BgcColumnData C = col;
   const BgcInputs I = in;
@@ -1549,8 +1598,8 @@ BgcBalanceErrors ColBalanceCheck(BgcPatchData &pat, BgcColumnData &col, const Bg
       KOKKOS_LAMBDA(int c, int &ec, int &en, int &ep) {
         const int k0 = I.col_pfirst(c), np = I.col_npatches(c);
         ec += ColCBalanceCheck(c, dt, C.cs, C.cf) ? 1 : 0;
-        en += ColNBalanceCheck(c, k0, np, dt, I.itype, I.wtcol, P.nf, C.ns, C.nf) ? 1 : 0;
-        ep += ColPBalanceCheck(c, k0, np, dt, I.itype, I.wtcol, P.pf, C.ps, C.pf) ? 1 : 0;
+        en += ColNBalanceCheck(c, k0, np, dt, I.itype, I.wtcol, P.nf, C.ns, C.nf, crop_on, cc) ? 1 : 0;
+        ep += ColPBalanceCheck(c, k0, np, dt, I.itype, I.wtcol, P.pf, C.ps, C.pf, crop_on, cc) ? 1 : 0;
       },
       e.ncol_c, e.ncol_n, e.ncol_p);
   return e;
@@ -1649,6 +1698,9 @@ void EcosystemDynNoLeaching1(BgcPatchData &pat, BgcColumnData &col, SoilLittDeco
   CNZero(pat, col, p.use_crop, crop);
   NitrogenDeposition(col, in);
   NitrogenFixation(col, p, clk);
+  NitrogenFert(in, crop);
+  PhosphorusFert(in, crop);
+  CNSoyfix(pat, col, in, p, crop);
   MaintenanceResp(pat, col, in, p, crop);
   PhosphorusDeposition(col, in);
   // bgc_s1 -> bgc_s2

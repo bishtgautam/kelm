@@ -41,6 +41,41 @@ double NitrogenFixationColumn(double nfix_timeconst, double dayspyr, double lag_
   return Kokkos::fmax(0.0, t);
 }
 
+/// N fixed by one live soybean patch (EPICPHASE), 0 for any other. ELM calls
+/// it before TotalNPDemand and Allocation2, so plant_ndemand and fpg are the
+/// previous step's. The itype test is nsoybean alone: ELM's irrigated
+/// soybean fixes nothing.
+// ELM: NitrogenDynamicsMod :: CNSoyfix (one patch)
+KOKKOS_INLINE_FUNCTION
+double CNSoyfixPatch(bool live_soybean, double fpg, double plant_ndemand, double wf, double sminn, double hui,
+                     double gddmaturity) {
+  if (!live_soybean || !(fpg < 1.0)) return 0.0;
+  const double soy_ndemand = plant_ndemand - plant_ndemand * fpg;
+  const double fxw = wf / 0.85;
+  double fxn;
+  if (sminn > 30.0)
+    fxn = 0.0;
+  else if (sminn > 10.0)
+    fxn = 1.5 - .005 * (sminn * 10.0);
+  else
+    fxn = 1.0;
+  const double GDDfrac = hui / gddmaturity;
+  double fxg;
+  if (GDDfrac <= 0.15)
+    fxg = 0.0;
+  else if (GDDfrac <= 0.30)
+    fxg = 6.67 * GDDfrac - 1.0;
+  else if (GDDfrac <= 0.55)
+    fxg = 1.0;
+  else if (GDDfrac <= 0.75)
+    fxg = 3.75 - 5.0 * GDDfrac;
+  else
+    fxg = 0.0;
+  double fxr = Kokkos::fmin(Kokkos::fmin(1.0, fxw), fxn) * fxg;
+  fxr = Kokkos::fmax(0.0, fxr);
+  return Kokkos::fmin(fxr * soy_ndemand, soy_ndemand);
+}
+
 /// use_vertsoilc: NO3 leaches from each layer in proportion to its share
 /// of the column's liquid water, and runs off from the layers above
 /// depth_runoff_Nloss. zisoi(j) is ELM's zisoi(j) (index 0 is the surface);

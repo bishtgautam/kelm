@@ -209,7 +209,7 @@ void BgcVegStructStage(_p_kELM &e, const BgcSurfaceRef &s, const kELMStepInputs 
 
 // ELM: elm_driver :: elm_drv (ColCBalanceCheck, ColNBalanceCheck, ColPBalanceCheck)
 void BgcBalanceStage(_p_kELM &e, const BgcSurfaceRef &s, const kELMStepInputs &in) {
-  const BgcBalanceErrors b = ColBalanceCheck(*s.bgcPatch, *s.bgcColumn, *s.bgcIn, BgcClockOf(in));
+  const BgcBalanceErrors b = ColBalanceCheck(*s.bgcPatch, *s.bgcColumn, *s.bgcIn, BgcClockOf(in), s.crop);
   e.bgcStepErrors[0] += b.ncol_c;
   e.bgcStepErrors[1] += b.ncol_n;
   e.bgcStepErrors[2] += b.ncol_p;

@@ -95,11 +95,15 @@ struct CropNitrogenFlux {
   DECLARE_DEVICE_VIEW(1DReal, fert_counter)  // ELM: veg_nf%fert_counter — fertilizer seconds left (> 0: fertilize) [s]
   DECLARE_DEVICE_VIEW(1DReal, synthfert)     // ELM: veg_nf%synthfert — synthetic N fertilizer applied each step [gN/m2/s]
   DECLARE_DEVICE_VIEW(1DReal, manure)        // ELM: veg_nf%manure — manure N applied each step [gN/m2/s]
+  DECLARE_DEVICE_VIEW(1DReal, nfertilization) // ELM: veg_nf%nfertilization — synthetic N fertilizer plus manure [gN/m2/s]
+  DECLARE_DEVICE_VIEW(1DReal, soyfixn)       // ELM: veg_nf%soyfixn — N fixed by soybean [gN/m2/s]
   CropNitrogenFlux() = default;
   explicit CropNitrogenFlux(int n) : base(n), nutrient(n) {
     ALLOCATE_DEVICE_VIEW(fert_counter, Array1DReal, n)
     ALLOCATE_DEVICE_VIEW(synthfert, Array1DReal, n)
     ALLOCATE_DEVICE_VIEW(manure, Array1DReal, n)
+    ALLOCATE_DEVICE_VIEW(nfertilization, Array1DReal, n)
+    ALLOCATE_DEVICE_VIEW(soyfixn, Array1DReal, n)
   }
 };
 
@@ -131,8 +135,16 @@ struct CropColumnData {
   CropColElement c;  // carbon
   CropColElement n;  // nitrogen
   CropColElement p;  // phosphorus
+  // Set each step before they are read (C9), so CNZero leaves them alone.
+  DECLARE_DEVICE_VIEW(1DReal, fert_to_sminn)     // ELM: col_nf%fert_to_sminn — fertilizer and manure N to soil mineral N [gN/m2/s]
+  DECLARE_DEVICE_VIEW(1DReal, soyfixn_to_sminn)  // ELM: col_nf%soyfixn_to_sminn — soybean fixation to soil mineral N [gN/m2/s]
+  DECLARE_DEVICE_VIEW(1DReal, fert_p_to_sminp)   // ELM: col_pf%fert_p_to_sminp — fertilizer P to soil mineral P [gP/m2/s]
   CropColumnData() = default;
-  explicit CropColumnData(int nc) : c(nc), n(nc), p(nc) {}
+  explicit CropColumnData(int nc) : c(nc), n(nc), p(nc) {
+    ALLOCATE_DEVICE_VIEW(fert_to_sminn, Array1DReal, nc)
+    ALLOCATE_DEVICE_VIEW(soyfixn_to_sminn, Array1DReal, nc)
+    ALLOCATE_DEVICE_VIEW(fert_p_to_sminp, Array1DReal, nc)
+  }
 };
 
 /// The crop-only patch container (crop plan CP-9): members ELM has only on

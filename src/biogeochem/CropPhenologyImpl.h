@@ -13,9 +13,7 @@
 /// (0.84, Hparam = 0.0093) is the float nearest it, and x**r with a real
 /// exponent is pow(x, r), which gfortran does not fold for r /= 2.
 ///
-/// Not here (later crop plan steps): grain allocation and its fluxes (C8),
-/// the fertilizer's soil input and soybean fixation (C9), perennial crops
-/// (C9a).
+/// Not here: perennial crops (crop plan C9a).
 
 #include "biogeochem/CropImpl.h"
 #include "data_types/BgcPatchData.h"
@@ -555,9 +553,7 @@ void CropPhenologyPatch(int p, const CropPatchData &cr, const BgcPatchData &pat,
   }
 }
 
-/// The harvest's yield and its fluxes to the 1-year product pool. The grain
-/// allocation (cpool_to_grainc, npool_to_grainn, ppool_to_grainp) is C8's
-/// and enters as 0.
+/// The harvest's yield and its fluxes to the 1-year product pool.
 // ELM: PhenologyMod :: CNCropHarvest (one pcropp patch)
 KOKKOS_INLINE_FUNCTION
 void CNCropHarvestPatch(int p, const CropPatchData &cr, const BgcPatchData &pat, const CropPftParams &pft,
@@ -566,7 +562,8 @@ void CNCropHarvestPatch(int p, const CropPatchData &cr, const BgcPatchData &pat,
   const CNStatePatch &cn = pat.cnstate;
   if (cn.offset_flag(p) == 1.0 && cn.offset_counter(p) == dt) {
     const double t1 = 1.0 / dt;
-    const double cpool_to_grainc = 0.0, npool_to_grainn = 0.0, ppool_to_grainp = 0.0;  // C8
+    const double cpool_to_grainc = cr.cf.base.pool_to_grain(p), npool_to_grainn = cr.nf.base.pool_to_grain(p),
+                 ppool_to_grainp = cr.pf.base.pool_to_grain(p);
     const double grainc = cr.cs.base.grain(p);
     cr.crpyld(p) = (grainc + cpool_to_grainc * dt) * pft.fyield * pft.convfact / (cgrain * 1000);
     cr.dmyield(p) = (grainc + cpool_to_grainc * dt) * pft.fyield * static_cast<double>(0.01f) / cgrain;

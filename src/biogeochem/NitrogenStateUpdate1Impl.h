@@ -7,7 +7,7 @@
 /// group (d). The plant update and the decomposing pools' source/sink are
 /// the same statements for N and P (PhosphorusStateUpdate1Mod), so they are
 /// written once here on the element base and nutrient structs (R6a) and
-/// PhosphorusStateUpdate1Impl.h calls them. No crop, no FATES, no BeTR or
+/// PhosphorusStateUpdate1Impl.h calls them. No FATES, no BeTR or
 /// PFLOTRAN, nu_com = 'RD', NFIX_PTASE_plant and forest_fert_exp off.
 
 #include "biogeochem/CarbonStateUpdate1Impl.h"
@@ -166,16 +166,22 @@ void VegNutrientStateUpdate1(int p, bool woody, double dt, const VegElementState
 }
 
 /// The column half: soil mineral N and the decomposing pools' source/sink.
+/// crop: a crop column; cc (read only then) holds its fertilizer and
+/// soybean fixation fluxes.
 // ELM: NitrogenStateUpdate1Mod :: NitrogenStateUpdate1 (the column loops)
 KOKKOS_INLINE_FUNCTION
 void NitrogenStateUpdate1Column(int c, const BgcColumnData &col, const DecompCascadeCon &con, int nlevdecomp,
-                                int ntrans, double dt) {
+                                int ntrans, double dt, bool crop, const CropColumnData &cc) {
   const ColNitrogenFlux &nf = col.nf;
   const ColNitrogenState &ns = col.ns;
   for (int j = 0; j < nlevdecomp; ++j) {
     ns.smin_nh4_vr(c, j) = ns.smin_nh4_vr(c, j) + nf.nutrient.dep_to_smin(c) * dt * col.cnstate.ndep_prof(c, j);
     ns.smin_nh4_vr(c, j) = ns.smin_nh4_vr(c, j) + nf.nfix_to_sminn(c) * dt * col.cnstate.nfixation_prof(c, j);
     LitterSourceSinkUpdate1(c, j, nf.base, dt);
+    if (crop) {
+      ns.smin_nh4_vr(c, j) = ns.smin_nh4_vr(c, j) + cc.fert_to_sminn(c) * dt * col.cnstate.ndep_prof(c, j);
+      ns.smin_nh4_vr(c, j) = ns.smin_nh4_vr(c, j) + cc.soyfixn_to_sminn(c) * dt * col.cnstate.nfixation_prof(c, j);
+    }
   }
   NutrientSourceSinkUpdate1(c, nf.base, nf.nutrient, con, nlevdecomp, ntrans, dt);
   for (int j = 0; j < nlevdecomp; ++j) {

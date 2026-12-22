@@ -4,9 +4,7 @@
 // albedo steps, after the BGC state updates.
 //
 // The prognostic-crop branch (iscft) reads the crop's harvest date, which
-// crop phenology sets (crop plan C7). Until it is ported every CFT patch is
-// unharvested (ELM's harvdate starts at huge(1)), so the post-harvest
-// stubble is never taken: exact until a crop is first harvested.
+// crop phenology sets (crop plan C7).
 #pragma once
 
 #include "data_types/BgcPatchData.h"

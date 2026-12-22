@@ -7,7 +7,7 @@
 // the check only counts the failing columns, and the host decides.
 //
 // Branches of the supported configuration only: no FATES, PFLOTRAN, BeTR,
-// FAN, crop (fertilizer, soy fixation), forest fertilization experiment or
+// FAN, forest fertilization experiment or
 // erosion (ero_ccycle); NFIX_PTASE_plant false; nu_com 'RD' (no
 // ECA_Pconst_RGspin term). ColPBalanceCheck's p2c of leaf/froot P litter
 // and its mineralization sum feed only ELM's error print, so they are not
@@ -17,6 +17,7 @@
 
 #include "data_types/BgcColumnData.h"
 #include "data_types/BgcPatchData.h"
+#include "data_types/CropPatchData.h"
 
 #include <Kokkos_Core.hpp>
 
@@ -46,9 +47,11 @@ bool ColCBalanceCheck(int c, double dt, const ColCarbonState &cs, const ColCarbo
 /// plant supplement is summed over the column's vegetated patches.
 KOKKOS_INLINE_FUNCTION
 bool ColNBalanceCheck(int c, int k0, int np, double dt, const Array1DI4 &itype, const Array1DReal &wtcol,
-                      const VegNitrogenFlux &vnf, const ColNitrogenState &ns, const ColNitrogenFlux &nf) {
+                      const VegNitrogenFlux &vnf, const ColNitrogenState &ns, const ColNitrogenFlux &nf, bool crop,
+                      const CropColumnData &cc) {
   ns.base.endb(c) = ns.base.totcol(c);
   nf.base.inputs(c) = nf.nutrient.dep_to_smin(c) + nf.nfix_to_sminn(c) + nf.nutrient.supplement_to_smin(c);
+  if (crop) nf.base.inputs(c) = nf.base.inputs(c) + cc.fert_to_sminn(c) + cc.soyfixn_to_sminn(c);
   for (int k = k0; k < k0 + np; ++k)
     if (itype(k) != 0) nf.base.inputs(c) = nf.base.inputs(c) + vnf.nutrient.supplement_to_plant(k) * wtcol(k);
   nf.base.outputs(c) = nf.denit(c) + nf.base.fire_loss(c);
@@ -63,9 +66,11 @@ bool ColNBalanceCheck(int c, int k0, int np, double dt, const Array1DI4 &itype, 
 /// ELM: EcosystemBalanceCheckMod :: ColPBalanceCheck (one column).
 KOKKOS_INLINE_FUNCTION
 bool ColPBalanceCheck(int c, int k0, int np, double dt, const Array1DI4 &itype, const Array1DReal &wtcol,
-                      const VegPhosphorusFlux &vpf, const ColPhosphorusState &ps, const ColPhosphorusFlux &pf) {
+                      const VegPhosphorusFlux &vpf, const ColPhosphorusState &ps, const ColPhosphorusFlux &pf, bool crop,
+                      const CropColumnData &cc) {
   ps.base.endb(c) = ps.base.totcol(c);
   pf.base.inputs(c) = pf.primp_to_labilep(c) + pf.nutrient.supplement_to_smin(c);
+  if (crop) pf.base.inputs(c) = pf.base.inputs(c) + cc.fert_p_to_sminp(c);
   for (int k = k0; k < k0 + np; ++k)
     if (itype(k) != 0) pf.base.inputs(c) = pf.base.inputs(c) + vpf.nutrient.supplement_to_plant(k) * wtcol(k);
   pf.base.outputs(c) = pf.secondp_to_occlp(c) + pf.sminp_leached(c) + pf.base.fire_loss(c);

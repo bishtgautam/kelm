@@ -34,6 +34,8 @@ namespace KELM {
 /// @param col   Column-level data
 /// @param patch Patch-level data
 /// @param dtime Timestep [s]
+/// @param soybean A crop N fixer (ELM: crop >= 1 and nfixer == 1), whose
+///   btran ELM raises inside the iteration
 // ELM: CanopyFluxesMod :: CanopyFluxes
 KOKKOS_INLINE_FUNCTION
 void CanopyFluxesPatch(int p,
@@ -41,7 +43,8 @@ void CanopyFluxesPatch(int p,
                        const NaturalPatchData &patch,
                        double dtime,
                        bool usePhotosynthesis = false,
-                       const PhotoUniform &photoUniform = PhotoUniform{}) {
+                       const PhotoUniform &photoUniform = PhotoUniform{},
+                       bool soybean = false) {
   using Kokkos::fmax;
   using Kokkos::fmin;
 
@@ -124,7 +127,7 @@ void CanopyFluxesPatch(int p,
   // In/out state
   double t_veg   = patch.t_veg(p);
   double h2ocan  = patch.h2ocan(p);
-  const double btran = patch.btran(p);
+  double btran = patch.btran(p);
   const int fvn  = patch.frac_veg_nosno(p);
 
   // ── LW radiation coefficients ─────────────────────────────────────
@@ -260,6 +263,9 @@ void CanopyFluxesPatch(int p,
     // With photosynthesis off, the caller-supplied trajectory is read instead:
     // that is what the validation harness feeds and what the rsmax0
     // placeholder writes, so an existing caller is unaffected.
+    // Soybean stress (AgroIBIS): ELM scales btran before the sunlit AND before
+    // the shaded solve, in every iteration, so it compounds towards 1. Kept.
+    if (soybean) btran = fmin(1.0, btran * 1.25);
     if (usePhotosynthesis) {
       PhotoInput pin;
       pin.t_veg       = t_veg;
@@ -297,6 +303,8 @@ void CanopyFluxesPatch(int p,
       psnsun_val = pout.psn;
       lmrsun_val = pout.lmr;
 
+      if (soybean) btran = fmin(1.0, btran * 1.25);
+      pin.btran     = btran;
       pin.par_z     = patch.parsha_z(p);
       pin.lai_z     = laisha;
       pin.vcmaxcint = patch.vcmaxcintsha(p);
@@ -678,7 +686,8 @@ void CanopyFluxesPatch(int p,
   // ── Update canopy water and leaf temperature ──────────────────────
   patch.h2ocan(p) = fmax(0.0, h2ocan + (qflx_tran_veg_val - qflx_evap_veg_val) * dtime);
   patch.t_veg(p)  = t_veg;
-  // btran is not modified — leave as-is (already set via input)
+  // ELM keeps the scaled value (its BTRAN); every other patch is unchanged.
+  if (soybean) patch.btran(p) = btran;
 }
 
 } // namespace KELM

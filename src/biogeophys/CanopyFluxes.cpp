@@ -32,6 +32,8 @@ void ComputeCanopyFluxes(_p_kELM &elm, const ColumnSurfaceRef &s, const Real dti
   // Captured by value: the lambda runs on device and cannot dereference elm.
   const bool usePhoto = elm.usePhotosynthesis;
   const PhotoUniform photoUniform = elm.photoUniform;
+  const bool crop_on = s.crop != nullptr;
+  const auto crop_pft = elm.bgcPar.crop_pft;  // read on the crop surface only
 
   // Irrigation demand (crop plan C6), where ELM computes it: after the root
   // stress (kELM's runs at the top of the step), before the aerodynamics.
@@ -122,7 +124,8 @@ void ComputeCanopyFluxes(_p_kELM &elm, const ColumnSurfaceRef &s, const Real dti
           patch.rssun(p)           = 0.0;
           patch.rssha(p)           = 0.0;
 
-          CanopyFluxesPatch(p, col, patch, dtime, usePhoto, photoUniform);
+          const bool soybean = crop_on && crop_pft(patch.patch_itype(p)).soybean == 1.0;
+          CanopyFluxesPatch(p, col, patch, dtime, usePhoto, photoUniform, soybean);
         } else {
           // LEAFLESS PATCHES. ELM does this inside CanopyFluxes
           // (CanopyFluxesMod.F90, the frac_veg_nosno == 0 branch): the canopy

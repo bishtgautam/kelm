@@ -189,6 +189,9 @@ SCRATCH cropcolumn:c.cropseed_deficit cropcolumn:n.cropseed_deficit cropcolumn:p
 # Crop fluxes: zeroed by CNZero every step, set and read within it.
 SCRATCH crop:cf.* crop:nf.base.* crop:nf.nutrient.* crop:pf.base.* crop:pf.nutrient.*
 SCRATCH cropcolumn:*.hrv_crop_to_prod1
+# Fertilizer and soybean fixation, set each step before they are read (C9).
+SCRATCH crop:nf.nfertilization crop:nf.soyfixn
+SCRATCH cropcolumn:fert_to_sminn cropcolumn:soyfixn_to_sminn cropcolumn:fert_p_to_sminp
 
 # ---------------------------------------------------------------------------
 # Lake columns (the combined layout is the lake's master copy)
