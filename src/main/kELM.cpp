@@ -3571,6 +3571,7 @@ KELM::SurfaceRunoffInfiltrationData BuildSurfaceRunoffInfiltrationView(kELMType 
   d.qflx_ev_h2osfc = s.col.qflx_ev_h2osfc_col;
 
   d.fover = elm->cell.fover;
+  d.pc_grid = elm->cell.pc;
   d.filter_hydrologyc = s.filter_hydrologyc;
 
   d.qflx_surf = s.col.qflx_surf;
@@ -4223,6 +4224,7 @@ void kELMGatherNaturalStatics(kELMType elm, kELMErrorCode *status) {
           const int g = col.col_gridcell(c);
           col.topo_slope(c)  = cell.topo_slope(g);
           col.wtfact(c)      = cell.wtfact(g);
+          col.hkdepth(c)     = 1.0 / cell.fdrain(g);
           col.snowsoil.n_melt(c) = cell.n_melt(g);
           col.micro_sigma(c) = cell.micro_sigma(g);
           col.smpmin(c)      = cell.smpmin(g);

@@ -50,6 +50,8 @@ struct CellData {
   DECLARE_DEVICE_VIEW(1DReal, micro_sigma) // ELM: col_pp%micro_sigma, the cell's [m]
   DECLARE_DEVICE_VIEW(1DReal, smpmin)      // ELM: soilstate_vars%smpmin [mm]
   DECLARE_DEVICE_VIEW(1DR8,   fover)       // ELM: soilhydrology_vars%fover — runoff decay factor [1/m]
+  DECLARE_DEVICE_VIEW(1DR8,   fdrain)      // ELM: SoilHydrologyType InitCold fdrain — drainage decay factor [1/m]
+  DECLARE_DEVICE_VIEW(1DR8,   pc)          // ELM: soilhydrology_vars%pc — surface water threshold probability [-]
 
   // ── TOP sub-grid topographic solar radiation (use_top_solar_rad) ─────
   // Read from surfdata only when TOP is on; zero otherwise, which makes
@@ -115,6 +117,11 @@ struct CellData {
     ALLOCATE_DEVICE_VIEW(micro_sigma, Array1DReal, n)
     ALLOCATE_DEVICE_VIEW(smpmin,      Array1DReal, n)
     ALLOCATE_DEVICE_VIEW(fover,       Array1DR8,   n)
+    ALLOCATE_DEVICE_VIEW(fdrain,      Array1DR8,   n)
+    ALLOCATE_DEVICE_VIEW(pc,          Array1DR8,   n)
+    // ELM's defaults when fsurdat has no fdrain / pc (SoilHydrologyType.F90)
+    Kokkos::deep_copy(fdrain, 2.5);
+    Kokkos::deep_copy(pc, 0.4);
     ALLOCATE_DEVICE_VIEW(stdev_elev,     Array1DReal, n)
     ALLOCATE_DEVICE_VIEW(sky_view,       Array1DReal, n)
     ALLOCATE_DEVICE_VIEW(terrain_config, Array1DReal, n)

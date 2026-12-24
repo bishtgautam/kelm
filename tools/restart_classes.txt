@@ -64,6 +64,7 @@ SCRATCH *snowsoil.do_capsnow *snowsoil.qflx_* *snowsoil.forc_t_col
 # ---------------------------------------------------------------------------
 INIT    cell:lat_rad cell:lon_rad cell:topo_slope cell:wtfact cell:n_melt
 INIT    cell:micro_sigma cell:smpmin cell:fover cell:stdev_elev cell:sky_view
+INIT    cell:fdrain cell:pc
 INIT    cell:terrain_config cell:sinsl_cosas cell:sinsl_sinas cell:slope_deg
 INIT    cell:aspect_deg cell:sky_view_factor cell:terrain_config_factor
 INIT    cell:horizon_angle_deg cell:cos_slope

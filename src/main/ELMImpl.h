@@ -262,6 +262,7 @@ struct _p_kELM {
   // were 0.5/0.5, which only matters once h2osfc exceeds h2osfc_thresh: no
   // twin reached that until nhcell_urban's March melt (U-N1), where ELM
   // drains 45 mm in the step frac_h2osfc crosses 0.4 and kELM kept it.
+  // The runs take the per-cell cell.pc; this scalar is the fallback.
   double pc               = 0.4;    // SurfaceRunoffInfiltration: percolation threshold
   double mu               = 0.13889; // SurfaceRunoffInfiltration: connectivity exponent (elm_varcon mu)
   // ELM's elm_varcon value; it was 10.0 here, latent while urban hydrology

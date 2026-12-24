@@ -198,10 +198,8 @@ struct NaturalColumnData {
   DECLARE_DEVICE_VIEW(1DReal, wtfact)          // ELM: soilstate_vars%wtfact_col — max saturated fraction [-]
   // Topmodel drainage decay depth [m]. ELM sets hkdepth = 1/fdrain from the
   // surface dataset, falling back to fdrain = 2.5 when the file has no
-  // fdrain variable (SoilHydrologyType.F90:553,602) -- which is the case for
-  // every surfdata in this project's validation matrix, so kELM seeds 0.4 m
-  // at init. If a surfdata that *does* carry fdrain is ever used, this needs
-  // to be pushed from Fortran instead of defaulted.
+  // fdrain variable (SoilHydrologyType.F90:553,602). Seeded with that default
+  // (0.4 m); kELMGatherNaturalStatics sets it from cell.fdrain.
   DECLARE_DEVICE_VIEW(1DReal, hkdepth)         // ELM: soilhydrology_vars%hkdepth_col — drainage decay depth [m]
   // BalanceCheck outputs (ELM h0: ERRH2O, DWB, ERRH2OSNO)
   DECLARE_DEVICE_VIEW(1DReal, errh2o)          // ELM: col_ws%errh2o — water conservation error [mm]

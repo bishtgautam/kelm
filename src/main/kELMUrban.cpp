@@ -581,6 +581,7 @@ SurfaceRunoffInfiltrationData BuildSurfaceRunoffInfiltrationViewUrban(kELMType e
   d.qflx_ev_h2osfc = s.water.qflx_ev_h2osfc_col;
 
   d.fover = elm->cell.fover;
+  d.pc_grid = elm->cell.pc;
   d.filter_hydrologyc = s.filter_hydrologyc;
   d.filter_urbanc = s.filter_urbanc;
 
@@ -1062,7 +1063,7 @@ void UrbanBuildFilters(_p_kELM &e) {
 /// sets them per column, identically for every column of a cell), from
 /// `cell`. Copied at the first urban step, because the driver pushes them
 /// only then (kelm_soil_kernel_init), after urban init. hkdepth is ELM's
-/// fdrain default, 0.4 m, which UrbanRoadSoilData carries from construction.
+/// 1/fdrain, on every column.
 void UrbanCopyCellStatics(_p_kELM &e) {
   const int nl = e.numUrbanLandunits;
   const auto cell = e.cell;
@@ -1075,6 +1076,7 @@ void UrbanCopyCellStatics(_p_kELM &e) {
       const int g = u.gridcell(k);
       rs.topo_slope(k) = cell.topo_slope(g);
       rs.wtfact(k)     = cell.wtfact(g);
+      rs.hkdepth(k)    = 1.0 / cell.fdrain(g);
       rs.smpmin(k)     = cell.smpmin(g);
     });
   }

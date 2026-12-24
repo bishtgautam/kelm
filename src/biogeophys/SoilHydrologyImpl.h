@@ -738,22 +738,23 @@ void InfiltrationColumn(const int c, const SurfaceRunoffInfiltrationData &d) {
 
     // 6. Surface runoff from h2osfc (h2osfcflag == 1)
     if (d.h2osfcflag == 1) {
+      const double pc = d.pc_grid.extent(0) > 0 ? d.pc_grid(d.col_gridcell(c)) : d.pc;
       double frac_infclust;
       if (d.use_modified_infil) {
-        if (d.frac_h2osfc_act(c) <= d.pc && d.frac_h2osfc(c) <= d.pc) {
+        if (d.frac_h2osfc_act(c) <= pc && d.frac_h2osfc(c) <= pc) {
           frac_infclust = 0.0;
         } else {
-          if (d.frac_h2osfc(c) <= d.pc) {
-            frac_infclust = Kokkos::pow(d.frac_h2osfc_act(c) - d.pc, d.mu);
+          if (d.frac_h2osfc(c) <= pc) {
+            frac_infclust = Kokkos::pow(d.frac_h2osfc_act(c) - pc, d.mu);
           } else {
-            frac_infclust = Kokkos::pow(d.frac_h2osfc(c) - d.pc, d.mu);
+            frac_infclust = Kokkos::pow(d.frac_h2osfc(c) - pc, d.mu);
           }
         }
       } else {
-        if (d.frac_h2osfc(c) <= d.pc) {
+        if (d.frac_h2osfc(c) <= pc) {
           frac_infclust = 0.0;
         } else {
-          frac_infclust = Kokkos::pow(d.frac_h2osfc(c) - d.pc, d.mu);
+          frac_infclust = Kokkos::pow(d.frac_h2osfc(c) - pc, d.mu);
         }
       }
 

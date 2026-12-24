@@ -98,7 +98,7 @@ struct SurfaceRunoffInfiltrationData {
   int    origflag;           ///< 0 or 1: original CLM formulation flag
   int    h2osfcflag;         ///< 0 or 1: h2osfc scheme flag
   double e_ice;              ///< ice impedance exponent (typically 6.0)
-  double pc;                 ///< threshold for h2osfc outflow (typically 0.5)
+  double pc;                 ///< threshold for h2osfc outflow, used when pc_grid is not set
   double mu;                 ///< h2osfc outflow exponent (typically 0.5)
   double dtime;              ///< timestep [s]
   double pondmx_urban;       ///< urban ponding limit [mm]
@@ -159,6 +159,7 @@ struct SurfaceRunoffInfiltrationData {
   // ══════════════════════════════════════════════════════════════════
 
   DECLARE_DEVICE_VIEW(1DR8, fover);  // [ng] decay factor for saturation fraction
+  DECLARE_DEVICE_VIEW(1DR8, pc_grid);  // [ng] threshold for h2osfc outflow (ELM pc_grid); optional
 
   // ══════════════════════════════════════════════════════════════════
   // Filters (variable length)
