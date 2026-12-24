@@ -248,6 +248,7 @@ Array1DReal LakeView(_p_kELM &e, LakeRule rule, const std::string &n) {
     if (n == "fsr") return c.fsr;
     if (n == "sabg") return c.sabg;
     if (n == "eflx_lwrad_net") return c.eflx_lwrad_net;
+    if (n == "netrad") return c.netrad;
     if (n == "eflx_lwrad_out") return c.eflx_lwrad_out;
     if (n == "eflx_sh_tot") return c.eflx_sh_tot;
     if (n == "eflx_lh_tot") return c.eflx_lh_tot;
@@ -319,6 +320,7 @@ Array1DReal GlacierView(_p_kELM &e, const std::string &n) {
   if (n == "fsr_vis_d") return g.fsr_vis_d;
   if (n == "fsr_vis_i") return g.fsr_vis_i;
   if (n == "eflx_lwrad_net") return g.eflx_lwrad_net;
+  if (n == "netrad") return g.netrad;
   if (n == "eflx_lwrad_out") return g.eflx_lwrad_out;
   if (n == "eflx_sh_tot") return g.eflx_sh_tot;
   if (n == "eflx_sh_grnd") return g.eflx_sh_grnd;
@@ -439,6 +441,7 @@ Array1DReal UrbanView(_p_kELM &e, UrbanRule rule, const std::string &n, int s) {
     if (n == "fsr") return r.energy.fsr;
     if (n == "sabg") return r.energy.sabg;
     if (n == "eflx_lwrad_net") return r.energy.eflx_lwrad_net;
+    if (n == "netrad") return r.energy.netrad;
     if (n == "eflx_lwrad_out") return r.energy.eflx_lwrad_out;
     if (n == "eflx_sh_tot") return r.energy.eflx_sh_tot;
     if (n == "eflx_lh_tot") return r.energy.eflx_lh_tot;
@@ -499,12 +502,13 @@ void RegisterUrbanRules(_p_kELM &elm) {
     SetUrbanRule(elm, nm.first, R::PATCH, S::UNITY, nm.second);
   for (auto nm : {std::make_pair("FSA", "fsa"), std::make_pair("FSR", "fsr"),
                   std::make_pair("SABG", "sabg"), std::make_pair("FIRA", "eflx_lwrad_net"),
+                  std::make_pair("Rnet", "netrad"),
                   std::make_pair("FIRE", "eflx_lwrad_out"), std::make_pair("FSH", "eflx_sh_tot"),
                   std::make_pair("EFLX_LH_TOT", "eflx_lh_tot"), std::make_pair("QSOIL", "qflx_evap_soi"),
                   std::make_pair("QVEGT", "qflx_tran_veg")})
     SetUrbanRule(elm, nm.first, R::PATCH, S::URBANF, nm.second);
   for (const char *n : {"H2OCAN", "H2OCAN_COL", "ELAI", "ESAI", "LAISUN", "LAISHA",
-                        "SABV", "QVEGE", "H2OSFC", "SABG_CHK"})
+                        "SABV", "QVEGE", "H2OSFC", "SABG_CHK", "FPSN"})
     SetUrbanRule(elm, n, R::ZERO);
   for (const char *n : {"INT_SNOW", "FSAT", "FCOV", "ZWT", "SoilAlpha", "ERRSOL",
                         "BTRAN", "SABG_PEN", "LAKEICETHICK", "TKE1", "EFLX_GRND_LAKE"})
@@ -561,6 +565,7 @@ void RegisterLakeRules(_p_kELM &elm) {
   SetLakeRule(elm, "FSR", R::COL, "fsr");
   SetLakeRule(elm, "SABG", R::COL, "sabg");
   SetLakeRule(elm, "FIRA", R::COL, "eflx_lwrad_net");
+  SetLakeRule(elm, "Rnet", R::COL, "netrad");
   SetLakeRule(elm, "FIRE", R::COL, "eflx_lwrad_out");
   SetLakeRule(elm, "FSH", R::COL, "eflx_sh_tot");
   SetLakeRule(elm, "EFLX_LH_TOT", R::COL, "eflx_lh_tot");
@@ -578,7 +583,7 @@ void RegisterLakeRules(_p_kELM &elm) {
                         "ERRH2OSNO", "ERRH2OSNO_MAX", "ERRH2OSNO_MIN",
                         "SNOW_SOURCES", "SNOW_SINKS", "QFLX_H2OSFC_SURF",
                         "QFLX_H2OSFC_TO_ICE", "QFLX_SNWCP_ICE_COL",
-                        "H2OSNO_OLD", "SABG_CHK"}) {
+                        "H2OSNO_OLD", "SABG_CHK", "FPSN"}) {
     SetLakeRule(elm, n, R::ZERO);
   }
   // ELM ColumnDataType InitCold's t_h2osfc, never updated over lake.
@@ -676,6 +681,7 @@ void RegisterGlacierRules(_p_kELM &elm) {
       {"Q2M", "q_ref2m"}, {"RH2M", "rh_ref2m"}, {"FSA", "fsa"}, {"FSR", "fsr"},
       {"SABG", "sabg"}, {"FSRND", "fsr_nir_d"}, {"FSRNI", "fsr_nir_i"},
       {"FSRVD", "fsr_vis_d"}, {"FSRVI", "fsr_vis_i"}, {"FIRA", "eflx_lwrad_net"},
+      {"Rnet", "netrad"},
       {"FIRE", "eflx_lwrad_out"}, {"FSH", "eflx_sh_tot"}, {"FSH_NODYNLNDUSE", "eflx_sh_tot"},
       {"FSH_G", "eflx_sh_grnd"}, {"EFLX_LH_TOT", "eflx_lh_tot"}, {"FGEV", "eflx_lh_grnd"},
       {"FGR", "eflx_soil_grnd"}, {"TAUX", "taux"}, {"TAUY", "tauy"},
@@ -1471,6 +1477,11 @@ void RegisterAllHistoryFields(_p_kELM &elm) {
   RegisterHistoryField(elm, "FIRA", HistLevel::PATCH_TO_COL,
                        elm.naturalPatch.eflx_lwrad_net, "W/m^2",
                        "net infrared (longwave) radiation", true);
+  // Inactive by default, as in ELM.
+  RegisterHistoryField(elm, "Rnet", HistLevel::PATCH_TO_COL,
+                       elm.naturalPatch.netrad, "W/m^2", "net radiation", false);
+  RegisterHistoryField(elm, "FPSN", HistLevel::PATCH_TO_COL,
+                       elm.naturalPatch.fpsn, "umol/m2s", "photosynthesis", true);
   RegisterHistoryField(elm, "FIRE", HistLevel::PATCH_TO_COL,
                        elm.naturalPatch.eflx_lwrad_out, "W/m^2",
                        "emitted infrared (longwave) radiation", true);

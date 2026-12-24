@@ -215,6 +215,7 @@ struct NaturalPatchData {
   DECLARE_DEVICE_VIEW(1DReal, obu)               // ELM: frictionvel_vars%obu_patch — Obukhov length [m]
   DECLARE_DEVICE_VIEW(1DReal, um_patch)          // ELM: frictionvel_vars%um_patch — wind incl gustiness [m/s]
   DECLARE_DEVICE_VIEW(1DReal, rssun)             // ELM: photosyns_vars%rssun_patch — converged sunlit stomatal resistance [s/m]
+  DECLARE_DEVICE_VIEW(1DReal, fpsn)              // ELM: photosyns_vars%fpsn_patch — gross canopy photosynthesis [umol CO2/m2/s]
   DECLARE_DEVICE_VIEW(1DReal, rssha)             // ELM: photosyns_vars%rssha_patch — converged shaded stomatal resistance [s/m]
 
   // ── BareGroundFluxes outputs (patch-level) ─────────────────────────────
@@ -437,6 +438,7 @@ struct NaturalPatchData {
     ALLOCATE_DEVICE_VIEW(um_patch,         Array1DReal, numPatches)
     ALLOCATE_DEVICE_VIEW(rssun,            Array1DReal, numPatches)
     ALLOCATE_DEVICE_VIEW(rssha,            Array1DReal, numPatches)
+    ALLOCATE_DEVICE_VIEW(fpsn,             Array1DReal, numPatches)
     ALLOCATE_DEVICE_VIEW(taux,             Array1DReal, numPatches)
     ALLOCATE_DEVICE_VIEW(tauy,             Array1DReal, numPatches)
     ALLOCATE_DEVICE_VIEW(eflx_sh_grnd,     Array1DReal, numPatches)

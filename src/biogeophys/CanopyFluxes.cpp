@@ -92,6 +92,7 @@ void ComputeCanopyFluxes(_p_kELM &elm, const Real dtime) {
           patch.rh_ref2m(p)        = 0.0;
           patch.rssun(p)           = 0.0;
           patch.rssha(p)           = 0.0;
+          patch.fpsn(p)            = 0.0;
 
           CanopyFluxesPatch(p, col, patch, dtime, usePhoto, photoUniform);
         } else {
@@ -114,6 +115,8 @@ void ComputeCanopyFluxes(_p_kELM &elm, const Real dtime) {
           // clobbers that kernel's result and breaks test_rootstress_val.
           const int c = patch.patch_column(p);
           patch.t_veg(p) = col.snowsoil.forc_t_col(c);
+          // ELM zeroes fpsn at the start of the step (photosyns TimeStepInit).
+          patch.fpsn(p) = 0.0;
         }
       });
   Kokkos::fence();

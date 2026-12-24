@@ -206,6 +206,7 @@ struct LakeColumnData {
   DECLARE_DEVICE_VIEW(1DReal, eflx_lh_tot)    // ELM: veg_ef%eflx_lh_tot [W/m2]
   DECLARE_DEVICE_VIEW(1DReal, eflx_lwrad_out) // ELM: veg_ef%eflx_lwrad_out [W/m2]
   DECLARE_DEVICE_VIEW(1DReal, eflx_lwrad_net) // ELM: veg_ef%eflx_lwrad_net [W/m2]
+  DECLARE_DEVICE_VIEW(1DReal, netrad)         // ELM: veg_ef%netrad [W/m2]
   DECLARE_DEVICE_VIEW(1DReal, eflx_gnet)      // ELM: veg_ef%eflx_gnet [W/m2]
   DECLARE_DEVICE_VIEW(1DReal, eflx_soil_grnd) // ELM: veg_ef%eflx_soil_grnd [W/m2]
   DECLARE_DEVICE_VIEW(1DReal, eflx_grnd_lake) // ELM: veg_ef%eflx_grnd_lake [W/m2]
@@ -388,6 +389,7 @@ struct LakeColumnData {
     ALLOCATE_DEVICE_VIEW(eflx_lh_tot,    Array1DReal, nc)
     ALLOCATE_DEVICE_VIEW(eflx_lwrad_out, Array1DReal, nc)
     ALLOCATE_DEVICE_VIEW(eflx_lwrad_net, Array1DReal, nc)
+    ALLOCATE_DEVICE_VIEW(netrad,         Array1DReal, nc)
     ALLOCATE_DEVICE_VIEW(eflx_gnet,      Array1DReal, nc)
     ALLOCATE_DEVICE_VIEW(eflx_soil_grnd, Array1DReal, nc)
     ALLOCATE_DEVICE_VIEW(eflx_grnd_lake, Array1DReal, nc)

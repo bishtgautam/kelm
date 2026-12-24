@@ -189,6 +189,7 @@ void CanopyFluxesPatch(int p,
   double sv_temp12m = 0.0, sv_temp22m = 0.0;
   double sv_ram1 = 0.0;
   double sv_rssun = 0.0, sv_rssha = 0.0;
+  double sv_fpsn = 0.0;
   double num_iter_val = 0.0;
 
   // Last-iteration values (always updated)
@@ -199,6 +200,8 @@ void CanopyFluxesPatch(int p,
   double eflx_sh_veg_val = 0.0;
   double qflx_evap_veg_val = 0.0, qflx_tran_veg_val = 0.0;
   double rssun_val = 0.0, rssha_val = 0.0;
+  // ELM PhotosynthesisTotal: fpsn = psnsun*laisun + psnsha*laisha.
+  double fpsn_val = 0.0;
   double wtg = 0.0, wta0 = 0.0, wtl0 = 0.0, wtal = 0.0;
   double wtgq = 0.0, wtlq0 = 0.0, wtaq0 = 0.0, wtalq = 0.0;
   double dth_val = 0.0, dqh_val = 0.0;
@@ -288,12 +291,14 @@ void CanopyFluxesPatch(int p,
       pin.vcmaxcint = patch.vcmaxcintsun(p);
       PhotosynthesisPatch(pin, pft, photoUniform, pout);
       rssun_val = pout.rs;
+      fpsn_val  = pout.psn * laisun;
 
       pin.par_z     = patch.parsha_z(p);
       pin.lai_z     = laisha;
       pin.vcmaxcint = patch.vcmaxcintsha(p);
       PhotosynthesisPatch(pin, pft, photoUniform, pout);
       rssha_val = pout.rs;
+      fpsn_val += pout.psn * laisha;
     } else {
       rssun_val = patch.rssun_iter(p, it);
       rssha_val = patch.rssha_iter(p, it);
@@ -496,6 +501,7 @@ void CanopyFluxesPatch(int p,
         sv_ram1 = ram1_val;
         sv_rssun = rssun_val;
         sv_rssha = rssha_val;
+        sv_fpsn = fpsn_val;
         num_iter_val = static_cast<double>(it + 2);
         // ELM drops a converged patch from the iteration filter, so it
         // iterates no further. Everything read after the loop is restored
@@ -546,6 +552,7 @@ void CanopyFluxesPatch(int p,
     ram1_val      = sv_ram1;
     rssun_val     = sv_rssun;
     rssha_val     = sv_rssha;
+    fpsn_val      = sv_fpsn;
   }
 
   // ================================================================
@@ -646,6 +653,7 @@ void CanopyFluxesPatch(int p,
   // ── Stomatal resistance outputs ───────────────────────────────────
   patch.rssun(p) = rssun_val;
   patch.rssha(p) = rssha_val;
+  patch.fpsn(p)  = fpsn_val;
 
   // ── Update canopy water and leaf temperature ──────────────────────
   patch.h2ocan(p) = fmax(0.0, h2ocan + (qflx_tran_veg_val - qflx_evap_veg_val) * dtime);

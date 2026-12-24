@@ -147,7 +147,7 @@ SCRATCH natpatch:z0m natpatch:z0mv natpatch:z0hv natpatch:z0qv natpatch:displa
 SCRATCH natpatch:eflx_* natpatch:cgrnd natpatch:cgrnds natpatch:cgrndl
 SCRATCH natpatch:btran natpatch:dayl_factor natpatch:oair natpatch:cair
 SCRATCH natpatch:rb1 natpatch:ustar
-SCRATCH natpatch:obu natpatch:um_patch natpatch:rssun natpatch:rssha
+SCRATCH natpatch:obu natpatch:um_patch natpatch:rssun natpatch:rssha natpatch:fpsn
 SCRATCH natpatch:ram1 natpatch:taux natpatch:tauy natpatch:dlrad natpatch:ulrad
 SCRATCH natpatch:q_ref2m natpatch:rh_ref2m
 SCRATCH natpatch:fsa natpatch:fsr natpatch:sabv natpatch:sabg natpatch:sabg_*
@@ -181,7 +181,7 @@ SCRATCH lakecol:dwb lakecol:h2osoi_*_depth_intg lakecol:snowice
 SCRATCH lakecol:snowliq lakecol:h2osno_top lakecol:snot_top lakecol:dTdz_top
 SCRATCH lakecol:snw_rds_top lakecol:sno_liq_top lakecol:coszen
 SCRATCH lakecol:sabg lakecol:sabg_* lakecol:fsa lakecol:fsr lakecol:fsds_*
-SCRATCH lakecol:fsr_* lakecol:taux lakecol:tauy lakecol:ram1 lakecol:ram1_lake
+SCRATCH lakecol:netrad lakecol:fsr_* lakecol:taux lakecol:tauy lakecol:ram1 lakecol:ram1_lake
 SCRATCH lakecol:t_ref2m lakecol:q_ref2m lakecol:rh_ref2m lakecol:t_veg
 SCRATCH lakecol:errsol lakecol:errseb
 

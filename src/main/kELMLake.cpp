@@ -798,6 +798,7 @@ void kELMComputeWaterBalanceCheckLake(kELMType elm, double dtime,
                  + lc.forc_solai(c, 0) + lc.forc_solai(c, 1));
           lc.errseb(c) = lc.sabg_chk(c) + lc.forc_lwrad(c) - lc.eflx_lwrad_out(c)
               - lc.eflx_sh_tot(c) - lc.eflx_lh_tot(c) - lc.eflx_soil_grnd(c);
+          lc.netrad(c) = lc.fsa(c) - lc.eflx_lwrad_net(c);
         });
     Kokkos::fence();
     *status = KELM_SUCCESS;
