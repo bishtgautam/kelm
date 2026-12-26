@@ -19,6 +19,7 @@ set(KELM_SOURCES
     main/HistorySubgrid.cpp
     main/Lnd2Atm.cpp
     main/kELMDriver.cpp
+    main/BalanceStop.cpp
     main/kELMBgc.cpp
     main/Restart.cpp
     main/kELMLake.cpp

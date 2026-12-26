@@ -19,6 +19,8 @@ module kelm_mod
   integer(c_int), parameter :: KELM_RESTART_CLASS_INIT    = 2
   integer(c_int), parameter :: KELM_RESTART_CLASS_SCRATCH = 3
   integer(c_int), parameter :: KELM_ERR_SIZE_MISMATCH    = 4
+  integer(c_int), parameter :: KELM_ERR_BALANCE          = 5  ! kELMRunStep: over ELM's stop limit
+  integer, parameter :: KELM_NBALANCE = 6                     ! kELMGetBalanceError's checks
 
   ! One model step (kELM.h, "One model step"; must match it).
   integer(c_int), parameter :: KELM_NKERNEL = 26, KELM_NTIMER = 17
@@ -9247,6 +9249,17 @@ module kelm_mod
       integer(c_int) :: r
     end function kELMRunStepFailedKernel_C
 
+    subroutine kELMGetBalanceError_C(elm, check, largest, count, stop, cell, text, length, &
+        status) &
+        bind(C, name="kELMGetBalanceError")
+      import :: c_ptr, c_int, c_char, c_double
+      type(c_ptr), value     :: elm
+      integer(c_int), value  :: check, length
+      real(c_double)         :: largest
+      integer(c_int)         :: count, stop, cell, status
+      character(kind=c_char) :: text(*)
+    end subroutine kELMGetBalanceError_C
+
     subroutine kELMGetBgcStepErrors_C(elm, errors, status) bind(C, name="kELMGetBgcStepErrors")
       import :: c_ptr, c_int
       type(c_ptr), value :: elm
@@ -17325,6 +17338,31 @@ contains
     type(kELMType), intent(in) :: elm
     kELMRunStepFailedKernel = int(kELMRunStepFailedKernel_C(elm%ptr))
   end function kELMRunStepFailedKernel
+
+  !> ELM's balance check `check` (1 errh2o, 2 errh2osno, 3 errsol, 4 errlon,
+  !> 5 errseb, 6 errsoi_col) in the last step: the largest |error|, how many
+  !> columns or patches are over the warning limit, whether it stops the run,
+  !> and, with a warning, its cell (1-based) and the message.
+  subroutine kELMGetBalanceError(elm, check, largest, count, stop, cell, text, status)
+    type(kELMType), intent(in) :: elm
+    integer, intent(in) :: check
+    real(c_double), intent(out) :: largest
+    integer(c_int), intent(out) :: count, cell, status
+    logical, intent(out) :: stop
+    character(len=*), intent(out) :: text
+    character(kind=c_char, len=len(text)+1) :: cbuf
+    integer(c_int) :: istop
+    integer :: n
+    text = ' '
+    istop = 0
+    call kELMGetBalanceError_C(elm%ptr, int(check-1, c_int), largest, count, istop, cell, cbuf, &
+                               int(len(cbuf), c_int), status)
+    stop = istop /= 0
+    cell = cell + 1
+    if (status /= KELM_SUCCESS) return
+    n = index(cbuf, c_null_char) - 1
+    if (n > 0) text = cbuf(1:n)
+  end subroutine kELMGetBalanceError
 
   !> ELM's endrun conditions met in the last step's BGC stages: errors(1:3)
   !> columns failing the C, N, P balance; errors(4:5) CH4 transport and

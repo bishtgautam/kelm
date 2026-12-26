@@ -108,13 +108,8 @@ inline void BeginColWaterBalanceColumn(const BalanceCheckData &d) {
 // ELM calls this after the hydrology is finished (elm_driver.F90:1333), so
 // kELM runs it last in the step. Natural, non-urban columns only.
 //
-// One piece of ELM's routine is deliberately NOT ported:
-//
-//   The abort-on-exceedance logic. ELM calls endrun when |errh2o| passes a
-//   tolerance; that is driver policy, not physics. kELM records the errors
-//   as fields and lets the caller decide, which also means a run that does
-//   not conserve still finishes and writes a tape showing where and by how
-//   much -- more useful than a stack trace.
+// This routine only forms the errors. ELM's warnings and its endrun on an
+// error over the limit are main/BalanceStop.cpp, after every surface's check.
 // ELM: BalanceCheckMod :: ColWaterBalanceCheck
 inline void ColWaterBalanceCheckColumn(const BalanceCheckData &d) {
   const double dt = d.dtime;

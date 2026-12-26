@@ -19,6 +19,7 @@
 
 #include "kELM.h"
 #include "main/ELMImpl.h"
+#include "main/BalanceStop.h"
 #include "main/kELMBgc.h"
 #include "dyn_subgrid/dynSubgridDriver.h"
 #include "utils/Validation.h"
@@ -357,7 +358,14 @@ bool Phase2(Step &S) {
   if (S.urbanOn())
     if (!S.run(KELM_K_URBANRAD, [&](kELMErrorCode *s) { kELMComputeWaterBalanceCheckUrban(h, s); })) return false;
   S.mark(KELM_K_BALANCECHK);
+  // ELM's endrun on a balance error over its limit: the host stops the run.
+  const bool over = BalanceStop(S.e, S.in);
   S.timerStop(KELM_TIMER_BALCHK);
+  if (over) {
+    S.st = KELM_ERR_BALANCE;
+    S.e.stepFailedKernel = KELM_K_BALANCECHK;
+    return false;
+  }
   return true;
 }
 

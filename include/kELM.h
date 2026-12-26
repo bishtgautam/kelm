@@ -27,7 +27,8 @@ typedef enum {
   KELM_ERR_INVALID_ARGUMENT = 1,
   KELM_ERR_NOT_INITIALIZED  = 2,
   KELM_ERR_INTERNAL         = 3,
-  KELM_ERR_SIZE_MISMATCH    = 4
+  KELM_ERR_SIZE_MISMATCH    = 4,
+  KELM_ERR_BALANCE          = 5   /* kELMRunStep: a balance error over ELM's stop limit */
 } kELMErrorCode;
 
 /* ===================================================================
@@ -134,6 +135,18 @@ KELM_EXTERN void kELMSetStepHook(kELMType elm, kELMStepHook hook, void *ctx);
 /// switchable set).
 KELM_EXTERN void kELMRunStep(kELMType elm, const kELMStepInputs *in, kELMErrorCode *status);
 KELM_EXTERN int kELMRunStepFailedKernel(kELMType elm);
+
+/// ELM's balance checks (ColWaterBalanceCheck) in the last step, over the
+/// active columns or patches of every surface. `check`: 0 errh2o, 1 errh2osno
+/// [mm], 2 errsol, 3 errlon, 4 errseb, 5 errsoi_col [W/m2]. `largest`: the
+/// largest |error|; `count`: how many exceed ELM's warning limit; `stop`: 1
+/// when it exceeds the stop limit and nstep > 2, and then kELMRunStep has
+/// returned KELM_ERR_BALANCE; `cell`: its 0-based cell and `text`: where it is and the terms ELM prints,
+/// empty with no warning.
+#define KELM_NBALANCE 6
+KELM_EXTERN void kELMGetBalanceError(kELMType elm, int check, double *largest, int *count,
+                                     int *stop, int *cell, char *text, int length,
+                                     kELMErrorCode *status);
 
 /// ELM's endrun conditions met in the last step's BGC stages (B7b), for the
 /// host to abort on as ELM does: errors[0..2] natural columns whose C, N, P

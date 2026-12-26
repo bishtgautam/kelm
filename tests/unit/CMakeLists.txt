@@ -370,3 +370,16 @@ target_compile_definitions(test_bgc_history PRIVATE
     KELM_BGC_HISTORY_INC="${PROJECT_SOURCE_DIR}/src/main/BgcHistory.inc")
 
 add_test(NAME BgcHistoryTests COMMAND test_bgc_history)
+
+# Balance errors against ELM's warning and stop limits
+add_executable(test_balance_stop
+    test_balance_stop.cpp
+)
+
+target_link_libraries(test_balance_stop
+    kelm
+    kokkoscore
+    gtest
+)
+
+add_test(NAME BalanceStopTests COMMAND test_balance_stop)

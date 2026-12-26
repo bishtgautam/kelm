@@ -38,6 +38,7 @@
 #include "data_types/LakePersistentData.h"
 
 #include <Kokkos_Core.hpp>
+#include <string>
 
 #include <memory>
 #include <utility>
@@ -50,6 +51,15 @@ namespace KELM {
 /// and configuration. Each sub-struct owns its own Kokkos::View arrays
 /// indexed 0:N for that surface type, rather than a single flat begc:endc
 /// allocation spanning all column types.
+/// kELMGetBalanceError's answer, one entry per check.
+struct BalanceStatus {
+  double largest[KELM_NBALANCE] = {0.0};
+  int count[KELM_NBALANCE] = {0};
+  bool over[KELM_NBALANCE] = {false};
+  int cell[KELM_NBALANCE] = {0};  // the largest's cell, with a warning
+  std::string text[KELM_NBALANCE];
+};
+
 struct _p_kELM {
 
   // --- Counts ---
@@ -236,6 +246,7 @@ struct _p_kELM {
   kELMStepHook stepHook = nullptr;
   void *stepHookCtx = nullptr;
   int  stepFailedKernel = 0;
+  BalanceStatus balance;          // the last step's balance errors (BalanceStop.cpp)
 
   // --- Config scalars for shared kernels ---
   double dtime            = 1800.0; // model timestep [s]

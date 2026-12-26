@@ -430,6 +430,9 @@ KELM::SoilFluxesData BuildSoilFluxesGlacierView(::_p_kELM *e) {
   return d;
 }
 
+} // namespace
+
+/// Also BalanceStop.cpp's, for the terms of its message.
 KELM::BalanceCheckData BuildBalanceCheckGlacierView(::_p_kELM *e) {
   const auto &g = e->glacier;
   const auto &a = e->glacierAux;
@@ -517,6 +520,8 @@ KELM::BalanceCheckData BuildBalanceCheckGlacierView(::_p_kELM *e) {
   d.netrad = g.netrad;
   return d;
 }
+
+namespace {
 
 KELM::HydrologyDrainageData BuildHydrologyDrainageGlacierView(::_p_kELM *e) {
   const auto &g = e->glacier;
