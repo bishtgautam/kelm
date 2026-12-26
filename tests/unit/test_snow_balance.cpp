@@ -312,6 +312,20 @@ TEST(SnowBalance, SourcesAndSinksAreReportedSeparately) {
   EXPECT_NE(src[0], snk[0]);
 }
 
+/// ELM's branches by column type: a crop column (itype 200 + pft) balances as
+/// soil does; glacier and urban take the default, without the snow fraction.
+TEST(SnowBalance, ColumnTypesTakeElmsBranch) {
+  Fixture f;
+  const double soil = f.Run(f.snow_sources)[0];
+  Fixture::FillI(f.ctype, [](int) { return 217; });
+  EXPECT_DOUBLE_EQ(f.Run(f.snow_sources)[0], soil);
+  EXPECT_NEAR(f.Run(f.errh2osno)[0], 0.0, kTol);
+  for (int type : {3, 71, 74, 75}) {
+    Fixture::FillI(f.ctype, [type](int) { return type; });
+    EXPECT_DOUBLE_EQ(f.Run(f.snow_sources)[0], kQPrecGrnd + kQDewSnow + kQDewGrnd) << type;
+  }
+}
+
 /// A pack that gained mass with no flux to explain it. This is precisely the
 /// signature of the defect the 2026-09-02 session found by hand — snowfall
 /// added to bulk h2osno and thrown away by CombineSnowLayers showed up as a

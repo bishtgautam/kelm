@@ -186,7 +186,8 @@ inline void ColWaterBalanceCheckColumn(const BalanceCheckData &d) {
         const double fse = d.frac_sno_eff(c);
         double sources, sinks;
 
-        if (d.ctype(c) == ISTICE || d.ctype(c) >= ICOL_ROOF) {
+        if (d.ctype(c) == ISTICE ||
+            (d.ctype(c) >= ICOL_ROOF && d.ctype(c) <= ICOL_ROAD_PERV)) {
           // The glacier (istice) and urban columns take ELM's default: no
           // snow-covered-fraction scaling, no standing water.
           sources = d.qflx_prec_grnd(c) + d.qflx_dew_snow(c) + d.qflx_dew_grnd(c);
