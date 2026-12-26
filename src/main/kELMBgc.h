@@ -44,9 +44,18 @@ BgcClock BgcClockOf(const kELMStepInputs &in);
 
 /// Transient land use, before the step's weights change: alt_calc, and the
 /// vertical profiles of every patch on the old weights, which place the
-/// litter of the area lost (BgcStepBegin moves it).
+/// litter of the area lost (BgcDynCnbalPatchStage moves it).
 // ELM: elm_driver :: elm_drv (alt_calc, decomp_vertprofiles with inactive patches)
 void BgcDynSubgridInit(_p_kELM &e, const BgcSurfaceRef &s, const kELMStepInputs &in);
+
+/// Transient land use, after the weights changed: the C, N and P the patches
+/// of one surface lose and gain.
+// ELM: dynSubgridDriverMod :: dynSubgrid_driver (dyn_cnbal_patch, CarbonStateUpdateDynPatch, NitrogenStateUpdateDynPatch, PhosphorusStateUpdateDynPatch)
+void BgcDynCnbalPatchStage(_p_kELM &e, const BgcSurfaceRef &s, const kELMStepInputs &in);
+
+/// Transient crop areas, after both surfaces' patches: the column pools
+/// between the cell's natural and crop columns, and the gridcell's sums.
+void BgcDynCnbalColumn(_p_kELM &e, double dt);
 
 /// Top of the step, before the biophysics: alt_calc, BeginColCBalance/N/P,
 /// UpdateDaylength (skipped on the first step after initialization).

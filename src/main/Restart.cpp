@@ -25,6 +25,7 @@
 
 #include "kELM.h"
 #include "main/ELMImpl.h"
+#include "dyn_subgrid/dynSubgridDriver.h"
 #include "utils/Validation.h"
 
 #include <Kokkos_Core.hpp>
@@ -62,6 +63,8 @@ struct RestartField {
   std::function<void(_p_kELM &, double *)> get;
   std::function<void(_p_kELM &, const double *)> set;
   std::function<bool(_p_kELM &)> poison;   // SNaN-fill; false if not real/allocated
+  // The view's data and strides, for DynCropKeepInactive.
+  std::function<KELM::RestartRawField(_p_kELM &)> raw;
   // Elements still holding the poison bits, and the total (testing aid).
   std::function<long(_p_kELM &, long &)> untouched;
 };
@@ -72,6 +75,20 @@ template <class V> void Extents(const V &v, int &n1, int &n2) {
   if constexpr (V::rank == 1) n2 = 0;
   else if constexpr (V::rank == 2) n2 = static_cast<int>(v.extent(1));
   else n2 = static_cast<int>(v.extent(1) * v.extent(2));
+}
+
+template <class V> KELM::RestartRawField Raw(const V &v) {
+  using T = typename V::non_const_value_type;
+  static_assert(std::is_same_v<T, Real> || std::is_same_v<T, int>, "restart views hold Real or int");
+  KELM::RestartRawField f{};
+  Extents(v, f.n1, f.n2);
+  f.n2 = f.n3 = 1;
+  if constexpr (std::is_same_v<T, Real>) f.r = v.data();
+  else f.i = v.data();
+  f.s0 = static_cast<long>(v.stride(0));
+  if constexpr (V::rank >= 2) { f.n2 = static_cast<int>(v.extent(1)); f.s1 = static_cast<long>(v.stride(1)); }
+  if constexpr (V::rank >= 3) { f.n3 = static_cast<int>(v.extent(2)); f.s2 = static_cast<long>(v.stride(2)); }
+  return f;
 }
 
 template <class V> void CopyOut(const V &v, double *buf) {
@@ -161,6 +178,7 @@ template <class F> RestartField Make(const char *name, int kind, int cls, F f) {
   r.poison = [f](_p_kELM &e) { return Poison(f(e)); };
   r.untouched = [f](_p_kELM &e, long &t) { return Untouched(f(e), t); };
   r.extents = [f](_p_kELM &e, int &n1, int &n2) { Extents(f(e), n1, n2); };
+  r.raw = [f](_p_kELM &e) { return Raw(f(e)); };
   r.get = [f](_p_kELM &e, double *buf) { CopyOut(f(e), buf); };
   r.set = [f](_p_kELM &e, const double *buf) { CopyIn(f(e), buf); };
   return r;
@@ -308,6 +326,44 @@ void RebuildH2osoiVol(const NaturalColumnData &col, int nc) {
           vol(c, j) = liq(c, j) / (dz(c, j) * DENH2O) + ice(c, j) / (dz(c, j) * DENICE);
       });
   Kokkos::fence();
+}
+
+/// The restarted fields of the crop surface are exactly what a column carries
+/// from step to step, so they are what one without area must keep. Left out:
+/// what ELM updates on it all the same before the albedo (the day length, a
+/// gridcell value there, and the 10-day temperature mean). Added: the methane
+/// total, which the balance check compares when the column comes back.
+void BuildCropKeep(_p_kELM &base) {
+  auto &e = static_cast<::_p_kELM &>(base);
+  DynCropKeep &k = e.dynCropWork.keep;
+  std::vector<RestartRawField> col, pch;
+  long n = 0;
+  for (const RestartField &f : StaticFields()) {
+    const bool is_col = f.kind == KELM_RESTART_KIND_CROPCOL;
+    if (!is_col && f.kind != KELM_RESTART_KIND_CROPPATCH) continue;
+    if (f.cls != KELM_RESTART_CLASS_STATE && f.name != "cropbgccol:ch4.totcolch4") continue;
+    if (f.name == "croppatch:t10" || f.name == "cropbgccol:biophys.dayl" ||
+        f.name == "cropbgccol:biophys.prev_dayl" || f.name.rfind("dyncrop:", 0) == 0)
+      continue;
+    RestartRawField r = f.raw(e);
+    if (r.n1 == 0) continue;
+    r.offset = n;
+    n += static_cast<long>(r.n1) * r.n2 * r.n3;
+    (is_col ? col : pch).push_back(r);
+  }
+  auto send = [](const std::vector<RestartRawField> &v, const char *name) {
+    Kokkos::View<RestartRawField *> d(std::string(name), v.size());
+    const auto h = Kokkos::create_mirror_view(d);
+    for (size_t i = 0; i < v.size(); ++i) h(i) = v[i];
+    Kokkos::deep_copy(d, h);
+    return d;
+  };
+  k.col = send(col, "dyncrop_keep_col");
+  k.pch = send(pch, "dyncrop_keep_patch");
+  k.ncolf = static_cast<int>(col.size());
+  k.npchf = static_cast<int>(pch.size());
+  k.copy = Kokkos::View<double *>("dyncrop_keep_copy", n);
+  k.built = true;
 }
 } // namespace KELM
 

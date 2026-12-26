@@ -386,6 +386,12 @@ kELMErrorCode RunStep(_p_kELM &e, kELMType h, const kELMStepInputs &in) {
   if (dynPft && S.bgcOn())
     if (!S.soilBgc(KELM_K_BGC, [&] { BgcDynSubgridInit(e, NaturalBgcSurface(e), in); })) return S.st;
   if (dynPft) DynSubgridBegin(e, in.cal_month, in.cal_day, in.cal_tod, in.dtime);
+  if (dynPft && S.bgcOn()) {
+    if (!S.soilBgc(KELM_K_BGC, [&] { BgcDynCnbalPatchStage(e, NaturalBgcSurface(e), in); })) return S.st;
+    if (e.dynCropWork.weightsSet)
+      if (!S.bgc(KELM_K_BGC, [&] { BgcDynCnbalColumn(e, in.dtime); })) return S.st;
+  }
+  if (dynPft && e.dynCropWork.weightsSet) DynCropKeepInactive(e, true);
 
   // Root water stress: btran from this step's soil state, before any kernel.
   if (in.root_stress)

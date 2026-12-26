@@ -130,18 +130,24 @@ void RegisterBgcHistoryFields(_p_kELM &elm) {
 void RegisterBgcHistoryDynPft(_p_kELM &elm) {
   const DynPftBgcPatchData &h = elm.dynPftBgcPatch;
   const DynPftBgcColumnData &d = elm.dynPftBgcColumn;
+  // The gridcell's conversion flux: the natural column's, or with crop areas
+  // the sum over both surfaces.
+  const DynCropWork &w = elm.dynCropWork;
+  const Array1DReal conv_c = w.on ? w.conv_c : elm.bgcColumn.cf.base.dwt_conv_flux;
+  const Array1DReal conv_n = w.on ? w.conv_n : elm.bgcColumn.nf.base.dwt_conv_flux;
+  const Array1DReal conv_p = w.on ? w.conv_p : elm.bgcColumn.pf.base.dwt_conv_flux;
 #define F(name, level, view, units, ln, rule, act)                                                  \
   RegisterBgcHistoryField(elm, name, HistLevel::level, Slice1(view, -1), "", units, ln, AvgFlag::AVG, \
                           BgcSurfaceRule::rule, act)
-  F("DWT_CONV_CFLUX_GRC", COL, elm.bgcColumn.cf.base.dwt_conv_flux, "gC/m^2/s",
+  F("DWT_CONV_CFLUX_GRC", COL, conv_c, "gC/m^2/s",
     "conversion C flux (immediate loss to atm) (0 at all times except first timestep of year)", CELL, true);
   F("DWT_SLASH_CFLUX", COL, d.c.dwt_slash_flux, "gC/m^2/s", "slash C flux to litter and CWD due to land use",
     ZERO, true);
-  F("DWT_CONV_NFLUX_GRC", COL, elm.bgcColumn.nf.base.dwt_conv_flux, "gN/m^2/s",
+  F("DWT_CONV_NFLUX_GRC", COL, conv_n, "gN/m^2/s",
     "conversion C flux (immediate loss to atm) (0 at all times except first timestep of year)", CELL, true);
   F("DWT_SLASH_NFLUX", COL, d.n.dwt_slash_flux, "gN/m^2/s", "slash N flux to litter and CWD due to land use",
     ZERO, true);
-  F("DWT_CONV_PFLUX_GRC", COL, elm.bgcColumn.pf.base.dwt_conv_flux, "gP/m^2/s",
+  F("DWT_CONV_PFLUX_GRC", COL, conv_p, "gP/m^2/s",
     "conversion C flux (immediate loss to atm) (0 at all times except first timestep of year)", CELL, true);
   F("DWT_SLASH_PFLUX", COL, d.p.dwt_slash_flux, "gP/m^2/s", "slash P flux to litter and CWD due to land use",
     ZERO, true);
@@ -153,6 +159,21 @@ void RegisterBgcHistoryDynPft(_p_kELM &elm) {
     false);
   F("LFC2", COL, d.lfc2, "per sec", "conversion area fraction of BET and BDT that burned", ZERO, true);
 #undef F
+  if (!w.on) return;
+  // Crop's own values. ELM's "wood" harvest of a crop patch is its crop harvest
+  // (veg_cf_summary, iscft); there are no trees to deforest, so LFC2 is 0.
+  auto twin = [&](const char *name, const Array1DReal &v) {
+    HistFieldDef &f = elm.hist.masterlist[elm.hist.by_name.at(name)];
+    f.crop_bgc_src = v.data();
+    f.crop_bgc_s0 = static_cast<long>(v.stride_0());
+  };
+  twin("DWT_SLASH_CFLUX", w.bgcColumn.c.dwt_slash_flux);
+  twin("DWT_SLASH_NFLUX", w.bgcColumn.n.dwt_slash_flux);
+  twin("DWT_SLASH_PFLUX", w.bgcColumn.p.dwt_slash_flux);
+  twin("WOOD_HARVESTC", elm.crop.cf.base.hrv_crop_to_prod1);
+  twin("WOOD_HARVESTN", elm.crop.nf.base.hrv_crop_to_prod1);
+  twin("WOOD_HARVESTP", elm.crop.pf.base.hrv_crop_to_prod1);
+  twin("LFC2", w.bgcColumn.lfc2);
 }
 
 namespace {

@@ -85,6 +85,8 @@ CONTAINERS = [
     # Its BGC part: unallocated unless BGC is on too.
     ('DynPftBgcData.h',        'DynPftBgcPatchData',   'dynPftBgcPatch',  'dynbgcpatch'),
     ('DynPftBgcData.h',        'DynPftBgcColumnData',  'dynPftBgcColumn', 'dynbgccol'),
+    # Transient crop areas: the column weights in force.
+    ('DynCropData.h',          'DynCropData',          'dynCrop',         'dyncrop'),
 ]
 # Tags whose views take their restart class from another tag's lines in
 # restart_classes.txt (same type, same physics, different entities).
@@ -136,6 +138,8 @@ KIND_OF_EXTENT = {
     ('dynbgcpatch', 'np'):                 'NATPATCH',
     ('dynbgccol',   'n'):                  'NATCOL',
     ('dynbgccol',   'nc'):                 'NATCOL',
+    ('dyncrop',     'numNat'):             'NATCOL',
+    ('dyncrop',     'numCrop'):            'CROPCOL',
 }
 
 # Views holding rank-local subgrid indices, whatever their extent.

@@ -3,10 +3,12 @@
 /// patch weights as ELM's dynVarTimeInterpMod does it, the canopy-water flux
 /// of a weight change, the state an inactive patch keeps, and history. With
 /// BGC: the C, N and P a weight change and wood harvest move are conserved.
+/// With crop: the same when the columns' areas change, and water and heat.
 
 #include <kELM.h>
 
 #include "main/ELMImpl.h"
+#include "main/kELMBgc.h"
 #include "dyn_subgrid/dynSubgridDriver.h"
 #include "dyn_subgrid/dynConsBiogeochemImpl.h"
 #include "dyn_subgrid/dynHarvest.h"
@@ -14,6 +16,7 @@
 #include <Kokkos_Core.hpp>
 #include <gtest/gtest.h>
 
+#include <cmath>
 #include <vector>
 
 struct _p_kELM : public KELM::_p_kELM {
@@ -195,6 +198,9 @@ protected:
     kELMSetNumPft(elm, 3, &ierr);
     kELMAllocateBgc(elm, NLEV, NFULL, 8, 9, &ierr);
     ASSERT_EQ(ierr, KELM_SUCCESS);
+    FillBgc();
+  }
+  void FillBgc() {
     auto &par = elm->bgcPar;
     auto pft = Kokkos::create_mirror_view(par.pft);
     auto phen = Kokkos::create_mirror_view(par.phen_pft);
@@ -285,7 +291,8 @@ protected:
       KELM::ZeroDwtColumn(c, NLEV, d.n, C.nf.base);
       KELM::ZeroDwtColumn(c, NLEV, d.p, C.pf.base);
       for (int p = 3 * c; p < 3 * c + 3; ++p)
-        KELM::DynCnbalPatch(c, p, p % 3, w0(p), w1(p), wtg, NLEV, DT, pft(p % 3), phen(p % 3), P, C, d);
+        KELM::DynCnbalPatch(c, p, p % 3, w0(p), w1(p), wtg, wtg, NLEV, DT, pft(p % 3), phen(p % 3), P, C, d,
+                            KELM::DynCropPatchRef());
       KELM::StateUpdateDynPatchColumn(c, NLEV, DT, d.c, C.cs.base);
       KELM::StateUpdateDynPatchColumn(c, NLEV, DT, d.n, C.ns.base);
       KELM::StateUpdateDynPatchColumn(c, NLEV, DT, d.p, C.ps.base);
@@ -375,6 +382,301 @@ TEST_F(DynPftBgc, InactivePatchKeepsItsCanopy) {
   Kokkos::deep_copy(cs.tlai, 5.0);
   KELM::DynSubgridRestoreInactive(*elm);
   EXPECT_EQ(Get(cs.tlai), (std::vector<double>{5, 5, 2, 5, 5, 5}));
+}
+
+// Crop areas change too: cell 0 holds natural column 0 and crop columns 0 and
+// 1, cell 1 natural column 1 and crop columns 2 and 3, one patch each.
+class DynCrop : public DynPftBgc {
+protected:
+  static constexpr int NK = 4;
+  const std::vector<double> wn0{0.5, 0.4}, wk0{0.5, 0.0, 0.2, 0.4};
+  // Cell 0: crop 1 takes area from both others. Cell 1: crop 3 vanishes.
+  const std::vector<double> wn1{0.3, 0.7}, wk1{0.4, 0.3, 0.3, 0.0};
+  const int natOf[NK] = {0, 0, 1, 1};
+
+  void SetUp() override {
+    // As the host does: crop after BGC, before the transient slices.
+    DynPft::SetUp();
+    lower = upper = {0.6, 0.4, 0.0, 0.5, 0.1, 0.4};
+    kELMSetNumPft(elm, 3, &ierr);
+    kELMAllocateBgc(elm, NLEV, NFULL, 8, 9, &ierr);
+    ASSERT_EQ(ierr, KELM_SUCCESS);
+    kELMAllocateCrop(elm, NK, NK, &ierr);
+    ASSERT_EQ(ierr, KELM_SUCCESS);
+    FillBgc();
+    Set(elm->naturalCol.col_gridcell, {0, 1});
+    Set(elm->cropCol.col_gridcell, {0, 0, 1, 1});
+    auto &P = elm->cropPatch;
+    Set(P.patch_column, {0, 1, 2, 3});
+    Set(P.patch_itype, {1, 1, 1, 1});
+    Set(P.wtcol, {1, 1, 1, 1});
+    Set(elm->cropCol.col_npfts, {1, 1, 1, 1});
+    Set(elm->cropCol.col_pfti, {0, 1, 2, 3});
+    auto &in = elm->cropAux.bgcIn;
+    Set(in.itype, {1, 1, 1, 1});
+    Set(in.wtcol, {1, 1, 1, 1});
+    Set(in.col_pfirst, {0, 1, 2, 3});
+    Set(in.col_npatches, {1, 1, 1, 1});
+    Set(in.patch_column, {0, 1, 2, 3});
+    const auto &cn = elm->cropBgcPatch.cnstate;
+    for (const auto &v : {cn.leaf_prof, cn.froot_prof, cn.croot_prof, cn.stem_prof})
+      Kokkos::deep_copy(v, 1.0 / (NLEV * DZ));
+    Kokkos::deep_copy(elm->cropBgcColumn.cnstate.annavg_t2m, 280.0);
+    double v = 5.0;
+    for (int e = 0; e < 3; ++e)
+      for (const auto &a : CropPools(e)) Set(a, Next(v, NK));
+    for (int e = 0; e < 3; ++e)
+      for (int k = 0; k < 2; ++k) {
+        const auto &q = ColState(e, k == 1);
+        const int n = k == 1 ? NK : NC;
+        for (const auto &a : {q.prod1, q.prod10, q.prod100}) Set(a, Next(v, n));
+        Fill(q.trunc_vr, v);
+        auto h = Kokkos::create_mirror_view(q.decomp_pools_vr);
+        for (int c = 0; c < n; ++c)
+          for (int j = 0; j < NLEV; ++j)
+            for (int l = 0; l < 8; ++l) h(c, j, l) = (v += 0.01);
+        Kokkos::deep_copy(q.decomp_pools_vr, h);
+      }
+    for (const auto *b : {&elm->bgcColumn, &elm->cropBgcColumn})
+      for (const auto &a : {b->ns.sminn_vr, b->ns.smin_nh4_vr, b->ns.smin_no3_vr, b->ps.solutionp_vr,
+                            b->ps.labilep_vr, b->ps.secondp_vr, b->ps.occlp_vr, b->ps.primp_vr})
+        Fill(a, v);
+    std::vector<int> none(NC, -1);
+    const std::vector<double> zero(NC, 0.0);
+    kELMHistorySetLandunitWeights(elm, none.data(), wn0.data(), zero.data(), NC, &ierr);
+    ASSERT_EQ(ierr, KELM_SUCCESS);
+    kELMSetDynCropWeights(elm, wn0.data(), NC, wk0.data(), NK, &ierr);
+    ASSERT_EQ(ierr, KELM_SUCCESS);
+  }
+
+  std::vector<double> Next(double &v, int n) {
+    std::vector<double> x(n);
+    for (double &y : x) y = (v += 0.37);
+    return x;
+  }
+  void Fill(const KELM::Array2DReal &a, double &v) {
+    auto h = Kokkos::create_mirror_view(a);
+    for (size_t c = 0; c < h.extent(0); ++c)
+      for (size_t j = 0; j < h.extent(1); ++j) h(c, j) = (v += 0.01);
+    Kokkos::deep_copy(a, h);
+  }
+  const KELM::ColElementState &ColState(int e, bool crop) {
+    const auto &b = crop ? elm->cropBgcColumn : elm->bgcColumn;
+    return e == 0 ? static_cast<const KELM::ColElementState &>(b.cs.base)
+                  : e == 1 ? static_cast<const KELM::ColElementState &>(b.ns.base) : b.ps.base;
+  }
+  std::vector<KELM::Array1DReal> CropPools(int e) {
+    const auto &b = elm->cropBgcPatch;
+    const auto &k = elm->crop;
+    auto v = Pools(e == 0 ? b.cs.base : e == 1 ? b.ns.base : b.ps.base);
+    if (e == 0) for (const auto &a : {b.cs.gresp_storage, b.cs.gresp_xfer, b.cs.xsmrpool}) v.push_back(a);
+    if (e == 1) v.push_back(b.ns.nutrient.retrans);
+    if (e == 2) v.push_back(b.ps.nutrient.retrans);
+    const auto &g = e == 0 ? k.cs.base : e == 1 ? k.ns.base : k.ps.base;
+    for (const auto &a : {g.grain, g.grain_storage, g.cropseed_deficit}) v.push_back(a);
+    return v;
+  }
+  /// The column mass of element e outside its patches [g/m2 of column]. The
+  /// mineral pools are summed one by one: each is conserved by itself.
+  double ColMass(int e, bool crop, int c) {
+    const auto &q = ColState(e, crop);
+    const auto &b = crop ? elm->cropBgcColumn : elm->bgcColumn;
+    double m = Get(q.prod1)[c] + Get(q.prod10)[c] + Get(q.prod100)[c];
+    auto h = Kokkos::create_mirror_view_and_copy(Kokkos::HostSpace(), q.decomp_pools_vr);
+    for (int j = 0; j < NLEV; ++j)
+      for (int l = 0; l < 8; ++l) m += h(c, j, l) * DZ;
+    std::vector<KELM::Array2DReal> vr{q.trunc_vr};
+    if (e == 1) vr.insert(vr.end(), {b.ns.sminn_vr, b.ns.smin_nh4_vr, b.ns.smin_no3_vr});
+    if (e == 2) vr.insert(vr.end(), {b.ps.solutionp_vr, b.ps.labilep_vr, b.ps.secondp_vr, b.ps.occlp_vr, b.ps.primp_vr});
+    for (const auto &a : vr) {
+      auto g = Kokkos::create_mirror_view_and_copy(Kokkos::HostSpace(), a);
+      for (int j = 0; j < NLEV; ++j) m += g(c, j) * DZ;
+    }
+    return m;
+  }
+  /// Everything cell c holds, seed pool included [g/m2 of gridcell].
+  double CellMass(int e, int c) {
+    const auto wn = Get(elm->dynCrop.wt_nat), wk = Get(elm->dynCrop.wt_crop), wp = Get(elm->naturalPatch.wtcol);
+    const auto &d = e == 0 ? elm->dynPftBgcColumn.c : e == 1 ? elm->dynPftBgcColumn.n : elm->dynPftBgcColumn.p;
+    double m = Get(d.seed)[c] + ColMass(e, false, c) * wn[c];
+    for (const auto &a : Pools(e)) {
+      const auto x = Get(a);
+      for (int p = 3 * c; p < 3 * c + 3; ++p) m += x[p] * wp[p] * wn[c];
+    }
+    for (int k = 0; k < NK; ++k) {
+      if (natOf[k] != c) continue;
+      m += ColMass(e, true, k) * wk[k];
+      for (const auto &a : CropPools(e)) m += Get(a)[k] * wk[k];
+    }
+    return m;
+  }
+  void NextWeights() {
+    kELMSetDynCropWeights(elm, wn1.data(), NC, wk1.data(), NK, &ierr);
+    ASSERT_EQ(ierr, KELM_SUCCESS);
+  }
+  void MoveBgc() {
+    kELMStepInputs in{};
+    in.dtime = DT;
+    KELM::BgcDynCnbalPatchStage(*elm, KELM::NaturalBgcSurface(*elm), in);
+    elm->SwapSoilSurface();
+    KELM::BgcDynCnbalPatchStage(*elm, KELM::NaturalBgcSurface(*elm), in);
+    elm->SwapSoilSurface();
+    KELM::BgcDynCnbalColumn(*elm, DT);
+  }
+};
+
+TEST_F(DynCrop, WeightsAndFlags) {
+  EXPECT_EQ(Get(elm->hist.wt_nat), wn0);
+  EXPECT_EQ(Get(elm->cropCol.col_active), (std::vector<double>{1, 0, 1, 1}));
+  NextWeights();
+  EXPECT_EQ(Get(elm->dynCrop.wt_nat), wn0);  // in force until the step
+  KELM::DynSubgridBegin(*elm, 1, 1, 0, DT);
+  EXPECT_EQ(Get(elm->dynCrop.wt_nat), wn1);
+  EXPECT_EQ(Get(elm->dynCrop.wt_crop), wk1);
+  EXPECT_EQ(Get(elm->hist.wt_nat), wn1);
+  EXPECT_EQ(Get(elm->dynPftBgcColumn.wtgcell), wn1);
+  EXPECT_EQ(Get(elm->cropBgcColumn.biophys.wttopounit), wk1);
+  EXPECT_EQ(Get(elm->cropCol.col_active), (std::vector<double>{1, 1, 1, 0}));
+  EXPECT_EQ(Get(elm->cropPatch.patch_active), (std::vector<double>{1, 1, 1, 0}));
+  EXPECT_EQ(Get(elm->cropPatch.phen_active), (std::vector<double>{1, 1, 1, 0}));
+  std::vector<double> w(NC);
+  kELMGetDynCropNaturalWeight(elm, w.data(), NC, &ierr);
+  EXPECT_EQ(ierr, KELM_SUCCESS);
+  EXPECT_EQ(w, wn1);
+  kELMSetDynCropWeights(elm, wn1.data(), NC, wk1.data(), NK - 1, &ierr);
+  EXPECT_EQ(ierr, KELM_ERR_SIZE_MISMATCH);
+}
+
+// The flux is the change of the cell's store, and the new column starts from
+// the natural one.
+TEST_F(DynCrop, WaterAndHeatFluxes) {
+  constexpr int NG = KELM::NLEVGRND;
+  double v = 1.0;
+  for (auto *C : {&elm->naturalCol, &elm->cropCol}) {
+    Kokkos::deep_copy(C->snowsoil.h2osoi_liq_sno, 0.0);
+    Kokkos::deep_copy(C->snowsoil.h2osoi_ice_sno, 0.0);
+    Kokkos::deep_copy(C->csol, 2.0e6);
+    Kokkos::deep_copy(C->watsat_soi, 0.4);
+    Kokkos::deep_copy(C->thermal.dz_soi, 0.1);
+    Kokkos::deep_copy(C->thermal.t_soisno_soi, C == &elm->naturalCol ? 280.0 : 285.0);
+    Kokkos::deep_copy(C->wa, C == &elm->naturalCol ? 4000.0 : 4500.0);
+    Fill(C->snowsoil.h2osoi_liq_soi, v);
+    Fill(C->snowsoil.h2osoi_ice_soi, v);
+  }
+  Set(elm->cropCol.snowsoil.h2osno, {3.0, 7.0, 0.0, 0.0});  // no layer: counts as ice
+  Kokkos::deep_copy(elm->naturalCol.snowsoil.t_soisno_sno, 260.0);
+  Set(elm->naturalCol.snowsoil.snl, {-1, 0});
+  Set(elm->cropPatch.h2ocan, {0.1, 0.2, 0.3, 0.4});
+  // Water and ice of column c, and its heat with T uniform and no h2osfc.
+  auto store = [&](bool crop, int c, double out[3]) {
+    const auto &C = crop ? elm->cropCol : elm->naturalCol;
+    auto l = Kokkos::create_mirror_view_and_copy(Kokkos::HostSpace(), C.snowsoil.h2osoi_liq_soi);
+    auto i = Kokkos::create_mirror_view_and_copy(Kokkos::HostSpace(), C.snowsoil.h2osoi_ice_soi);
+    auto t = Kokkos::create_mirror_view_and_copy(Kokkos::HostSpace(), C.thermal.t_soisno_soi);
+    double sl = 0, si = 0;
+    for (int j = 0; j < NG; ++j) { sl += l(c, j); si += i(c, j); }
+    const double wa = Get(C.wa)[c], sno = Get(C.snowsoil.h2osno)[c], dT = t(c, 0) - KELM::TFRZ;
+    out[0] = sl + wa + (crop ? Get(elm->cropPatch.h2ocan)[c] : 0.0);
+    out[1] = si + sno;
+    out[2] = NG * 2.0e6 * 0.6 * 0.1 * dT + (si + sno) * KELM::CPICE * dT + sl * KELM::CPLIQ * dT +
+             sl * KELM::HFUS;  // as ELM, without the aquifer
+  };
+  auto cell = [&](int c, double out[3]) {
+    const auto wn = Get(elm->dynCrop.wt_nat), wk = Get(elm->dynCrop.wt_crop);
+    store(false, c, out);
+    for (int m = 0; m < 3; ++m) out[m] *= wn[c];
+    for (int k = 0; k < NK; ++k) {
+      if (natOf[k] != c) continue;
+      double x[3];
+      store(true, k, x);
+      for (int m = 0; m < 3; ++m) out[m] += x[m] * wk[k];
+    }
+  };
+  double a[NC][3], b[NC][3];
+  for (int c = 0; c < NC; ++c) cell(c, a[c]);
+  NextWeights();
+  KELM::DynSubgridBegin(*elm, 1, 1, 0, DT);
+  for (int c = 0; c < NC; ++c) cell(c, b[c]);
+  const auto &w = elm->dynCropWork;
+  for (int c = 0; c < NC; ++c) {
+    EXPECT_NEAR(Get(w.qflx_liq_dynbal)[c] * DT, b[c][0] - a[c][0], 1e-9) << c;
+    EXPECT_NEAR(Get(w.qflx_ice_dynbal)[c] * DT, b[c][1] - a[c][1], 1e-10) << c;
+    EXPECT_NEAR(Get(w.eflx_dynbal)[c] * DT, b[c][2] - a[c][2], 1e-10 * std::abs(a[c][2])) << c;
+    EXPECT_GT(std::abs(Get(w.eflx_dynbal)[c]), 1.0);
+  }
+  EXPECT_EQ(Get(elm->cropCol.wa), (std::vector<double>{4500.0, 4000.0, 4500.0, 4500.0}));
+  auto tk = Kokkos::create_mirror_view_and_copy(Kokkos::HostSpace(), elm->cropCol.thermal.t_soisno_soi);
+  auto ts = Kokkos::create_mirror_view_and_copy(Kokkos::HostSpace(), elm->cropCol.snowsoil.t_soisno_sno);
+  EXPECT_EQ(ts(1, 0), 260.0);
+  EXPECT_EQ(ts(1, 1), 0.0);  // natural's empty slot, as ELM
+  EXPECT_EQ(tk(1, 0), 280.0);
+  EXPECT_EQ(tk(3, 0), 285.0);
+  EXPECT_EQ(Get(elm->cropCol.snowsoil.h2osno)[1], 7.0);  // ELM does not copy it
+
+  // The same weights again move nothing.
+  KELM::DynSubgridBegin(*elm, 1, 1, 1800, DT);
+  EXPECT_EQ(Get(w.qflx_liq_dynbal), std::vector<double>(NC, 0.0));
+  EXPECT_EQ(Get(w.eflx_dynbal), std::vector<double>(NC, 0.0));
+}
+
+TEST_F(DynCrop, ConservesCNP) {
+  double before[3][NC];
+  for (int e = 0; e < 3; ++e)
+    for (int c = 0; c < NC; ++c) before[e][c] = CellMass(e, c);
+  const auto pool1 = Get(elm->crop.cs.base.grain);
+  NextWeights();
+  KELM::DynSubgridBegin(*elm, 1, 1, 0, DT);
+  MoveBgc();
+  const auto &w = elm->dynCropWork;
+  for (int e = 0; e < 3; ++e) {
+    const auto conv = Get(e == 0 ? w.conv_c : e == 1 ? w.conv_n : w.conv_p);
+    for (int c = 0; c < NC; ++c) {
+      EXPECT_GT(conv[c], 0.0);
+      EXPECT_NEAR(CellMass(e, c) + conv[c] * DT, before[e][c], 1e-12 * before[e][c]) << "element " << e << " cell " << c;
+    }
+  }
+  // Crop 0 shrinks from 0.5 to 0.4: its grain goes to the product pool, per
+  // area of the old column, and what stays keeps its density.
+  EXPECT_NEAR(Get(w.prod1_gain_c)[0] * DT, pool1[0] * 0.1 / 0.5, 1e-13 * pool1[0]);
+  EXPECT_EQ(Get(elm->crop.cs.base.grain)[0], pool1[0]);
+  // Crop 1 appears: nothing but the seed.
+  EXPECT_EQ(Get(elm->crop.cs.base.grain)[1], 0.0);
+  EXPECT_GT(Get(elm->cropBgcPatch.cs.base.leaf)[1], 0.0);
+
+  // The same weights again move nothing.
+  double after[3][NC];
+  for (int e = 0; e < 3; ++e)
+    for (int c = 0; c < NC; ++c) after[e][c] = CellMass(e, c);
+  KELM::DynSubgridBegin(*elm, 1, 1, 1800, DT);
+  MoveBgc();
+  for (int e = 0; e < 3; ++e)
+    for (int c = 0; c < NC; ++c) EXPECT_EQ(CellMass(e, c), after[e][c]);
+  EXPECT_EQ(Get(w.conv_c), std::vector<double>(NC, 0.0));
+}
+
+// A column without area ends the step as it began it; the others do not.
+TEST_F(DynCrop, InactiveColumnStandsStill) {
+  Set(elm->cropPatch.frac_veg_nosno, {1, 1, 1, 1});
+  Set(elm->cropCol.t_grnd, {271, 272, 273, 274});
+  Set(elm->crop.cs.base.grain, {1, 2, 3, 4});
+  NextWeights();
+  KELM::DynSubgridBegin(*elm, 1, 1, 0, DT);
+  KELM::DynCropKeepInactive(*elm, true);
+  EXPECT_GT(elm->dynCropWork.keep.ncolf, 50);
+  EXPECT_GT(elm->dynCropWork.keep.npchf, 50);
+  EXPECT_EQ(Get(elm->cropPatch.frac_veg_nosno), (std::vector<double>{1, 1, 1, 0}));  // for the step
+  Kokkos::deep_copy(elm->cropCol.t_grnd, 300.0);
+  Kokkos::deep_copy(elm->crop.cs.base.grain, 9.0);
+  Kokkos::deep_copy(elm->cropPatch.frac_veg_nosno, 0);
+  Kokkos::deep_copy(elm->cropCol.snowsoil.h2osoi_liq_soi, 55.0);
+  KELM::DynSubgridRestoreInactive(*elm);
+  EXPECT_EQ(Get(elm->cropPatch.frac_veg_nosno), (std::vector<double>{0, 0, 0, 1}));
+  EXPECT_EQ(Get(elm->cropCol.t_grnd), (std::vector<double>{300, 300, 300, 274}));
+  EXPECT_EQ(Get(elm->crop.cs.base.grain), (std::vector<double>{9, 9, 9, 4}));
+  auto l = Kokkos::create_mirror_view_and_copy(Kokkos::HostSpace(), elm->cropCol.snowsoil.h2osoi_liq_soi);
+  EXPECT_EQ(l(0, KELM::NLEVGRND - 1), 55.0);
+  EXPECT_EQ(l(3, 0), 0.0);
+  EXPECT_EQ(l(3, KELM::NLEVGRND - 1), 0.0);
 }
 
 TEST_F(DynPft, BgcAllocatedFirst) {

@@ -9400,6 +9400,33 @@ module kelm_mod
       integer(c_int)        :: status
     end subroutine kELMGetDynPftWeights_C
 
+    subroutine kELMSetDynCropWeights_C(elm, wt_nat, nnat, wt_crop, ncrop, status) &
+        bind(C, name="kELMSetDynCropWeights")
+      import :: c_ptr, c_int, c_double
+      type(c_ptr), value    :: elm
+      real(c_double)        :: wt_nat(*), wt_crop(*)
+      integer(c_int), value :: nnat, ncrop
+      integer(c_int)        :: status
+    end subroutine kELMSetDynCropWeights_C
+
+    subroutine kELMGetDynCropNaturalWeight_C(elm, wt_nat, nnat, status) &
+        bind(C, name="kELMGetDynCropNaturalWeight")
+      import :: c_ptr, c_int, c_double
+      type(c_ptr), value    :: elm
+      real(c_double)        :: wt_nat(*)
+      integer(c_int), value :: nnat
+      integer(c_int)        :: status
+    end subroutine kELMGetDynCropNaturalWeight_C
+
+    subroutine kELMGetDynCropHistWeights_C(elm, wt_nat, nnat, wt_crop, wtlunit, ncrop, status) &
+        bind(C, name="kELMGetDynCropHistWeights")
+      import :: c_ptr, c_int, c_double
+      type(c_ptr), value    :: elm
+      real(c_double)        :: wt_nat(*), wt_crop(*), wtlunit(*)
+      integer(c_int), value :: nnat, ncrop
+      integer(c_int)        :: status
+    end subroutine kELMGetDynCropHistWeights_C
+
     ! Dust (ELM DUSTMod; src/biogeochem/DUST.cpp)
     subroutine kELMSetDustEmisScheme_C(elm, scheme, status) &
         bind(C, name="kELMSetDustEmisScheme")
@@ -17528,6 +17555,32 @@ contains
     integer(c_int), intent(out) :: status
     call kELMGetDynPftWeights_C(elm%ptr, merge(1_c_int, 0_c_int, mean), wt, int(size(wt), c_int), status)
   end subroutine kELMGetDynPftWeights
+
+  !> Transient crop areas: the natural and crop columns' weights on the gridcell.
+  subroutine kELMSetDynCropWeights(elm, wt_nat, wt_crop, status)
+    type(kELMType), intent(in) :: elm
+    real(c_double), contiguous, intent(in) :: wt_nat(:), wt_crop(:)
+    integer(c_int), intent(out) :: status
+    call kELMSetDynCropWeights_C(elm%ptr, wt_nat, int(size(wt_nat), c_int), wt_crop, &
+                                 int(size(wt_crop), c_int), status)
+  end subroutine kELMSetDynCropWeights
+
+  !> The natural columns' weights in force.
+  subroutine kELMGetDynCropNaturalWeight(elm, wt_nat, status)
+    type(kELMType), intent(in) :: elm
+    real(c_double), contiguous, intent(out) :: wt_nat(:)
+    integer(c_int), intent(out) :: status
+    call kELMGetDynCropNaturalWeight_C(elm%ptr, wt_nat, int(size(wt_nat), c_int), status)
+  end subroutine kELMGetDynCropNaturalWeight
+
+  !> The mean weights over the open history record.
+  subroutine kELMGetDynCropHistWeights(elm, wt_nat, wt_crop, wtlunit, status)
+    type(kELMType), intent(in) :: elm
+    real(c_double), contiguous, intent(out) :: wt_nat(:), wt_crop(:), wtlunit(:)
+    integer(c_int), intent(out) :: status
+    call kELMGetDynCropHistWeights_C(elm%ptr, wt_nat, int(size(wt_nat), c_int), wt_crop, wtlunit, &
+                                     int(size(wt_crop), c_int), status)
+  end subroutine kELMGetDynCropHistWeights
 
   subroutine kELMRestartFieldCount(elm, count, status)
     type(kELMType), intent(in) :: elm

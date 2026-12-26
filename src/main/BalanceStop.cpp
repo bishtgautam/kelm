@@ -125,7 +125,8 @@ Surface SoilSurface(_p_kELM &e, bool crop) {
   const auto wtcol = d.wtcol;
   const auto wg = e.hist.wt_glc;
   const auto list = e.hist.crop_col_idx;
-  const bool listed = crop && list.data() != nullptr;
+  // With transient crop areas col_active follows the weights itself.
+  const bool listed = crop && list.data() != nullptr && !e.dynCropWork.weightsSet;
   const bool glc = !crop && static_cast<int>(wg.extent(0)) == nc;
   Kokkos::parallel_for("BalanceStop:col", nc, KOKKOS_LAMBDA(const int c) {
     ca(c) = (listed || col_active(c) == 0 || (glc && wg(c) >= 1.0)) ? 0 : 1;

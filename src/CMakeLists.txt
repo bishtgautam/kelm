@@ -29,6 +29,7 @@ set(KELM_SOURCES
     biogeochem/BgcParamsByName.cpp
     biogeochem/DUST.cpp
     biogeochem/EcosystemDyn.cpp
+    dyn_subgrid/dynCropDriver.cpp
     dyn_subgrid/dynHarvest.cpp
     dyn_subgrid/dynSubgridDriver.cpp
 )

@@ -197,7 +197,8 @@ KELM_EXTERN void kELMSetCellCO2(kELMType elm, const double *co2_ppmv, int ncell,
 /// Call it again when the bracketing years change. The weights in force
 /// before the first step (kELMSetWtcol) must be those of the clock at init
 /// (kELMInterpDynPftWeights). With BGC, call it after
-/// kELMAllocateBgc and follow it with kELMSetDynPftBgcForcing. Refused with crop.
+/// kELMAllocateBgc and follow it with kELMSetDynPftBgcForcing. With crop, call it
+/// after kELMAllocateCrop too and see kELMSetDynCropWeights.
 KELM_EXTERN void kELMSetDynPftSlices(kELMType elm, const double *lower, const double *upper,
                                      int np, kELMErrorCode *status);
 
@@ -207,6 +208,26 @@ KELM_EXTERN void kELMSetDynPftSlices(kELMType elm, const double *lower, const do
 /// step and when the harvest year changes; not restarted.
 KELM_EXTERN void kELMSetDynPftBgcForcing(kELMType elm, const double *wtgcell, const double *harvest_rate,
                                          int nc, kELMErrorCode *status);
+
+/// Transient crop areas (ELM dyncropFileMod), with prognostic crop and after
+/// kELMSetDynPftSlices: the natural and crop columns' weights on their
+/// gridcell, by packed column. The first call, once both surfaces and the
+/// history landunit weights are seeded, sets the weights in force; after a
+/// later one the next kELMRunStep moves to the new weights and conserves
+/// water, heat, C, N and P. The caller refreshes what else depends on them
+/// (kELMHistorySetCropWeights, kELMSetCropLandunits, kELMSetCropPhenologyInputs).
+KELM_EXTERN void kELMSetDynCropWeights(kELMType elm, const double *wt_nat, int nnat,
+                                       const double *wt_crop, int ncrop, kELMErrorCode *status);
+
+/// The natural columns' weights in force. After a restart read they are the
+/// file's, and kELMSetDynCropWeights must repeat them.
+KELM_EXTERN void kELMGetDynCropNaturalWeight(kELMType elm, double *wt_nat, int nnat,
+                                             kELMErrorCode *status);
+
+/// The mean weights over the open history record: the natural and the crop
+/// columns' on the gridcell, and the crop columns' on their landunit.
+KELM_EXTERN void kELMGetDynCropHistWeights(kELMType elm, double *wt_nat, int nnat, double *wt_crop,
+                                           double *wtlunit, int ncrop, kELMErrorCode *status);
 
 /// The weights kELMRunStep would form from two slices for a clock reading
 /// (365-day calendar), on host arrays; needs no model handle.

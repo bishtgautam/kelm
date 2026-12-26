@@ -9,7 +9,8 @@
 /// adjustment, and of the conserved stores only canopy water moves.
 ///
 /// With BGC, RunStep also moves C, N and P (kELMBgc.cpp BgcDynSubgridInit
-/// before the weights change, BgcStepBegin after). Not with prognostic crop.
+/// before the weights change, BgcDynCnbalPatchStage after). With prognostic
+/// crop the crop columns' areas change too (dynCropDriver.cpp).
 
 #include "kELM.h"
 #include "main/ELMImpl.h"
@@ -84,8 +85,10 @@ void DynSubgridBegin(_p_kELM &e, int month, int day, int tod, double dtime) {
   const Array1DReal wtcol = P.wtcol, h2ocan = P.h2ocan;
   const Array1DI4 pfti = e.naturalCol.col_pfti, npfts = e.naturalCol.col_npfts;
   const Array1DReal dynbal = d.qflx_liq_dynbal;
+  const bool crop = e.dynCropWork.weightsSet;
 
   // ELM: dynConsBiogeophysMod :: dyn_hwcontent_init (old weights)
+  if (crop) DynCropBegin(e);
   Kokkos::parallel_for("DynHwcontentInit", nc, KOKKOS_LAMBDA(const int c) {
     dynbal(c) = CanopyWaterColumn(pfti(c), npfts(c), h2ocan, wtcol);
   });
@@ -122,7 +125,10 @@ void DynSubgridBegin(_p_kELM &e, int month, int day, int tod, double dtime) {
     if (active == 0) fvn(p) = 0;
   });
 
+  if (crop) DynCropWeights(e);
+
   // ELM: dynConsBiogeophysMod :: dyn_hwcontent_final (new weights)
+  if (crop) DynCropFinal(e, dtime);
   Kokkos::parallel_for("DynHwcontentFinal", nc, KOKKOS_LAMBDA(const int c) {
     dynbal(c) = (CanopyWaterColumn(pfti(c), npfts(c), h2ocan, wtcol) - dynbal(c)) / dtime;
   });
@@ -162,6 +168,7 @@ void DynSubgridRestoreInactive(_p_kELM &e) {
     fvn(p) = d.keep_frac_veg_nosno(p);
   });
   if (e.bgcAllocated) KeepBgcPatch(e, false);
+  if (e.dynCropWork.weightsSet) DynCropKeepInactive(e, false);
   // ELM: lnd2atmMod :: lnd2atm, qflx_rofliq_grc = c2g(qflx_runoff) - qflx_liq_dynbal.
   // History only: the coupler's runoff components do not carry it, as in ELM.
   const Array1DReal runoff = e.naturalCol.qflx_runoff;
@@ -178,7 +185,7 @@ extern "C" {
 void kELMSetDynPftSlices(kELMType elm, const double *lower, const double *upper, int np,
                          kELMErrorCode *status) {
   if (!KELM::ValidateInputsWithData(elm, lower, status)) return;
-  if (upper == nullptr || elm->cropAllocated) {
+  if (upper == nullptr) {
     *status = KELM_ERR_INVALID_ARGUMENT;
     return;
   }
@@ -199,6 +206,12 @@ void kELMSetDynPftSlices(kELMType elm, const double *lower, const double *upper,
         elm->dynPftBgcRef.patch = elm->dynPftBgcPatch;
         elm->dynPftBgcRef.column = elm->dynPftBgcColumn;
         elm->bgcIn.dynPft = &elm->dynPftBgcRef;
+        if (elm->cropAllocated) {
+          elm->dynCrop = KELM::DynCropData(elm->numNaturalColumns, elm->numCropColumns);
+          elm->dynCropWork = KELM::DynCropWork(elm->numNaturalColumns, elm->numCropColumns,
+                                               elm->bgcDims.nlevdecomp_full);
+          Kokkos::deep_copy(elm->cropPatch.t_ref2m, 283.0);
+        }
         KELM::RegisterBgcHistoryDynPft(*elm);
       }
       KELM::HistoryEnableDynPft(*elm);

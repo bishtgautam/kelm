@@ -166,6 +166,9 @@ SCRATCH dynpft:qflx_* dynpft:keep_*
 STATE   dynbgccol:c.seed dynbgccol:n.seed dynbgccol:p.seed
 INIT    dynbgccol:wtgcell dynbgccol:harvest_rate
 SCRATCH dynbgccol:* dynbgcpatch:*
+# The weights in force: the natural landunit's is path dependent at roundoff.
+STATE   dyncrop:wt_nat dyncrop:wt_crop
+STATE   dyncrop:wt_nat_hist dyncrop:wt_crop_hist dyncrop:wtlunit_hist
 
 # ---------------------------------------------------------------------------
 # Crop-only patch members (CropPatchData; crop plan C6-C9). ELM restarts

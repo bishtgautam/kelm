@@ -22,6 +22,8 @@
 #include "data_types/CropPatchData.h"
 #include "data_types/DynPftData.h"
 #include "data_types/DynPftBgcData.h"
+#include "data_types/DynCropData.h"
+#include "dyn_subgrid/DynCropWork.h"
 #include "biogeochem/EcosystemDynData.h"
 #include "biogeochem/DUSTImpl.h"
 
@@ -203,6 +205,10 @@ struct _p_kELM {
   DynPftBgcPatchData dynPftBgcPatch;
   DynPftBgcColumnData dynPftBgcColumn;
   DynPftBgcRef dynPftBgcRef;
+  // Transient crop areas (kELMSetDynCropWeights, dyn_subgrid/dynCropDriver.cpp):
+  // the column weights in force, and the step's work. Off without crop.
+  DynCropData dynCrop;
+  DynCropWork dynCropWork;
   // Which soil surface the natural members hold now (crop plan C5, owner
   // option (a)): 0 natural, 1 crop. Only SwapSoilSurface changes it; every
   // public entry outside a seeding block or a crop stage sees 0.

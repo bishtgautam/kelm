@@ -9,6 +9,7 @@
 
 #include "kELM.h"
 #include "main/ELMImpl.h"
+#include "dyn_subgrid/dynSubgridDriver.h"
 #include "main/UrbanSurface.h"
 #include "utils/GetViewHelpers.h"
 #include "main/HistData.h"
@@ -2032,7 +2033,22 @@ HistKernel1D BuildHistKernel1D(_p_kELM &elm, HistFieldDef &f) {
 /// Transient land use: QFLX_LIQ_DYNBAL becomes a field (0 off the natural
 /// landunit) and QRUNOFF takes it off the runoff. QRUNOFF_NODYNLNDUSE and
 /// QRUNOFF_R keep the runoff itself, as in ELM.
+/// With transient crop areas the three *_DYNBAL fields are the cell's own, and
+/// HistoryAccumulate takes them off QRUNOFF, QSNWCPICE and FSH.
 void HistoryEnableDynPft(_p_kELM &elm) {
+  if (elm.dynCropWork.on) {
+    const DynCropWork &w = elm.dynCropWork;
+    auto cell = [&](const char *name, const Array1DReal &v) {
+      HistFieldDef &g = elm.hist.masterlist[elm.hist.by_name.at(name)];
+      g.is_const = false;
+      g.source = v;
+      g.cell_value = true;
+    };
+    cell("QFLX_LIQ_DYNBAL", w.qflx_liq_dynbal);
+    cell("QFLX_ICE_DYNBAL", w.qflx_ice_dynbal);
+    cell("EFLX_DYNBAL", w.eflx_dynbal);
+    return;
+  }
   HistFieldDef &f = elm.hist.masterlist[elm.hist.by_name.at("QFLX_LIQ_DYNBAL")];
   f.is_const = false;
   f.source = elm.dynPft.qflx_liq_dynbal;
@@ -2224,8 +2240,24 @@ void HistoryAccumulate(_p_kELM &elm) {
   // Every other field: one thread per (field, column).
   RunHistKernel1D(elm, elm.hist.k1d, static_cast<int>(t1.size()), nacs, col_npfts, col_pfti,
                   wtcol);
+  if (elm.dynCropWork.weightsSet) {
+    // ELM: lnd2atmMod :: lnd2atm. The averaged sum takes the step's flux off;
+    // the *_NODYNLNDUSE fields keep the uncorrected values.
+    auto less = [&](const char *name, const Array1DReal &flux) {
+      const HistFieldDef &f = elm.hist.masterlist[elm.hist.by_name.at(name)];
+      if (!f.active) return;
+      const Array1DReal sum = f.hbuf;
+      Kokkos::parallel_for("HistoryDynbal", nc, KOKKOS_LAMBDA(const int c) {
+        if (sum(c) < SPVAL) sum(c) -= flux(c);
+      });
+    };
+    less("QRUNOFF", elm.dynCropWork.qflx_liq_dynbal);
+    less("QSNWCPICE", elm.dynCropWork.qflx_ice_dynbal);
+    less("FSH", elm.dynCropWork.eflx_dynbal);
+  }
   HistorySubgridAccumulate(elm);
   if (elm.dynPftOn) {
+    if (elm.dynCropWork.weightsSet) DynCropHistWeights(elm);
     const Array1DReal sum = elm.dynPft.wtcol_hist;
     Kokkos::parallel_for("HistoryAccumulateWtcol", elm.numNaturalPatches,
                          KOKKOS_LAMBDA(const int p) { sum(p) += wtcol(p); });
@@ -2781,6 +2813,9 @@ void kELMHistoryReset(kELMType elm, kELMErrorCode *status) {
     }
     KELM::HistorySubgridReset(*elm);
     if (elm->dynPftOn) Kokkos::deep_copy(elm->dynPft.wtcol_hist, 0.0);
+    if (elm->dynCropWork.on)
+      for (const auto &v : {elm->dynCrop.wt_nat_hist, elm->dynCrop.wt_crop_hist, elm->dynCrop.wtlunit_hist})
+        Kokkos::deep_copy(v, 0.0);
     elm->hist.nacs = 0;
     *status = KELM_SUCCESS;
   } catch (...) {

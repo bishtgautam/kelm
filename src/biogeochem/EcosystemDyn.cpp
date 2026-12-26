@@ -1631,6 +1631,7 @@ BgcBalanceErrors ColBalanceCheck(BgcPatchData &pat, BgcColumnData &col, const Bg
   Kokkos::parallel_reduce(
       "ColBalanceCheck", NumColumns(col),
       KOKKOS_LAMBDA(int c, int &ec, int &en, int &ep) {
+        if (crop_on && !(I.wttopounit(c) > 0.0)) return;  // ELM's filter: a crop column with area
         const int k0 = I.col_pfirst(c), np = I.col_npatches(c);
         ec += ColCBalanceCheck(c, dt, C.cs, C.cf) ? 1 : 0;
         en += ColNBalanceCheck(c, k0, np, dt, I.itype, I.wtcol, P.nf, C.ns, C.nf, crop_on, cc) ? 1 : 0;
@@ -1719,6 +1720,7 @@ CH4StepCounts CH4(BgcPatchData &pat, BgcColumnData &col, const BgcInputs &in, co
         CH4Column(c, I.col_pfirst(c), I.col_npatches(c), newrun, dt, dayspyr, I.latdeg(c), I.qflx_surf(c), I.zwt(c),
                   I.zwt_perched(c), q, nlevdecomp, nlevdecomp_full, x, I.itype, I.wtcol, pft, I.rootfr, I.rootr,
                   I.qflx_tran_veg, I.grnd_ch4_cond_patch, P.canopy.elai, P.cs.base.froot, P.cf, C.cf, C.nf, C.ch4, k);
+        if (crop_on && !(I.wttopounit(c) > 0.0)) return;
         ntran += k.ntran;
         nbal += k.nbal;
       },

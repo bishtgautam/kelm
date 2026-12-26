@@ -11,14 +11,17 @@
 /// ELM quirks kept: the conversion flux is per gridcell area yet is added to
 /// the column's flux, while litter and wood products are per column area. ELM
 /// also hands P the N pool's seed; neither is ever set (both stay 0), so the
-/// pool seeds are left out. No crop, no carbon isotopes. dyn_cnbal_column
-/// has nothing to do: natural column areas are fixed.
+/// pool seeds are left out. No carbon isotopes. A crop patch fills its column,
+/// so only the column's area changes: DynCropPatchRef carries its grain and
+/// seed deficit. dyn_cnbal_column, needed once column areas change, is in
+/// kELMBgc.cpp over dynColumnStateUpdaterImpl.h.
 
 #include "biogeochem/AllocationImpl.h"
 #include "biogeochem/CarbonStateUpdate2Impl.h"
 #include "biogeochem/PhenologyImpl.h"
 #include "data_types/BgcColumnData.h"
 #include "data_types/BgcPatchData.h"
+#include "data_types/CropPatchData.h"
 #include "data_types/DynPftBgcData.h"
 
 #include <Kokkos_Core.hpp>
@@ -114,6 +117,7 @@ struct DynPatchFluxes {
   double deadcroot_to_litter = 0.0; // ELM: dwt_deadcrootc_to_litter
   double prod10 = 0.0;              // ELM: prod10_cflux
   double prod100 = 0.0;             // ELM: prod100_cflux
+  double crop_product = 0.0;        // ELM: crop_product_cflux
 };
 
 /// The pools every element has. ELM's P takes dead stem before live stem;
@@ -165,6 +169,26 @@ void DynVegAdjustmentsElement(int p, const PatchStateUpdater &u, const SeedAmoun
   f.froot_to_litter = -1.0 * froot;
   f.livecroot_to_litter = -1.0 * livecroot;
   f.deadcroot_to_litter = -1.0 * deadcroot;
+}
+
+/// What a crop patch adds, on the crop surface only.
+// kELM-only: ELM's use_crop branches read the same types on every patch
+struct DynCropPatchRef {
+  bool on = false;
+  CropElementState c, n, p;
+  Array1DReal prod1_gain_c;  // ELM: col_cf%dwt_crop_productc_gain
+  Array1DReal prod1_gain_n;  // ELM: col_nf%dwt_crop_productn_gain
+  Array1DReal prod1_gain_p;  // ELM: col_pf%dwt_crop_productp_gain
+};
+
+/// Grain goes to the 1-year product pool; the seed deficit, a negative pool,
+/// is taken back from the atmosphere. ELM's grain_xfer is always 0.
+// kELM-only: the use_crop block of ELM's dyn_veg_{cs,ns,ps}_Adjustments
+KOKKOS_INLINE_FUNCTION
+void DynVegAdjustmentsCrop(int p, const PatchStateUpdater &u, const CropElementState &s, DynPatchFluxes &f) {
+  UpdatePatchState(u, s.grain(p), u.dwt_col, f.crop_product);
+  UpdatePatchState(u, s.grain_storage(p), u.dwt, f.conv);
+  UpdatePatchState(u, s.cropseed_deficit(p), u.dwt, f.conv);
 }
 
 /// The summary pools: diluted, no flux.
@@ -311,7 +335,7 @@ void DynPatchToColumn(int c, int p, int nlevdecomp, double dt, const DynPatchFlu
   d.dwt_prod100_gain(c) = d.dwt_prod100_gain(c) - x.prod100 / dt;
 }
 
-/// The column pools' share. ELM's prod1 gain is crop's and is left out.
+/// The column pools' share. The prod1 gain is crop's (BgcDynCnbalPatch).
 // ELM: CarbonStateUpdate1Mod :: CarbonStateUpdateDynPatch, NitrogenStateUpdateDynPatch, PhosphorusStateUpdateDynPatch
 KOKKOS_INLINE_FUNCTION
 void StateUpdateDynPatchColumn(int c, int nlevdecomp, double dt, const DynElementColumn &d,
@@ -329,15 +353,17 @@ void StateUpdateDynPatchColumn(int c, int nlevdecomp, double dt, const DynElemen
 }
 
 /// One patch: reset it if it comes back from zero, then move its C, N, P.
+/// wt_old, wt_new: its weight on the column; cwt_old, cwt_new: the column's on
+/// the gridcell.
 // ELM: dynConsBiogeochemMod :: dyn_cnbal_patch (one patch)
 KOKKOS_INLINE_FUNCTION
-void DynCnbalPatch(int c, int p, int itype, double wt_old, double wt_new, double cwtgcell, int nlevdecomp, double dt,
-                   const AllocPftParams &al, const PhenologyPftParams &ph,
-                   const BgcPatchData &pat, const BgcColumnData &col, const DynPftBgcColumnData &dc) {
+void DynCnbalPatch(int c, int p, int itype, double wt_old, double wt_new, double cwt_old, double cwt_new, int nlevdecomp,
+                   double dt, const AllocPftParams &al, const PhenologyPftParams &ph, const BgcPatchData &pat,
+                   const BgcColumnData &col, const DynPftBgcColumnData &dc, const DynCropPatchRef &crop) {
   const double dwt = wt_new - wt_old;
   pat.cnstate.lfpftd(p) = -dwt;
   if (dwt > 0.0 && wt_old == 0.0) InitiatePatch(p, col.cnstate.annavg_t2m(c), pat);
-  const PatchStateUpdater u = MakePatchStateUpdater(wt_old * cwtgcell, wt_new * cwtgcell, cwtgcell);
+  const PatchStateUpdater u = MakePatchStateUpdater(wt_old * cwt_old, wt_new * cwt_new, cwt_old);
   if (u.dwt == 0.0) return;
   const bool grew = u.dwt > 0.0, evergreen = ph.evergreen == 1.0;
   {
@@ -350,10 +376,15 @@ void DynCnbalPatch(int c, int p, int itype, double wt_old, double wt_new, double
     UpdatePatchState(u, pat.cs.xsmrpool(p), u.dwt, x.conv);
     UpdatePatchState(u, pat.cs.base.trunc(p), u.dwt, x.conv);
     UpdatePatchTotals(p, u, pat.cs.base);
+    if (crop.on) {
+      DynVegAdjustmentsCrop(p, u, crop.c, x);
+      crop.prod1_gain_c(c) = crop.prod1_gain_c(c) - x.crop_product / dt;
+    }
     DynPatchToColumn(c, p, nlevdecomp, dt, x, ph, pat.cnstate, dc.c, col.cf.base);
   }
   auto nutrient = [&](const VegElementState &s, const VegNutrientState &n, double leaf_ratio, double deadwood_ratio,
-                      bool deadstem_first, const DynElementColumn &d, const ColElementFlux &f) {
+                      bool deadstem_first, const DynElementColumn &d, const ColElementFlux &f,
+                      const CropElementState &grain, const Array1DReal &prod1_gain) {
     DynPatchFluxes x;
     // Bare ground has no C:N ratios: no seed, and no division.
     const SeedAmounts seed = itype == 0 ? SeedAmounts()
@@ -364,10 +395,16 @@ void DynCnbalPatch(int c, int p, int itype, double wt_old, double wt_new, double
     UpdatePatchState(u, s.trunc(p), u.dwt, x.conv);
     UpdatePatchState(u, s.pool(p), u.dwt, x.conv);
     UpdatePatchTotals(p, u, s);
+    if (crop.on) {
+      DynVegAdjustmentsCrop(p, u, grain, x);
+      prod1_gain(c) = prod1_gain(c) - x.crop_product / dt;
+    }
     DynPatchToColumn(c, p, nlevdecomp, dt, x, ph, pat.cnstate, d, f);
   };
-  nutrient(pat.ns.base, pat.ns.nutrient, al.leafcn, al.deadwdcn, false, dc.n, col.nf.base);
-  nutrient(pat.ps.base, pat.ps.nutrient, al.leafcp, al.deadwdcp, true, dc.p, col.pf.base);
+  nutrient(pat.ns.base, pat.ns.nutrient, al.leafcn, al.deadwdcn, false, dc.n, col.nf.base, crop.n,
+           crop.prod1_gain_n);
+  nutrient(pat.ps.base, pat.ps.nutrient, al.leafcp, al.deadwdcp, true, dc.p, col.pf.base, crop.p,
+           crop.prod1_gain_p);
 }
 
 }  // namespace KELM

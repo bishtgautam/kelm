@@ -482,6 +482,18 @@ void ComputeLnd2Atm(_p_kELM &e) {
       }
   }
   RunHistKernel1D(e, d.k1d, L2A::NFIELD, 0, d.col_npfts, d.col_pfti, d.wtcol);
+  if (e.dynCropWork.weightsSet) {
+    // The heat and ice a change of crop areas leaves over. ELM sends no liquid
+    // counterpart to the coupler.
+    // ELM: lnd2atmMod :: lnd2atm (eflx_sh_tot_grc, qflx_rofice_grc)
+    const int nc = e.numNaturalColumns;
+    const auto out = d.out;
+    const Array1DReal eflx = e.dynCropWork.eflx_dynbal, qice = e.dynCropWork.qflx_ice_dynbal;
+    Kokkos::parallel_for("Lnd2AtmDynbal", nc, KOKKOS_LAMBDA(const int c) {
+      out(L2A::SH * nc + c) -= eflx(c);
+      out(L2A::QICE * nc + c) -= qice(c);
+    });
+  }
   if (e.useFinetopRad) Lnd2AtmFinetop(e);
 }
 
