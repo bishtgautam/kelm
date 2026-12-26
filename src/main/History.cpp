@@ -222,6 +222,9 @@ Array1DReal LakeView(_p_kELM &e, LakeRule rule, const std::string &n) {
     if (n == "qflx_surf") return c.qflx_surf;
     if (n == "errh2o") return c.errh2o;
     if (n == "dwb") return c.dwb;
+    if (n == "errh2osno") return c.errh2osno;
+    if (n == "snow_sources") return c.snow_sources;
+    if (n == "snow_sinks") return c.snow_sinks;
     if (n == "qflx_qrgwl") return c.qflx_qrgwl;
     if (n == "endwb") return c.endwb;
     if (n == "begwb") return c.begwb;
@@ -482,6 +485,7 @@ void RegisterUrbanRules(_p_kELM &elm) {
                   std::make_pair("FSNO", "frac_sno"), std::make_pair("QOVER", "qflx_surf"),
                   std::make_pair("DWB", "dwb"), std::make_pair("ERRH2OSNO", "errh2osno"),
                   std::make_pair("ERRH2OSNO_MAX", "errh2osno"), std::make_pair("ERRH2OSNO_MIN", "errh2osno"),
+                  std::make_pair("SNOW_SOURCES", "snow_sources"), std::make_pair("SNOW_SINKS", "snow_sinks"),
                   std::make_pair("QDRAI", "qflx_drain"), std::make_pair("QDRAI_PERCH", "qflx_drain_perched"),
                   std::make_pair("QFLX_EVAP_TOT", "qflx_evap_tot_col")})
     SetUrbanRule(elm, nm.first, R::COL, S::URBANF, nm.second);
@@ -490,7 +494,6 @@ void RegisterUrbanRules(_p_kELM &elm) {
                   std::make_pair("ERRH2O_MAX", "errh2o"), std::make_pair("ERRH2O_MIN", "errh2o"),
                   std::make_pair("ENDWB", "endwb"), std::make_pair("BEGWB", "begwb"),
                   std::make_pair("QFLX_QRGWL", "qflx_qrgwl"), std::make_pair("QFLX_H2OSFC_SURF", "qflx_h2osfc_surf"),
-                  std::make_pair("SNOW_SOURCES", "snow_sources"), std::make_pair("SNOW_SINKS", "snow_sinks"),
                   std::make_pair("H2OSNO_OLD", "h2osno_old"), std::make_pair("QFLX_SL_TOP_SOIL", "qflx_sl_top_soil"),
                   std::make_pair("QFLX_H2OSFC_TO_ICE", "qflx_h2osfc_to_ice"),
                   std::make_pair("QFLX_SNWCP_ICE_COL", "qflx_snwcp_ice_col")})
@@ -573,13 +576,15 @@ void RegisterLakeRules(_p_kELM &elm) {
   SetLakeRule(elm, "QFLX_EVAP_TOT", R::COL, "qflx_evap_tot");
   SetLakeRule(elm, "ERRSEB", R::COL, "errseb");
   SetLakeRule(elm, "ERRSOL", R::COL, "errsol");
-  // ELM over lake: 0 (set_lake=0, no vegetation, no h2osfc, or no snow
-  // balance terms).
+  for (const char *n : {"ERRH2OSNO", "ERRH2OSNO_MAX", "ERRH2OSNO_MIN"})
+    SetLakeRule(elm, n, R::COL, "errh2osno");
+  SetLakeRule(elm, "SNOW_SOURCES", R::COL, "snow_sources");
+  SetLakeRule(elm, "SNOW_SINKS", R::COL, "snow_sinks");
+  // ELM over lake: 0 (set_lake=0, no vegetation or no h2osfc).
   for (const char *n : {"H2OCAN", "H2OCAN_COL", "QVEGE", "QVEGT", "SABV",
                         "ELAI", "ESAI", "LAISUN", "LAISHA", "QDRAI",
                         "QDRAI_PERCH", "H2OSFC", "FSNO",
-                        "ERRH2OSNO", "ERRH2OSNO_MAX", "ERRH2OSNO_MIN",
-                        "SNOW_SOURCES", "SNOW_SINKS", "QFLX_H2OSFC_SURF",
+                        "QFLX_H2OSFC_SURF",
                         "QFLX_H2OSFC_TO_ICE", "QFLX_SNWCP_ICE_COL",
                         "H2OSNO_OLD", "SABG_CHK"}) {
     SetLakeRule(elm, n, R::ZERO);

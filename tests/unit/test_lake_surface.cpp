@@ -180,14 +180,19 @@ TEST_F(LakeSurfaceTest, WarmLakeConservesWater) {
 /// water still closes, and the snow geometry is one View -- LakeHydrology's
 /// changes to dz are what the other kernels see next step.
 TEST_F(LakeSurfaceTest, SnowOnFrozenLakeSharesGeometry) {
-  double worst = 0.0;
+  double worst = 0.0, worst_sno = 0.0;
   int min_snl = 0;
   for (int n = 0; n < 96; ++n) {
     Force(258.0, 0.0, 4.0e-4, 0.0);
     Step();
     worst = std::max(worst, std::fabs(Get("lakecol:errh2o")[0]));
     min_snl = std::min(min_snl, static_cast<int>(Get("lakecol:snl")[0]));
+    worst_sno = std::max(worst_sno, std::fabs(Get("lakecol:errh2osno")[0]));
+    if (Get("lakecol:snl")[0] < 0) {
+      EXPECT_GE(Get("lakecol:snow_sources")[0], 4.0e-4);
+    }
   }
+  EXPECT_LT(worst_sno, 1.0e-9) << "lake snow balance through snowfall, mm";
   std::printf("  snow: worst |errh2o| %.3e mm, min snl %d, snow_depth %.4f m, "
               "h2osno %.3f mm, icefrac(1) %.4f\n", worst, min_snl,
               Get("lakecol:snow_depth")[0], Get("lakecol:h2osno")[0],
@@ -205,6 +210,29 @@ TEST_F(LakeSurfaceTest, SnowOnFrozenLakeSharesGeometry) {
 
   // The top lake layer has frozen under 48 h at 258 K.
   EXPECT_GT(Get("lakecol:lake_icefrac")[0], 0.0);
+}
+
+/// Over H2OSNO_MAX the snowfall leaves as qflx_snwcp_ice and the snow balance
+/// still closes on ELM's capped sources and sinks.
+TEST_F(LakeSurfaceTest, CappedLakeSnowConserves) {
+  for (int n = 0; n < 48; ++n) {
+    Force(258.0, 0.0, 4.0e-4, 0.0);
+    Step();
+  }
+  const int j = NLEVSNO - 1;
+  auto ice = Get("lakecol:h2osoi_ice");
+  auto sno = Get("lakecol:h2osno");
+  ASSERT_LT(Get("lakecol:snl")[0], 0.0);
+  ice[j] += 1100.0;
+  sno[0] += 1100.0;
+  Set("lakecol:h2osoi_ice", ice);
+  Set("lakecol:h2osno", sno);
+  Force(258.0, 0.0, 4.0e-4, 0.0);
+  Step();
+  EXPECT_EQ(Get("lakecol:do_capsnow")[0], 1.0);
+  EXPECT_GE(Get("lakecol:qflx_snwcp_ice")[0], 4.0e-4);
+  EXPECT_LT(std::fabs(Get("lakecol:errh2osno")[0]), 1.0e-9);
+  EXPECT_LT(std::fabs(Get("lakecol:errh2o")[0]), 1.0e-9);
 }
 
 /// LakeTemperature's zi is the shared zi shifted one slot: its slot j is the

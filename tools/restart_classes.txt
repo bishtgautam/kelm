@@ -229,7 +229,9 @@ SCRATCH lakecol:snw_rds_top lakecol:sno_liq_top lakecol:coszen
 SCRATCH lakecol:sabg lakecol:sabg_* lakecol:fsa lakecol:fsr lakecol:fsds_*
 SCRATCH lakecol:fsr_* lakecol:taux lakecol:tauy lakecol:ram1 lakecol:ram1_lake
 SCRATCH lakecol:t_ref2m lakecol:q_ref2m lakecol:rh_ref2m lakecol:t_veg
-SCRATCH lakecol:errsol lakecol:errseb
+SCRATCH lakecol:errsol lakecol:errlon lakecol:errseb
+SCRATCH lakecol:h2osno_old lakecol:errh2osno lakecol:snow_sources
+SCRATCH lakecol:snow_sinks
 
 # ---------------------------------------------------------------------------
 # Glacier columns (one bare-ice patch each)

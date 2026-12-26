@@ -116,6 +116,10 @@ struct LakeColumnData {
   DECLARE_DEVICE_VIEW(1DReal, endwb)                 // ELM: col_ws%endwb [mm]
   DECLARE_DEVICE_VIEW(1DReal, errh2o)                // ELM: col_wf%errh2o [mm]
   DECLARE_DEVICE_VIEW(1DReal, dwb)                   // ELM: col_wf%dwb [mm/s]
+  DECLARE_DEVICE_VIEW(1DReal, h2osno_old)            // ELM: col_ws%h2osno_old [mm]
+  DECLARE_DEVICE_VIEW(1DReal, errh2osno)             // ELM: col_ws%errh2osno [mm]
+  DECLARE_DEVICE_VIEW(1DReal, snow_sources)          // ELM: col_wf%snow_sources [mm/s]
+  DECLARE_DEVICE_VIEW(1DReal, snow_sinks)            // ELM: col_wf%snow_sinks [mm/s]
   DECLARE_DEVICE_VIEW(1DReal, h2osoi_liq_depth_intg) // ELM: col_ws%h2osoi_liq_depth_intg [kg/m2]
   DECLARE_DEVICE_VIEW(1DReal, h2osoi_ice_depth_intg) // ELM: col_ws%h2osoi_ice_depth_intg [kg/m2]
   DECLARE_DEVICE_VIEW(1DReal, qflx_qrgwl)            // ELM: col_wf%qflx_qrgwl [mm/s]
@@ -220,6 +224,7 @@ struct LakeColumnData {
   DECLARE_DEVICE_VIEW(1DReal, t_veg)          // ELM: veg_es%t_veg [K]
   DECLARE_DEVICE_VIEW(1DReal, sabg_chk)       // kELM-only: LakeFluxes' sabg cross-check [W/m2]
   DECLARE_DEVICE_VIEW(1DReal, errsol)         // ELM: veg_ef%errsol [W/m2]
+  DECLARE_DEVICE_VIEW(1DReal, errlon)         // ELM: veg_ef%errlon [W/m2]
   DECLARE_DEVICE_VIEW(1DReal, errseb)         // ELM: veg_ef%errseb [W/m2]
 
   // ── Water fluxes ─────────────────────────────────────────────────────
@@ -312,6 +317,10 @@ struct LakeColumnData {
     ALLOCATE_DEVICE_VIEW(endwb,                 Array1DReal, nc)
     ALLOCATE_DEVICE_VIEW(errh2o,                Array1DReal, nc)
     ALLOCATE_DEVICE_VIEW(dwb,                   Array1DReal, nc)
+    ALLOCATE_DEVICE_VIEW(h2osno_old, Array1DReal, nc)
+    ALLOCATE_DEVICE_VIEW(errh2osno, Array1DReal, nc)
+    ALLOCATE_DEVICE_VIEW(snow_sources, Array1DReal, nc)
+    ALLOCATE_DEVICE_VIEW(snow_sinks, Array1DReal, nc)
     ALLOCATE_DEVICE_VIEW(h2osoi_liq_depth_intg, Array1DReal, nc)
     ALLOCATE_DEVICE_VIEW(h2osoi_ice_depth_intg, Array1DReal, nc)
     ALLOCATE_DEVICE_VIEW(qflx_qrgwl,            Array1DReal, nc)
@@ -402,6 +411,7 @@ struct LakeColumnData {
     ALLOCATE_DEVICE_VIEW(t_veg,          Array1DReal, nc)
     ALLOCATE_DEVICE_VIEW(sabg_chk,       Array1DReal, nc)
     ALLOCATE_DEVICE_VIEW(errsol,         Array1DReal, nc)
+    ALLOCATE_DEVICE_VIEW(errlon,         Array1DReal, nc)
     ALLOCATE_DEVICE_VIEW(errseb,         Array1DReal, nc)
 
     ALLOCATE_DEVICE_VIEW(qflx_evap_soi,        Array1DReal, nc)

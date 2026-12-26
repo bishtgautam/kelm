@@ -768,6 +768,9 @@ void kELMComputeBeginWaterBalanceLake(kELMType elm, kELMErrorCode *status) {
     Kokkos::parallel_for("BeginWaterBalanceLake", elm->numLakeColumns,
         KOKKOS_LAMBDA(const int c) {
           lc.begwb(c) = lc.h2osno(c);
+          // ELM: elm_driver :: elm_drv_init, over every column
+          lc.h2osno_old(c) = lc.h2osno(c);
+          lc.do_capsnow(c) = (lc.h2osno(c) > KELM::H2OSNO_MAX) ? 1 : 0;
           lc.h2osoi_liq_depth_intg(c) = 0.0;
           lc.h2osoi_ice_depth_intg(c) = 0.0;
         });
@@ -781,6 +784,7 @@ void kELMComputeBeginWaterBalanceLake(kELMType elm, kELMErrorCode *status) {
 // lateral flow, ocean coupling) are omitted. Also ELM BalanceCheck's patch
 // energy checks, for lake patches (not urban, no canopy: sabv = 0):
 //   errsol = fsa + fsr - incoming shortwave
+//   errlon = eflx_lwrad_out - eflx_lwrad_net - forc_lwrad
 //   errseb = sabg_chk + forc_lwrad - eflx_lwrad_out - eflx_sh_tot
 //            - eflx_lh_tot - eflx_soil_grnd
 void kELMComputeWaterBalanceCheckLake(kELMType elm, double dtime,
@@ -795,9 +799,33 @@ void kELMComputeWaterBalanceCheckLake(kELMType elm, double dtime,
                  - lc.qflx_evap_tot(c) - lc.qflx_surf(c) - lc.qflx_qrgwl(c)
                  - lc.qflx_drain(c) - lc.qflx_snwcp_ice(c)) * dtime;
           lc.dwb(c) = (lc.endwb(c) - lc.begwb(c)) / dtime;
+          // The snow mass, with ELM's lake sources and sinks: rain and snow on
+          // the pack, or all precipitation to the capping fluxes.
+          if (lc.snl(c) < 0) {
+            const double fse = lc.frac_sno_eff(c);
+            const double dew = lc.qflx_dew_snow(c) + lc.qflx_dew_grnd(c);
+            const double evap = lc.qflx_sub_snow(c) + lc.qflx_evap_grnd(c);
+            if (lc.do_capsnow(c) != 0) {
+              lc.snow_sources(c) = lc.qflx_snow_grnd_patch(c) + fse * dew;
+              lc.snow_sinks(c) = fse * evap
+                  + (lc.qflx_snwcp_ice(c) + lc.qflx_snwcp_liq(c) - lc.qflx_prec_grnd(c))
+                  + lc.qflx_snow_melt(c) + lc.qflx_sl_top_soil(c);
+            } else {
+              lc.snow_sources(c) = lc.qflx_snow_grnd_patch(c)
+                  + fse * (lc.qflx_rain_grnd(c) + lc.qflx_dew_snow(c) + lc.qflx_dew_grnd(c));
+              lc.snow_sinks(c) = fse * evap + lc.qflx_snow_melt(c) + lc.qflx_sl_top_soil(c);
+            }
+            lc.errh2osno(c) = (lc.h2osno(c) - lc.h2osno_old(c))
+                - (lc.snow_sources(c) - lc.snow_sinks(c)) * dtime;
+          } else {
+            lc.snow_sources(c) = 0.0;
+            lc.snow_sinks(c) = 0.0;
+            lc.errh2osno(c) = 0.0;
+          }
           lc.errsol(c) = lc.fsa(c) + lc.fsr(c)
               - (lc.forc_solad(c, 0) + lc.forc_solad(c, 1)
                  + lc.forc_solai(c, 0) + lc.forc_solai(c, 1));
+          lc.errlon(c) = lc.eflx_lwrad_out(c) - lc.eflx_lwrad_net(c) - lc.forc_lwrad(c);
           lc.errseb(c) = lc.sabg_chk(c) + lc.forc_lwrad(c) - lc.eflx_lwrad_out(c)
               - lc.eflx_sh_tot(c) - lc.eflx_lh_tot(c) - lc.eflx_soil_grnd(c);
         });

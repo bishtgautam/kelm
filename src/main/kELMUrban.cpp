@@ -1921,7 +1921,7 @@ void UrbanHydrologyDrainage(_p_kELM &e) {
 // ═══════════════════════════════════════════════════════════════════════
 
 /// Water (roof and roads): ELM's errh2o; snow: the natural snow-mass check's
-/// terms (ELM's is_soil-or-urban branch). Energy (every surface): ELM's
+/// terms (ELM's default branch). Energy (every surface): ELM's
 /// urban surface balance (net longwave, anthropogenic heat); the solar and
 /// longwave checks are spval over urban, as in ELM.
 // ELM: BalanceCheckMod :: ColWaterBalanceCheck, BalanceCheck (urbpoi branches)

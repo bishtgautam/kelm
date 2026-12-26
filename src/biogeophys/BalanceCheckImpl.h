@@ -162,13 +162,11 @@ inline void ColWaterBalanceCheckColumn(const BalanceCheckData &d) {
   // the soil inside CombineSnowLayers with no flux to name, so ELM declines
   // to grade that step and reports zero rather than a spurious leak.
   //
-  // kELM's natural columns are istsoil only (kelmKokkosStateMod.F90 packs
-  // no other landunit), so only ELM's is_soil branch can fire. The lake
-  // branch belongs to a landunit this filter excludes; the istice_mec default
-  // and every use_firn_percolation_and_compaction variant belong to
-  // configurations kELM does not build. Porting them here would mean
-  // carrying four more untestable branches through a routine whose whole
-  // value is that its answer is checkable against zero.
+  // ELM's is_soil/is_crop branch for natural and crop columns, its default
+  // for glacier and urban ones. The lake branch is in
+  // kELMComputeWaterBalanceCheckLake; the istice_mec and
+  // use_firn_percolation_and_compaction variants belong to configurations
+  // kELM does not build.
   //
   // Also dropped, with reason: glc_dyn_runoff_routing's qflx_glcice_frz
   // (two-way glacier coupling is off, and it is a glacier-column term
@@ -193,8 +191,8 @@ inline void ColWaterBalanceCheckColumn(const BalanceCheckData &d) {
         const double fse = d.frac_sno_eff(c);
         double sources, sinks;
 
-        if (d.ctype(c) == ISTICE) {
-          // The glacier (istice) column takes ELM's default: no
+        if (d.ctype(c) == ISTICE || d.ctype(c) >= ICOL_ROOF) {
+          // The glacier (istice) and urban columns take ELM's default: no
           // snow-covered-fraction scaling, no standing water.
           sources = d.qflx_prec_grnd(c) + d.qflx_dew_snow(c) + d.qflx_dew_grnd(c);
           sinks = d.qflx_sub_snow(c) + d.qflx_evap_grnd(c) + d.qflx_snow_melt(c) +
