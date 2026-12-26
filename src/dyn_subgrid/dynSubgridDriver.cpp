@@ -1,0 +1,195 @@
+/// @file dynSubgridDriver.cpp
+/// Transient land use: the natural patches' weights change every step.
+///
+/// ELM's order (elm_driver.F90): BeginGridWaterBalance, dynSubgrid_driver,
+/// BeginColWaterBalance. kELM has no grid balance; RunStep calls
+/// DynSubgridBegin first, so every kernel, the column balance included, sees
+/// the new weights. Only natural-vegetation patch weights change (ELM's
+/// dynpftFileMod): one column per landunit, so soil and snow states need no
+/// adjustment, and of the conserved stores only canopy water moves.
+///
+/// SP mode only: ELM's patch and column state updaters for BGC are not ported.
+
+#include "kELM.h"
+#include "main/ELMImpl.h"
+#include "dyn_subgrid/dynSubgridDriver.h"
+#include "dyn_subgrid/dynVarTimeInterpImpl.h"
+#include "utils/SetViewHelpers.h"
+#include "utils/Validation.h"
+
+#include <Kokkos_Core.hpp>
+
+struct _p_kELM : public KELM::_p_kELM {
+  using KELM::_p_kELM::_p_kELM;
+};
+
+namespace KELM {
+
+namespace {
+
+/// Canopy water of every natural column's active patches [mm].
+// ELM: TotalWaterAndHeatMod :: ComputeLiqIceMassNonLake (the h2ocan term)
+KOKKOS_INLINE_FUNCTION
+double CanopyWaterColumn(int p0, int np, const Array1DReal &h2ocan, const Array1DReal &wtcol) {
+  double sum = 0.0;
+  for (int p = p0; p < p0 + np; ++p)
+    if (wtcol(p) > 0.0) sum += h2ocan(p) * wtcol(p);
+  return sum;
+}
+
+} // namespace
+
+void DynSubgridBegin(_p_kELM &e, int month, int day, int tod, double dtime) {
+  const int np = e.numNaturalPatches, nc = e.numNaturalColumns;
+  const DynPftData d = e.dynPft;
+  const NaturalPatchData &P = e.naturalPatch;
+  const Array1DReal wtcol = P.wtcol, h2ocan = P.h2ocan;
+  const Array1DI4 pfti = e.naturalCol.col_pfti, npfts = e.naturalCol.col_npfts;
+  const Array1DReal dynbal = d.qflx_liq_dynbal;
+
+  // ELM: dynConsBiogeophysMod :: dyn_hwcontent_init (old weights)
+  Kokkos::parallel_for("DynHwcontentInit", nc, KOKKOS_LAMBDA(const int c) {
+    dynbal(c) = CanopyWaterColumn(pfti(c), npfts(c), h2ocan, wtcol);
+  });
+
+  // ELM: dynpftFileMod :: dynpft_interp; subgridWeightsMod :: compute_higher_order_weights,
+  // is_active_p. Every copy of the weights and of the flags follows.
+  const double wt1 = 1.0 - CurrYearFrac(month, day, tod);
+  const Array1DReal l2a_wt = e.lnd2atm.mapped ? e.lnd2atm.wtcol : Array1DReal();
+  const bool l2a = l2a_wt.data() != nullptr && l2a_wt.data() != wtcol.data();
+  const Array1DI4 patch_active = P.patch_active, phen_active = P.phen_active;
+  const Array1DI4 itype = P.patch_itype, fvn = P.frac_veg_nosno;
+  const Array1DReal elai = P.elai, esai = P.esai, tlai = P.tlai, tsai = P.tsai, htop = P.htop;
+  const Array1DReal fwet = P.fwet, fsun = P.fsun, t_veg = P.t_veg, t_ref2m = P.t_ref2m;
+  Kokkos::parallel_for("DynPftInterp", np, KOKKOS_LAMBDA(const int p) {
+    const double wt = InterpSlices(d.wt_lower(p), d.wt_upper(p), wt1);
+    const int active = wt > 0.0 ? 1 : 0;
+    wtcol(p) = wt;
+    if (l2a) l2a_wt(p) = wt;
+    patch_active(p) = active;
+    phen_active(p) = (active != 0 && itype(p) != 0) ? 1 : 0;
+    d.keep_elai(p) = elai(p);
+    d.keep_esai(p) = esai(p);
+    d.keep_tlai(p) = tlai(p);
+    d.keep_tsai(p) = tsai(p);
+    d.keep_htop(p) = htop(p);
+    d.keep_h2ocan(p) = h2ocan(p);
+    d.keep_fwet(p) = fwet(p);
+    d.keep_fsun(p) = fsun(p);
+    d.keep_t_veg(p) = t_veg(p);
+    d.keep_t_ref2m(p) = t_ref2m(p);
+    d.keep_frac_veg_nosno(p) = fvn(p);
+    // ELM: elm_drv_init, frac_veg_nosno = 0 on an inactive patch.
+    if (active == 0) fvn(p) = 0;
+  });
+
+  // ELM: dynConsBiogeophysMod :: dyn_hwcontent_final (new weights)
+  Kokkos::parallel_for("DynHwcontentFinal", nc, KOKKOS_LAMBDA(const int c) {
+    dynbal(c) = (CanopyWaterColumn(pfti(c), npfts(c), h2ocan, wtcol) - dynbal(c)) / dtime;
+  });
+
+  // The h1 tape samples active patches only, on active columns.
+  const HistorySubgridData &h = e.hist.sub;
+  if (h.npatch > 0) {
+    const Array1DI4 surf = h.pch_surf, idx = h.pch_idx, act = h.pch_active;
+    const Array1DI4 pcol = h.pch_col, col_active = h.col_active;
+    Kokkos::parallel_for("DynPftHistActive", h.npatch, KOKKOS_LAMBDA(const int i) {
+      if (surf(i) == HIST_SURF_NATURAL)
+        act(i) = (col_active(pcol(i)) != 0 && patch_active(idx(i)) != 0) ? 1 : 0;
+    });
+  }
+  Kokkos::fence();
+}
+
+void DynSubgridRestoreInactive(_p_kELM &e) {
+  const DynPftData d = e.dynPft;
+  const NaturalPatchData &P = e.naturalPatch;
+  const Array1DI4 patch_active = P.patch_active, fvn = P.frac_veg_nosno;
+  const Array1DReal elai = P.elai, esai = P.esai, tlai = P.tlai, tsai = P.tsai, htop = P.htop;
+  const Array1DReal h2ocan = P.h2ocan, fwet = P.fwet, fsun = P.fsun, t_veg = P.t_veg,
+                    t_ref2m = P.t_ref2m;
+  Kokkos::parallel_for("DynPftRestoreInactive", e.numNaturalPatches, KOKKOS_LAMBDA(const int p) {
+    if (patch_active(p) != 0) return;
+    elai(p) = d.keep_elai(p);
+    esai(p) = d.keep_esai(p);
+    tlai(p) = d.keep_tlai(p);
+    tsai(p) = d.keep_tsai(p);
+    htop(p) = d.keep_htop(p);
+    h2ocan(p) = d.keep_h2ocan(p);
+    fwet(p) = d.keep_fwet(p);
+    fsun(p) = d.keep_fsun(p);
+    t_veg(p) = d.keep_t_veg(p);
+    t_ref2m(p) = d.keep_t_ref2m(p);
+    fvn(p) = d.keep_frac_veg_nosno(p);
+  });
+  // ELM: lnd2atmMod :: lnd2atm, qflx_rofliq_grc = c2g(qflx_runoff) - qflx_liq_dynbal.
+  // History only: the coupler's runoff components do not carry it, as in ELM.
+  const Array1DReal runoff = e.naturalCol.qflx_runoff;
+  Kokkos::parallel_for("DynPftRofliq", e.numNaturalColumns, KOKKOS_LAMBDA(const int c) {
+    d.qflx_rofliq(c) = runoff(c) - d.qflx_liq_dynbal(c);
+  });
+  Kokkos::fence();
+}
+
+} // namespace KELM
+
+extern "C" {
+
+void kELMSetDynPftSlices(kELMType elm, const double *lower, const double *upper, int np,
+                         kELMErrorCode *status) {
+  if (!KELM::ValidateInputsWithData(elm, lower, status)) return;
+  if (upper == nullptr || elm->bgcAllocated || elm->cropAllocated) {
+    *status = KELM_ERR_INVALID_ARGUMENT;
+    return;
+  }
+  if (np != elm->numNaturalPatches) {
+    *status = KELM_ERR_SIZE_MISMATCH;
+    return;
+  }
+  try {
+    if (!elm->dynPftOn) {
+      elm->dynPft = KELM::DynPftData(elm->numNaturalColumns, elm->numNaturalPatches);
+      // ELM: TemperatureType :: InitCold, t_ref2m = 283 K. An inactive patch
+      // keeps it, and its 10-day mean runs on it.
+      Kokkos::deep_copy(elm->naturalPatch.t_ref2m, 283.0);
+      KELM::HistoryEnableDynPft(*elm);
+      elm->dynPftOn = true;
+    }
+    KELM::SetView1D(elm->dynPft.wt_lower, lower, np, status);
+    if (*status != KELM_SUCCESS) return;
+    KELM::SetView1D(elm->dynPft.wt_upper, upper, np, status);
+  } catch (...) { *status = KELM_ERR_INTERNAL; }
+}
+
+void kELMInterpDynPftWeights(const double *lower, const double *upper, int n, int month,
+                             int day, int tod, double *wt, kELMErrorCode *status) {
+  if (status == nullptr) return;
+  *status = KELM_ERR_INVALID_ARGUMENT;
+  if (n < 0 || month < 1 || month > 12 || day < 1 || day > 31 || tod < 0 || tod > 86400) return;
+  if (n > 0 && (lower == nullptr || upper == nullptr || wt == nullptr)) return;
+  const double wt1 = 1.0 - KELM::CurrYearFrac(month, day, tod);
+  for (int i = 0; i < n; ++i) wt[i] = KELM::InterpSlices(lower[i], upper[i], wt1);
+  *status = KELM_SUCCESS;
+}
+
+void kELMGetDynPftWeights(kELMType elm, int mean, double *wt, int np, kELMErrorCode *status) {
+  if (!KELM::ValidateInputsWithData(elm, wt, status)) return;
+  if (!elm->dynPftOn) {
+    *status = KELM_ERR_INVALID_ARGUMENT;
+    return;
+  }
+  if (np != elm->numNaturalPatches) {
+    *status = KELM_ERR_SIZE_MISMATCH;
+    return;
+  }
+  try {
+    Kokkos::fence();
+    const bool avg = mean != 0 && elm->hist.nacs > 0;
+    const auto h = Kokkos::create_mirror_view_and_copy(
+        Kokkos::HostSpace(), avg ? elm->dynPft.wtcol_hist : elm->naturalPatch.wtcol);
+    for (int p = 0; p < np; ++p) wt[p] = avg ? h(p) / elm->hist.nacs : h(p);
+    *status = KELM_SUCCESS;
+  } catch (...) { *status = KELM_ERR_INTERNAL; }
+}
+
+} // extern "C"

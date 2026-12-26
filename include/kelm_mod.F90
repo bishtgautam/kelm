@@ -9353,6 +9353,31 @@ module kelm_mod
       integer(c_int)        :: status
     end subroutine kELMSetCellCO2_C
 
+    ! Transient land use (ELM dyn_subgrid; src/dyn_subgrid/dynSubgridDriver.cpp)
+    subroutine kELMSetDynPftSlices_C(elm, lower, upper, np, status) bind(C, name="kELMSetDynPftSlices")
+      import :: c_ptr, c_int, c_double
+      type(c_ptr), value    :: elm
+      real(c_double)        :: lower(*), upper(*)
+      integer(c_int), value :: np
+      integer(c_int)        :: status
+    end subroutine kELMSetDynPftSlices_C
+
+    subroutine kELMInterpDynPftWeights_C(lower, upper, n, month, day, tod, wt, status) &
+        bind(C, name="kELMInterpDynPftWeights")
+      import :: c_int, c_double
+      real(c_double)        :: lower(*), upper(*), wt(*)
+      integer(c_int), value :: n, month, day, tod
+      integer(c_int)        :: status
+    end subroutine kELMInterpDynPftWeights_C
+
+    subroutine kELMGetDynPftWeights_C(elm, mean, wt, np, status) bind(C, name="kELMGetDynPftWeights")
+      import :: c_ptr, c_int, c_double
+      type(c_ptr), value    :: elm
+      integer(c_int), value :: mean, np
+      real(c_double)        :: wt(*)
+      integer(c_int)        :: status
+    end subroutine kELMGetDynPftWeights_C
+
     ! Dust (ELM DUSTMod; src/biogeochem/DUST.cpp)
     subroutine kELMSetDustEmisScheme_C(elm, scheme, status) &
         bind(C, name="kELMSetDustEmisScheme")
@@ -17425,6 +17450,30 @@ contains
     a = co2_ppmv
     call kELMSetCellCO2_C(elm%ptr, a, int(size(co2_ppmv), c_int), status)
   end subroutine kELMSetCellCO2
+
+  subroutine kELMSetDynPftSlices(elm, lower, upper, status)
+    type(kELMType), intent(in) :: elm
+    real(c_double), contiguous, intent(in) :: lower(:), upper(:)
+    integer(c_int), intent(out) :: status
+    call kELMSetDynPftSlices_C(elm%ptr, lower, upper, int(size(lower), c_int), status)
+  end subroutine kELMSetDynPftSlices
+
+  subroutine kELMInterpDynPftWeights(lower, upper, month, day, tod, wt, status)
+    real(c_double), contiguous, intent(in) :: lower(:), upper(:)
+    integer(c_int), intent(in) :: month, day, tod
+    real(c_double), contiguous, intent(out) :: wt(:)
+    integer(c_int), intent(out) :: status
+    call kELMInterpDynPftWeights_C(lower, upper, int(size(lower), c_int), month, day, tod, wt, status)
+  end subroutine kELMInterpDynPftWeights
+
+  !> The natural patches' weights now, or (mean) their history-interval mean.
+  subroutine kELMGetDynPftWeights(elm, mean, wt, status)
+    type(kELMType), intent(in) :: elm
+    logical, intent(in) :: mean
+    real(c_double), contiguous, intent(out) :: wt(:)
+    integer(c_int), intent(out) :: status
+    call kELMGetDynPftWeights_C(elm%ptr, merge(1_c_int, 0_c_int, mean), wt, int(size(wt), c_int), status)
+  end subroutine kELMGetDynPftWeights
 
   subroutine kELMRestartFieldCount(elm, count, status)
     type(kELMType), intent(in) :: elm

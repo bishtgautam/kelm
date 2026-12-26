@@ -249,6 +249,7 @@ struct HistorySubgridData {
   int ncol = 0, npatch = 0;
   Array1DI4 col_surf, col_idx, col_cell, col_active;
   Array1DI4 pch_surf, pch_idx, pch_colidx, pch_cell, pch_active;
+  Array1DI4 pch_col;  // the patch's entry in the column list
   std::vector<HistSubField> fields;
 };
 

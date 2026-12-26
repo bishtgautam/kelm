@@ -80,6 +80,8 @@ CONTAINERS = [
     # phenology, allocation and grain (C7-C9). Unallocated unless crop mode.
     ('CropPatchData.h',        'CropPatchData',        'crop',          'crop'),
     ('CropPatchData.h',        'CropColumnData',       'cropColumn',    'cropcolumn'),
+    # Transient land use. Unallocated unless kELMSetDynPftSlices ran.
+    ('DynPftData.h',           'DynPftData',           'dynPft',        'dynpft'),
 ]
 # Tags whose views take their restart class from another tag's lines in
 # restart_classes.txt (same type, same physics, different entities).
@@ -125,6 +127,8 @@ KIND_OF_EXTENT = {
     ('crop',         'n'):                 'CROPPATCH',
     ('cropcolumn',   'n'):                 'CROPCOL',
     ('cropcolumn',   'nc'):                'CROPCOL',
+    ('dynpft',   'numPatches'):            'NATPATCH',
+    ('dynpft',   'numColumns'):            'NATCOL',
 }
 
 # Views holding rank-local subgrid indices, whatever their extent.

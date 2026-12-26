@@ -2024,6 +2024,19 @@ HistKernel1D BuildHistKernel1D(_p_kELM &elm, HistFieldDef &f) {
 /// to Fortran regardless of field count (Stage 3's crossing-minimization
 /// rule). No fence here -- nothing downstream in the
 /// same step reads hbuf; kELMHistoryNormalize fences before it does.
+/// Transient land use: QFLX_LIQ_DYNBAL becomes a field (0 off the natural
+/// landunit) and QRUNOFF takes it off the runoff. QRUNOFF_NODYNLNDUSE and
+/// QRUNOFF_R keep the runoff itself, as in ELM.
+void HistoryEnableDynPft(_p_kELM &elm) {
+  HistFieldDef &f = elm.hist.masterlist[elm.hist.by_name.at("QFLX_LIQ_DYNBAL")];
+  f.is_const = false;
+  f.source = elm.dynPft.qflx_liq_dynbal;
+  SetLakeRule(elm, f.name, LakeRule::ZERO);
+  SetGlacierRule(elm, f.name, GlacierRule::ZERO);
+  SetUrbanRule(elm, f.name, UrbanRule::ZERO);
+  elm.hist.masterlist[elm.hist.by_name.at("QRUNOFF")].source = elm.dynPft.qflx_rofliq;
+}
+
 void HistoryAccumulate(_p_kELM &elm) {
   {
     KELM_TIMER("kELM::History::Diagnostics", 1);
@@ -2207,6 +2220,11 @@ void HistoryAccumulate(_p_kELM &elm) {
   RunHistKernel1D(elm, elm.hist.k1d, static_cast<int>(t1.size()), nacs, col_npfts, col_pfti,
                   wtcol);
   HistorySubgridAccumulate(elm);
+  if (elm.dynPftOn) {
+    const Array1DReal sum = elm.dynPft.wtcol_hist;
+    Kokkos::parallel_for("HistoryAccumulateWtcol", elm.numNaturalPatches,
+                         KOKKOS_LAMBDA(const int p) { sum(p) += wtcol(p); });
+  }
   elm.hist.nacs += 1;
 }
 
@@ -2757,6 +2775,7 @@ void kELMHistoryReset(kELMType elm, kELMErrorCode *status) {
       }
     }
     KELM::HistorySubgridReset(*elm);
+    if (elm->dynPftOn) Kokkos::deep_copy(elm->dynPft.wtcol_hist, 0.0);
     elm->hist.nacs = 0;
     *status = KELM_SUCCESS;
   } catch (...) {

@@ -308,6 +308,7 @@ void kELMHistorySubgridSetLayout(kELMType elm, int ncol, const int *col_surf,
     h.pch_surf = KELM::ToDevice("hist1_pch_surf", vec(pch_surf, npatch));
     h.pch_idx = KELM::ToDevice("hist1_pch_idx", vec(pch_idx, npatch));
     h.pch_active = KELM::ToDevice("hist1_pch_active", vec(pch_active, npatch));
+    h.pch_col = KELM::ToDevice("hist1_pch_col", vec(pch_col, npatch));
     h.pch_colidx = KELM::ToDevice("hist1_pch_colidx", pci);
     h.pch_cell = KELM::ToDevice("hist1_pch_cell", pce);
     h.layout_set = true;

@@ -20,6 +20,7 @@
 #include "data_types/BgcPatchData.h"
 #include "data_types/BgcColumnData.h"
 #include "data_types/CropPatchData.h"
+#include "data_types/DynPftData.h"
 #include "biogeochem/EcosystemDynData.h"
 #include "biogeochem/DUSTImpl.h"
 
@@ -183,6 +184,10 @@ struct _p_kELM {
     Array1DReal wtlunit;     // ELM: col_pp%wtlunit
     Array1DReal tlai_lu;     // ELM: DustEmission local tlai_lu
   } cropAux;
+  // Transient land use (kELMSetDynPftSlices was called): the natural patches'
+  // weights change every step (dyn_subgrid/dynSubgridDriver.cpp).
+  DynPftData dynPft;
+  bool dynPftOn = false;
   // Which soil surface the natural members hold now (crop plan C5, owner
   // option (a)): 0 natural, 1 crop. Only SwapSoilSurface changes it; every
   // public entry outside a seeding block or a crop stage sees 0.

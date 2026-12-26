@@ -57,6 +57,19 @@ target_link_libraries(test_photosyn_forcing
 
 add_test(NAME PhotosynForcingTests COMMAND test_photosyn_forcing)
 
+# Test executable for transient land use (patch weights in time)
+add_executable(test_dyn_subgrid
+    test_dyn_subgrid.cpp
+)
+
+target_link_libraries(test_dyn_subgrid
+    kelm
+    kokkoscore
+    gtest
+)
+
+add_test(NAME DynSubgridTests COMMAND test_dyn_subgrid)
+
 # Test executable for the frozen-soil pieces of the Richards solve
 add_executable(test_soil_water_movement
     test_soil_water_movement.cpp

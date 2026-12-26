@@ -177,6 +177,27 @@ KELM_EXTERN void kELMSetBgcCellForcing(kELMType elm, const double *ndep, const d
 KELM_EXTERN void kELMSetCellCO2(kELMType elm, const double *co2_ppmv, int ncell,
                                 kELMErrorCode *status);
 
+/// Transient land use (ELM flanduse_timeseries, dynpftFileMod): the natural
+/// patches' weights on their column in the two years bracketing the date, as
+/// fractions, by natural patch. The first call turns the feature on: every
+/// kELMRunStep then starts by interpolating the weights to its cal_* clock.
+/// Call it again when the bracketing years change. The weights in force
+/// before the first step (kELMSetWtcol) must be those of the clock at init
+/// (kELMInterpDynPftWeights). SP mode only: refused with BGC or crop.
+KELM_EXTERN void kELMSetDynPftSlices(kELMType elm, const double *lower, const double *upper,
+                                     int np, kELMErrorCode *status);
+
+/// The weights kELMRunStep would form from two slices for a clock reading
+/// (365-day calendar), on host arrays; needs no model handle.
+KELM_EXTERN void kELMInterpDynPftWeights(const double *lower, const double *upper, int n,
+                                         int month, int day, int tod, double *wt,
+                                         kELMErrorCode *status);
+
+/// The natural patches' weights now (mean == 0), or their mean over the
+/// history interval so far (mean != 0; the current ones before its first step).
+KELM_EXTERN void kELMGetDynPftWeights(kELMType elm, int mean, double *wt, int np,
+                                      kELMErrorCode *status);
+
 /// Satellite phenology's monthly weights for a date (0-based months), as
 /// kELMRunStep forms them. For checks and drivers that need them alone.
 KELM_EXTERN void kELMPhenologyWeights(int month, int day, int *m1, int *m2, double *w1,

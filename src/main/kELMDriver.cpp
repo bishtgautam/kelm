@@ -20,6 +20,7 @@
 #include "kELM.h"
 #include "main/ELMImpl.h"
 #include "main/kELMBgc.h"
+#include "dyn_subgrid/dynSubgridDriver.h"
 #include "utils/Validation.h"
 
 // Complete the opaque handle type (same bridge as kELM.cpp / History.cpp).
@@ -371,6 +372,11 @@ kELMErrorCode RunStep(_p_kELM &e, kELMType h, const kELMStepInputs &in) {
   // during the step (C6 probe: the 06:00-local start falls on ELM's step).
   e.stepTod = in.cal_tod;
 
+  // Transient land use: the step's patch weights, before anything reads them.
+  // ELM: dynSubgridDriverMod :: dynSubgrid_driver
+  const bool dynPft = e.dynPftOn && e.anyKernelActive;
+  if (dynPft) DynSubgridBegin(e, in.cal_month, in.cal_day, in.cal_tod, in.dtime);
+
   // Root water stress: btran from this step's soil state, before any kernel.
   if (in.root_stress)
     if (!S.soil(KELM_K_NONE, [&](kELMErrorCode *s) { kELMComputeSoilMoistStressNatural(h, s); })) return S.st;
@@ -427,6 +433,7 @@ kELMErrorCode RunStep(_p_kELM &e, kELMType h, const kELMStepInputs &in) {
         })) return S.st;
     S.timerStop(KELM_TIMER_ECOSYSDYN);
   }
+  if (dynPft) DynSubgridRestoreInactive(e);
   if (in.do_albedo) {
     S.timerStart(KELM_TIMER_SURFALB);
     if (!S.soil(KELM_K_NONE, [&](kELMErrorCode *s) { kELMComputeSurfaceAlbedoNatural(h, s); })) return S.st;

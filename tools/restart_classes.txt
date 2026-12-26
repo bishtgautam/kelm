@@ -155,6 +155,14 @@ SCRATCH natpatch:parveg natpatch:fsr_* natpatch:fsds_* natpatch:errsoi_patch
 SCRATCH natpatch:rootr_patch
 
 # ---------------------------------------------------------------------------
+# Transient land use (DynPftData). The weights are a function of the date: the
+# host reads the slices and sets natpatch:wtcol for the restart date at init.
+# ---------------------------------------------------------------------------
+INIT    dynpft:wt_lower dynpft:wt_upper
+STATE   dynpft:wtcol_hist
+SCRATCH dynpft:qflx_* dynpft:keep_*
+
+# ---------------------------------------------------------------------------
 # Crop-only patch members (CropPatchData; crop plan C6-C9). ELM restarts
 # n_irrig_steps_left and irrig_rate (VegetationDataType veg_wf).
 # ---------------------------------------------------------------------------
