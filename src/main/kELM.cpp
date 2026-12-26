@@ -3294,13 +3294,15 @@ void SatellitePhenologySurface(kELMType elm, const KELM::ColumnSurfaceRef &s, in
 
 void PhotosynForcingSurface(kELMType elm, const KELM::ColumnSurfaceRef &s, int nstep, int t10_period,
                             double declin, double co2_ppmv) {
-  (void)elm;
     KELM::PhotosynForcingData d;
     d.numPatches = s.np;
     d.nstep = nstep;
     d.t10_period = t10_period;
     d.declin = declin;
     d.co2_ppmv = co2_ppmv;
+    d.co2_per_cell = elm->co2PerCell;
+    d.co2_cell     = elm->cell.forc_co2;
+    d.col_gridcell = s.col.col_gridcell;
     d.patch_column = s.patch.patch_column;
     d.lat_rad   = s.patch.lat_rad;
     d.max_dayl  = s.patch.max_dayl;
@@ -4163,6 +4165,15 @@ void kELMComputePhotosynForcingNatural(kELMType elm, int nstep, int t10_period,
   } catch (...) {
     *status = KELM_ERR_INTERNAL;
   }
+}
+
+void kELMSetCellCO2(kELMType elm, const double *co2_ppmv, int ncell, kELMErrorCode *status) {
+  if (elm == nullptr || co2_ppmv == nullptr || status == nullptr) {
+    if (status) *status = KELM_ERR_INVALID_ARGUMENT;
+    return;
+  }
+  KELM::SetView1D(elm->cell.forc_co2, co2_ppmv, ncell, status);
+  if (*status == KELM_SUCCESS) elm->co2PerCell = true;
 }
 
 void kELMAllocateCells(kELMType elm, int numCells, kELMErrorCode *status) {

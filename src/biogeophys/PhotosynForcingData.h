@@ -16,13 +16,16 @@ struct PhotosynForcingData {
   int nstep = 0;
   int t10_period = 0;
   double declin = 0.0;
-  double co2_ppmv = 0.0;
+  double co2_ppmv = 0.0;       // every cell's CO2, unless co2_per_cell
+  bool co2_per_cell = false;   // CO2 from co2_cell, by the column's gridcell
 
   DECLARE_DEVICE_VIEW(1DI4,   patch_column);
   DECLARE_DEVICE_VIEW(1DReal, lat_rad);
   DECLARE_DEVICE_VIEW(1DReal, max_dayl);
   DECLARE_DEVICE_VIEW(1DReal, t_ref2m);
   DECLARE_DEVICE_VIEW(1DReal, forc_pbot);   // per COLUMN
+  DECLARE_DEVICE_VIEW(1DI4,   col_gridcell); // per COLUMN; read with co2_per_cell only
+  DECLARE_DEVICE_VIEW(1DReal, co2_cell);    // per CELL [ppmv]; read with co2_per_cell only
 
   DECLARE_DEVICE_VIEW(1DReal, t10);         // in/out: running mean
   DECLARE_DEVICE_VIEW(1DReal, dayl_factor);

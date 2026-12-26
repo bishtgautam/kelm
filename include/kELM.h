@@ -89,7 +89,7 @@ typedef struct {
   double dtime;           ///< step length [s]
   double declinp1;        ///< solar declination of the next radiation step [rad]
   double declin;          ///< solar declination of this step [rad]: ELM's declin, at get_curr_calday() (day length)
-  double co2_ppmv;        ///< atmospheric CO2 for photosynthesis [ppmv]
+  double co2_ppmv;        ///< atmospheric CO2 for photosynthesis [ppmv]; unused after kELMSetCellCO2
   double dayspyr;         ///< days in the current year (BGC; ELM get_days_per_year)
   /// ELM's InitDaylength declinations (elm_initialize: the clock at init and
   /// one step before it), read on bgc_first_step only.
@@ -169,6 +169,13 @@ KELM_EXTERN void kELMFinishBgcParams(kELMType elm, kELMErrorCode *status);
 KELM_EXTERN void kELMSetBgcCellForcing(kELMType elm, const double *ndep, const double *pdep,
                                        const double *hdm, const double *lnfm, int ncell,
                                        kELMErrorCode *status);
+
+/// Atmospheric CO2 per owned cell [ppmv] (kELMAllocateCells order), as ELM's
+/// co2_type = 'diagnostic' takes it from the coupler. The first call makes
+/// photosynthesis read these values instead of kELMStepInputs.co2_ppmv; kept
+/// until the next call. Not restarted: call it before every kELMRunStep.
+KELM_EXTERN void kELMSetCellCO2(kELMType elm, const double *co2_ppmv, int ncell,
+                                kELMErrorCode *status);
 
 /// Satellite phenology's monthly weights for a date (0-based months), as
 /// kELMRunStep forms them. For checks and drivers that need them alone.

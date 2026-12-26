@@ -39,7 +39,8 @@ double Daylength(double lat, double decl) {
 inline void ComputePhotosynForcing(const PhotosynForcingData &d) {
   using namespace PhotoForcCon;
   const double decl = d.declin;
-  const double co2 = d.co2_ppmv;
+  const double co2_all = d.co2_ppmv;
+  const bool co2_per_cell = d.co2_per_cell;
   // ELM's running mean: val = ((accper-1)*val + field)/accper, accper =
   // min(nstep, period). ELM updates at the END of each step from nstep 1 on
   // (elm_driver: if (nstep > 0)); this runs at the START of the next step,
@@ -63,6 +64,8 @@ inline void ComputePhotosynForcing(const PhotosynForcingData &d) {
         if (c < 0) return;
         const double pbot = d.forc_pbot(c);
         d.oair(p) = O2_MOLAR * pbot;
+        // ELM: lnd_import, pco2bot = co2_ppmv_val * 1e-6 * pbot
+        const double co2 = co2_per_cell ? d.co2_cell(d.col_gridcell(c)) : co2_all;
         d.cair(p) = co2 * 1.0e-6 * pbot;
       });
   Kokkos::fence();

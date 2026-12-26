@@ -36,6 +36,8 @@ struct CellData {
   // 6-13 dust wet1, dry1, ..., wet4, dry4). AerosolFluxes indexes it by
   // number: a permutation puts dust where black carbon belongs.
   DECLARE_DEVICE_VIEW(2DReal, forc_aer)    // ELM: atm2lnd_vars%forc_aer_grc — (n, NFORCAER) [kg/m2/s]
+  // Read only once kELMSetCellCO2 has been called (ELM co2_type = diagnostic).
+  DECLARE_DEVICE_VIEW(1DReal, forc_co2)    // ELM: x2l Sa_co2diag (co2_ppmv_val) — CO2 mole fraction [ppmv]
 
   // ── Derived on the device (ForcingDerived) ──────────────────────────
   DECLARE_DEVICE_VIEW(1DReal, forc_rho)    // ELM: top_as%rhobot — air density [kg/m³]
@@ -105,6 +107,7 @@ struct CellData {
     ALLOCATE_DEVICE_VIEW(forc_solad,  Array2DReal, n, NUMRAD)
     ALLOCATE_DEVICE_VIEW(forc_solai,  Array2DReal, n, NUMRAD)
     ALLOCATE_DEVICE_VIEW(forc_aer,    Array2DReal, n, NFORCAER)
+    ALLOCATE_DEVICE_VIEW(forc_co2,    Array1DReal, n)
     ALLOCATE_DEVICE_VIEW(forc_rho,    Array1DReal, n)
     ALLOCATE_DEVICE_VIEW(coszen,      Array1DReal, n)
     ALLOCATE_DEVICE_VIEW(lat_rad,     Array1DReal, n)
