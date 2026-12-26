@@ -4201,7 +4201,7 @@ void kELMAllocateBgc(kELMType elm, int nlevdecomp, int nlevdecomp_full,
                      kELMErrorCode *status) {
   if (elm == nullptr || status == nullptr || nlevdecomp <= 0 ||
       nlevdecomp_full < nlevdecomp || ndecomp_pools <= 0 ||
-      ndecomp_cascade_transitions <= 0) {
+      ndecomp_cascade_transitions <= 0 || elm->dynPftOn) {  // BGC first: its land-use containers follow
     if (status) *status = KELM_ERR_INVALID_ARGUMENT;
     return;
   }

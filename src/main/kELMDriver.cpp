@@ -383,6 +383,8 @@ kELMErrorCode RunStep(_p_kELM &e, kELMType h, const kELMStepInputs &in) {
   // Transient land use: the step's patch weights, before anything reads them.
   // ELM: dynSubgridDriverMod :: dynSubgrid_driver
   const bool dynPft = e.dynPftOn && e.anyKernelActive;
+  if (dynPft && S.bgcOn())
+    if (!S.soilBgc(KELM_K_BGC, [&] { BgcDynSubgridInit(e, NaturalBgcSurface(e), in); })) return S.st;
   if (dynPft) DynSubgridBegin(e, in.cal_month, in.cal_day, in.cal_tod, in.dtime);
 
   // Root water stress: btran from this step's soil state, before any kernel.

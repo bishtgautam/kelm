@@ -82,6 +82,9 @@ CONTAINERS = [
     ('CropPatchData.h',        'CropColumnData',       'cropColumn',    'cropcolumn'),
     # Transient land use. Unallocated unless kELMSetDynPftSlices ran.
     ('DynPftData.h',           'DynPftData',           'dynPft',        'dynpft'),
+    # Its BGC part: unallocated unless BGC is on too.
+    ('DynPftBgcData.h',        'DynPftBgcPatchData',   'dynPftBgcPatch',  'dynbgcpatch'),
+    ('DynPftBgcData.h',        'DynPftBgcColumnData',  'dynPftBgcColumn', 'dynbgccol'),
 ]
 # Tags whose views take their restart class from another tag's lines in
 # restart_classes.txt (same type, same physics, different entities).
@@ -129,6 +132,10 @@ KIND_OF_EXTENT = {
     ('cropcolumn',   'nc'):                'CROPCOL',
     ('dynpft',   'numPatches'):            'NATPATCH',
     ('dynpft',   'numColumns'):            'NATCOL',
+    ('dynbgcpatch', 'n'):                  'NATPATCH',
+    ('dynbgcpatch', 'np'):                 'NATPATCH',
+    ('dynbgccol',   'n'):                  'NATCOL',
+    ('dynbgccol',   'nc'):                 'NATCOL',
 }
 
 # Views holding rank-local subgrid indices, whatever their extent.

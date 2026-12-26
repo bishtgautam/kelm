@@ -9375,6 +9375,15 @@ module kelm_mod
       integer(c_int)        :: status
     end subroutine kELMSetDynPftSlices_C
 
+    subroutine kELMSetDynPftBgcForcing_C(elm, wtgcell, harvest_rate, nc, status) &
+        bind(C, name="kELMSetDynPftBgcForcing")
+      import :: c_ptr, c_int, c_double
+      type(c_ptr), value    :: elm
+      real(c_double)        :: wtgcell(*), harvest_rate(*)
+      integer(c_int), value :: nc
+      integer(c_int)        :: status
+    end subroutine kELMSetDynPftBgcForcing_C
+
     subroutine kELMInterpDynPftWeights_C(lower, upper, n, month, day, tod, wt, status) &
         bind(C, name="kELMInterpDynPftWeights")
       import :: c_int, c_double
@@ -17495,6 +17504,13 @@ contains
     integer(c_int), intent(out) :: status
     call kELMSetDynPftSlices_C(elm%ptr, lower, upper, int(size(lower), c_int), status)
   end subroutine kELMSetDynPftSlices
+
+  subroutine kELMSetDynPftBgcForcing(elm, wtgcell, harvest_rate, status)
+    type(kELMType), intent(in) :: elm
+    real(c_double), contiguous, intent(in) :: wtgcell(:), harvest_rate(:)
+    integer(c_int), intent(out) :: status
+    call kELMSetDynPftBgcForcing_C(elm%ptr, wtgcell, harvest_rate, int(size(wtgcell), c_int), status)
+  end subroutine kELMSetDynPftBgcForcing
 
   subroutine kELMInterpDynPftWeights(lower, upper, month, day, tod, wt, status)
     real(c_double), contiguous, intent(in) :: lower(:), upper(:)

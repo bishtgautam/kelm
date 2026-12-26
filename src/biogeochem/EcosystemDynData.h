@@ -31,6 +31,7 @@
 #include "biogeochem/VegStructUpdateImpl.h"
 #include "biogeochem/CropImpl.h"
 #include "data_types/CropPatchData.h"
+#include "data_types/DynPftBgcData.h"
 #include "biogeochem/CH4Impl.h"
 #include "biogeochem/SoilLittDecompImpl.h"
 #include "biogeochem/VerticalProfileImpl.h"
@@ -97,6 +98,15 @@ struct CropBgcRef {
   bool on = false;
   CropPatchData patch;    // by crop patch: the index of the BgcPatchData passed with it
   CropColumnData column;  // by crop column
+};
+
+/// Transient land use on the surface the drivers run on: `on` turns on the
+/// harvest and deforestation-fire branches. Never on for the crop surface.
+// kELM-only: ELM asks run_has_transient_landcover and get_do_harvest
+struct DynPftBgcRef {
+  bool on = false;
+  DynPftBgcPatchData patch;    // by natural patch
+  DynPftBgcColumnData column;  // by natural column
 };
 
 /// The step's clock.
@@ -212,6 +222,10 @@ struct BgcInputs {
   DECLARE_DEVICE_VIEW(1DReal, fsa)             // ELM: solarabs_vars%fsa_patch — absorbed solar radiation [W/m2]
   DECLARE_DEVICE_VIEW(1DReal, eflx_lwrad_net)  // ELM: veg_ef%eflx_lwrad_net — net longwave radiation [W/m2]
   DECLARE_DEVICE_VIEW(1DReal, eflx_soil_grnd)  // ELM: veg_ef%eflx_soil_grnd — soil heat flux [W/m2]
+
+  // Transient land use: null unless kELMSetDynPftSlices ran. Host only, so
+  // the kernels that capture BgcInputs do not carry its views.
+  const DynPftBgcRef *dynPft = nullptr;  // kELM-only: the model's land-use containers
 
   BgcInputs() = default;
   BgcInputs(int numPatches, int numColumns) {

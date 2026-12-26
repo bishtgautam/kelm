@@ -8,7 +8,8 @@
 /// dynpftFileMod): one column per landunit, so soil and snow states need no
 /// adjustment, and of the conserved stores only canopy water moves.
 ///
-/// SP mode only: ELM's patch and column state updaters for BGC are not ported.
+/// With BGC, RunStep also moves C, N and P (kELMBgc.cpp BgcDynSubgridInit
+/// before the weights change, BgcStepBegin after). Not with prognostic crop.
 
 #include "kELM.h"
 #include "main/ELMImpl.h"
@@ -37,6 +38,43 @@ double CanopyWaterColumn(int p0, int np, const Array1DReal &h2ocan, const Array1
   return sum;
 }
 
+/// BGC: save every patch's prior weight and what an inactive one keeps, or
+/// (save false) give it back to the inactive patches.
+// kELM-only: ELM's filters skip an inactive patch
+void KeepBgcPatch(_p_kELM &e, bool save) {
+  const DynPftBgcPatchData d = e.dynPftBgcPatch;
+  const Array1DReal wtcol = e.naturalPatch.wtcol;
+  const Array1DI4 active = e.naturalPatch.patch_active;
+  const auto cs = e.bgcPatch.canopy;
+  const VegCarbonFlux cf = e.bgcPatch.cf;
+  Kokkos::parallel_for("DynPftKeepBgc", e.numNaturalPatches, KOKKOS_LAMBDA(const int p) {
+    if (save)
+      d.prior_wtcol(p) = wtcol(p);
+    else if (active(p) != 0)
+      return;
+    auto keep = [&](const Array1DReal &copy, const Array1DReal &v) {
+      if (save)
+        copy(p) = v(p);
+      else
+        v(p) = copy(p);
+    };
+    keep(d.keep_tlai, cs.tlai);
+    keep(d.keep_tsai, cs.tsai);
+    keep(d.keep_htop, cs.htop);
+    keep(d.keep_hbot, cs.hbot);
+    keep(d.keep_elai, cs.elai);
+    keep(d.keep_esai, cs.esai);
+    keep(d.keep_tempavg_agnpp, cf.tempavg_agnpp);
+    keep(d.keep_tempavg_bgnpp, cf.tempavg_bgnpp);
+    keep(d.keep_annavg_agnpp, cf.annavg_agnpp);
+    keep(d.keep_annavg_bgnpp, cf.annavg_bgnpp);
+    if (save)
+      d.keep_frac_veg_nosno_alb(p) = cs.frac_veg_nosno_alb(p);
+    else
+      cs.frac_veg_nosno_alb(p) = d.keep_frac_veg_nosno_alb(p);
+  });
+}
+
 } // namespace
 
 void DynSubgridBegin(_p_kELM &e, int month, int day, int tod, double dtime) {
@@ -61,6 +99,7 @@ void DynSubgridBegin(_p_kELM &e, int month, int day, int tod, double dtime) {
   const Array1DI4 itype = P.patch_itype, fvn = P.frac_veg_nosno;
   const Array1DReal elai = P.elai, esai = P.esai, tlai = P.tlai, tsai = P.tsai, htop = P.htop;
   const Array1DReal fwet = P.fwet, fsun = P.fsun, t_veg = P.t_veg, t_ref2m = P.t_ref2m;
+  if (e.bgcAllocated) KeepBgcPatch(e, true);
   Kokkos::parallel_for("DynPftInterp", np, KOKKOS_LAMBDA(const int p) {
     const double wt = InterpSlices(d.wt_lower(p), d.wt_upper(p), wt1);
     const int active = wt > 0.0 ? 1 : 0;
@@ -122,6 +161,7 @@ void DynSubgridRestoreInactive(_p_kELM &e) {
     t_ref2m(p) = d.keep_t_ref2m(p);
     fvn(p) = d.keep_frac_veg_nosno(p);
   });
+  if (e.bgcAllocated) KeepBgcPatch(e, false);
   // ELM: lnd2atmMod :: lnd2atm, qflx_rofliq_grc = c2g(qflx_runoff) - qflx_liq_dynbal.
   // History only: the coupler's runoff components do not carry it, as in ELM.
   const Array1DReal runoff = e.naturalCol.qflx_runoff;
@@ -138,7 +178,7 @@ extern "C" {
 void kELMSetDynPftSlices(kELMType elm, const double *lower, const double *upper, int np,
                          kELMErrorCode *status) {
   if (!KELM::ValidateInputsWithData(elm, lower, status)) return;
-  if (upper == nullptr || elm->bgcAllocated || elm->cropAllocated) {
+  if (upper == nullptr || elm->cropAllocated) {
     *status = KELM_ERR_INVALID_ARGUMENT;
     return;
   }
@@ -152,6 +192,15 @@ void kELMSetDynPftSlices(kELMType elm, const double *lower, const double *upper,
       // ELM: TemperatureType :: InitCold, t_ref2m = 283 K. An inactive patch
       // keeps it, and its 10-day mean runs on it.
       Kokkos::deep_copy(elm->naturalPatch.t_ref2m, 283.0);
+      if (elm->bgcAllocated) {
+        elm->dynPftBgcPatch = KELM::DynPftBgcPatchData(elm->numNaturalPatches);
+        elm->dynPftBgcColumn = KELM::DynPftBgcColumnData(elm->numNaturalColumns, elm->bgcDims.nlevdecomp_full);
+        elm->dynPftBgcRef.on = true;
+        elm->dynPftBgcRef.patch = elm->dynPftBgcPatch;
+        elm->dynPftBgcRef.column = elm->dynPftBgcColumn;
+        elm->bgcIn.dynPft = &elm->dynPftBgcRef;
+        KELM::RegisterBgcHistoryDynPft(*elm);
+      }
       KELM::HistoryEnableDynPft(*elm);
       elm->dynPftOn = true;
     }
@@ -159,6 +208,22 @@ void kELMSetDynPftSlices(kELMType elm, const double *lower, const double *upper,
     if (*status != KELM_SUCCESS) return;
     KELM::SetView1D(elm->dynPft.wt_upper, upper, np, status);
   } catch (...) { *status = KELM_ERR_INTERNAL; }
+}
+
+void kELMSetDynPftBgcForcing(kELMType elm, const double *wtgcell, const double *harvest_rate, int nc,
+                             kELMErrorCode *status) {
+  if (!KELM::ValidateInputsWithData(elm, wtgcell, status)) return;
+  if (harvest_rate == nullptr || !elm->dynPftOn || !elm->bgcAllocated) {
+    *status = KELM_ERR_INVALID_ARGUMENT;
+    return;
+  }
+  if (nc != elm->numNaturalColumns) {
+    *status = KELM_ERR_SIZE_MISMATCH;
+    return;
+  }
+  KELM::SetView1D(elm->dynPftBgcColumn.wtgcell, wtgcell, nc, status);
+  if (*status != KELM_SUCCESS) return;
+  KELM::SetView1D(elm->dynPftBgcColumn.harvest_rate, harvest_rate, nc, status);
 }
 
 void kELMInterpDynPftWeights(const double *lower, const double *upper, int n, int month,

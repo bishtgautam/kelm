@@ -148,7 +148,7 @@ void GapMortality(BgcPatchData &pat, BgcColumnData &col, const BgcInputs &in, co
 void StateUpdate2(BgcPatchData &pat, BgcColumnData &col, const BgcClock &clk, const BgcInputs &in,
                   const BgcParams &p, const CropBgcRef &crop = CropBgcRef());
 // ELM: WoodProductsMod :: WoodProducts
-void WoodProducts(BgcColumnData &col, const BgcClock &clk);
+void WoodProducts(BgcColumnData &col, const BgcInputs &in, const BgcClock &clk);
 // ELM: CropHarvestPoolsMod :: CropHarvestPools
 void CropHarvestPools(BgcColumnData &col, const BgcClock &clk, const CropBgcRef &crop = CropBgcRef());
 /// Group (f) in ELM's order.

@@ -12,6 +12,7 @@
 #include "kELM.h"
 #include "main/ELMImpl.h"
 #include "main/HistData.h"
+#include "dyn_subgrid/dynSubgridDriver.h"
 
 #include <stdexcept>
 #include <string>
@@ -121,6 +122,37 @@ void RegisterBgcHistoryFields(_p_kELM &elm) {
 #undef KELM_BGC_HIST_1
 #undef KELM_BGC_HIST_2
 #undef KELM_BGC_HIST_MISSING
+}
+
+/// The fields of BgcHistory.inc's missing list that only transient land use
+/// fills. ELM's DWT_CONV_CFLUX_DRIBBLED is left out: ELM never sets it.
+// ELM: GridcellDataType grc_cf/nf/pf_init, ColumnDataType col_cf/nf/pf_init, VegetationDataType veg_cf/nf/pf_init, CNStateType :: InitHistory
+void RegisterBgcHistoryDynPft(_p_kELM &elm) {
+  const DynPftBgcPatchData &h = elm.dynPftBgcPatch;
+  const DynPftBgcColumnData &d = elm.dynPftBgcColumn;
+#define F(name, level, view, units, ln, rule, act)                                                  \
+  RegisterBgcHistoryField(elm, name, HistLevel::level, Slice1(view, -1), "", units, ln, AvgFlag::AVG, \
+                          BgcSurfaceRule::rule, act)
+  F("DWT_CONV_CFLUX_GRC", COL, elm.bgcColumn.cf.base.dwt_conv_flux, "gC/m^2/s",
+    "conversion C flux (immediate loss to atm) (0 at all times except first timestep of year)", CELL, true);
+  F("DWT_SLASH_CFLUX", COL, d.c.dwt_slash_flux, "gC/m^2/s", "slash C flux to litter and CWD due to land use",
+    ZERO, true);
+  F("DWT_CONV_NFLUX_GRC", COL, elm.bgcColumn.nf.base.dwt_conv_flux, "gN/m^2/s",
+    "conversion C flux (immediate loss to atm) (0 at all times except first timestep of year)", CELL, true);
+  F("DWT_SLASH_NFLUX", COL, d.n.dwt_slash_flux, "gN/m^2/s", "slash N flux to litter and CWD due to land use",
+    ZERO, true);
+  F("DWT_CONV_PFLUX_GRC", COL, elm.bgcColumn.pf.base.dwt_conv_flux, "gP/m^2/s",
+    "conversion C flux (immediate loss to atm) (0 at all times except first timestep of year)", CELL, true);
+  F("DWT_SLASH_PFLUX", COL, d.p.dwt_slash_flux, "gP/m^2/s", "slash P flux to litter and CWD due to land use",
+    ZERO, true);
+  F("WOOD_HARVESTC", PATCH_TO_COL, h.wood_harvestc, "gC/m^2/s", "wood harvest carbon (to product pools)", ZERO,
+    true);
+  F("WOOD_HARVESTN", PATCH_TO_COL, h.wood_harvestn, "gN/m^2/s", "wood harvest N (to product pools)", ZERO,
+    true);
+  F("WOOD_HARVESTP", PATCH_TO_COL, h.wood_harvestp, "gP/m^2/s", "wood harvest P (to product pools)", ZERO,
+    false);
+  F("LFC2", COL, d.lfc2, "per sec", "conversion area fraction of BET and BDT that burned", ZERO, true);
+#undef F
 }
 
 namespace {

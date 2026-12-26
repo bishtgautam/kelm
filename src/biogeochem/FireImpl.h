@@ -4,9 +4,9 @@
 /// @file FireImpl.h
 /// Burned area and fire fluxes (ELM FireMod, Li et al. 2012, 2013, 2014),
 /// kELM BGC plan B4 group (g). No crop: the crop branches are ported (they
-/// read the `crop` PFT column) but never taken. No transient land cover:
-/// the deforestation-fire branches (dtrotr, lfc, fbac) are not ported; a
-/// run with transient land cover must not use these kernels.
+/// read the `crop` PFT column) but never taken. The deforestation-fire
+/// branches (dtrotr, lfc, fbac) run with transient land cover only
+/// (FireClock::transient).
 ///
 /// On 1x1_brazil, tropical trees weigh more than 0.6 of the column, so the
 /// burned area is baf_crop + baf_peatf = 0 (no crop, peatf_lf = 0) at every
@@ -40,6 +40,8 @@ constexpr double FIRE_BOREALAT = 40.0;
 constexpr double FIRE_LFUEL = 75.0;
 constexpr double FIRE_UFUEL = 1050.0;
 constexpr double FIRE_G0 = 0.05;
+// ELM: FireMod :: FireArea cli_scale [1/day]
+constexpr double FIRE_CLI_SCALE = 0.035;
 constexpr double FIRE_CROPFIRE_A1 = 0.3;
 constexpr double FIRE_BOREAL_PEATFIRE_C = 4.2e-5;
 constexpr double FIRE_NON_BOREAL_PEATFIRE_C = 0.001;
@@ -111,16 +113,23 @@ struct FireColumnForcing {
   double wf;          // ELM: col_ws%wf
   double wf2;         // ELM: col_ws%wf2
   double tsoi17;      // ELM: col_es%t_soi17cm [K]
+  double prec10 = 0.0; // ELM: top_af%prec10d [mm/s], read with transient land cover only
 };
 
 /// The clock fields FireArea and FireFluxes read.
 // kELM-only: ELM timeinfoMod year_curr, mon_curr, day_curr, secs_curr, nstep_mod
 struct FireClock {
   int kyr, kmo, kda, mcsec, nstep;
+  bool transient = false;  // ELM: dynSubgridControlMod run_has_transient_landcover()
+  double dt = 0.0;         // ELM: dtime_mod [s]
+  double dayspyr = 0.0;    // ELM: dayspyr_mod
+  /// 00Z on 1 January, when the weights do not change.
+  // kELM-only: a test ELM repeats in FireArea and FireFluxes
+  KOKKOS_INLINE_FUNCTION bool newYear() const { return kmo == 1 && kda == 1 && mcsec == 0; }
 };
 
 /// Burned area of column c, whose patches are k0 .. k0+np-1 in ELM's order.
-// ELM: FireMod :: FireArea (one column; transient land cover off)
+// ELM: FireMod :: FireArea (one column)
 KOKKOS_INLINE_FUNCTION
 void FireAreaColumn(int c, int k0, int np, const BgcPatchData &pat, const BgcColumnData &col,
                     const Kokkos::View<FirePftParams *> &fire_pft, const Array1DI4 &itype,
@@ -179,6 +188,7 @@ void FireAreaColumn(int c, int k0, int np, const BgcPatchData &pat, const BgcCol
   cn.wtlf(c) = 0.0;
   cn.trotr1(c) = 0.0;
   cn.trotr2(c) = 0.0;
+  if (clk.transient) cn.dtrotr(c) = 0.0;
   const double gdp = cn.gdp_lf(c);
   for (int k = k0; k < k0 + np; ++k) {
     const FirePftParams &pp = fire_pft(itype(k));
@@ -195,6 +205,8 @@ void FireAreaColumn(int c, int k0, int np, const BgcPatchData &pat, const BgcCol
         cn.trotr1(c) = cn.trotr1(c) + wt * fo.wttopounit;
       if ((pp.needleleaf == 0 && pp.evergreen == 0 && pp.climatezone == 1 && pp.woody == 1.0) && wt > 0.0)
         cn.trotr2(c) = cn.trotr2(c) + wt * fo.wttopounit;
+      if (clk.transient && pp.needleleaf == 0 && pp.climatezone == 1 && pp.woody == 1.0 && cnp.lfpftd(k) > 0.0)
+        cn.dtrotr(c) = cn.dtrotr(c) + cnp.lfpftd(k) * fo.wttopounit;
       col.cs.rootc(c) =
           col.cs.rootc(c) + (pat.cs.base.froot(k) + pat.cs.base.froot_storage(k) + pat.cs.base.froot_xfer(k) +
                              pat.cs.base.deadcroot(k) + pat.cs.base.deadcroot_storage(k) +
@@ -237,6 +249,17 @@ void FireAreaColumn(int c, int k0, int np, const BgcPatchData &pat, const BgcCol
         }
       }
       cn.fd(c) = cn.fd(c) + pp.fd_pft * wt * FIRE_SECSPHR / (1.0 - cn.cropf(c));
+    }
+  }
+  // The year's converted fraction of tropical broadleaf trees: ELM's weights
+  // change by the same amount every step but the year's first.
+  if (clk.transient) {
+    if (cn.dtrotr(c) > 0.0) {
+      if (clk.newYear()) cn.lfc(c) = 0.0;
+      if (clk.kmo == 1 && clk.kda == 1 && clk.mcsec == clk.dt)
+        cn.lfc(c) = cn.dtrotr(c) * clk.dayspyr * FIRE_SECSPDAY / clk.dt;
+    } else {
+      cn.lfc(c) = 0.0;
     }
   }
   cn.baf_crop(c) = 0.0;
@@ -308,6 +331,29 @@ void FireAreaColumn(int c, int k0, int np, const BgcPatchData &pat, const BgcCol
       cn.farea_burned(c) = Kokkos::min(
           1.0, (s * s) * cn.lgdp1(c) * cn.lpop(c) * cn.nfire(c) * FIRE_PI * Lb_lf + cn.baf_crop(c) + cn.baf_peatf(c));
     }
+    if (clk.transient) {
+      const double t1 = cn.trotr1(c), t2 = cn.trotr2(c);
+      if (t1 + t2 > 0.6) {
+        if (clk.newYear() || cn.dtrotr(c) <= 0.0) {
+          cn.fbac1(c) = 0.0;
+          cn.farea_burned(c) = cn.baf_crop(c) + cn.baf_peatf(c);
+        } else {
+          auto unit = [](double x) { return Kokkos::max(0.0, Kokkos::min(1.0, x)); };
+          const double cri = (4.0 * t1 + 1.8 * t2) / (t1 + t2);
+          const double cli =
+              Kokkos::pow(unit((cri - fo.prec60 * FIRE_SECSPDAY) / cri), 0.5) *
+              Kokkos::pow(unit((cri - fo.prec10 * FIRE_SECSPDAY) / cri), 0.5) *
+              Kokkos::max(0.0005,
+                          Kokkos::min(1.0, 19.0 * cn.dtrotr(c) * clk.dayspyr * FIRE_SECSPDAY / clk.dt - 0.001)) *
+              unit((0.25 - (fo.forc_rain + fo.forc_snow) * FIRE_SECSPHR) / 0.25);
+          cn.farea_burned(c) = cli * (FIRE_CLI_SCALE / FIRE_SECSPDAY) + cn.baf_crop(c) + cn.baf_peatf(c);
+          cn.fbac1(c) = Kokkos::max(0.0, cli * (FIRE_CLI_SCALE / FIRE_SECSPDAY) - 2.0 * cn.lfc(c) / clk.dt);
+        }
+        cn.fbac(c) = cn.fbac1(c) + cn.baf_crop(c) + cn.baf_peatf(c);
+      } else {
+        cn.fbac(c) = cn.farea_burned(c);
+      }
+    }
   } else {
     cn.farea_burned(c) = Kokkos::min(1.0, cn.baf_crop(c) + cn.baf_peatf(c));
   }
@@ -321,10 +367,13 @@ void FireAreaColumn(int c, int k0, int np, const BgcPatchData &pat, const BgcCol
 }
 
 /// The fraction of patch k's pools that burns this step.
-// kELM-only: the first statements of ELM's FireFluxes patch loop (no transient land cover)
+// kELM-only: the first statements of ELM's FireFluxes patch loop
 KOKKOS_INLINE_FUNCTION
-double FireFluxesFraction(int c, const FirePftParams &pp, const CNStateColumn &cn) {
-  if (FireIsNatural(pp) && cn.cropf(c) < 1.0) return (cn.farea_burned(c) - cn.baf_crop(c)) / (1.0 - cn.cropf(c));
+double FireFluxesFraction(int c, const FirePftParams &pp, const CNStateColumn &cn, bool transient) {
+  if (FireIsNatural(pp) && cn.cropf(c) < 1.0) {
+    const double burned = transient ? cn.fbac(c) : cn.farea_burned(c);
+    return (burned - cn.baf_crop(c)) / (1.0 - cn.cropf(c));
+  }
   if (cn.cropf(c) > 0.0) return cn.baf_crop(c) / cn.cropf(c);
   return 0.0;
 }
@@ -385,9 +434,9 @@ void FireFluxesElement(int p, double f, const FirePftParams &pp, double mveg_dst
 // ELM: FireMod :: FireFluxes (the patch loop)
 KOKKOS_INLINE_FUNCTION
 void FireFluxesPatch(int p, int c, const FirePftParams &pp, const BgcPatchData &pat, const CNStateColumn &cn,
-                     int spinup_state, double spinup_mortality_factor) {
+                     int spinup_state, double spinup_mortality_factor, bool transient = false) {
   const double m_veg = spinup_state == 1 ? spinup_mortality_factor : 1.0;
-  const double f = FireFluxesFraction(c, pp, cn);
+  const double f = FireFluxesFraction(c, pp, cn, transient);
   const double cco = pp.cc_other;
   FireFluxesElement(p, f, pp, m_veg, m_veg, m_veg, m_veg, pat.cs.base, pat.cf.base);
   pat.cf.m_gresp_storage_to_fire(p) = pat.cs.gresp_storage(p) * f * cco;
@@ -475,7 +524,7 @@ void FireDecompElement(int c, int nlevdecomp, double f, double baf_crop_sc, bool
     }
 }
 
-// ELM: FireMod :: FireFluxes (the column loop, transient land cover off)
+// ELM: FireMod :: FireFluxes (the column loop)
 KOKKOS_INLINE_FUNCTION
 void FireFluxesColumn(int c, int nlevdecomp, double latdeg, int spinup_state, int kyr, const DecompCascadeCon &con,
                       const DecompRateParamsCN &dec, const BgcColumnData &col) {
@@ -490,6 +539,20 @@ void FireFluxesColumn(int c, int nlevdecomp, double latdeg, int spinup_state, in
     col.cf.somc_fire(c) = col.cs.base.totsom(c) * cn.baf_peatf(c) * 6.0 / 33.9;
   } else {
     col.cf.somc_fire(c) = cn.baf_peatf(c) * 2.2e3;
+  }
+}
+
+/// The converted trees burned this step (lfc2), taken off the year's lfc.
+// ELM: FireMod :: FireFluxes (the transient_landcover column loop)
+KOKKOS_INLINE_FUNCTION
+void FireDeforestationColumn(int c, const FireClock &clk, const CNStateColumn &cn, const Array1DReal &lfc2) {
+  lfc2(c) = 0.0;
+  if (clk.newYear()) return;
+  if (cn.trotr1(c) + cn.trotr2(c) > 0.6 && cn.dtrotr(c) > 0.0 && cn.lfc(c) > 0.0 && cn.fbac1(c) == 0.0) {
+    const double burned = cn.farea_burned(c) - cn.baf_crop(c) - cn.baf_peatf(c);
+    lfc2(c) = Kokkos::max(0.0, Kokkos::min(cn.lfc(c), burned / 2.0 * clk.dt)) /
+              (cn.dtrotr(c) * clk.dayspyr * FIRE_SECSPDAY / clk.dt) / clk.dt;
+    cn.lfc(c) = cn.lfc(c) - Kokkos::max(0.0, Kokkos::min(cn.lfc(c), burned * clk.dt / 2.0));
   }
 }
 

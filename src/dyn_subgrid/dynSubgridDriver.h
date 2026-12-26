@@ -16,6 +16,9 @@ void DynSubgridRestoreInactive(_p_kELM &e);
 /// History.cpp: point QFLX_LIQ_DYNBAL and QRUNOFF at the transient fields.
 void HistoryEnableDynPft(_p_kELM &e);
 
+/// BgcHistory.cpp: register the BGC fields only transient land use fills.
+void RegisterBgcHistoryDynPft(_p_kELM &e);
+
 } // namespace KELM
 
 #endif // KELM_DYN_SUBGRID_DRIVER_H

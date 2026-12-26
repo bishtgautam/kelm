@@ -203,8 +203,8 @@ void ColDecompPoolsLeached(int c, int nlevdecomp, int npools, const Array1DReal 
   }
 }
 
-/// Bulk carbon; no erosion, no BeTR, no PFLOTRAN. hrv_xsmrpool_to_atm (0
-/// without harvest) is left out of nee. Runs after col_cf_summary_for_ch4,
+/// Bulk carbon; no erosion, no BeTR, no PFLOTRAN. hrv_xsmrpool_to_atm is 0
+/// without harvest. Runs after col_cf_summary_for_ch4,
 /// whose lithr and somhr give hr before it recomputes them.
 // ELM: ColumnDataType :: col_cf_Summary (one column, isotope 'bulk')
 KOKKOS_INLINE_FUNCTION
@@ -243,7 +243,7 @@ void ColCfSummaryColumn(int c, int nlevdecomp, int npools, int ntrans, const Dec
   f.dwt_loss(c) = f.dwt_conv_flux(c);
   cf.nep(c) = cf.gpp(c) - cf.er(c);
   cf.nbp(c) = cf.nep(c) - f.fire_loss(c) - f.dwt_loss(c) - f.product_loss(c);
-  cf.nee(c) = -cf.nep(c) + f.fire_loss(c) + f.dwt_loss(c) + f.product_loss(c);
+  cf.nee(c) = -cf.nep(c) + f.fire_loss(c) + f.dwt_loss(c) + f.product_loss(c) + cf.hrv_xsmrpool_to_atm(c);
   cf.landuseflux(c) = f.dwt_loss(c) + f.product_loss(c);
   cf.landuptake(c) = cf.nee(c) - cf.landuseflux(c);
   cf.cwdc_hr(c) = 0.0;

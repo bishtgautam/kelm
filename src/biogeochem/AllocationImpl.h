@@ -40,6 +40,11 @@ struct AllocPftParams {
   double fcur;    // ELM: veg_vp%fcur
   double nstor;   // ELM: veg_vp%nstor
   double br_xr;   // ELM: veg_vp%br_xr
+  // Transient land use: where lost and harvested dead stem goes.
+  double pconv;       // ELM: pftvarcon pconv
+  double pprod10;     // ELM: pftvarcon pprod10
+  double pprod100;    // ELM: pftvarcon pprod100
+  double pprodharv10; // ELM: pftvarcon pprodharv10
 };
 
 /// New stem C per new leaf C (f3), shared by phases 1 and 3, which write

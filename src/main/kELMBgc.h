@@ -42,6 +42,12 @@ void BgcStepErrorsReset(_p_kELM &e);
 /// ELM's clock during the step (the step's END: get_curr_date, get_nstep).
 BgcClock BgcClockOf(const kELMStepInputs &in);
 
+/// Transient land use, before the step's weights change: alt_calc, and the
+/// vertical profiles of every patch on the old weights, which place the
+/// litter of the area lost (BgcStepBegin moves it).
+// ELM: elm_driver :: elm_drv (alt_calc, decomp_vertprofiles with inactive patches)
+void BgcDynSubgridInit(_p_kELM &e, const BgcSurfaceRef &s, const kELMStepInputs &in);
+
 /// Top of the step, before the biophysics: alt_calc, BeginColCBalance/N/P,
 /// UpdateDaylength (skipped on the first step after initialization).
 // ELM: elm_driver :: elm_drv (alt_calc, BeginColCBalance, UpdateDaylength)

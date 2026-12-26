@@ -11,6 +11,7 @@
 #include "biogeophys/ActiveLayerImpl.h"
 #include "biogeophys/DaylengthImpl.h"
 #include "biogeophys/HydrologyNoDrainageCNImpl.h"
+#include "dyn_subgrid/dynConsBiogeochemImpl.h"
 #include "utils/Validation.h"
 
 #include <Kokkos_Core.hpp>
@@ -81,16 +82,12 @@ void RefreshBgcWork(_p_kELM &e, const BgcSurfaceRef &s) {
   Kokkos::fence();
 }
 
-} // namespace
-
-// ELM: elm_driver :: elm_drv (alt_calc, BeginColCBalance, UpdateDaylength)
-void BgcStepBegin(_p_kELM &e, const BgcSurfaceRef &s, const kELMStepInputs &in) {
-  const BgcClock clk = BgcClockOf(in);
-  RefreshBgcWork(e, s);
+/// Active layer thickness of every column. Not idempotent on the step that
+/// rolls the year's maximum: once per step.
+// ELM: ActiveLayerMod :: alt_calc
+void AltCalc(_p_kELM &e, const BgcSurfaceRef &s, const BgcClock &clk) {
   const BgcBiophysColumn &bp = s.bgcColumn->biophys;
-  const int nc = s.nc;
-
-  // alt_calc, on the soil temperature the previous step left. ELM rolls the
+  // On the soil temperature the previous step left. ELM rolls the
   // year's maximum at the first step of 1 January (north) or 1 July (south):
   // the step whose end is one step past midnight.
   AltCalcData a;
@@ -109,12 +106,74 @@ void BgcStepBegin(_p_kELM &e, const BgcSurfaceRef &s, const kELMStepInputs &in) 
   a.altmax_indx = bp.altmax_indx;
   a.altmax_lastyear_indx = bp.altmax_lastyear_indx;
   a.altmax_ever_indx = bp.altmax_ever_indx;
-  Kokkos::parallel_for("AltCalc", nc, KOKKOS_LAMBDA(const int c) { AltCalcColumn(c, a); });
+  Kokkos::parallel_for("AltCalc", s.nc, KOKKOS_LAMBDA(const int c) { AltCalcColumn(c, a); });
   Kokkos::fence();
+}
+
+/// The C, N and P the step's weight change moves, onto patches and columns.
+/// Needs the old weights in dynPftBgcPatch.prior_wtcol and the profiles of
+/// BgcDynSubgridInit; bgcIn holds the new weights.
+// ELM: dynSubgridDriverMod :: dynSubgrid_driver (dyn_cnbal_patch, CarbonStateUpdateDynPatch, NitrogenStateUpdateDynPatch, PhosphorusStateUpdateDynPatch)
+void BgcDynCnbalPatch(_p_kELM &e, const BgcSurfaceRef &s, double dt) {
+  const DynPftBgcPatchData dp = s.bgcIn->dynPft->patch;
+  const DynPftBgcColumnData dc = s.bgcIn->dynPft->column;
+  const BgcPatchData P = *s.bgcPatch;
+  const BgcColumnData C = *s.bgcColumn;
+  const auto itype = s.bgcIn->itype, pfirst = s.bgcIn->col_pfirst, npatch = s.bgcIn->col_npatches;
+  const auto wtcol = s.bgcIn->wtcol;
+  const auto pft = e.bgcPar.pft;
+  const auto phen_pft = e.bgcPar.phen_pft;
+  const int nlevdecomp = s.bgcColumn->dims.nlevdecomp;
+  // ELM: CanopyStateVarsInit and the psnsun, psnsha lines of dyn_cnbal_patch
+  const auto laisun = s.patch.laisun, laisha = s.patch.laisha;
+  const auto psnsun = s.patch.photoCN.psnsun, psnsha = s.patch.photoCN.psnsha;
+  Kokkos::parallel_for("DynCnbalPatchInit", s.np, KOKKOS_LAMBDA(const int p) {
+    if (wtcol(p) > 0.0 && dp.prior_wtcol(p) == 0.0) {
+      laisun(p) = 0.0;
+      laisha(p) = 0.0;
+      psnsun(p) = 0.0;
+      psnsha(p) = 0.0;
+    }
+  });
+  Kokkos::parallel_for("DynCnbalPatch", s.nc, KOKKOS_LAMBDA(const int c) {
+    ZeroDwtColumn(c, nlevdecomp, dc.c, C.cf.base);
+    ZeroDwtColumn(c, nlevdecomp, dc.n, C.nf.base);
+    ZeroDwtColumn(c, nlevdecomp, dc.p, C.pf.base);
+    for (int p = pfirst(c); p < pfirst(c) + npatch(c); ++p)
+      DynCnbalPatch(c, p, itype(p), dp.prior_wtcol(p), wtcol(p), dc.wtgcell(c), nlevdecomp, dt, pft(itype(p)),
+                    phen_pft(itype(p)), P, C, dc);
+    StateUpdateDynPatchColumn(c, nlevdecomp, dt, dc.c, C.cs.base);
+    StateUpdateDynPatchColumn(c, nlevdecomp, dt, dc.n, C.ns.base);
+    StateUpdateDynPatchColumn(c, nlevdecomp, dt, dc.p, C.ps.base);
+  });
+  Kokkos::fence();
+}
+
+} // namespace
+
+void BgcDynSubgridInit(_p_kELM &e, const BgcSurfaceRef &s, const kELMStepInputs &in) {
+  RefreshBgcWork(e, s);
+  AltCalc(e, s, BgcClockOf(in));
+  GatherBgcInputs(*s.bgcIn, s.col, s.patch, e.cell, *s.bgcColumn, in.co2_ppmv);
+  DecompVertProfiles(*s.bgcPatch, *s.bgcColumn, *s.bgcIn, e.bgcPar);
+  Kokkos::fence();
+}
+
+// ELM: elm_driver :: elm_drv (alt_calc, BeginColCBalance, UpdateDaylength)
+void BgcStepBegin(_p_kELM &e, const BgcSurfaceRef &s, const kELMStepInputs &in) {
+  const BgcClock clk = BgcClockOf(in);
+  const BgcBiophysColumn &bp = s.bgcColumn->biophys;
+  const int nc = s.nc;
+  const bool dynPft = s.bgcIn->dynPft && s.bgcIn->dynPft->on;
+  if (!dynPft) {  // else BgcDynSubgridInit did both, before the weights changed
+    RefreshBgcWork(e, s);
+    AltCalc(e, s, clk);
+  }
 
   // ELM's top-of-step state summaries (veg, p2c, column), then the balance.
   // The p2c reads the patch weights and topology from bgcIn.
   GatherBgcInputs(*s.bgcIn, s.col, s.patch, e.cell, *s.bgcColumn, in.co2_ppmv);
+  if (dynPft) BgcDynCnbalPatch(e, s, clk.dt);
   BgcStateSummary(*s.bgcPatch, *s.bgcColumn, *s.bgcIn, e.bgcPar, s.crop);
   BeginColBalance(*s.bgcColumn);
 

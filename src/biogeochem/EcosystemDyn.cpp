@@ -18,6 +18,8 @@
 #include "biogeochem/NitrogenStateUpdate2Impl.h"
 #include "biogeochem/PhosphorusStateUpdate2Impl.h"
 #include "biogeochem/WoodProductsImpl.h"
+#include "dyn_subgrid/dynHarvest.h"
+#include "dyn_subgrid/dynHarvestImpl.h"
 #include "biogeochem/GrowthRespImpl.h"
 #include "biogeochem/MaintenanceRespImpl.h"
 #include "biogeochem/PhosphorusStateUpdate1Impl.h"
@@ -1168,8 +1170,8 @@ void StateUpdate2(BgcPatchData &pat, BgcColumnData &col, const BgcClock &clk, co
                        KOKKOS_LAMBDA(int c) { StateUpdate2Column(c, nlevdecomp, dt, C.ps.base, C.pf.base); });
   Kokkos::parallel_for("PhosphorusStateUpdate2Patch", NumPatches(pat),
                        KOKKOS_LAMBDA(int k) { PhosphorusStateUpdate2Patch(k, P, dt); });
-  // CarbonStateUpdate2h, NitrogenStateUpdate2h, PhosphorusStateUpdate2h:
-  // without wood harvest only their crop lines move anything.
+  // The crop lines of CarbonStateUpdate2h, NitrogenStateUpdate2h and
+  // PhosphorusStateUpdate2h; their wood harvest is dynHarvest.cpp's.
   if (crop.on) {
     const CropPatchData cr = crop.patch;
     auto crop_pft = p.crop_pft;
@@ -1183,9 +1185,18 @@ void StateUpdate2(BgcPatchData &pat, BgcColumnData &col, const BgcClock &clk, co
   }
 }
 
-void WoodProducts(BgcColumnData &col, const BgcClock &clk) {
+void WoodProducts(BgcColumnData &col, const BgcInputs &in, const BgcClock &clk) {
   const BgcColumnData C = col;
   const double dt = clk.dt;
+  if (in.dynPft && in.dynPft->on) {
+    const DynPftBgcColumnData d = in.dynPft->column;
+    Kokkos::parallel_for("WoodProductsHarvest", NumColumns(col), KOKKOS_LAMBDA(int c) {
+      WoodProductsColumn(c, dt, C.cs.base, C.cf.base, d.c.hrv_deadstem_to_prod10(c), d.c.hrv_deadstem_to_prod100(c));
+      WoodProductsColumn(c, dt, C.ns.base, C.nf.base, d.n.hrv_deadstem_to_prod10(c), d.n.hrv_deadstem_to_prod100(c));
+      WoodProductsColumn(c, dt, C.ps.base, C.pf.base, d.p.hrv_deadstem_to_prod10(c), d.p.hrv_deadstem_to_prod100(c));
+    });
+    return;
+  }
   Kokkos::parallel_for("WoodProducts", NumColumns(col), KOKKOS_LAMBDA(int c) {
     WoodProductsColumn(c, dt, C.cs.base, C.cf.base);
     WoodProductsColumn(c, dt, C.ns.base, C.nf.base);
@@ -1216,7 +1227,8 @@ void EcosystemDynGroupF(BgcPatchData &pat, BgcColumnData &col, const BgcInputs &
                         const BgcClock &clk, const CropBgcRef &crop) {
   GapMortality(pat, col, in, p, clk, crop);
   StateUpdate2(pat, col, clk, in, p, crop);
-  WoodProducts(col, clk);
+  if (in.dynPft && in.dynPft->on) CNHarvest(pat, col, in, p, clk);  // with the StateUpdate2h routines
+  WoodProducts(col, in, clk);
   CropHarvestPools(col, clk, crop);
 }
 
@@ -1233,11 +1245,16 @@ void FireArea(BgcPatchData &pat, BgcColumnData &col, const BgcInputs &in, const 
   const DecompRateParamsCN dec = p.decomp;
   const int spinup_state = p.spinup_state;
   const int nlevdecomp = col.dims.nlevdecomp;
-  const FireClock fc{clk.year, clk.month, clk.day, clk.secs, clk.nstep};
+  FireClock fc{clk.year, clk.month, clk.day, clk.secs, clk.nstep};
+  fc.transient = in.dynPft && in.dynPft->on;
+  fc.dt = clk.dt;
+  fc.dayspyr = clk.dayspyr;
+  const auto prec10 = col.biophys.prec10d;
   Kokkos::parallel_for("FireArea", NumColumns(col), KOKKOS_LAMBDA(int c) {
-    const FireColumnForcing fo{I.forc_t(c),    I.forc_rh(c),   I.forc_wind(c), I.forc_rain(c), I.forc_snow(c),
+    FireColumnForcing fo{I.forc_t(c),    I.forc_rh(c),   I.forc_wind(c), I.forc_rain(c), I.forc_snow(c),
                                I.prec60(c),    I.forc_hdm(c),  I.forc_lnfm(c), I.lat(c),       I.latdeg(c),
                                I.wttopounit(c), I.fsat(c),     I.wf(c),        I.wf2(c),       I.t_soi17cm(c)};
+    if (fc.transient) fo.prec10 = prec10(c);
     FireAreaColumn(c, I.col_pfirst(c), I.col_npatches(c), P, C, fire_pft, I.itype, I.wtcol, I.btran2, fo, fc, fp,
                    spinup_state, nlevdecomp, dz, con, dec);
   });
@@ -1254,8 +1271,9 @@ void FireFluxes(BgcPatchData &pat, BgcColumnData &col, const BgcInputs &in, cons
   const double smf = p.fire.spinup_mortality_factor;
   const int nlevdecomp = col.dims.nlevdecomp;
   const int kyr = clk.year;
+  const bool transient = in.dynPft && in.dynPft->on;
   Kokkos::parallel_for("FireFluxes", NumPatches(pat), KOKKOS_LAMBDA(int k) {
-    FireFluxesPatch(k, I.patch_column(k), fire_pft(I.itype(k)), P, C.cnstate, spinup_state, smf);
+    FireFluxesPatch(k, I.patch_column(k), fire_pft(I.itype(k)), P, C.cnstate, spinup_state, smf, transient);
   });
   // ELM loops patches, then levels; per (column, level) that is patch order.
   Kokkos::parallel_for("FireFluxesLitter", NumColumns(col), KOKKOS_LAMBDA(int c) {
@@ -1265,6 +1283,15 @@ void FireFluxes(BgcPatchData &pat, BgcColumnData &col, const BgcInputs &in, cons
   Kokkos::parallel_for("FireFluxesColumn", NumColumns(col), KOKKOS_LAMBDA(int c) {
     FireFluxesColumn(c, nlevdecomp, I.latdeg(c), spinup_state, kyr, con, dec, C);
   });
+  if (transient) {
+    FireClock fc{clk.year, clk.month, clk.day, clk.secs, clk.nstep};
+    fc.transient = true;
+    fc.dt = clk.dt;
+    fc.dayspyr = clk.dayspyr;
+    const auto lfc2 = in.dynPft->column.lfc2;
+    Kokkos::parallel_for("FireDeforestation", NumColumns(col),
+                         KOKKOS_LAMBDA(int c) { FireDeforestationColumn(c, fc, C.cnstate, lfc2); });
+  }
 }
 
 void CarbonStateUpdate3(BgcPatchData &pat, BgcColumnData &col, const BgcClock &clk) {
@@ -1391,6 +1418,7 @@ void BgcSummary(BgcPatchData &pat, BgcColumnData &col, const BgcInputs &in, cons
     VegNutrientFluxSummaryPatch(k, P.pf.base, P.pf.nutrient, crop_on, cr.pf.base);
     VegNutrientStateSummaryPatch(k, P.ps.base, P.ps.nutrient, iscft, cr.ps.base);
   });
+  if (in.dynPft && in.dynPft->on) VegSummaryHarvest(pat, col, in);
   Kokkos::parallel_for("veg_summary_p2c", NumColumns(col), KOKKOS_LAMBDA(int c) {
     const int k0 = I.col_pfirst(c), np = I.col_npatches(c);
     const auto &w = I.wtcol;

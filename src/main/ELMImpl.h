@@ -21,6 +21,7 @@
 #include "data_types/BgcColumnData.h"
 #include "data_types/CropPatchData.h"
 #include "data_types/DynPftData.h"
+#include "data_types/DynPftBgcData.h"
 #include "biogeochem/EcosystemDynData.h"
 #include "biogeochem/DUSTImpl.h"
 
@@ -198,6 +199,10 @@ struct _p_kELM {
   // weights change every step (dyn_subgrid/dynSubgridDriver.cpp).
   DynPftData dynPft;
   bool dynPftOn = false;
+  // Its BGC part; the BGC drivers reach the same views through bgcIn.dynPft.
+  DynPftBgcPatchData dynPftBgcPatch;
+  DynPftBgcColumnData dynPftBgcColumn;
+  DynPftBgcRef dynPftBgcRef;
   // Which soil surface the natural members hold now (crop plan C5, owner
   // option (a)): 0 natural, 1 crop. Only SwapSoilSurface changes it; every
   // public entry outside a seeding block or a crop stage sees 0.

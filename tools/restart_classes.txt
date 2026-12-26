@@ -161,6 +161,11 @@ SCRATCH natpatch:rootr_patch
 INIT    dynpft:wt_lower dynpft:wt_upper
 STATE   dynpft:wtcol_hist
 SCRATCH dynpft:qflx_* dynpft:keep_*
+# Its BGC part. ELM restarts the seed states (grc_cs%seedc, ...); every flux
+# is formed in the step that reads it, and the host sets the other two at init.
+STATE   dynbgccol:c.seed dynbgccol:n.seed dynbgccol:p.seed
+INIT    dynbgccol:wtgcell dynbgccol:harvest_rate
+SCRATCH dynbgccol:* dynbgcpatch:*
 
 # ---------------------------------------------------------------------------
 # Crop-only patch members (CropPatchData; crop plan C6-C9). ELM restarts

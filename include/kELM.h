@@ -196,9 +196,17 @@ KELM_EXTERN void kELMSetCellCO2(kELMType elm, const double *co2_ppmv, int ncell,
 /// kELMRunStep then starts by interpolating the weights to its cal_* clock.
 /// Call it again when the bracketing years change. The weights in force
 /// before the first step (kELMSetWtcol) must be those of the clock at init
-/// (kELMInterpDynPftWeights). SP mode only: refused with BGC or crop.
+/// (kELMInterpDynPftWeights). With BGC, call it after
+/// kELMAllocateBgc and follow it with kELMSetDynPftBgcForcing. Refused with crop.
 KELM_EXTERN void kELMSetDynPftSlices(kELMType elm, const double *lower, const double *upper,
                                      int np, kELMErrorCode *status);
+
+/// BGC with transient land use, by natural column: the column's weight on its
+/// gridcell, and the year's wood harvest, the sum of ELM's five harvest types
+/// [1/yr] (0 where ELM has do_cn_harvest false). Call it before the first
+/// step and when the harvest year changes; not restarted.
+KELM_EXTERN void kELMSetDynPftBgcForcing(kELMType elm, const double *wtgcell, const double *harvest_rate,
+                                         int nc, kELMErrorCode *status);
 
 /// The weights kELMRunStep would form from two slices for a clock reading
 /// (365-day calendar), on host arrays; needs no model handle.

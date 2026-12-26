@@ -259,6 +259,8 @@ const char *const kPftNames[] = {
     "fm_lstem",  "fm_lroot",   "fm_root",    "fm_droot",  "fm_other",  "slatop",    "dsladlai",
     "z0mr",      "displar",    "dwood",      "bendresist", "vegshape", "stocking",  "taper",
     "iscft",     "laimx",      "ztopmx",     "sai_lai",
+    // Transient land use: AllocPftParams.
+    "pconv",     "pprod10",    "pprod100",   "pprodharv10",
     // Crop phenology (crop plan C7): CropPftParams.
     "percrop",   "planttemp",  "minplanttemp", "gddmin",  "hybgdd",    "lfemerg",   "grnfill",
     "mxmat",     "baset",      "mxtmp",      "manunitro", "presharv",  "fyield",    "convfact",
@@ -300,6 +302,10 @@ BgcParamStatus SetPft(BgcParams &p, const std::string &m, const double *v, int n
   if (m == "fcur") a(&AllocPftParams::fcur);
   if (m == "nstor") a(&AllocPftParams::nstor);
   if (m == "br_xr") a(&AllocPftParams::br_xr);
+  if (m == "pconv") a(&AllocPftParams::pconv);
+  if (m == "pprod10") a(&AllocPftParams::pprod10);
+  if (m == "pprod100") a(&AllocPftParams::pprod100);
+  if (m == "pprodharv10") a(&AllocPftParams::pprodharv10);
   // PhenologyPftParams (the litter split also in FirePftParams)
   if (m == "evergreen") { ph(&PhenologyPftParams::evergreen); fi(&FirePftParams::evergreen); }
   if (m == "season_decid") ph(&PhenologyPftParams::season_decid);
