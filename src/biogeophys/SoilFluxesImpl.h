@@ -322,10 +322,8 @@ static void SoilFluxes(SoilFluxesData &d) {
         for (int j_fort = -NLEVSNO + 1; j_fort <= 0; ++j_fort) {
           if (j_fort >= snl_val + 1 && j_fort < 1) {
             const int bp = j_fort + NLEVSNO - 1; // binary position
-            if (!is_urb_wr) {
-              errsoi -= fse * (d.t_soisno(c, bp) - d.tssbef(c, bp))
-                           / d.fact(c, bp);
-            }
+            errsoi -= fse * (d.t_soisno(c, bp) - d.tssbef(c, bp))
+                         / d.fact(c, bp);
           }
         }
 
@@ -991,14 +989,12 @@ void SoilFluxesUrbanColumn(const int c, const SoilFluxesData &d) {
       errsoi += d.eflx_building_heat(c);
     }
 
-    // Snow layer contributions (skip for wall/roof)
+    // Snow layer contributions; roofs carry snow, walls have snl = 0
     for (int j_fort = -NLEVSNO + 1; j_fort <= 0; ++j_fort) {
       if (j_fort >= snl_val + 1 && j_fort < 1) {
         const int bp = j_fort + NLEVSNO - 1;
-        if (!is_urb_wr) {
-          errsoi -= fse * (d.t_soisno(c, bp) - d.tssbef(c, bp))
-                       / d.fact(c, bp);
-        }
+        errsoi -= fse * (d.t_soisno(c, bp) - d.tssbef(c, bp))
+                     / d.fact(c, bp);
       }
     }
 
