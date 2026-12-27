@@ -21,6 +21,9 @@
 /// CanopyFluxes resets it to btran0 (0) on the patches it runs; a patch
 /// outside that filter (bare, or no exposed leaves) keeps its old value, as
 /// in ELM.
+///
+/// Under plant hydraulics btran is the canopy solve's output: here ELM leaves
+/// it at 0, which also zeroes rootr, and still computes btran2.
 #ifndef KELM_SOIL_MOIST_STRESS_IMPL_H
 #define KELM_SOIL_MOIST_STRESS_IMPL_H
 
@@ -36,6 +39,7 @@ inline void CalcRootMoistStress(const RootStressData &d) {
   const double tcold = TFRZ + d.tc_stress;
   const double btran0 = d.btran0;
   const bool cn = d.btran2.data() != nullptr;  // BGC mode
+  const bool phs = d.hydrstress;
 
   Kokkos::parallel_for(
       "RootStress", d.numPatches, KOKKOS_LAMBDA(const int p) {
@@ -79,7 +83,7 @@ inline void CalcRootMoistStress(const RootStressData &d) {
               1.0);
 
           d.rootr(p, j) = d.rootfr(p, j) * rresis;
-          btran += Kokkos::fmax(d.rootr(p, j), 0.0);
+          if (!phs) btran += Kokkos::fmax(d.rootr(p, j), 0.0);
 
           if (cn) {
             // ELM: SoilMoistStressMod :: calc_root_moist_stress_clm45default (btran2)

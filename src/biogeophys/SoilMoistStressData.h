@@ -19,6 +19,7 @@ struct RootStressData {
   int numPatches = 0;
   double tc_stress = 0.0;   ///< critical soil temperature offset [C]
   double btran0 = 0.0;      ///< threshold below which rootr is zeroed
+  bool hydrstress = false;  ///< ELM: use_hydrstress — leave btran and rootr at 0, btran2 as ever
 
   // -- patch topology --
   DECLARE_DEVICE_VIEW(1DI4, patch_column);

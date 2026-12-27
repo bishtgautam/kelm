@@ -2828,6 +2828,22 @@ module kelm_mod
       integer(c_int)     :: status
     end subroutine kELMSetUsePhotosynthesis_C
 
+    subroutine kELMSetUseHydrStress_C(elm, status) &
+        bind(C, name="kELMSetUseHydrStress")
+      import :: c_ptr, c_int
+      type(c_ptr), value :: elm
+      integer(c_int)     :: status
+    end subroutine kELMSetUseHydrStress_C
+
+    subroutine kELMSetHydrStressPftParams_C(elm, values, sz, status) &
+        bind(C, name="kELMSetHydrStressPftParams")
+      import :: c_ptr, c_int
+      type(c_ptr), value :: elm
+      type(c_ptr), value :: values
+      integer(c_int)     :: sz(2)
+      integer(c_int)     :: status
+    end subroutine kELMSetHydrStressPftParams_C
+
     subroutine kELMSetRsubTopGlobalmax_C(elm, value, status) &
         bind(C, name="kELMSetRsubTopGlobalmax")
       import :: c_ptr, c_int, c_double
@@ -11926,6 +11942,21 @@ contains
     integer(c_int), intent(out) :: status
     call kELMSetUsePhotosynthesis_C(elm%ptr, enable, status)
   end subroutine kELMSetUsePhotosynthesis
+
+  ! Plant hydraulics (ELM use_hydrstress), on for the rest of the run.
+  subroutine kELMSetUseHydrStress(elm, status)
+    type(kELMType), intent(in) :: elm
+    integer(c_int), intent(out) :: status
+    call kELMSetUseHydrStress_C(elm%ptr, status)
+  end subroutine kELMSetUseHydrStress
+
+  subroutine kELMSetHydrStressPftParams(elm, values, sz, status)
+    type(kELMType), intent(in) :: elm
+    real(c_double), target, intent(in) :: values(*)
+    integer(c_int), intent(in) :: sz(2)
+    integer(c_int), intent(out) :: status
+    call kELMSetHydrStressPftParams_C(elm%ptr, c_loc(values), sz, status)
+  end subroutine kELMSetHydrStressPftParams
 
   ! Photosynthesis' CN branch (BGC mode, nu_com 'RD'); use_cn 0 is SP.
   subroutine kELMSetRsubTopGlobalmax(elm, value, status)

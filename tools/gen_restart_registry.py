@@ -114,6 +114,7 @@ KIND_OF_EXTENT = {
     # Shared surface structs (ThermalLayerData, SnowSoilColumnData) take
     # their entity count as `n`; the container they sit in says what it is.
     ('natcol',   'n'):                     'NATCOL',
+    ('natpatch', 'n'):                     'NATPATCH',
     ('cell',     'n'):                     'CELL',
     ('urban',    'n'):                     'URBLUN',
     ('lakecol',  'nc'):                    'LAKECOL',
@@ -127,6 +128,7 @@ KIND_OF_EXTENT = {
     ('cropcol',      'numColumns'):        'CROPCOL',
     ('cropcol',      'n'):                 'CROPCOL',
     ('croppatch',    'numPatches'):        'CROPPATCH',
+    ('croppatch',    'n'):                 'CROPPATCH',
     ('cropbgcpatch', 'n'):                 'CROPPATCH',
     ('cropbgccol',   'n'):                 'CROPCOL',
     ('crop',         'n'):                 'CROPPATCH',

@@ -12,6 +12,7 @@
 #include "biogeophys/SnowSnicarAgeData.h"
 #include "data_types/NaturalPatchData.h"
 #include "biogeophys/PhotosynthesisImpl.h"
+#include "biogeophys/PhotosynthesisHydraulicStressImpl.h"
 #include "data_types/SharedKernelMetadata.h"
 #include "data_types/CellData.h"
 #include "data_types/UrbanData.h"
@@ -305,6 +306,9 @@ struct _p_kELM {
   // a run that has not been given photosynthesis parameters behaves exactly as
   // it did. Turning it on is a deliberate act, like kelm_do_albedo.
   bool usePhotosynthesis = false;
+  // ELM: use_hydrstress. Set by kELMSetUseHydrStress, which allocates the phs
+  // members of the natural (and crop) patches and columns.
+  bool useHydrStress = false;
 
   // --- SNICAR: snow radiative transfer and grain aging ---
   //
@@ -445,6 +449,24 @@ struct _p_kELM {
     cropAux.dust = DustNaturalData(np, nc);
     cropCol.use_finetop = naturalCol.use_finetop;
     cropAllocated = true;
+  }
+
+  /// Turn plant hydraulics on: allocate its state on each soil surface, at
+  /// ELM's cold start for vegwp. ELM gives smp_l and hk_l none; the first soil
+  /// water solve sets them before a canopy is active, and CLM's fallback
+  /// covers a start file that lacks them.
+  // ELM: CanopyStateType :: InitCold (vegwp)
+  void EnableHydrStress() {
+    if (useHydrStress) return;
+    auto on = [](NaturalColumnData &c, NaturalPatchData &q, int nc, int np) {
+      q.phs.Allocate(np);
+      c.phs.Allocate(nc);
+      Kokkos::deep_copy(q.phs.vegwp, PhsCon::VEGWP_COLD);
+      Kokkos::deep_copy(c.phs.smp_l, -1000.0);
+    };
+    on(naturalCol, naturalPatch, numNaturalColumns, numNaturalPatches);
+    if (cropAllocated) on(cropCol, cropPatch, numCropColumns, numCropPatches);
+    useHydrStress = true;
   }
 
   /// Exchange the natural soil surface's members with the crop surface's

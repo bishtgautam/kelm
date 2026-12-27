@@ -214,6 +214,7 @@ struct HistKernel2D {
   bool cell_value;   // the natural column's value whatever the cell holds
   // BGC profiles (bgc_h0_rules.txt): these landunits count as 0 in the mean.
   bool lake_zero, glc_zero, urb_zero;
+  double off_val;    // what they hold instead of 0 (a cold-start constant)
   const Real *csrc;  // the crop surface's twin of src, or null
   long cs0, cs1;
 };

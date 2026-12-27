@@ -193,7 +193,7 @@ void Accumulate2D(const HistKernel2D &k, const HistSubField &f, const Entries &e
       if (k.csrc != nullptr) v = k.csrc[m * k.cs0 + l * k.cs1];
     } else if ((s == HIST_SURF_LAKE && k.lake_zero) || (s == HIST_SURF_GLACIER && k.glc_zero) ||
                (s >= HIST_SURF_URBAN && k.urb_zero)) {
-      v = 0.0;
+      v = k.off_val;
     }
     const int seen = (cnt(i, l) > 0.0) ? 1 : 0;
     // An average skips a missing sample. For MAX and MIN it counts when it is

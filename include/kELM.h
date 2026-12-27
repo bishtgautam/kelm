@@ -2096,6 +2096,20 @@ KELM_EXTERN void kELMSetWoody(kELMType elm, const double *values,
 KELM_EXTERN void kELMSetUsePhotosynthesis(kELMType elm, int enable,
                                             kELMErrorCode *status);
 
+/// Turn on plant hydraulics (ELM: use_hydrstress), for good: CanopyFluxes then
+/// solves stomata and plant water potential together, btran and transpiration
+/// are its results, and roots take up water by potential difference. Call it
+/// once, after kELMAllocateCrop if there is crop, and before the history
+/// fields are activated or a restart is read. It needs photosynthesis on.
+KELM_EXTERN void kELMSetUseHydrStress(kELMType elm, kELMErrorCode *status);
+
+/// Set the plant hydraulics parameters per patch (P, 14), in order: kmax,
+/// psi50 and ck, each for sunlit leaf, shaded leaf, xylem and root; krmax;
+/// froot_leaf.
+KELM_EXTERN void kELMSetHydrStressPftParams(kELMType elm, const double *values,
+                                              const int size[2],
+                                              kELMErrorCode *status);
+
 /// Set the fourteen PFT parameters that are uniform across all PFTs, in order:
 /// fnr, act25, kcha, koha, cpha, vcmaxha, jmaxha, tpuha, lmrha, vcmaxhd,
 /// jmaxhd, tpuhd, lmrhd, lmrse.

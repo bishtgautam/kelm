@@ -1350,6 +1350,32 @@ void RegisterDustFields(_p_kELM &elm) {
 /// the getter name. That check is what catches fields which are allocated on
 /// naturalCol/naturalPatch but that nothing on the coupled path ever writes;
 /// see QDRAI/QDRAI_PERCH below for the two that failed it.
+/// Plant hydraulics' field, registered once it is on, so a run without it has
+/// the same masterlist as before. ELM sets vegwp on every patch at the cold
+/// start and changes it only under a canopy: lake, glacier and urban hold the
+/// cold-start value, and it counts in the cell mean.
+// ELM: CanopyStateType :: InitHistory (VEGWP)
+void RegisterHydrStressHistory(_p_kELM &elm) {
+  const Array2DReal wp = elm.naturalPatch.phs.vegwp;
+  HistFieldDef f;
+  f.name = "VEGWP";
+  f.units = "mm";
+  f.long_name = "vegetation water matric potential for sun/sha canopy,xyl,root segments";
+  f.level = HistLevel::PATCH_TO_COL;
+  f.default_active = true;
+  f.bgc_src = wp.data();
+  f.bgc_s0 = static_cast<long>(wp.stride(0));
+  f.bgc_s1 = static_cast<long>(wp.stride(1));
+  f.bgc_nlev = NVEGWCS;
+  f.levdim = "nvegwcs";
+  f.lake_rule = LakeRule::CONST;
+  f.glc_rule = GlacierRule::CONST;
+  f.urban_rule = UrbanRule::CONST;
+  f.lake_const = f.glc_const = f.urban_const = PhsCon::VEGWP_COLD;
+  elm.hist.by_name[f.name] = elm.hist.masterlist.size();
+  elm.hist.masterlist.push_back(std::move(f));
+}
+
 void RegisterAllHistoryFields(_p_kELM &elm) {
   {
     HistoryData &h = elm.hist;
@@ -1783,6 +1809,8 @@ void RegisterAllHistoryFields(_p_kELM &elm) {
   RegisterUrbanRulesLate(elm);
   RegisterGlacierRules(elm);
   RegisterDustFields(elm);
+  // The crop surface's second registration comes after this is on.
+  if (elm.useHydrStress) RegisterHydrStressHistory(elm);
 }
 
 void RegisterBgcHistoryFields(_p_kELM &elm);  // BgcHistory.cpp
@@ -1881,9 +1909,11 @@ HistKernel2D BuildHistKernel2D(_p_kELM &elm, HistFieldDef &f) {
   if (f.bgc_src != nullptr) {
     k.patch_level = (f.level == HistLevel::PATCH_TO_COL);
     k.cell_value = f.cell_value;
-    k.lake_zero = blend && f.lake_rule == LakeRule::ZERO;
-    k.glc_zero = gblend && f.glc_rule == GlacierRule::ZERO;
-    k.urb_zero = urb && f.urban_rule == UrbanRule::ZERO;
+    k.lake_zero = blend && (f.lake_rule == LakeRule::ZERO || f.lake_rule == LakeRule::CONST);
+    k.glc_zero = gblend && (f.glc_rule == GlacierRule::ZERO || f.glc_rule == GlacierRule::CONST);
+    k.urb_zero = urb && (f.urban_rule == UrbanRule::ZERO || f.urban_rule == UrbanRule::CONST);
+    // One constant for all of them: only VEGWP has one.
+    if (f.lake_rule == LakeRule::CONST) k.off_val = f.lake_const;
   }
   // The crop surface's profile (crop plan C5).
   if (crop && !f.is_const) {
@@ -2195,10 +2225,12 @@ void HistoryAccumulate(_p_kELM &elm) {
                 }
               }
             }
+            const Real held = den;
             if (k.lake_zero && lake_of(c) >= 0) den += wl(c);
             if (k.glc_zero && glc_of2(c) >= 0) den += wg(c);
             if (k.urb_zero)
               for (int j = uptr(c); j < uptr(c + 1); ++j) den += wu(uidx(j));
+            if (k.off_val != 0.0) num += k.off_val * (den - held);
             v = (den > 0.0) ? num / den : SPVAL;
           } else {
             const bool no_nat = weights && !(wn(c) > 0.0);
@@ -2218,7 +2250,10 @@ void HistoryAccumulate(_p_kELM &elm) {
             if (k.glc_zero && glc_of2(c) >= 0) zero += wg(c);
             if (k.urb_zero)
               for (int j = uptr(c); j < uptr(c + 1); ++j) zero += wu(uidx(j));
-            if (zero > 0.0) v = (v == SPVAL) ? 0.0 : wn(c) * v / (wn(c) + zero);
+            if (zero > 0.0)
+              v = (v == SPVAL)         ? k.off_val
+                  : (k.off_val == 0.0) ? wn(c) * v / (wn(c) + zero)
+                                       : (wn(c) * v + zero * k.off_val) / (wn(c) + zero);
           }
           Combine(k.hbuf[c * k.hs0 + l * k.hs1], v, static_cast<AvgFlag>(k.flag), nacs);
         });

@@ -48,6 +48,7 @@ void ComputeCanopyTemperature(_p_kELM &elm, const ColumnSurfaceRef &s);
 void ComputeBareGroundFluxes(_p_kELM &elm, const ColumnSurfaceRef &s);
 void ComputeCanopyFluxes(_p_kELM &elm, const ColumnSurfaceRef &s, const Real dtime);
 void RegisterAllHistoryFields(_p_kELM &elm); // History.cpp
+void RegisterHydrStressHistory(_p_kELM &elm); // History.cpp
 void RegisterBgcHistoryFields(_p_kELM &elm); // BgcHistory.cpp
 }
 
@@ -2919,6 +2920,44 @@ void kELMSetUsePhotosynthesis(kELMType elm, int enable,
   *status = KELM_SUCCESS;
 }
 
+void kELMSetUseHydrStress(kELMType elm, kELMErrorCode *status) {
+  if (!KELM::ValidateInputs(elm, status)) return;
+  if (elm->useHydrStress) { *status = KELM_SUCCESS; return; }
+  if (elm->soilSurface != 0) { *status = KELM_ERR_INVALID_ARGUMENT; return; }
+  try {
+    elm->EnableHydrStress();
+    KELM::RegisterHydrStressHistory(*elm);
+    *status = KELM_SUCCESS;
+  } catch (...) { *status = KELM_ERR_INTERNAL; }
+}
+
+void kELMSetHydrStressPftParams(kELMType elm, const double *values,
+                                const int size[2], kELMErrorCode *status) {
+  if (!KELM::ValidateInputsWithSize(elm, values, size, status)) return;
+  constexpr int nw = KELM::NVEGWCS;
+  if (!elm->useHydrStress) { *status = KELM_ERR_INVALID_ARGUMENT; return; }
+  const int np = size[0];
+  if (np != elm->numNaturalPatches || size[1] != 3 * nw + 2) {
+    *status = KELM_ERR_SIZE_MISMATCH;
+    return;
+  }
+  // LayoutLeft: parameter k for patch p is at values[k*np + p].
+  try {
+    auto put = [&](const KELM::Array2DReal &v, int k0) {
+      auto h = Kokkos::create_mirror_view(v);
+      for (int p = 0; p < np; ++p)
+        for (int i = 0; i < nw; ++i) h(p, i) = values[(k0 + i) * np + p];
+      Kokkos::deep_copy(v, h);
+    };
+    put(elm->naturalPatch.phs.kmax, 0);
+    put(elm->naturalPatch.phs.psi50, nw);
+    put(elm->naturalPatch.phs.ck, 2 * nw);
+  } catch (...) { *status = KELM_ERR_INTERNAL; return; }
+  KELM::SetView1D(elm->naturalPatch.phs.krmax, values + 3 * nw * np, np, status);
+  if (*status != KELM_SUCCESS) return;
+  KELM::SetView1D(elm->naturalPatch.phs.froot_leaf, values + (3 * nw + 1) * np, np, status);
+}
+
 void kELMSetPhotoUniform(kELMType elm, const double *values, int length,
                           kELMErrorCode *status) {
   if (!KELM::ValidateInputsWithData(elm, values, status)) return;
@@ -3185,6 +3224,17 @@ void SoilWaterSurface(kELMType elm, const KELM::ColumnSurfaceRef &s, double dtim
     KELM::SetupHydrologyTridiagonal(d, dtime);
     KELM::SolveHydrologyTridiagonal(d);
     KELM::UpdateSoilWater(d, dtime);
+    if (elm->useHydrStress) {
+      // ELM: SoilWaterMovementMod :: soilwater_zengdecker2009 (smp_l, hk_l)
+      const auto col = s.col;
+      Kokkos::parallel_for("SoilWaterSaveForPhs", s.nc, KOKKOS_LAMBDA(const int c) {
+        for (int j = 0; j < col.nlevbed(c); ++j) {
+          col.phs.smp_l(c, j) = col.smp(c, j);
+          col.phs.hk_l(c, j) = col.hk(c, j);
+        }
+      });
+      Kokkos::fence();
+    }
 }
 
 void SurfaceRunoffInfiltrationSurface(kELMType elm, const KELM::ColumnSurfaceRef &s) {
@@ -3194,7 +3244,10 @@ void SurfaceRunoffInfiltrationSurface(kELMType elm, const KELM::ColumnSurfaceRef
 
 void RootWaterUpdateSurface(kELMType elm, const KELM::ColumnSurfaceRef &s) {
     auto d = BuildRootWaterUpdateView(elm, s);
-    KELM::RootWaterUpdate(d);
+    if (elm->useHydrStress)
+      KELM::RootWaterUpdateHydStress(d);
+    else
+      KELM::RootWaterUpdate(d);
 }
 
 void BeginWaterBalanceSurface(kELMType elm, const KELM::ColumnSurfaceRef &s) {
@@ -3804,6 +3857,12 @@ KELM::RootWaterUpdateData BuildRootWaterUpdateView(kELMType elm, const KELM::Col
   d.patch_wtcol = s.patch.wtcol;
   d.patch_active = s.patch.patch_active;
 
+  d.k_soil_root = s.patch.phs.k_soil_root;
+  d.vegwp = s.patch.phs.vegwp;
+  d.frac_veg_nosno = s.patch.frac_veg_nosno;
+  d.smp = s.col.phs.smp_l;
+  d.z = s.col.thermal.zc_soi;
+
   d.qflx_tran_veg_col = s.col.qflx_tran_veg_col;
   d.filter_hydrologyc = s.filter_hydrologyc;
 
@@ -4094,6 +4153,7 @@ static KELM::RootStressData BuildRootStressView(kELMType elm, const KELM::Column
   d.numPatches = s.np;
   d.tc_stress  = elm->rootStressTcStress;
   d.btran0     = 0.0;
+  d.hydrstress = elm->useHydrStress;
 
   d.patch_column = s.patch.patch_column;
   d.patch_itype  = s.patch.patch_itype;

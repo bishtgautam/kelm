@@ -6,6 +6,7 @@
 #include "utils/KokkosViewMacros.h"
 #include "biogeophys/FrictionVelocityData.h"
 #include "biogeophys/PhotosynthesisCNData.h"
+#include "data_types/PhotosynthesisHydraulicStressData.h"
 #include "biogeochem/CH4ConductanceData.h"
 
 namespace KELM {
@@ -229,6 +230,7 @@ struct NaturalPatchData {
 
   FrictionVelocityDiagData fvdiag;  // u10_elm, fv for the coupler export; not restarted
   CH4ConductanceData ch4cond;       // BGC mode only (B7a): grnd_ch4_cond from the flux kernels; not restarted
+  PhsPatchData phs;                 // plant hydraulics only (kELMSetUseHydrStress)
   PhotosynthesisCNData photoCN;     // BGC mode only (B7a): converged psn/lmr per canopy half; not restarted
   DECLARE_DEVICE_VIEW(1DReal, ram1)              // ELM: frictionvel_vars%ram1_patch — aero resistance [s/m]
   DECLARE_DEVICE_VIEW(1DReal, taux)              // ELM: energyflux_vars%taux_patch — zonal wind stress [kg/m/s²]

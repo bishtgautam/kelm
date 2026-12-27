@@ -32,6 +32,7 @@ void ComputeCanopyFluxes(_p_kELM &elm, const ColumnSurfaceRef &s, const Real dti
   // Captured by value: the lambda runs on device and cannot dereference elm.
   const bool usePhoto = elm.usePhotosynthesis;
   const PhotoUniform photoUniform = elm.photoUniform;
+  const bool usePhs = elm.useHydrStress && usePhoto;
   const bool crop_on = s.crop != nullptr;
   const auto crop_pft = elm.bgcPar.crop_pft;  // read on the crop surface only
 
@@ -85,6 +86,25 @@ void ComputeCanopyFluxes(_p_kELM &elm, const ColumnSurfaceRef &s, const Real dti
       });
   }
 
+  // The soil-to-root conductance, from the last soil water solve. ELM forms it
+  // in every iteration, from inputs that do not change within the step.
+  // ELM: PhotosynthesisMod :: PhotosynthesisHydraulicStress (root-soil interface conductance)
+  if (usePhs) {
+    KELM_TIMER("kELM::CanopyFluxes::SoilRootConductance", 1);
+    Kokkos::parallel_for(
+        "SoilRootConductance", nPatches, KOKKOS_LAMBDA(const int p) {
+          if (patch.frac_veg_nosno(p) == 0) return;
+          const int c = patch.patch_column(p);
+          for (int j = 0; j < NLEVSOI; ++j)
+            patch.phs.k_soil_root(p, j) = SoilRootConductance(
+                j, patch.tlai(p), patch.tsai(p), patch.ps_slatop(p),
+                patch.phs.froot_leaf(p), patch.phs.krmax(p), patch.rootfr(p, j),
+                col.thermal.dz_soi(c, j), col.thermal.zc_soi(c, j), col.hksat(c, j),
+                col.phs.hk_l(c, j), col.phs.smp_l(c, j),
+                patch.phs.psi50(p, PhsCon::ROOT), patch.phs.ck(p, PhsCon::ROOT));
+        });
+  }
+
   KELM_TIMER("kELM::CanopyFluxes::Patch", 1);
   // Zero and compute outputs only for vegetated patches.
   // Bare-ground patches are left untouched (BareGroundFluxes handles them).
@@ -125,7 +145,7 @@ void ComputeCanopyFluxes(_p_kELM &elm, const ColumnSurfaceRef &s, const Real dti
           patch.rssha(p)           = 0.0;
 
           const bool soybean = crop_on && crop_pft(patch.patch_itype(p)).soybean == 1.0;
-          CanopyFluxesPatch(p, col, patch, dtime, usePhoto, photoUniform, soybean);
+          CanopyFluxesPatch(p, col, patch, dtime, usePhoto, photoUniform, soybean, usePhs);
         } else {
           // LEAFLESS PATCHES. ELM does this inside CanopyFluxes
           // (CanopyFluxesMod.F90, the frac_veg_nosno == 0 branch): the canopy

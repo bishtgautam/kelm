@@ -13,6 +13,7 @@
 /// pre-computed 2D lookup tables rather than calling inline photosynthesis.
 
 #include "biogeophys/PhotosynthesisImpl.h"
+#include "biogeophys/PhotosynthesisHydraulicStressImpl.h"
 #include "main/Constants.h"
 #include "utils/DataTypes.h"
 #include "biogeophys/FrictionVelocity.h"
@@ -36,6 +37,8 @@ namespace KELM {
 /// @param dtime Timestep [s]
 /// @param soybean A crop N fixer (ELM: crop >= 1 and nfixer == 1), whose
 ///   btran ELM raises inside the iteration
+/// @param useHydrStress ELM's use_hydrstress; needs usePhotosynthesis and the
+///   phs members of col and patch
 // ELM: CanopyFluxesMod :: CanopyFluxes
 KOKKOS_INLINE_FUNCTION
 void CanopyFluxesPatch(int p,
@@ -44,7 +47,8 @@ void CanopyFluxesPatch(int p,
                        double dtime,
                        bool usePhotosynthesis = false,
                        const PhotoUniform &photoUniform = PhotoUniform{},
-                       bool soybean = false) {
+                       bool soybean = false,
+                       bool useHydrStress = false) {
   using Kokkos::fmax;
   using Kokkos::fmin;
 
@@ -211,6 +215,35 @@ void CanopyFluxesPatch(int p,
   double wtgq = 0.0, wtlq0 = 0.0, wtaq0 = 0.0, wtalq = 0.0;
   double dth_val = 0.0, dqh_val = 0.0;
 
+  // Plant hydraulics: what stays the same over the iteration. vegwp, like
+  // btran, carries from one iterate to the next and is stored after the loop:
+  // the loop stops at the converged iterate, so neither needs a snapshot.
+  PhsPlant plant;
+  double vegwp[NVEGWCS];
+  if (useHydrStress) {
+    for (int i = 0; i < NVEGWCS; ++i) {
+      plant.par.kmax[i]  = patch.phs.kmax(p, i);
+      plant.par.psi50[i] = patch.phs.psi50(p, i);
+      plant.par.ck[i]    = patch.phs.ck(p, i);
+      vegwp[i]           = patch.phs.vegwp(p, i);
+    }
+    for (int j = 0; j < NLEVSOI; ++j) {
+      plant.k_soil_root[j] = patch.phs.k_soil_root(p, j);
+      plant.smp[j]         = col.phs.smp_l(c, j);
+      plant.z[j]           = col.thermal.zc_soi(c, j);
+    }
+    plant.laisun    = laisun;
+    plant.laisha    = laisha;
+    plant.elai      = elai;
+    plant.esai      = esai;
+    plant.tsai      = patch.tsai(p);
+    plant.htop      = htop_val;
+    plant.fdry      = fdry;
+    plant.forc_pbot = forc_pbot;
+    plant.forc_rho  = forc_rho;
+    plant.tgcm      = thm;
+  }
+
   // ================================================================
   //  NEWTON-RAPHSON ITERATION LOOP (ITMAX = 41)
   // ================================================================
@@ -294,24 +327,56 @@ void CanopyFluxesPatch(int p,
       pft.bbbopt   = patch.ps_bbbopt(p);
       pft.mbbopt   = patch.ps_mbbopt(p);
 
-      PhotoOutput pout{};
-      pin.par_z     = patch.parsun_z(p);
-      pin.lai_z     = laisun;
-      pin.vcmaxcint = patch.vcmaxcintsun(p);
-      PhotosynthesisPatch(pin, pft, photoUniform, pout);
-      rssun_val = pout.rs;
-      psnsun_val = pout.psn;
-      lmrsun_val = pout.lmr;
+      if (useHydrStress) {
+        // Both leaves, btran and transpiration come from one solve.
+        PhsInput hin;
+        hin.t_veg        = pin.t_veg;
+        hin.t10          = pin.t10;
+        hin.rb           = pin.rb;
+        hin.dayl_factor  = pin.dayl_factor;
+        hin.esat_tv      = pin.esat_tv;
+        hin.eair         = pin.eair;
+        hin.oair         = pin.oair;
+        hin.cair         = pin.cair;
+        hin.parsun_z     = patch.parsun_z(p);
+        hin.parsha_z     = patch.parsha_z(p);
+        hin.laisun_z     = laisun;
+        hin.laisha_z     = laisha;
+        hin.vcmaxcintsun = patch.vcmaxcintsun(p);
+        hin.vcmaxcintsha = patch.vcmaxcintsha(p);
+        plant.qsatl = qsatl;
+        plant.qaf   = qaf;
+        PhsOutput hout{};
+        PhotosynthesisHydraulicStressPatch(hin, plant, pft, photoUniform, vegwp, hout);
+        rssun_val  = hout.sun.rs;
+        rssha_val  = hout.sha.rs;
+        psnsun_val = hout.sun.psn;
+        psnsha_val = hout.sha.psn;
+        lmrsun_val = hout.sun.lmr;
+        lmrsha_val = hout.sha.lmr;
+        btran = hout.btran;
+        qflx_tran_veg_val = hout.qflx_tran_veg;
+        if (soybean) btran = fmin(1.0, btran * 1.25);
+      } else {
+        PhotoOutput pout{};
+        pin.par_z     = patch.parsun_z(p);
+        pin.lai_z     = laisun;
+        pin.vcmaxcint = patch.vcmaxcintsun(p);
+        PhotosynthesisPatch(pin, pft, photoUniform, pout);
+        rssun_val = pout.rs;
+        psnsun_val = pout.psn;
+        lmrsun_val = pout.lmr;
 
-      if (soybean) btran = fmin(1.0, btran * 1.25);
-      pin.btran     = btran;
-      pin.par_z     = patch.parsha_z(p);
-      pin.lai_z     = laisha;
-      pin.vcmaxcint = patch.vcmaxcintsha(p);
-      PhotosynthesisPatch(pin, pft, photoUniform, pout);
-      rssha_val = pout.rs;
-      psnsha_val = pout.psn;
-      lmrsha_val = pout.lmr;
+        if (soybean) btran = fmin(1.0, btran * 1.25);
+        pin.btran     = btran;
+        pin.par_z     = patch.parsha_z(p);
+        pin.lai_z     = laisha;
+        pin.vcmaxcint = patch.vcmaxcintsha(p);
+        PhotosynthesisPatch(pin, pft, photoUniform, pout);
+        rssha_val = pout.rs;
+        psnsha_val = pout.psn;
+        lmrsha_val = pout.lmr;
+      }
     } else {
       rssun_val = patch.rssun_iter(p, it);
       rssha_val = patch.rssha_iter(p, it);
@@ -338,12 +403,13 @@ void CanopyFluxesPatch(int p,
 
     const double efpot = forc_rho * wtl * (qsatl - qaf);
 
+    // Under plant hydraulics qflx_tran_veg is the solver's and is only read.
     double rpp;
-    qflx_tran_veg_val = 0.0;
+    if (!useHydrStress) qflx_tran_veg_val = 0.0;
     if (efpot > 0.0) {
       if (btran > BTRAN0) {
         rpp = rppdry + fwet;
-        qflx_tran_veg_val = efpot * rppdry;
+        if (!useHydrStress) qflx_tran_veg_val = efpot * rppdry;
       } else {
         rpp = fwet;
       }
@@ -423,8 +489,9 @@ void CanopyFluxesPatch(int p,
     qflx_evap_veg_val = rpp * efpot2;
 
     // Evaporative limits
-    qflx_tran_veg_val = (efpot2 > 0.0 && btran > BTRAN0)
-        ? efpot2 * rppdry : 0.0;
+    if (!useHydrStress)
+      qflx_tran_veg_val = (efpot2 > 0.0 && btran > BTRAN0)
+          ? efpot2 * rppdry : 0.0;
     const double ecidif = fmax(0.0,
         qflx_evap_veg_val - qflx_tran_veg_val - h2ocan / dtime);
     qflx_evap_veg_val = fmin(qflx_evap_veg_val,
@@ -687,7 +754,9 @@ void CanopyFluxesPatch(int p,
   patch.h2ocan(p) = fmax(0.0, h2ocan + (qflx_tran_veg_val - qflx_evap_veg_val) * dtime);
   patch.t_veg(p)  = t_veg;
   // ELM keeps the scaled value (its BTRAN); every other patch is unchanged.
-  if (soybean) patch.btran(p) = btran;
+  if (soybean || useHydrStress) patch.btran(p) = btran;
+  if (useHydrStress)
+    for (int i = 0; i < NVEGWCS; ++i) patch.phs.vegwp(p, i) = vegwp[i];
 }
 
 } // namespace KELM

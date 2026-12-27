@@ -133,6 +133,11 @@ STATE   natpatch:t_veg natpatch:t10 natpatch:vcmaxcintsun natpatch:vcmaxcintsha
 # t_ref2m feeds the t10 running mean at the start of the next step.
 STATE   natpatch:t_ref2m
 INIT    natpatch:rssun_iter natpatch:rssha_iter
+# Plant hydraulics (ELM: vegwp, SMP and HK on its restart). Unallocated, so
+# absent from the file, unless it is on.
+STATE   natpatch:phs.vegwp natcol:phs.smp_l natcol:phs.hk_l
+SCRATCH natpatch:phs.k_soil_root
+INIT    natpatch:phs.*
 INIT    natpatch:rootfr natpatch:rhol natpatch:rhos natpatch:taul natpatch:taus
 INIT    natpatch:xl natpatch:lat_rad natpatch:max_dayl natpatch:monthly_*
 INIT    natpatch:phen_active natpatch:smpsc natpatch:smpso natpatch:dewmx

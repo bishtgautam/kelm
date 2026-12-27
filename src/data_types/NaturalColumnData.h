@@ -6,6 +6,7 @@
 #include "utils/KokkosViewMacros.h"
 #include "data_types/ThermalLayerData.h"
 #include "data_types/SnowSoilColumnData.h"
+#include "data_types/PhotosynthesisHydraulicStressData.h"
 
 namespace KELM {
 
@@ -116,6 +117,7 @@ struct NaturalColumnData {
   // from z_p1/zi_p1, which carry a standing-water slot between snow and soil.
   DECLARE_DEVICE_VIEW(2DReal, hk)              // ELM: soilwater_zengdecker2009 local hk — hydraulic conductivity [mm/s]
   DECLARE_DEVICE_VIEW(2DReal, smp)             // ELM: soilwater_zengdecker2009 local smp — matric potential [mm]
+  PhsColumnData phs;                           // plant hydraulics only: the last step's hk and smp
   DECLARE_DEVICE_VIEW(1DI4,   jwt)             // ELM: SoilHydrologyMod local jwt — layer holding the water table
   DECLARE_DEVICE_VIEW(1DReal, qcharge)         // ELM: soilhydrology_vars%qcharge_col — aquifer recharge [mm/s]
   DECLARE_DEVICE_VIEW(1DReal, qflx_deficit)    // ELM: col_wf%qflx_deficit — deficit to zero the column [mm]
