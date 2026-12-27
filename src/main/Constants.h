@@ -75,6 +75,7 @@ constexpr int NDIR_HORIZON_ANGLE = 8; // ELM: elm_varpar ndir_horizon_angle (fin
 constexpr int NLEVSNO  = 5;    // Maximum snow layers
 constexpr int NLEVSOI  = 10;   // Number of hydrologically active soil layers
 constexpr int NLEVGRND = 15;   // Total soil + bedrock layers
+constexpr int NVEGWCS  = 4;    // ELM: elm_varpar nvegwcs — plant water segments (sunlit leaf, shaded leaf, xylem, root)
 constexpr int NLEVTOT  = NLEVSNO + NLEVGRND; // Combined snow + soil layers (20)
 constexpr int NLEVTOT_P1 = NLEVSNO + 1 + NLEVGRND; // SoilTemperature expanded (21)
 constexpr int NLEVLAK  = 10;   // Number of lake layers

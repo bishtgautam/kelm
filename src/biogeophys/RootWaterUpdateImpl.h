@@ -82,6 +82,38 @@ static void RootWaterUpdate(RootWaterUpdateData &d) {
   Kokkos::fence();
 }
 
+/// The same outputs under plant hydraulics: each patch takes up water in
+/// proportion to the potential difference between soil and root, so a layer
+/// can also gain water. smp is the previous step's: ELM calls this before
+/// its soil water solve.
+// ELM: SoilWaterMovementMod :: Compute_EffecRootFrac_And_VertTranSink_HydStress
+static void RootWaterUpdateHydStress(RootWaterUpdateData &d) {
+  Kokkos::deep_copy(d.rootr_col, 0.0);
+  Kokkos::deep_copy(d.qflx_rootsoi, 0.0);
+  Kokkos::fence();
+  Kokkos::parallel_for("RootWaterUpdateHydStress", d.numFilterC,
+      KOKKOS_LAMBDA(const int fc) {
+        const int c = d.filter_hydrologyc(fc);
+        double total = 0.0;
+        for (int j = 0; j < NLEVSOI; ++j) {
+          const double grav2 = d.z(c, j) * 1000.0;
+          double sink = 0.0;
+          for (int p = d.pfti(c); p < d.pfti(c) + d.npfts(c); ++p) {
+            if (d.patch_active(p) && d.frac_veg_nosno(p) > 0 && d.patch_wtcol(p) > 0.0)
+              sink += d.k_soil_root(p, j) *
+                      (d.smp(c, j) - d.vegwp(p, NVEGWCS - 1) - grav2) *
+                      d.patch_wtcol(p);
+          }
+          d.qflx_rootsoi(c, j) = sink;
+          total += sink;
+        }
+        if (total > 0.0)
+          for (int j = 0; j < NLEVSOI; ++j)
+            d.rootr_col(c, j) = d.qflx_rootsoi(c, j) / total;
+      });
+  Kokkos::fence();
+}
+
 } // namespace KELM
 
 #endif // KELM_ROOT_WATER_UPDATE_IMPL_H

@@ -44,6 +44,16 @@ struct RootWaterUpdateData {
   DECLARE_DEVICE_VIEW(1DI4, patch_active);             // [np] 0/1
 
   // ══════════════════════════════════════════════════════════════════
+  // Plant hydraulics only (RootWaterUpdateHydStress); else unallocated
+  // ══════════════════════════════════════════════════════════════════
+
+  DECLARE_DEVICE_VIEW(2DR8, k_soil_root);    // [np, NLEVSOI] soil-to-root conductance [1/s]
+  DECLARE_DEVICE_VIEW(2DR8, vegwp);          // [np, NVEGWCS] plant water potential [mm]
+  DECLARE_DEVICE_VIEW(1DI4, frac_veg_nosno); // [np] 0/1: exposed vegetation
+  DECLARE_DEVICE_VIEW(2DR8, smp);            // [nc, >=NLEVSOI] soil matric potential [mm]
+  DECLARE_DEVICE_VIEW(2DR8, z);              // [nc, >=NLEVSOI] soil layer node depth [m]
+
+  // ══════════════════════════════════════════════════════════════════
   // Column-level inputs
   // ══════════════════════════════════════════════════════════════════
 

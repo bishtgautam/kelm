@@ -125,3 +125,20 @@ Every cut keeps ts 0-24 (0 is the startup's first pass; 00Z-12Z, so mostly
 local night at 60 W) and boundaries s0-s3, about 5.2 MB each. The full
 2-day windows are in `kelm_bgc_refs/bin/` (STATUS.md): point
 `KELM_BGC_DIAG_BINARY_PATHS` at them for daytime coverage.
+
+## `phs_ref_*.bin`
+
+ELM plant hydraulics (`use_hydrstress`) on 2x1_brazil, SP mode, cold start,
+soil columns only (`create_crop_landunit = .false.`). Recorded by
+PhotosynthesisMod (`phs_in`, `phs_par`, `phs_out`) and SoilWaterMovementMod
+(`phssink_in`, with `rootwu_in`, `rootwu_out`), cut with
+`make_reference_subset.py --labels phs,rootwu_`.
+
+- `phs_ref_brazil.bin`: `clm_params_c180301_phs.nc`, whose kmax, psi50 and ck
+  are the same in every plant segment. ts 3,10,26,28,50,92,152,193.
+- `phs_ref_synth.bin`: made-up parameters that differ by segment, so that a
+  wrong segment index changes the answer, and weaker plants, so that btran
+  reaches 0. ts 23,31,36,59,98,126,186,234.
+
+`test_phs_val` reads both; `KELM_PHS_DIAG_BINARY_PATHS` points it at longer
+recordings.

@@ -114,6 +114,18 @@ foreach(test ${VAL_TESTS})
     endif()
 endforeach()
 
+# ── Plant hydraulics replay: ELM with use_hydrstress ──
+# KELM_PHS_DIAG_BINARY_PATHS: '|'-separated recordings with phs_in/par/out and
+# phssink_in records. Defaults to the subsets in tests/data.
+if(NOT DEFINED KELM_PHS_DIAG_BINARY_PATHS)
+    set(KELM_PHS_DIAG_BINARY_PATHS "${PROJECT_SOURCE_DIR}/tests/data/phs_ref_brazil.bin|${PROJECT_SOURCE_DIR}/tests/data/phs_ref_synth.bin")
+endif()
+add_executable(test_phs_val test_phs_val.cpp)
+target_link_libraries(test_phs_val PRIVATE kelm kokkoscore gtest)
+target_compile_definitions(test_phs_val PRIVATE
+    "KELM_PHS_DIAG_BINARY_PATHS=\"${KELM_PHS_DIAG_BINARY_PATHS}\"")
+add_test(NAME test_phs_val COMMAND test_phs_val)
+
 # ── Urban twin replays (plan Stage 6.7): the urban twin's own binary ──
 # KELM_URBAN_DIAG_BINARY_PATH: brazil_urban100 or nhcell_urban, recorded by
 # the instrumented ELM (urbanalb_in/out). Unset -> the test skips.
