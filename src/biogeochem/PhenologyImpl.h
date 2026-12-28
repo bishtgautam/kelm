@@ -451,6 +451,7 @@ void LitterToColumnElement(int c, int j, int p, const PhenologyPftParams &pft, d
   litr.phenology_to_litr_lig(c, j) =
       litr.phenology_to_litr_lig(c, j) + veg.leaf_to_litter(p) * pft.lf_flig * wt_col * leaf_prof;
 }
+// kELM-only: ELM's per-element fine root statements inside CNLitterToColumn
 KOKKOS_INLINE_FUNCTION
 void FrootLitterToColumnElement(int c, int j, int p, const PhenologyPftParams &pft, double wt_col,
                                 double froot_prof, const VegElementFlux &veg, const ColElementFlux &litr) {

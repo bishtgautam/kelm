@@ -3147,7 +3147,7 @@ void kELMGetLmrsha(kELMType elm, double *values, int length, kELMErrorCode *stat
   KELM::GetView1D(elm->naturalPatch.photoCN.lmrsha, values, length, status);
 }
 
-void kELMGetGrndCh4Cond(kELMType elm, double *values, int length, kELMErrorCode *status) {
+void kELMGetGrndCH4Cond(kELMType elm, double *values, int length, kELMErrorCode *status) {
   if (!KELM::ValidateInputsWithData(elm, values, status)) return;
   KELM::GetView1D(elm->naturalPatch.ch4cond.grnd_ch4_cond, values, length, status);
 }

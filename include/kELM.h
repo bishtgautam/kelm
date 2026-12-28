@@ -2218,7 +2218,7 @@ KELM_EXTERN void kELMGetLmrsha(kELMType elm, double *values, int length, kELMErr
 
 /// BGC mode only: the CH4 model's ground-to-air tracer conductance [m/s]
 /// (P,), from BareGroundFluxes or CanopyFluxes. ELM: ch4_vars%grnd_ch4_cond_patch.
-KELM_EXTERN void kELMGetGrndCh4Cond(kELMType elm, double *values, int length, kELMErrorCode *status);
+KELM_EXTERN void kELMGetGrndCH4Cond(kELMType elm, double *values, int length, kELMErrorCode *status);
 
 /// Get converged sunlit stomatal resistance [s/m] (P,).
 KELM_EXTERN void kELMGetRssun(kELMType elm, double *values,

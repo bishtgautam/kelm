@@ -106,8 +106,8 @@ void GatherBgcInputs(const BgcInputs &in, const NaturalColumnData &col,
   {
     const auto t_src = col.snowsoil.t_soisno_sno, liq_src = col.snowsoil.h2osoi_liq_sno,
                ice_src = col.snowsoil.h2osoi_ice_sno, dz_src = col.snowsoil.dz_sno;
-    const auto t_dst = in.t_snow, liq_dst = in.h2osoi_liq_snow, ice_dst = in.h2osoi_ice_snow,
-               dz_dst = in.dz_snow;
+    const auto t_dst = in.t_soisno_sno_elm, liq_dst = in.h2osoi_liq_sno_elm, ice_dst = in.h2osoi_ice_sno_elm,
+               dz_dst = in.dz_sno_elm;
     Kokkos::parallel_for("GatherBgcInputs:snow", nc, KOKKOS_LAMBDA(const int c) {
       for (int k = 0; k < NLEVSNO; ++k) {
         const int s = ElmSnowSlot(k);

@@ -2757,10 +2757,10 @@ void FillCH4(const BgcRecording &rec, int ts, Bench &b, double fch4_scale) {
     Put(b.in.forc_po2, kc, rec.d(ts, s0, "atm2lnd_vars%forc_po2_grc")[0]);
     Put(b.in.forc_pco2, kc, rec.d(ts, s0, "atm2lnd_vars%forc_pco2_grc")[0]);
     const std::vector<double> nosnow(KELM::NLEVSNO, 0.0);
-    PutRow(b.in.t_snow, kc, nosnow);
-    PutRow(b.in.h2osoi_ice_snow, kc, nosnow);
-    PutRow(b.in.h2osoi_liq_snow, kc, nosnow);
-    PutRow(b.in.dz_snow, kc, nosnow);
+    PutRow(b.in.t_soisno_sno_elm, kc, nosnow);
+    PutRow(b.in.h2osoi_ice_sno_elm, kc, nosnow);
+    PutRow(b.in.h2osoi_liq_sno_elm, kc, nosnow);
+    PutRow(b.in.dz_sno_elm, kc, nosnow);
   }
   const auto &pc = rec.i(ts, s8, "patch_column");
   std::vector<int> first(b.nc, -1);
@@ -3815,8 +3815,8 @@ TEST(BgcInputsGather, EveryMemberFromItsSource) {
   // Snow: BgcInputs slot k is ELM layer k-4, kELM slot 4-k.
   {
     const struct { KELM::Array2DReal v; double base; const char *name; } sn[] = {
-        {in.t_snow, 250.0, "t_snow"}, {in.h2osoi_liq_snow, 1.0, "h2osoi_liq_snow"},
-        {in.h2osoi_ice_snow, 2.0, "h2osoi_ice_snow"}, {in.dz_snow, 3.0, "dz_snow"}};
+        {in.t_soisno_sno_elm, 250.0, "t_soisno_sno_elm"}, {in.h2osoi_liq_sno_elm, 1.0, "h2osoi_liq_sno_elm"},
+        {in.h2osoi_ice_sno_elm, 2.0, "h2osoi_ice_sno_elm"}, {in.dz_sno_elm, 3.0, "dz_sno_elm"}};
     for (const auto &x : sn) {
       std::vector<double> e;
       for (int c = 0; c < nc; ++c)

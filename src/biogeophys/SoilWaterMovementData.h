@@ -43,7 +43,7 @@ struct SoilWaterData {
   DECLARE_DEVICE_VIEW(2DR8, h2osoi_ice);
   DECLARE_DEVICE_VIEW(2DR8, h2osoi_vol);
   DECLARE_DEVICE_VIEW(2DR8, eff_porosity);
-  DECLARE_DEVICE_VIEW(2DR8, t_soisno);   // soil temperature [K], soil layers only
+  DECLARE_DEVICE_VIEW(2DR8, t_soisno);   // ELM: col_es%t_soisno — soil temperature [K], soil layers only
 
   // -- Derived inside the solve --
   DECLARE_DEVICE_VIEW(2DR8, hk);    // hydraulic conductivity [mm/s]

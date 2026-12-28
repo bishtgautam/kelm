@@ -45,13 +45,14 @@ double KhTheta(int s) {
 }
 // ELM: elm_varcon kh_tbase [K]
 constexpr double KH_TBASE = 298.0;
-// ELM: elm_varcon d_con_w (x 1e-9 later) and d_con_g [cm2/s]
+// ELM: elm_varcon d_con_w [cm2/s] (x 1e-9 later)
 KOKKOS_INLINE_FUNCTION
 double DConW(int s, int k) {
   constexpr double D_CON_W[3][3] = {
       {0.9798, 0.02986, 0.0004381}, {1.172, 0.03443, 0.0005048}, {0.939, 0.02671, 0.0004095}};
   return D_CON_W[s][k];
 }
+// ELM: elm_varcon d_con_g [cm2/s]
 KOKKOS_INLINE_FUNCTION
 double DConG(int s, int k) {
   constexpr double D_CON_G[3][2] = {{0.1875, 0.0013}, {0.1759, 0.00117}, {0.1325, 0.0009}};
@@ -137,10 +138,10 @@ struct CH4ColumnIn {
   double cellorg[ch4::NL];       // ELM: soilstate_vars%cellorg_col [kg/m3]
   double smp_l[ch4::NL];         // ELM: soilstate_vars%smp_l_col [mm]
   int snl;                       // ELM: col_pp%snl
-  double t_snow[NLEVSNO];        // ELM: col_es%t_soisno(-4:0), slot j+4
-  double ice_snow[NLEVSNO];      // ELM: col_ws%h2osoi_ice(-4:0), slot j+4
-  double liq_snow[NLEVSNO];      // ELM: col_ws%h2osoi_liq(-4:0), slot j+4
-  double dz_snow[NLEVSNO];       // ELM: col_pp%dz(-4:0), slot j+4
+  double t_soisno_sno_elm[NLEVSNO];   // ELM: col_es%t_soisno(-4:0), slot j+4
+  double h2osoi_ice_sno_elm[NLEVSNO]; // ELM: col_ws%h2osoi_ice(-4:0), slot j+4
+  double h2osoi_liq_sno_elm[NLEVSNO]; // ELM: col_ws%h2osoi_liq(-4:0), slot j+4
+  double dz_sno_elm[NLEVSNO];         // ELM: col_pp%dz(-4:0), slot j+4
   double t_grnd, t_h2osfc, frac_h2osfc, h2osfc;  // ELM: col_es, col_ws
   double forc_pbot, forc_t;      // ELM: top_as%pbot, top_as%tbot
   double c_atm[3];               // ELM: ch4_vars%c_atm_grc (CH4, O2, CO2) [mol/m3]
@@ -149,6 +150,7 @@ struct CH4ColumnIn {
 // ---------------------------------------------------------------- helpers
 
 /// Henry's-law gas/liquid partition, ELM's (4.12)/(4.21) Wania form.
+// kELM-only: the k_h_cc expression ELM repeats in ch4_oxid, SiteOxAere, ch4_ebul and ch4_tran
 KOKKOS_INLINE_FUNCTION
 double CH4KhCC(int s, double t) {
   const double k_h_inv = Kokkos::exp(-ch4::CHInv(s) * (1.0 / t - 1.0 / ch4::KH_TBASE) + Kokkos::log(ch4::KhTheta(s)));
@@ -156,6 +158,7 @@ double CH4KhCC(int s, double t) {
 }
 
 /// The liquid diffusivity polynomial of gas s at t_c (deg C), before 1e-9.
+// kELM-only: the d_con_w polynomial ELM repeats in ch4_tran
 KOKKOS_INLINE_FUNCTION
 double CH4DConW(int s, double t_c) {
   return ch4::DConW(s, 0) + ch4::DConW(s, 1) * t_c + ch4::DConW(s, 2) * (t_c * t_c);
@@ -626,9 +629,9 @@ int CH4TranColumn(int c, int jwt, int sat, double dt, const CH4Params &q, const 
       }
       if (j >= x.snl + 1) {
         const int k = j + NLEVSNO - 1;
-        const double t_soisno_c = x.t_snow[k] - TFRZ;
-        const double icefrac = x.ice_snow[k] / DENICE / x.dz_snow[k];
-        const double waterfrac = x.liq_snow[k] / DENH2O / x.dz_snow[k];
+        const double t_soisno_c = x.t_soisno_sno_elm[k] - TFRZ;
+        const double icefrac = x.h2osoi_ice_sno_elm[k] / DENICE / x.dz_sno_elm[k];
+        const double waterfrac = x.h2osoi_liq_sno_elm[k] / DENH2O / x.dz_sno_elm[k];
         const double airfrac = Kokkos::fmax(1.0 - icefrac - waterfrac, 0.0);
         double snowdiff;
         if (airfrac > 0.05) {
@@ -640,7 +643,7 @@ int CH4TranColumn(int c, int jwt, int sat, double dt, const CH4Params &q, const 
           snowdiff = Kokkos::pow(eps, q.satpow) * CH4DConW(s, t_soisno_c) * 1.e-9 * q.scale_factor_liqdiff;
         }
         snowdiff = Kokkos::fmax(snowdiff, smallnumber);
-        snowres = snowres + x.dz_snow[k] / snowdiff;
+        snowres = snowres + x.dz_sno_elm[k] / snowdiff;
       }
       if (j == 0) {
         double pondres = 0.0;

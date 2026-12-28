@@ -413,6 +413,7 @@ struct _p_kELM {
   /// so the step passes natural indices straight through. A future crop
   /// surface gets its own BgcPatchData/BgcColumnData instances: the BGC
   /// drivers take containers, topology and filters as arguments.
+  // kELM-only: container allocation
   void AllocateBgc(const BgcDims &d) {
     bgcPatch = BgcPatchData(numNaturalPatches, d);
     bgcColumn = BgcColumnData(numNaturalColumns, d);
@@ -430,6 +431,7 @@ struct _p_kELM {
 
   /// Allocate the crop surface (crop mode, after AllocateBgc): the natural
   /// and BGC container types over the crop columns and patches.
+  // kELM-only: container allocation
   void AllocateCrop(int nc, int np) {
     numCropColumns = nc;
     numCropPatches = np;

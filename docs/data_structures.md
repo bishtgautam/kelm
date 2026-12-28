@@ -91,6 +91,10 @@ views are the master copy.
 In `_p1`, the slot after the bottom snow layer (4) is the SSW node (5), not
 soil layer 1 (6). Code must use `SoilTempCon::below(j)`, never `j + 1`.
 
+The BGC inputs (`BgcInputs`, `CH4ColumnIn`) hold copies of the snow layers in
+ELM order, slot j+4 for ELM layer j (-4..0). They end in `*_sno_elm`
+(`t_soisno_sno_elm`, `dz_sno_elm`, ...), because `*_sno` alone means reversed.
+
 Lake columns use a fifth convention: ELM's combined snow + lake + ground
 index (`LakeColumnData.h`), because the lake kernels were validated in it.
 

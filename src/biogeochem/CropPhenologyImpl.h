@@ -18,6 +18,7 @@
 #include "data_types/CropPatchData.h"
 #include "data_types/BgcElementData.h"
 #include "biogeochem/PhenologyImpl.h"
+#include "main/AccumulImpl.h"
 
 #include <Kokkos_Core.hpp>
 #include <cmath>
@@ -40,14 +41,6 @@ KOKKOS_INLINE_FUNCTION
 double RunAccumUpdate(double val, double field) {
   if (CropNint(field) == -99999) val = 0.0;
   return Kokkos::fmin(Kokkos::fmax(val + field, 0.0), 99999.0);
-}
-
-/// accumulMod's runmean update (nstep > 0).
-// ELM: accumulMod :: update_accum_field_sl (acctype 'runmean')
-KOKKOS_INLINE_FUNCTION
-double CropRunMeanUpdate(double val, double field, int nstep, int period) {
-  const int accper = (nstep < period) ? nstep : period;
-  return ((accper - 1) * val + field) / accper;
 }
 
 /// The crop accumulators at the end of a step (nstep > 0): TREFAV and the
@@ -82,8 +75,8 @@ void CropAccumulatorsPatch(int p, const CropPatchData &cr, const CropPftParams &
   if (tmin > 1.e30) tmin = CROP_TKFRZ;
   const int p10 = 10 * CropNint(CROP_CDAY) / dtime;
   const int p5 = 5 * CropNint(CROP_CDAY) / dtime;
-  cr.t_a10min(p) = CropRunMeanUpdate(cr.t_a10min(p), tmin, nstep, p10);
-  cr.t_a5min(p) = CropRunMeanUpdate(cr.t_a5min(p), tmin, nstep, p5);
+  cr.t_a10min(p) = RunMeanUpdate(cr.t_a10min(p), tmin, nstep, p10);
+  cr.t_a5min(p) = RunMeanUpdate(cr.t_a5min(p), tmin, nstep, p5);
   // GDD0: winter cereal resets on 1 September, the others on 1 January.
   const bool first = secs == dtime;
   const bool nh = latdeg >= 0.0, sh = latdeg < 0.0;

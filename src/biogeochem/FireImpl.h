@@ -125,7 +125,7 @@ struct FireClock {
   double dayspyr = 0.0;    // ELM: dayspyr_mod
   /// 00Z on 1 January, when the weights do not change.
   // kELM-only: a test ELM repeats in FireArea and FireFluxes
-  KOKKOS_INLINE_FUNCTION bool newYear() const { return kmo == 1 && kda == 1 && mcsec == 0; }
+  KOKKOS_INLINE_FUNCTION bool NewYear() const { return kmo == 1 && kda == 1 && mcsec == 0; }
 };
 
 /// Burned area of column c, whose patches are k0 .. k0+np-1 in ELM's order.
@@ -255,7 +255,7 @@ void FireAreaColumn(int c, int k0, int np, const BgcPatchData &pat, const BgcCol
   // change by the same amount every step but the year's first.
   if (clk.transient) {
     if (cn.dtrotr(c) > 0.0) {
-      if (clk.newYear()) cn.lfc(c) = 0.0;
+      if (clk.NewYear()) cn.lfc(c) = 0.0;
       if (clk.kmo == 1 && clk.kda == 1 && clk.mcsec == clk.dt)
         cn.lfc(c) = cn.dtrotr(c) * clk.dayspyr * FIRE_SECSPDAY / clk.dt;
     } else {
@@ -334,7 +334,7 @@ void FireAreaColumn(int c, int k0, int np, const BgcPatchData &pat, const BgcCol
     if (clk.transient) {
       const double t1 = cn.trotr1(c), t2 = cn.trotr2(c);
       if (t1 + t2 > 0.6) {
-        if (clk.newYear() || cn.dtrotr(c) <= 0.0) {
+        if (clk.NewYear() || cn.dtrotr(c) <= 0.0) {
           cn.fbac1(c) = 0.0;
           cn.farea_burned(c) = cn.baf_crop(c) + cn.baf_peatf(c);
         } else {
@@ -547,7 +547,7 @@ void FireFluxesColumn(int c, int nlevdecomp, double latdeg, int spinup_state, in
 KOKKOS_INLINE_FUNCTION
 void FireDeforestationColumn(int c, const FireClock &clk, const CNStateColumn &cn, const Array1DReal &lfc2) {
   lfc2(c) = 0.0;
-  if (clk.newYear()) return;
+  if (clk.NewYear()) return;
   if (cn.trotr1(c) + cn.trotr2(c) > 0.6 && cn.dtrotr(c) > 0.0 && cn.lfc(c) > 0.0 && cn.fbac1(c) == 0.0) {
     const double burned = cn.farea_burned(c) - cn.baf_crop(c) - cn.baf_peatf(c);
     lfc2(c) = Kokkos::max(0.0, Kokkos::min(cn.lfc(c), burned / 2.0 * clk.dt)) /

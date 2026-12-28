@@ -24,8 +24,8 @@ struct PhotosynForcingData {
   DECLARE_DEVICE_VIEW(1DReal, max_dayl);
   DECLARE_DEVICE_VIEW(1DReal, t_ref2m);
   DECLARE_DEVICE_VIEW(1DReal, forc_pbot);   // per COLUMN
-  DECLARE_DEVICE_VIEW(1DI4,   col_gridcell); // per COLUMN; read with co2_per_cell only
-  DECLARE_DEVICE_VIEW(1DReal, co2_cell);    // per CELL [ppmv]; read with co2_per_cell only
+  DECLARE_DEVICE_VIEW(1DI4,   col_gridcell); // ELM: col_pp%gridcell — per COLUMN; read with co2_per_cell only
+  DECLARE_DEVICE_VIEW(1DReal, co2_cell);     // ELM: x2l Sa_co2diag (co2_ppmv_val) — per CELL [ppmv]; read with co2_per_cell only
 
   DECLARE_DEVICE_VIEW(1DReal, t10);         // in/out: running mean
   DECLARE_DEVICE_VIEW(1DReal, dayl_factor);

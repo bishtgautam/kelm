@@ -47,6 +47,7 @@ constexpr int VEGSTRUCT_NOT_HARVESTED = 999;
 
 /// One patch. `forc_hgt_u` is the patch's wind observation height
 /// (frictionvel_vars%forc_hgt_u_patch), `snow_depth` its column's.
+// ELM: VegStructUpdateMod :: VegStructUpdate
 KOKKOS_INLINE_FUNCTION
 void VegStructUpdatePatch(int p, int ivt, const VegStructPftParams &f, int spinup_state,
                           double spinup_mortality_factor, double dt, double leafc, double deadstemc,

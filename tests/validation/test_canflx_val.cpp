@@ -184,7 +184,7 @@ protected:
       const auto &soilp = reader().get(ts, "bgc_s0:soilp").idata;
       const auto &ref = reader().get(ts, "bgc_s0:ch4_vars%grnd_ch4_cond_patch").data1d;
       std::vector<double> got(numNatPatch_);
-      kELMGetGrndCh4Cond(elm, got.data(), numNatPatch_, &ierr);
+      kELMGetGrndCH4Cond(elm, got.data(), numNatPatch_, &ierr);
       ASSERT_EQ(ierr, KELM_SUCCESS);
       for (size_t k = 0; k < soilp.size(); ++k) {
         int i = -1;

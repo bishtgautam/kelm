@@ -1701,10 +1701,10 @@ CH4StepCounts CH4(BgcPatchData &pat, BgcColumnData &col, const BgcInputs &in, co
         }
         x.snl = I.snl(c);
         for (int k = 0; k < NLEVSNO; ++k) {
-          x.t_snow[k] = I.t_snow(c, k);
-          x.ice_snow[k] = I.h2osoi_ice_snow(c, k);
-          x.liq_snow[k] = I.h2osoi_liq_snow(c, k);
-          x.dz_snow[k] = I.dz_snow(c, k);
+          x.t_soisno_sno_elm[k] = I.t_soisno_sno_elm(c, k);
+          x.h2osoi_ice_sno_elm[k] = I.h2osoi_ice_sno_elm(c, k);
+          x.h2osoi_liq_sno_elm[k] = I.h2osoi_liq_sno_elm(c, k);
+          x.dz_sno_elm[k] = I.dz_sno_elm(c, k);
         }
         x.t_grnd = I.t_grnd(c);
         x.t_h2osfc = I.t_h2osfc(c);

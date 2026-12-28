@@ -40,9 +40,9 @@ void ColCfSummaryForCh4Column(int c, int nlevdecomp, int ntrans, const DecompCas
 
 namespace col_summary {
 // ELM pool numbers (1-based, as DecompCascadeCon holds them) under CTC.
-KOKKOS_INLINE_FUNCTION bool IsLitter(int pool) { return pool >= 1 && pool <= 3; }
-KOKKOS_INLINE_FUNCTION bool IsCwd(int pool) { return pool == 4; }
-KOKKOS_INLINE_FUNCTION bool IsSoil(int pool) { return pool >= 5; }
+KOKKOS_INLINE_FUNCTION bool IsLitter(int pool) { return pool >= 1 && pool <= 3; }  // ELM: decomp_cascade_con%is_litter
+KOKKOS_INLINE_FUNCTION bool IsCwd(int pool) { return pool == 4; }  // ELM: decomp_cascade_con%is_cwd
+KOKKOS_INLINE_FUNCTION bool IsSoil(int pool) { return pool >= 5; }  // ELM: decomp_cascade_con%is_soil
 }  // namespace col_summary
 
 /// The vertical integrals ELM's col_cs/col_ns/col_ps_Summary share: the

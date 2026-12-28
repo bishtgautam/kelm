@@ -47,11 +47,11 @@ struct RootWaterUpdateData {
   // Plant hydraulics only (RootWaterUpdateHydStress); else unallocated
   // ══════════════════════════════════════════════════════════════════
 
-  DECLARE_DEVICE_VIEW(2DR8, k_soil_root);    // [np, NLEVSOI] soil-to-root conductance [1/s]
-  DECLARE_DEVICE_VIEW(2DR8, vegwp);          // [np, NVEGWCS] plant water potential [mm]
-  DECLARE_DEVICE_VIEW(1DI4, frac_veg_nosno); // [np] 0/1: exposed vegetation
-  DECLARE_DEVICE_VIEW(2DR8, smp);            // [nc, >=NLEVSOI] soil matric potential [mm]
-  DECLARE_DEVICE_VIEW(2DR8, z);              // [nc, >=NLEVSOI] soil layer node depth [m]
+  DECLARE_DEVICE_VIEW(2DR8, k_soil_root);    // ELM: soilstate_vars%k_soil_root_patch — [np, NLEVSOI] soil-to-root conductance [1/s]
+  DECLARE_DEVICE_VIEW(2DR8, vegwp);          // ELM: canopystate_vars%vegwp_patch — [np, NVEGWCS] plant water potential [mm]
+  DECLARE_DEVICE_VIEW(1DI4, frac_veg_nosno); // ELM: canopystate_vars%frac_veg_nosno_patch — [np] 0/1: exposed vegetation
+  DECLARE_DEVICE_VIEW(2DR8, smp);            // ELM: soilstate_vars%smp_l_col — [nc, >=NLEVSOI] soil matric potential [mm]
+  DECLARE_DEVICE_VIEW(2DR8, z);              // ELM: col_pp%z — [nc, >=NLEVSOI] soil layer node depth [m]
 
   // ══════════════════════════════════════════════════════════════════
   // Column-level inputs

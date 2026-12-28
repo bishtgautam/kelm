@@ -32,6 +32,7 @@ KOKKOS_INLINE_FUNCTION int IrrigNstepsPerDay(const int dtime) {
 }
 
 /// Fortran modulo for integers (the result takes the divisor's sign).
+// kELM-only: Fortran intrinsic modulo
 KOKKOS_INLINE_FUNCTION int FortranModulo(const int a, const int p) {
   const int r = a % p;
   return (r != 0 && ((r < 0) != (p < 0))) ? r + p : r;
